@@ -10,6 +10,7 @@ import { DEV_TEST_PREFIX } from '../core/storageKeys';
 import { NINES } from '../match/league/rules';
 import { FORFEIT_SCORE, ON_FIELD, SQUAD_CAP, SQUAD_MIN } from '../config';
 import { BENCH } from '../match/league/bench';
+import { activePack } from '../content';
 import { standingsOrder, completedCompetition, validateCompetitions, type CompetitionFixture, type CompetitionInstance, type CompetitionResult, type CompetitionStatus } from '../data/competition';
 import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
 import { isOpenCupInstance, openCupProblem } from './openCup';
@@ -44,6 +45,10 @@ export function competitionRulesProblem(definition: CompetitionInstance['definit
   if (Object.entries(definition.matchRules).some(([key, value]) => NINES[key as keyof typeof NINES] !== value)) return 'This competition rules snapshot needs a supported match engine.';
   return null;
 }
+
+// Admission and whole-save validation depend on the current pack and rules.
+// Tuning can edit and restore rule values in place, so key on their values.
+export const leagueValidationRuntimeKey = (): string => JSON.stringify([activePack().id, ON_FIELD, BENCH.size, SQUAD_MIN, SQUAD_CAP, NINES]);
 
 /** Loaded active snapshots must pass the same support gate as fresh activation. */
 export function structuralPolicyProblem(state: GameState): string | null {
@@ -107,18 +112,17 @@ export function isPlayableLeagueCareer(state: GameState): boolean {
 
 const leagueShape = (state: GameState): boolean => !!state.competitions?.leagueCareer && state.boardLoan?.owed === 0;
 
-// The whole-save pass reads only the state and the running interval's evidence.
-// States are replaced, never edited in place, so each state object is walked once
-// for the evidence it was checked with: a week asks about the same state from
-// several guards (the advance, the held match, its release, settlement).
-const saveChecked = new WeakMap<GameState, {camp: unknown; challenge: unknown; ok: boolean}>();
+// Several guards check the same state during a week. Reuse the whole-save pass
+// while the running interval's evidence and validation runtime still match.
+const saveChecked = new WeakMap<GameState, {camp: unknown; challenge: unknown; runtime: string; ok: boolean}>();
 
 function savePasses(state: GameState): boolean {
   const camp = runningCampContext(state), challenge = runningChallengeContext(state);
+  const runtime = leagueValidationRuntimeKey();
   const seen = saveChecked.get(state);
-  if (seen && seen.camp === camp && seen.challenge === challenge) return seen.ok;
+  if (seen && seen.camp === camp && seen.challenge === challenge && seen.runtime === runtime) return seen.ok;
   const ok = !validateInput(state as unknown as Record<string, unknown>, state.version, camp, challenge);
-  saveChecked.set(state, {camp, challenge, ok});
+  saveChecked.set(state, {camp, challenge, runtime, ok});
   return ok;
 }
 
