@@ -172,3 +172,11 @@ fatigue field populated at 50 and 100 for two squad members.
 `v42-card-week-recovery.json.gz` migrates the v41 fatigue fixture, takes two
 Fatigue wipe cards from separate picks, and saves with Ice baths waiting in
 the next pick. It was captured through the slot writer.
+
+### v43 Card week save with a partially used staff pick
+
+`v43-card-week-staff-pick.json.gz` is an Australian League career with seed
+7919. Both hires supplied a card after the third played League match. The
+club took the Attack Coach's set play and rerolled the remaining cards with
+the Welfare Manager's gift still waiting. It was captured through the slot
+writer.

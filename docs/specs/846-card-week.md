@@ -194,6 +194,9 @@ Position links, the opening pack, the album across careers, and any scoring.
   loads on settlement. `src/match/league/sheets.ts` sets kick-off energy and injury
   risk. `src/systems/liveMatchRecord.ts` stores Card-week kick-off sheets.
 - `src/systems/recoveryCards.ts`: eligibility, effect, and target previews for recovery.
+- `src/systems/cardWeekStaff.ts`: appointment cadence, eligible gifts and retention on reroll.
+- Save v43 records appointment cadence and the staff source on supplied cards. The
+  v42 migration preserves existing picks and starts staff with no recorded matches.
 - Save v42 recognises the new recovery faces in the existing saved pick and hand.
   The v41 migration keeps all existing cards and fatigue as saved.
 - Save v41 stores weekly fatigue by squad player ID. Earlier Card-week saves
