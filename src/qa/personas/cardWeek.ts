@@ -12,6 +12,7 @@ import { awayPlayerIds } from '../../systems/playerAvailability';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { makeRng } from '../../utils/rng';
+import { isRecoveryId, type RecoveryId } from './fatigueObserver';
 import type { PersonaConfig } from './types';
 
 const RECOVERY_CARDS = new Set(['fatigueWipe', 'iceBaths', 'injuryRepair']);
@@ -109,11 +110,19 @@ export function emptyCardPolicyStats(): CardPolicyStats {
   return {cardsKept:{}, cardsPlayed:{}, recoveriesPlayed:0, reachedLevelIII:0, levelIII:[], picksPassed:0, restedStarters:0, decisions:0, mistakes:0};
 }
 
-export function createCardPolicy(config: PersonaConfig, seed: number) {
+type LevelIIIEvent = CardPolicyStats['levelIII'][number];
+interface CardPolicyObserver {
+  cardPlayed(id: RecoveryId, before: GameState, after: GameState): void;
+}
+
+export function createCardPolicy(config: PersonaConfig, seed: number, observer?: CardPolicyObserver) {
   // Neither the match, game deck, nor the shared persona's decision RNG is touched.
   const rng = makeRng(seed ^ 0x857c4);
   const levelThree = new Set<string>();
   let stats = emptyCardPolicyStats();
+  const seenHeldIII = observer ? new Set<string>() : undefined;
+  const seenActiveIII = observer ? new Set<string>() : undefined;
+  let heldIII: LevelIIIEvent[] = [], activeIII: LevelIIIEvent[] = [];
   function slip(): boolean {
     stats.decisions++;
     if (rng.next() >= config.mistakeRate) return false;
@@ -121,26 +130,46 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
     return true;
   }
   function acted(action: () => {ok: boolean}): boolean {
-    const from = getState().cardWeek!.history.length;
+    const before = getState();
+    const from = before.cardWeek!.history.length;
     if (!action().ok) return false;
-    const cw = getState().cardWeek!;
+    const state = getState();
+    const cw = state.cardWeek!;
     for (const entry of cw.history.slice(from)) {
       if (entry.action === 'pass') stats.picksPassed++;
       const kind = cardDefById(entry.cardId)?.kind;
       if (!kind) continue;
       const tally = entry.action === 'take' ? stats.cardsKept : entry.action === 'play' ? stats.cardsPlayed : null;
       if (tally) tally[kind] = (tally[kind] ?? 0) + 1;
-      if (entry.action === 'play' && RECOVERY_CARDS.has(entry.cardId)) stats.recoveriesPlayed++;
+      if (entry.action === 'play' && isRecoveryId(entry.cardId)) {
+        stats.recoveriesPlayed++;
+        observer?.cardPlayed(entry.cardId,before,state);
+      }
+    }
+    let regularRoundsPlayed: number | undefined;
+    function progression(cardId: string): LevelIIIEvent {
+      if (regularRoundsPlayed === undefined) {
+        const view = leagueSeasonView(state);
+        regularRoundsPlayed = view?.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'league'
+          && f.status === 'completed' && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId)).length ?? 0;
+      }
+      return {cardId,week:state.week,regularRoundsPlayed};
     }
     for (const card of [...cw.hand, ...cw.active]) {
       if (card.level !== 3 || levelThree.has(card.cardId)) continue;
       levelThree.add(card.cardId);
       stats.reachedLevelIII++;
-      const state = getState();
-      const view = leagueSeasonView(state);
-      const regularRoundsPlayed = view?.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'league'
-        && f.status === 'completed' && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId)).length ?? 0;
-      stats.levelIII.push({cardId:card.cardId, week:state.week, regularRoundsPlayed});
+      stats.levelIII.push(progression(card.cardId));
+    }
+    if (seenHeldIII && seenActiveIII) {
+      for (const card of cw.hand) if (card.level === 3 && !seenHeldIII.has(card.cardId)) {
+        seenHeldIII.add(card.cardId);
+        heldIII.push(progression(card.cardId));
+      }
+      for (const card of cw.active) if (card.level === 3 && !seenActiveIII.has(card.cardId)) {
+        seenActiveIII.add(card.cardId);
+        activeIII.push(progression(card.cardId));
+      }
     }
     return true;
   }
@@ -202,6 +231,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
       }
     },
     snapshot: () => structuredClone(stats),
-    newSeason: () => { stats = emptyCardPolicyStats(); },
+    progressionDiagnostics: () => structuredClone({held:heldIII,activated:activeIII}),
+    newSeason: () => { stats = emptyCardPolicyStats(); heldIII = []; activeIII = []; },
   };
 }

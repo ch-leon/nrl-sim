@@ -21,6 +21,7 @@ import { levelPointSpendMode, setSpendMode } from '../../systems/training';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
 import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
+import { createFatigueObserver } from './fatigueObserver';
 import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
 import { personaById } from './index';
 import { createPersonaManager } from './policy';
@@ -60,6 +61,10 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   injuryWeeksLost: number;
   bonusEventsEntered: number;
   bonusEvents?: BonusEventObservation;
+  fatigueDiagnostics?: {
+    intervals: ReturnType<ReturnType<typeof createFatigueObserver>['snapshot']>;
+    levelIII: ReturnType<ReturnType<typeof createCardPolicy>['progressionDiagnostics']>;
+  };
   startersAtKickoff: number;
   startersAbove60: number;
   fixtures: LeagueMatchSample[];
@@ -68,6 +73,7 @@ export interface LeaguePersonaResult {
   careerMode: 'league';
   cardWeek: boolean;
   bonusEvents?: BonusEventCohort;
+  observeFatigue?: true;
   pack: 'au' | 'uk';
   persona: string;
   difficulty: NonNullable<SoakOptions['difficulty']>;
@@ -109,6 +115,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   const result: LeaguePersonaResult = {
     careerMode: 'league', cardWeek: options.cardWeek ?? false, pack: options.pack ?? 'au',
     ...(options.bonusEvents ? { bonusEvents: options.bonusEvents } : {}),
+    ...(options.observeFatigue ? { observeFatigue:true as const } : {}),
     persona: config.id, difficulty: options.difficulty ?? 'normal', seed: options.seed,
     intervals: 0, saves: [], seasons: [], problems: [],
   };
@@ -168,7 +175,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       return weeklyIncome(s) + gate - weeklyWages(s) - weeklyUpkeep(s) - weeklyOverhead(s);
     },
   });
-  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed) : null;
+  const fatigueObserver = options.observeFatigue ? createFatigueObserver() : null;
+  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined) : null;
   const bonusPolicy = options.bonusEvents ? createLeagueBonusPolicy(options.bonusEvents, restAbove(config)) : null;
   function sample(state: GameState, status: LeaguePersonaSeason['status']): LeaguePersonaSeason {
     const view = leagueSeasonView(state);
@@ -210,6 +218,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       bonusEventsEntered: Number(currentSkillsCamp(state)?.status === 'completed') + cupTiesPlayed
         + Number(bonus?.showground.outcome === 'completed'),
       ...(bonus ? { bonusEvents: bonus } : {}),
+      ...(fatigueObserver ? { fatigueDiagnostics:{
+        intervals:fatigueObserver.snapshot(),
+        levelIII:cardPolicy?.progressionDiagnostics() ?? {held:[],activated:[]},
+      }} : {}),
       startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
     };
   }
@@ -228,8 +240,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       injuryWeeksLost += getState().squad.filter(p => p.injuredWeeks > 0).length;
     }, {trials:true});
     // Observe the exact production kick-off, after weekly recovery has run.
-    bus.on('match:started', ({fixture, home, away}) => {
+    bus.on('match:started', event => {
+      const {fixture,home,away} = event;
       const s = getState();
+      fatigueObserver?.kickoff(s,event);
       const own = home.clubId === s.clubId ? home : away;
       if (own.clubId !== s.clubId) return;
       if (!fixture.id || kickoffs.has(fixture.id)) throw new Error('missing or repeated structural kick-off id');
@@ -255,17 +269,24 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       kickoffs.clear();
       cardPolicy?.newSeason();
       bonusPolicy?.newSeason();
+      fatigueObserver?.newSeason();
       while (!getState().sacked && getState().competitions!.leagueCareer!.phase === 'active'
         && (options.weeks === undefined || result.intervals < options.weeks)) {
         const before = getState();
         stage = `season ${season}, week ${before.week}`;
+        fatigueObserver?.begin(before);
+        fatigueObserver?.capture('beforeOffers',before);
         cardPolicy?.settleOffers();
+        fatigueObserver?.capture('afterOffers',getState());
         manager.weekly();
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
+        fatigueObserver?.capture('beforeRotation',getState());
         if (next?.slot === before.week) cardPolicy?.rest();
+        fatigueObserver?.capture('afterRotation',getState());
         bookCamp(restAbove(config)); // Off arm fatigue is always zero.
         if (bonusPolicy) await bonusPolicy.beforeInterval();
+        fatigueObserver?.capture('final',getState());
         advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
         check('after advancing');
         const after = getState();

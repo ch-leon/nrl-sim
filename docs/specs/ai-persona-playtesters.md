@@ -266,3 +266,28 @@ npm run soak -- --personas all --card-week --bonus-events cup-showground --pack 
   squad strength and extend the Cup run; report that exposure change, not just
   aggregate fatigue. Sampling a few Normal seeds verifies the policy path, not
   a conclusion about game balance or tuning across all difficulties.
+
+#### Observe fatigue and card progression without changing decisions
+
+Add `--observe-fatigue` to either League arm for raw JSON instrumentation.
+The bots still choose recovery and rest from **stored fatigue before advancing**
+using their existing thresholds; they do not use the new forecast as policy
+input. For each interval, data shows the same production weekly recovery rule
+applied to the current booked side before offers, after offers, before and after
+rotation, and immediately before advancing. Starter and bench roles are recorded
+separately. Fatigue for the real side is joined to the final projection by
+unique saved fixture ID and player ID. A fixture not yet scheduled when the
+button is pressed (such as an unmaterialised Cup draw) is identified as such.
+Late formation or availability changes can change roles without changing a
+player's correctly projected fatigue. Nonplaying intervals are not evidence of
+a match start or an avoided exposure.
+
+Successful fatigue wipe, ice baths and injury repair are logged separately
+with each affected player's exact before/after injury, stored fatigue and
+projected kickoff fatigue. The coarse before/after-offer snapshots also include
+recruits and other card actions and cannot be used to attribute fatigue changes
+to a single card. The raw record separately dates each card ID's first level
+III in the hand and its first actual level III activation, retaining the
+existing combined first-seen stat. Bench/lineup, cards, seeds and results are
+otherwise unchanged. Do not read "number of actual tired starters" alone as the
+number who would have started tired without recovery or team selection.

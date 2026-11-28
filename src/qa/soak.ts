@@ -69,6 +69,7 @@ export interface SoakOptions {
   careerMode?: 'league';
   cardWeek?: boolean;
   bonusEvents?: BonusEventCohort;
+  observeFatigue?: boolean;
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
   /** Start from a save of this version (built from the fresh game) instead of v-current. */
