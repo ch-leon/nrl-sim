@@ -233,3 +233,61 @@ JSON and Markdown outputs; Classic baselines and diary options do not apply.
   at each level III transition, to distinguish mid-season from a late upgrade.
   Partial and sacked careers are visibly separate endpoints. The report does
   not change any tuning or claim balance from a one-seed smoke run.
+
+### Optional bonus-event cohorts (#858 preparation)
+
+Leave the ordinary Skills Camp-only comparison unchanged. To test a busier
+calendar, add the **same** opt-in flag to **both** matched commands:
+
+```bash
+npm run soak -- --personas all --career-mode league --bonus-events cup-showground --pack au --difficulties normal --seasons 1 --seeds 2 --jobs 4 --json work/bonus-au-off.json
+npm run soak -- --personas all --card-week --bonus-events cup-showground --pack au --difficulties normal --seasons 1 --seeds 2 --jobs 4 --json work/bonus-au-on.json
+```
+
+- `cup` accepts the real Open Cup offer at the first playable week of a season.
+  Subsequent ties are earned by actual results; a knockout, forfeit or bye is
+  not an extra played tie. `cup-showground` adds the first Showground
+  individual challenge, not the invitation-only edition.
+- At the last registration week, the Showground bot prefers a fit selected
+  starter and then the strongest fit alternative. It reviews the production
+  eligibility and cover first, then skips candidates above the persona's fatigue
+  line. Those skipped players are recorded independently from rejected roster
+  requests. At departure the bot withdraws a booked player above its line
+  rather than fabricating a late substitution; otherwise it uses the normal
+  start and finish commands. Production eligibility failures at departure are
+  recorded separately. A completed event is verified after the actual return.
+- Output additionally records entry week, played Cup ties, participant choices
+  and refusals, fatigue at departure decision and after return, and the real
+  match-day bench IDs. The season bonus-event count includes a completed
+  Skills Camp, a completed Showground, and each Cup tie actually played.
+  Don't pool these optional cohorts with the ordinary matched baseline or
+  assume that offering an event means the club qualified or could field a player.
+- Cup advancement and challenge awards depend on actual play. Cards can improve
+  squad strength and extend the Cup run; report that exposure change, not just
+  aggregate fatigue. Sampling a few Normal seeds verifies the policy path, not
+  a conclusion about game balance or tuning across all difficulties.
+
+#### Observe fatigue and card progression without changing decisions
+
+Add `--observe-fatigue` to either League arm for raw JSON instrumentation.
+The bots still choose recovery and rest from **stored fatigue before advancing**
+using their existing thresholds; they do not use the new forecast as policy
+input. For each interval, data shows the same production weekly recovery rule
+applied to the current booked side before offers, after offers, before and after
+rotation, and immediately before advancing. Starter and bench roles are recorded
+separately. Fatigue for the real side is joined to the final projection by
+unique saved fixture ID and player ID. A fixture not yet scheduled when the
+button is pressed (such as an unmaterialised Cup draw) is identified as such.
+Late formation or availability changes can change roles without changing a
+player's correctly projected fatigue. Nonplaying intervals are not evidence of
+a match start or an avoided exposure.
+
+Successful fatigue wipe, ice baths and injury repair are logged separately
+with each affected player's exact before/after injury, stored fatigue and
+projected kickoff fatigue. The coarse before/after-offer snapshots also include
+recruits and other card actions and cannot be used to attribute fatigue changes
+to a single card. The raw record separately dates each card ID's first level
+III in the hand and its first actual level III activation, retaining the
+existing combined first-seen stat. Bench/lineup, cards, seeds and results are
+otherwise unchanged. Do not read "number of actual tired starters" alone as the
+number who would have started tired without recovery or team selection.

@@ -20,6 +20,8 @@ import { awayPlayerIds } from '../../systems/playerAvailability';
 import { levelPointSpendMode, setSpendMode } from '../../systems/training';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
+import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
+import { createFatigueObserver } from './fatigueObserver';
 import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
 import { personaById } from './index';
 import { createPersonaManager } from './policy';
@@ -29,6 +31,7 @@ const homes = { au: { town: 'Brisbane', country: 'AU' }, uk: { town: 'Leeds', co
 type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
 interface Kickoff {
   starters: {id: string; fatigue: number}[];
+  benchIds?: string[];
   injuries: {playerId: string | null; weeks: number}[];
   score: {homeScore: number; awayScore: number} | null;
 }
@@ -57,6 +60,11 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   injuries: number;
   injuryWeeksLost: number;
   bonusEventsEntered: number;
+  bonusEvents?: BonusEventObservation;
+  fatigueDiagnostics?: {
+    intervals: ReturnType<ReturnType<typeof createFatigueObserver>['snapshot']>;
+    levelIII: ReturnType<ReturnType<typeof createCardPolicy>['progressionDiagnostics']>;
+  };
   startersAtKickoff: number;
   startersAbove60: number;
   fixtures: LeagueMatchSample[];
@@ -64,6 +72,8 @@ interface LeaguePersonaSeason extends CardPolicyStats {
 export interface LeaguePersonaResult {
   careerMode: 'league';
   cardWeek: boolean;
+  bonusEvents?: BonusEventCohort;
+  observeFatigue?: true;
   pack: 'au' | 'uk';
   persona: string;
   difficulty: NonNullable<SoakOptions['difficulty']>;
@@ -104,6 +114,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   }
   const result: LeaguePersonaResult = {
     careerMode: 'league', cardWeek: options.cardWeek ?? false, pack: options.pack ?? 'au',
+    ...(options.bonusEvents ? { bonusEvents: options.bonusEvents } : {}),
+    ...(options.observeFatigue ? { observeFatigue:true as const } : {}),
     persona: config.id, difficulty: options.difficulty ?? 'normal', seed: options.seed,
     intervals: 0, saves: [], seasons: [], problems: [],
   };
@@ -163,7 +175,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       return weeklyIncome(s) + gate - weeklyWages(s) - weeklyUpkeep(s) - weeklyOverhead(s);
     },
   });
-  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed) : null;
+  const fatigueObserver = options.observeFatigue ? createFatigueObserver() : null;
+  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined) : null;
+  const bonusPolicy = options.bonusEvents ? createLeagueBonusPolicy(options.bonusEvents, restAbove(config)) : null;
   function sample(state: GameState, status: LeaguePersonaSeason['status']): LeaguePersonaSeason {
     const view = leagueSeasonView(state);
     if (!view) throw new Error('no real League is available to read');
@@ -194,12 +208,20 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     }
     const club = view.ladder.findIndex(row => row.clubId === state.clubId);
     const starters = fixtures.filter(f => f.kind === 'regular' || f.kind === 'final').flatMap(f => f.starters);
+    const cupTiesPlayed = fixtures.filter(f => f.kind === 'cup' && f.decider !== 'forfeit').length;
+    const bonus = bonusPolicy?.snapshot(cupTiesPlayed);
     return {
       ...(cardPolicy?.snapshot() ?? emptyCardPolicyStats()), season: state.season, status, leagueId: view.division.id,
       cash: state.money, cashRound7, wins, draws, losses, ladderPosition: club === -1 ? null : club + 1,
       premiership: history?.premiership ?? false, strikes: state.cardWeek?.strikes.season === state.season ? state.cardWeek.strikes.count : 0,
       patience: state.boardPatience, injuries: fixtures.reduce((sum,f) => sum + f.injuries.length,0), injuryWeeksLost,
-      bonusEventsEntered: Number(currentSkillsCamp(state)?.status === 'completed') + fixtures.filter(f => f.kind === 'cup' && f.decider !== 'forfeit').length,
+      bonusEventsEntered: Number(currentSkillsCamp(state)?.status === 'completed') + cupTiesPlayed
+        + Number(bonus?.showground.outcome === 'completed'),
+      ...(bonus ? { bonusEvents: bonus } : {}),
+      ...(fatigueObserver ? { fatigueDiagnostics:{
+        intervals:fatigueObserver.snapshot(),
+        levelIII:cardPolicy?.progressionDiagnostics() ?? {held:[],activated:[]},
+      }} : {}),
       startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
     };
   }
@@ -218,8 +240,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       injuryWeeksLost += getState().squad.filter(p => p.injuredWeeks > 0).length;
     }, {trials:true});
     // Observe the exact production kick-off, after weekly recovery has run.
-    bus.on('match:started', ({fixture, home, away}) => {
+    bus.on('match:started', event => {
+      const {fixture,home,away} = event;
       const s = getState();
+      fatigueObserver?.kickoff(s,event);
       const own = home.clubId === s.clubId ? home : away;
       if (own.clubId !== s.clubId) return;
       if (!fixture.id || kickoffs.has(fixture.id)) throw new Error('missing or repeated structural kick-off id');
@@ -228,7 +252,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         return { id: p.id, fatigue: weeklyFatigueOf(s, p.id) };
       });
       if (new Set(starters.map(p => p.id)).size !== starters.length) throw new Error('kick-off starter repeated');
-      kickoffs.set(fixture.id, { starters, injuries: [], score: null });
+      const benchIds = bonusPolicy ? (own.bench ?? []).flatMap(p => p.id ? [p.id] : []) : undefined;
+      kickoffs.set(fixture.id, { starters, injuries: [], score: null, ...(benchIds ? {benchIds} : {}) });
     });
     bus.on('match:finished', ({fixture, result: score}) => {
       if (!fixture.id) throw new Error('full time missing structural fixture id');
@@ -243,22 +268,32 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       cashRound7 = null;
       kickoffs.clear();
       cardPolicy?.newSeason();
+      bonusPolicy?.newSeason();
+      fatigueObserver?.newSeason();
       while (!getState().sacked && getState().competitions!.leagueCareer!.phase === 'active'
         && (options.weeks === undefined || result.intervals < options.weeks)) {
         const before = getState();
         stage = `season ${season}, week ${before.week}`;
+        fatigueObserver?.begin(before);
+        fatigueObserver?.capture('beforeOffers',before);
         cardPolicy?.settleOffers();
+        fatigueObserver?.capture('afterOffers',getState());
         manager.weekly();
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
+        fatigueObserver?.capture('beforeRotation',getState());
         if (next?.slot === before.week) cardPolicy?.rest();
+        fatigueObserver?.capture('afterRotation',getState());
         bookCamp(restAbove(config)); // Off arm fatigue is always zero.
+        if (bonusPolicy) await bonusPolicy.beforeInterval();
+        fatigueObserver?.capture('final',getState());
         advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
         check('after advancing');
         const after = getState();
         if (after.competitions!.calendar!.elapsedIntervals !== before.competitions!.calendar!.elapsedIntervals + 1) {
           throw new Error('calendar interval did not advance exactly once');
         }
+        bonusPolicy?.afterInterval();
         manager.spendPoints();
         result.intervals++;
         if (next?.slot === before.week && next.stageKind === 'league' && next.fixture.round === 7) cashRound7 = getState().money;
@@ -293,6 +328,19 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
       `${s.wins}-${s.draws}-${s.losses}`, s.ladderPosition ?? 'n/a', s.strikes, s.patience, s.injuries, s.injuryWeeksLost,
       `${s.startersAbove60}/${s.startersAtKickoff}`, s.bonusEventsEntered, kinds(s.cardsKept), kinds(s.cardsPlayed),
       s.recoveriesPlayed, s.reachedLevelIII, s.cashRound7 ?? 'n/a', s.cash].join(' | ')} |`);
+  }
+  const cohortResults = results.filter(r => r.bonusEvents);
+  if (cohortResults.length) {
+    lines.push('', '## Opt-in bonus events', '',
+      '| Pack | Persona | Arm | Seed | Season | Cohort | Cup entered week | Cup ties played | Showground | Fatigue at decision → return | Too-tired alternatives |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+    for (const result of cohortResults) for (const s of result.seasons) if (s.bonusEvents) {
+      const event = s.bonusEvents;
+      lines.push(`| ${[result.pack, result.persona, result.cardWeek ? 'on' : 'off', result.seed, s.season, result.bonusEvents,
+        event.cupEnteredWeek ?? 'n/a', event.openCupTiesPlayed, event.showground.outcome,
+        `${event.showground.dueFatigue ?? 'n/a'} → ${event.showground.fatigueAfterReturn ?? 'n/a'}`,
+        event.showground.consideredTooTired.length].join(' | ')} |`);
+    }
   }
   const problems = results.flatMap(r => r.problems.map(p => `- ${r.pack}/${r.persona}/${r.difficulty}/${r.seed}: ${p}`));
   return [...lines, '', '## Problems', ...(problems.length ? problems : ['None.']), ''].join('\n');
