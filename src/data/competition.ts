@@ -292,21 +292,31 @@ export function standingsOrder(clubs: readonly string[], fixtures: readonly Comp
   let cohorts = [[...clubs]];
   for (const criterion of ['points', ...policy.tieBreakers]) {
     cohorts = cohorts.flatMap(cohort => {
-      const group = new Set(cohort);
+      // A club already split off can never move under a later tie-breaker.
+      if (cohort.length <= 1) return [cohort];
+      let tiedPoints: Map<string, number> | undefined;
       const metric = (id: string): number => {
         const row = rows.get(id)!;
         if (criterion === 'points') return row.points;
         if (criterion === 'points-difference') return row.difference;
         if (criterion === 'points-for') return row.scored;
         if (criterion === 'frozen-order') return -frozen.indexOf(id);
-        return fixtures.reduce((total, f) => {
-          if (!group.has(f.homeId) || !group.has(f.awayId)) return total;
-          const r = f.result!;
-          return total + (f.homeId === id ? points(r.homeScore, r.awayScore) : f.awayId === id ? points(r.awayScore, r.homeScore) : 0);
-        }, 0);
+        if (!tiedPoints) {
+          // Only games wholly within this tied cohort count. Tally them once,
+          // rather than scanning the whole round history again for each club.
+          tiedPoints = new Map(cohort.map(club => [club, 0]));
+          for (const f of fixtures) {
+            const home = tiedPoints.get(f.homeId), away = tiedPoints.get(f.awayId);
+            if (home === undefined || away === undefined) continue;
+            const r = f.result!;
+            tiedPoints.set(f.homeId, home + points(r.homeScore, r.awayScore));
+            if (f.awayId !== f.homeId) tiedPoints.set(f.awayId, away + points(r.awayScore, r.homeScore));
+          }
+        }
+        return tiedPoints.get(id)!;
       };
       const buckets = new Map<number, string[]>();
-      for (const id of cohort) { const n = metric(id); buckets.set(n, [...(buckets.get(n) ?? []), id]); }
+      for (const id of cohort) { const n = metric(id); const bucket = buckets.get(n); if (bucket) bucket.push(id); else buckets.set(n, [id]); }
       return [...buckets].sort(([a], [b]) => b - a).map(([, ids]) => ids);
     });
   }
