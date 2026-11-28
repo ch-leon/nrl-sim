@@ -166,3 +166,9 @@ in the queue.
 
 `v41-card-week-fatigue.json.gz` uses the v40 half-pick career with the v41
 fatigue field populated at 50 and 100 for two squad members.
+
+### v42 Card week save with recovery cards
+
+`v42-card-week-recovery.json.gz` migrates the v41 fatigue fixture, takes two
+Fatigue wipe cards from separate picks, and saves with Ice baths waiting in
+the next pick. It was captured through the slot writer.

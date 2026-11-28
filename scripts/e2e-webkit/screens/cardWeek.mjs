@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, setupStep } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const CARDS = '[data-cards-screen]';
@@ -26,7 +26,7 @@ async function checkPick(page, portrait, count = 5, decree = false) {
   }
   const actions = await page.locator(`${PICK} .nrl-card-face button, ${PICK} [data-card-reroll], ${PICK} [data-card-pass]`).evaluateAll(buttons =>
     buttons.map(button => [button.offsetWidth, button.offsetHeight]));
-  const tier = decree ? /Rest of season/ : /Level (I|II|III)/;
+  const tier = decree ? /Rest of season/ : /Level (I|II|III)|Recovery/;
   assert.ok((await cards.locator('.nrl-card-tier').allTextContents()).every(text => tier.test(text)));
   assert.ok(actions.every(([width, height]) => width >= 44 && height >= 44), JSON.stringify(actions));
   const lastAction = cards.last().locator('button').first();
@@ -37,6 +37,68 @@ async function checkPick(page, portrait, count = 5, decree = false) {
     return box.top >= scroll.top - 1 && box.bottom <= scroll.bottom + 1;
   }), 'Last card action must be reachable by scrolling');
   await page.locator(`${PICK} h2`).scrollIntoViewIfNeeded();
+}
+
+async function checkFatigueScreens(page, out) {
+  const expected = await page.evaluate(() => {
+    const state = window.__nrlState();
+    const id = state.lineup.starters[0];
+    const player = state.squad.find(p => p.id === id);
+    state.cardWeek.weeklyFatigue[id] = 81;
+    const byDate = state.competitions.instances.filter(i => i.definition.format.kind === 'league')
+      .flatMap(i => i.fixtures).filter(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))
+      .sort((a, b) => a.slot - b.slot);
+    const afterCamp = byDate[1];
+    const opponent = state.league.clubs.find(c => c.id !== state.clubId && [afterCamp.homeId, afterCamp.awayId].includes(c.id));
+    return { id, name: player.name, size: state.squad.length, fixture: `Round ${afterCamp.round} v ${opponent.name}` };
+  });
+
+  await openNav(page, 'squad');
+  const bar = page.locator(`[data-weekly-fatigue="${expected.id}"]`);
+  assert.equal(await page.locator('[role="meter"][data-weekly-fatigue]').count(), expected.size);
+  assert.equal(await bar.getAttribute('aria-label'), `${expected.name} weekly fatigue`);
+  assert.equal(await bar.getAttribute('aria-valuenow'), '81');
+  assert.match(await bar.getAttribute('aria-valuetext'), /high injury risk/);
+  await bar.scrollIntoViewIfNeeded();
+  assert.ok(await bar.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.width > 10 && box.height > 0;
+  }), 'The Squad fatigue bar fits within the phone viewport');
+  await page.screenshot({ animations: 'disabled', path: join(out, '667x375-squad-fatigue.png') });
+
+  await openNav(page, 'lineup');
+  const starter = page.locator(`[data-player-open="${expected.id}"]`);
+  await starter.scrollIntoViewIfNeeded();
+  assert.match(await starter.getAttribute('aria-label'), /fatigue 81.*high injury risk.*Starts at .* energy/i);
+  assert.ok(await bar.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.width > 10;
+  }), 'The Lineup fatigue bar fits within the phone viewport');
+  await page.locator('[data-fatigue-match-preview] summary').tap();
+  assert.match(await page.locator('[data-fatigue-match-preview]').textContent(), /Trial.*Fatigue .* → .*Kicks off Round 1/is);
+  await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-fatigue.png') });
+
+  await page.evaluate(id => { delete window.__nrlState().cardWeek.weeklyFatigue[id]; }, expected.id);
+  await openNav(page, 'club');
+  await page.locator('[data-open-events]').tap();
+  await page.locator('[data-open-opportunity="skills-camp"]').tap();
+  await page.locator('[data-camp-player]').selectOption(expected.id);
+  await page.locator('[data-camp-review]').tap();
+  const preview = page.locator(`[data-fatigue-event-preview="${expected.id}"]`);
+  assert.equal(await preview.textContent(), `Fatigue 0 → 20 at the event. Kicks off ${expected.fixture} on 0, at 100% energy.`);
+  for (const [width, height] of [[667, 375], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await preview.scrollIntoViewIfNeeded();
+    assert.ok(await preview.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    }), 'The booking preview wraps within the phone viewport');
+    await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-camp-fatigue.png`) });
+  }
+  await page.locator('[data-camp-dialog]').getByRole('button', { name: 'Close', exact: true }).tap();
+  await page.locator('[data-camp-dialog]').waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 667, height: 375 });
+  log('ok weekly fatigue meters, trial and camp forecast at iPhone widths');
 }
 
 export async function runCardWeek(browser) {
@@ -85,6 +147,7 @@ export async function runCardWeek(browser) {
     await page.screenshot({ animations: 'disabled', path: join(out, '667x375-pick.png') });
 
     await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+    await checkFatigueScreens(page, out);
     await page.locator('[data-screen="cards"]').tap();
     const offers = page.locator(`${CARDS} [data-cards-offer]`);
     await offers.last().waitFor();
@@ -220,6 +283,48 @@ export async function runCardWeek(browser) {
     await decree.getByRole('button', { name: 'Adopt Fortress' }).tap();
     await page.locator(CARDS).waitFor();
     assert.match(await page.locator(CARDS).textContent(), /Fortress · Rest of season/);
+    await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
+    await page.setViewportSize({ width: 667, height: 375 });
+    const playerId = await page.evaluate(() => {
+      const state = window.__nrlState();
+      const id = state.lineup.starters[0];
+      const cw = state.cardWeek;
+      cw.weeklyFatigue[id] = 81;
+      cw.owed = 2;
+      cw.offers = Array.from({ length: 2 }, () => ({
+        kind: 'match', season: state.season, week: state.week, grant: ++cw.grants, keptCardIds: [],
+        cards: ['iceBaths', 'fatigueWipe'].map(cardId => ({ cardId, kind: 'recovery' })),
+      }));
+      return id;
+    });
+    await openNav(page, 'cards');
+    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    for (const id of ['iceBaths', 'fatigueWipe']) await page.locator(`${PICK} [data-card-id="${id}"]`).tap();
+    await page.locator(PICK).waitFor({ state: 'detached' });
+    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    const recovery = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Fatigue wipe' });
+    assert.match(await recovery.textContent(), /You can hold 2 recovery cards\. Play one first\./);
+    assert.equal(await recovery.getByRole('button', { name: 'Take Fatigue wipe' }).isDisabled(), true);
+    const use = recovery.getByRole('button', { name: 'Play Fatigue wipe now' });
+    assert.equal(await use.isEnabled(), true);
+    await use.tap();
+    const receiver = page.locator(`${PICK} [data-card-target="${playerId}"]`);
+    assert.match(await receiver.textContent(), /Fatigue 81 → 0/);
+    for (const [width, height] of [[667, 375], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await receiver.scrollIntoViewIfNeeded();
+      const box = await receiver.boundingBox();
+      assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+      await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-recovery-target.png`) });
+    }
+    await receiver.tap();
+    assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id] ?? 0, playerId), 0);
+    assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.filter(c => c.offered.kind === 'recovery').length), 2);
+    await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+    await openNav(page, 'lineup');
+    const freshStarter = page.locator(`[data-player-open="${playerId}"]`);
+    assert.match(await freshStarter.getAttribute('aria-label'), /fatigue 0.*Starts at 100% energy/i);
+    log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;
