@@ -47,6 +47,7 @@ import { upgradeFacility } from '../world/placement';
 import { addFacility } from '../data/club';
 import { personaById, type PersonaConfig } from './personas';
 import { createPersonaManager } from './personas/policy';
+import type { BonusEventCohort } from './personas/bonusEvents';
 import { observeCareer, careerRoundTrip, emptyCareerMetrics, type CareerMetrics, type SaveHealth } from './personas/metrics';
 
 /** Existing reference managers, or a config-driven persona policy. */
@@ -67,6 +68,7 @@ export interface SoakOptions {
   /** CLI opt-in. Omitted always means the unchanged Classic soak. */
   careerMode?: 'league';
   cardWeek?: boolean;
+  bonusEvents?: BonusEventCohort;
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
   /** Start from a save of this version (built from the fresh game) instead of v-current. */
