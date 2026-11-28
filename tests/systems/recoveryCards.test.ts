@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
 import { loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeCard, cardHandView, cardOfferView, drawOffer, passCard, plantCard, playCard, playPickCard, recoveryCandidates, takeCard, type CardTake } from '../../src/systems/cardWeek';
 import { isSelectable } from '../../src/systems/lineup';
@@ -94,6 +97,22 @@ describe('recovery card effects', () => {
 
 describe('holding and saving recovery cards', () => {
   const add = (s: GameState, id: string) => updated(takeCard(updated(plantCard(s, id)), 0));
+
+  it('loads the v42 recovery fixture with both held copies and the saved offer in order', () => {
+    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v42-card-week-recovery.json.gz', import.meta.url))).toString();
+    const raw = JSON.parse(bytes) as GameState;
+    const storage = new Map([[slotKey(1), bytes]]);
+    __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
+      removeItem: key => { storage.delete(key); } });
+    __unlockSaves(); setActiveSlot(1);
+    const loaded = loadSlot(1);
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.repairs).toEqual([]);
+    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(loaded.state.cardWeek!.hand.filter(h => h.offered.kind === 'recovery').map(h => [h.cardId, h.level]))
+      .toEqual([['fatigueWipe', 1], ['fatigueWipe', 1]]);
+    expect(loaded.state.cardWeek!.offers[0]!.cards[0]).toEqual({ cardId: 'iceBaths', kind: 'recovery' });
+  });
 
   it('keeps duplicates separately, caps them at two, and allows direct play or pass without touching the hand', () => {
     const full = add(add(tired(), 'fatigueWipe'), 'fatigueWipe');
