@@ -49,6 +49,8 @@ Intervals are descriptive 95% paired t intervals for on minus off. Each of the 2
 | --- | --- | --- | --- |
 | `CARD_WEEK.PICKS.match.keep` | 2 | Test 1 with five cards shown | Fewer keeps reduce opportunities for duplicates. Re-run the matched matrix to see whether level III arrives later and quantify the effect on wins, recovery use and board outcomes. |
 
+[Follow-up #902](https://github.com/ch-leon/nrl-sim/issues/902)
+
 ## By persona and difficulty
 
 Each cell contains 20 pairs. Values run from off to on. The tired-starter share was 0% in every cell, with zero spread.
