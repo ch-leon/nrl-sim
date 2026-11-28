@@ -10,7 +10,7 @@ import { savedTrialDefinitions } from '../data/leagueSchedule';
 import { MARKET_SHORTLIST_SIZE } from './playerCareer';
 import { juniorCount } from './youth';
 import { divisionTrialDefinitionId } from '../data/divisions';
-import { competitionLadder, competitionRulesProblem, structuralPolicyProblem } from './competitionCalendar';
+import { competitionLadder, competitionRulesProblem, leagueValidationRuntimeKey, structuralPolicyProblem } from './competitionCalendar';
 import { isOpenCupInstance } from './openCup';
 import { entryQuote } from './leagueEntryQuote';
 import { leagueAccessFromClose } from './leagueSelection';
@@ -106,9 +106,21 @@ function capacityProblem(state: GameState): string | null {
 
 interface LeagueStateProblem { reason: 'invalid' | 'unsupported'; message: string; }
 
+// Reuse the whole-save admission only while its evidence and runtime agree.
+const admissions = new WeakMap<GameState, {runningCamp: RunningCamp | undefined; runningChallenge: IndividualChallengeRecord | undefined; runtime: string; problem: LeagueStateProblem | null}>();
+
 /** Strict admission of an already marked League save. Does not select a pack,
  * install the state, recover prototypes or grant entry to a storage namespace. */
 export function leagueCareerStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): LeagueStateProblem | null {
+  const runtime = leagueValidationRuntimeKey();
+  const seen = admissions.get(state);
+  if (seen && seen.runningCamp === runningCamp && seen.runningChallenge === runningChallenge && seen.runtime === runtime) return seen.problem;
+  const problem = admissionProblem(state, runningCamp, runningChallenge);
+  admissions.set(state, {runningCamp, runningChallenge, runtime, problem});
+  return problem;
+}
+
+function admissionProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): LeagueStateProblem | null {
   try {
     const c = state.competitions;
     const progress = c?.leagueCareer;
