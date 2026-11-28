@@ -1125,6 +1125,7 @@ describe('League match offers', () => {
       ...p, stats: { speed: STAT_MAX, strength: STAT_MAX, stamina: STAT_MAX, handling: STAT_MAX, kicking: STAT_MAX, footyIQ: STAT_MAX },
     }));
     const normalIds = new Set(CARDS.map(card => card.id));
+    const draws = [];
     // A strong squad used to trigger the fallback to a rival set play.
     for (let rng = 0; rng < 128; rng++) {
       const squad = rng % 2 === 0 ? state.squad : strongSquad;
@@ -1142,7 +1143,10 @@ describe('League match offers', () => {
       }
       expect(rerolled.rngSeed).toBe(state.rngSeed);
       expect(rerolled.eventDeck).toEqual(state.eventDeck);
+      draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
+    // Captured on main before staff could supply cards.
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"b0876eb0d64d6c6334f05d5c44bb23f844c2090902009981861535405603622d"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
