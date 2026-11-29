@@ -22,7 +22,7 @@ import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
-import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, WEEKLY_FATIGUE, cardDefById, coachedPlayCardId } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, WEEKLY_FATIGUE, cardDefById, coachedPlayCardId } from '../data/cards';
 
 export interface SaveRepair { field: string; problem: string; repair: string; rationale: string; notification: string }
 export const REPAIR_NOTICE = 'Career lineup repaired. The original save has been kept in recovery.';
@@ -290,6 +290,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
           return !def || def.kind === 'decree' || (def.kind === 'recovery' && version < RECOVERY_CARD_SAVE_VERSION)
             || (def.kind === 'blueprint' && version < BLUEPRINT_SAVE_VERSION)
             || (def.kind === 'capBoost' && version < CAP_BOOST_SAVE_VERSION)
+            || (def.kind === 'training' && version < TRAINING_CARD_SAVE_VERSION)
             || (id.startsWith('staff-play:') && version < STAFF_CARD_SAVE_VERSION)
             || o.cards.some(card => card.cardId === id);
         })) return false;
@@ -311,7 +312,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
   if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
     && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.kind !== 'capBoost'
-      && h.offered.staffSource !== 'attackCoach') || h.level === 1)
+      && h.offered.kind !== 'training' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
   if (v.hand.filter(h => h.offered.kind === 'recovery').length > CARD_RECOVERY.HAND_CAP) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'blueprint').map(h => h.cardId))) return false;
@@ -343,7 +344,8 @@ function isOfferedCard(c: unknown, version: number): boolean {
   const taught = c.cardId.startsWith('staff-play:');
   if (c.staffSource !== undefined) {
     if (version < STAFF_CARD_SAVE_VERSION || steal
-      || !(c.staffSource === 'welfare' && c.kind === 'recovery' || c.staffSource === 'attackCoach' && taught)) return false;
+      || !(c.staffSource === 'welfare' && c.kind === 'recovery' || c.staffSource === 'attackCoach' && taught
+        || c.staffSource === 'assistantCoach' && c.kind === 'training')) return false;
   } else if (taught) return false;
   switch (def.kind) {
     case 'player': case 'dilemma':
@@ -357,6 +359,7 @@ function isOfferedCard(c: unknown, version: number): boolean {
     case 'recovery': return version >= RECOVERY_CARD_SAVE_VERSION;
     case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
     case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
+    case 'training': return version >= TRAINING_CARD_SAVE_VERSION;
   }
 }
 
@@ -463,7 +466,8 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= 16 && (!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats]))) return fail('training');
   if (version >= 18 && (!record(v.boardLoan) || !range(v.boardLoan.owed, 0))) return fail('boardLoan');
   if (version >= 19 && (!Array.isArray(v.staff) || !v.staff.every(s => record(s) && oneOf(s.role, ['assistantCoach', 'analyst', 'welfare', 'attackCoach']) && text(s.name) && range(s.wage, 0) && integer(s.hiredSeason, 1) && (s.cardHireId === undefined || text(s.cardHireId)) && (s.speciality === undefined || oneOf(s.speciality, ['direct', 'width', 'kicking', 'razzle'])) && (s.cardSupplyMatches === undefined
-      || (version >= STAFF_CARD_SAVE_VERSION && record(v.cardWeek) && oneOf(s.role, ['welfare', 'attackCoach'])
+      || (version >= STAFF_CARD_SAVE_VERSION && record(v.cardWeek)
+        && (oneOf(s.role, ['welfare', 'attackCoach']) || (version >= TRAINING_CARD_SAVE_VERSION && s.role === 'assistantCoach'))
         && integer(s.cardSupplyMatches, 0, CARD_WEEK.STAFF_SUPPLY_MATCHES)))) || !unique(v.staff.map(s => s.role)))) return fail('staff');
   if (version >= 29 && !validMatchIncome(v.matchIncome, { season: v.season as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'] })) return fail('match income');
   if (version >= 33) {

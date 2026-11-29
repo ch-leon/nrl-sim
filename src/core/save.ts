@@ -26,7 +26,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 // comes from src/core/storageKeys.ts, frozen whatever the game is called.
 
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
-import { CARD_PASS, CARD_WEEK, cardDefById } from '../data/cards';
+import { CARD_PASS, CARD_WEEK, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -476,6 +476,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
       league: { ...state.league, clubs: state.league.clubs.map(c => c.squad && c.capAccount
         ? { ...c, capAccount: migrateObservedProtection(c.squad, c.capAccount, state.season) } : c) } };
   } },
+  // Existing cards keep their saved faces. Assistant Coaches start counting at the next League match.
+  { from: 45, to: 46, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -557,7 +559,15 @@ function migrateChecked(raw: unknown): MigrateResult {
     const trip = problem ? repairClosedSeasonTrip(state) : null;
     const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
       ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
-    if (trip && !leagueCareerStateProblem(trip.state)) return { ok: true, outcome: 'repaired', state: identifyOffers(trip.state), repairs: [...repairs, trip.repair] };
+    const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
+    // Check the declared format for a v45 save before allowing the v46 fields.
+    // The trip repair can make a previous save valid in its original format.
+    if (version === TRAINING_CARD_SAVE_VERSION - 1 && (!problem || repairedTrip)) {
+      const previous = { ...(repairedTrip?.state ?? state), version };
+      const invalid = validateInput(previous, version);
+      if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
+    }
+    if (repairedTrip) return { ok: true, outcome: 'repaired', state: identifyOffers(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
     return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
       reason: 'corrupt', message: problem.message }
       : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: identifyOffers(state), repairs };

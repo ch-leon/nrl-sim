@@ -83,6 +83,7 @@ who cross either injury line as fatigue rises or they recover.
 | Decree | Special | Decree | Applies a club-wide rule for the rest of the season. | In the season’s Decree pick. |
 | Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history at the Common player card fee. His former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
 | Cap boost | Special | Specialty | Free Gold card. Each copy permanently raises the salary cap by one level. The face shows the new annual cap. | The current cap level plus Cap boosts in the hand is below three. |
+| Training: Strength, Speed, Stamina, Footy IQ | Matchday | Training | Common and free. Choose a squad player to gain up to 2 points permanently in that stat, capped at his own ceiling and the stat maximum. Each copy is used once. | At least one squad player who is not away has at least one point of room in that stat. |
 
 The calendar and the club’s facilities determine [weekly fatigue](#weekly-fatigue) alongside these card rules.
 
@@ -92,6 +93,13 @@ held, play another straight from its pick or pass it; you cannot take a third.
 A saved offer keeps its faces even if the squad has since recovered. Playing
 a card rechecks who can benefit, and a refusal does not spend it or use a keep.
 Clearing fatigue updates the Lineup kick-off preview straight away.
+
+**Training in the hand.** Each copy takes a hand slot and can be played once.
+The target list shows the current and resulting stat, with starters first.
+A player at his ceiling is left out. If nobody can benefit from a saved card,
+playing or taking it from a pick is refused without using a keep. Automatic
+training still awards weekly XP and levels. A stat gain can raise the player's next renewal
+ask while his current deal stays in place.
 
 **Facility blueprints.** New Card-week clubs can build the Training Paddock,
 Weights Room, Canteen and Sponsor Board from week 1. Video Room, Physio Centre,
@@ -114,12 +122,14 @@ shortcut. Finance, Staff & Board and Contracts otherwise open on their usual
 schedule, and careers without Card week keep the round-based facility ladder.
 
 **Cards from staff.** After every third completed League match played with
-that hire, your Welfare Manager offers an eligible Recovery card and your
-Attack Coach can teach an unowned set play in his speciality. Each one replaces
+that hire, your Welfare Manager offers an eligible Recovery card, your
+Attack Coach can teach an unowned set play in his speciality, and your Assistant
+Coach offers an eligible Training card. Each one replaces
 a card in the normal five-card match pick and is labelled with its source.
 Trials, Cups and forfeits do not count. If there is no eligible card, or the
 third match produces the Decree pick, the staff member tries again after the
-next played League match. Rerolls keep the exact card each staff member supplied,
+next played League match. The Assistant Coach uses a remaining slot after the
+other staff gifts. Rerolls keep the exact card each staff member supplied,
 and the two-keeps limit and Recovery hand limit are unchanged. The timing is
 per appointment; existing staff in older saves start counting at their next
 played League match.
@@ -191,7 +201,7 @@ card.
 | `CARD_WEEK.PICKS.match.show` / `.keep` | `src/data/cards.ts` | 5 / 2 | Cards dealt and keeps allowed in each new match pick. |
 | `CARD_WEEK.PICKS.starter.show` / `.keep` | `src/data/cards.ts` | 5 / 1 | Cards dealt and keeps allowed in each new starter pick. |
 | `CARD_WEEK.PICKS.decree.show` / `.keep` | `src/data/cards.ts` | 3 / 1 | Decrees dealt and adopted in the season's Decree pick. |
-| `CARD_WEEK.STAFF_SUPPLY_MATCHES` | `src/data/cards.ts` | 3 | Played League matches per welfare or attack appointment before that staff member can supply a card. |
+| `CARD_WEEK.STAFF_SUPPLY_MATCHES` | `src/data/cards.ts` | 3 | Played League matches per welfare, attack or assistant coach appointment before that staff member can supply a card. |
 | `CARD_WEEK.PLAYER_TRIES` | `src/data/cards.ts` | 6 | Generation tries for a player card's man to beat the floor before the card sits that pick out. |
 | `WEEKLY_FATIGUE.MIN` / `.MAX` | `src/data/cards.ts` | 0 / 100 | Bounds for each squad player's weekly fatigue. |
 | `WEEKLY_FATIGUE.LEAGUE_STARTER` / `.LEAGUE_BENCH` | `src/data/cards.ts` | 30 / 15 | Fatigue gained by a League starter or a used interchange. |
@@ -208,6 +218,8 @@ card.
 | Dilemma `patience` | `src/data/cards.ts` `marqueeGamble` | −1 | Board patience the dilemma costs. |
 | Cap boost `weight` | `src/data/cards.ts` `CARDS` | 2 | How often Cap boost turns up when the club can use another level. |
 | `CARD_PLAYER_FEE_MULTIPLE` | `src/data/cards.ts` | Common 1×, Rare 2×, Gold 3× | Multiples of the club’s current league match base. Local $8,000 / $16,000 / $24,000, Championship $12,000 / $24,000 / $36,000, Premier $18,000 / $36,000 / $54,000. The fee goes to Transfers. Difficulty and Scout Office have no effect. Marquee gamble costs board patience. |
+| `CARD_TRAINING.GAIN` | `src/data/cards.ts` | 2 | Maximum permanent stat points per Training card, trimmed to the player's ceiling and the stat maximum. |
+| `CARD_TRAINING.WEIGHT` | `src/data/cards.ts` | 3 each | Relative draw weight per eligible Training card. |
 
 ## Deliberately out
 
@@ -225,6 +237,7 @@ Position links, the opening pack, the album across careers, and any scoring.
   risk. `src/systems/liveMatchRecord.ts` stores Card-week kick-off sheets.
 - `src/systems/recoveryCards.ts`: eligibility, effect, and target previews for recovery.
 - `src/systems/cardWeekStaff.ts`: appointment cadence, eligible gifts and retention on reroll.
+- Save v46 adds Training cards and Assistant Coach card supply. Existing offers and hands carry over.
 - Save v45 adds Cap boost to picks and hands.
 - Save v44 adds blueprint cards and keeps the existing facility unlock ledger.
   Migration also opens any facility already placed in a restricted old save.

@@ -272,6 +272,46 @@ async function checkCapBoost(page) {
   log('ok Cap boost face at both phone sizes, Finance cap and Recruit cap room');
 }
 
+async function checkTrainingCard(page) {
+  await openNav(page, 'club');
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('training:footyIQ')), null);
+  const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Footy IQ training' });
+  const play = face.getByRole('button', { name: 'Play Footy IQ training now' });
+  assert.equal(await face.locator('.nrl-card-type').textContent(), 'Matchday · Training');
+  assert.equal(await face.locator('.nrl-card-rank').textContent(), 'Common');
+  assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
+  async function fits(locator, width) {
+    await locator.scrollIntoViewIfNeeded();
+    const box = await locator.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+    assert.ok(await locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  }
+  const sizes = [[375, 667], [667, 375]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await fits(play, width);
+  }
+  await play.tap();
+  const target = page.locator('[data-card-target]').first();
+  const id = await target.getAttribute('data-card-target');
+  const preview = await page.evaluate(playerId => {
+    const state = window.__nrlState();
+    const player = state.squad.find(p => p.id === playerId);
+    return { starter: state.lineup.starters.includes(playerId), before: player.stats.footyIQ, ceiling: player.ceilings.footyIQ };
+  }, id);
+  assert.equal(preview.starter, true);
+  const after = Math.min(preview.ceiling, preview.before + 2);
+  assert.equal(await target.locator('.nrl-card-target-level').textContent(), `Footy IQ ${preview.before} → ${after}`);
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await fits(target, width);
+  }
+  await target.tap();
+  assert.equal(await page.evaluate(playerId => window.__nrlState().squad.find(p => p.id === playerId).stats.footyIQ, id), after);
+  if (await page.locator(PICK).count()) await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+  log('ok Training card and its starter-first target list at both phone sizes');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -512,6 +552,7 @@ export async function runCardWeek(browser) {
     assert.match(await freshStarter.getAttribute('aria-label'), /fatigue 0.*Starts at 100% energy/i);
     log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
     await checkCapBoost(page);
+    await checkTrainingCard(page);
     await checkStaffSupplyPick(page, out, playerId);
     await checkBlueprint(page, out);
     await openNav(page, 'help');

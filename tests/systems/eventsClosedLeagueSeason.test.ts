@@ -12,6 +12,7 @@ import { createNewGame, getState, loadState, setState, type GameState } from '..
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward } from '../../src/core/time';
+import { TRAINING_CARD_SAVE_VERSION } from '../../src/data/cards';
 import { earnMoney } from '../../src/data/club';
 import { cardById } from '../../src/data/events';
 import { registerAllSystems } from '../../src/qa/soak';
@@ -228,6 +229,11 @@ describe('the deck at the League choice (#837)', () => {
     expect(closedReview(repaired).board!.patience).toBe(stuck.boardPatience);
     expect({ ...repaired, history: stuck.history }).toEqual(stuck);
     expect(valid(repaired)).toBeNull();
+
+    const previousRaw = JSON.stringify({ ...stuck, version: TRAINING_CARD_SAVE_VERSION - 1 });
+    bytes.set(saveKey, previousRaw);
+    expect(loadSlot(slot)).toMatchObject({ status: 'ok', outcome: 'repaired', state: repaired });
+    expect(exportRecoverySaves(slot)).toContain(previousRaw);
 
     // The repaired career chooses its league and plays on.
     loadState(repaired);
