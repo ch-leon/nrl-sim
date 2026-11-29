@@ -1,6 +1,6 @@
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, inPlay } from '../../core/field';
 import { KICK_SPEED, grubberFlight, hangTime, kickFlight, landed, type BallState } from '../../core/ball';
-import type { InterceptionSnap, Side } from '../../core/snapshot';
+import type { BallFlightSnap, HighCatchSnap, InterceptionSnap, PlantedPlayer, Side } from '../../core/snapshot';
 import { clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import { knockOnChance } from '../contest';
 import { legsSpeed } from '../fatigue';
@@ -19,7 +19,7 @@ import { readShoulder, type ShoulderRead } from './centreCarry';
 import { other, AIM_TEXT, KICK_TEXT, type Player, type Phase, type PendingKick } from './types';
 import { LiveClock } from './clock';
 import { TICK_S } from '../../core/engine';
-import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, BOMB_TAKEOFF_LEAD, type BombContestSnap } from '../../core/snapshot';
+import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, BOMB_TAKEOFF_LEAD, plantedHeading } from '../../core/snapshot';
 
 interface KickReturn {
   carrier: Player;
@@ -104,7 +104,8 @@ export abstract class LiveKicks extends LiveClock {
       catchTick: this.tick, untilTick: this.tick + LIVE.centreShoulderTicks };
   }
 
-  protected visualBombContest: BombContestSnap | undefined;
+  protected visualHighCatch: HighCatchSnap | undefined;
+  protected visualSpill: (NonNullable<BallFlightSnap['spill']> & { tick: number }) | undefined;
 
   /** Read the aim during the wind-up, then check the same read at the boot. */
   protected kickLanding(kick: PendingKick): Vec {
@@ -462,12 +463,23 @@ export abstract class LiveKicks extends LiveClock {
     return chaser && catcher ? [chaser, catcher] : null;
   }
 
-  /** Observe the last few steps under the bomb. Once airborne, a closer player cannot inherit the jump. */
-  protected watchBombContest(): void {
+  /** Observe the last few steps under a fieldable kick. Once airborne, a closer player cannot inherit the jump. */
+  protected watchHighCatch(): void {
     const b = this.ball;
-    const visual = this.visualBombContest;
-    if (this.phase.kind !== 'play' || (visual && this.tick > visual.arrivesTick + BOMB_RECOVERY_TICKS)) this.visualBombContest = undefined;
-    if (this.phase.kind !== 'play' || !this.kickFrom || this.kickInAir !== 'bomb' || this.goalUp || this.retreat || b.kind !== 'flight' || b.via !== 'kick' || outOfPlay(b.to)) return;
+    const visual = this.visualHighCatch;
+    if (this.phase.kind !== 'play' || (visual && this.tick > visual.arrivesTick + BOMB_RECOVERY_TICKS)) this.visualHighCatch = undefined;
+    // The spill originates at the spiller's displayed feet on the arrival tick, after movement.
+    const spill = this.visualSpill;
+    if (spill && spill.tick === this.tick) {
+      const p = this.at(spill.player.side, spill.player.slot);
+      if (this.phase.kind !== 'play' || p.key !== spill.player.who) this.visualSpill = undefined;
+      else {
+        spill.x = p.body.pos.x; spill.y = p.body.pos.y;
+        if (!spill.headX && !spill.headY) { spill.headX = p.body.heading.x; spill.headY = p.body.heading.y; }
+      }
+    }
+    if (this.phase.kind !== 'play' || this.goalUp || this.penaltyKickUp || this.outPending || this.retreat
+      || b.kind !== 'flight' || b.via !== 'kick' || b.bounces > 0 || outOfPlay(b.to)) return;
     const arrivesTick = b.t0 + b.ticks;
     const left = arrivesTick - this.tick;
     if (left > BOMB_PLANT_TICKS || left <= 0) return;
@@ -476,24 +488,34 @@ export abstract class LiveKicks extends LiveClock {
         const p = this.at(ref.side, ref.slot);
         return p.key === ref.who && this.inBombReach(p, b.to);
       })) {
-        this.visualBombContest = { ...visual, releasedTick: this.tick };
+        this.visualHighCatch = { ...visual, releasedTick: this.tick };
       }
       return;
     }
     // Before takeoff, allow for a chaser still closing while the first one slows or runs through.
     // A short projection ranks players already in reach. At landing the resolver uses their real positions.
     const lead = (left - 1) * TICK_S;
-    const pair = this.bombContenders(b, ({ body }) => dist({ x: body.pos.x + body.vel.x * lead, y: body.pos.y + body.vel.y * lead }, b.to));
-    // The landing resolver first needs somebody inside ordinary catch reach to open the contest.
-    // An open-play kick clears retreat, so underKick's retreat check has no effect here.
-    const fielder = pair && this.underKick(b.to, b.receiver);
-    if (!pair || !fielder || dist(fielder.body.pos, b.to) > LIVE.kickCatchReach) {
-      this.visualBombContest = undefined;
+    // The landing resolver first needs somebody inside ordinary catch reach. A kick clears retreat.
+    const fielder = this.underKick(b.to, b.receiver);
+    if (!fielder || dist(fielder.body.pos, b.to) > LIVE.kickCatchReach) {
+      this.visualHighCatch = undefined;
       return;
     }
-    if (visual?.arrivesTick === arrivesTick && visual.players.every((ref, i) => ref.side === pair[i]!.side && ref.slot === pair[i]!.slot && ref.who === pair[i]!.key)) return;
-    const plant = (p: Player) => ({ side: p.side, slot: p.slot, who: p.key, ...p.body.pos });
-    this.visualBombContest = { at: { ...b.to }, plantTick: this.tick, arrivesTick, players: [plant(pair[0]), plant(pair[1])] };
+    const pair = this.bombContenders(b, ({ body }) => dist({ x: body.pos.x + body.vel.x * lead, y: body.pos.y + body.vel.y * lead }, b.to));
+    const nominated = b.receiver === null ? undefined : this.players[b.receiver];
+    // In a bomb duel the resolver's named catcher and chaser own the reach. A chip or cross-field
+    // kick can instead be aimed at a teammate; that intended receiver may still be beaten to it.
+    const bomb = !this.kickoffUp && this.kickInAir === 'bomb';
+    const primary = pair && bomb ? pair[1] : nominated && this.inBombReach(nominated, b.to) ? nominated : fielder;
+    if (pair && !bomb) pair[primary.side === pair[0].side ? 0 : 1] = primary;
+    const fielders = pair ?? [primary];
+    if (visual?.arrivesTick === arrivesTick && visual.players.length === fielders.length &&
+      visual.players.every((ref, i) => ref.side === fielders[i]!.side && ref.slot === fielders[i]!.slot && ref.who === fielders[i]!.key)) return;
+    const plant = (p: Player): PlantedPlayer => ({ side: p.side, slot: p.slot, who: p.key, ...p.body.pos });
+    this.visualHighCatch = { at: { ...b.to }, plantTick: this.tick, arrivesTick,
+      players: pair ? [plant(pair[0]), plant(pair[1])]
+        : [{ ...plant(primary), headX: b.from.x - b.to.x, headY: b.from.y - b.to.y }],
+      primary: { side: primary.side, slot: primary.slot, who: primary.key } };
   }
 
   /**
@@ -503,6 +525,12 @@ export abstract class LiveKicks extends LiveClock {
    * drop-out spilled is loose for anyone either way, as it was (#397).
    */
   private spillKick(r: Player, at: Vec, text: string): void {
+    const cue = this.visualHighCatch;
+    if (cue && cue.arrivesTick === this.tick && cue.releasedTick === undefined) {
+      const plant = cue.players.find(p => p.side === r.side && p.slot === r.slot && p.who === r.key);
+      if (plant) this.visualSpill = { tick: this.tick, player: { side: r.side, slot: r.slot, who: r.key }, ...r.body.pos,
+        ...plantedHeading(plant, at), contested: cue.players.length === 2 };
+    }
     this.lastTouch = r.side;
     const way = { x: (this.rng.next() - 0.5) * 2, y: (this.rng.next() - 0.5) * 2 };
     this.emit('drop', text, r);

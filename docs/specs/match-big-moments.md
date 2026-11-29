@@ -33,6 +33,10 @@ gather round the scorer to do it, each on his own.
 - Successful non-bouncing kick receptions are explicitly tagged at the three
   existing success paths: ordinary landing, won bomb contest, and won short
   kick-off. Ground grubbers, spills and other players get no high-catch tag.
+  A fieldable high kick gets four ticks of empty-handed preparation. A clear receiver
+  stays grounded. An opponent within three metres of the landing spot can contest
+  the take. Both reach their high point on the award. The free ball and its trail
+  meet the actual winner’s hands, or drop from the spiller into the bounce.
   A six-beat take/landing follows the winner only while he still holds the ball;
   new contact interrupts it. Its final frame matches the continuing carry.
 - High catches and celebratory hops lift only the actor image, by up to six

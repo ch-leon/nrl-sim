@@ -385,7 +385,7 @@ export class LivePlayback {
       this.maybePersist();
       // The commentator watches the ball land: a kick picked up off the ground is a scoop, not a catch.
       this.commentator.ball(this.runner.cur.ball, this.runner.cur.tick);
-      if (!this.skipping) this.kicks.tick(this.runner.cur);
+      if (!this.skipping) this.kicks.tick(this.runner.cur, this.view.kickPoint(this.runner.cur, this.runner.prev));
       // Every tick, so a break ends on its tackle however many ticks a frame steps.
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       this.passVerdicts();
@@ -861,7 +861,7 @@ export class LivePlayback {
     this.kickLayer.update(kick, deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), (side, slot) => {
       const actor = this.scene.players[side][slot];
       return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
-    });
+    }, this.view.kickTip);
     this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
@@ -1056,7 +1056,7 @@ export class LivePlayback {
       this.traits.note(e, snap);
       this.contest.note(e, snap);
     }
-    this.replayKicks.tick(snap);
+    this.replayKicks.tick(snap, this.view.kickPoint(snap));
   }
 
   /** Draw the replay's current tick and put its clock and score on the overlay. */

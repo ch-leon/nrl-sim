@@ -175,7 +175,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     this.watchLineBreak(h);
     this.stepAdvantage(h);
-    this.watchBombContest();
+    this.watchHighCatch();
     this.expireCalls();
     if (this.scripted || this.tucked >= 0) this.tidyPlays();
     const live = this.phase.kind === 'play' || this.phase.kind === 'tackle' || this.phase.kind === 'ruck';
@@ -272,11 +272,14 @@ export class LiveSim extends LivePositioning implements MatchSim {
     } else if (b.kind === 'flight') {
       const f = flightAt(b, this.tick);
       const receiver = b.receiver === null ? undefined : this.players[b.receiver];
+      const spill = b.via === 'bounce' && this.visualSpill?.tick === b.t0 ? this.visualSpill : undefined;
       const launch = b.via === 'pass' && b.t0 <= this.tick && this.tick < b.t0 + b.ticks && this.visualPass?.tick === b.t0 ? this.visualPass : null;
       const source = launch && this.players.find(p => p.side === launch.player.side && p.slot === launch.player.slot && p.key === launch.player.who);
       ball = { x: f.pos.x, y: f.pos.y, lift: f.lift, holder: null, flight: {
         via: b.via, from: { ...b.from }, to: { ...b.to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
         ...(b.via === 'kick' && b.bounces > 0 ? { grubber: { peak: b.peak, bounces: b.bounces } } : {}),
+        ...(spill ? { spill: { player: { ...spill.player }, x: spill.x, y: spill.y,
+          headX: spill.headX, headY: spill.headY, contested: spill.contested } } : {}),
         ...(receiver ? { receiver: { side: receiver.side, slot: receiver.slot, who: receiver.key } } : {}),
         ...(source && launch ? { source: { player: { ...launch.player }, headX: launch.headX, headY: launch.headY, speed: launch.speed, odometer: launch.odometer, legs: launch.legs, blown: launch.blown } } : {}),
       } };
@@ -304,7 +307,6 @@ export class LiveSim extends LivePositioning implements MatchSim {
       players,
       ball,
       ...(dummy ? { dummyPass: { ...dummy.snap, carrier: { ...dummy.snap.carrier }, receiver: { ...dummy.snap.receiver }, defender: { ...dummy.snap.defender } } } : {}),
-      ...(this.visualBombContest ? { bombContest: this.visualBombContest } : {}),
       ...(showPickup ? { groundPickup: pickup } : {}),
       ...(this.quickTapPicture ? { quickTap: this.quickTapPicture } : {}),
       ...(conversion ? { conversion } : {}),
@@ -323,6 +325,16 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const h = this.players[b.by]!;
       if (h.side === take.player.side && h.slot === take.player.slot && h.key === take.player.who && h.catchTick === take.tick) {
         snap.interception = { ...take, player: { ...take.player } };
+      }
+    }
+    const cue = this.visualHighCatch;
+    if (cue) {
+      const facts = { ...cue, at: { ...cue.at }, ...(cue.primary ? { primary: { ...cue.primary } } : {}) };
+      if (cue.players.length === 2 && this.kickInAir === 'bomb' && !this.kickoffUp) {
+        snap.bombContest = { ...facts, players: [{ ...cue.players[0] }, { ...cue.players[1] }] };
+      } else {
+        snap.highCatch = { ...facts, players: cue.players.length === 2
+          ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
     const w = ph.kind === 'tackle' ? ph.wrestle : null;

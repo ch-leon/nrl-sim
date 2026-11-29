@@ -119,6 +119,8 @@ export interface BallFlightSnap {
   fromLift: number;
   /** Hops of an actual low kick, for drawing the same curve between ticks. */
   grubber?: { peak: number; bounces: number };
+  /** Hands the kick actually came off. Kept with that bounce, including after the player moves. */
+  spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;
   /** Written only for an actual pass launch, never used by match decisions. */
   source?: { player: ContactPlayer; headX: number; headY: number; speed: number; odometer: number; legs: number; blown: boolean };
@@ -134,19 +136,34 @@ export interface BallSnap {
   holder: { side: Side; slot: number } | null;
 }
 
-/** Presentation timing around the tick an open-play bomb comes down (20 Hz). */
-export const BOMB_PLANT_TICKS = 5;
+/** Presentation timing around the tick a fieldable kick comes down (20 Hz). */
+export const BOMB_PLANT_TICKS = 4;
 export const BOMB_TAKEOFF_LEAD = 3;
-export const BOMB_RECOVERY_TICKS = 6;
+export const BOMB_RECOVERY_TICKS = 5;
 
-export interface BombContestSnap {
+export type PlantedPlayer = ContactPlayer & {
+  x: number; y: number;
+  /** A lone receiver faces the incoming kick even when its landing spot is just behind his feet. */
+  headX?: number; headY?: number;
+};
+
+export function plantedHeading(plant: PlantedPlayer, at: { x: number; y: number }) {
+  return { headX: plant.headX ?? at.x - plant.x, headY: plant.headY ?? at.y - plant.y };
+}
+
+export interface HighCatchSnap {
   at: { x: number; y: number };
   plantTick: number;
   arrivesTick: number;
-  /** The chaser and catcher at the plant, with their feet on that step. */
-  players: [ContactPlayer & { x: number; y: number }, ContactPlayer & { x: number; y: number }];
+  /** In space there is one fielder. Under pressure the chaser is first, the receiver second. */
+  players: [PlantedPlayer] | [PlantedPlayer, PlantedPlayer];
+  /** Intended reach at the plant. Possession still comes from the real ball on arrival. */
+  primary?: ContactPlayer;
   /** One of the players left reach before the ball came down. */
   releasedTick?: number;
+}
+export interface BombContestSnap extends HighCatchSnap {
+  players: [PlantedPlayer, PlantedPlayer];
 }
 
 /** A player has taken a loose ball in open play. These positions only align the picture. */
@@ -237,6 +254,8 @@ export interface Snapshot {
   ball: BallSnap;
   /** Short visual reach and landing around a contested bomb. Possession comes from the ball. */
   bombContest?: BombContestSnap;
+  /** A lone high take, or a pair closing on another fieldable aerial. */
+  highCatch?: HighCatchSnap;
   groundPickup?: GroundPickupSnap;
   quickTap?: QuickTapSnap;
   conversion?: ConversionSnap;

@@ -15,7 +15,8 @@ describe('big-moment sampling', () => {
   });
   it('shows a high take only for the actual successful reception and yields to contact', () => {
     const caught = { ...p, pose: 'catch', caughtTick: 100, aerialCatchTick: 100 };
-    expect(playerPicture(caught, caught, 101, holder, 1)).toMatchObject({ action: 'airCatch', lift: 6 });
+    // Older snapshots still show the earned take; a jump needs two recorded players in reach.
+    expect(playerPicture(caught, caught, 101, holder, 1)).toMatchObject({ action: 'airCatch', lift: 0 });
     expect(playerPicture(caught, caught, 101, null, 1).action).not.toBe('airCatch');
     expect(playerPicture({ ...caught, aerialCatchTick: 99 }, caught, 101, holder, 1).action).not.toBe('airCatch');
     expect(playerPicture({ ...caught, pose: 'tackled' }, caught, 101, holder, 1)).toMatchObject({ action: 'tackled', lift: 0 });
