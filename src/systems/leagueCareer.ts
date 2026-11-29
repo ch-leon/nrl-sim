@@ -43,6 +43,7 @@ export function closeLeagueSeason(state: GameState): GameState {
     finalsPlayed: played.length, playedGrandFinal, premiership: own.championId === state.clubId};
   // Every saved source-year promise settles before books and sporting facts freeze.
   let next = expireSponsorDeal(reconcileMatchIncome(state));
+  if (next.cardWeek?.matchBoosters?.length) next = { ...next, cardWeek: { ...next.cardWeek, matchBoosters: [] } };
   if (next.matchIncome.some(r => r.season === state.season && !r.receipt)) return state;
   next = recordSeasonHonours({...next, league: {...next.league, ladder}}, {season: state.season, clubId: state.clubId, ladderPosition: position, championId: own.championId,
       titleReputation: leagueTitleReputation(c.world, progress.access, own.leagueId)});
