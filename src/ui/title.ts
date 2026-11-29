@@ -645,8 +645,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       importBtn.addEventListener('click', () => {
         void pickSaveFile().then((text) => {
           if (text === null) return;
+          if (isClassicSave(text)) return showSlots(CLASSIC_RETIRED_TEXT);
           const free = getSlotSummaries().find((x) => x.status === 'empty');
-          if (!free) return showSlots(isClassicSave(text) ? CLASSIC_RETIRED_TEXT : 'All slots are full — delete one before importing.');
+          if (!free) return showSlots('All slots are full — delete one before importing.');
           const res = installImportedSave(text, free.slot);
           if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
           showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');

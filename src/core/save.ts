@@ -1498,13 +1498,13 @@ export function applyNamesFile(text: string): { ok: boolean; text: string } {
  * message means the write itself failed and already notified.
  */
 export function installImportedSave(text: string, slot: number): ImportResult {
-  if (isClassicSave(text)) return { ok: false, message: CLASSIC_RETIRED_TEXT };
   // Record shape is validated here; absent/malformed engine identities remain
   // eligible for matchday's week-start restart after the career is installed.
   const peeled = peelLiveMatchExport(text);
   if (peeled.bad) return { ok: false, message: 'the match in this file could not be read.' };
   const res = importSave(peeled.text);
   if (!res.ok) return res;
+  if (isClassicSave(peeled.text)) return { ok: false, message: CLASSIC_RETIRED_TEXT };
   if (inconsistentChallengeReplay(res.state,peeled.live)) return {ok:false,message:CHALLENGE_REPLAY_PROBLEM};
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && careerNamespace() !== DEV_TEST_PREFIX) return { ok: false, message: 'Competition prototypes can only be imported into the isolated developer career.' };
   if (hasStructuralCalendar(res.state)) {
