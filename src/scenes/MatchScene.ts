@@ -1419,7 +1419,8 @@ export class MatchScene extends Phaser.Scene {
     if (key !== this.trayKey) {
       this.trayKey = key;
       changed = true;
-      const cells = anchoredTrayCells(rows, columns, plays.length > 0);
+      const rookieDefence = !attacking && !this.unlocked.includes('rush');
+      const cells = anchoredTrayCells(rows, columns, plays.length > 0, rookieDefence);
       const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call) => this.makeCall(call), (level) => this.noteLocked(level));
       const trackCount = cells ? Math.max(...cells.map(c => c.fromBottom)) : 0;
       this.trayList.toggleAttribute('data-anchored', !!cells);

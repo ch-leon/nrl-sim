@@ -54,6 +54,10 @@ async function stableCoachCallsProblems(page) {
             sc.refreshCallChips();
             const tray = document.querySelector('.nrl-mo-tray'), rect = tray.getBoundingClientRect();
             const label = `${size} ${unlocked === allCalls ? 'full office' : 'new club'} ${p.defending ? 'defend' : 'attack'} ${p.tackle}`;
+            if (p.defending && !unlocked.includes('rush')) {
+              const firstSetCall = [...tray.querySelectorAll('.nrl-mo-tray-list [data-call]')].find(tile => tile.dataset.call !== 'fresh-legs');
+              if (firstSetCall?.dataset.call !== 'hold' || firstSetCall.hasAttribute('data-locked')) problems.push(`${label}: an unlock hint precedes the available Hold`);
+            }
             if (tray.scrollHeight > tray.clientHeight + 1) problems.push(`${label}: tray scrolls`);
             if (oldKey && oldKey !== sc.trayKey && !sc.trayTapWaits()) problems.push(`${label}: stale-tap guard released during a tray change`);
             let last = null;
@@ -297,7 +301,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           await page.evaluate((all) => { const sc = window.__nrlGame.scene.getScene('Match'); sc.unlocked = all; sc.trayKey = ''; sc.refreshCallChips(); }, atkUnlocked);
         }
 
-        if (w === 568 && h === 320) {
+        if ((w === 568 && h === 320) || (w === 667 && h === 375)) {
           await settle();
           problems.push(...await stableCoachCallsProblems(page));
         }

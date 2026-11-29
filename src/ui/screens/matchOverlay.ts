@@ -616,7 +616,7 @@ export interface TrayCell {
 /** Keep a retained set call at the same coordinates when the other calls change.
  *  This only places the rows already selected by trayRows/trayWithLocked; neither
  *  the call budget nor the priority for a usable call changes. */
-export function anchoredTrayCells(rows: readonly TrayRow[], columns: 2 | 3, withPlays: boolean): TrayCell[] | null {
+export function anchoredTrayCells(rows: readonly TrayRow[], columns: 2 | 3, withPlays: boolean, rookieDefence = false): TrayCell[] | null {
   // Kick-off/penalty interrupt the set; show their time-sensitive choices first.
   if (!rows.length || rows.some(r => r.id === 'kickoff' || r.id === 'penalty')) return null;
   const height = Math.ceil((withPlays ? TRAY_CAP_WITH_PLAYS : TRAY_CAP).buttons / columns);
@@ -627,7 +627,11 @@ export function anchoredTrayCells(rows: readonly TrayRow[], columns: 2 | 3, with
     ? { 'hit-up': [1, 1], shift: [2, 1], offload: withPlays ? [3, 1] : [1, 2],
         rush: [2, 1], hold: [1, 1], 'gang-tackle': [3, 1] }
     : { 'hit-up': [1, 2], shift: [1, 1], offload: [2, 2],
-        rush: [2, 1], hold: [1, 1], 'gang-tackle': [1, 2] };
+        // With no Office, both defensive alternatives are only unlock hints.
+        // Reserve Hold's upper slot for the entire set, whether or not the hints fit.
+        rush: rookieDefence ? [1, 1] : [2, 1],
+        hold: rookieDefence ? [1, 2] : [1, 1],
+        'gang-tackle': rookieDefence ? [2, 1] : [1, 2] };
   const placed: TrayCell[] = [];
   const free = (row: TrayRow, col: number, fromBottom: number) =>
     col + row.buttons.length - 1 <= columns && fromBottom <= height

@@ -22,6 +22,19 @@ describe('coach tray anchors (#624)', () => {
     }
   });
 
+  it('keeps rookie Hold above the locked defence moves on a two-column tray', () => {
+    const hints = legal(['rush', 'gang-tackle']).map(b => ({ ...b, locked: 1 }));
+    const shown = (choices: CoachCall[], locks = hints) =>
+      anchoredTrayCells(trayWithLocked(trayRows(legal(choices), false), locks).rows, 2, false, true)!;
+    const initial = shown(['hold']);
+    expect(initial.map(c => c.row.id)).toEqual(['hold', 'rush', 'gang-tackle']);
+    expect(initial[1]!.row.buttons[0]!.locked).toBe(1);
+    expect(initial[2]!.row.buttons[0]!.locked).toBe(1);
+    expect(shown(['hold', 'fresh-legs']).map(c => c.row.id)).toEqual(['hold', 'fresh-legs', 'rush', 'gang-tackle']);
+    expect(shown(['hold', 'fresh-legs'])[0]).toEqual(initial[0]);
+    expect(shown(['hold'], [])[0]).toEqual(initial[0]);
+  });
+
   it('does not displace priority calls to keep the shift pair when plays leave only three tiles', () => {
     const legacy = trayRows(legal(ATTACK), true, TRAY_CAP_WITH_PLAYS);
     const early = anchoredTrayCells(legacy, 3, true)!;
