@@ -20,7 +20,7 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_TRAINING, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
@@ -49,6 +49,8 @@ import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetVi
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
+import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
+import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
 
 /** Is this a card-week career? */
@@ -140,7 +142,7 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
 }
 
 function holdsSeparateCopies(kind: CardKind): boolean {
-  return kind === 'recovery' || kind === 'capBoost' || kind === 'training';
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor';
 }
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
@@ -178,6 +180,12 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
   if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
   if (def.kind === 'capBoost') return state.version >= CAP_BOOST_SAVE_VERSION && capBoostTakeRefusal(state) === null;
+  if (def.kind === 'sponsor') return state.version >= SPONSOR_CARD_SAVE_VERSION && sponsorDealRefusal(state, def.id) === null;
+  if (def.kind === 'booster') {
+    if (state.version < BOOSTER_CARD_SAVE_VERSION || !nextCardLevel(state, def.id)) return false;
+    const match = boosterMatch(state);
+    return !!match && boosterTargets(state, match, def.stat).some(({ before }) => before < STAT_MAX);
+  }
   if (def.kind === 'training') return state.version >= TRAINING_CARD_SAVE_VERSION && trainingTargets(state, def.stat).length > 0;
   if (!nextCardLevel(state, def.id)) return false;
   if (gambleRefusal(state, def)) return false;
@@ -290,7 +298,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, excludePlays: rea
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -716,6 +724,39 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       money: [], news: [{ kind: 'success', text: `${player.name}: ${def.statLabel} ${player.stats[def.stat]} → ${after}.` }],
     };
   }
+  if (card.kind === 'sponsor') {
+    if (def.kind !== 'sponsor') return 'That card is no longer in the deck.';
+    const running = sponsorProgressLine(state);
+    if (running) return `A deal is already running. ${running}.`;
+    const refusal = sponsorDealRefusal(state, def.id);
+    if (refusal) return refusal;
+    return {
+      state: { ...state, cardWeek: { ...cw, sponsorDeal: { cardId: def.id, season: state.season,
+        matchesLeft: CARD_SPONSOR[def.id].matches, wins: 0, payout: sponsorQuote(state, def.id) },
+        history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'success', text: `${def.title} deal started. ${sponsorCondition(def.id)}` }],
+    };
+  }
+  if (card.kind === 'booster') {
+    if (def.kind !== 'booster') return 'That card is no longer in the deck.';
+    const match = boosterMatch(state);
+    if (!match) return 'There is no scheduled match to boost yet.';
+    if (targetId && cw.matchBoosters?.some(b => b.playerId === targetId)) return 'That player already has a booster for this match.';
+    const targets = boosterTargets(state, match, def.stat);
+    if (!targets.length) return 'No eligible squad players can take a booster for this match.';
+    if (!targetId) return targets.some(({ before }) => before < STAT_MAX) ? 'Choose a player for the booster.'
+      : `All eligible players are already at maximum ${def.statLabel} for this match.`;
+    const target = targets.find(({ player }) => player.id === targetId);
+    if (!target) return 'That player is unavailable for this match.';
+    const { player, before } = target;
+    if (before >= STAT_MAX) return `That player is already at maximum ${def.statLabel} for this match.`;
+    const line = boosterStatLine(before, def, level, match.label);
+    return {
+      state: { ...state, cardWeek: { ...cw, matchBoosters: [...(cw.matchBoosters ?? []), { cardId: def.id, level, playerId: player.id }],
+        history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'success', text: `${player.name}: ${line}.` }],
+    };
+  }
   const ctx = { cardId: def.id, reason: `card: ${def.title}`, now: elapsedInterval(state), clubName: state.clubName };
   let s = state;
   const money: Applied['money'] = [];
@@ -944,6 +985,8 @@ export function cardWeekTick(state: GameState): GameState {
       case 'attackCoach': return coachedPlayCandidates(next, member);
       case 'assistantCoach': return TRAINING_CARDS.filter(def => eligibleBeforeDice(next, def))
         .map(def => ({ cardId: def.id, kind: 'training' }));
+      case 'analyst': return BOOSTER_CARDS.filter(def => eligibleBeforeDice(next, def))
+        .map(def => ({ cardId: def.id, kind: 'booster' }));
     }
   })
     : { staff, cards: offer.cards, rng };
@@ -1003,6 +1046,10 @@ export function withLastMatch(
 
 // ── The pick, for the UI ─────────────────────────────────────────────────────
 
+function sponsorQuote(state: GameState, id: Extract<CardDef, { kind: 'sponsor' }>['id']): number {
+  return Math.round(CARD_SPONSOR[id].payoutMultiple * FINANCE_TIERS[matchIncomeTier(state)].matchBase);
+}
+
 /** The cash price of playing a card. */
 export function cardPlayPrice(state: GameState, def: CardDef, card?: OfferedCard): number {
   if (def.kind !== 'player') return 0;
@@ -1032,7 +1079,7 @@ export interface CardFaceView extends CardFaceDetails {
   /** A player card's man (and the dilemma's). */
   player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
   /** Eligible squad members and the effect each would get. */
-  targets?: ({ playerId: string; name: string } & ({ level: TraitLevel; current: 0 | 1 | 2 | 3; suited: boolean } | { label: string }))[];
+  targets?: ({ playerId: string; name: string } & ({ level: TraitLevel; current: 0 | 1 | 2 | 3; suited: boolean } | { label: string; starter?: boolean }))[];
   /** A player card (and the dilemma) whose man has not joined: the club's best there now, and his gap over him as he would join (null when nobody plays there). */
   floor?: { line: string; gap: number | null };
   /** The dilemma: board patience now and after playing it. */
@@ -1096,6 +1143,8 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
       return next ? `Raises your cap to ${fmtMoney(publishedCap(next))}` : `Your cap is ${fmtMoney(publishedCap(state.capAccount))}`;
     }
     case 'training': return def.kind === 'training' ? `Up to +${CARD_TRAINING.GAIN} ${def.statLabel} permanently for one player.` : def.title;
+    case 'sponsor': return def.kind === 'sponsor' ? `${sponsorCondition(def.id)} Pays ${fmtMoney(sponsorQuote(state, def.id))}.` : def.title;
+    case 'booster': return def.kind === 'booster' ? `Up to +${CARD_BOOSTER.GAIN[level]} ${def.statLabel} for one player, for one match.` : def.title;
     case 'cash': return def.kind === 'cash' ? `Bank +${fmtMoney(def.amount * CARD_WEEK.CASH_FACTOR[level])}.` : def.title;
   }
 }
@@ -1111,6 +1160,8 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   blueprint: 'you want to build this facility.',
   capBoost: 'you want more room for salaries.',
   training: 'a player has room to improve.',
+  booster: 'you have a match coming up.',
+  sponsor: 'you can meet the deal.',
 };
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
@@ -1180,6 +1231,19 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
         suited: !fit || fit.includes(t.player.position),
       };
     });
+  }
+  if (def.kind === 'booster') {
+    const match = boosterMatch(state);
+    view.targets = [];
+    if (match) {
+      const targets = boosterTargets(state, match, def.stat).filter(({ before }) => before < STAT_MAX)
+        .map(({ player, starter, before }) => ({
+          playerId: player.id, name: player.name, starter, label: boosterStatLine(before, def, level, match.label),
+        }));
+      view.targets = targets;
+      const first = targets[0];
+      view.detail = first ? `${first.name}: ${first.label}` : match.label;
+    }
   }
   if (def.kind === 'training') view.targets = trainingTargets(state, def.stat).map(({ player, after }) => ({
     playerId: player.id, name: player.name, label: `${def.statLabel} ${player.stats[def.stat]} → ${after}`,

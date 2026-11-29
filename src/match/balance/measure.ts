@@ -14,7 +14,7 @@ import { makeRng } from '../../utils/rng';
 import { autoPick, resolveLineup } from '../../systems/lineup';
 import { generateRivalSquad, hashString, squadStrength } from '../../systems/rivals';
 import { rivalMatchSheet } from '../../systems/matchday';
-import { teamSheetFromSquad, withWeeklyFatigue } from '../league/sheets';
+import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../league/sheets';
 import { rivalEdge, type DifficultyEdge } from '../league/spread';
 import { TICK_S } from '../core/engine';
 import type { Side, SimEvent } from '../core/snapshot';
@@ -24,7 +24,7 @@ import { aiCoachSides, type CallInput } from '../league/calls';
 import { NINES, fullMatch, type MatchLength } from '../league/rules';
 import { DEFAULT_TACTICS } from '../league/presets';
 import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/goalLineStand';
-import { applyTuning } from '../league/tuning';
+import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
 import type { TapOrigin } from '../league/touch';
 import { labSheet, starTraits } from '../lab/sheets';
 import { POSITION_GROUPS, type Cell, type SideSpec } from './plan';
@@ -185,6 +185,8 @@ export interface CellResult {
    * rate is not just its home rate. Absent when the scenario tracks nobody.
    */
   trackedWin?: number;
+  /** First starting winger on the written home side, over tracked matches. */
+  winger?: { tries: Stat; lineBreaks: Stat };
   /** Wins + half draws, with the sample standard error over matches (both orientations when requested). */
   pointsShare?: Stat;
   trackedCounts?: Record<SideCountKey, Stat>;
@@ -331,6 +333,14 @@ export function scenarioSides(home: SideSpec, away: SideSpec, seed: number): { h
   } else {
     h = build('H', home, 0);
     a = build('A', away, awayN, h.nine);
+  }
+  if (BALANCE_FIXTURE.wingerSpeed && h.sheet.roster) {
+    const roster = [...h.sheet.roster];
+    const winger = roster.findIndex(entry => entry.position === 'winger');
+    if (winger >= 0) {
+      roster[winger] = withMatchStatBoost(roster[winger]!, 'speed', BALANCE_FIXTURE.wingerSpeed);
+      h.sheet = { ...h.sheet, roster };
+    }
   }
   return {
     home: fatigueSheet(h.sheet, home),
@@ -642,6 +652,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     const edge = scenarioEdge(cell.scenario.home, cell.scenario.away);
     const perSeed: Record<CountKey, number>[] = [];
     const trackedPerMatch: SideCounts[] = [];
+    const wingerMatches: { tries: number; lineBreaks: number }[] = [];
     const opponentPerMatch: SideCounts[] = [];
     const shares: number[] = [];
     const dartChoices: BalanceSim['darts'][] = [];
@@ -781,6 +792,15 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       }
       if (track) {
         const trackedSide = onSim(track);
+        if (cell.variant.tuning?.['balanceFixture.wingerSpeed'] !== undefined) {
+          const side = onSim('home');
+          const winger = (side === 'home' ? homeSheet : awaySheet).roster?.find(p => p.position === 'winger');
+          if (winger) {
+            const plays = events.filter(e => e.side === side && e.player === winger.name);
+            wingerMatches.push({ tries: plays.filter(e => e.kind === 'try').length,
+              lineBreaks: plays.filter(e => e.kind === 'line-break').length });
+          }
+        }
         const sideCounts = (side: 'home' | 'away'): SideCounts => {
           const c = countEvents(events, side);
           return Object.fromEntries(SIDE_COUNTS.map((k) => [k, k === 'pointsFor' ? sim.points[side] : k === 'pointsAgainst' ? sim.points[flipSide(side)] : c[k]])) as SideCounts;
@@ -879,6 +899,8 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       wrestleSecs: totalWrestles ? (wrestleTicks * TICK_S) / totalWrestles : 0,
       homeWin: wins / seeds,
       draw: draws / seeds,
+      ...(wingerMatches.length ? { winger: { tries: stat(wingerMatches.map(m => m.tries * scale)),
+        lineBreaks: stat(wingerMatches.map(m => m.lineBreaks * scale)) } } : {}),
       ...(track && trackedN > 0 ? { trackedWin: trackedWins / trackedN, trackedDraw: trackedDraws / trackedN, trackedSeeds: trackedN, pointsShare: stat(shares), trackedCounts: sideStats(trackedPerMatch), opponentCounts: sideStats(opponentPerMatch) } : {}),
       legs: [...legSum.entries()].map(([minute, v]) => ({ minute, home: v.home / seeds, away: v.away / seeds })),
       ...(squads

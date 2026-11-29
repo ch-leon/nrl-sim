@@ -141,6 +141,12 @@ moves (#322).
   `presets.attack.balanced.base.pass`, `presets.attack.grind.zones.redZone.offload`,
   `presets.attack.expansive.base.kickBias.bomb`.
 
+`balanceFixture.wingerSpeed` adds the given points (default 0) to the first
+starting winger on the written home sheet, up to the stat maximum. It follows
+that winger when `bothWays` swaps ends, and uses the game's one-match sheet
+adjustment. Set the knob to 0 in `base` and track the home side to report
+the winger's tries and line breaks and his team's win rate against the control.
+
 Sizing: cells = variants × scenarios; one core plays a whole match in about 0.75 s,
 so time ≈ cells × seeds × 0.75 seconds, divided by the jobs (a stretch of M minutes
 costs about M/24 of that). A 13-variant sweep on 2 scenarios at 20 seeds is about

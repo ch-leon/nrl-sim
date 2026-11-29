@@ -3,6 +3,7 @@ import { SEASON_ROUNDS } from '../config';
 import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
+import { cardDefById } from '../data/cards';
 import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
@@ -215,7 +216,13 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
 export function commitMatchState(next: GameState, extra: Partial<GameState> = {}): void {
   const before = getState();
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
-  setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}), ...matchIncomePatch(next), ...extra });
+  setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
+    ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}), ...matchIncomePatch(next), ...extra });
+  const sponsor = next.cardWeek?.sponsorResult;
+  if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
+    bus.emit('money:changed', { reason: `card: ${cardDefById(sponsor.cardId)!.title}`, delta: sponsor.payout,
+      balance: next.money, booked: true, stamp: { season: sponsor.season, week: sponsor.week } });
+  }
   for (const r of next.matchIncome) {
     if (!r.receipt || delivered.has(r.id)) continue;
     const q = r.fixture.homeId === next.clubId ? r.receipt.home : r.fixture.awayId === next.clubId ? r.receipt.away : undefined;

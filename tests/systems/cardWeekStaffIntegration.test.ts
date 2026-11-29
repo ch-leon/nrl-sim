@@ -66,6 +66,7 @@ describe('staff supply in an installed Card Week League career', () => {
   it('supplies cards on the third played League match and keeps them through reload and reroll', async () => {
     const starting = await openNormalSlot(7919);
     expect(starting.cardWeek!.offers.every(o => o.kind === 'starter')).toBe(true);
+    expect(hireStaff('analyst')).not.toBeNull();
     expect(hireStaff('assistantCoach')).not.toBeNull();
     expect(hireStaff('welfare')).not.toBeNull();
     expect(hireAttackCoach('direct')).not.toBeNull();
@@ -80,6 +81,7 @@ describe('staff supply in an installed Card Week League career', () => {
       const state = getState();
       expect(failedIntervalProblem()).toBeNull();
       if (matches.length < CARD_WEEK.STAFF_SUPPLY_MATCHES) {
+        expect(cadence(state, 'analyst')).toBe(matches.length);
         expect(cadence(state, 'assistantCoach')).toBe(matches.length);
         expect(cadence(state, 'welfare')).toBe(matches.length);
         expect(cadence(state, 'attackCoach')).toBe(matches.length);
@@ -99,6 +101,8 @@ describe('staff supply in an installed Card Week League career', () => {
     expect(due.playbook.owned).not.toContain(staffGift.playId);
     expect(offeredByStaff(due, 'welfare')).toHaveLength(1);
     expect(offeredByStaff(due, 'assistantCoach')).toEqual([expect.objectContaining({ kind: 'training' })]);
+    expect(offeredByStaff(due, 'analyst')).toEqual([expect.objectContaining({ kind: 'booster' })]);
+    expect(cadence(due, 'analyst')).toBe(0);
     expect(cadence(due, 'assistantCoach')).toBe(0);
     expect(cadence(due, 'welfare')).toBe(0);
     expect(cadence(due, 'attackCoach')).toBe(0);
@@ -113,6 +117,7 @@ describe('staff supply in an installed Card Week League career', () => {
     loadState(restored.state);
     openCardPick(pick.grant);
     const pickWords = (document.body as unknown as StubNode).querySelector('[data-card-pick]')!.words();
+    expect(pickWords).toContain('From your Analyst');
     expect(pickWords).toContain('From your Welfare Manager');
     expect(pickWords).toContain('From your Attack Coach');
     expect(pickWords).toContain('From your Assistant Coach');
@@ -230,4 +235,36 @@ it('keeps the seeded base pick without an Assistant Coach and retries a missed g
   expect(gift).toMatchObject({ kind: 'training', staffSource: 'assistantCoach' });
   expect(pick.cards.filter(c => c !== gift).every(c => normal.cards.some(n => n.cardId === c.cardId))).toBe(true);
   expect(cadence(supplied, 'assistantCoach')).toBe(0);
+});
+
+it('the Analyst retries after a third League match with nobody eligible and supplies a single replacement', async () => {
+  const starting = await openNormalSlot(7919);
+  const league = starting.competitions!.instances.find(i => i.entrantIds.includes(starting.clubId)
+    && i.definition.format.kind === 'league')!;
+  const fixtures = league.fixtures.filter(f => f.homeId === starting.clubId || f.awayId === starting.clubId);
+  function settled(state: GameState, index: number) {
+    const fixture = fixtures[index]!;
+    return {
+      ...state, week: fixture.slot!,
+      competitions: { ...state.competitions!, instances: state.competitions!.instances.map(i =>
+        i.id !== league.id ? i : { ...i, fixtures: i.fixtures.map(f => f.id !== fixture.id ? f : {
+          ...f, status: 'completed' as const, result: { homeScore: 10, awayScore: 10, decider: 'score' as const },
+        }) }) },
+    };
+  }
+  const analyst: StaffMember = { role: 'analyst', hiredSeason: 1, name: 'Morgan', wage: 1_000, cardSupplyMatches: 2 };
+  const missed = cardWeekTick(settled({
+    ...starting, staff: [analyst], squad: starting.squad.map(p => ({ ...p, injuredWeeks: 20 })),
+  }, 0));
+  expect(cadence(missed, 'analyst')).toBe(3);
+  expect(offeredByStaff(missed, 'analyst')).toEqual([]);
+  const available = settled({ ...missed, squad: starting.squad }, 1);
+  const ordinary = latest(cardWeekTick({ ...available, staff: [{ ...analyst, cardSupplyMatches: 0 }] }));
+  const supplied = cardWeekTick(available);
+  const pick = latest(supplied);
+  expect(pick.cards).toHaveLength(ordinary.cards.length);
+  const source = pick.cards.find(card => card.staffSource === 'analyst');
+  expect(source).toMatchObject({ kind: 'booster' });
+  expect(pick.cards.filter(c => c !== source).every(c => ordinary.cards.some(n => n.cardId === c.cardId))).toBe(true);
+  expect(cadence(supplied, 'analyst')).toBe(0);
 });

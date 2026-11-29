@@ -55,6 +55,9 @@ const DIFFICULTY_EDGE = Object.fromEntries(
   ]),
 );
 
+/** Sheet adjustments used only by the headless balance harness. */
+export const BALANCE_FIXTURE = { wingerSpeed: 0 };
+
 /** The knob groups, by the first segment of a path. */
 export const KNOBS = {
   shapes: SHAPES,
@@ -95,6 +98,7 @@ export const KNOBS = {
   plays: PLAYS,
   postsCharge: POSTS_CHARGE,
   difficulty: DIFFICULTY_EDGE,
+  balanceFixture: BALANCE_FIXTURE,
 } as const;
 
 export type Overrides = Readonly<Record<string, number>>;

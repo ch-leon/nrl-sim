@@ -1,4 +1,5 @@
-import type { Fixture, GameState, Position } from '../core/state';
+import { STAT_MAX } from '../config';
+import type { Fixture, GameState, PlayerStats, Position } from '../core/state';
 import { CARD_WEEK, cardDefById, type DecreeId } from '../data/cards';
 import { isBasePlayId, PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { LINEUP_SLOTS, resolveLineup, type Selection } from './lineup';
@@ -20,6 +21,22 @@ export interface CardSheetBonuses {
   plays: PlayId[];
   /** Part of every player's rating budget used by the levelled play effects. */
   playRating: number;
+}
+
+export function withCardPlayerBonuses(stats: PlayerStats, id: string, bonus: CardSheetBonuses): PlayerStats {
+  const rating = bonus.ratingByPlayer.get(id) ?? 0;
+  const strength = bonus.strengthByPlayer.get(id) ?? 0;
+  const adjusted = { ...stats };
+  for (const stat of Object.keys(adjusted) as (keyof PlayerStats)[]) adjusted[stat] = Math.min(STAT_MAX, adjusted[stat] + rating);
+  adjusted.strength = Math.min(STAT_MAX, adjusted.strength + strength);
+  return adjusted;
+}
+
+export function withCardAttackBonus(stats: PlayerStats, attack: number): PlayerStats {
+  if (!attack) return stats;
+  const adjusted = { ...stats };
+  for (const stat of ['speed', 'handling', 'footyIQ'] as const) adjusted[stat] = Math.min(STAT_MAX, adjusted[stat] + attack);
+  return adjusted;
 }
 
 export function cardSheetBonuses(state: GameState, fixture: Fixture, selection?: Selection): CardSheetBonuses {

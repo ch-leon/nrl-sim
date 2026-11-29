@@ -6,6 +6,7 @@ import { canonicalLeagueJson } from '../data/leagueCareer';
 import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { drawOpenCup, isOpenCupInstance } from './openCup';
+import { expireImpossibleSponsorDeal } from './sponsorDeals';
 import { finaliseCalendarFixture, fixtureBridge } from './competitionCalendar';
 
 export interface OpenCupWithdrawal {
@@ -157,7 +158,7 @@ export function requestOpenCupWithdrawal(state: GameState, selection: OpenCupWit
   if (!p.preview.canWithdraw) return refused('unavailable', 'The club has no remaining Open Cup tie to withdraw from.');
   const s = structuredClone(state),
     o = s.competitions!.openCupEntry!.current;
-  return { ok: true, state: changeOffer(s, { ...o, withdrawal: { requestSlot: s.week, fulfilled: null } }) };
+  return { ok: true, state: expireImpossibleSponsorDeal(changeOffer(s, { ...o, withdrawal: { requestSlot: s.week, fulfilled: null } })) };
 }
 
 export function resolveOpenCupWithdrawal(state: GameState): GameState {
