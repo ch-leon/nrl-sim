@@ -3,7 +3,7 @@
 // that draw, resolve and take cards live in src/systems/cardWeek.ts. No Phaser,
 // no store.
 //
-// Tiers: grey is the everyday card, gold the rarer, stronger one. Weights are
+// Weights are
 // relative within the cards eligible for a pick. Money is in dollars.
 import type { AttackCoachSpeciality, Position, StaffRole } from '../core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from './facility';
@@ -11,7 +11,8 @@ import { POSITIONS } from './player';
 import { isBasePlayId, type BasePlayId } from './plays';
 import type { TraitId } from './traits';
 
-export type CardTier = 'grey' | 'gold';
+export type CardTier = 'common' | 'rare' | 'gold';
+export type CardFamily = 'Squad' | 'Club' | 'Matchday' | 'Special';
 
 /** Picks and owing (#846). Tuning values: Leon changes these. */
 export const CARD_WEEK = {
@@ -102,7 +103,9 @@ export function weeklyFatigueInjuryTier(fatigue: number) {
  * still beat the floor. Gold is meant to read about five stars in Local
  * (STAR_BANDS in config.ts). Tuning values: Leon changes these.
  */
-export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { grey: 4, gold: 18 };
+export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { common: 4, rare: 10, gold: 18 };
+
+export const PLAYER_CARD_WEIGHT: Readonly<Record<CardTier, number>> = { common: 10, rare: 5, gold: 4 };
 
 export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   fullback: 'lastLine', winger: 'finisher', centre: 'finisher',
@@ -113,6 +116,8 @@ export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
 interface CardBase {
   id: string;
   title: string;
+  family: CardFamily;
+  type: string;
   tier: CardTier;
   weight: number;
 }
@@ -138,63 +143,68 @@ export type DecreeId = 'width' | 'throughTheMiddle' | 'youthFirst' | 'tightShip'
 export interface DecreeCardDef extends CardBase { kind: 'decree'; id: DecreeId; effect: string }
 
 export const DECREES: readonly DecreeCardDef[] = [
-  { id: 'width', kind: 'decree', title: 'Width', tier: 'gold', weight: 0, effect: '+3 attack when you bring a width set play.' },
-  { id: 'throughTheMiddle', kind: 'decree', title: 'Through the middle', tier: 'gold', weight: 0, effect: '+2 strength for props, second-rowers, locks and hookers.' },
-  { id: 'youthFirst', kind: 'decree', title: 'Youth first', tier: 'gold', weight: 0, effect: 'Players aged 21 and under earn 25% more training XP.' },
-  { id: 'tightShip', kind: 'decree', title: 'Tight ship', tier: 'gold', weight: 0, effect: 'Save 5% of weekly wages this season.' },
-  { id: 'fortress', kind: 'decree', title: 'Fortress', tier: 'gold', weight: 0, effect: '+2 rating for every starter at home.' },
-  { id: 'nextManUp', kind: 'decree', title: 'Next man up', tier: 'gold', weight: 0, effect: '+3 rating for interchange players when they come on.' },
+  { id: 'width', kind: 'decree', family: 'Special', type: 'Decree', title: 'Width', tier: 'gold', weight: 0, effect: '+3 attack when you bring a width set play.' },
+  { id: 'throughTheMiddle', kind: 'decree', family: 'Special', type: 'Decree', title: 'Through the middle', tier: 'gold', weight: 0, effect: '+2 strength for props, second-rowers, locks and hookers.' },
+  { id: 'youthFirst', kind: 'decree', family: 'Special', type: 'Decree', title: 'Youth first', tier: 'gold', weight: 0, effect: 'Players aged 21 and under earn 25% more training XP.' },
+  { id: 'tightShip', kind: 'decree', family: 'Special', type: 'Decree', title: 'Tight ship', tier: 'gold', weight: 0, effect: 'Save 5% of weekly wages this season.' },
+  { id: 'fortress', kind: 'decree', family: 'Special', type: 'Decree', title: 'Fortress', tier: 'gold', weight: 0, effect: '+2 rating for every starter at home.' },
+  { id: 'nextManUp', kind: 'decree', family: 'Special', type: 'Decree', title: 'Next man up', tier: 'gold', weight: 0, effect: '+3 rating for interchange players when they come on.' },
 ];
 
 export interface BlueprintCardDef extends CardBase { kind: 'blueprint'; facility: FacilityDefId; benefit: string }
 
 export const BLUEPRINT_CARDS: readonly BlueprintCardDef[] = ([
-  { facility: 'videoRoom', tier: 'grey', weight: 4, benefit: 'players gain more training XP' },
-  { facility: 'physioCentre', tier: 'grey', weight: 4, benefit: 'players recover fatigue faster' },
-  { facility: 'coachsOffice', tier: 'grey', weight: 4, benefit: 'more coach calls become available' },
-  { facility: 'scoutOffice', tier: 'grey', weight: 4, benefit: 'better free agents and lower signing fees' },
+  { facility: 'videoRoom', tier: 'common', weight: 4, benefit: 'players gain more training XP' },
+  { facility: 'physioCentre', tier: 'common', weight: 4, benefit: 'players recover fatigue faster' },
+  { facility: 'coachsOffice', tier: 'common', weight: 4, benefit: 'more coach calls become available' },
+  { facility: 'scoutOffice', tier: 'common', weight: 4, benefit: 'better free agents and lower signing fees' },
   { facility: 'medicalBay', tier: 'gold', weight: 2, benefit: 'injured players get back sooner' },
   { facility: 'teamGym', tier: 'gold', weight: 2, benefit: 'players gain more training XP' },
   { facility: 'academy', tier: 'gold', weight: 2, benefit: 'more juniors come through each season' },
   { facility: 'grandstand', tier: 'gold', weight: 2, benefit: 'home games bring in more gate money' },
 ] satisfies Pick<BlueprintCardDef, 'facility' | 'tier' | 'weight' | 'benefit'>[]).map(def => ({
-  ...def, kind: 'blueprint', id: `blueprint:${def.facility}`, title: `${FACILITY_CATALOG[def.facility].name} blueprint`,
+  ...def, kind: 'blueprint', family: 'Club', type: 'Facility', id: `blueprint:${def.facility}`, title: `${FACILITY_CATALOG[def.facility].name} blueprint`,
 }));
 
 export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
-  { id: 'fatigueWipe', kind: 'recovery', title: 'Fatigue wipe', tier: 'grey', weight: CARD_RECOVERY.WEIGHT.fatigueWipe },
-  { id: 'iceBaths', kind: 'recovery', title: 'Ice baths', tier: 'grey', weight: CARD_RECOVERY.WEIGHT.iceBaths },
-  { id: 'injuryRepair', kind: 'recovery', title: 'Injury repair', tier: 'grey', weight: CARD_RECOVERY.WEIGHT.injuryRepair },
+  { id: 'fatigueWipe', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Fatigue wipe', tier: 'common', weight: CARD_RECOVERY.WEIGHT.fatigueWipe },
+  { id: 'iceBaths', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Ice baths', tier: 'common', weight: CARD_RECOVERY.WEIGHT.iceBaths },
+  { id: 'injuryRepair', kind: 'recovery', family: 'Matchday', type: 'Injury repair', title: 'Injury repair', tier: 'common', weight: CARD_RECOVERY.WEIGHT.injuryRepair },
 ];
 
 export const CARDS: readonly CardDef[] = [
   ...DECREES,
   // Players: one per position line, the halfback the gold one.
-  { id: 'fullbackSigning', kind: 'player', title: 'Fullback off the market', tier: 'grey', weight: 10, position: 'fullback', margin: PLAYER_CARD_MARGIN.grey },
-  { id: 'centreSigning', kind: 'player', title: 'Centre off the market', tier: 'grey', weight: 10, position: 'centre', margin: PLAYER_CARD_MARGIN.grey },
-  { id: 'hookerSigning', kind: 'player', title: 'Hooker off the market', tier: 'grey', weight: 10, position: 'hooker', margin: PLAYER_CARD_MARGIN.grey },
-  { id: 'propSigning', kind: 'player', title: 'Prop off the market', tier: 'grey', weight: 10, position: 'prop', margin: PLAYER_CARD_MARGIN.grey },
-  { id: 'starHalfback', kind: 'player', title: 'Star halfback', tier: 'gold', weight: 4, position: 'halfback', margin: PLAYER_CARD_MARGIN.gold },
+  { id: 'fullbackSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Fullback off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'fullback', margin: PLAYER_CARD_MARGIN.common },
+  { id: 'centreSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Centre off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'centre', margin: PLAYER_CARD_MARGIN.common },
+  { id: 'hookerSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Hooker off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'hooker', margin: PLAYER_CARD_MARGIN.common },
+  { id: 'propSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Prop off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'prop', margin: PLAYER_CARD_MARGIN.common },
+  { id: 'starHalfback', kind: 'player', family: 'Squad', type: 'Player', title: 'Star halfback', tier: 'gold', weight: PLAYER_CARD_WEIGHT.gold, position: 'halfback', margin: PLAYER_CARD_MARGIN.gold },
   // Staff.
-  { id: 'assistantCoach', kind: 'staff', title: 'Assistant Coach', tier: 'grey', weight: 6, role: 'assistantCoach' },
-  { id: 'analyst', kind: 'staff', title: 'Analyst', tier: 'grey', weight: 6, role: 'analyst' },
-  { id: 'welfareManager', kind: 'staff', title: 'Welfare Manager', tier: 'grey', weight: 6, role: 'welfare' },
-  { id: 'directAttackCoach', kind: 'staff', title: 'Attack Coach (direct)', tier: 'gold', weight: 4, role: { attackCoach: 'direct' } },
+  { id: 'assistantCoach', kind: 'staff', family: 'Club', type: 'Staff', title: 'Assistant Coach', tier: 'common', weight: 6, role: 'assistantCoach' },
+  { id: 'analyst', kind: 'staff', family: 'Club', type: 'Staff', title: 'Analyst', tier: 'common', weight: 6, role: 'analyst' },
+  { id: 'welfareManager', kind: 'staff', family: 'Club', type: 'Staff', title: 'Welfare Manager', tier: 'common', weight: 6, role: 'welfare' },
+  { id: 'directAttackCoach', kind: 'staff', family: 'Club', type: 'Staff', title: 'Attack Coach (direct)', tier: 'gold', weight: 4, role: { attackCoach: 'direct' } },
   // Set play.
-  { id: 'setPlay', kind: 'setPlay', title: 'Set play', tier: 'grey', weight: 8 },
+  { id: 'setPlay', kind: 'setPlay', family: 'Club', type: 'Set play', title: 'Set play', tier: 'common', weight: 8 },
   // Traits: good ones only, never the edge traits with a downside.
-  { id: 'wreckingBall', kind: 'trait', title: 'Wrecking Ball', tier: 'grey', weight: 7, trait: 'wreckingBall' },
-  { id: 'playmaker', kind: 'trait', title: 'Playmaker', tier: 'grey', weight: 7, trait: 'playmaker' },
-  { id: 'lastLine', kind: 'trait', title: 'Last Line', tier: 'grey', weight: 7, trait: 'lastLine' },
-  { id: 'finisher', kind: 'trait', title: 'Finisher', tier: 'gold', weight: 4, trait: 'finisher' },
+  { id: 'wreckingBall', kind: 'trait', family: 'Squad', type: 'Trait', title: 'Wrecking Ball', tier: 'common', weight: 7, trait: 'wreckingBall' },
+  { id: 'playmaker', kind: 'trait', family: 'Squad', type: 'Trait', title: 'Playmaker', tier: 'common', weight: 7, trait: 'playmaker' },
+  { id: 'lastLine', kind: 'trait', family: 'Squad', type: 'Trait', title: 'Last Line', tier: 'common', weight: 7, trait: 'lastLine' },
+  { id: 'finisher', kind: 'trait', family: 'Squad', type: 'Trait', title: 'Finisher', tier: 'gold', weight: 4, trait: 'finisher' },
   // Cash and the dilemma.
-  { id: 'cashInjection', kind: 'cash', title: 'Cash injection', tier: 'grey', weight: 8, amount: 15_000 },
-  { id: 'marqueeGamble', kind: 'dilemma', title: 'Marquee gamble', tier: 'gold', weight: 3, margin: PLAYER_CARD_MARGIN.gold, patience: -1 },
+  { id: 'cashInjection', kind: 'cash', family: 'Special', type: 'Cash', title: 'Cash injection', tier: 'common', weight: 8, amount: 15_000 },
+  { id: 'marqueeGamble', kind: 'dilemma', family: 'Special', type: 'Specialty', title: 'Marquee gamble', tier: 'gold', weight: 3, margin: PLAYER_CARD_MARGIN.gold, patience: -1 },
   ...RECOVERY_CARDS,
   ...BLUEPRINT_CARDS,
+  ...POSITIONS.map((position): PlayerCardDef => ({
+    id: `rare-signing:${position}`, kind: 'player', family: 'Squad', type: 'Player',
+    title: `Signing: ${position}`, tier: 'rare', weight: PLAYER_CARD_WEIGHT.rare,
+    position, margin: PLAYER_CARD_MARGIN.rare,
+  })),
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */
@@ -208,13 +218,13 @@ export function cardDefById(id: string): CardDef | undefined {
   if (known) return known;
   const [kind, key, ...personId] = id.split(':');
   if (kind === 'steal-player' && POSITIONS.includes(key as Position) && personId.join(':')) {
-    return { id, kind: 'player', title: 'Rival signing', tier: 'grey', weight: 0, position: key as Position, margin: 0 };
+    return { id, kind: 'player', family: 'Squad', type: 'Player', title: 'Rival signing', tier: 'common', weight: 0, position: key as Position, margin: 0 };
   }
   if (kind === 'steal-play' && !personId.length && isBasePlayId(key)) {
-    return { id, kind: 'setPlay', title: 'Rival set play', tier: 'grey', weight: 0 };
+    return { id, kind: 'setPlay', family: 'Club', type: 'Set play', title: 'Rival set play', tier: 'common', weight: 0 };
   }
   if (kind === 'staff-play' && !personId.length && isBasePlayId(key)) {
-    return { id, kind: 'setPlay', title: 'Set play', tier: 'grey', weight: 0 };
+    return { id, kind: 'setPlay', family: 'Club', type: 'Set play', title: 'Set play', tier: 'common', weight: 0 };
   }
   return undefined;
 }

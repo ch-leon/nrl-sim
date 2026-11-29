@@ -20,11 +20,12 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
 import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
-import { cardChipCount, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, tierLabel, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
+import { CARD_FAMILY_COLOURS, CARD_TIER_COLOURS, cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, tierLabel, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
 import { TRAITS } from '../../src/data/traits';
 import { STAFF, staffWage } from '../../src/systems/staff';
 import { fmtMoney } from '../../src/utils/money';
-import { activeLines, openCardsScreen } from '../../src/ui/screens/cards';
+import { openCardsScreen } from '../../src/ui/screens/cards';
+import { COLOR_TOKENS } from '../../src/ui/tokens';
 import { openWeekSummary, weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
 import { createHud } from '../../src/ui/hud';
 import { showTitleFlow } from '../../src/ui/title';
@@ -49,10 +50,64 @@ const plant = (s: GameState, id: string): GameState => {
 beforeEach(() => { stubDocument(); bus.clear(); });
 afterEach(() => { closeModal(); closeScreen(); vi.useRealTimers(); vi.unstubAllGlobals(); __setLabs(null); });
 
+it('meets WCAG contrast for every card family and tier marker', () => {
+  const luminance = (hex: string) => {
+    const [red, green, blue] = hex.slice(1).match(/../g)!.map(pair => {
+      const srgb = parseInt(pair, 16) / 255;
+      return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+  };
+  const panel = luminance(COLOR_TOKENS.panel);
+  const contrast = (colour: string) => {
+    const light = luminance(colour);
+    return (Math.max(light, panel) + 0.05) / (Math.min(light, panel) + 0.05);
+  };
+  for (const [name, colour] of Object.entries(CARD_FAMILY_COLOURS)) {
+    expect(contrast(colour), `${name} border`).toBeGreaterThanOrEqual(3);
+    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const [name, colour] of Object.entries(CARD_TIER_COLOURS)) {
+    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('shares the card face and ordered screen reader label across pick, hand and active cards', async () => {
+  loadState(plant(await fresh(), 'analyst'));
+  openCardPick();
+  const label = 'Analyst. Club, Staff, Common, Free';
+  const pickFace = pick().querySelector('.nrl-card-face')!;
+  expect(pickFace.querySelector('.nrl-card-type')!.textContent).toBe('Club · Staff');
+  expect(pickFace.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
+  expect(pickFace.querySelector('.nrl-card-price')!.textContent).toBe('Free');
+  expect(pickFace.getAttribute('aria-label')).toBe(label);
+  pick().querySelector('[data-card-choice="0"]')!.click();
+  closeModal();
+  openCardsScreen();
+  const held = body().querySelector('[data-hand-card="analyst"]')!;
+  expect(held.getAttribute('aria-label')).toBe(label);
+  held.querySelector('[data-hand-play="0"]')!.click();
+  expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-card-face')!.getAttribute('aria-label')).toBe(label);
+
+  const priced = cardFacts({ ...cardOfferView(plant(await fresh(), 'cashInjection')).cards[0]!, price: 16000 });
+  const face = priced as unknown as StubNode;
+  expect(face.querySelector('.nrl-card-price')!.textContent).toBe('$16,000 to play');
+  expect(face.getAttribute('aria-label')).toBe('Cash injection. Special, Cash, Common, $16,000 to play');
+});
+
+it('keeps Grey out of player-readable card text', () => {
+  for (const path of ['src/data/cards.ts', 'src/systems/cardWeek.ts', 'src/ui/cardWeek.ts', 'src/ui/screens/cards.ts',
+    'docs/specs/846-card-week.md']) {
+    const source = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    expect(source, path).not.toMatch(/\bgrey\b/i);
+  }
+});
+
 describe('the view model', () => {
   it('says the tier in words and names the man a full squad would lose', () => {
     expect(tierLabel('gold')).toBe('Gold');
-    expect(tierLabel('grey')).toBe('Grey');
+    expect(tierLabel('common')).toBe('Common');
+    expect(tierLabel('rare')).toBe('Rare');
     expect(picksWaitingText(1)).toBe('1 pick waiting');
     expect(picksWaitingText(3)).toBe('3 picks waiting');
     expect(replacesLine({ player: { name: 'A', position: 'prop', rating: 70, salary: 1, replacesName: 'Sam Smith', releaseCost: 4000 } }))
@@ -225,7 +280,9 @@ describe('Cards and new grants', () => {
     openCardsScreen();
     const screen = body().querySelector('[data-cards-screen]')!;
     expect(screen.words()).toContain('Hand (1/5)');
-    expect(screen.querySelector('[data-hand-card="playmaker"]')!.words()).toContain('Grey · Level I');
+    const heldTrait = screen.querySelector('[data-hand-card="playmaker"]')!;
+    expect(heldTrait.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
+    expect(heldTrait.words()).toContain('Level I');
     expect(screen.words()).toContain('Good if');
     screen.querySelector('[data-hand-play="0"]')!.click();
     screen.querySelectorAll('[data-card-target]')[0]!.click();
@@ -531,10 +588,15 @@ describe('active card and strike displays', () => {
     const rival = s.league.clubs.find(c => c.id !== s.clubId)!;
     s.cardWeek!.cardPlayers = [player.id];
     s.cardWeek!.active = [{ kind: 'player', cardId: 'hookerSigning', level: 1, playerId: player.id }];
-    expect(activeLines(s)[0]).toMatch(/Joined from a card.*Level I/);
+    loadState(s);
+    openCardsScreen();
+    expect(body().querySelector('.nrl-card-face')!.words()).toContain('Joined from a card');
+    closeScreen();
     s.cardWeek!.active.push({ kind: 'player', cardId: `steal-player:hooker:${player.id}`, level: 2,
       playerId: player.id, fromClubId: rival.id });
-    const [line] = activeLines(s);
+    loadState(s);
+    openCardsScreen();
+    const line = body().querySelector('.nrl-card-face')!.words();
     expect(line).toContain(`From ${rival.name}`);
     expect(line).toContain('Level II');
     expect(line).not.toContain('Joined from a card');
