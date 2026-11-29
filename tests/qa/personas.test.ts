@@ -97,7 +97,7 @@ describe('AI personas (#534)', () => {
     const fee = cardHandView(getState())[0]!.price;
     policy.settleOffers();
     expect(getState().cardWeek!.hand).toHaveLength(1);
-    setState({ money: fee + config.recruits.reserve - 1 });
+    setState({ money: fee + config.recruits.reserve });
     expect(cardHandView(getState())[0]!.refusal).toBeNull();
     policy.settleOffers();
     expect(getState().cardWeek!.hand).toHaveLength(1);

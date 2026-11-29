@@ -180,7 +180,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
     return cards.sort((a,b) => value(b, state) - value(a, state) || a.index - b.index);
   }
   function canPlay(face: CardFaceView, state: GameState): boolean {
-    return !face.refusal && (face.kind !== 'player' || state.money - face.price >= config.recruits.reserve);
+    return !face.refusal && (face.kind !== 'player' || state.money - face.price > config.recruits.reserve);
   }
   function playHand(): void {
     for (let n = 0; n < CARD_WEEK.HAND_CAP; n++) {
