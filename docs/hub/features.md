@@ -14,6 +14,8 @@ What's in the game, with the PR that added each.
 
 ## Coach calls
 
+- **Long names fit on the half-time tactics card.** Player names and ratings wrap on small phones rather than getting cut off.
+
 - Hit-up, shifts, kicks, Rush, Hold ([PR](https://github.com/ch-leon/nrl-sim/pull/159))
 - Offload, Gang tackle, Grubber, 40/20, penalty choice ([PR](https://github.com/ch-leon/nrl-sim/pull/405)); Fresh legs ([PR](https://github.com/ch-leon/nrl-sim/pull/379))
 - Unlocks explained, Coach calls page ([PR](https://github.com/ch-leon/nrl-sim/pull/441))
@@ -64,7 +66,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Long names fit on the half-time tactics card.** Player names and ratings wrap on small phones rather than getting cut off.
+- **Card week Slice 1a balance run** measured the free-card baseline in 480 AU Local League careers. [On-vs-off report](../specs/858-card-week-balance.md)
+
+- **Cards from staff.** Your Welfare Manager can slip a Recovery card into the pick, and your Attack Coach can teach a set play from his speciality. They try after every third League match they watch, and rerolls keep their marked cards. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week recovery cards.** Clear one player's fatigue, take 30 fatigue off the squad, or cut two weeks off an injury. Hold up to two recovery cards or play another straight from a pick. [Card week rules](../specs/846-card-week.md#cards).
 
