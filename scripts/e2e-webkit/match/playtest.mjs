@@ -197,6 +197,28 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     });
   }
 
+  if (W === 844) await step('grubber-pickup', async () => {
+    const lab = new URL(BASE);
+    lab.search = '';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves';
+    await page.goto(lab.href);
+    await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
+    return page.evaluate(() => {
+      const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
+      ctrl.reseed(3);
+      r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
+      const pickup = r.cur.groundPickup;
+      if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];
+      const actor = scene.players[pickup.player.side][pickup.player.slot];
+      scene.view.draw(r.prev, r.cur, .9);
+      if (actor.shown.action !== 'groundPickup' || actor.shown.possession || !scene.ball.sprite.visible) return ['lost the last skip before the handoff'];
+      ctrl.step(); // At alpha zero the paused Lab now shows the actual award tick.
+      scene.view.draw(r.prev, r.cur, 0);
+      scene.cameras.main.centerOn(actor.sprite.x, actor.groundY - 8);
+      return actor.shown.action === 'groundPickup' && actor.shown.possession && !scene.ball.sprite.visible ? [] : ['missing the scoop at the award'];
+    });
+  });
+
   for (const e of report.errors) log(`  error: ${e}`);
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
   await ctx.close();
