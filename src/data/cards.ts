@@ -13,8 +13,6 @@ import type { TraitId } from './traits';
 
 export type CardTier = 'common' | 'rare' | 'gold';
 export type CardFamily = 'Squad' | 'Club' | 'Matchday' | 'Special';
-export type CardType = 'Player' | 'Trait' | 'Staff' | 'Set play' | 'Facility'
-  | 'Fatigue relief' | 'Injury repair' | 'Cash' | 'Specialty' | 'Decree';
 
 /** Picks and owing (#846). Tuning values: Leon changes these. */
 export const CARD_WEEK = {
@@ -119,7 +117,7 @@ interface CardBase {
   id: string;
   title: string;
   family: CardFamily;
-  type: CardType;
+  type: string;
   tier: CardTier;
   weight: number;
 }

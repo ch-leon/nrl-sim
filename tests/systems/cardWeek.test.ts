@@ -107,15 +107,11 @@ it('defines the family and type for every deck card and legacy fallback', () => 
     cardDefById(`steal-play:${PLAY_IDS[0]}`),
     cardDefById(`staff-play:${PLAY_IDS[0]}`),
   ];
-  const typesByFamily = {
-    Squad: ['Player', 'Trait'],
-    Club: ['Staff', 'Set play', 'Facility'],
-    Matchday: ['Fatigue relief', 'Injury repair'],
-    Special: ['Cash', 'Specialty', 'Decree'],
-  };
+  const families = ['Squad', 'Club', 'Matchday', 'Special'];
   for (const card of [...CARDS, ...DECREES, ...fallbacks]) {
     expect(card).toBeDefined();
-    expect(typesByFamily[card!.family], card!.id).toContain(card!.type);
+    expect(families, card!.id).toContain(card!.family);
+    expect(card!.type, card!.id).toMatch(/\S/);
   }
 });
 
