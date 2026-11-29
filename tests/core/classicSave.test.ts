@@ -40,6 +40,7 @@ describe('isClassicSave', () => {
     const career = await prepareLeagueCareer({ clubName: 'Local', seed: 4 });
     expect(isClassicSave(career)).toBe(false);
     expect(isClassicSave(JSON.stringify(career))).toBe(false);
+    expect(isClassicSave({ ...career, competitions: undefined })).toBe(false);
     const future = classicCareer('Newer', 4);
     expect(isClassicSave({ ...future, version: SAVE_VERSION + 1 })).toBe(false);
   });
@@ -68,5 +69,7 @@ describe('isClassicSave', () => {
     expect(isClassicSave([])).toBe(false);
     expect(isClassicSave({ clubName: 'No version' })).toBe(false);
     expect(isClassicSave({ version: '35' })).toBe(false);
+    const classic = classicCareer('Table only', 3);
+    expect(isClassicSave({ ...classic, league: { ...classic.league, fixtures: [] } })).toBe(false);
   });
 });

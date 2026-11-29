@@ -21,7 +21,8 @@ import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
-import { applyNamesFile, downloadNames, downloadSave, getActiveSlot, importIntoSlot, pickSaveFile, save } from '../core/save';
+import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlot, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
+import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
 import { canInstall, promptInstall } from './pwa';
@@ -1346,6 +1347,11 @@ export function initAudioUi(): () => void {
         button('Choose file', () => {
           void pickSaveFile().then((text) => {
             if (text === null) return;
+            if (isClassicSave(text)) {
+              importIdle();
+              importRow.prepend(el('span', { class: 'nrl-settings-ask nrl-attn', text: CLASSIC_RETIRED_TEXT, attrs: { role: 'status' } }));
+              return;
+            }
             if (importIntoSlot(text, getActiveSlot()) && typeof location !== 'undefined') {
               setTimeout(() => location.reload(), 600);
             }
@@ -1400,6 +1406,8 @@ export function initAudioUi(): () => void {
 
   // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Load the sheet only when opened.
   const labs = developerSettingsButton();
+  const retiredSaves = el('section', { class: 'nrl-retired-saves' });
+  content.append(retiredSaves);
   ensureAudioStyles();
   return () => {
     syncUnlocks();
@@ -1411,11 +1419,52 @@ export function initAudioUi(): () => void {
     slider.value = String(Math.round(clampVolume(getState().settings.volume) * 100));
     showVolume();
     importIdle();
+    renderRetiredSaves(retiredSaves);
     openModal(content, SETTINGS_MODAL);
   };
 }
 
 const SETTINGS_MODAL = { class: 'nrl-settings-modal', region: true, closeButton: true };
+
+function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
+  section.replaceChildren();
+  const heading = el('h3', { text: 'Retired Classic saves' });
+  let saves;
+  try {
+    saves = listRetiredClassicSaves();
+  } catch {
+    section.append(heading, el('p', { text: 'Could not read retired saves. Check storage and try again.' }));
+    return;
+  }
+  if (!saves.length) return;
+  section.append(heading);
+  for (const archive of saves) {
+    const row = el('div', { class: 'nrl-retired-save' },
+      el('div', { class: 'nrl-settings-text' }, el('b', { text: archive.clubName }),
+        el('span', { text: `Slot ${archive.slot} · Season ${archive.season} · Week ${archive.week}` })));
+    const actions = el('div', { class: 'nrl-retired-actions' });
+    const outline = { class: 'nrl-btn-outline' };
+    const status = el('span', { attrs: { role: 'status' } });
+    const showActions = (): void => {
+      status.textContent = '';
+      actions.replaceChildren(button('Export', () => downloadRetiredClassicSave(archive), outline),
+        button('Delete', () => {
+          actions.replaceChildren(button('Delete permanently', () => {
+            if (deleteRetiredClassicSave(archive)) {
+              renderRetiredSaves(section, onDelete);
+              onDelete?.();
+            } else {
+              showActions();
+              status.textContent = 'Could not delete this save. Try again.';
+            }
+          }, outline), button('Cancel', showActions, outline));
+        }, outline));
+    };
+    showActions();
+    row.append(actions, status);
+    section.append(row);
+  }
+}
 
 function developerSettingsButton(onRemove?: () => void): HTMLButtonElement {
   const labs = button('Developer settings', () => {
@@ -1428,7 +1477,7 @@ function developerSettingsButton(onRemove?: () => void): HTMLButtonElement {
 }
 
 /** Settings available before a slot has been picked. */
-export function openTitleSettings(onRemove?: () => void): void {
+export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () => void): void {
   ensureAudioStyles();
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
@@ -1442,6 +1491,9 @@ export function openTitleSettings(onRemove?: () => void): void {
     const installRow = el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-audio-install-row' }, install);
     content.append(installRow);
   }
+  const retiredSaves = el('section', { class: 'nrl-retired-saves' });
+  renderRetiredSaves(retiredSaves, onArchiveDelete);
+  content.append(retiredSaves);
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
@@ -1504,6 +1556,13 @@ function ensureAudioStyles(): void {
 .nrl-settings-import > .nrl-btn { flex-basis: 0; padding: 0 6px; white-space: normal; line-height: 1.05; }
 .nrl-settings-ask.nrl-attn { color: var(--nrl-accent); }
 .nrl-labs-open { align-self: stretch; margin-top: 6px; }
+.nrl-retired-saves:not(:empty) { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--nrl-line); }
+.nrl-retired-saves h3 { margin: 0 0 4px; font-size: 1rem; }
+.nrl-retired-save { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0; border-bottom: 1px solid var(--nrl-line); }
+.nrl-retired-save > .nrl-settings-text { flex: 1 1 14ch; overflow-wrap: anywhere; }
+.nrl-retired-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.nrl-retired-actions > .nrl-btn { min-height: 44px; white-space: normal; }
+.nrl-retired-save > [role="status"]:empty { display: none; }
 @media (max-width: 560px) { .nrl-settings-disclaimer { margin-left: 0; } }
 /* 956x330, 844x390, 667x375: columns of three rows, so every switch and the Import question sit on screen unscrolled.
    The hints go, which no longer fit. Each column one group, read down: sound and text size, the
@@ -1530,6 +1589,8 @@ function ensureAudioStyles(): void {
   .nrl-settings-label { display: none; }
   .nrl-settings-textsize { padding: 0; }
   .nrl-settings-pair > .nrl-btn { padding: 0 4px; letter-spacing: 0.02em; white-space: normal; line-height: 1.05; }
+  .nrl-settings-col > .nrl-labs-open, .nrl-unlocks-row > .nrl-btn { white-space: normal; }
+  .nrl-unlocks-row { flex-wrap: wrap; }
   /* Back beside the heading, as it was, so it costs no row. */
   .nrl-audio-settings { position: relative; }
   .nrl-settings-disclaimer { position: absolute; top: 0; left: 9.5rem; right: 3rem; height: 32px; margin: 0; display: flex; align-items: center; }

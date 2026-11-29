@@ -440,3 +440,4 @@ Newest first; merge dates in UTC.
 - Upright menus ([PR](https://github.com/ch-leon/nrl-sim/pull/436)), 29 Oct
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
+- **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
