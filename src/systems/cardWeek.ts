@@ -13,15 +13,16 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // brings, who he would replace, the play, the hire's name) and saved, so a
 // reload shows the same offer. Randomness comes from the card week's own
 // stream (state.cardWeek.rng): drawing never moves rngSeed or the events deck.
-// Cash and board patience use the existing event effects. Card payments and
-// rerolls book to the Events line.
+// Cash and board patience use the existing event effects. Signing fees book
+// to Transfers; cash cards and rerolls book to Events.
 import { getState, setState, type ActiveCard, type CardHistoryEntry, type CardOffer, type CardStrike, type CardWeekState, type StaffMember, type Fixture, type GameState, type LastMatchImpact, type OfferedCard, type Player, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
+import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
 import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
@@ -47,6 +48,7 @@ import type { MatchEvent } from '../sim/events';
 import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetViews } from './recoveryCards';
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
+import { matchIncomeTier } from './matchIncome';
 export { recoveryCandidates } from './recoveryCards';
 
 /** Is this a card-week career? */
@@ -510,8 +512,8 @@ function recruitAtLevel(player: Player, kind: RecruitCard['kind'], level: TraitL
     : withRecruitUpgrade(player, level - 1);
 }
 
-/** The card man joins (pure): any named replacement released first, then signed on for the rest of the season with no fee. */
-function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
+/** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
+function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
   let s = state;
   const money: Applied['money'] = [];
   let released: string | undefined;
@@ -527,7 +529,10 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel): { s
   }
   const clock = careerActionClock(s);
   if (s.squad.length >= SQUAD_CAP) return 'The squad is full. A player has to go first.';
-  if (!capRoomFor(s.squad, s.capAccount, clock.season, card.salary)) return `Not enough salary-cap room for his ${fmtMoney(card.salary)}.`;
+  if (!capRoomFor(s.squad, s.capAccount, clock.season, card.salary)) {
+    const gap = commitment(s.squad, clock.season) + card.salary - publishedCap(s.capAccount);
+    return `Not enough salary-cap room for his ${fmtMoney(card.salary)}. Need ${fmtMoney(gap)} more cap room.`;
+  }
   let fresh: Player;
   if (card.fromClubId) {
     const out = moveStolenPlayer(s, card);
@@ -547,7 +552,7 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel): { s
   const improved = recruitAtLevel(fresh, card.kind, level);
   const signed = signForRestOfSeason({ ...improved, joinedSeason: clock.season }, clock.season, clock.week, clock.duration);
   const joined = openClubSpell({ ...signed, deal: { ...signed.deal!, salary: card.salary } }, s.clubId, clock,
-    card.fromClubId ? 'transfer' : 'signing', 0);
+    card.fromClubId ? 'transfer' : 'signing', fee);
   const squad = [...s.squad, joined];
   const placed = placeSigning(s.lineup, squad, joined, awayPlayerIds(s));
   s = { ...s, squad, lineup: placed.lineup };
@@ -619,7 +624,8 @@ function takeCardResult(state: GameState, index: number, grant?: number): CardTa
   if (!level) return 'That card is already Level III.';
   const existing = activeCard(state, card.cardId);
   const spent = keepCard(cw, at, index, card.cardId, state);
-  if (card.kind === 'decree' || (!held && existing && existing.kind !== 'cash')) return applyCard({ ...state, cardWeek: spent }, card, level);
+  // A paid upgrade can wait in the hand until the coach wants to spend the fee.
+  if (card.kind === 'decree' || (!held && existing && existing.kind !== 'cash' && card.kind !== 'player')) return applyCard({ ...state, cardWeek: spent }, card, level);
   if (!held && cw.hand.length >= CARD_WEEK.HAND_CAP) return 'Your hand is full. Play or discard a card first.';
   const hand = held ? cw.hand.map(h => h === held ? { ...h, level } : h)
     : [...cw.hand, { cardId: card.cardId, offered: card, level, gotSeason: state.season, gotWeek: state.week }];
@@ -701,6 +707,9 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     case 'player': case 'dilemma': {
       const upgraded = previous?.kind === 'player' || previous?.kind === 'dilemma'
         ? s.squad.find(p => p.id === previous.playerId) : undefined;
+      const fee = cardPlayPrice(s, def);
+      const total = cardPlayPrice(s, def, card);
+      if (fee && s.money < total) return `Need ${fmtMoney(total - s.money)} more`;
       let released: string | undefined;
       let benefit = '';
       if (upgraded) {
@@ -715,7 +724,7 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
         s = { ...s, squad: s.squad.map(p => p === upgraded ? player : p) };
         active = { ...previous!, kind: card.kind, cardId: def.id, level, playerId: player.id };
       } else {
-        const out = joinPlayer(s, card, level);
+        const out = joinPlayer(s, card, level, fee);
         if (typeof out === 'string') return out;
         s = out.state;
         joined = out.joined;
@@ -724,10 +733,14 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
         active = { kind: card.kind, cardId: def.id, level, playerId: joined.id,
           ...(card.fromClubId ? { fromClubId: card.fromClubId } : {}) };
       }
+      if (fee) {
+        s = bookPlayerMovement(s, -fee, 'transfers', careerActionClock(s));
+        money.push({ amount: -fee, reason: ctx.reason, booked: true });
+      }
       const board = def.kind === 'dilemma' ? applyEffects(s, [{ kind: 'boardPatience', amount: def.patience }], ctx) : null;
       if (board) s = board.state;
       const update = joined
-        ? `${joined.name} (${Math.round(overallRating(joined))}) joins${level > 1 ? ` at Level ${ROMAN[level]}` : ''}, no signing fee.`
+        ? `${joined.name} (${Math.round(overallRating(joined))}) joins${level > 1 ? ` at Level ${ROMAN[level]}` : ''}${fee ? '.' : ', no signing fee.'}`
         : `${upgraded!.name} reaches Level ${ROMAN[level]}${benefit ? ` with ${benefit}` : ''}.`;
       news.push({
         text: `${def.title}: ${update}${released ? ` ${released} is released.` : ''}${board ? ' The board is less patient.' : ''}`,
@@ -957,14 +970,20 @@ export function withLastMatch(
 // ── The pick, for the UI ─────────────────────────────────────────────────────
 
 /** The cash price of playing a card. */
-export function cardPlayPrice(_state: GameState, _def: CardDef): number {
-  return 0;
+export function cardPlayPrice(state: GameState, def: CardDef, card?: OfferedCard): number {
+  if (def.kind !== 'player') return 0;
+  const fee = CARD_PLAYER_FEE_MULTIPLE[def.tier] * FINANCE_TIERS[matchIncomeTier(state)].matchBase;
+  if (card?.kind !== 'player' || !card.replacesId || activeCard(state, def.id)) return fee;
+  const replacement = state.squad.find(p => p.id === card.replacesId);
+  if (!replacement) return fee;
+  const clock = careerActionClock(state);
+  return fee + releaseTerms(replacement, clock.season, clock.week, clock.duration).payout;
 }
 
 export type CardFaceDetails = Pick<CardDef, 'family' | 'type' | 'tier'> & { price: number };
 
-export function cardFaceDetails(state: GameState, def: CardDef): CardFaceDetails {
-  return { family: def.family, type: def.type, tier: def.tier, price: cardPlayPrice(state, def) };
+export function cardFaceDetails(state: GameState, def: CardDef, card?: OfferedCard): CardFaceDetails {
+  return { family: def.family, type: def.type, tier: def.tier, price: cardPlayPrice(state, def, card) };
 }
 
 /** One card on show, as the pick screen draws it. */
@@ -1065,7 +1084,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   const staffSource = card.staffSource;
   if (current) card = { ...current, ...(card.fromClubId ? { fromClubId: card.fromClubId } : {}) };
   const view: CardFaceView = {
-    index, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def), level, upgrade, effect: effectLine(state, def, card, level),
+    index, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def, card), level, upgrade, effect: effectLine(state, def, card, level),
     ...(staffSource ? { source: STAFF_CARD_SOURCE_LABEL[staffSource] }
       : card.fromClubId ? { source: state.league.clubs.find(c => c.id === card.fromClubId)?.name ?? card.fromClubId } : {}),
     hint: def.kind === 'decree' ? '' : `Good if ${GOOD_IF[def.kind]}`, refusal: null,
@@ -1098,7 +1117,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     view.player = {
       name: card.player.name, position: card.player.position, rating, salary: card.salary,
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
-      ...(out ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
+      ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };
     // An upgrade's man is already here: the floor would set him against himself.
     if (!here) view.floor = floorLine(state.squad, card.player.position, rating);

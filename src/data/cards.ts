@@ -107,6 +107,7 @@ export function weeklyFatigueInjuryTier(fatigue: number) {
 export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { common: 4, rare: 10, gold: 18 };
 
 export const PLAYER_CARD_WEIGHT: Readonly<Record<CardTier, number>> = { common: 10, rare: 5, gold: 4 };
+export const CARD_PLAYER_FEE_MULTIPLE: Readonly<Record<CardTier, number>> = { common: 1, rare: 2, gold: 3 };
 
 export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   fullback: 'lastLine', winger: 'finisher', centre: 'finisher',
@@ -214,6 +215,8 @@ export const CARDS: readonly CardDef[] = [
 /** The history's id for a pick passed rather than taken. No card has it. */
 export const CARD_PASS = 'pass';
 
+export const LEGACY_RIVAL_SIGNING_TITLE = 'Rival signing';
+
 const BY_ID: ReadonlyMap<string, CardDef> = new Map(CARDS.map((c) => [c.id, c]));
 
 /** The card with `id`, or undefined (a card dropped since the save was made). */
@@ -222,7 +225,7 @@ export function cardDefById(id: string): CardDef | undefined {
   if (known) return known;
   const [kind, key, ...personId] = id.split(':');
   if (kind === 'steal-player' && POSITIONS.includes(key as Position) && personId.join(':')) {
-    return { id, kind: 'player', family: 'Squad', type: 'Player', title: 'Rival signing', tier: 'common', weight: 0, position: key as Position, margin: 0 };
+    return { id, kind: 'player', family: 'Squad', type: 'Player', title: LEGACY_RIVAL_SIGNING_TITLE, tier: 'common', weight: 0, position: key as Position, margin: 0 };
   }
   if (kind === 'steal-play' && !personId.length && isBasePlayId(key)) {
     return { id, kind: 'setPlay', family: 'Club', type: 'Set play', title: 'Rival set play', tier: 'common', weight: 0 };
