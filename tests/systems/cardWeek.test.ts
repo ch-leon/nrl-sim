@@ -50,7 +50,7 @@ import { registerPlayerMatchSystem, rivalMatchSheet } from '../../src/systems/ma
 import { ATTACK_COACHES, STAFF, STAFF_APPOINTMENT_PRICES, STAFF_ROLES, attackCoachWage, hireStaff, newStaffMember, releaseStaff, staffWage } from '../../src/systems/staff';
 import { classifyReason, weeklyWages } from '../../src/systems/economy';
 import type { MatchEvent } from '../../src/sim/events';
-import { financeSummary, seasonBooks } from '../../src/ui/screens/finance';
+import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '../../src/ui/screens/finance';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
@@ -2120,6 +2120,8 @@ describe('player card fees', () => {
     expect(playPickCard({ ...base, money: total - 1 }, 0)).toBe('Need $1 more');
     loadState(base);
     const cash = vi.fn();
+    const ledger = new FinanceLedger();
+    initFinanceLedger(ledger);
     bus.on('money:changed', cash);
     expect(playChosenCard('pick', 0).ok).toBe(true);
     const after = getState();
@@ -2129,6 +2131,7 @@ describe('player card fees', () => {
     const books = seasonBooks(after, base.season)!;
     expect(books.rows.find(r => r.line === 'transfers')!.amount - beforeBooks.rows.find(r => r.line === 'transfers')!.amount).toBe(-8_000);
     expect(books.rows.find(r => r.line === 'contracts')!.amount - beforeBooks.rows.find(r => r.line === 'contracts')!.amount).toBe(-payout);
+    expect(ledger.rows()[0]).toMatchObject({ otherLines: { transfers: -8_000, contracts: -payout }, net: -total });
     expect(books.net - beforeBooks.net).toBe(-total);
     expect(books.closing - books.net).toBe(beforeBooks.closing - beforeBooks.net);
   });
