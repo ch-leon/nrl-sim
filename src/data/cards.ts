@@ -58,6 +58,24 @@ export const RECOVERY_CARD_SAVE_VERSION = 42;
 export const STAFF_CARD_SAVE_VERSION = 43;
 export const BLUEPRINT_SAVE_VERSION = 44;
 export const CAP_BOOST_SAVE_VERSION = 45;
+/** The first save with Training cards or Assistant Coach supply progress. */
+export const TRAINING_CARD_SAVE_VERSION = 46;
+/** The first save with Booster cards, staged boosts or Analyst supply progress. */
+export const BOOSTER_CARD_SAVE_VERSION = 47;
+
+export const CARD_BOOSTER = {
+  GAIN: { 1: 10, 2: 15, 3: 20 },
+  WEIGHT: 3,
+} as const;
+
+export const CARD_TRAINING = {
+  GAIN: 2,
+  WEIGHT: { strength: 3, speed: 3, stamina: 3, footyIQ: 3 },
+} as const;
+
+const SHOWN_STAT_LABELS = {
+  strength: 'Strength', speed: 'Speed', stamina: 'Stamina', footyIQ: 'Footy IQ',
+} as const;
 
 /** The ordinary set-play card keeps its existing upgrade chain. */
 const COACHED_PLAY_PREFIX = 'staff-play:';
@@ -107,6 +125,7 @@ export function weeklyFatigueInjuryTier(fatigue: number) {
 export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { common: 4, rare: 10, gold: 18 };
 
 export const PLAYER_CARD_WEIGHT: Readonly<Record<CardTier, number>> = { common: 10, rare: 5, gold: 4 };
+export const CARD_PLAYER_FEE_MULTIPLE: Readonly<Record<CardTier, number>> = { common: 1, rare: 2, gold: 3 };
 
 export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   fullback: 'lastLine', winger: 'finisher', centre: 'finisher',
@@ -169,7 +188,19 @@ export const BLUEPRINT_CARDS: readonly BlueprintCardDef[] = ([
 
 export interface CapBoostCardDef extends CardBase { kind: 'capBoost' }
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef;
+export interface TrainingCardDef extends CardBase {
+  kind: 'training';
+  stat: keyof typeof CARD_TRAINING.WEIGHT;
+  statLabel: string;
+}
+
+export interface BoosterCardDef extends CardBase {
+  kind: 'booster';
+  stat: keyof typeof SHOWN_STAT_LABELS;
+  statLabel: string;
+}
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -177,6 +208,22 @@ export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
   { id: 'iceBaths', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Ice baths', tier: 'common', weight: CARD_RECOVERY.WEIGHT.iceBaths },
   { id: 'injuryRepair', kind: 'recovery', family: 'Matchday', type: 'Injury repair', title: 'Injury repair', tier: 'common', weight: CARD_RECOVERY.WEIGHT.injuryRepair },
 ];
+
+export const TRAINING_CARDS: readonly TrainingCardDef[] = (
+  Object.keys(CARD_TRAINING.WEIGHT) as TrainingCardDef['stat'][]
+).map(stat => ({
+  id: `training:${stat}`, kind: 'training', family: 'Matchday', type: 'Training',
+  title: `${SHOWN_STAT_LABELS[stat]} training`, stat, statLabel: SHOWN_STAT_LABELS[stat],
+  tier: 'common', weight: CARD_TRAINING.WEIGHT[stat],
+}));
+
+export const BOOSTER_CARDS: readonly BoosterCardDef[] = (
+  Object.keys(SHOWN_STAT_LABELS) as BoosterCardDef['stat'][]
+).map(stat => ({
+  id: `booster:${stat}`, kind: 'booster', family: 'Matchday', type: 'Booster',
+  title: `${SHOWN_STAT_LABELS[stat]} booster`, stat, statLabel: SHOWN_STAT_LABELS[stat],
+  tier: 'common', weight: CARD_BOOSTER.WEIGHT,
+}));
 
 export const CARDS: readonly CardDef[] = [
   ...DECREES,
@@ -209,10 +256,14 @@ export const CARDS: readonly CardDef[] = [
     position, margin: PLAYER_CARD_MARGIN.rare,
   })),
   { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
+  ...TRAINING_CARDS,
+  ...BOOSTER_CARDS,
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */
 export const CARD_PASS = 'pass';
+
+export const LEGACY_RIVAL_SIGNING_TITLE = 'Rival signing';
 
 const BY_ID: ReadonlyMap<string, CardDef> = new Map(CARDS.map((c) => [c.id, c]));
 
@@ -222,7 +273,7 @@ export function cardDefById(id: string): CardDef | undefined {
   if (known) return known;
   const [kind, key, ...personId] = id.split(':');
   if (kind === 'steal-player' && POSITIONS.includes(key as Position) && personId.join(':')) {
-    return { id, kind: 'player', family: 'Squad', type: 'Player', title: 'Rival signing', tier: 'common', weight: 0, position: key as Position, margin: 0 };
+    return { id, kind: 'player', family: 'Squad', type: 'Player', title: LEGACY_RIVAL_SIGNING_TITLE, tier: 'common', weight: 0, position: key as Position, margin: 0 };
   }
   if (kind === 'steal-play' && !personId.length && isBasePlayId(key)) {
     return { id, kind: 'setPlay', family: 'Club', type: 'Set play', title: 'Rival set play', tier: 'common', weight: 0 };

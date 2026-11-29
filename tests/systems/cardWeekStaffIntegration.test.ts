@@ -11,7 +11,7 @@ import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem 
 import { CARD_WEEK } from '../../src/data/cards';
 import { PLAYS_BY_ID } from '../../src/data/plays';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
-import { cardOfferView, cardWeekTick, passCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
+import { cardOfferView, cardWeekTick, drawOffer, passCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { type StaffCardSource } from '../../src/systems/cardWeekStaff';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -63,9 +63,11 @@ afterEach(() => {
 });
 
 describe('staff supply in an installed Card Week League career', () => {
-  it('survives a real third League kickoff, reload, two reactions to the pick and a reroll', async () => {
+  it('supplies cards on the third played League match and keeps them through reload and reroll', async () => {
     const starting = await openNormalSlot(7919);
     expect(starting.cardWeek!.offers.every(o => o.kind === 'starter')).toBe(true);
+    expect(hireStaff('analyst')).not.toBeNull();
+    expect(hireStaff('assistantCoach')).not.toBeNull();
     expect(hireStaff('welfare')).not.toBeNull();
     expect(hireAttackCoach('direct')).not.toBeNull();
     const activeDivision = getState().competitions!.world!.divisions.find(d => d.id ===
@@ -79,6 +81,8 @@ describe('staff supply in an installed Card Week League career', () => {
       const state = getState();
       expect(failedIntervalProblem()).toBeNull();
       if (matches.length < CARD_WEEK.STAFF_SUPPLY_MATCHES) {
+        expect(cadence(state, 'analyst')).toBe(matches.length);
+        expect(cadence(state, 'assistantCoach')).toBe(matches.length);
         expect(cadence(state, 'welfare')).toBe(matches.length);
         expect(cadence(state, 'attackCoach')).toBe(matches.length);
         expect(offeredByStaff(state)).toEqual([]);
@@ -96,6 +100,10 @@ describe('staff supply in an installed Card Week League career', () => {
     expect(PLAYS_BY_ID[staffGift.playId].family).toBe('direct');
     expect(due.playbook.owned).not.toContain(staffGift.playId);
     expect(offeredByStaff(due, 'welfare')).toHaveLength(1);
+    expect(offeredByStaff(due, 'assistantCoach')).toEqual([expect.objectContaining({ kind: 'training' })]);
+    expect(offeredByStaff(due, 'analyst')).toEqual([expect.objectContaining({ kind: 'booster' })]);
+    expect(cadence(due, 'analyst')).toBe(0);
+    expect(cadence(due, 'assistantCoach')).toBe(0);
     expect(cadence(due, 'welfare')).toBe(0);
     expect(cadence(due, 'attackCoach')).toBe(0);
     expect(cardOfferView(due, pick.grant).keepsLeft).toBe(2);
@@ -109,8 +117,10 @@ describe('staff supply in an installed Card Week League career', () => {
     loadState(restored.state);
     openCardPick(pick.grant);
     const pickWords = (document.body as unknown as StubNode).querySelector('[data-card-pick]')!.words();
+    expect(pickWords).toContain('From your Analyst');
     expect(pickWords).toContain('From your Welfare Manager');
     expect(pickWords).toContain('From your Attack Coach');
+    expect(pickWords).toContain('From your Assistant Coach');
     const rerolled = changed(rerollCard(restored.state, pick.grant));
     expect(offeredByStaff(rerolled)).toEqual(offeredByStaff(due));
     expect(latest(rerolled).cards).toHaveLength(5);
@@ -186,4 +196,75 @@ describe('staff supply in an installed Card Week League career', () => {
     expect(played.state.cardWeek!.weeklyFatigue[state.squad[0]!.id]).toBe(60);
     expect(typeof passCard(waiting, latest(waiting).grant)).not.toBe('string');
   });
+});
+
+it('keeps the seeded base pick without an Assistant Coach and retries a missed gift next League match', async () => {
+  const prepared = await prepareLeagueCareer({ clubName: 'Training supply', seed: 871, cardWeek: true });
+  const cw = prepared.cardWeek!;
+  const base = { ...prepared, cardWeek: { ...cw, starterLeft: 0, offers: [] } };
+  const league = base.competitions!.instances.find(instance => instance.definition.format.kind === 'league')!;
+  const clubFixtures = league.fixtures.filter(f => f.homeId === base.clubId || f.awayId === base.clubId);
+  const settle = (state: GameState, index: number): GameState => {
+    const fixture = clubFixtures[index]!;
+    return {
+      ...state, week: fixture.slot!,
+      competitions: { ...state.competitions!, instances: state.competitions!.instances.map(instance =>
+        instance.id !== league.id ? instance : { ...instance, fixtures: instance.fixtures.map(f => f.id !== fixture.id ? f : {
+          ...f, status: 'completed', result: { homeScore: 10, awayScore: 10, decider: 'score' },
+        }) }) },
+    };
+  };
+  const maxed = { ...base, squad: base.squad.map(p => ({ ...p, stats: { ...p.stats, ...p.ceilings } })) };
+  const played = settle(maxed, 0);
+  const ordinary = drawOffer(played, 'match', []);
+  const withoutCoach = cardWeekTick(played);
+  expect(latest(withoutCoach).cards).toEqual(ordinary.offer!.cards);
+  expect(withoutCoach.cardWeek!.rng).toBe(ordinary.rng);
+  const assistant: StaffMember = { role: 'assistantCoach', hiredSeason: 1, name: 'Morgan', wage: 1_000, cardSupplyMatches: 2 };
+  const missed = cardWeekTick({ ...played, staff: [assistant] });
+  expect(cadence(missed, 'assistantCoach')).toBe(3);
+  const notDue = cardWeekTick({ ...played, staff: [{ ...assistant, cardSupplyMatches: 0 }] });
+  expect(missed.cardWeek).toEqual(notDue.cardWeek);
+
+  const next = settle({ ...missed, squad: base.squad }, 1);
+  const normal = latest(cardWeekTick({ ...next, staff: [{ ...assistant, cardSupplyMatches: 0 }] }));
+  const supplied = cardWeekTick(next);
+  const pick = latest(supplied);
+  expect(pick.cards).toHaveLength(normal.cards.length);
+  const gift = pick.cards.find(c => c.staffSource === 'assistantCoach');
+  expect(gift).toMatchObject({ kind: 'training', staffSource: 'assistantCoach' });
+  expect(pick.cards.filter(c => c !== gift).every(c => normal.cards.some(n => n.cardId === c.cardId))).toBe(true);
+  expect(cadence(supplied, 'assistantCoach')).toBe(0);
+});
+
+it('the Analyst retries after a third League match with nobody eligible and supplies a single replacement', async () => {
+  const starting = await openNormalSlot(7919);
+  const league = starting.competitions!.instances.find(i => i.entrantIds.includes(starting.clubId)
+    && i.definition.format.kind === 'league')!;
+  const fixtures = league.fixtures.filter(f => f.homeId === starting.clubId || f.awayId === starting.clubId);
+  function settled(state: GameState, index: number) {
+    const fixture = fixtures[index]!;
+    return {
+      ...state, week: fixture.slot!,
+      competitions: { ...state.competitions!, instances: state.competitions!.instances.map(i =>
+        i.id !== league.id ? i : { ...i, fixtures: i.fixtures.map(f => f.id !== fixture.id ? f : {
+          ...f, status: 'completed' as const, result: { homeScore: 10, awayScore: 10, decider: 'score' as const },
+        }) }) },
+    };
+  }
+  const analyst: StaffMember = { role: 'analyst', hiredSeason: 1, name: 'Morgan', wage: 1_000, cardSupplyMatches: 2 };
+  const missed = cardWeekTick(settled({
+    ...starting, staff: [analyst], squad: starting.squad.map(p => ({ ...p, injuredWeeks: 20 })),
+  }, 0));
+  expect(cadence(missed, 'analyst')).toBe(3);
+  expect(offeredByStaff(missed, 'analyst')).toEqual([]);
+  const available = settled({ ...missed, squad: starting.squad }, 1);
+  const ordinary = latest(cardWeekTick({ ...available, staff: [{ ...analyst, cardSupplyMatches: 0 }] }));
+  const supplied = cardWeekTick(available);
+  const pick = latest(supplied);
+  expect(pick.cards).toHaveLength(ordinary.cards.length);
+  const source = pick.cards.find(card => card.staffSource === 'analyst');
+  expect(source).toMatchObject({ kind: 'booster' });
+  expect(pick.cards.filter(c => c !== source).every(c => ordinary.cards.some(n => n.cardId === c.cardId))).toBe(true);
+  expect(cadence(supplied, 'analyst')).toBe(0);
 });

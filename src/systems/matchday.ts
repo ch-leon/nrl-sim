@@ -1,4 +1,5 @@
 import { withLastMatch } from './cardWeek';
+import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { applyMatchWeeklyFatigue, weeklyFatigueOf } from './weeklyFatigue';
 import { cardSheetBonuses } from './cardBonuses';
 import { leagueFixtureView } from './leagueSeasonView';
@@ -19,7 +20,7 @@ import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
 import { DEFAULT_PLAYER_COLORS, FORFEIT_SCORE, SQUAD_MIN, SEASON_ROUNDS, STAT_MAX, difficultyMultipliers } from '../config';
 import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixtures';
-import { teamSheetFromSquad, withWeeklyFatigue } from '../match/league/sheets';
+import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
 import { validPlays } from './playbook';
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
@@ -376,6 +377,19 @@ export function registerPlayerMatchSystem(): void {
     const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
+    // Rival tactics read the same pre-booster squad as before. Only our saved sheet carries the boosts.
+    const boosts = state.cardWeek?.matchBoosters;
+    if (boosts?.length) {
+      for (const entries of [player.roster, player.bench]) {
+        if (!entries) continue;
+        for (const [i, entry] of entries.entries()) {
+          const boost = boosts.find(b => b.playerId === entry.id);
+          if (!boost) continue;
+          const def = cardDefById(boost.cardId);
+          if (def?.kind === 'booster') entries[i] = withMatchStatBoost(entry, def.stat, CARD_BOOSTER.GAIN[boost.level]);
+        }
+      }
+    }
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);

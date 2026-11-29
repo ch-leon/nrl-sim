@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
+{
+  "career": "320a4510446ed29b1289dd399e3120142cbf5feea297567bbd3f125bbd27d981",
+  "match": "05061672134db3bdf0c12bd98da275e296b2ace75c99f7723187092275956625",
+}
+`;
+
+exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 577) > rival 1`] = `"ba871639eb6d019aa8094da9ce968d2f40f11ba46004f70d65d44b39bae09a72"`;
+
+exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 911) > no cards 1`] = `
+{
+  "career": "0c96004d7fe66129cffdff6fd295e382ca9e2675dae090f1731290048243556f",
+  "match": "0d098c9099e985bb2e2c6ebd6f4d8e12317e5c59272a80651c2c90f8e8faafc7",
+}
+`;
+
+exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 911) > rival 1`] = `"ce62d0cc14b1d8498ce1dae5a111fae1bc8c03e4f312e93c006913f9a3f9a051"`;

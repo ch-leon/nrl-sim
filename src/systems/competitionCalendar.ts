@@ -264,7 +264,11 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
   // A compatibility read model for the player's own league. Cup results never change it.
   const ladder = stage.kind === 'league' && instance.entrantIds.includes(state.clubId)
     ? competitionLadder(updated) : state.league.ladder;
-  return reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder } });
+  const cardWeek = state.cardWeek;
+  const spentBoosters = cardWeek?.matchBoosters?.length && [fixture.homeId, fixture.awayId].includes(state.clubId);
+  return reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
+    ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
+  });
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {

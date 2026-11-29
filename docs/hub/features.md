@@ -26,6 +26,7 @@ What's in the game, with the PR that added each.
 
 - Twelve facilities, gym to grandstand (`src/data/facility.ts`)
 - Aim then Build, footpaths ([PR](https://github.com/ch-leon/nrl-sim/pull/402))
+- **Build counts the debt.** The Build list and placement bar now show the same amount still needed for a new facility, including when the club's cash is negative.
 - Finance screen, season P&L ([PR](https://github.com/ch-leon/nrl-sim/pull/175))
 - Weekly summary, "Why did I lose?" ([PR](https://github.com/ch-leon/nrl-sim/pull/377))
 
@@ -70,7 +71,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Build counts the debt.** The Build list and placement bar now show the same amount still needed for a new facility, including when the club's cash is negative.
+- **One-match boosters in Card week.** Give one available player +10, +15 or +20 Strength, Speed, Stamina or Footy IQ for the next club match. The card and Lineup name the match and show the stat change. Your Analyst can bring a free Booster after every third played League match. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Card week signing fees.** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
 

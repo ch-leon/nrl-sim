@@ -2074,3 +2074,10 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 | `live.centreOffsetM` | 0.6 m | Inside cut needs the defender projected at least this far outside. Outside run needs him at least this far inside both now and at the projected meeting point. |
 | `live.centreClearanceM` | 1.7 m | Minimum lateral room at each projected defender along the run, including defenders up to this distance beyond the target. |
 | `live.centreDriftM` | 3.2 m | Infield shift on the inside cut. The outside run adds only the width needed to clear the projected defender by the clearance plus half a body radius. |
+
+## Card week one-match boosters (#874)
+
+| Value | Default | Meaning |
+|---|---:|---|
+| `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
+| `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |

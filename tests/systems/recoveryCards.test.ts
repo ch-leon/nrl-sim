@@ -5,6 +5,7 @@ import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, set
 import { isCardWeek } from '../../src/core/saveValidation';
 import { loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
+import { TRAINING_CARDS } from '../../src/data/cards';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeCard, cardHandView, cardOfferView, drawOffer, passCard, plantCard, playCard, playPickCard, recoveryCandidates, takeCard, type CardTake } from '../../src/systems/cardWeek';
 import { isSelectable } from '../../src/systems/lineup';
@@ -79,15 +80,17 @@ describe('recovery card effects', () => {
   });
 
   it('uses weighted, distinct recovery faces on the independent offer stream', () => {
+    // Keep this sampling check on the recovery pool it was calibrated against.
+    const drawOptions = { exclude: TRAINING_CARDS.map(card => card.id) };
     let available = 0;
     for (let seed = 1; seed <= 180; seed++) {
       const base = tired();
       const s = { ...base, squad: injured(2).squad, cardWeek: { ...base.cardWeek!, rng: Math.imul(seed, 7919) >>> 0 } };
-      const draw = drawOffer(s);
+      const draw = drawOffer(s, 'match', [], drawOptions);
       const faces = draw.offer!.cards;
       if (faces.some(c => c.kind === 'recovery')) available++;
       expect(new Set(faces.map(c => c.cardId)).size).toBe(faces.length);
-      expect(drawOffer(s)).toEqual(draw);
+      expect(drawOffer(s, 'match', [], drawOptions)).toEqual(draw);
     }
     const rate = available / 180;
     expect(rate).toBeGreaterThan(0.20);
