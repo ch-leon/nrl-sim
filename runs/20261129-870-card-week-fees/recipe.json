@@ -1,0 +1,26 @@
+{
+  "issue": 870,
+  "source": {
+    "before": "941001e83410a351195ff433137ec7ce41595405",
+    "after": "8c94a40fd49e691ebf5b4d28aa44fa7bdfa93d00",
+    "matrix": "1688874bcf51f0c7a07e8b9663cc2d91004084f0",
+    "packageLockSha256": "745b8322101300f7a12bb1794150e5feea8e5debe65c56e52f6a282858bcd52a"
+  },
+  "toolchain": { "node": "22.22.3", "npm": "10.9.8" },
+  "seasons": 1,
+  "seeds": [7919, 15838, 23757, 31676, 39595, 47514, 55433, 63352],
+  "packs": ["au", "uk"],
+  "personas": ["careless", "casual-weekly", "min-maxer", "newcomer"],
+  "difficulties": ["easy", "normal", "hard"],
+  "bonusEvents": [null, "cup-showground"],
+  "careerMode": "league",
+  "cardWeek": true,
+  "observeFatigue": true,
+  "staffSupply": false,
+  "capBoost": true,
+  "liveRivals": false,
+  "tuning": {},
+  "match": { "fieldLength": 100, "halves": 2, "halfMinutes": 2.5, "fortyTwenty": true },
+  "fullPairs": 384,
+  "pilot": { "seed": 7919, "persona": "min-maxer", "difficulty": "normal", "pairs": 4 }
+}

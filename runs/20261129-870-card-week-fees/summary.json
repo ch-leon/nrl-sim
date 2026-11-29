@@ -1,0 +1,20 @@
+{
+  "pairs": 384,
+  "beforeSignings": 2692,
+  "afterSignings": 2187,
+  "signingsDecline": 0.187592867756315,
+  "beforeUpgrades": 2380,
+  "afterUpgrades": 1641,
+  "beforeCash": 181992.34114583334,
+  "afterCash": 96739.44791666667,
+  "beforeRound7": 107949.01822916667,
+  "afterRound7": 73730.79166666667,
+  "beforeCashShortWeeks": 1,
+  "afterCashShortWeeks": 1228,
+  "reserveWeeks": 1548,
+  "cashShortUnplayed": 200,
+  "left": 1316,
+  "discard": 575,
+  "fundingCosts": 45024000,
+  "capWeeks": 3666
+}

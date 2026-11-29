@@ -1,0 +1,308 @@
+diff --git a/src/qa/personas/cardWeek.ts b/src/qa/personas/cardWeek.ts
+index a00f603..fbe8bf6 100644
+--- a/src/qa/personas/cardWeek.ts
++++ b/src/qa/personas/cardWeek.ts
+@@ -14,6 +14,7 @@ import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
+ import { makeRng } from '../../utils/rng';
+ import { isRecoveryId, type RecoveryId } from './fatigueObserver';
+ import type { PersonaConfig } from './types';
++import type { FeeObserver } from './feeObserver';
+ 
+ const RECOVERY_CARDS = new Set(['fatigueWipe', 'iceBaths', 'injuryRepair']);
+ const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
+@@ -115,7 +116,7 @@ interface CardPolicyObserver {
+   cardPlayed(id: RecoveryId, before: GameState, after: GameState): void;
+ }
+ 
+-export function createCardPolicy(config: PersonaConfig, seed: number, observer?: CardPolicyObserver) {
++export function createCardPolicy(config: PersonaConfig, seed: number, observer?: CardPolicyObserver, fees?: FeeObserver) {
+   // Neither the match, game deck, nor the shared persona's decision RNG is touched.
+   const rng = makeRng(seed ^ 0x857c4);
+   const levelThree = new Set<string>();
+@@ -129,11 +130,12 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
+     stats.mistakes++;
+     return true;
+   }
+-  function acted(action: () => {ok: boolean}): boolean {
++  function acted(action: () => {ok: boolean}, method: Parameters<FeeObserver['observeAction']>[2]): boolean {
+     const before = getState();
+     const from = before.cardWeek!.history.length;
+     if (!action().ok) return false;
+     const state = getState();
++    fees?.observeAction(before, state, method);
+     const cw = state.cardWeek!;
+     for (const entry of cw.history.slice(from)) {
+       if (entry.action === 'pass') stats.picksPassed++;
+@@ -190,7 +192,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
+       const priority = ready.find(face => face.kind === 'capBoost') ?? ready.find(face => face.kind === 'blueprint');
+       const candidates = priority ? [priority] : order(ready, slip(), s);
+       const success = candidates.some(face => acted(() =>
+-        playChosenCard('hand', face.index, targetFor(face, s, config.events === 'first'))));
++        playChosenCard('hand', face.index, targetFor(face, s, config.events === 'first')), 'held'));
+       if (!success) break;
+     }
+   }
+@@ -202,6 +204,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
+       const offer = preferredCardOffer(s);
+       if (!offer) return;
+       const faces = cardOfferView(s, offer.grant).cards;
++      fees?.observeOffer(s, offer, faces);
+       const ranked = order(faces.filter(face => !face.takeRefusal || canPlay(face, s)), slip(), s);
+       const urgentFatigue = (face: CardFaceView): boolean => !face.refusal
+         && (face.cardId === 'fatigueWipe' || face.cardId === 'iceBaths') && recoveryUseful(face, s);
+@@ -209,12 +212,12 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
+       const progress = candidates.some(face => {
+         const urgent = RECOVERY_CARDS.has(face.cardId) && recoveryUseful(face, s);
+         const allowedPlay = canPlay(face, s) && (!RECOVERY_CARDS.has(face.cardId) || urgent);
+-        const play = () => acted(() => playChosenCard('pick', face.index, targetFor(face, s, config.events === 'first'), offer.grant));
++        const play = () => acted(() => playChosenCard('pick', face.index, targetFor(face, s, config.events === 'first'), offer.grant), 'direct');
+         if (urgent && allowedPlay && play()) return true;
+-        if (!face.takeRefusal && acted(() => chooseCard(face.index, offer.grant))) return true;
++        if (!face.takeRefusal && acted(() => chooseCard(face.index, offer.grant), 'take')) return true;
+         return allowedPlay && play();
+       });
+-      if (!progress && !acted(() => passPick(offer.grant))) throw new Error('the waiting pick could not be played or passed');
++      if (!progress && !acted(() => passPick(offer.grant), 'pass')) throw new Error('the waiting pick could not be played or passed');
+       playHand(); // Open hand slots before resolving the next keep.
+     }
+     if (getState().cardWeek?.offers.length) throw new Error('card policy did not resolve its bounded pick queue');
+@@ -225,7 +228,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
+       playHand();
+       drainPicks();
+       // If the hand is still capped, make space for the next offer.
+-      if (getState().cardWeek?.hand.length === CARD_WEEK.HAND_CAP) acted(() => discardHeldCard(CARD_WEEK.HAND_CAP - 1));
++      if (getState().cardWeek?.hand.length === CARD_WEEK.HAND_CAP) acted(() => discardHeldCard(CARD_WEEK.HAND_CAP - 1), 'discard');
+     },
+     rest(): void {
+       const limit = restAbove(config);
+diff --git a/src/qa/personas/feeObserver.ts b/src/qa/personas/feeObserver.ts
+new file mode 100644
+index 0000000..312e429
+--- /dev/null
++++ b/src/qa/personas/feeObserver.ts
+@@ -0,0 +1,133 @@
++// #870 scratch observer for the official League persona soak. It never writes career state.
++import { careerActionClock } from '../../core/season';
++import type { CardOffer, GameState, OfferedCard } from '../../core/state';
++import { cardDefById, type CardTier } from '../../data/cards';
++import { commitment, publishedCap, releaseTerms } from '../../systems/cap';
++import { activeCard, cardHandView, cardPlayPrice, preferredCardOffer, type CardFaceView } from '../../systems/cardWeek';
++
++type Recruit = Extract<OfferedCard, { kind: 'player' | 'dilemma' }>;
++type Method = 'take' | 'direct' | 'held' | 'discard' | 'pass';
++interface Copy { id: number; cardId: string; tier: CardTier; week: number; interval: number; grant: number | null }
++interface Quote {
++  type: Recruit['kind']; tier: CardTier; intent: 'signing' | 'upgrade'; incomeTier: GameState['capAccount']['tier'];
++  fee: number; release: number; cash: number; short: boolean; capGap: number; reserve: number; reserveShort: boolean;
++  refusal: string | null;
++}
++
++function isRecruit(card: OfferedCard | undefined): card is Recruit {
++  return card?.kind === 'player' || card?.kind === 'dilemma';
++}
++
++export function createFeeObserver(reserve: number, usesReserve: boolean) {
++  const deals = new Map<string, { grant: number; cardId: string; type: string; tier: CardTier; week: number; pick: string }>();
++  const choices = new Map<string, Quote & { grant: number; cardId: string; week: number; takeRefusal: string | null }>();
++  const stacks = new Map<string, Copy[]>();
++  const transitions: { method: Method; action: 'take' | 'play' | 'discard'; cardId: string; week: number; interval: number;
++    grant: number | null; copies: Copy[]; quote: Quote; stackBefore: number; stackAfter: number; levelBefore: number;
++    levelAfter: number; feePaid: number; releasePaid: number }[] = [];
++  const heldWeeks: { week: number; interval: number; cards: (Quote & { cardId: string; copies: Copy[] })[] }[] = [];
++  const boosts: { week: number; capBefore: number; capAfter: number; headroomBefore: number; headroomAfter: number }[] = [];
++  let nextId = 0;
++  let staffCards = 0;
++  let staffCadence = false;
++
++  const interval = (s: GameState) => s.competitions!.calendar!.elapsedIntervals;
++  const headroom = (s: GameState) => publishedCap(s.capAccount) - commitment(s.squad, careerActionClock(s).season);
++
++  function quote(state: GameState, card: Recruit, face?: CardFaceView): Quote {
++    const def = cardDefById(card.cardId)!;
++    const upgrade = !!activeCard(state, card.cardId);
++    const clock = careerActionClock(state);
++    const outgoing = !upgrade && card.replacesId ? state.squad.find(p => p.id === card.replacesId) : undefined;
++    const release = outgoing ? releaseTerms(outgoing, clock.season, clock.week, clock.duration).payout : 0;
++    const fee = cardPlayPrice(state, def);
++    const short = (fee > 0 || !!outgoing) && state.money < fee + release;
++    const capGap = upgrade ? 0 : Math.max(0, commitment(state.squad, clock.season) + card.salary
++      - (outgoing ? commitment([outgoing], clock.season) : 0) - publishedCap(state.capAccount));
++    const refusal = face?.refusal ?? null;
++    return { type: card.kind, tier: def.tier, intent: upgrade ? 'upgrade' : 'signing', incomeTier: state.capAccount.tier,
++      fee, release, cash: state.money, short, capGap, reserve, refusal,
++      reserveShort: usesReserve && card.kind === 'player' && !short && !refusal && state.money - (face?.price ?? fee + release) <= reserve };
++  }
++
++  function observeDeals(state: GameState): void {
++    staffCadence ||= state.staff.some(member => member.cardSupplyMatches !== undefined);
++    for (const offer of state.cardWeek!.offers) for (const card of offer.cards) {
++      const key = `${offer.grant}:${card.cardId}`;
++      if (card.staffSource) staffCards++;
++      if (!isRecruit(card) || deals.has(key)) continue;
++      deals.set(key, { grant: offer.grant!, cardId: card.cardId, type: card.kind, tier: cardDefById(card.cardId)!.tier,
++        week: offer.week, pick: offer.kind });
++    }
++  }
++
++  function observeOffer(state: GameState, offer: CardOffer, faces: (CardFaceView & { takeRefusal: string | null })[]): void {
++    for (const face of faces) {
++      const key = `${offer.grant}:${face.cardId}`;
++      const card = state.cardWeek!.hand.find(h => h.cardId === face.cardId)?.offered ?? offer.cards[face.index];
++      if (!isRecruit(card) || choices.has(key)) continue;
++      choices.set(key, { ...quote(state, card, face), grant: offer.grant!, cardId: card.cardId, week: state.week, takeRefusal: face.takeRefusal });
++    }
++  }
++
++  function observeAction(before: GameState, after: GameState, method: Method): void {
++    const offer = method === 'take' || method === 'direct' ? preferredCardOffer(before) : undefined;
++    for (const entry of after.cardWeek!.history.slice(before.cardWeek!.history.length)) {
++      const { cardId, action } = entry;
++      if (cardId === 'capBoost' && action === 'play') boosts.push({ week: before.week,
++        capBefore: publishedCap(before.capAccount), capAfter: publishedCap(after.capAccount), headroomBefore: headroom(before), headroomAfter: headroom(after) });
++      if (action !== 'take' && action !== 'play' && action !== 'discard') continue;
++      const held = before.cardWeek!.hand.find(h => h.cardId === cardId);
++      const card = held?.offered ?? offer?.cards.find(c => c.cardId === cardId);
++      if (!isRecruit(card)) continue;
++      const face = action === 'discard' && held ? cardHandView(before).find(f => f.cardId === cardId) : undefined;
++      const terms = quote(before, card, face);
++      const copies = stacks.get(cardId) ?? [];
++      let affected = [...copies];
++      if (action === 'take') {
++        const copy = { id: ++nextId, cardId, tier: terms.tier, week: before.week, interval: interval(before), grant: offer?.grant ?? null };
++        stacks.set(cardId, [...copies, copy]);
++        affected = [copy];
++      } else {
++        stacks.delete(cardId);
++      }
++      const paid = action === 'play';
++      const feePaid = paid ? terms.fee : 0;
++      const releasePaid = paid ? terms.release : 0;
++      if (paid && before.money - after.money !== feePaid + releasePaid) {
++        throw new Error(`Card cash did not reconcile for ${cardId}: ${before.money - after.money} versus ${feePaid}+${releasePaid}`);
++      }
++      transitions.push({ method, action, cardId, week: before.week, interval: interval(before), grant: offer?.grant ?? null,
++        copies: affected, quote: terms, stackBefore: held?.level ?? 0,
++        stackAfter: after.cardWeek!.hand.find(h => h.cardId === cardId)?.level ?? 0,
++        levelBefore: activeCard(before, cardId)?.level ?? 0, levelAfter: activeCard(after, cardId)?.level ?? 0, feePaid, releasePaid });
++    }
++  }
++
++  function currentHolds(state: GameState, decision: boolean) {
++    const faces = decision && state.cardWeek!.hand.some(h => isRecruit(h.offered)) ? cardHandView(state) : [];
++    return state.cardWeek!.hand.flatMap(h => {
++      if (!isRecruit(h.offered)) return [];
++      const copies = stacks.get(h.cardId);
++      if (!copies?.length) throw new Error(`Untracked player card in hand: ${h.cardId}`);
++      return [{ ...quote(state, h.offered, faces.find(f => f.cardId === h.cardId)), cardId: h.cardId, copies }];
++    });
++  }
++
++  return {
++    observeDeals, observeOffer, observeAction,
++    afterOffers(state: GameState): void {
++      const cards = currentHolds(state, true);
++      if (cards.length) heldWeeks.push({ week: state.week, interval: interval(state), cards });
++    },
++    snapshot(state: GameState) {
++      observeDeals(state);
++      return { deals: [...deals.values()], choices: [...choices.values()], transitions, heldWeeks, boosts,
++        endpoint: { interval: interval(state), headroom: headroom(state), cap: publishedCap(state.capAccount),
++          capLevel: state.capAccount.purchasedLevel, holds: currentHolds(state, false) }, staffCards, staffCadence };
++    },
++    headroom,
++  };
++}
++
++export type FeeObserver = ReturnType<typeof createFeeObserver>;
+diff --git a/src/qa/personas/league.ts b/src/qa/personas/league.ts
+index e812c68..2951801 100644
+--- a/src/qa/personas/league.ts
++++ b/src/qa/personas/league.ts
+@@ -24,6 +24,7 @@ import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
+ import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
+ import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
+ import { createFatigueObserver } from './fatigueObserver';
++import { createFeeObserver } from './feeObserver';
+ import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
+ import { personaById } from './index';
+ import { createPersonaManager } from './policy';
+@@ -72,6 +73,7 @@ interface LeaguePersonaSeason extends CardPolicyStats {
+   startersAtKickoff: number;
+   startersAbove60: number;
+   fixtures: LeagueMatchSample[];
++  feeEvidence?: ReturnType<ReturnType<typeof createFeeObserver>['snapshot']> & { headroomRound7: number | null };
+   blueprints?: { progress: Partial<Record<FacilityDefId, BlueprintProgress>>; built: FacilityDefId[] };
+ }
+ export interface LeaguePersonaResult {
+@@ -141,6 +143,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+   let stage = 'start';
+   let injuryWeeksLost = 0;
+   let cashRound7: number | null = null;
++  let headroomRound7: number | null = null;
+   const kickoffs = new Map<string,Kickoff>();
+   function check(label: string): void {
+     const errors = checkState(getState());
+@@ -181,7 +184,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+     },
+   });
+   const fatigueObserver = options.observeFatigue ? createFatigueObserver() : null;
+-  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined) : null;
++  const fees = result.cardWeek && process.env.NRL_870_OBSERVE === '1'
++    ? createFeeObserver(config.recruits.reserve, process.env.NRL_870_ARM === 'after') : undefined;
++  const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined, fees) : null;
+   const bonusPolicy = options.bonusEvents ? createLeagueBonusPolicy(options.bonusEvents, restAbove(config)) : null;
+   const blueprintProgress: Partial<Record<FacilityDefId, BlueprintProgress>> = {};
+   function observeBlueprints(state: GameState): void {
+@@ -236,6 +241,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+     const bonus = bonusPolicy?.snapshot(cupTiesPlayed);
+     return {
+       ...(cardPolicy?.snapshot() ?? emptyCardPolicyStats()), season: state.season, status, leagueId: view.division.id,
++      ...(fees ? { feeEvidence: { ...fees.snapshot(state), headroomRound7 } } : {}),
+       cash: state.money, cashRound7, wins, draws, losses, ladderPosition: club === -1 ? null : club + 1,
+       premiership: history?.premiership ?? false, strikes: state.cardWeek?.strikes.season === state.season ? state.cardWeek.strikes.count : 0,
+       patience: state.boardPatience, injuries: fixtures.reduce((sum,f) => sum + f.injuries.length,0), injuryWeeksLost,
+@@ -292,6 +298,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+     for (let season = 1; season <= options.seasons; season++) {
+       injuryWeeksLost = 0;
+       cashRound7 = null;
++      headroomRound7 = null;
+       kickoffs.clear();
+       cardPolicy?.newSeason();
+       bonusPolicy?.newSeason();
+@@ -302,8 +309,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+         stage = `season ${season}, week ${before.week}`;
+         fatigueObserver?.begin(before);
+         fatigueObserver?.capture('beforeOffers',before);
++        fees?.observeDeals(before);
+         cardPolicy?.settleOffers();
+         const afterOffers = getState();
++        fees?.afterOffers(afterOffers);
+         if (cardPolicy && afterOffers.unlocks?.facilities !== before.unlocks?.facilities) observeBlueprints(afterOffers);
+         fatigueObserver?.capture('afterOffers',afterOffers);
+         manager.weekly();
+@@ -325,7 +334,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
+         bonusPolicy?.afterInterval();
+         manager.spendPoints();
+         result.intervals++;
+-        if (next?.slot === before.week && next.stageKind === 'league' && next.fixture.round === 7) cashRound7 = getState().money;
++        if (next?.slot === before.week && next.stageKind === 'league' && next.fixture.round === 7) {
++          cashRound7 = getState().money;
++          headroomRound7 = fees?.headroom(getState()) ?? null;
++        }
+       }
+       const state = getState();
+       const status = state.sacked ? 'sacked' : state.competitions!.leagueCareer!.phase === 'next-season-choice' ? 'complete' : 'partial';
+diff --git a/src/systems/cardWeek.ts b/src/systems/cardWeek.ts
+index 7b02345..04af8ac 100644
+--- a/src/systems/cardWeek.ts
++++ b/src/systems/cardWeek.ts
+@@ -905,7 +905,8 @@ export function cardWeekTick(state: GameState): GameState {
+ 
+   const played = fixtures.filter(f => f.slot! <= state.week);
+   const decree = played.length === CARD_WEEK.DECREE_MATCH;
+-  const playedOnField = fixture.result!.decider !== 'forfeit';
++  const staffSupplyOn = false; // #870 comparison uses the same no-supply cohort as #901.
++  const playedOnField = staffSupplyOn && fixture.result!.decider !== 'forfeit';
+   const staff = playedOnField ? advanceStaffCardCadence(next.staff) : next.staff;
+   const { offer, rng } = drawOffer(next, decree ? 'decree' : 'match', cw.offers);
+   if (!offer) return { ...next, staff, cardWeek: settled };
