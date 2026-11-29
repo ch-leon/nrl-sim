@@ -677,6 +677,31 @@ export async function runCardWeek(browser) {
       }), 'The Card week guide text fits within the phone viewport');
     }
     await checkSponsorDeal(page, out);
+    await page.evaluate(() => {
+      const state = window.__nrlState();
+      const cardId = 'rare-signing:five-eighth';
+      const player = { ...state.squad[0], position: 'five-eighth' };
+      state.cardWeek.hand = [{
+        cardId, level: 1, gotSeason: state.season, gotWeek: state.week,
+        offered: { cardId, kind: 'player', player, salary: player.deal.salary },
+      }];
+    });
+    await openNav(page, 'cards');
+    const signing = page.locator(`${CARDS} [data-hand-card="rare-signing:five-eighth"]`);
+    const title = signing.locator('.nrl-card-title');
+    for (const [width, height] of [[667, 375], [375, 667]]) {
+      await page.setViewportSize({ width, height });
+      assert.equal(await title.textContent(), 'Five-Eighth off the market');
+      assert.equal(await signing.locator('.nrl-card-tier').textContent(), 'Rare');
+      await title.scrollIntoViewIfNeeded();
+      assert.ok(await title.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const scroll = node.closest('.nrl-modal-scroll').getBoundingClientRect();
+        return box.left >= scroll.left - 1 && box.right <= scroll.right + 1 && node.scrollWidth <= node.clientWidth + 1;
+      }), 'The rare signing title fits in the Cards screen');
+      await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-rare-signing.png`) });
+    }
+    log('ok rare signing title and tier on the Cards screen at both phone sizes at Larger text');
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;
