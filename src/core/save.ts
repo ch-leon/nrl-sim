@@ -466,6 +466,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     const missing = [...built].filter(id => !unlocks.facilities.includes(id));
     return missing.length ? { ...old, unlocks: { ...unlocks, facilities: [...unlocks.facilities, ...missing] } } : old;
   } },
+  // v45 adds Cap boost to saved picks and hands. Existing cards and cap accounts carry over.
+  { from: 44, to: 45, run: old => old },
   // v32 snapshots the agreement observed under v31 ID-only protection.
   // Already recorded exact terms keep their provenance, including queued terms.
   { from: 31, to: 32, run: old => {

@@ -20,7 +20,7 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type CardTier } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type CardTier } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
 import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays';
@@ -31,7 +31,7 @@ import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
 import { fmtMoney } from '../utils/money';
 import { applyEffects, deckWaitsForLeagueChoice, type Applied } from './events';
-import { capRoomFor, commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, signForRestOfSeason } from './cap';
+import { capRoomFor, commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, signForRestOfSeason, type CapAccount } from './cap';
 import { releasedState } from './freeagency';
 import { effectiveRating, FIT, placeSigning, positionFit } from './lineup';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
@@ -124,15 +124,33 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
   });
 }
 
+function holdsSeparateCopies(kind: CardKind): boolean {
+  return kind === 'recovery' || kind === 'capBoost';
+}
+
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
   const def = cardDefById(cardId);
-  if (def?.kind === 'recovery' || def?.kind === 'blueprint') return 1;
+  if (def && (holdsSeparateCopies(def.kind) || def.kind === 'blueprint')) return 1;
   const held = state.cardWeek?.hand.find(h => h.cardId === cardId);
   const active = activeCard(state, cardId);
   const player = active?.kind === 'trait' ? state.squad.find(p => p.id === active.playerId) : undefined;
   const trait = player && def?.kind === 'trait' ? traitLevel(player.traits, def.trait) : 0;
   const level = Math.max(held?.level ?? 0, active?.level ?? 0, trait);
   return level === 3 ? null : (level + 1) as TraitLevel;
+}
+
+const CAP_BOOST_MAX_REASON = 'Your salary cap is already at the maximum level.';
+
+function boostedCapAccount(account: CapAccount): CapAccount | null {
+  const level = account.purchasedLevel;
+  return level === 3 ? null : { ...account, purchasedLevel: (level + 1) as CapAccount['purchasedLevel'] };
+}
+
+function capBoostTakeRefusal(state: GameState): string | null {
+  const level = state.capAccount.purchasedLevel;
+  if (level === 3) return CAP_BOOST_MAX_REASON;
+  const held = state.cardWeek?.hand.filter(card => card.offered.kind === 'capBoost').length ?? 0;
+  return level + held >= 3 ? 'Your held Cap boosts already take your salary cap to the maximum level.' : null;
 }
 
 function blueprintRefusal(state: GameState, def: BlueprintCardDef): string | null {
@@ -144,6 +162,7 @@ function blueprintRefusal(state: GameState, def: BlueprintCardDef): string | nul
 function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
   if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
+  if (def.kind === 'capBoost') return state.version >= CAP_BOOST_SAVE_VERSION && capBoostTakeRefusal(state) === null;
   if (!nextCardLevel(state, def.id)) return false;
   if (gambleRefusal(state, def)) return false;
   const held = state.cardWeek?.hand.find(h => h.cardId === def.id);
@@ -228,8 +247,8 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
 }
 
 function existingCardFace(state: GameState, def: CardDef): OfferedCard | undefined {
-  // A recovery card is a consumable, not an upgrade of the held face (which may be staff-marked).
-  if (def.kind === 'recovery' || def.kind === 'blueprint') return undefined;
+  // Consumables have their own face (a held recovery card may be staff-marked).
+  if (holdsSeparateCopies(def.kind) || def.kind === 'blueprint') return undefined;
   const held = state.cardWeek?.hand.find(h => h.cardId === def.id);
   if (held) return held.offered;
   const active = activeCard(state, def.id);
@@ -255,7 +274,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, excludePlays: rea
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': case 'blueprint': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -586,7 +605,11 @@ function takeCardResult(state: GameState, index: number, grant?: number): CardTa
   const { at, card } = picked;
   const def = cardDefById(card.cardId);
   if (!def || def.kind !== card.kind) return 'That card is no longer in the deck.';
-  const held = card.kind === 'recovery' ? undefined : cw.hand.find(h => h.cardId === card.cardId);
+  const held = holdsSeparateCopies(card.kind) ? undefined : cw.hand.find(h => h.cardId === card.cardId);
+  if (card.kind === 'capBoost') {
+    const refusal = capBoostTakeRefusal(state);
+    if (refusal) return refusal;
+  }
   if (card.kind === 'recovery' && cw.hand.filter(h => h.offered.kind === 'recovery').length >= CARD_RECOVERY.HAND_CAP) {
     return `You can hold ${CARD_RECOVERY.HAND_CAP} recovery cards. Play one first.`;
   }
@@ -648,6 +671,14 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     return {
       state: { ...out.state, cardWeek: { ...out.state.cardWeek!, history: recordCard(cw, state, def.id, 'play') } },
       money: [], news: [{ kind: 'success', text: out.outcome }],
+    };
+  }
+  if (card.kind === 'capBoost') {
+    const capAccount = boostedCapAccount(state.capAccount);
+    if (!capAccount) return CAP_BOOST_MAX_REASON;
+    return {
+      state: { ...state, capAccount, cardWeek: { ...cw, history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'success', text: `Your salary cap is now ${fmtMoney(publishedCap(capAccount))} a year.` }],
     };
   }
   const ctx = { cardId: def.id, reason: `card: ${def.title}`, now: elapsedInterval(state), clubName: state.clubName };
@@ -783,7 +814,7 @@ export function playPickCard(state: GameState, index: number, targetId?: string,
   const { at, card } = picked;
   const level = nextCardLevel(state, card.cardId);
   if (!level) return 'That card is already Level III.';
-  const held = card.kind === 'recovery' ? undefined : cw.hand.find(h => h.cardId === card.cardId);
+  const held = holdsSeparateCopies(card.kind) ? undefined : cw.hand.find(h => h.cardId === card.cardId);
   const spent = keepCard(cw, at, index, card.cardId, state);
   return applyCard({ ...state, cardWeek: { ...spent, hand: cw.hand.filter(h => h !== held) } }, held?.offered ?? card, level, targetId);
 }
@@ -997,6 +1028,10 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
     case 'decree': return def.kind === 'decree' ? def.effect : def.title;
     case 'recovery': return def.kind === 'recovery' ? recoveryEffect(def.id) : def.title;
     case 'blueprint': return def.kind === 'blueprint' ? `Unlocks the ${FACILITY_CATALOG[def.facility].name}: ${def.benefit}.` : def.title;
+    case 'capBoost': {
+      const next = boostedCapAccount(state.capAccount);
+      return next ? `Raises your cap to ${fmtMoney(publishedCap(next))}` : `Your cap is ${fmtMoney(publishedCap(state.capAccount))}`;
+    }
     case 'cash': return def.kind === 'cash' ? `Bank +${fmtMoney(def.amount * CARD_WEEK.CASH_FACTOR[level])}.` : def.title;
   }
 }
@@ -1010,6 +1045,7 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   cash: 'you need money now.',
   recovery: 'you have tired or injured players.',
   blueprint: 'you want to build this facility.',
+  capBoost: 'you want more room for salaries.',
 };
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
@@ -1089,7 +1125,7 @@ export function cardOfferView(state: GameState, grant?: number): { owed: number;
   if (!cw || !offer) return { owed: 0, starterLeft: 0, keepsLeft: 0, cards: [] };
   const blocked = pickBlocked(state);
   const cards = offer.cards.flatMap((card, index) => cardFaceView(state, card, index, nextCardLevel(state, card.cardId) ?? 3,
-    card.kind !== 'recovery' && card.kind !== 'blueprint'
+    !holdsSeparateCopies(card.kind) && card.kind !== 'blueprint'
     && (!!activeCard(state, card.cardId) || cw.hand.some(h => h.cardId === card.cardId))).map((view) => {
     const taken = blocked ?? takeCard(state, index, grant);
     const takeRefusal = typeof taken === 'string' ? taken : null;

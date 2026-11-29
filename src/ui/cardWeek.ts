@@ -125,7 +125,7 @@ export function faceLines(face: CardFaceView): FaceLine[] {
 export function cardFacts(face: CardFaceView): HTMLElement {
   const box = el('div', { class: `nrl-card-face nrl-card-${face.tier}` },
     el('span', { class: 'nrl-card-tier', text: face.kind === 'decree' ? 'Rest of season'
-      : face.kind === 'recovery' ? 'Recovery' : face.kind === 'blueprint' ? tierLabel(face.tier) : `${tierLabel(face.tier)} · Level ${ROMAN[face.level]}` }),
+      : face.kind === 'recovery' ? 'Recovery' : (face.kind === 'blueprint' || face.kind === 'capBoost') ? tierLabel(face.tier) : `${tierLabel(face.tier)} · Level ${ROMAN[face.level]}` }),
     el('strong', { class: 'nrl-card-title', text: face.title }),
     el('span', { class: 'nrl-card-effect', text: face.effect }));
   if (face.source) box.append(el('span', { class: 'nrl-card-source', text: `From ${face.source}` }));
@@ -286,7 +286,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       play.setAttribute('data-card-play-now', String(face.index));
       play.setAttribute('aria-label', `Play ${face.title} now`);
       if (face.refusal && face.refusal !== blocked) box.append(cardProblem(face.refusal));
-      if (face.kind === 'recovery' && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
+      if ((face.kind === 'recovery' || face.kind === 'capBoost') && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
         box.append(cardProblem(face.takeRefusal));
       }
       box.append(el('div', { class: 'nrl-card-buttons' }, take, ...(!decree ? [play] : [])));

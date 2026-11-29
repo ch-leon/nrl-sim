@@ -72,3 +72,16 @@ it('rest policy changes a starting spot only when willing and there is fresher c
   expect(new Set(picked).size).toBe(picked.length);
   expect(min.snapshot().restedStarters).toBe(1);
 });
+
+it('a persona plays a held Cap boost before its other held cards', async () => {
+  let state = await career();
+  for (const id of ['cashInjection', 'capBoost']) {
+    state = requireState(takeCard(requireState(plantCard(state, id)), 0));
+  }
+  loadState(state);
+  const policy = createCardPolicy(personaById('min-maxer'), 7919);
+  policy.settleOffers();
+  expect(getState().cardWeek!.history.find(entry => entry.action === 'play')?.cardId).toBe('capBoost');
+  expect(getState().capAccount.purchasedLevel).toBeGreaterThanOrEqual(1);
+  expect(getState().cardWeek!.hand.some(card => card.cardId === 'capBoost')).toBe(false);
+});

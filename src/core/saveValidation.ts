@@ -22,7 +22,7 @@ import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
-import { BLUEPRINT_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, WEEKLY_FATIGUE, cardDefById, coachedPlayCardId } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, WEEKLY_FATIGUE, cardDefById, coachedPlayCardId } from '../data/cards';
 
 export interface SaveRepair { field: string; problem: string; repair: string; rationale: string; notification: string }
 export const REPAIR_NOTICE = 'Career lineup repaired. The original save has been kept in recovery.';
@@ -289,6 +289,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
           const def = cardDefById(id);
           return !def || def.kind === 'decree' || (def.kind === 'recovery' && version < RECOVERY_CARD_SAVE_VERSION)
             || (def.kind === 'blueprint' && version < BLUEPRINT_SAVE_VERSION)
+            || (def.kind === 'capBoost' && version < CAP_BOOST_SAVE_VERSION)
             || (id.startsWith('staff-play:') && version < STAFF_CARD_SAVE_VERSION)
             || o.cards.some(card => card.cardId === id);
         })) return false;
@@ -309,7 +310,8 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
   }
   if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
-    && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
+    && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.kind !== 'capBoost'
+      && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
   if (v.hand.filter(h => h.offered.kind === 'recovery').length > CARD_RECOVERY.HAND_CAP) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'blueprint').map(h => h.cardId))) return false;
@@ -354,6 +356,7 @@ function isOfferedCard(c: unknown, version: number): boolean {
     case 'trait': case 'cash': case 'decree': return true;
     case 'recovery': return version >= RECOVERY_CARD_SAVE_VERSION;
     case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
+    case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
   }
 }
 
