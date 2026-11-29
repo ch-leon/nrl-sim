@@ -26,7 +26,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 // comes from src/core/storageKeys.ts, frozen whatever the game is called.
 
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
-import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
+import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -480,6 +480,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: 45, to: 46, run: old => old },
   // Existing careers have no staged boosts. Analysts start counting at the next League match.
   { from: 46, to: 47, run: old => old },
+  // Existing picks and hands carry over. Older careers have no running sponsor deal.
+  { from: 47, to: 48, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -564,7 +566,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
     // Check the declared format before allowing the fields introduced by these migrations.
     // The trip repair can make a previous save valid in its original format.
-    if ((version === TRAINING_CARD_SAVE_VERSION - 1 || version === BOOSTER_CARD_SAVE_VERSION - 1) && (!problem || repairedTrip)) {
+    if ([TRAINING_CARD_SAVE_VERSION - 1, BOOSTER_CARD_SAVE_VERSION - 1, SPONSOR_CARD_SAVE_VERSION - 1].includes(version)
+      && (!problem || repairedTrip)) {
       const previous = { ...(repairedTrip?.state ?? state), version };
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };

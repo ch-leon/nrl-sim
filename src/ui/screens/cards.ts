@@ -9,6 +9,7 @@ import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
 import { activeCard, cardFaceDetails, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, type CardFaceView } from '../../systems/cardWeek';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
+import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
 import { cardAction, cardFacts, cardProblem, cardTargets, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
 import { el, openModal } from '../dom';
 
@@ -151,6 +152,14 @@ export function openCardsScreen(): HTMLElement | null {
     const active = activeFaces(state).map(({ def, level, text }) => def
       ? cardFacts({ ...cardFaceDetails(state, def), kind: def.kind, level, title: def.title, effect: text })
       : el('p', { text }));
+    const sponsor = cw.sponsorDeal;
+    const sponsorDef = sponsor && cardDefById(sponsor.cardId);
+    if (sponsor && sponsorDef?.kind === 'sponsor') {
+      const face = cardFacts({ ...cardFaceDetails(state, sponsorDef), kind: 'sponsor', level: 1,
+        title: sponsorDef.title, effect: sponsorProgressLine(state)!, detail: `Pays ${fmtMoney(sponsor.payout)}` });
+      face.setAttribute('data-active-sponsor', '');
+      active.unshift(face);
+    }
     const { count: strikes, log } = cw.strikes;
     const lastStrike = log[log.length - 1];
     const dots = '●'.repeat(Math.min(strikes, 3)) + '○'.repeat(Math.max(0, 3 - strikes));
@@ -161,7 +170,9 @@ export function openCardsScreen(): HTMLElement | null {
     history.addEventListener('toggle', () => { historyOpen = history.open; });
     content.append(
       el('section', {}, el('h3', { text: `Hand (${hand.length}/${CARD_WEEK.HAND_CAP})` }), hand.length ? grid : el('p', { text: 'Take cards to keep them here.' })),
-      el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }), active.length ? el('div', { class: 'nrl-cards-hand' }, ...active) : el('p', { text: 'No active cards.' })),
+      el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }),
+        active.length ? el('div', { class: 'nrl-cards-hand' }, ...active) : el('p', { text: 'No active cards.' }),
+        ...(cw.sponsorResult?.season === state.season ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])),
       el('section', { attrs: { 'data-card-strikes': '' } }, el('h3', { text: 'Strikes this season' }),
         el('p', {}, el('span', { text: dots, attrs: { 'aria-hidden': 'true' } }), ` ${strikes} ${strikes === 1 ? 'strike' : 'strikes'}`),
         ...(lastStrike ? [el('p', { text: strikeText(lastStrike, false)
