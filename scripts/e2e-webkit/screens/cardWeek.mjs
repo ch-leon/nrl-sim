@@ -13,7 +13,7 @@ async function checkPick(page, portrait, count = 5, decree = false) {
   const boxes = await cards.evaluateAll(nodes => nodes.map(node => {
     const { x, y, right } = node.getBoundingClientRect();
     const scroll = node.closest('.nrl-modal-scroll').getBoundingClientRect();
-    return { x, y, fits: x >= scroll.left - 1 && right <= scroll.right + 1 };
+    return { x, y, fits: x >= scroll.left - 1 && right <= scroll.right + 1 && node.scrollWidth <= node.clientWidth + 1 };
   }));
   assert.ok(boxes.every(box => box.fits), JSON.stringify(boxes));
   if (portrait) {
@@ -26,8 +26,15 @@ async function checkPick(page, portrait, count = 5, decree = false) {
   }
   const actions = await page.locator(`${PICK} .nrl-card-face button, ${PICK} [data-card-reroll], ${PICK} [data-card-pass]`).evaluateAll(buttons =>
     buttons.map(button => [button.offsetWidth, button.offsetHeight]));
-  const tier = decree ? /Rest of season/ : /Level (I|II|III)|Recovery|^(Grey|Gold)$/;
-  assert.ok((await cards.locator('.nrl-card-tier').allTextContents()).every(text => tier.test(text)));
+  for (const face of await cards.all()) {
+    const type = await face.locator('.nrl-card-type').textContent();
+    assert.match(type, /^(Squad|Club|Matchday|Special) · .+$/);
+    const tier = await face.locator('.nrl-card-tier').textContent();
+    assert.match(tier, /^(Common|Rare|Gold)$/);
+    assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
+    assert.ok((await face.getAttribute('aria-label')).endsWith(`${type.replace(' · ', ', ')}, ${tier}, Free`));
+    if (decree) assert.match(await face.locator('.nrl-card-rank').textContent(), /Rest of season/);
+  }
   assert.ok(actions.every(([width, height]) => width >= 44 && height >= 44), JSON.stringify(actions));
   const lastAction = cards.last().locator('button').first();
   await lastAction.scrollIntoViewIfNeeded();
@@ -193,7 +200,7 @@ async function checkBlueprint(page, out) {
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('blueprint:physioCentre')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Physio Centre blueprint' });
   assert.match(await face.textContent(), /players recover fatigue faster.*Build cost \$22,000/s);
-  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Grey');
+  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Common');
   const play = face.getByRole('button', { name: 'Play Physio Centre blueprint now' });
   for (const [width, height] of [[667, 375], [375, 667]]) {
     await page.setViewportSize({ width, height });
@@ -348,17 +355,26 @@ export async function runCardWeek(browser) {
 
     // Use known faces to exercise both keeps and a reload on an iPhone-width screen.
     await page.evaluate(() => {
-      const cw = window.__nrlState().cardWeek;
+      const state = window.__nrlState();
+      const cw = state.cardWeek;
+      const player = state.squad[0];
+      cw.weeklyFatigue[player.id] = 50;
       cw.offers[0].cards = [
         { cardId: 'cashInjection', kind: 'cash' },
         { cardId: 'assistantCoach', kind: 'staff', name: cw.hand[1].offered.name },
-        { cardId: 'playmaker', kind: 'trait' },
-        { cardId: 'lastLine', kind: 'trait' },
+        { cardId: `rare-signing:${player.position}`, kind: 'player', player, salary: player.deal.salary },
+        { cardId: 'fatigueWipe', kind: 'recovery' },
         { cardId: 'finisher', kind: 'trait' },
       ];
     });
     await page.locator(`${CARDS} [data-cards-pick]`).tap();
-    await checkPick(page, true, 5);
+    for (const scale of [1, 1.3]) {
+      await page.evaluate(value => document.documentElement.style.setProperty('--nrl-text-scale', String(value)), scale);
+      for (const [width, height] of [[667, 375], [375, 667]]) {
+        await page.setViewportSize({ width, height });
+        await checkPick(page, width < height);
+      }
+    }
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-match-pick.png') });
     assert.equal(await page.locator(`${PICK} [data-card-keeps]`).getAttribute('data-card-keeps'), '2');
     await page.locator(`${PICK} [data-card-id="cashInjection"]`).tap();
@@ -408,7 +424,9 @@ export async function runCardWeek(browser) {
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-decree.png') });
     await decree.getByRole('button', { name: 'Adopt Fortress' }).tap();
     await page.locator(CARDS).waitFor();
-    assert.match(await page.locator(CARDS).textContent(), /Fortress · Rest of season/);
+    const activeDecree = page.locator(`${CARDS} [data-cards-active] .nrl-card-face`);
+    assert.equal(await activeDecree.getAttribute('aria-label'), 'Fortress. Special, Decree, Gold, Free');
+    assert.match(await activeDecree.locator('.nrl-card-rank').textContent(), /Rest of season/);
     await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
     await page.setViewportSize({ width: 667, height: 375 });
     const playerId = await page.evaluate(() => {
@@ -453,6 +471,17 @@ export async function runCardWeek(browser) {
     log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
     await checkStaffSupplyPick(page, out, playerId);
     await checkBlueprint(page, out);
+    await openNav(page, 'help');
+    await page.locator('[data-guide-tab="week"]').tap();
+    const guide = page.locator('[data-guide-page="week"] p').filter({ hasText: 'Common, Rare or Gold' });
+    for (const [width, height] of [[667, 375], [375, 667]]) {
+      await page.setViewportSize({ width, height });
+      await guide.scrollIntoViewIfNeeded();
+      assert.ok(await guide.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+      }), 'The Card week guide text fits within the phone viewport');
+    }
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;

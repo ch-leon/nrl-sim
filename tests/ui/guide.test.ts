@@ -14,7 +14,7 @@ import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
 import { TRAINING_FOCUS } from '../../src/config';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
 import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES, SQUAD_MIN } from '../../src/config';
-import { createNewGame, setState } from '../../src/core/state';
+import { createNewGame, newCardWeek, setState } from '../../src/core/state';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { fmtMoney } from '../../src/utils/money';
 import { IN_GOAL } from '../../src/match/core/field';
@@ -239,6 +239,18 @@ describe('the bonus zone picture', () => {
 });
 
 describe('League career guide pages (#836)', () => {
+  it('explains Common, Rare and Gold only in Card week careers', async () => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const { guidePageForCareer } = await import('../../src/ui/guide/pages');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
+    const week = CLUB_PAGES.find(page => page.id === 'week')!;
+    const cardSection = (sections: typeof week.sections) => sections.find(section => section.heading === 'Card week');
+    expect(cardSection(guidePageForCareer(week, state).sections)).toBeUndefined();
+    const text = cardSection(guidePageForCareer(week, { ...state, cardWeek: newCardWeek(575) }).sections)?.text;
+    expect(text).toContain('Common, Rare or Gold');
+    expect(text).not.toMatch(/\bgrey\b/i);
+  });
+
   it('says story cards run in a League career', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     const { guidePageForCareer } = await import('../../src/ui/guide/pages');
