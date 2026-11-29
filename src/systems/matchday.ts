@@ -1,7 +1,7 @@
 import { withLastMatch } from './cardWeek';
 import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { applyMatchWeeklyFatigue, weeklyFatigueOf } from './weeklyFatigue';
-import { cardSheetBonuses } from './cardBonuses';
+import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueFixtureView } from './leagueSeasonView';
 import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchEffects } from './matchIncome';
 // Orchestrator-owned: the PLAYER's match of the round (rival-vs-rival matches
@@ -166,14 +166,8 @@ function sheetFor(clubId: string, fixture: Fixture): TeamSheet {
     const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
     const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
     const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
-    const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size) ? (p: Player) => {
-      const rating = bonus.ratingByPlayer.get(p.id) ?? 0;
-      const strength = bonus.strengthByPlayer.get(p.id) ?? 0;
-      const stats = { ...p.stats };
-      for (const key of Object.keys(stats) as (keyof Player['stats'])[]) stats[key] = Math.min(STAT_MAX, stats[key] + rating);
-      stats.strength = Math.min(STAT_MAX, stats.strength + strength);
-      return stats;
-    } : undefined;
+    const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+      ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
     const sheet = teamSheetFromSquad(
       state.squad,
       PLAYER_ID,
@@ -186,10 +180,7 @@ function sheetFor(clubId: string, fixture: Fixture): TeamSheet {
       // The live sim reads roster stats. Bake the attack bonus into the three
       // stats that make up the attack aggregate for starters and interchange.
       for (const entry of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
-        if (!entry.stats) continue;
-        for (const stat of ['speed', 'handling', 'footyIQ'] as const) {
-          entry.stats[stat] = Math.min(STAT_MAX, entry.stats[stat] + bonus.attack);
-        }
+        if (entry.stats) entry.stats = withCardAttackBonus(entry.stats, bonus.attack);
       }
     }
     if (state.cardWeek) {
