@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Coach calls keep their place.** Buttons for regular calls stay under your finger as temporary calls come and go during the same set.
+
 - **One-match boosters in Card week.** Give one available player +10, +15 or +20 Strength, Speed, Stamina or Footy IQ for the next club match. The card and Lineup name the match and show the stat change. Your Analyst can bring a free Booster after every third played League match. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).

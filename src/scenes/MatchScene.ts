@@ -30,7 +30,7 @@ import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../u
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, setState, type Fixture } from '../core/state';
 import { isDerbyFixture } from '../systems/derby';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, callForRole, callsLockedHint, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsLockedHint, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
@@ -1186,6 +1186,8 @@ export class MatchScene extends Phaser.Scene {
   private trayFoot: HTMLDivElement | null = null;
   /** The calls the rows were last built for, so a row isn't rebuilt under the finger. */
   private trayKey = '';
+  /** The CSS breakpoint, cached so a live tackle update never needs to read styles. */
+  private trayGrid: { width: number; height: number; text: string | null; columns: 2 | 3 } | null = null;
   /** The open tray's height when its rows were last looked at: it sits on its bottom edge, so a taller tray has moved every tile. */
   private trayHeight = 0;
   /** When the open tray's rows last changed under the finger (performance.now()); null when they have not since it opened (#608). */
@@ -1217,6 +1219,7 @@ export class MatchScene extends Phaser.Scene {
     if (this.trayShut) clearTimeout(this.trayShut);
     this.trayShut = null;
     this.trayChangedAt = null;
+    this.trayGrid = null;
     const label = document.createElement('span');
     label.className = 'nrl-mo-coach-label';
     label.textContent = 'COACH';
@@ -1254,8 +1257,9 @@ export class MatchScene extends Phaser.Scene {
     tray.setAttribute('role', 'dialog');
     tray.setAttribute('aria-label', 'Coach calls');
     tray.hidden = true;
-    tray.append(head, list, foot);
-    // The Plays section (#326): under the calls, for a side with plays only.
+    tray.append(head, foot, list);
+    // The Plays section (#326): for a side with plays only. It sits above the
+    // anchored call grid so a changing caption never nudges a regular call.
     this.trayPlaysEl = null;
     this.trayPlaysList = null;
     this.trayPlaysKeyNow = '';
@@ -1270,7 +1274,7 @@ export class MatchScene extends Phaser.Scene {
       section.setAttribute('data-tray-plays', '');
       section.hidden = true;
       section.append(label, plays);
-      tray.insertBefore(section, foot);
+      tray.insertBefore(section, list);
       this.trayPlaysEl = section;
       this.trayPlaysList = plays;
     }
@@ -1360,6 +1364,15 @@ export class MatchScene extends Phaser.Scene {
     }, TRAY_CALLED_MS);
   }
 
+  private trayColumnCount(list: HTMLElement): 2 | 3 {
+    const width = window.innerWidth, height = window.innerHeight;
+    const text = document.documentElement.getAttribute('data-text-size');
+    if (this.trayGrid?.width === width && this.trayGrid.height === height && this.trayGrid.text === text) return this.trayGrid.columns;
+    const columns = getComputedStyle(list).getPropertyValue('--nrl-tray-columns').trim() === '3' ? 3 : 2;
+    this.trayGrid = { width, height, text, columns };
+    return columns;
+  }
+
   /** The badge and the tray follow the play (a few times a second): the calls the sim takes now. */
   private refreshCallChips(): void {
     if (!this.coachBtn || !(this.playback instanceof LivePlayback)) return;
@@ -1387,6 +1400,7 @@ export class MatchScene extends Phaser.Scene {
     if (this.coachBadgeEl) this.coachBadgeEl.dataset.state = badge.state;
     this.pulseCoach(callMoment(buttons.filter((b) => b.why === null).map((b) => b.call), attacking, pb.controlTackle >= SET_TACKLES - 1));
     if (!this.trayOpen() || this.trayShut || !this.callsEl || !this.trayList || !this.trayTitle || !this.trayFoot) return;
+    const columns = this.trayColumnCount(this.trayList);
     // The locked calls (N9.6) that fit the moment: ones the sim would take now if his Coach's Office had them,
     // under the usable rows while there is room, the rest in the footer. The sim never sees them as calls.
     const locked = COACH_CALLS.filter((c) => !this.unlocked.includes(c) && callForRole(c, attacking) && pb.callRefusal(side, c) === null)
@@ -1398,14 +1412,22 @@ export class MatchScene extends Phaser.Scene {
     this.trayTitle.parentElement?.toggleAttribute('data-theirs', !attacking && title !== 'Kick-off');
     const tackleText = title === 'Kick-off' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
     if (this.trayTackle && this.trayTackle.textContent !== tackleText) this.trayTackle.textContent = tackleText;
-    const key = `${title}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}`).join('+')).join(',')}`;
+    const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}`).join('+')).join(',')}`;
     // Just opened, nothing was under the finger yet. From then on new tiles, or the same ones moved, are a change (#608).
     const opened = this.trayKey === '';
     let changed = false;
     if (key !== this.trayKey) {
       this.trayKey = key;
       changed = true;
-      const els: HTMLElement[] = trayRowEls(rows, (call) => this.makeCall(call), (level) => this.noteLocked(level));
+      const cells = anchoredTrayCells(rows, columns, plays.length > 0);
+      const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call) => this.makeCall(call), (level) => this.noteLocked(level));
+      const trackCount = cells ? Math.max(...cells.map(c => c.fromBottom)) : 0;
+      this.trayList.toggleAttribute('data-anchored', !!cells);
+      this.trayList.style.gridTemplateRows = cells ? `repeat(${trackCount}, var(--nrl-tray-row))` : '';
+      cells?.forEach(({ row, col, fromBottom }, i) => {
+        els[i]!.style.gridColumn = `${col} / span ${row.buttons.length}`;
+        els[i]!.style.gridRow = String(trackCount + 1 - fromBottom);
+      });
       if (els.length === 0 && plays.length === 0) {
         const none = document.createElement('div');
         none.className = 'nrl-mo-tray-none';

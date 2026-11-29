@@ -34,14 +34,14 @@ describe('the kick-off pair in the coach tray (#397)', () => {
   it('fits a short narrow phone (568×320 at Larger text, #403 review): three a line, the footer kept to one', () => {
     // A pair and four singles is three lines two a line, more than a 320-high screen has room for.
     const block = (head: string): string => OVERLAY_CSS.match(new RegExp(`${head.replace(/[()]/g, '\\$&')} \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
-    expect(block('@media (max-height: 360px) and (max-width: 759px)')).toContain('.nrl-mo-tray-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }');
+    expect(block('@media (max-height: 360px) and (max-width: 759px)')).toContain('.nrl-mo-tray-list { --nrl-tray-columns: 3; }');
     expect(block('@media (max-height: 360px)')).toContain('.nrl-mo-tray-foot { flex-shrink: 0; -webkit-line-clamp: 1; }');
   });
 
   it('keeps the whole footer at Large on a 375-tall phone without a scrolling tray (#432)', () => {
     const block = (head: string): string => OVERLAY_CSS.match(new RegExp(`${head.replace(/[()]/g, '\\$&')} \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
     const mid = block('@media (min-height: 361px) and (max-height: 400px)');
-    expect(mid).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(mid).toContain('--nrl-tray-columns: 3');
     expect(mid).toContain('flex-shrink: 0');
     expect(mid).toContain('-webkit-line-clamp: unset');
   });

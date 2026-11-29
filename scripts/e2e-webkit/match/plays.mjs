@@ -11,20 +11,98 @@ const CAREER_SEED = 468;
 const ALL_CALLS = ['hit-up', 'hold', 'fresh-legs', 'kickoff-short', 'kickoff-long', 'shift-left', 'shift-right', 'rush', 'offload', 'gang-tackle', 'kick-early', 'run-it', 'grubber', 'take-two', 'tap-go', 'bomb', 'field-goal', 'forty-twenty'];
 const SHORT = { 'second-man': 'Second man', 'block-play': 'Block play', 'cut-out-winger': 'Cut-out' };
 
+/** Drive snapshots of one set through the actual tray renderer in iPhone WebKit.
+ * Only readiness is controlled; the production DOM, CSS, priorities and tap guard run. */
+async function stableCoachCallsProblems(page) {
+  return page.evaluate((allCalls) => {
+    const sc = window.__nrlGame.scene.getScene('Match');
+    const pb = sc.playback, root = document.documentElement;
+    const original = { unlocked: sc.unlocked, refusal: pb.callRefusal, text: root.getAttribute('data-text-size'),
+      scale: root.style.getPropertyValue('--nrl-text-scale'), getStyle: window.getComputedStyle };
+    const defence = ['hold', 'rush', 'gang-tackle'], attack = ['hit-up', 'shift-left', 'shift-right', 'offload'];
+    const stable = new Set([...defence, ...attack]);
+    const phases = [
+      { tackle: 1, on: attack, waiting: { 'kick-early': 'tackles 3–4', 'run-it': 'late in the set' } },
+      { tackle: 3, on: [...attack, 'kick-early'], waiting: { 'run-it': 'late in the set' } },
+      { tackle: 4, on: [...attack, 'kick-early', 'run-it', 'bomb', 'fresh-legs'], waiting: {} },
+      { tackle: 5, on: [...attack.slice(0, 3), 'run-it', 'bomb', 'fresh-legs'], waiting: { offload: 'tackles 1–4' } },
+      { tackle: 2, defending: true, on: defence, waiting: { 'fresh-legs': 'no one’s tired yet' } },
+      { tackle: 3, defending: true, on: [...defence, 'fresh-legs'], waiting: {} },
+    ];
+    const problems = [];
+    let styleReads = 0;
+    window.getComputedStyle = (element, pseudo) => {
+      if (element === sc.trayList) styleReads++;
+      return original.getStyle.call(window, element, pseudo);
+    };
+    try {
+      for (const unlocked of [original.unlocked, allCalls]) {
+        sc.unlocked = unlocked;
+        for (const [size, scale] of [['normal', '1'], ['large', '1.15'], ['larger', '1.3']]) {
+          if (size === 'normal') root.removeAttribute('data-text-size');
+          else root.setAttribute('data-text-size', size);
+          root.style.setProperty('--nrl-text-scale', scale);
+          const anchors = new Map();
+          const readsBefore = styleReads;
+          for (const p of phases) {
+            const attacking = p.defending ? sc.callSide === 'home' ? 'away' : 'home' : sc.callSide;
+            Object.defineProperty(pb, 'inPossession', { configurable: true, value: attacking });
+            Object.defineProperty(pb, 'controlTackle', { configurable: true, value: p.tackle - 1 });
+            pb.callRefusal = (side, call, play) => call === 'set-play' ? original.refusal.call(pb, side, call, play)
+              : p.on.includes(call) ? null : p.waiting[call] ?? 'not available';
+            const oldKey = sc.trayKey;
+            sc.refreshCallChips();
+            const tray = document.querySelector('.nrl-mo-tray'), rect = tray.getBoundingClientRect();
+            const label = `${size} ${unlocked === allCalls ? 'full office' : 'new club'} ${p.defending ? 'defend' : 'attack'} ${p.tackle}`;
+            if (tray.scrollHeight > tray.clientHeight + 1) problems.push(`${label}: tray scrolls`);
+            if (oldKey && oldKey !== sc.trayKey && !sc.trayTapWaits()) problems.push(`${label}: stale-tap guard released during a tray change`);
+            let last = null;
+            for (const tile of tray.querySelectorAll('.nrl-mo-tray-list [data-call]')) {
+              const r = tile.getBoundingClientRect(), call = tile.dataset.call;
+              const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+              if (r.height < 43.5 || r.top < rect.top - 1 || r.bottom > rect.bottom + 1 || !tile.contains(center)) problems.push(`${label}: ${call} is small, clipped or covered`);
+              if (last && (r.y < last.y - 1 || (Math.abs(r.y - last.y) <= 1 && r.x < last.x - 1))) problems.push(`${label}: ${call} focus order does not follow the grid`);
+              last = r;
+              if (!stable.has(call)) continue;
+              const old = anchors.get(call);
+              if (old && (Math.abs(r.x - old.x) > 1 || Math.abs(r.y - old.y) > 1)) problems.push(`${label}: ${call} moved from (${old.x}, ${old.y}) to (${r.x}, ${r.y})`);
+              anchors.set(call, r);
+            }
+          }
+          if (styleReads - readsBefore > 1) problems.push(`${size}: recomputed the column breakpoint during live phases`);
+        }
+      }
+      return problems;
+    } finally {
+      window.getComputedStyle = original.getStyle;
+      delete pb.inPossession;
+      delete pb.controlTackle;
+      delete pb.callRefusal;
+      sc.unlocked = original.unlocked;
+      if (original.text === null) root.removeAttribute('data-text-size');
+      else root.setAttribute('data-text-size', original.text);
+      if (original.scale) root.style.setProperty('--nrl-text-scale', original.scale);
+      else root.style.removeProperty('--nrl-text-scale');
+      sc.trayKey = '';
+      sc.refreshCallChips();
+    }
+  }, ALL_CALLS);
+}
+
 /**
  * Today's coach tray, as tags and classes (the shape a club with no playbook must
- * keep, #326 risk 4): the head (title, note), the list of call tiles, the footer.
+ * keep, #326 risk 4): the head (title, note), the call-availability note, the list of tiles.
  * Nothing else is in the tray: no Plays section, hidden or not.
  */
 // SuperCOOKED 41: the title and the tackle sit together, a dot before them.
-const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-mo-tray-who[span.nrl-mo-tray-title,span.nrl-mo-tray-tackle],span.nrl-mo-tray-note],div.nrl-mo-tray-list,div.nrl-mo-tray-foot]';
+const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-mo-tray-who[span.nrl-mo-tray-title,span.nrl-mo-tray-tackle],span.nrl-mo-tray-note],div.nrl-mo-tray-foot,div.nrl-mo-tray-list]';
 
 /**
  * Set plays on the match screen (#326, phase 3): the coach tray's Plays section at
  * 844×390, 667×375 and 568×320, a new club with and without a playbook.
  *   - No playbook: the tray is today's tray (its tag-and-class shape is TODAY_TRAY,
  *     no tile names a play, the COACH badge never counts plays) — the DOM diff.
- *   - Three plays taken in: with the ball the tray shows a Plays section under the
+ *   - Three plays taken in: with the ball the tray shows a Plays section above the
  *     calls, three 44px tiles on one line with an IQ caption each ("✓ IQ" or
  *     "⚠ Name 49") or the refusal; the section adds at most one line (a small label
  *     and one row of tiles) and the open tray never scrolls, on screen; the badge
@@ -185,7 +263,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           if (/play/.test(atk.badge)) problems.push(`the badge counts plays: "${atk.badge}"`);
         } else {
           // The frame is today's with the Plays section between the calls and the footer.
-          const expected = TODAY_TRAY.replace('div.nrl-mo-tray-list,', 'div.nrl-mo-tray-list,div.nrl-mo-tray-plays[span.nrl-mo-tray-plays-label,div.nrl-mo-tray-plays-list],');
+          const expected = TODAY_TRAY.replace('div.nrl-mo-tray-list]', 'div.nrl-mo-tray-plays[span.nrl-mo-tray-plays-label,div.nrl-mo-tray-plays-list],div.nrl-mo-tray-list]');
           if (atk.shape !== expected) problems.push(`the tray's frame is ${atk.shape}`);
           if (!atk.shown) problems.push('no Plays section with the ball');
           if (atk.tiles.length !== 3) problems.push(`${atk.tiles.length} play tiles, want 3`);
@@ -217,6 +295,11 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           if (full.shown && full.tray.scrolls) problems.push('with every call unlocked the tray scrolls');
           if (full.shown && new Set(full.tiles.map((x) => x.top)).size > 1) problems.push('with every call unlocked the play tiles take more than one line');
           await page.evaluate((all) => { const sc = window.__nrlGame.scene.getScene('Match'); sc.unlocked = all; sc.trayKey = ''; sc.refreshCallChips(); }, atkUnlocked);
+        }
+
+        if (w === 568 && h === 320) {
+          await settle();
+          problems.push(...await stableCoachCallsProblems(page));
         }
 
         // The bottom row with the tray shut: the badge's longer "2 calls · 1 play" still leaves COACH, LOG
