@@ -45,7 +45,7 @@ function action<T>(value: T | string): T {
   return value;
 }
 
-async function beforeLeagueMatch(seed = 874, cardWeek = true, bookCamp = false) {
+async function startLeague(seed = 874, cardWeek = true, bookCamp = false) {
   selectPack('au');
   storage();
   const prepared = await prepareLeagueCareer({ clubName: 'Booster FC', seed, cardWeek });
@@ -64,6 +64,10 @@ async function beforeLeagueMatch(seed = 874, cardWeek = true, bookCamp = false) 
   }
   loadState(state);
   registerFixturesSystem(); registerPlayerMatchSystem();
+}
+
+async function beforeLeagueMatch(seed = 874, cardWeek = true, bookCamp = false) {
+  await startLeague(seed, cardWeek, bookCamp);
   const first = leagueSeasonView(getState())!.fixtures.find(f => f.stageKind === 'league'
     && [f.fixture.homeId, f.fixture.awayId].includes(getState().clubId))!;
   advanceWeeks(first.slot! - 1);
@@ -173,6 +177,22 @@ describe('one-match boosters', () => {
     expect(cardHandView(held)[0]!.detail).toBe(face.detail);
     const played = action(playCard(held, 0, starter)).state;
     expect(lineupBoosterLabels(played).get(starter)).toBe(label);
+  });
+
+  it('projects injury recovery to kickoff and keeps a one-match ban through a rest week', async () => {
+    await startLeague();
+    advanceWeeks(2);
+    const before = getState();
+    const league = leagueSeasonView(before)!;
+    expect(league.currentSlot?.kind).toBe('rest');
+    expect(league.next!.slot).toBeGreaterThan(before.week);
+    const [injured, banned] = before.lineup.starters as string[];
+    const state = { ...before, squad: before.squad.map(p => p.id === injured ? { ...p, injuredWeeks: 1 }
+      : p.id === banned ? { ...p, suspendedWeeks: 1 } : p) };
+    const offered = action(plantCard(state, 'booster:speed'));
+    const targets = cardOfferView(offered).cards[0]!.targets!.map(({ playerId }) => playerId);
+    expect(targets).toContain(injured);
+    expect(targets).not.toContain(banned);
   });
 
   it('reloads a held Level II card and a staged boost and replays the saved sheets', async () => {
