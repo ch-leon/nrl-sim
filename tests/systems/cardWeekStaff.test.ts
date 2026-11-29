@@ -18,22 +18,22 @@ const ordinary: OfferedCard[] = [
 describe('League staff card cadence and seeded substitution', () => {
   it('counts three matches, waits without a candidate, then resets just the supplying hire', () => {
     const interval = CARD_WEEK.STAFF_SUPPLY_MATCHES;
-    const disabled = hire('analyst');
-    const staff = [hire('welfare'), disabled];
+    const staff = [hire('welfare'), hire('analyst')];
     const one = advanceStaffCardCadence(staff);
     const two = advanceStaffCardCadence(one);
     expect(two[0]?.cardSupplyMatches).toBe(interval - 1);
-    expect(two[1]).toBe(disabled);
+    expect(two[1]?.cardSupplyMatches).toBe(interval - 1);
     expect(supplyStaffPick(two, ordinary, 14, () => [ordinary[0]!])).toEqual({ staff: two, cards: ordinary, rng: 14 });
     const due = advanceStaffCardCadence(two);
     const noGift = supplyStaffPick(due, ordinary, 14, () => []);
     expect(noGift).toEqual({ staff: due, cards: ordinary, rng: 14 });
     expect(advanceStaffCardCadence(due)).toBe(due);
-    const given = supplyStaffPick(due, ordinary, 14, () => [ordinary[0]!]);
+    const given = supplyStaffPick(due, ordinary, 14, source => source === 'welfare' ? [ordinary[0]!] : []);
     expect(given.staff[0]?.cardSupplyMatches).toBe(0);
     expect(given.cards).toHaveLength(ordinary.length);
     expect(given.cards.find(card => card.staffSource === 'welfare')?.cardId).toBe(ordinary[0]!.cardId);
-    expect(given.staff[1]).toBe(disabled);
+    expect(given.staff[1]).toBe(due[1]);
+    expect(given.staff[1]?.cardSupplyMatches).toBe(interval);
     expect(given.rng).not.toBe(14);
     expect(supplyStaffPick([hire('welfare')], ordinary, given.rng, () => [ordinary[0]!]).cards).toBe(ordinary);
   });

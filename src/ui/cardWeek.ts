@@ -50,9 +50,9 @@ export function cardTargetRows(state: GameState, face: CardFaceView): CardTarget
     if (!p) return [];
     const at = starters.indexOf(t.playerId);
     const label = 'label' in t ? t.label : def.kind === 'trait' ? traitStepLabel(TRAITS[def.trait].name, t.current, t.level) : '';
-    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: at >= 0, suited: 'suited' in t && t.suited }, at }];
+    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: 'starter' in t ? t.starter ?? at >= 0 : at >= 0, suited: 'suited' in t && t.suited }, at }];
   });
-  rows.sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at) || a.row.name.localeCompare(b.row.name));
+  if (def.kind !== 'booster') rows.sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at) || a.row.name.localeCompare(b.row.name));
   return rows.map((r) => r.row);
 }
 
@@ -189,7 +189,7 @@ export function lastMatchPanel(view: LastMatchView | null): HTMLElement {
 }
 
 export function cardTargets(state: GameState, face: CardFaceView, onPlay: (targetId: string) => void, onBack: () => void): HTMLElement {
-  const list = el('div', { class: 'nrl-card-targets' });
+  const list = el('div', { class: 'nrl-card-targets', attrs: face.kind === 'booster' ? { 'data-booster-targets': '' } : {} });
   for (const r of cardTargetRows(state, face)) {
     const b = button('', () => onPlay(r.playerId), { class: 'nrl-card-target' });
     b.setAttribute('data-card-target', r.playerId);
@@ -470,6 +470,8 @@ export const CARD_CSS = `
 .nrl-card-target-name { font-weight: 700; overflow-wrap: anywhere; }
 .nrl-card-target-pos { font-family: var(--nrl-f-num); font-size: 0.8125rem; color: var(--nrl-muted); }
 .nrl-card-target-level { font-size: 0.8125rem; color: var(--nrl-pos); }
+[data-booster-targets] .nrl-btn.nrl-card-target { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+[data-booster-targets] .nrl-card-target-level { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .nrl-card-last { margin-top: 12px; border-top: 1px solid var(--nrl-line); padding-top: 8px; }
 .nrl-card-last summary { cursor: pointer; font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-height: 44px; display: flex; align-items: center; }
 .nrl-card-last-list { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }

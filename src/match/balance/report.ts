@@ -101,6 +101,22 @@ export function reportMarkdown(r: ReportInput): string {
     if (tracked && base.trackedSeeds && base.trackedSeeds !== base.seeds) {
       out.push(`_Side win is the tracked side over ${base.trackedSeeds} matches, both ways round. The other columns are the matchup as written (${base.seeds})._`, '');
     }
+    if (base.winger) {
+      const baseline = base.winger;
+      out.push('### Winger and team win rate', '',
+        '| Variant | Winger tries per match | Winger line breaks per match | Side win |',
+        '|---|---:|---:|---:|');
+      for (const row of rows) {
+        if (!row.winger || row.trackedWin === undefined) continue;
+        const canFlag = Math.min(row.trackedSeeds ?? 0, base.trackedSeeds ?? 0) >= MIN_SEEDS_TO_FLAG;
+        const metric = (key: keyof typeof baseline): string => {
+          const value = row.winger![key];
+          return `${value.mean.toFixed(3)}${row === base ? '' : ` (${delta(value, baseline[key], canFlag)})`}`;
+        };
+        out.push(`| ${row.variant} | ${metric('tries')} | ${metric('lineBreaks')} | ${pct1(row.trackedWin)} |`);
+      }
+      out.push('');
+    }
     const columns = base.counts.trySavers ? [...COLUMNS, 'trySavers', 'coverMisses'] as const : COLUMNS;
     out.push(`| Variant | ${columns.join(' | ')} | Home win |${tracked ? ' Side win |' : ''} Wrestle s | Legs end H/A |`);
     out.push(`|---|${columns.map(() => '---:').join('|')}|---:|${tracked ? '---:|' : ''}---:|---:|`);

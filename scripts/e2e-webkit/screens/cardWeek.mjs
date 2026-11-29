@@ -312,6 +312,61 @@ async function checkTrainingCard(page) {
   log('ok Training card and its starter-first target list at both phone sizes');
 }
 
+async function checkBoosterCard(page, out) {
+  await openNav(page, 'club');
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('booster:speed')), null);
+  const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Speed booster' });
+  const playNow = face.getByRole('button', { name: 'Play Speed booster now' });
+  const preview = await face.locator('.nrl-card-player').textContent();
+  const effect = preview.slice(preview.indexOf('Speed '));
+  assert.match(effect, /^Speed \d+ → \d+ for .+ v .+$/);
+  assert.equal(await face.locator('.nrl-card-type').textContent(), 'Matchday · Booster');
+  assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
+  const sizes = [[375, 667], [667, 375]];
+  async function fits(locator, action) {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1 && box.height > 0);
+      if (action) assert.ok(box.height >= 44 && box.width >= 44);
+      const dimensions = await locator.evaluate(node => ({
+        text: node.textContent, width: node.clientWidth, scrollWidth: node.scrollWidth,
+      }));
+      assert.ok(dimensions.scrollWidth <= dimensions.width + 1, `Booster text at ${width}×${height}: ${JSON.stringify(dimensions)}`);
+    }
+  }
+  await fits(face.locator('.nrl-card-player'), false);
+  await fits(playNow, true);
+  await playNow.tap();
+  const target = page.locator(`${PICK} [data-card-target]`).first();
+  assert.equal(await target.locator('.nrl-card-target-level').textContent(), effect);
+  await target.locator('..').locator('[data-card-target]').last().scrollIntoViewIfNeeded();
+  await fits(target, true);
+  await page.locator(`${PICK} [data-card-back]`).tap();
+  await face.getByRole('button', { name: 'Take Speed booster' }).tap();
+  if (await page.locator(PICK).count()) await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+
+  await openNav(page, 'cards');
+  const hand = page.locator(`${CARDS} [data-hand-card="booster:speed"]`);
+  assert.equal(await hand.locator('.nrl-card-player').textContent(), preview);
+  await fits(hand.locator('.nrl-card-player'), false);
+  await fits(hand.getByRole('button', { name: 'Play', exact: true }), true);
+  await hand.getByRole('button', { name: 'Play', exact: true }).tap();
+  const handTarget = page.locator(`${CARDS} [data-card-target]`).first();
+  const id = await handTarget.getAttribute('data-card-target');
+  assert.equal(await handTarget.locator('.nrl-card-target-level').textContent(), effect);
+  await fits(handTarget, true);
+  await handTarget.tap();
+  await openNav(page, 'lineup');
+  const label = page.locator(`[data-lineup-booster="${id}"]`);
+  assert.equal(await label.textContent(), effect);
+  await fits(label, false);
+  assert.ok((await page.locator(`[data-player-open="${id}"]`).getAttribute('aria-label')).includes(effect));
+  await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });
+  log('ok Booster pick, hand, target rows and Lineup at both phone sizes at Larger text');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -553,6 +608,7 @@ export async function runCardWeek(browser) {
     log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
     await checkCapBoost(page);
     await checkTrainingCard(page);
+    await checkBoosterCard(page, out);
     await checkStaffSupplyPick(page, out, playerId);
     await checkBlueprint(page, out);
     await openNav(page, 'help');

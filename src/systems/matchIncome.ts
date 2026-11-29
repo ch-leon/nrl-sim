@@ -215,7 +215,8 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
 export function commitMatchState(next: GameState, extra: Partial<GameState> = {}): void {
   const before = getState();
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
-  setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}), ...matchIncomePatch(next), ...extra });
+  setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
+    ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}), ...matchIncomePatch(next), ...extra });
   for (const r of next.matchIncome) {
     if (!r.receipt || delivered.has(r.id)) continue;
     const q = r.fixture.homeId === next.clubId ? r.receipt.home : r.fixture.awayId === next.clubId ? r.receipt.away : undefined;

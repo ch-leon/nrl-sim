@@ -60,13 +60,20 @@ export const BLUEPRINT_SAVE_VERSION = 44;
 export const CAP_BOOST_SAVE_VERSION = 45;
 /** The first save with Training cards or Assistant Coach supply progress. */
 export const TRAINING_CARD_SAVE_VERSION = 46;
+/** The first save with Booster cards, staged boosts or Analyst supply progress. */
+export const BOOSTER_CARD_SAVE_VERSION = 47;
+
+export const CARD_BOOSTER = {
+  GAIN: { 1: 10, 2: 15, 3: 20 },
+  WEIGHT: 3,
+} as const;
 
 export const CARD_TRAINING = {
   GAIN: 2,
   WEIGHT: { strength: 3, speed: 3, stamina: 3, footyIQ: 3 },
 } as const;
 
-const TRAINING_STAT_LABELS = {
+const SHOWN_STAT_LABELS = {
   strength: 'Strength', speed: 'Speed', stamina: 'Stamina', footyIQ: 'Footy IQ',
 } as const;
 
@@ -187,7 +194,13 @@ export interface TrainingCardDef extends CardBase {
   statLabel: string;
 }
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef;
+export interface BoosterCardDef extends CardBase {
+  kind: 'booster';
+  stat: keyof typeof SHOWN_STAT_LABELS;
+  statLabel: string;
+}
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -200,8 +213,16 @@ export const TRAINING_CARDS: readonly TrainingCardDef[] = (
   Object.keys(CARD_TRAINING.WEIGHT) as TrainingCardDef['stat'][]
 ).map(stat => ({
   id: `training:${stat}`, kind: 'training', family: 'Matchday', type: 'Training',
-  title: `${TRAINING_STAT_LABELS[stat]} training`, stat, statLabel: TRAINING_STAT_LABELS[stat],
+  title: `${SHOWN_STAT_LABELS[stat]} training`, stat, statLabel: SHOWN_STAT_LABELS[stat],
   tier: 'common', weight: CARD_TRAINING.WEIGHT[stat],
+}));
+
+export const BOOSTER_CARDS: readonly BoosterCardDef[] = (
+  Object.keys(SHOWN_STAT_LABELS) as BoosterCardDef['stat'][]
+).map(stat => ({
+  id: `booster:${stat}`, kind: 'booster', family: 'Matchday', type: 'Booster',
+  title: `${SHOWN_STAT_LABELS[stat]} booster`, stat, statLabel: SHOWN_STAT_LABELS[stat],
+  tier: 'common', weight: CARD_BOOSTER.WEIGHT,
 }));
 
 export const CARDS: readonly CardDef[] = [
@@ -236,6 +257,7 @@ export const CARDS: readonly CardDef[] = [
   })),
   { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
   ...TRAINING_CARDS,
+  ...BOOSTER_CARDS,
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */
