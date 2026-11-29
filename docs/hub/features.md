@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Card week signing fees.** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card week rules](../specs/846-card-week.md#cards).
 
+- **Card week fee balance.** A paired AU Local League run found fewer player-card plays and lower season-end cash with tier fees. [Balance report](../specs/870-card-week-player-fees.md).
+
 - **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week faces show family, type, tier and play price.** Picks, held cards and active cards share the face. Rare signings can appear at all nine positions, and cards show Free to play. [Card week rules](../specs/846-card-week.md#the-pick-screen).
