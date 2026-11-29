@@ -16,7 +16,7 @@
 
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
-  capturePlayerSlot, deleteSlot, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSave, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, type SlotSummary,
+  capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSaveForPlayer, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -586,8 +586,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
             return;
           }
           try {
-            deleteSlot(s.slot);
-            showSlots();
+            const result = deleteSlotForPlayer(s.slot);
+            if (result instanceof Promise) {
+              del.disabled = true;
+              void result.then(() => showSlots(), () => showSlots('Could not delete the slot. The original save was kept.'));
+            } else showSlots();
           } catch {
             showSlots('Could not delete the slot. Check storage and try again.');
           }
@@ -648,9 +651,13 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (isClassicSave(text)) return showSlots(CLASSIC_RETIRED_TEXT);
           const free = getSlotSummaries().find((x) => x.status === 'empty');
           if (!free) return showSlots('All slots are full — delete one before importing.');
-          const res = installImportedSave(text, free.slot);
-          if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
-          showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
+          const done = (res: Awaited<ReturnType<typeof installImportedSaveForPlayer>>) => {
+            if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
+            showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
+          };
+          const res = installImportedSaveForPlayer(text, free.slot);
+          if (res instanceof Promise) void res.then(done);
+          else done(res);
         });
       });
       foot.appendChild(importBtn);

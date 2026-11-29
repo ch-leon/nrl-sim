@@ -21,7 +21,7 @@ import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
-import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlot, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
+import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
@@ -1352,9 +1352,12 @@ export function initAudioUi(): () => void {
               importRow.prepend(el('span', { class: 'nrl-settings-ask nrl-attn', text: CLASSIC_RETIRED_TEXT, attrs: { role: 'status' } }));
               return;
             }
-            if (importIntoSlot(text, getActiveSlot()) && typeof location !== 'undefined') {
-              setTimeout(() => location.reload(), 600);
-            }
+            const done = (installed: Awaited<ReturnType<typeof importIntoSlotForPlayer>>) => {
+              if (installed && typeof location !== 'undefined') setTimeout(() => location.reload(), 600);
+            };
+            const res = importIntoSlotForPlayer(text, getActiveSlot());
+            if (res instanceof Promise) void res.then(done);
+            else done(res);
           });
         }, { class: 'nrl-settings-import-go nrl-btn-outline' }),
         button('Cancel', importIdle, { class: 'nrl-btn-outline' }),
