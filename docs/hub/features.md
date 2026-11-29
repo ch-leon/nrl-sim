@@ -410,6 +410,8 @@ What's in the game, with the PR that added each.
 
 - Optional coach name at new-game setup; the first tutorial bubble and board objectives address you by name, with “Coach” for unnamed careers ([PR](https://github.com/ch-leon/nrl-sim/pull/491)).
 
+- **Card Week signing fees:** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card Week rules](../specs/846-card-week.md#cards)
+
 Newest first; merge dates in UTC.
 
 - Difficulty descriptions and a first-career Easy hint at setup ([PR](https://github.com/ch-leon/nrl-sim/pull/493)); Normal remains the default.

@@ -107,6 +107,7 @@ export function weeklyFatigueInjuryTier(fatigue: number) {
 export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { common: 4, rare: 10, gold: 18 };
 
 export const PLAYER_CARD_WEIGHT: Readonly<Record<CardTier, number>> = { common: 10, rare: 5, gold: 4 };
+export const CARD_PLAYER_FEE_MULTIPLE: Readonly<Record<CardTier, number>> = { common: 1, rare: 2, gold: 3 };
 
 export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   fullback: 'lastLine', winger: 'finisher', centre: 'finisher',

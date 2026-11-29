@@ -30,7 +30,7 @@ import { AROUND_SPREAD, overallRating, POSITIONS, shownStats } from '../../src/d
 import { effectiveRating, FIT, positionFit } from '../../src/systems/lineup';
 import { playerRivalContext, rivalSheet } from '../../src/systems/rivalRound';
 import { renewalRefusal } from '../../src/systems/contracts';
-import { releasedState, signPlayer } from '../../src/systems/freeagency';
+import { releasePlayer, releasedState, signingFee, signPlayer } from '../../src/systems/freeagency';
 import { PLAY_IDS, PLAYS_BY_ID, playsOfFamily } from '../../src/data/plays';
 import { TRAITS, traitLevel } from '../../src/data/traits';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
@@ -50,7 +50,8 @@ import { registerPlayerMatchSystem, rivalMatchSheet } from '../../src/systems/ma
 import { ATTACK_COACHES, STAFF, STAFF_APPOINTMENT_PRICES, STAFF_ROLES, attackCoachWage, hireStaff, newStaffMember, releaseStaff, staffWage } from '../../src/systems/staff';
 import { classifyReason, weeklyWages } from '../../src/systems/economy';
 import type { MatchEvent } from '../../src/sim/events';
-import { financeSummary } from '../../src/ui/screens/finance';
+import { financeSummary, seasonBooks } from '../../src/ui/screens/finance';
+import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 
@@ -249,7 +250,7 @@ describe('five-card picks', () => {
 });
 
 describe('each card does what its face says', () => {
-  it('a player card brings a better man than the club has there, with no fee, on the cap', async () => {
+  it('a player card brings a better man than the club has there, and signs him for the rest of the season under the cap', async () => {
     const s = await career(29);
     const clubBest = Math.max(...s.squad.map(overallRating));
     for (const def of CARDS.filter((c) => c.kind === 'player')) {
@@ -267,13 +268,10 @@ describe('each card does what its face says', () => {
       const r = taken(playPickCard(p, 0));
       const joined = r.state.squad.find((x) => x.id === r.joined!.id)!;
       expect(overallRating(joined)).toBeGreaterThan(best);
-      // No signing fee: the only money is a named replacement's release payout.
-      const payout = r.money.reduce((t, m) => t + m.amount, 0);
-      expect(r.money.every((m) => m.reason === `release:${card.replacesId}`)).toBe(true);
-      expect(r.state.money).toBe(p.money + payout);
+      expect(r.state.money).toBe(p.money - cardOfferView(p).cards[0]!.price);
       expect(r.state.squad).toHaveLength(p.squad.length + (card.replacesId ? 0 : 1));
       expect(joined.id).toMatch(/^career-person:/);
-      expect(joined.deal!.salary).toBe(card.salary);
+      expect(joined.deal).toMatchObject({ salary: card.salary, endSeason: careerActionClock(r.state).season });
       expect(r.state.cardWeek!.cardPlayers).toEqual([joined.id]);
       expect(commitment(r.state.squad, careerActionClock(r.state).season)).toBeLessThanOrEqual(publishedCap(r.state.capAccount));
       expect(r.state.playerPopulation.nextPlayerOrdinal).toBeGreaterThan(p.playerPopulation.nextPlayerOrdinal);
@@ -1252,7 +1250,8 @@ describe('Phase 2 card levels', () => {
     expect(activeCard(hired.state, 'hookerSigning')).toMatchObject({ level: 1, playerId: harley.id });
     loadState(planted(hired.state, 'hookerSigning'));
     expect(cardOfferView(getState()).cards[0]).toMatchObject({ level: 2, effect: 'Playmaker III.' });
-    expect(chooseCard(0)).toMatchObject({ ok: true, outcome: expect.stringContaining('Playmaker III') });
+    expect(chooseCard(0).ok).toBe(true);
+    expect(playChosenCard('hand', 0)).toMatchObject({ ok: true, outcome: expect.stringContaining('Playmaker III') });
     const upgraded = getState().squad.find(p => p.id === harley.id)!;
     expect(traitLevel(upgraded.traits, 'playmaker')).toBe(3);
     expect(activeCard(getState(), 'hookerSigning')).toMatchObject({ level: 2 });
@@ -1262,10 +1261,11 @@ describe('Phase 2 card levels', () => {
     const capped = { ...getState(), squad: getState().squad.map(p => p.id === harley.id
       ? { ...p, stats: { ...p.stats, handling: STAT_MAX, footyIQ: STAT_MAX, stamina: STAT_MAX, strength: STAT_MAX } }
       : p) };
-    expect(takeCard(capped, 0)).toMatch(/already has the maximum signature trait and rating/);
+    expect(playPickCard(capped, 0)).toMatch(/already has the maximum signature trait and rating/);
     expect(activeCard(capped, 'hookerSigning')).toMatchObject({ level: 2 });
     expect(plantCard(capped, 'hookerSigning')).toBe('That card cannot be offered now.');
-    expect(chooseCard(0)).toMatchObject({ ok: true, outcome: expect.stringContaining('+2 recruit rating') });
+    expect(chooseCard(0).ok).toBe(true);
+    expect(playChosenCard('hand', 0)).toMatchObject({ ok: true, outcome: expect.stringContaining('+2 recruit rating') });
     const maxed = getState().squad.find(p => p.id === harley.id)!;
     expect(overallRating(maxed)).toBe(overallRating(upgraded) + 2);
     expect(activeCard(getState(), 'hookerSigning')).toMatchObject({ level: 3 });
@@ -1284,7 +1284,7 @@ describe('Phase 2 card levels', () => {
     const player = joined.joined!;
     const count = joined.state.squad.length;
     for (const level of [1, 2, 3]) {
-      const result = level === 1 ? joined.state : changed(takeCard(planted(s, id), 0));
+      const result = level === 1 ? joined.state : taken(playCard(changed(takeCard(planted(s, id), 0)), 0)).state;
       expect(activeCard(result, id)).toMatchObject({ kind: 'player', playerId: player.id, level });
       expect(result.squad).toHaveLength(count);
       expect(traitLevel(result.squad.find(p => p.id === player.id)!.traits, SIGNATURE_TRAIT[player.position])).toBeGreaterThanOrEqual(level);
@@ -1722,7 +1722,7 @@ describe('v38 save exports', () => {
     const signed = vi.fn();
     bus.on('player:signed', signed);
     const result = playChosenCard('hand', 0);
-    expect(result).toMatchObject({ ok: true, outcome: expect.stringContaining('joins at Level II, no signing fee') });
+    expect(result).toMatchObject({ ok: true, outcome: expect.stringContaining('joins at Level II.') });
     expect(signed).toHaveBeenCalledOnce();
     expect(signed).toHaveBeenCalledWith(getState().squad.slice(-1)[0]);
     loadState(await career(37, false));
@@ -2048,5 +2048,134 @@ describe('Cap boost', () => {
     const waiting = planted({ ...base, squad: [renewal, signed, ...rest] }, 'capBoost');
     expect(renewalRefusal(waiting, renewal)).toMatchObject({ reason: 'over-cap' });
     expect(renewalRefusal(taken(playPickCard(waiting, 0)).state, renewal)).toBeNull();
+  });
+});
+
+describe('player card fees', () => {
+  it.each([
+    [0, 'Local', [8_000, 16_000, 24_000]],
+    [1, 'Championship', [12_000, 24_000, 36_000]],
+    [2, 'Premier', [18_000, 36_000, 54_000]],
+  ] as const)('shows and charges Common, Rare and Gold fees at rank %s (%s)', async (rank, _league, fees) => {
+    const base = await career(103);
+    const comps = base.competitions!;
+    const world = comps.world!;
+    const clubDivision = comps.instances.find(i => i.definition.format.kind === 'league' && i.entrantIds.includes(base.clubId))!;
+    const state: GameState = { ...base, money: 200_000, capAccount: { ...base.capAccount, tier: 'premier' },
+      competitions: { ...comps, world: { ...world, divisions: world.divisions.map(d => d.instanceId === clubDivision.id ? { ...d, rank } : d) } },
+      facilities: [...base.facilities, { id: 'scoutOffice', defId: 'scoutOffice', level: 3, x: 0, y: 0 }],
+      settings: { ...base.settings, difficulty: 'hard' },
+    };
+    for (const [i, id] of ['propSigning', 'rare-signing:prop', 'starHalfback'].entries()) {
+      const offer = planted(state, id);
+      const card = first(offer);
+      expect(card).not.toHaveProperty('replacesId');
+      expect(cardOfferView(offer).cards[0]!.price).toBe(fees[i]);
+      expect(taken(playPickCard(offer, 0)).state.money).toBe(state.money - fees[i]!);
+    }
+  });
+
+  it('takes a card while short of cash and refuses plays with the exact shortfall and identical saved bytes', async () => {
+    const bytes = stubLocalStorage();
+    vi.stubGlobal('localStorage', bytes);
+    __setStorage(bytes); __unlockSaves(); setActiveSlot(1);
+    loadState({ ...planted(await career(37), 'propSigning'), money: 6_700 });
+    const unchangedBy = (source: 'pick' | 'hand') => {
+      const before = getState();
+      saveIfChanged(before);
+      const saved = bytes.getItem(slotKey(1));
+      expect(saved).toBeTruthy();
+      expect(playChosenCard(source, 0)).toEqual({ ok: false, reason: 'Need $1,300 more' });
+      expect(getState()).toBe(before);
+      expect(bytes.getItem(slotKey(1))).toBe(saved);
+    };
+    expect(cardOfferView(getState()).cards[0]).toMatchObject({ takeRefusal: null, refusal: 'Need $1,300 more' });
+    unchangedBy('pick');
+    expect(chooseCard(0).ok).toBe(true);
+    const loaded = loadCareer(1);
+    expect(loaded.status).toBe('ok');
+    if (loaded.status !== 'ok') throw new Error('Expected a saved hand');
+    loadState(loaded.state);
+    expect(cardHandView(getState())[0]).toMatchObject({ price: 8_000, refusal: 'Need $1,300 more' });
+    unchangedBy('hand');
+    setState({ money: 8_000 });
+    expect(cardHandView(getState())[0]!.refusal).toBeNull();
+    expect(playChosenCard('hand', 0).ok).toBe(true);
+    expect(getState().money).toBe(0);
+  });
+
+  it('shows one total for the signing and release, charges that total, and balances the books', async () => {
+    const base = planted(await career(37), 'propSigning');
+    const target = base.squad[0]!;
+    const card = first(base);
+    if (card.kind !== 'player') throw new Error('Expected a player card');
+    Object.assign(card, { replacesId: target.id, replacesName: target.name });
+    const release = releasedState(base, target.id);
+    if (!('state' in release)) throw new Error(release.message);
+    const payout = release.terms.payout;
+    expect(payout).toBeGreaterThan(0);
+    const total = 8_000 + payout;
+    expect(cardOfferView(base).cards[0]).toMatchObject({ price: total, player: { replacesName: target.name } });
+    expect(cardOfferView(base).cards[0]!.player!.releaseCost).toBeUndefined();
+    expect(playPickCard({ ...base, money: total - 1 }, 0)).toBe('Need $1 more');
+    loadState(base);
+    const cash = vi.fn();
+    bus.on('money:changed', cash);
+    expect(playChosenCard('pick', 0).ok).toBe(true);
+    const after = getState();
+    expect(after.money).toBe(base.money - total);
+    expect(cash).toHaveBeenCalledWith(expect.objectContaining({ delta: -8_000, reason: 'card: Prop off the market', booked: true }));
+    const beforeBooks = seasonBooks(base, base.season)!;
+    const books = seasonBooks(after, base.season)!;
+    expect(books.rows.find(r => r.line === 'transfers')!.amount - beforeBooks.rows.find(r => r.line === 'transfers')!.amount).toBe(-8_000);
+    expect(books.rows.find(r => r.line === 'contracts')!.amount - beforeBooks.rows.find(r => r.line === 'contracts')!.amount).toBe(-payout);
+    expect(books.net - beforeBooks.net).toBe(-total);
+    expect(books.closing - books.net).toBe(beforeBooks.closing - beforeBooks.net);
+  });
+
+  it('keeps a card player out of Recruit until he has signed and been released', async () => {
+    const offer = planted(await career(37), 'propSigning');
+    const card = first(offer);
+    if (card.kind !== 'player') throw new Error('Expected a player card');
+    const held = changed(takeCard(offer, 0));
+    const played = taken(playCard(held, 0));
+    const ids = [card.player.id, played.joined!.id];
+    for (const state of [offer, held, played.state]) {
+      expect(discoveredFreeAgents(state).some(p => ids.includes(p.id))).toBe(false);
+      expect(state.freeAgents.some(p => ids.includes(p.id))).toBe(false);
+    }
+    loadState(played.state);
+    expect(releasePlayer(getState(), played.joined!.id).ok).toBe(true);
+    expect(discoveredFreeAgents(getState()).map(p => p.id)).toContain(played.joined!.id);
+  });
+
+  it('keeps the main free-agent fee and Scout Office discount for the same rating', async () => {
+    const state = planted(await career(37), 'propSigning');
+    const card = first(state);
+    if (card.kind !== 'player') throw new Error('Expected a player card');
+    const agent = { ...card.player, junior: false };
+    const withScout: GameState = { ...state, freeAgents: [agent],
+      facilities: [...state.facilities, { id: 'scoutOffice', defId: 'scoutOffice', level: 2, x: 0, y: 0 }] };
+    const mainFee = Math.round(salaryDemand(agent) * 0.8);
+    expect(signingFee(state, agent)).toBe(salaryDemand(agent));
+    expect(signingFee(withScout, agent)).toBe(mainFee);
+    expect(cardOfferView(withScout).cards[0]!.price).toBe(8_000);
+    loadState(withScout);
+    expect(signPlayer(getState(), agent.id).ok).toBe(true);
+    expect(getState().money).toBe(withScout.money - mainFee);
+  });
+
+  it('refuses a card player over the cap and states the wage gap', async () => {
+    const state = planted(await career(37), 'propSigning');
+    const card = first(state);
+    if (card.kind !== 'player') throw new Error('Expected a player card');
+    const season = careerActionClock(state).season;
+    const room = publishedCap(state.capAccount) - commitment(state.squad, season);
+    card.salary = room + 1_200;
+    loadState(state);
+    const before = getState();
+    expect(playChosenCard('pick', 0)).toEqual({ ok: false,
+      reason: expect.stringContaining('Need $1,200 more cap room.') });
+    expect(getState()).toBe(before);
   });
 });

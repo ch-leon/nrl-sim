@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createLegacyGame } from '../helpers/legacyGame';
-import { getState, setState, SAVE_VERSION } from '../../src/core/state';
+import { getState, loadState, setState, SAVE_VERSION } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { earnMoney } from '../../src/data/club';
 import { initLeague } from '../../src/systems/fixtures';
@@ -10,6 +10,9 @@ import { TRAINING_FOCI, setSpendMode } from '../../src/systems/training';
 import { shownStats } from '../../src/data/player';
 import { PERSONAS, personaById } from '../../src/qa/personas';
 import { runLeaguePersona } from '../../src/qa/personas/league';
+import { createCardPolicy } from '../../src/qa/personas/cardWeek';
+import { cardHandView, plantCard, takeCard } from '../../src/systems/cardWeek';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { createPersonaManager, effectValue } from '../../src/qa/personas/policy';
 import { measuredMatch } from '../../src/qa/soak';
 import { careerRoundTrip, observeCareer, type CareerMatch } from '../../src/qa/personas/metrics';
@@ -82,6 +85,28 @@ describe('AI personas (#534)', () => {
     expect(withoutCards.seasons[0]).toMatchObject({cardsKept:{}, cardsPlayed:{}, strikes:0, startersAbove60:0});
     expect(withoutCards.seasons[0]!.blueprints).toBeUndefined();
   }, 30_000);
+
+  it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {
+    const config = personaById('min-maxer');
+    const policy = createCardPolicy(config, 37);
+    const planted = plantCard(await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, cardWeek: true }), 'propSigning');
+    if (typeof planted === 'string') throw new Error(planted);
+    const kept = takeCard(planted, 0);
+    if (typeof kept === 'string') throw new Error(kept);
+    loadState({ ...kept, money: 0, cardWeek: { ...kept.cardWeek!, offers: [], owed: 0, starterLeft: 0 } });
+    const fee = cardHandView(getState())[0]!.price;
+    policy.settleOffers();
+    expect(getState().cardWeek!.hand).toHaveLength(1);
+    setState({ money: fee + config.recruits.reserve - 1 });
+    expect(cardHandView(getState())[0]!.refusal).toBeNull();
+    policy.settleOffers();
+    expect(getState().cardWeek!.hand).toHaveLength(1);
+    expect(policy.snapshot().cardsPlayed).toEqual({});
+    setState({ money: fee + config.recruits.reserve + 1 });
+    policy.settleOffers();
+    expect(policy.snapshot().cardsPlayed).toEqual({ player: 1 });
+    expect(getState().money).toBe(config.recruits.reserve + 1);
+  });
 
   it('each starter plays real weeks; defaults stay shallow and min-maxer uses coach/playbook/tactics APIs', () => {
     for (const p of PERSONAS) {
