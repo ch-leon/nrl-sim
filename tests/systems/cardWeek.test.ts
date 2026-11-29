@@ -25,7 +25,7 @@ import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { createNewGame, getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState, type OfferedCard, type Player, type Position } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward, weekHeld } from '../../src/core/time';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../../src/config';
-import { CAP_BOOST_SAVE_VERSION, CARD_WEEK, CARDS, SIGNATURE_TRAIT, cardDefById, PLAYER_CARD_MARGIN } from '../../src/data/cards';
+import { CAP_BOOST_SAVE_VERSION, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
 import { AROUND_SPREAD, overallRating, POSITIONS, shownStats } from '../../src/data/player';
 import { effectiveRating, FIT, positionFit } from '../../src/systems/lineup';
 import { playerRivalContext, rivalSheet } from '../../src/systems/rivalRound';
@@ -36,7 +36,7 @@ import { TRAITS, traitLevel } from '../../src/data/traits';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import {
-  activeCard, activeCardStaff, cardFloor, cardFloorMan, cardHandView, floorLine, expireSeasonDecree, cardOfferView, cardWeekTick, chooseCard, passCard, passPick, discardCard, playCard, playChosenCard, playPickCard, drawOffer, fillCardOffers, freePlayCandidates, lastMatchImpact, plantCard,
+  activeCard, activeCardStaff, cardFloor, cardFloorMan, cardHandView, floorLine, expireSeasonDecree, cardOfferView, cardWeekTick, chooseCard, passCard, passPick, discardCard, playCard, playChosenCard, playPickCard, drawOffer, freePlayCandidates, lastMatchImpact, plantCard,
   playedLeagueMatch, registerCardWeekSystem, rerollCard, rerollCost, rerollPick, startCardWeek, takeCard, traitTargets, type CardFaceView, type CardTake,
 } from '../../src/systems/cardWeek';
 import { capRoomFor, commitment, publishedCap, renewalAsk, salaryDemand } from '../../src/systems/cap';
@@ -103,6 +103,20 @@ const played = (s: GameState, week: number, pick: (format: string) => boolean = 
 const leagueSlot = (s: GameState): number => Math.min(...s.competitions!.instances
   .filter((i) => i.definition.format.kind === 'league')
   .flatMap((i) => i.fixtures.filter((f) => f.homeId === s.clubId || f.awayId === s.clubId).map((f) => f.slot!)));
+
+it('defines the family and type for every deck card and legacy fallback', () => {
+  const fallbacks = [
+    cardDefById('steal-player:prop:rival:player'),
+    cardDefById(`steal-play:${PLAY_IDS[0]}`),
+    cardDefById(`staff-play:${PLAY_IDS[0]}`),
+  ];
+  const families = ['Squad', 'Club', 'Matchday', 'Special'];
+  for (const card of [...CARDS, ...DECREES, ...fallbacks]) {
+    expect(card).toBeDefined();
+    expect(families, card!.id).toContain(card!.family);
+    expect(card!.type, card!.id).toMatch(/\S/);
+  }
+});
 
 describe('a new card-week career', () => {
   it('owes three picks and shows five different known cards, the same for the same seed', async () => {
@@ -413,7 +427,7 @@ describe('the card floor', () => {
       const rating = overallRating(card.player);
       expect(rating).toBeGreaterThan(floor);
       // The margin, then each stat within ±AROUND_SPREAD of it.
-      expect(rating).toBeLessThanOrEqual(floor + PLAYER_CARD_MARGIN.grey + AROUND_SPREAD);
+      expect(rating).toBeLessThanOrEqual(floor + PLAYER_CARD_MARGIN.common + AROUND_SPREAD);
     }
   });
 
@@ -435,25 +449,48 @@ describe('the card floor', () => {
     expect(cardFloor([], 'prop')).toBe(0);
   });
 
-  it('puts a gold man well above a grey one for the same club and position', async () => {
-    const s = { ...(await career(103)), money: 10_000_000 };
-    const floor = cardFloor(s.squad, 'halfback');
-    const grey: number[] = [];
-    const gold: number[] = [];
-    for (let seed = 0; seed < 10; seed++) {
-      const base = { ...s, cardWeek: { ...s.cardWeek!, rng: 900 + seed } };
-      // A grey halfback: the prop card's rule at halfback, via the floor and the grey margin.
-      const g = first(planted(base, 'starHalfback'));
-      if (g.kind !== 'player') throw new Error('not a player card');
-      gold.push(overallRating(g.player));
-      const c = first(planted(base, 'propSigning'));
-      if (c.kind !== 'player') throw new Error('not a player card');
-      grey.push(overallRating(c.player) - cardFloor(s.squad, 'prop'));
+  it('generates Rare players between Common and Gold at the same position', async () => {
+    const state = { ...(await career(103)), money: 10_000_000 };
+    const rareGaps: number[] = [];
+    for (let seed = 900; seed < 910; seed++) {
+      const base = { ...state, cardWeek: { ...state.cardWeek!, rng: seed } };
+      const gap = (id: string) => {
+        const card = first(planted(base, id));
+        if (card.kind !== 'player') throw new Error('not a player card');
+        return overallRating(card.player) - cardFloor(base.squad, card.player.position);
+      };
+      const rareProp = gap('rare-signing:prop');
+      const rareHalfback = gap('rare-signing:halfback');
+      expect(rareProp).toBeGreaterThan(gap('propSigning'));
+      expect(rareHalfback).toBeLessThan(gap('starHalfback'));
+      for (const rare of [rareProp, rareHalfback]) {
+        expect(rare).toBeGreaterThan(0);
+        expect(Math.abs(rare - PLAYER_CARD_MARGIN.rare)).toBeLessThanOrEqual(AROUND_SPREAD);
+        rareGaps.push(rare);
+      }
+      expect(gap('starHalfback')).toBeLessThanOrEqual(PLAYER_CARD_MARGIN.gold + AROUND_SPREAD);
     }
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    expect(mean(gold) - floor).toBeGreaterThan(mean(grey) + 8);
-    for (const r of gold) expect(r).toBeLessThanOrEqual(Math.min(99, floor + PLAYER_CARD_MARGIN.gold) + AROUND_SPREAD);
+    expect(Math.abs(rareGaps.reduce((sum, gap) => sum + gap, 0) / rareGaps.length - 10)).toBeLessThan(2);
   });
+
+  it('can draw a weight-5 Rare player card at every position', async () => {
+    const rares = CARDS.filter(card => card.kind === 'player' && card.tier === 'rare');
+    expect(rares.map(card => card.kind === 'player' && card.position)).toEqual(POSITIONS);
+    expect(rares.every(card => card.weight === PLAYER_CARD_WEIGHT.rare && card.weight === 5)).toBe(true);
+    const drawn = new Set<string>();
+    for (const seed of [7, 83, 101, 103]) {
+      const state = { ...(await career(seed)), money: 10_000_000 };
+      for (const def of rares) {
+        const exclude = CARDS.filter(card => card !== def).map(card => card.id);
+        const card = drawOffer(state, 'match', [], { exclude }).offer?.cards[0];
+        if (card?.kind !== 'player') continue;
+        expect(overallRating(card.player)).toBeGreaterThan(cardFloor(state.squad, card.player.position));
+        drawn.add(card.cardId);
+      }
+    }
+    expect(drawn).toEqual(new Set(rares.map(card => card.id)));
+  });
+
 });
 
 describe('passing a pick', () => {
@@ -914,7 +951,7 @@ describe('a League week with the card week on', () => {
       return [...weeks, ...matches, JSON.stringify(rolled.state)];
     };
     expect(run(true)).toEqual(run(false));
-    // Match sheets, options and results as generated on main before weekly fatigue.
+    // Match sheets, options and results from main.
     expect(fingerprint).toBe(expectedFingerprint);
   }, 60000);
 });
@@ -1160,8 +1197,8 @@ describe('League match offers', () => {
       expect(rerolled.eventDeck).toEqual(state.eventDeck);
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
-    // Cap boost is in the draw. Blueprints are ineligible because all facilities are open.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"2cde9c1727afc3105cf75b05273017dcb8b31c78fb44a498e5ef50dcbd21169d"`);
+    // Pin the Common/Rare/Gold draw stream, with Cap boost in the deck, all facilities open and no staff supplying cards.
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"6c7d973d5f2e4e161504f0fce50ff61ad1ac6b73046f108dd82cf6de30e0b93d"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1204,13 +1241,12 @@ describe('Phase 2 card levels', () => {
     expect(plantCard(s, 'cashInjection')).toBe('That card cannot be offered now.');
   });
 
-  it('gives seed 150’s Harley Kestwick Playmaker III at card Level II and extra rating at Level III', async () => {
-    const state = await career(150);
-    const base = fillCardOffers({ ...state, unlocks: undefined, cardWeek: newCardWeek(150) }, LEGACY_CARD_OFFER_SIZE);
-    const pick = base.cardWeek!.offers[2]!;
-    const index = pick.cards.findIndex(c => c.kind === 'player' && c.player.name === 'Harley Kestwick');
-    expect(index).toBeGreaterThanOrEqual(0);
-    const hired = taken(playPickCard(base, index, undefined, pick.grant));
+  it('gives a recruit with Playmaker II Playmaker III at card Level II and extra rating at Level III', async () => {
+    const base = planted(await career(150), 'hookerSigning');
+    const card = first(base);
+    if (card.kind !== 'player') throw new Error('Expected a hooker signing');
+    card.player.traits = [{ id: 'playmaker', level: 2 }];
+    const hired = taken(playPickCard(base, 0));
     const harley = hired.joined!;
     expect(traitLevel(harley.traits, 'playmaker')).toBe(2);
     expect(activeCard(hired.state, 'hookerSigning')).toMatchObject({ level: 1, playerId: harley.id });

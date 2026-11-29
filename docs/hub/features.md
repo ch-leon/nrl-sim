@@ -6,6 +6,8 @@ What's in the game, with the PR that added each.
 
 ## Match
 
+- **Match commentary gives the tactical read time to land.** When the same player beats his opponent again, the strip lets you read the tactic counter first, then shows the repeat. Both lines still go in the full log. [#815](https://github.com/ch-leon/nrl-sim/issues/815).
+
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
 - Bench of four ([PR](https://github.com/ch-leon/nrl-sim/pull/118)); traits on screen ([PR](https://github.com/ch-leon/nrl-sim/pull/105))
@@ -47,6 +49,8 @@ What's in the game, with the PR that added each.
 
 ## UI and accessibility
 
+- The right edge of lineup cards responds to taps on small landscape phones without losing the pitch’s scroll cue ([#746](https://github.com/ch-leon/nrl-sim/issues/746)).
+
 - Broadcast Quiet look ([PR](https://github.com/ch-leon/nrl-sim/pull/381))
 - 5-tab bar ([PR](https://github.com/ch-leon/nrl-sim/pull/436)). On a phone, the game plays in landscape: holding it upright shows “Turn your phone sideways” with a Cards shortcut in Card week careers, and the Android app locks to landscape.
 - Three-tap onboarding, Undo ([PR](https://github.com/ch-leon/nrl-sim/pull/380))
@@ -65,6 +69,10 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Card week faces show family, type, tier and play price.** Picks, held cards and active cards share the face. Rare signings can appear at all nine positions, and cards show Free to play. [Card week rules](../specs/846-card-week.md#the-pick-screen).
 
 - **Facility blueprints in Card week.** Four buildings start open. Play a blueprint to open any of the other eight before paying its usual Build cost. [Card week rules](../specs/846-card-week.md#cards).
 
@@ -420,4 +428,3 @@ Newest first; merge dates in UTC.
 - Upright menus ([PR](https://github.com/ch-leon/nrl-sim/pull/436)), 29 Oct
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
-- **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).

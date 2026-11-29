@@ -20,7 +20,7 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type CardTier } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
 import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays';
@@ -956,13 +956,23 @@ export function withLastMatch(
 
 // ── The pick, for the UI ─────────────────────────────────────────────────────
 
+/** The cash price of playing a card. */
+export function cardPlayPrice(_state: GameState, _def: CardDef): number {
+  return 0;
+}
+
+export type CardFaceDetails = Pick<CardDef, 'family' | 'type' | 'tier'> & { price: number };
+
+export function cardFaceDetails(state: GameState, def: CardDef): CardFaceDetails {
+  return { family: def.family, type: def.type, tier: def.tier, price: cardPlayPrice(state, def) };
+}
+
 /** One card on show, as the pick screen draws it. */
-export interface CardFaceView {
+export interface CardFaceView extends CardFaceDetails {
   index: number;
   cardId: string;
   kind: CardKind;
   title: string;
-  tier: CardTier;
   /** What it does, in a line. */
   effect: string;
   buildCost?: number;
@@ -1055,7 +1065,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   const staffSource = card.staffSource;
   if (current) card = { ...current, ...(card.fromClubId ? { fromClubId: card.fromClubId } : {}) };
   const view: CardFaceView = {
-    index, cardId: def.id, kind: def.kind, title: def.title, tier: def.tier, level, upgrade, effect: effectLine(state, def, card, level),
+    index, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def), level, upgrade, effect: effectLine(state, def, card, level),
     ...(staffSource ? { source: STAFF_CARD_SOURCE_LABEL[staffSource] }
       : card.fromClubId ? { source: state.league.clubs.find(c => c.id === card.fromClubId)?.name ?? card.fromClubId } : {}),
     hint: def.kind === 'decree' ? '' : `Good if ${GOOD_IF[def.kind]}`, refusal: null,
