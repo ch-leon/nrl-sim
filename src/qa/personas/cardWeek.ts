@@ -13,6 +13,7 @@ import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { makeRng } from '../../utils/rng';
 import type { PersonaConfig } from './types';
+import { createMatchKeepObserver, type MatchKeepEvidence } from './matchKeepExperiment';
 
 const RECOVERY_CARDS = new Set(['fatigueWipe', 'iceBaths', 'injuryRepair']);
 const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
@@ -104,6 +105,7 @@ export interface CardPolicyStats {
   restedStarters: number;
   decisions: number;
   mistakes: number;
+  matchKeepEvidence?: MatchKeepEvidence;
 }
 export function emptyCardPolicyStats(): CardPolicyStats {
   return {cardsKept:{}, cardsPlayed:{}, recoveriesPlayed:0, reachedLevelIII:0, levelIII:[], picksPassed:0, restedStarters:0, decisions:0, mistakes:0};
@@ -114,16 +116,25 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
   const rng = makeRng(seed ^ 0x857c4);
   const levelThree = new Set<string>();
   let stats = emptyCardPolicyStats();
+  let keepObserver = createMatchKeepObserver();
   function slip(): boolean {
     stats.decisions++;
     if (rng.next() >= config.mistakeRate) return false;
     stats.mistakes++;
     return true;
   }
+  function roundsPlayed(state: GameState): number {
+    const view = leagueSeasonView(state);
+    return view?.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'league'
+      && f.status === 'completed' && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId)).length ?? 0;
+  }
   function acted(action: () => {ok: boolean}): boolean {
-    const from = getState().cardWeek!.history.length;
+    const prior = getState();
+    const from = prior.cardWeek!.history.length;
     if (!action().ok) return false;
-    const cw = getState().cardWeek!;
+    const state = getState();
+    const cw = state.cardWeek!;
+    keepObserver?.action(prior, state, () => roundsPlayed(state));
     for (const entry of cw.history.slice(from)) {
       if (entry.action === 'pass') stats.picksPassed++;
       const kind = cardDefById(entry.cardId)?.kind;
@@ -136,11 +147,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
       if (card.level !== 3 || levelThree.has(card.cardId)) continue;
       levelThree.add(card.cardId);
       stats.reachedLevelIII++;
-      const state = getState();
-      const view = leagueSeasonView(state);
-      const regularRoundsPlayed = view?.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'league'
-        && f.status === 'completed' && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId)).length ?? 0;
-      stats.levelIII.push({cardId:card.cardId, week:state.week, regularRoundsPlayed});
+      stats.levelIII.push({cardId:card.cardId, week:state.week, regularRoundsPlayed:roundsPlayed(state)});
     }
     return true;
   }
@@ -168,7 +175,8 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
       const s = getState();
       const offer = preferredCardOffer(s);
       if (!offer) return;
-      const faces = cardOfferView(s, offer.grant).cards;
+      const {cards: faces, keepsLeft} = cardOfferView(s, offer.grant);
+      keepObserver?.observeOffer(offer, keepsLeft);
       const ranked = order(faces.filter(face => !face.takeRefusal || !face.refusal), slip(), s);
       const urgentFatigue = (face: CardFaceView): boolean => !face.refusal
         && (face.cardId === 'fatigueWipe' || face.cardId === 'iceBaths') && recoveryUseful(face, s);
@@ -182,6 +190,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
         return allowedPlay && play();
       });
       if (!progress && !acted(() => passPick(offer.grant))) throw new Error('the waiting pick could not be played or passed');
+      keepObserver?.acceptOffer(offer, getState(), !progress);
       playHand(); // Open hand slots before resolving the next keep.
     }
     if (getState().cardWeek?.offers.length) throw new Error('card policy did not resolve its bounded pick queue');
@@ -201,7 +210,9 @@ export function createCardPolicy(config: PersonaConfig, seed: number) {
         stats.restedStarters += rotateTiredStarters(limit);
       }
     },
-    snapshot: () => structuredClone(stats),
-    newSeason: () => { stats = emptyCardPolicyStats(); },
+    snapshot: () => structuredClone({
+      ...stats, ...(keepObserver ? {matchKeepEvidence: keepObserver.snapshot()} : {}),
+    }),
+    newSeason: () => { stats = emptyCardPolicyStats(); keepObserver = createMatchKeepObserver(); },
   };
 }
