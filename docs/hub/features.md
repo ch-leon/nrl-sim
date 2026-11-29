@@ -6,6 +6,8 @@ What's in the game, with the PR that added each.
 
 ## Match
 
+- **Match commentary gives the tactical read time to land.** When the same player beats his opponent again, the strip lets you read the tactic counter first, then shows the repeat. Both lines still go in the full log. [#815](https://github.com/ch-leon/nrl-sim/issues/815).
+
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
 - Bench of four ([PR](https://github.com/ch-leon/nrl-sim/pull/118)); traits on screen ([PR](https://github.com/ch-leon/nrl-sim/pull/105))
@@ -64,7 +66,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Match commentary gives the tactical read time to land.** When the same player beats his opponent again, the strip lets you read the tactic counter first, then shows the repeat. Both lines still go in the full log. [#815](https://github.com/ch-leon/nrl-sim/issues/815).
+- **Card week Slice 1a balance run** measured the free-card baseline in 480 AU Local League careers. [On-vs-off report](../specs/858-card-week-balance.md)
+
+- **Cards from staff.** Your Welfare Manager can slip a Recovery card into the pick, and your Attack Coach can teach a set play from his speciality. They try after every third League match they watch, and rerolls keep their marked cards. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week recovery cards.** Clear one player's fatigue, take 30 fatigue off the squad, or cut two weeks off an injury. Hold up to two recovery cards or play another straight from a pick. [Card week rules](../specs/846-card-week.md#cards).
 
