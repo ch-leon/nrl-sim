@@ -13,6 +13,7 @@ import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { makeRng } from '../../utils/rng';
 import { isRecoveryId, type RecoveryId } from './fatigueObserver';
+import { recordLevelThreeExperimentAction } from './levelThreeExperiment';
 import type { PersonaConfig } from './types';
 
 const RECOVERY_CARDS = new Set(['fatigueWipe', 'iceBaths', 'injuryRepair']);
@@ -134,6 +135,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
     const from = before.cardWeek!.history.length;
     if (!action().ok) return false;
     const state = getState();
+    recordLevelThreeExperimentAction(before,state);
     const cw = state.cardWeek!;
     for (const entry of cw.history.slice(from)) {
       if (entry.action === 'pass') stats.picksPassed++;

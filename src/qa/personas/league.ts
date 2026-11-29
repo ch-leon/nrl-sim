@@ -22,6 +22,7 @@ import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
 import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
 import { createFatigueObserver } from './fatigueObserver';
+import { beginLevelThreeExperiment, endLevelThreeExperiment, levelThreeExperimentSample, type CopyArm } from './levelThreeExperiment';
 import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
 import { personaById } from './index';
 import { createPersonaManager } from './policy';
@@ -61,6 +62,7 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   injuryWeeksLost: number;
   bonusEventsEntered: number;
   bonusEvents?: BonusEventObservation;
+  levelThreeExperiment?: NonNullable<ReturnType<typeof levelThreeExperimentSample>>;
   fatigueDiagnostics?: {
     intervals: ReturnType<ReturnType<typeof createFatigueObserver>['snapshot']>;
     levelIII: ReturnType<ReturnType<typeof createCardPolicy>['progressionDiagnostics']>;
@@ -74,6 +76,7 @@ export interface LeaguePersonaResult {
   cardWeek: boolean;
   bonusEvents?: BonusEventCohort;
   observeFatigue?: true;
+  levelThreeCopies?: CopyArm;
   pack: 'au' | 'uk';
   persona: string;
   difficulty: NonNullable<SoakOptions['difficulty']>;
@@ -112,10 +115,14 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   if (options.mode !== 'persona' || !config || options.fromSave !== undefined || options.fromVersion !== undefined) {
     throw new Error('A League persona case must use a fresh, normal League career');
   }
+  if (options.levelThreeCopies && (!options.cardWeek || options.seasons!==1)) {
+    throw new Error('#900 is only for fresh, one-season Card Week careers');
+  }
   const result: LeaguePersonaResult = {
     careerMode: 'league', cardWeek: options.cardWeek ?? false, pack: options.pack ?? 'au',
     ...(options.bonusEvents ? { bonusEvents: options.bonusEvents } : {}),
     ...(options.observeFatigue ? { observeFatigue:true as const } : {}),
+    ...(options.levelThreeCopies ? { levelThreeCopies:options.levelThreeCopies } : {}),
     persona: config.id, difficulty: options.difficulty ?? 'normal', seed: options.seed,
     intervals: 0, saves: [], seasons: [], problems: [],
   };
@@ -218,6 +225,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       bonusEventsEntered: Number(currentSkillsCamp(state)?.status === 'completed') + cupTiesPlayed
         + Number(bonus?.showground.outcome === 'completed'),
       ...(bonus ? { bonusEvents: bonus } : {}),
+      ...(options.levelThreeCopies ? {levelThreeExperiment:levelThreeExperimentSample()!} : {}),
       ...(fatigueObserver ? { fatigueDiagnostics:{
         intervals:fatigueObserver.snapshot(),
         levelIII:cardPolicy?.progressionDiagnostics() ?? {held:[],activated:[]},
@@ -226,6 +234,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     };
   }
   try {
+    if (options.levelThreeCopies) beginLevelThreeExperiment(options.levelThreeCopies);
     const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed, home: homes[result.pack],
       difficulty: result.difficulty, cardWeek: result.cardWeek}, {slot: 1, expectedOriginal: null});
     if (!started.ok) throw new Error(started.message);
@@ -308,6 +317,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     }
   } catch (error) { result.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`); }
   finally {
+    if (options.levelThreeCopies) endLevelThreeExperiment();
     setSpendMode(priorSpendMode);
     flushSaveMeta(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear();
     __setStorage(null); __unlockSaves(); setCareerNamespace(priorNamespace); setActiveSlot(priorSlot);

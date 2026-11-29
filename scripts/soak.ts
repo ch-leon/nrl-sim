@@ -46,11 +46,12 @@ import { applyTuning } from '../src/match/league/tuning';
 import { shardCases } from '../src/qa/shard';
 import { careerAgencyCases, careerAgencyMarkdown, careerAgencyReport } from '../src/qa/careerAgency';
 import { BONUS_EVENT_COHORTS, type BonusEventCohort } from '../src/qa/personas/bonusEvents';
+import type { CopyArm } from '../src/qa/personas/levelThreeExperiment';
 import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } from '../src/qa/personas/league';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'level-three-copies'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -71,6 +72,11 @@ const cardWeek = args.includes('--card-week');
 if (args.includes('--career-mode') && careerMode !== 'league') throw new Error('--career-mode currently accepts league; omit it for Classic');
 const leaguePersonas = cardWeek || careerMode === 'league';
 if (leaguePersonas && !personaConfigs) throw new Error('--career-mode league and --card-week require --personas');
+const levelThreeCopies = str('level-three-copies') as CopyArm | undefined;
+if (args.includes('--level-three-copies') && (!cardWeek || seasons !== 1 || opt('jobs',1)!==1
+    || (levelThreeCopies!=='three' && levelThreeCopies!=='four'))) {
+  throw new Error('--level-three-copies requires --card-week --seasons 1, a value of three or four, and separate shards rather than --jobs');
+}
 const observeFatigue = args.includes('--observe-fatigue');
 if (observeFatigue && !leaguePersonas) throw new Error('--observe-fatigue requires a League persona run');
 const bonusEvents = str('bonus-events') as BonusEventCohort | undefined;
@@ -128,7 +134,7 @@ if (agency) specs.push(...careerAgencyCases());
 else for (let seed = 1; seed <= seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
-      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
+      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(levelThreeCopies ? {levelThreeCopies} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
     }
   } else if (difficulties) {
     for (const difficulty of difficulties) {
@@ -178,7 +184,7 @@ if (leaguePersonas) {
   const report = leaguePersonaMarkdown(results);
   writeFileSync(machinePath, JSON.stringify({
     schema: 1, careerMode: 'league', cardWeek, pack, seasons, seeds, ...(bonusEvents ? {bonusEvents} : {}),
-    ...(observeFatigue ? {observeFatigue} : {}),
+    ...(observeFatigue ? {observeFatigue} : {}), ...(levelThreeCopies ? {levelThreeCopies} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
     liveRivals, tuning, match: measuredMatch(), results,
   }));
