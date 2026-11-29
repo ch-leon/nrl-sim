@@ -57,6 +57,7 @@ export const CARD_WEEK = {
 export const RECOVERY_CARD_SAVE_VERSION = 42;
 export const STAFF_CARD_SAVE_VERSION = 43;
 export const BLUEPRINT_SAVE_VERSION = 44;
+export const CAP_BOOST_SAVE_VERSION = 45;
 
 /** The ordinary set-play card keeps its existing upgrade chain. */
 const COACHED_PLAY_PREFIX = 'staff-play:';
@@ -166,7 +167,9 @@ export const BLUEPRINT_CARDS: readonly BlueprintCardDef[] = ([
   ...def, kind: 'blueprint', family: 'Club', type: 'Facility', id: `blueprint:${def.facility}`, title: `${FACILITY_CATALOG[def.facility].name} blueprint`,
 }));
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef;
+export interface CapBoostCardDef extends CardBase { kind: 'capBoost' }
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -205,6 +208,7 @@ export const CARDS: readonly CardDef[] = [
     title: `Signing: ${position}`, tier: 'rare', weight: PLAYER_CARD_WEIGHT.rare,
     position, margin: PLAYER_CARD_MARGIN.rare,
   })),
+  { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */

@@ -132,7 +132,7 @@ export function cardFacts(face: CardFace): HTMLElement {
   const tier = tierLabel(face.tier);
   const price = face.price === 0 ? 'Free' : `${fmtMoney(face.price)} to play`;
   const level = face.kind === 'decree' ? ' · Rest of season'
-    : face.kind === 'recovery' || face.kind === 'blueprint' ? '' : ` · Level ${ROMAN[face.level]}`;
+    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' ? '' : ` · Level ${ROMAN[face.level]}`;
   const box = el('div', {
     class: 'nrl-card-face',
     attrs: { role: 'group', 'aria-label': `${face.title}. ${face.family}, ${face.type}, ${tier}, ${price}` },
@@ -303,7 +303,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       play.setAttribute('data-card-play-now', String(face.index));
       play.setAttribute('aria-label', `Play ${face.title} now`);
       if (face.refusal && face.refusal !== blocked) box.append(cardProblem(face.refusal));
-      if (face.kind === 'recovery' && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
+      if ((face.kind === 'recovery' || face.kind === 'capBoost') && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
         box.append(cardProblem(face.takeRefusal));
       }
       box.append(el('div', { class: 'nrl-card-buttons' }, take, ...(!decree ? [play] : [])));

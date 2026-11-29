@@ -25,11 +25,12 @@ import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { createNewGame, getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState, type OfferedCard, type Player, type Position } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward, weekHeld } from '../../src/core/time';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../../src/config';
-import { CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
+import { CAP_BOOST_SAVE_VERSION, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
 import { AROUND_SPREAD, overallRating, POSITIONS, shownStats } from '../../src/data/player';
 import { effectiveRating, FIT, positionFit } from '../../src/systems/lineup';
 import { playerRivalContext, rivalSheet } from '../../src/systems/rivalRound';
-import { releasedState } from '../../src/systems/freeagency';
+import { renewalRefusal } from '../../src/systems/contracts';
+import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { PLAY_IDS, PLAYS_BY_ID, playsOfFamily } from '../../src/data/plays';
 import { TRAITS, traitLevel } from '../../src/data/traits';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
@@ -38,7 +39,7 @@ import {
   activeCard, activeCardStaff, cardFloor, cardFloorMan, cardHandView, floorLine, expireSeasonDecree, cardOfferView, cardWeekTick, chooseCard, passCard, passPick, discardCard, playCard, playChosenCard, playPickCard, drawOffer, freePlayCandidates, lastMatchImpact, plantCard,
   playedLeagueMatch, registerCardWeekSystem, rerollCard, rerollCost, rerollPick, startCardWeek, takeCard, traitTargets, type CardFaceView, type CardTake,
 } from '../../src/systems/cardWeek';
-import { capRoomFor, commitment, publishedCap } from '../../src/systems/cap';
+import { capRoomFor, commitment, publishedCap, renewalAsk, salaryDemand } from '../../src/systems/cap';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
@@ -49,6 +50,8 @@ import { registerPlayerMatchSystem, rivalMatchSheet } from '../../src/systems/ma
 import { ATTACK_COACHES, STAFF, STAFF_APPOINTMENT_PRICES, STAFF_ROLES, attackCoachWage, hireStaff, newStaffMember, releaseStaff, staffWage } from '../../src/systems/staff';
 import { classifyReason, weeklyWages } from '../../src/systems/economy';
 import type { MatchEvent } from '../../src/sim/events';
+import { financeSummary } from '../../src/ui/screens/finance';
+import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 
 afterEach(() => {
@@ -908,7 +911,7 @@ describe('a League week with the card week on', () => {
   it.each([
     [577, 'bc92f66b85783f532e15779d3678a762d416afb72e38879f4c2098ddb3114ea8'],
     [911, '58f76cb2bd5040efffd523612bec4f845bec560bb353740a88d0999a5f717d62'],
-  ])('a career without a card week matches the main fingerprint for seed %i', (seed, expected) => {
+  ])('a career without a card week keeps its match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
@@ -924,7 +927,11 @@ describe('a League week with the card week on', () => {
         if (home.clubId === 'player' || away.clubId === 'player') matches.push(JSON.stringify({ home, away, options, result }));
         return result;
       });
-      bus.on('week:advanced', () => weeks.push(JSON.stringify(getState())));
+      bus.on('week:advanced', () => {
+        expect(getState().capAccount.purchasedLevel).toBe(0);
+        expect(publishedCap(getState().capAccount)).toBe(350_000);
+        weeks.push(JSON.stringify(getState()));
+      });
       try { advanceWeeks(getState().competitions!.calendar!.slots.length); }
       finally { spy.mockRestore(); }
       expect(getState().competitions!.leagueCareer!.phase).toBe('next-season-choice');
@@ -945,7 +952,7 @@ describe('a League week with the card week on', () => {
     };
     expect(run(true)).toEqual(run(false));
     // Match sheets, options and results from main.
-    expect(fingerprint).toBe(expected);
+    expect(fingerprint).toBe(expectedFingerprint);
   }, 60000);
 });
 
@@ -1190,8 +1197,8 @@ describe('League match offers', () => {
       expect(rerolled.eventDeck).toEqual(state.eventDeck);
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
-    // Pin the Common/Rare/Gold draw stream with all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"997db5d2b127166440c6b34ad6781e94e96fc50523c82965522599e357c2830e"`);
+    // Pin the Common/Rare/Gold draw stream, with Cap boost in the deck, all facilities open and no staff supplying cards.
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"6c7d973d5f2e4e161504f0fce50ff61ad1ac6b73046f108dd82cf6de30e0b93d"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1912,5 +1919,134 @@ describe('what a card face shows (#846 play-test)', () => {
   it('a cash card adds nothing', async () => {
     const view = face(await career(137), 'cashInjection').view;
     expect([view.floor, view.board, view.trait, view.staff, view.play]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+});
+
+
+describe('Cap boost', () => {
+  const maxReason = 'Your salary cap is already at the maximum level.';
+
+  function storage() {
+    const bytes = stubLocalStorage();
+    vi.stubGlobal('localStorage', bytes);
+    __setStorage(bytes); __unlockSaves(); setActiveSlot(1);
+    return bytes;
+  }
+
+  it.each([
+    ['local', 17_500, '367,500'],
+    ['championship', 22_500, '472,500'],
+    ['premier', 30_000, '630,000'],
+  ] as const)('adds one permanent level free and shows the new %s cap', async (tier, increase, cap) => {
+    const base = await career();
+    const state = planted({ ...base, capAccount: { ...base.capAccount, tier } }, 'capBoost');
+    expect(cardOfferView(state).cards[0]).toMatchObject({
+      tier: 'gold', upgrade: false, effect: `Raises your cap to $${cap}`,
+    });
+    const out = taken(playPickCard(state, 0));
+    expect(out.money).toEqual([]);
+    expect(out.state).toMatchObject({ money: state.money, finance: state.finance, squad: state.squad });
+    expect(out.state.capAccount).toEqual({ ...state.capAccount, purchasedLevel: 1 });
+    const published = publishedCap(out.state.capAccount);
+    expect(published - publishedCap(state.capAccount)).toBe(increase);
+    expect(financeSummary(out.state).cap).toBe(published);
+    expect(out.state.cardWeek!.active).toEqual(state.cardWeek!.active);
+    expect(out.state.cardWeek!.offers).toEqual(state.cardWeek!.offers.slice(1));
+  });
+
+  it('keeps separate copies, stops drawing at level plus hand three, and refuses stale plays at level three', async () => {
+    storage();
+    const base = await career();
+    const state = planted({ ...base, capAccount: { ...base.capAccount, purchasedLevel: 1 } }, 'capBoost');
+    const card = first(state);
+    const cw = state.cardWeek!;
+    const pending = { ...state, cardWeek: { ...cw, offers: cw.offers.map(o => ({
+      ...o, cards: [card, ...o.cards.filter(c => c.cardId !== card.cardId)].slice(0, o.cards.length),
+    })) } };
+    const one = changed(takeCard(pending, 0));
+    expect(cardOfferView(one).cards[0]).toMatchObject({ level: 1, upgrade: false });
+    const two = changed(takeCard(one, 0));
+    expect(two.cardWeek!.hand.map(h => [h.cardId, h.level])).toEqual([['capBoost', 1], ['capBoost', 1]]);
+    const pool = (s: GameState) => drawOffer(s, 'match', [], { size: CARDS.length }).offer!.cards;
+    expect(pool(one)).toContainEqual(card);
+    expect(pool(two)).not.toContainEqual(card);
+    expect(takeCard(two, 0)).toBe('Your held Cap boosts already take your salary cap to the maximum level.');
+
+    // This pick was drawn before the held copies filled the remaining levels.
+    const fromPick = taken(playPickCard(two, 0)).state;
+    expect(fromPick.cardWeek!.hand).toEqual(two.cardWeek!.hand);
+    const maxed = taken(playCard(fromPick, 0)).state;
+    expect(maxed.capAccount.purchasedLevel).toBe(3);
+    expect(pool(maxed)).not.toContainEqual(card);
+    expect(pool({ ...maxed, cardWeek: { ...maxed.cardWeek!, hand: [] } })).not.toContainEqual(card);
+
+    // A separate saved pick can also be stale. A refusal consumes neither source.
+    const stale = { ...maxed, cardWeek: { ...maxed.cardWeek!, offers: two.cardWeek!.offers, starterLeft: 1 } };
+    loadState(stale);
+    const grant = stale.cardWeek!.offers[0]!.grant;
+    expect(playChosenCard('pick', 0, undefined, grant)).toEqual({ ok: false, reason: maxReason });
+    expect(playChosenCard('hand', 0)).toEqual({ ok: false, reason: maxReason });
+    expect(getState()).toBe(stale);
+    expect(saveIfChanged(stale)).toBe(true);
+    const loaded = loadCareer();
+    expect(loaded.status).toBe('ok');
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.state.capAccount).toEqual(stale.capAccount);
+    expect(loaded.state.cardWeek).toEqual(stale.cardWeek);
+  });
+
+  it('loads the previous save version without redrawing and gates Cap boost faces and levels', async () => {
+    const bytes = storage();
+    const seed = 872;
+    const state = await career(seed);
+    const previousVersion = CAP_BOOST_SAVE_VERSION - 1;
+    const previous = startCardWeek({ ...state, version: previousVersion as typeof state.version }, newCardWeek(seed));
+    bytes.setItem(slotKey(1), JSON.stringify(previous));
+    const loaded = loadCareer();
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    const offered = planted(loaded.state, 'capBoost');
+    expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
+    const held = changed(takeCard(offered, 0));
+    expect(isCardWeek(held.cardWeek, previousVersion)).toBe(false);
+    expect(isCardWeek(held.cardWeek)).toBe(true);
+    const cw = held.cardWeek!;
+    expect(isCardWeek({ ...cw, hand: [{ ...cw.hand[0]!, level: 2 }] })).toBe(false);
+  });
+
+  it('accepts the same free-agent signing after Cap boost covers the cap-room gap', async () => {
+    const base = await career();
+    const leagueId = base.competitions!.world!.profile.startingDivisionId;
+    const quote = previewLeagueEntry(base, leagueId);
+    if (!quote.ok) throw new Error(quote.message);
+    const entered = acceptLeagueEntry(base, quote.preview);
+    if (!entered.ok) throw new Error(entered.message);
+    const state = entered.state;
+    const agent = state.freeAgents.find(p => salaryDemand(p) > 1_000)!;
+    const [firstPlayer, ...rest] = state.squad;
+    const gap = 1_000;
+    const salary = firstPlayer!.deal!.salary + publishedCap(state.capAccount)
+      - commitment(state.squad, state.season) - salaryDemand(agent) + gap;
+    const waiting = planted({ ...state, squad: [{ ...firstPlayer!, deal: { ...firstPlayer!.deal!, salary } }, ...rest] }, 'capBoost');
+    loadState(waiting);
+    expect(signPlayer(waiting, agent.id)).toMatchObject({ ok: false, reason: 'over-cap' });
+    const boosted = taken(playPickCard(waiting, 0)).state;
+    loadState(boosted);
+    expect(signPlayer(boosted, agent.id)).toEqual({ ok: true });
+    expect(getState().squad).toContainEqual(expect.objectContaining({ id: agent.id }));
+  });
+
+  it('uses the raised cap when Contracts checks a renewal', async () => {
+    const base = await career();
+    const [player, teammate, ...rest] = base.squad;
+    const season = careerActionClock(base).season;
+    const renewal = { ...player!, deal: { ...player!.deal!, endSeason: season } };
+    const nextSeason = season + 1;
+    const salary = publishedCap(base.capAccount) - renewalAsk(renewal, false).salary
+      - commitment(rest, nextSeason) + 1_000;
+    const signed = { ...teammate!, deal: { ...teammate!.deal!, salary, endSeason: nextSeason } };
+    const waiting = planted({ ...base, squad: [renewal, signed, ...rest] }, 'capBoost');
+    expect(renewalRefusal(waiting, renewal)).toMatchObject({ reason: 'over-cap' });
+    expect(renewalRefusal(taken(playPickCard(waiting, 0)).state, renewal)).toBeNull();
   });
 });

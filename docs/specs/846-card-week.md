@@ -82,6 +82,7 @@ who cross either injury line as fatigue rises or they recover.
 | Dilemma | Special | Specialty | A gold-tier player joins (as a player card) at the position with the lowest card floor, and board patience drops by one. | As a player card, and only while board patience is at least 2, so it never takes the last point. |
 | Decree | Special | Decree | Applies a club-wide rule for the rest of the season. | In the season’s Decree pick. |
 | Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history and his former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
+| Cap boost | Special | Specialty | Free Gold card. Each copy permanently raises the salary cap by one level. The face shows the new annual cap. | The current cap level plus Cap boosts in the hand is below three. |
 
 The calendar and the club’s facilities determine [weekly fatigue](#weekly-fatigue) alongside these card rules.
 
@@ -205,6 +206,7 @@ card.
 | Card `weight` | `src/data/cards.ts` `CARDS` | staff 6 (attack coach 4); set play 8; Common traits 7, Finisher 4; cash 8; dilemma 3 | How often each card turns up, relative to the others that can be offered. |
 | Cash `amount` | `src/data/cards.ts` `cashInjection` | $15,000 | The cash card's money. |
 | Dilemma `patience` | `src/data/cards.ts` `marqueeGamble` | −1 | Board patience the dilemma costs. |
+| Cap boost `weight` | `src/data/cards.ts` `CARDS` | 2 | How often Cap boost turns up when the club can use another level. |
 
 ## Deliberately out
 
@@ -222,6 +224,7 @@ Position links, the opening pack, the album across careers, and any scoring.
   risk. `src/systems/liveMatchRecord.ts` stores Card-week kick-off sheets.
 - `src/systems/recoveryCards.ts`: eligibility, effect, and target previews for recovery.
 - `src/systems/cardWeekStaff.ts`: appointment cadence, eligible gifts and retention on reroll.
+- Save v45 adds Cap boost to picks and hands.
 - Save v44 adds blueprint cards and keeps the existing facility unlock ledger.
   Migration also opens any facility already placed in a restricted old save.
 - Save v43 records appointment cadence and the staff source on supplied cards. The

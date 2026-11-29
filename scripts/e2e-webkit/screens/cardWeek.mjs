@@ -230,6 +230,40 @@ async function checkBlueprint(page, out) {
   log('ok blueprint lock, free unlock across reload, and paid placement at iPhone widths');
 }
 
+async function checkCapBoost(page) {
+  await openNav(page, 'finance');
+  const finance = page.locator('[data-screen-key="finance"] .nrl-finance-keys');
+  assert.match(await finance.textContent(), /\$350,000/);
+  await openNav(page, 'club');
+  await openNav(page, 'recruit');
+  const recruit = page.locator('[data-screen-key="recruit"] .nrl-screen-sub');
+  const capRoom = async () => Number((await recruit.textContent()).match(/cap room \$([\d,]+)/)[1].replaceAll(',', ''));
+  const room = await capRoom();
+  await openNav(page, 'club');
+
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('capBoost')), null);
+  const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Cap boost' });
+  const effect = face.locator('.nrl-card-effect');
+  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Gold');
+  assert.equal(await effect.textContent(), 'Raises your cap to $367,500');
+  const play = face.getByRole('button', { name: 'Play Cap boost now' });
+  for (const [width, height] of [[375, 667], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await play.scrollIntoViewIfNeeded();
+    const box = await play.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+    assert.ok(await effect.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  }
+  await play.tap();
+  if (await page.locator(PICK).count()) await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+  await openNav(page, 'finance');
+  assert.match(await finance.textContent(), /\$367,500/);
+  await openNav(page, 'club');
+  await openNav(page, 'recruit');
+  assert.equal(await capRoom(), room + 17_500);
+  log('ok Cap boost face at both phone sizes, Finance cap and Recruit cap room');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -469,6 +503,7 @@ export async function runCardWeek(browser) {
     const freshStarter = page.locator(`[data-player-open="${playerId}"]`);
     assert.match(await freshStarter.getAttribute('aria-label'), /fatigue 0.*Starts at 100% energy/i);
     log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
+    await checkCapBoost(page);
     await checkStaffSupplyPick(page, out, playerId);
     await checkBlueprint(page, out);
     await openNav(page, 'help');
