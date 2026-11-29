@@ -20,7 +20,7 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_TRAINING, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
@@ -50,6 +50,7 @@ import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
+import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
 
 /** Is this a card-week career? */
@@ -141,7 +142,7 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
 }
 
 function holdsSeparateCopies(kind: CardKind): boolean {
-  return kind === 'recovery' || kind === 'capBoost' || kind === 'training';
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor';
 }
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
@@ -179,6 +180,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
   if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
   if (def.kind === 'capBoost') return state.version >= CAP_BOOST_SAVE_VERSION && capBoostTakeRefusal(state) === null;
+  if (def.kind === 'sponsor') return state.version >= SPONSOR_CARD_SAVE_VERSION && sponsorDealRefusal(state, def.id) === null;
   if (def.kind === 'booster') {
     if (state.version < BOOSTER_CARD_SAVE_VERSION || !nextCardLevel(state, def.id)) return false;
     const match = boosterMatch(state);
@@ -296,7 +298,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, excludePlays: rea
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -722,6 +724,19 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       money: [], news: [{ kind: 'success', text: `${player.name}: ${def.statLabel} ${player.stats[def.stat]} → ${after}.` }],
     };
   }
+  if (card.kind === 'sponsor') {
+    if (def.kind !== 'sponsor') return 'That card is no longer in the deck.';
+    const running = sponsorProgressLine(state);
+    if (running) return `A deal is already running. ${running}.`;
+    const refusal = sponsorDealRefusal(state, def.id);
+    if (refusal) return refusal;
+    return {
+      state: { ...state, cardWeek: { ...cw, sponsorDeal: { cardId: def.id, season: state.season,
+        matchesLeft: CARD_SPONSOR[def.id].matches, wins: 0, payout: sponsorQuote(state, def.id) },
+        history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'success', text: `${def.title} deal started. ${sponsorCondition(def.id)}` }],
+    };
+  }
   if (card.kind === 'booster') {
     if (def.kind !== 'booster') return 'That card is no longer in the deck.';
     const match = boosterMatch(state);
@@ -1029,6 +1044,10 @@ export function withLastMatch(
 
 // ── The pick, for the UI ─────────────────────────────────────────────────────
 
+function sponsorQuote(state: GameState, id: Extract<CardDef, { kind: 'sponsor' }>['id']): number {
+  return Math.round(CARD_SPONSOR[id].payoutMultiple * FINANCE_TIERS[matchIncomeTier(state)].matchBase);
+}
+
 /** The cash price of playing a card. */
 export function cardPlayPrice(state: GameState, def: CardDef, card?: OfferedCard): number {
   if (def.kind !== 'player') return 0;
@@ -1122,6 +1141,7 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
       return next ? `Raises your cap to ${fmtMoney(publishedCap(next))}` : `Your cap is ${fmtMoney(publishedCap(state.capAccount))}`;
     }
     case 'training': return def.kind === 'training' ? `Up to +${CARD_TRAINING.GAIN} ${def.statLabel} permanently for one player.` : def.title;
+    case 'sponsor': return def.kind === 'sponsor' ? `${sponsorCondition(def.id)} Pays ${fmtMoney(sponsorQuote(state, def.id))}.` : def.title;
     case 'booster': return def.kind === 'booster' ? `Up to +${CARD_BOOSTER.GAIN[level]} ${def.statLabel} for one player, for one match.` : def.title;
     case 'cash': return def.kind === 'cash' ? `Bank +${fmtMoney(def.amount * CARD_WEEK.CASH_FACTOR[level])}.` : def.title;
   }
@@ -1139,6 +1159,7 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   capBoost: 'you want more room for salaries.',
   training: 'a player has room to improve.',
   booster: 'you have a match coming up.',
+  sponsor: 'you can meet the deal.',
 };
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {

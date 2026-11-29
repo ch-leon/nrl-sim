@@ -132,7 +132,7 @@ export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
  * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = 47;
+export const SAVE_VERSION = 48;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -300,7 +300,7 @@ export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource }
   | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
   | { cardId: string; kind: 'staff'; name: string }
   | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' }
+  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' }
   | { cardId: string; kind: 'recovery' });
 
 /** The remaining cards in a pick and when they were drawn. */
@@ -354,12 +354,30 @@ export interface MatchBooster {
   playerId: string;
 }
 
+export interface SponsorDeal {
+  cardId: import('../data/cards').SponsorDealId;
+  season: number;
+  matchesLeft: number;
+  wins: number;
+  payout: number;
+}
+
+export interface SponsorResult {
+  cardId: SponsorDeal['cardId'];
+  season: number;
+  week: number;
+  /** Zero when a deal ended unpaid. */
+  payout: number;
+}
+
 /**
  * A card-week career (#846, Labs): a pick of one card from three, owed before
  * round 1 and after each League match. Present only on a League career that
  * chose it; absent, the career plays exactly as before.
  */
 export interface CardWeekState {
+  sponsorDeal?: SponsorDeal;
+  sponsorResult?: SponsorResult;
   /** Played cards waiting for the club's next match, including reserves. */
   matchBoosters?: MatchBooster[];
   /** Fatigue carried to the next week. Squad players absent from this map start at zero. */

@@ -10,6 +10,7 @@ import { applySeasonReputation } from './league';
 import { reviewObjectives, sackingReason } from './board';
 import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
+import { expireSponsorDeal } from './sponsorDeals';
 
 /** Reputation a League title is worth (#833): the full premiership bonus in the
  * club's highest unlocked league, half of it (rounded down) in any league below. */
@@ -41,7 +42,7 @@ export function closeLeagueSeason(state: GameState): GameState {
   const outcome = {ladderPosition: position, positions: Object.fromEntries(own.standings.map(r => [r.clubId, r.position])),
     finalsPlayed: played.length, playedGrandFinal, premiership: own.championId === state.clubId};
   // Every saved source-year promise settles before books and sporting facts freeze.
-  let next = reconcileMatchIncome(state);
+  let next = expireSponsorDeal(reconcileMatchIncome(state));
   if (next.matchIncome.some(r => r.season === state.season && !r.receipt)) return state;
   next = recordSeasonHonours({...next, league: {...next.league, ladder}}, {season: state.season, clubId: state.clubId, ladderPosition: position, championId: own.championId,
       titleReputation: leagueTitleReputation(c.world, progress.access, own.leagueId)});

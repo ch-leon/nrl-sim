@@ -132,7 +132,8 @@ export function cardFacts(face: CardFace): HTMLElement {
   const tier = tierLabel(face.tier);
   const price = face.price === 0 ? 'Free' : `${fmtMoney(face.price)} to play`;
   const level = face.kind === 'decree' ? ' · Rest of season'
-    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' || face.kind === 'training' ? '' : ` · Level ${ROMAN[face.level]}`;
+    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' || face.kind === 'training'
+      || face.kind === 'sponsor' ? '' : ` · Level ${ROMAN[face.level]}`;
   const box = el('div', {
     class: 'nrl-card-face',
     attrs: { role: 'group', 'aria-label': `${face.title}. ${face.family}, ${face.type}, ${tier}, ${price}` },
