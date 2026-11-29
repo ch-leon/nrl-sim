@@ -1139,7 +1139,7 @@ export function retireClassicSaves(): boolean {
       storage.setItem(retiredNoticeKey(slot), '1');
     } catch (err) {
       console.warn('nrl-sim: Classic save could not be archived, original kept', err);
-      notice = true;
+      notice ||= classicSlots().includes(slot);
     }
   }
   return notice;
