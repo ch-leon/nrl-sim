@@ -61,7 +61,9 @@ function available(state: GameState,id: string): Copies {
   const heard=current?.ledger.get(id);
   const a=liveActive(state,id), h=heldLevel(state,id);
   if (!heard || (!a && !h)) return zero();
-  const bank=(a?.level===2 || h===2) ? heard.bank : 0;
+  // A legally banked third copy still belongs to a held Level III
+  // until that hand is played; it cannot be lost between take and play.
+  const bank=((a?.level ?? 0)>=2 || h>=2) ? heard.bank : 0;
   return {active:a ? heard.active : 0,held:h ? heard.held : 0,bank,naturalCredit:a ? heard.naturalCredit : 0};
 }
 const total=(c:Copies)=>c.active+c.held+c.bank;
@@ -126,7 +128,7 @@ export function recordLevelThreeExperimentAction(before:GameState,after:GameStat
     const reachedIII=next?.level===3 && prior?.level!==3
       ? following.naturalCredit ? 'trait-origin' : 'repeat' : null;
     if (reachedIII==='repeat' && total(following)<(current.arm==='four'?4:3)) {
-      throw new Error(`#900 ${id} reached repeat III after ${total(following)} eligible copies in ${current.arm}`);
+      throw new Error(`#900 ${id} reached repeat III after ${total(following)} eligible copies in ${current.arm}: ${JSON.stringify({previous,following,heldBefore,heldAfter,activeBefore:prior?.level,accepted,played,banked})}`);
     }
     if (next||heldAfter) current.ledger.set(id,following);
     else current.ledger.delete(id);

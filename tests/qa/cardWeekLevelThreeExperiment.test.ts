@@ -116,3 +116,23 @@ experiment('a match bank spends one of the two keeps, neither skips nor consumes
   expect(first.state.cardWeek!.offers[0]!.cards).not.toContainEqual(original.cards[0]);
   expect(levelThreeExperimentSample()?.filter(e=>e.banked)).toHaveLength(1);
 });
+
+experiment('retains the bank through hold III, save-neutral previews, and playing it later', async()=>{
+  beginLevelThreeExperiment('four');
+  let s=await career();
+  for(let n=0;n<4;n++) {
+    const before=offer(s,'centreSigning');
+    expect(cardOfferView(before)).toEqual(cardOfferView(before));
+    const after=takeCard(before,0);
+    if(typeof after==='string') throw new Error(after);
+    recordLevelThreeExperimentAction(before,after);
+    s=after;
+    expect(s.cardWeek!.hand[0]?.level).toBe([1,2,2,3][n]);
+  }
+  const upgraded=playCard(s,0);
+  if(typeof upgraded==='string') throw new Error(upgraded);
+  recordLevelThreeExperimentAction(s,upgraded.state);
+  expect(levelThreeExperimentSample()?.filter(e=>e.reachedIII)).toEqual([expect.objectContaining({
+    reachedIII:'repeat',eligibleBefore:4,eligibleAfter:4,heldBefore:3,activeAfter:3,acceptedNow:0,
+  })]);
+});
