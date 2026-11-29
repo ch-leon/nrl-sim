@@ -1,8 +1,8 @@
 // tests/ui/guide.test.ts — the Guide's pages (N7, #188). The DOM screen is
 // not rendered here (the vitest env is 'node'); the pages are data.
-import { describe, it, expect } from 'vitest';
-import { GUIDE_PAGES, GUIDE_SCREENS, guidePage } from '../../src/ui/guide/guide';
-import { CLUB_PAGES, sponsorBullet } from '../../src/ui/guide/pages';
+import { describe, it, expect, vi } from 'vitest';
+import { GUIDE_PAGES, GUIDE_SCREENS, guidePage, renderGuidePage } from '../../src/ui/guide/guide';
+import { CLUB_PAGES, guidePageForCareer, sponsorBullet } from '../../src/ui/guide/pages';
 import { NINES_FACTS, NINES_PAGE } from '../../src/ui/guide/nines';
 import { NINES } from '../../src/match/league/rules';
 import { BIN } from '../../src/match/league/sinbin';
@@ -15,10 +15,13 @@ import { TRAINING_FOCUS } from '../../src/config';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
 import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES, SQUAD_MIN } from '../../src/config';
 import { createNewGame, newCardWeek, setState } from '../../src/core/state';
-import { FACILITY_CATALOG } from '../../src/data/facility';
+import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
+import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
+import { weeklyIncome } from '../../src/systems/economy';
 import { fmtMoney } from '../../src/utils/money';
 import { IN_GOAL } from '../../src/match/core/field';
 import { bonusZoneSvg, zonePictureGeometry } from '../../src/ui/guide/zonePicture';
+import { stubDocument, type StubNode } from './stubDom';
 
 describe('GUIDE_PAGES', () => {
   it('is the club pages then How Nines works, each with an id, a title and something to read', () => {
@@ -161,16 +164,6 @@ describe('the Money page says the real numbers (N12)', () => {
   it('quotes the signing fee and the pool\'s level', () => {
     expect(bullets('money')).toContain('difficulty does not scale');
     expect(bullets('squad')).toContain('about 52 overall');
-    expect(bullets('grounds')).toContain('Sponsor Board ($10,000, one only): 3% / 9% / 18% of the match base on played matches');
-  });
-
-  it('quotes every facility price from the catalog (#836)', () => {
-    const text = bullets('grounds');
-    for (const def of Object.values(FACILITY_CATALOG)) {
-      expect(text).toContain(`${def.name.replace("'", '’')} (${fmtMoney(def.cost)}`);
-    }
-    expect(text).toContain('Grandstand ($30,000, one only): seats 3,500, 5,000 or 6,500');
-    expect(text).not.toContain('a reputation point');
   });
 });
 
@@ -206,9 +199,9 @@ describe('the Squad page\'s Staff section stays true to the hires (N14.5)', () =
   const squad = CLUB_PAGES.find((p) => p.id === 'squad')!;
   const text = squad.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`).join(' ');
 
-  it('quotes each role\'s wage on Normal', () => {
+  it('quotes each role\'s one-off appointment price', () => {
     for (const role of STAFF_ROLES) {
-      expect(text).toContain(`${STAFF[role].title} ($${STAFF[role].wage.toLocaleString('en-US')} a week on Normal)`);
+      expect(text).toContain(`${STAFF[role].title} (${fmtMoney(STAFF_APPOINTMENT_PRICES[role])} upfront)`);
     }
   });
 
@@ -241,7 +234,6 @@ describe('the bonus zone picture', () => {
 describe('League career guide pages (#836)', () => {
   it('explains Common, Rare and Gold only in Card week careers', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
-    const { guidePageForCareer } = await import('../../src/ui/guide/pages');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
     const week = CLUB_PAGES.find(page => page.id === 'week')!;
     const cardSection = (sections: typeof week.sections) => sections.find(section => section.heading === 'Card week');
@@ -253,12 +245,67 @@ describe('League career guide pages (#836)', () => {
 
   it('says story cards run in a League career', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
-    const { guidePageForCareer } = await import('../../src/ui/guide/pages');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
     const events = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'events')!, state);
     const text = events.sections.map(x => [x.heading, x.text, ...(x.bullets ?? [])].join(' ')).join(' ');
     expect(text).not.toContain('not enabled');
     expect(text).toContain('In a League career');
     expect(text).toContain('Skills Camp');
+  });
+
+  it('renders League match income and facility prices from the finance rules', async () => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
+    stubDocument();
+    const words = (id: string) => {
+      const page = guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
+      return (renderGuidePage(page) as unknown as StubNode).words();
+    };
+    try {
+      const money = words('money');
+      const grounds = words('grounds');
+      const matchBase = FINANCE_TIERS.local.matchBase;
+      const quote = { matchBase, kind: 'played', venue: 'home', result: 'loss' } as const;
+      const rate = (amount: number) => `${amount / matchBase * 100}%`;
+      const home = matchCashQuote(quote).home;
+      const levels = [1, 2, 3] as const;
+      const sponsor = levels.map(sponsorLevel => rate(matchCashQuote({ ...quote, sponsorLevel }).sponsor)).join(' / ');
+      const grandstand = levels.map(grandstandLevel => rate(matchCashQuote({ ...quote, grandstandLevel }).home - home)).join(' / ');
+      for (const [tier, { matchBase }] of Object.entries(FINANCE_TIERS)) {
+        expect(money).toContain(`${tier[0]!.toUpperCase()}${tier.slice(1)} ${fmtMoney(matchBase)}`);
+      }
+      expect(money).toContain(`Home venue income adds ${rate(home)} of that base, plus ${grandstand}`);
+      expect(money).toContain(`Wins add ${rate(matchCashQuote({ ...quote, result: 'win' }).performance)}`);
+      expect(money).toContain(`draws add ${rate(matchCashQuote({ ...quote, result: 'draw' }).performance)}`);
+      expect(money).toContain(`Trials pay ${rate(matchCashQuote({ ...quote, kind: 'trial' }).base)} of the base only`);
+      expect(money).toContain(`A Sponsor Board pays ${sponsor}`);
+      expect(money).toContain(`A new one would pay ${fmtMoney(matchCashQuote({ ...quote, sponsorLevel: 1 }).sponsor)} per eligible match`);
+      expect(weeklyIncome(state)).toBe(0);
+      expect(money).toContain('Byes, unplayed fixtures and idle weeks earn nothing');
+      expect(money).toContain('No extra title cash, finals prize, board grant or salary-cap prize is paid at rollover');
+      expect(money).not.toMatch(/finals prize money at the rollover|Easy pays|Hard pays|\bpays? [^.!?]* (?:a|per) week\b/i);
+
+      for (const def of Object.values(FACILITY_CATALOG)) {
+        if (def.id === 'grandstand') continue;
+        expect(grounds).toContain(`${def.name.replace("'", '’')} (${fmtMoney(def.cost)}`);
+      }
+      const [build, upgrade2, upgrade3] = GRANDSTAND_PURCHASE_PRICES.map(fmtMoney);
+      expect(grounds).toContain(`Grandstand (one only): build for ${build}, then upgrade for ${upgrade2} and ${upgrade3}`);
+      expect(levels.map(level => upgradeCost(FACILITY_CATALOG.grandstand, level))).toEqual([...GRANDSTAND_PURCHASE_PRICES]);
+      expect(grounds).toContain(`adds ${grandstand} of the base at played home matches`);
+      expect(grounds).toContain(`Sponsor Board (${fmtMoney(FACILITY_CATALOG.sponsorBoard.cost)}, one only): ${sponsor}`);
+      expect(grounds).not.toContain('a reputation point');
+
+      expect(signingFeeQuote(matchBase, false)).toBe(matchBase);
+      expect(signingFeeQuote(matchBase, true)).toBe(matchBase / 4);
+      expect(releasePayoutQuote(matchBase, 2)).toBe(matchBase * 2 / 4);
+      const scoutDiscount = rate(matchBase - signingFeeQuote(matchBase, false, 1));
+      expect(money).toContain('one year’s wage up front, or a quarter of that for an Academy prospect');
+      expect(money).toContain('a quarter of the salary still to run, and never more than one year’s salary');
+      expect(money).toContain(`A Scout Office takes ${scoutDiscount} off the fee per level`);
+      expect(grounds).toContain(`signing fees ${scoutDiscount} cheaper per level`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
