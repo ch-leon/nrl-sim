@@ -46,6 +46,7 @@ import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard, starsEl, statusPill } from '../parts';
 import { awayPlayerIds } from '../../systems/playerAssignments';
 import { clubReservations } from '../../systems/playerAvailability';
+import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { appendFatigueBar, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText } from '../weeklyFatigue';
@@ -116,6 +117,7 @@ const LINEUP_CSS = `
 .nrl-swap-meta .nrl-pill { min-height: 1.25rem; padding: 0 7px; font-family: var(--nrl-f-label); font-size: 0.625rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .nrl-lineup-where { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
+.nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
 /* The header (30): Squad / Recruit, the line, Pitch / List, Swap, Auto pick, ⋯. */
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
@@ -334,6 +336,7 @@ export function openLineupScreen(): void {
   // Who kicks and who captains today (N11): the coach's picks, or the defaults.
   let roles: { kicker?: string; captain?: string } = {};
   let fatigue: WeeklyFatiguePreview | undefined;
+  let boosters: ReadonlyMap<string, string>;
   // The spot the swap list was last drawn for (#614).
   let swapFor: Spot | null = null;
   // A long press that just opened a swap. It re-renders the field, so on touch the press's own
@@ -371,6 +374,8 @@ export function openLineupScreen(): void {
     const state = getState();
     if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
       c.querySelector<HTMLElement>('.nrl-pcard-body') ?? c);
+    const boost = boosters.get(p.id);
+    if (boost) c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);
     if (away || injured) c.setAttribute('data-out', '');
@@ -414,6 +419,7 @@ export function openLineupScreen(): void {
     }
     const lineup = s.lineup;
     fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
+    boosters = lineupBoosterLabels(s);
     if (fatigueHead) {
       const note = fatigueBonusMatchNote(fatigue, s.squad);
       const open = fatigueHead.querySelector<HTMLDetailsElement>('[data-fatigue-match-preview]')?.open;

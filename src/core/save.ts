@@ -478,6 +478,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   } },
   // Existing cards keep their saved faces. Assistant Coaches start counting at the next League match.
   { from: 45, to: 46, run: old => old },
+  // Existing careers have no staged boosts. Analysts start counting at the next League match.
+  { from: 46, to: 47, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */

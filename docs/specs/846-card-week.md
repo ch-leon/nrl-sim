@@ -84,6 +84,7 @@ who cross either injury line as fatigue rises or they recover.
 | Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history at the Common player card fee. His former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
 | Cap boost | Special | Specialty | Free Gold card. Each copy permanently raises the salary cap by one level. The face shows the new annual cap. | The current cap level plus Cap boosts in the hand is below three. |
 | Training: Strength, Speed, Stamina, Footy IQ | Matchday | Training | Common and free. Choose a squad player to gain up to 2 points permanently in that stat, capped at his own ceiling and the stat maximum. Each copy is used once. | At least one squad player who is not away has at least one point of room in that stat. |
+| Boosters: Strength, Speed, Stamina, Footy IQ | Matchday | Booster | Common and free. Give one player +10/+15/+20 at Levels I/II/III for the next club match. | A match is scheduled and at least one squad player can take a booster. |
 
 The calendar and the club’s facilities determine [weekly fatigue](#weekly-fatigue) alongside these card rules.
 
@@ -123,13 +124,14 @@ schedule, and careers without Card week keep the round-based facility ladder.
 
 **Cards from staff.** After every third completed League match played with
 that hire, your Welfare Manager offers an eligible Recovery card, your
-Attack Coach can teach an unowned set play in his speciality, and your Assistant
-Coach offers an eligible Training card. Each one replaces
+Attack Coach can teach an unowned set play in his speciality, your Assistant
+Coach offers an eligible Training card, and your Analyst offers a Booster.
+Each one replaces
 a card in the normal five-card match pick and is labelled with its source.
 Trials, Cups and forfeits do not count. If there is no eligible card, or the
 third match produces the Decree pick, the staff member tries again after the
 next played League match. The Assistant Coach uses a remaining slot after the
-other staff gifts. Rerolls keep the exact card each staff member supplied,
+Welfare Manager and Attack Coach, then the Analyst uses a remaining slot. Rerolls keep the exact card each staff member supplied,
 and the two-keeps limit and Recovery hand limit are unchanged. The timing is
 per appointment; existing staff in older saves start counting at their next
 played League match.
@@ -153,6 +155,14 @@ signing legal, the card is not offered. Playing rechecks cash and cap room. You 
 a card into your hand while short of cash and play it once you can afford the displayed price.
 
 **No limit on traits per player.** The game has none, so the card week adds none.
+
+Play a Booster on one available squad player before the next League match,
+final or Open Cup tie. Pick and hand show the projected stat and match, with
+starters first in the player picker. Lineup shows the staged boost. A held
+duplicate raises its level. The boost applies once, up to the stat maximum,
+even above the player's development ceiling. It sits outside the Decree and
+levelled-play team-sheet bonus cap. Only the saved match sheet gets the gain,
+and the card expires after that fixture even if the player stayed in reserve.
 
 ## The pick screen
 
@@ -201,7 +211,7 @@ card.
 | `CARD_WEEK.PICKS.match.show` / `.keep` | `src/data/cards.ts` | 5 / 2 | Cards dealt and keeps allowed in each new match pick. |
 | `CARD_WEEK.PICKS.starter.show` / `.keep` | `src/data/cards.ts` | 5 / 1 | Cards dealt and keeps allowed in each new starter pick. |
 | `CARD_WEEK.PICKS.decree.show` / `.keep` | `src/data/cards.ts` | 3 / 1 | Decrees dealt and adopted in the season's Decree pick. |
-| `CARD_WEEK.STAFF_SUPPLY_MATCHES` | `src/data/cards.ts` | 3 | Played League matches per welfare, attack or assistant coach appointment before that staff member can supply a card. |
+| `CARD_WEEK.STAFF_SUPPLY_MATCHES` | `src/data/cards.ts` | 3 | Played League matches per Welfare Manager, Attack Coach, Assistant Coach or Analyst appointment before that staff member can supply a card. |
 | `CARD_WEEK.PLAYER_TRIES` | `src/data/cards.ts` | 6 | Generation tries for a player card's man to beat the floor before the card sits that pick out. |
 | `WEEKLY_FATIGUE.MIN` / `.MAX` | `src/data/cards.ts` | 0 / 100 | Bounds for each squad player's weekly fatigue. |
 | `WEEKLY_FATIGUE.LEAGUE_STARTER` / `.LEAGUE_BENCH` | `src/data/cards.ts` | 30 / 15 | Fatigue gained by a League starter or a used interchange. |
@@ -219,6 +229,8 @@ card.
 | Cap boost `weight` | `src/data/cards.ts` `CARDS` | 2 | How often Cap boost turns up when the club can use another level. |
 | `CARD_PLAYER_FEE_MULTIPLE` | `src/data/cards.ts` | Common 1×, Rare 2×, Gold 3× | Multiples of the club’s current league match base. Local $8,000 / $16,000 / $24,000, Championship $12,000 / $24,000 / $36,000, Premier $18,000 / $36,000 / $54,000. The fee goes to Transfers. Difficulty and Scout Office have no effect. Marquee gamble costs board patience. |
 | `CARD_TRAINING.GAIN` | `src/data/cards.ts` | 2 | Maximum permanent stat points per Training card, trimmed to the player's ceiling and the stat maximum. |
+| `CARD_BOOSTER.GAIN` | `src/data/cards.ts` | 10 / 15 / 20 | Stat points on the saved team sheet at Levels I / II / III, capped at the stat maximum. |
+| `CARD_BOOSTER.WEIGHT` | `src/data/cards.ts` | 3 | Draw weight for each Booster. |
 | `CARD_TRAINING.WEIGHT` | `src/data/cards.ts` | 3 each | Relative draw weight per eligible Training card. |
 
 ## Deliberately out
@@ -237,6 +249,7 @@ Position links, the opening pack, the album across careers, and any scoring.
   risk. `src/systems/liveMatchRecord.ts` stores Card-week kick-off sheets.
 - `src/systems/recoveryCards.ts`: eligibility, effect, and target previews for recovery.
 - `src/systems/cardWeekStaff.ts`: appointment cadence, eligible gifts and retention on reroll.
+- Save v47 adds Boosters, staged one-match boosts and Analyst card supply. Existing offers and hands carry over.
 - Save v46 adds Training cards and Assistant Coach card supply. Existing offers and hands carry over.
 - Save v45 adds Cap boost to picks and hands.
 - Save v44 adds blueprint cards and keeps the existing facility unlock ledger.
