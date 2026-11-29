@@ -215,6 +215,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
       ctrl.step(); // At alpha zero the paused Lab now shows the actual award tick.
       scene.view.draw(r.prev, r.cur, 0);
       scene.cameras.main.centerOn(actor.sprite.x, actor.groundY - 8);
+      if (scene.marker.x !== actor.sprite.x || scene.marker.y !== actor.groundY) return ['carrier ring left behind the collector'];
       return actor.shown.action === 'groundPickup' && actor.shown.possession && !scene.ball.sprite.visible ? [] : ['missing the scoop at the award'];
     });
   });

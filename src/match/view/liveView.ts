@@ -282,7 +282,7 @@ export class LiveView {
       const h = cur.players.find((q) => q.side === cb.holder!.side && q.slot === cb.holder!.slot);
       const hand = h && screenFacing(h, this.before(prev, h), this.screenDir).left ? -4 : 4;
       this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 1.01 + cb.holder.slot * 0.001, motion);
-      const drawn = layout?.feet.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
+      const drawn = (layout?.feet ?? (pickup ? points : undefined))?.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
       this.s.focus?.carrier(brk ? null : { side: cb.holder.side, x: drawn?.x ?? bw.x, y: drawn?.y ?? bw.y });
     } else if (flight && grubber && drawn >= flight.startedTick && (drawn < flight.arrivesTick || finishesOnTurf)) {
       const u = (drawn - flight.startedTick) / (flight.arrivesTick - flight.startedTick);

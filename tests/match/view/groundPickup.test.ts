@@ -91,12 +91,13 @@ function surface(mirrored = false) {
   };
   let ball = { x: 0, y: 0, lift: 0, visible: false };
   let tumble: BallMotion['tumble'];
+  let marker: { x: number; y: number; side: Side } | null = null;
   let contact = false;
   const view = new LiveView({ players: { home: actors('home'), away: actors('away') }, fieldToWorld, ball: {
     place: (x, y, lift, _depth, motion) => { ball = { ...ball, x, y, lift }; tumble = motion?.tumble; },
     setRendered: visible => { ball.visible = visible; },
-  }, contact: { paint: (state, layout) => { contact = !!state && !!layout; } } });
-  return { view, world, feet, pictures, ball: () => ball, tumble: () => tumble, contact: () => contact };
+  }, focus: { carrier: at => { marker = at; } }, contact: { paint: (state, layout) => { contact = !!state && !!layout; } } });
+  return { view, world, feet, pictures, ball: () => ball, tumble: () => tumble, marker: () => marker, contact: () => contact };
 }
 
 const carrier = (s: Snapshot) => s.players.find(p => p.side === 'home' && p.slot === 0)!;
@@ -167,6 +168,7 @@ describe('ground-ball pick-ups', () => {
       expect(field.ball()).toEqual({ ...field.world(lerp(flight.from, flight.to, u)),
         lift: Math.round(flightLift(flight.fromLift, grubber.peak, u, grubber.bounces) * LIFT_PX_PER_M), visible: true });
       expect(field.tumble()).toBeDefined();
+      expect(field.marker()).toBeNull();
       expect(field.pictures.get('home/0')).toMatchObject({ action: 'groundPickup', frame: alpha < .5 ? 0 : 1, possession: false });
       expect(holding(field)).toHaveLength(0);
     }
@@ -175,6 +177,7 @@ describe('ground-ball pick-ups', () => {
     expect(holding(field)).toEqual([expect.objectContaining({ action: 'groundPickup', frame: 2, who: carrier(gathered).who })]);
     const took = field.feet.get('home/0')!;
     const spot = field.world(flight.to);
+    expect(field.marker()).toEqual({ side: 'home', ...took });
     expect(Math.abs(took.x + (mirrored ? -PICKUP_BALL_X : PICKUP_BALL_X) - spot.x)).toBeLessThanOrEqual(.5);
     expect(took.y).toBe(spot.y);
   });
