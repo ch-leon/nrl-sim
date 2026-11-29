@@ -139,6 +139,10 @@ const LINEUP_CSS = `
   .nrl-pitch-cards { gap: 5px; }
   .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 8px; }
 }
+@media (max-width: 420px) {
+  .nrl-lineup-body[data-has-booster] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
+  .nrl-lineup-body[data-has-booster] .nrl-pitch-lane-label { flex-basis: 2.9rem; }
+}
 /* Short sheets (667×375, 956×330): the lanes share less height; the cards keep 44px to tap. */
 @media (max-height: 400px) {
   .nrl-lineup-field { padding: 4px 6px; gap: 2px; }
@@ -375,7 +379,10 @@ export function openLineupScreen(): void {
     if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
       c.querySelector<HTMLElement>('.nrl-pcard-body') ?? c);
     const boost = boosters.get(p.id);
-    if (boost) c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
+    if (boost) {
+      c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
+    }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);
     if (away || injured) c.setAttribute('data-out', '');
@@ -420,6 +427,7 @@ export function openLineupScreen(): void {
     const lineup = s.lineup;
     fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
     boosters = lineupBoosterLabels(s);
+    body.toggleAttribute('data-has-booster', boosters.size > 0);
     if (fatigueHead) {
       const note = fatigueBonusMatchNote(fatigue, s.squad);
       const open = fatigueHead.querySelector<HTMLDetailsElement>('[data-fatigue-match-preview]')?.open;

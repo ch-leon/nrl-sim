@@ -50,7 +50,7 @@ export function cardTargetRows(state: GameState, face: CardFaceView): CardTarget
     if (!p) return [];
     const at = starters.indexOf(t.playerId);
     const label = 'label' in t ? t.label : def.kind === 'trait' ? traitStepLabel(TRAITS[def.trait].name, t.current, t.level) : '';
-    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: at >= 0, suited: 'suited' in t && t.suited }, at }];
+    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: 'starter' in t ? t.starter ?? at >= 0 : at >= 0, suited: 'suited' in t && t.suited }, at }];
   });
   if (def.kind !== 'booster') rows.sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at) || a.row.name.localeCompare(b.row.name));
   return rows.map((r) => r.row);

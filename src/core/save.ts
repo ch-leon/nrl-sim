@@ -26,7 +26,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 // comes from src/core/storageKeys.ts, frozen whatever the game is called.
 
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
-import { CARD_PASS, CARD_WEEK, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
+import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -562,9 +562,9 @@ function migrateChecked(raw: unknown): MigrateResult {
     const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
       ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
     const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
-    // Check the declared format for a v45 save before allowing the v46 fields.
+    // Check the declared format before allowing the fields introduced by these migrations.
     // The trip repair can make a previous save valid in its original format.
-    if (version === TRAINING_CARD_SAVE_VERSION - 1 && (!problem || repairedTrip)) {
+    if ((version === TRAINING_CARD_SAVE_VERSION - 1 || version === BOOSTER_CARD_SAVE_VERSION - 1) && (!problem || repairedTrip)) {
       const previous = { ...(repairedTrip?.state ?? state), version };
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };

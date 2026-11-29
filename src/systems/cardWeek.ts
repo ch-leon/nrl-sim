@@ -730,9 +730,10 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     const targets = boosterTargets(state, match);
     if (!targets.length) return 'No eligible squad players can take a booster for this match.';
     if (!targetId) return 'Choose a player for the booster.';
-    const player = targets.find(p => p.id === targetId);
-    if (!player) return 'That player is unavailable for this match.';
-    const line = boosterStatLine(player, def, level, match.label);
+    const target = targets.find(({ player }) => player.id === targetId);
+    if (!target) return 'That player is unavailable for this match.';
+    const { player, slot } = target;
+    const line = boosterStatLine(player, def, level, match.label, slot);
     return {
       state: { ...state, cardWeek: { ...cw, matchBoosters: [...(cw.matchBoosters ?? []), { cardId: def.id, level, playerId: player.id }],
         history: recordCard(cw, state, def.id, 'play') } },
@@ -1057,7 +1058,7 @@ export interface CardFaceView extends CardFaceDetails {
   /** A player card's man (and the dilemma's). */
   player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
   /** Eligible squad members and the effect each would get. */
-  targets?: ({ playerId: string; name: string } & ({ level: TraitLevel; current: 0 | 1 | 2 | 3; suited: boolean } | { label: string }))[];
+  targets?: ({ playerId: string; name: string } & ({ level: TraitLevel; current: 0 | 1 | 2 | 3; suited: boolean } | { label: string; starter?: boolean }))[];
   /** A player card (and the dilemma) whose man has not joined: the club's best there now, and his gap over him as he would join (null when nobody plays there). */
   floor?: { line: string; gap: number | null };
   /** The dilemma: board patience now and after playing it. */
@@ -1212,8 +1213,8 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     const match = boosterMatch(state);
     view.targets = [];
     if (match) {
-      const targets = boosterTargets(state, match).map(player => ({
-        playerId: player.id, name: player.name, label: boosterStatLine(player, def, level, match.label),
+      const targets = boosterTargets(state, match).map(({ player, slot }) => ({
+        playerId: player.id, name: player.name, starter: slot !== undefined, label: boosterStatLine(player, def, level, match.label, slot),
       }));
       view.targets = targets;
       const first = targets[0];

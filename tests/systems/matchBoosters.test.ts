@@ -1,0 +1,311 @@
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STAT_MAX } from '../../src/config';
+import { selectPack } from '../../src/content';
+import { bus } from '../../src/core/events';
+import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { slotKey } from '../../src/core/storageKeys';
+import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
+import { BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER } from '../../src/data/cards';
+import { runMatch } from '../../src/match/league/match';
+import { cardHandView, cardOfferView, plantCard, playCard, playChosenCard, playPickCard, startCardWeek, takeCard } from '../../src/systems/cardWeek';
+import { registerFixturesSystem } from '../../src/systems/fixtures';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
+import { chooseOpenCupEntry, previewOpenCupEntry } from '../../src/systems/openCupEntry';
+import { statsAt } from '../../src/systems/lineup';
+import { readLiveMatch } from '../../src/systems/liveMatchRecord';
+import { lineupBoosterLabels } from '../../src/systems/matchBoosters';
+import { registerPlayerMatchSystem } from '../../src/systems/matchday';
+import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
+import { clubReservations } from '../../src/systems/playerAvailability';
+import { newStaffMember } from '../../src/systems/staff';
+import { cardTargetRows } from '../../src/ui/cardWeek';
+import { stubLocalStorage } from '../commercial/memStorage';
+
+function storage() {
+  const bytes = stubLocalStorage();
+  vi.stubGlobal('localStorage', bytes);
+  __setStorage(bytes); __unlockSaves(); setActiveSlot(1);
+  return bytes;
+}
+
+function clearMatch() {
+  clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear();
+}
+
+afterEach(() => {
+  clearMatch(); vi.unstubAllGlobals(); __setStorage(null);
+});
+
+function action<T>(value: T | string): T {
+  if (typeof value === 'string') throw new Error(value);
+  return value;
+}
+
+async function beforeLeagueMatch(seed = 874, cardWeek = true, bookCamp = false) {
+  selectPack('au');
+  storage();
+  const prepared = await prepareLeagueCareer({ clubName: 'Booster FC', seed, cardWeek });
+  const preview = previewLeagueEntry(prepared, prepared.competitions!.world!.profile.startingDivisionId);
+  if (!preview.ok) throw new Error(preview.message);
+  const started = acceptLeagueEntry(prepared, preview.preview);
+  if (!started.ok) throw new Error(started.message);
+  let state = started.state;
+  if (bookCamp) {
+    const camp = currentSkillsCamp(state)!;
+    const booked = changeCampBooking(state, camp.id, camp.revision, {
+      kind: 'book', participantId: state.lineup.starters[3]!, focus: 'balanced',
+    });
+    if (!booked.ok) throw new Error(booked.message);
+    state = booked.state;
+  }
+  loadState(state);
+  registerFixturesSystem(); registerPlayerMatchSystem();
+  const first = leagueSeasonView(getState())!.fixtures.find(f => f.stageKind === 'league'
+    && [f.fixture.homeId, f.fixture.awayId].includes(getState().clubId))!;
+  advanceWeeks(first.slot! - 1);
+  expect(leagueSeasonView(getState())?.next?.fixture.id).toBe(first.fixture.id);
+  return getState();
+}
+
+function kickoff() {
+  let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
+  const off = bus.on('match:started', match => { started = match; });
+  advanceWeek();
+  off();
+  expect(weekHeld()).toBe(true);
+  if (!started) throw new Error('Expected match kickoff');
+  const own = started.home.clubId === 'player' ? started.home : started.away;
+  return { ...started, own, rival: own === started.home ? started.away : started.home };
+}
+
+function finish(match: ReturnType<typeof kickoff>) {
+  const result = runMatch(match.home, match.away, match.live);
+  bus.emit('match:finished', { fixture: match.fixture, result });
+  expect(weekHeld()).toBe(false);
+  return result;
+}
+
+function hold(state: GameState, id: string, level: number) {
+  for (let copy = 0; copy < level; copy++) {
+    state = action(takeCard(action(plantCard(state, id)), 0));
+  }
+  return state;
+}
+
+describe('one-match boosters', () => {
+  it.each(BOOSTER_CARDS.flatMap(def => ([1, 2, 3] as const).map(level => ({ def, stat: def.stat, level }))))(
+    'bakes $stat at Level $level onto only the next sheet and leaves the squad stat alone', async ({ def, level }) => {
+      let state = await beforeLeagueMatch();
+      const id = state.lineup.starters[1]!;
+      const original = state.squad.find(p => p.id === id)!;
+      state = { ...state, squad: state.squad.map(p => p.id === id ? { ...p,
+        stats: { ...p.stats, [def.stat]: 52 }, ceilings: { ...p.ceilings, [def.stat]: 52 } } : p) };
+      expect(original.position).toBe('winger');
+      state = hold(state, def.id, level);
+      expect(state.cardWeek!.hand).toEqual([expect.objectContaining({ cardId: def.id, level })]);
+      const spent = action(playCard(state, 0, id));
+      expect(spent.money).toEqual([]);
+      expect(spent.state.cardWeek!.hand).toEqual([]);
+      expect(spent.state.squad).toBe(state.squad);
+      loadState(spent.state);
+
+      const match = kickoff();
+      const entry = match.own.roster!.find(p => p.id === id)!;
+      expect(entry.stats![def.stat]).toBe(52 + CARD_BOOSTER.GAIN[level]);
+      finish(match);
+      expect(getState().cardWeek!.matchBoosters ?? []).toEqual([]);
+      expect(getState().squad.find(p => p.id === id)!.stats[def.stat]).toBe(52);
+      expect(lineupBoosterLabels(getState()).has(id)).toBe(false);
+    },
+  );
+
+  it('caps at 100 and refuses a second booster without changing the held card, keep, money or save bytes', async () => {
+    const state = await beforeLeagueMatch();
+    const id = state.lineup.starters[1]!;
+    const speed = state.squad.map(p => p.id === id ? { ...p,
+      stats: { ...p.stats, speed: 98 }, ceilings: { ...p.ceilings, speed: STAT_MAX } } : p);
+    const offered = action(plantCard({ ...state, squad: speed }, 'booster:speed'));
+    const staged = action(playPickCard(offered, 0, id)).state;
+    const next = action(plantCard(hold(staged, 'booster:stamina', 1), 'booster:footyIQ'));
+    loadState(next);
+    expect(saveIfChanged(next)).toBe(true);
+    const saved = JSON.stringify(loadSlot(1));
+    const grant = next.cardWeek!.offers[0]!.grant;
+    const refusal = { ok: false, reason: 'That player already has a booster for this match.' };
+    expect(playChosenCard('pick', 0, id, grant)).toEqual(refusal);
+    expect(playChosenCard('hand', 0, id)).toEqual(refusal);
+    expect(getState()).toBe(next);
+    expect(JSON.stringify(loadSlot(1))).toBe(saved);
+    const match = kickoff();
+    expect(match.own.roster!.find(p => p.id === id)!.stats!.speed).toBe(STAT_MAX);
+    finish(match);
+  });
+
+  it('shows the capped before and after and fixture on pick, hand and Lineup and orders available starters first', async () => {
+    const state = await beforeLeagueMatch(874, true, true);
+    const trip = clubReservations(state).find(r => r.week === state.week)!;
+    expect(trip.playerId).toBeTruthy();
+    const [injured, banned, starter] = state.lineup.starters as string[];
+    const squad = state.squad.map(p => p.id === injured ? { ...p, injuredWeeks: 3 }
+      : p.id === banned ? { ...p, suspendedWeeks: 2 }
+      : p.id === starter ? { ...p, stats: { ...p.stats, speed: 97 }, ceilings: { ...p.ceilings, speed: STAT_MAX } } : p);
+    const match = leagueSeasonView(state)!.next!;
+    const opponentId = match.fixture.homeId === state.clubId ? match.fixture.awayId : match.fixture.homeId;
+    const opponent = state.league.clubs.find(c => c.id === opponentId)!.name;
+    const offered = action(plantCard({ ...state, squad }, 'booster:speed'));
+    const face = cardOfferView(offered).cards[0]!;
+    const speed = statsAt(squad.find(p => p.id === starter)!, 'centre').speed;
+    const label = `Speed ${speed} → ${Math.min(STAT_MAX, speed + 10)} for Round 1 v ${opponent}`;
+    const rows = cardTargetRows(offered, face);
+    expect(rows.map(r => r.playerId)).not.toContain(injured);
+    expect(rows.map(r => r.playerId)).not.toContain(banned);
+    expect(rows.map(r => r.playerId)).not.toContain(trip.playerId);
+    expect(rows[0]!.starter).toBe(true);
+    expect(rows.find(r => r.playerId === starter)!.label).toBe(label);
+    expect(face).toMatchObject({ family: 'Matchday', type: 'Booster', tier: 'common', price: 0 });
+    expect(face.detail).toContain(`Round 1 v ${opponent}`);
+    const held = action(takeCard(offered, 0));
+    expect(cardHandView(held)[0]!.targets).toContainEqual(expect.objectContaining({ playerId: starter, label }));
+    expect(cardHandView(held)[0]!.detail).toBe(face.detail);
+    const played = action(playCard(held, 0, starter)).state;
+    expect(lineupBoosterLabels(played).get(starter)).toBe(label);
+  });
+
+  it('reloads a held Level II card and a staged boost and replays the saved sheets', async () => {
+    const state = await beforeLeagueMatch();
+    const id = state.lineup.starters[1]!;
+    const held = hold(state, 'booster:speed', 2);
+    const spent = action(playPickCard(action(plantCard(held, 'booster:strength')), 0, id)).state;
+    loadState(spent);
+    expect(saveIfChanged(spent)).toBe(true);
+    const loaded = loadSlot(1);
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.state.cardWeek!.hand).toEqual(held.cardWeek!.hand);
+    expect(loaded.state.cardWeek!.matchBoosters).toEqual(spent.cardWeek!.matchBoosters);
+    loadState(loaded.state);
+
+    const first = kickoff();
+    expect(readLiveMatch()?.sheets).toEqual({ home: first.home, away: first.away });
+    const original = runMatch(first.home, first.away, first.live);
+    clearHeldWeek();
+    loadState({ ...loaded.state, cardWeek: { ...loaded.state.cardWeek!, matchBoosters: [] } });
+    const replay = kickoff();
+    expect({ home: replay.home, away: replay.away }).toEqual({ home: first.home, away: first.away });
+    expect(finish(replay)).toEqual(original);
+  });
+
+  it('uses the next Open Cup tie, boosts a bench entry and expires an unused boost', async () => {
+    const before = await beforeLeagueMatch();
+    const preview = previewOpenCupEntry(before);
+    if (!preview.ok) throw new Error(preview.message);
+    const entered = chooseOpenCupEntry(before, { ...preview.preview, choice: 'enter' });
+    if (!entered.ok) throw new Error(entered.message);
+    loadState(entered.state);
+    for (let i = 0; i < 12 && leagueSeasonView(getState())?.next?.instance.definition.name !== 'Open Cup'; i++) {
+      advanceWeeks(1);
+    }
+    const state = getState();
+    const next = leagueSeasonView(state)!.next!;
+    expect(next.instance.definition.name).toBe('Open Cup');
+    if (next.slot! > state.week) advanceWeeks(next.slot! - state.week);
+    const current = getState();
+    const bench = current.lineup.bench[0]!;
+    const unused = current.lineup.starters.find(p => p && p !== bench)!;
+    const strength = current.squad.find(p => p.id === bench)!.stats.strength;
+    const boosted = action(playPickCard(action(plantCard(current, 'booster:strength')), 0, bench)).state;
+    const staged = action(playPickCard(action(plantCard(boosted, 'booster:speed')), 0, unused)).state;
+    expect(lineupBoosterLabels(staged).get(bench)).toContain('Open Cup');
+    setState({ cardWeek: staged.cardWeek!, squad: staged.squad.map(p => p.id === unused ? { ...p, suspendedWeeks: 2 } : p) });
+    const cup = kickoff();
+    expect(cup.fixture.id).toBe(next.fixture.id);
+    expect(cup.own.bench!.find(p => p.id === bench)?.stats?.strength).toBe(Math.min(STAT_MAX, strength + 10));
+    expect([...cup.own.roster!, ...cup.own.bench!].some(p => p.id === unused)).toBe(false);
+    finish(cup);
+    expect(getState().cardWeek!.matchBoosters).toEqual([]);
+    expect(lineupBoosterLabels(getState()).size).toBe(0);
+    if (leagueSeasonView(getState())!.next!.slot! > getState().week) {
+      advanceWeeks(leagueSeasonView(getState())!.next!.slot! - getState().week);
+    }
+    const following = kickoff();
+    expect(following.fixture.id).not.toBe(next.fixture.id);
+    expect(following.own.bench!.find(p => p.id === bench)?.stats?.strength).toBe(strength);
+    finish(following);
+  }, 30_000);
+
+  it('names and uses a League final when it is the next match', async () => {
+    const state = await beforeLeagueMatch(573);
+    setState({ squad: state.squad.map(p => ({ ...p, injuryRisk: 1, stats: {
+      speed: 80, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90,
+    } })) });
+    for (let i = 0; i < 22 && leagueSeasonView(getState())?.next?.stageKind !== 'knockout'; i++) advanceWeeks(1);
+    const finals = leagueSeasonView(getState())!.next!;
+    expect(finals.instance.definition.format.kind).toBe('league');
+    expect(finals.stageKind).toBe('knockout');
+    if (finals.slot! > getState().week) advanceWeeks(finals.slot! - getState().week);
+    const before = getState();
+    const winger = before.lineup.starters[1]!;
+    const staged = action(playPickCard(action(plantCard(before, 'booster:speed')), 0, winger)).state;
+    const speed = statsAt(before.squad.find(p => p.id === winger)!, 'winger').speed;
+    expect(lineupBoosterLabels(staged).get(winger)).toContain(`Speed ${speed} → ${speed + 10} for ${finals.stageLabel}`);
+    setState({ cardWeek: staged.cardWeek! });
+    const final = kickoff();
+    expect(final.fixture.id).toBe(finals.fixture.id);
+    expect(final.own.roster!.find(p => p.id === winger)?.stats?.speed).toBe(speed + 10);
+    finish(final);
+    expect(getState().cardWeek!.matchBoosters).toEqual([]);
+  }, 45_000);
+
+  it('loads v46 without redrawing and rejects premature booster shapes and Analyst progress', async () => {
+    const bytes = storage();
+    const base = await prepareLeagueCareer({ clubName: 'Save test', seed: 874 });
+    const analyst = newStaffMember(base, 'analyst', 'Morgan');
+    const version = (BOOSTER_CARD_SAVE_VERSION - 1) as typeof base.version;
+    const previous = startCardWeek({ ...base, version, staff: [analyst] }, newCardWeek(874));
+    bytes.setItem(slotKey(1), JSON.stringify(previous));
+    const loaded = loadSlot(1);
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    const face = { kind: 'booster', cardId: 'booster:speed' };
+    const [first, ...rest] = previous.cardWeek!.offers;
+    const cw = previous.cardWeek!;
+    expect(migrateState({ ...previous, cardWeek: { ...cw,
+      offers: [{ ...first, cards: [face] }, ...rest] } }).ok).toBe(false);
+    expect(migrateState({ ...previous, cardWeek: { ...cw,
+      hand: [{ ...face, offered: face, level: 1, gotSeason: 1, gotWeek: 1 }] } }).ok).toBe(false);
+    expect(migrateState({ ...previous, cardWeek: { ...cw,
+      matchBoosters: [{ cardId: face.cardId, playerId: previous.squad[0]!.id, level: 1 }] } }).ok).toBe(false);
+    expect(migrateState({ ...previous, staff: [{ ...analyst, cardSupplyMatches: 1 }] }).ok).toBe(false);
+  });
+});
+
+// Snapshots captured on unmodified origin/main at 94b1b0e. Save version is the only excluded career field.
+const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+it.each([577, 911])('matches main snapshots for career without Card Week and for a rival sheet (seed %i)', async seed => {
+  await beforeLeagueMatch(seed, false);
+  const plain = kickoff();
+  const result = finish(plain);
+  const { version: _version, ...career } = getState();
+  expect({ career: digest(career), match: digest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
+
+  clearMatch();
+  const state = await beforeLeagueMatch(seed);
+  const ordinary = kickoff();
+  expect(digest(ordinary.rival)).toMatchSnapshot('rival');
+  finish(ordinary);
+
+  clearMatch();
+  await beforeLeagueMatch(seed);
+  const current = getState();
+  const winger = current.lineup.starters[1]!;
+  setState({ cardWeek: { ...current.cardWeek!, matchBoosters: [{ cardId: 'booster:speed', playerId: winger, level: 3 }] } });
+  const boosted = kickoff();
+  expect(digest(boosted.rival)).toBe(digest(ordinary.rival));
+  expect(boosted.live.seed).toBe(ordinary.live.seed);
+  expect(boosted.own).not.toEqual(ordinary.own);
+  finish(boosted);
+  expect(state.squad.find(p => p.id === winger)!.stats.speed).toBe(getState().squad.find(p => p.id === winger)!.stats.speed);
+});
