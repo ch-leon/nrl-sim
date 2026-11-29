@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).
+
 - **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week faces show family, type, tier and play price.** Picks, held cards and active cards share the face. Rare signings can appear at all nine positions, and cards show Free to play. [Card week rules](../specs/846-card-week.md#the-pick-screen).

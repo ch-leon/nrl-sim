@@ -39,13 +39,13 @@ export function traitStepLabel(traitName: string, current: number, level: number
   return `${traitName} ${current ? ROMAN[current as 1 | 2 | 3] : 'new'} → ${ROMAN[level as 1 | 2 | 3]}`;
 }
 
-/** Who a trait card can go to, starters first (in the nine's order), then the rest by name, each with his step ("Playmaker I → II"). */
+/** Who a targeted card can go to, starters first (in the nine's order), then the rest by name, each with his step ("Playmaker I → II"). */
 export function cardTargetRows(state: GameState, face: CardFaceView): CardTargetRow[] {
   const def = cardDefById(face.cardId);
-  if (!def || (def.kind !== 'trait' && def.kind !== 'recovery')) return [];
+  if (!def || !face.targets) return [];
   const starters = state.lineup.starters;
   const byId = new Map(state.squad.map((p) => [p.id, p]));
-  const rows = (face.targets ?? []).flatMap((t) => {
+  const rows = face.targets.flatMap((t) => {
     const p = byId.get(t.playerId);
     if (!p) return [];
     const at = starters.indexOf(t.playerId);
@@ -132,7 +132,7 @@ export function cardFacts(face: CardFace): HTMLElement {
   const tier = tierLabel(face.tier);
   const price = face.price === 0 ? 'Free' : `${fmtMoney(face.price)} to play`;
   const level = face.kind === 'decree' ? ' · Rest of season'
-    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' ? '' : ` · Level ${ROMAN[face.level]}`;
+    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' || face.kind === 'training' ? '' : ` · Level ${ROMAN[face.level]}`;
   const box = el('div', {
     class: 'nrl-card-face',
     attrs: { role: 'group', 'aria-label': `${face.title}. ${face.family}, ${face.type}, ${tier}, ${price}` },

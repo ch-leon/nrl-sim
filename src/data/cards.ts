@@ -58,6 +58,17 @@ export const RECOVERY_CARD_SAVE_VERSION = 42;
 export const STAFF_CARD_SAVE_VERSION = 43;
 export const BLUEPRINT_SAVE_VERSION = 44;
 export const CAP_BOOST_SAVE_VERSION = 45;
+/** The first save with Training cards or Assistant Coach supply progress. */
+export const TRAINING_CARD_SAVE_VERSION = 46;
+
+export const CARD_TRAINING = {
+  GAIN: 2,
+  WEIGHT: { strength: 3, speed: 3, stamina: 3, footyIQ: 3 },
+} as const;
+
+const TRAINING_STAT_LABELS = {
+  strength: 'Strength', speed: 'Speed', stamina: 'Stamina', footyIQ: 'Footy IQ',
+} as const;
 
 /** The ordinary set-play card keeps its existing upgrade chain. */
 const COACHED_PLAY_PREFIX = 'staff-play:';
@@ -169,7 +180,13 @@ export const BLUEPRINT_CARDS: readonly BlueprintCardDef[] = ([
 
 export interface CapBoostCardDef extends CardBase { kind: 'capBoost' }
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef;
+export interface TrainingCardDef extends CardBase {
+  kind: 'training';
+  stat: keyof typeof CARD_TRAINING.WEIGHT;
+  statLabel: string;
+}
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -177,6 +194,14 @@ export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
   { id: 'iceBaths', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Ice baths', tier: 'common', weight: CARD_RECOVERY.WEIGHT.iceBaths },
   { id: 'injuryRepair', kind: 'recovery', family: 'Matchday', type: 'Injury repair', title: 'Injury repair', tier: 'common', weight: CARD_RECOVERY.WEIGHT.injuryRepair },
 ];
+
+export const TRAINING_CARDS: readonly TrainingCardDef[] = (
+  Object.keys(CARD_TRAINING.WEIGHT) as TrainingCardDef['stat'][]
+).map(stat => ({
+  id: `training:${stat}`, kind: 'training', family: 'Matchday', type: 'Training',
+  title: `${TRAINING_STAT_LABELS[stat]} training`, stat, statLabel: TRAINING_STAT_LABELS[stat],
+  tier: 'common', weight: CARD_TRAINING.WEIGHT[stat],
+}));
 
 export const CARDS: readonly CardDef[] = [
   ...DECREES,
@@ -209,6 +234,7 @@ export const CARDS: readonly CardDef[] = [
     position, margin: PLAYER_CARD_MARGIN.rare,
   })),
   { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
+  ...TRAINING_CARDS,
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */

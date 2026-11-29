@@ -26,7 +26,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 // comes from src/core/storageKeys.ts, frozen whatever the game is called.
 
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
-import { CARD_PASS, CARD_WEEK, cardDefById } from '../data/cards';
+import { CARD_PASS, CARD_WEEK, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -476,6 +476,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
       league: { ...state.league, clubs: state.league.clubs.map(c => c.squad && c.capAccount
         ? { ...c, capAccount: migrateObservedProtection(c.squad, c.capAccount, state.season) } : c) } };
   } },
+  // Existing cards keep their saved faces. Assistant Coaches start counting at the next League match.
+  { from: 45, to: 46, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -532,6 +534,12 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
   if (competitions && typeof competitions === 'object' && 'leagueCareer' in competitions) {
+    // A v45 League save has the current shape except for Training cards and
+    // Assistant Coach cadence. Check its declared format before stamping v46.
+    if (version === TRAINING_CARD_SAVE_VERSION - 1) {
+      const problem = validateInput(cur, version);
+      if (problem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: problem };
+    }
     let state = cur as unknown as GameState;
     if (version === 32) state = createOpenCupOffer({...structuredClone(state),version:SAVE_VERSION,competitionRewards:[]});
     if (version === 33 || version === 34 || version === 35) state = {...state,version:SAVE_VERSION};
