@@ -14,6 +14,8 @@ What's in the game, with the PR that added each.
 
 ## Coach calls
 
+- **Long names fit on the half-time tactics card.** Player names and ratings wrap on small phones rather than getting cut off.
+
 - Hit-up, shifts, kicks, Rush, Hold ([PR](https://github.com/ch-leon/nrl-sim/pull/159))
 - Offload, Gang tackle, Grubber, 40/20, penalty choice ([PR](https://github.com/ch-leon/nrl-sim/pull/405)); Fresh legs ([PR](https://github.com/ch-leon/nrl-sim/pull/379))
 - Unlocks explained, Coach calls page ([PR](https://github.com/ch-leon/nrl-sim/pull/441))
