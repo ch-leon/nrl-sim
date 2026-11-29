@@ -31,8 +31,16 @@ async function checkPick(page, portrait, count = 5, decree = false) {
     assert.match(type, /^(Squad|Club|Matchday|Special) · .+$/);
     const tier = await face.locator('.nrl-card-tier').textContent();
     assert.match(tier, /^(Common|Rare|Gold)$/);
-    assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
-    assert.ok((await face.getAttribute('aria-label')).endsWith(`${type.replace(' · ', ', ')}, ${tier}, Free`));
+    const localPrices = { Common: '$8,000', Rare: '$16,000', Gold: '$24,000' };
+    const price = type === 'Squad · Player' ? `${localPrices[tier]} to play` : 'Free';
+    const badge = face.locator('.nrl-card-price');
+    assert.equal(await badge.textContent(), price);
+    assert.ok((await face.getAttribute('aria-label')).endsWith(`${type.replace(' · ', ', ')}, ${tier}, ${price}`));
+    assert.ok(await badge.evaluate(node => {
+      const badge = node.getBoundingClientRect();
+      const face = node.closest('.nrl-card-face').getBoundingClientRect();
+      return badge.left >= face.left && badge.right <= face.right && node.scrollWidth <= node.clientWidth + 1;
+    }), 'The price badge fits inside the card');
     if (decree) assert.match(await face.locator('.nrl-card-rank').textContent(), /Rest of season/);
   }
   assert.ok(actions.every(([width, height]) => width >= 44 && height >= 44), JSON.stringify(actions));

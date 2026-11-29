@@ -70,7 +70,7 @@ who cross either injury line as fatigue rises or they recover.
 
 | Card | Family | Type | What it does | Offered when |
 | --- | --- | --- | --- | --- |
-| Player | Squad | Player | A generated player joins now with no signing fee. He is rated above the card floor at his position (below). His salary counts on the cap. | His salary fits the squad limit and this season's cap, or a named player can be released to make it fit. |
+| Player | Squad | Player | Play it to sign a player for the rest of the season and pay the tier fee below. He is rated above the card floor at his position. His salary counts on the cap. | His salary fits the squad limit and this season's cap, or a named player can be released to make it fit. |
 | Staff | Club | Staff | Hires the role with the appointment fee waived. Wages still run. | The role is empty and nothing else refuses it (the attack coach: one at a time; Razzle needs reputation). |
 | Set play | Club | Set play | Adds one play the club could buy today, free. Which play is settled when the card is drawn. | The club's attack coach teaches a play it does not own. |
 | Trait | Squad | Trait | The player chooses a squad member. The first copy gives the trait at I, a second raises it to II, a third to III. III is the limit. | Someone in the squad, not away, is below III in that trait. |
@@ -81,7 +81,7 @@ who cross either injury line as fatigue rises or they recover.
 | Cash | Special | Cash | Money now, booked to the Events line of the books as `card: <title>`. | Always. |
 | Dilemma | Special | Specialty | A gold-tier player joins (as a player card) at the position with the lowest card floor, and board patience drops by one. | As a player card, and only while board patience is at least 2, so it never takes the last point. |
 | Decree | Special | Decree | Applies a club-wide rule for the rest of the season. | In the season’s Decree pick. |
-| Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history and his former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
+| Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history at the Common player card fee. His former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
 | Cap boost | Special | Specialty | Free Gold card. Each copy permanently raises the salary cap by one level. The face shows the new annual cap. | The current cap level plus Cap boosts in the hand is below three. |
 | Training: Strength, Speed, Stamina, Footy IQ | Matchday | Training | Common and free. Choose a squad player to gain up to 2 points permanently in that stat, capped at his own ceiling and the stat maximum. Each copy is used once. | At least one squad player who is not away has at least one point of room in that stat. |
 
@@ -147,10 +147,10 @@ of the club's best player: built on his rating, a gold man there came out in the
 **Full squad or no cap room.** The card names the man the newcomer replaces: the weakest
 at his position first, then the weakest player outside the starting nine, whose release
 makes the signing legal. Releasing him costs his normal release payout (a quarter of the
-salary still to run), and the card says how much. A player away or booked on an
+salary still to run). The player card price shows the signing fee and payout as one total. A player away or booked on an
 assignment, or on an emergency scholarship, is never named. If no release would make the
-signing legal, the card is not offered. A take re-checks all of this and refuses, with
-the reason, if the club changed since the draw.
+signing legal, the card is not offered. Playing rechecks cash and cap room. You can take
+a card into your hand while short of cash and play it once you can afford the displayed price.
 
 **No limit on traits per player.** The game has none, so the card week adds none.
 
@@ -217,6 +217,7 @@ card.
 | Cash `amount` | `src/data/cards.ts` `cashInjection` | $15,000 | The cash card's money. |
 | Dilemma `patience` | `src/data/cards.ts` `marqueeGamble` | −1 | Board patience the dilemma costs. |
 | Cap boost `weight` | `src/data/cards.ts` `CARDS` | 2 | How often Cap boost turns up when the club can use another level. |
+| `CARD_PLAYER_FEE_MULTIPLE` | `src/data/cards.ts` | Common 1×, Rare 2×, Gold 3× | Multiples of the club’s current league match base. Local $8,000 / $16,000 / $24,000, Championship $12,000 / $24,000 / $36,000, Premier $18,000 / $36,000 / $54,000. The fee goes to Transfers. Difficulty and Scout Office have no effect. Marquee gamble costs board patience. |
 | `CARD_TRAINING.GAIN` | `src/data/cards.ts` | 2 | Maximum permanent stat points per Training card, trimmed to the player's ceiling and the stat maximum. |
 | `CARD_TRAINING.WEIGHT` | `src/data/cards.ts` | 3 each | Relative draw weight per eligible Training card. |
 
@@ -278,7 +279,8 @@ cards still on show with a normal draw.
 Recruit upgrades raise the signature trait from its current level, including
 traits the player already had. Once that trait reaches III, a further card
 upgrade adds up to two rating points per level. A waiting upgrade can only
-apply to the recruit it names while he is still at the club.
+apply to the recruit it names while he is still at the club. Take puts a paid
+player upgrade in the hand. Play applies it and charges the tier fee.
 
 Marquee gamble costs one patience point each time it is played or applied to
 an active card. A duplicate merges in the hand or upgrades its active effect.

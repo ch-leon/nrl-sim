@@ -44,8 +44,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // Seed 7919 activates a Level III card within nine weeks with Training cards in the deck.
-  const common = {seed:7919,seasons:1,weeks:9,mode:'persona' as const,persona:'min-maxer',
+  // Seed 7901 activates a Level III card by week ten with player-card fees and Training cards.
+  const common = {seed:7901,seasons:1,weeks:10,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});
