@@ -180,3 +180,8 @@ the next pick. It was captured through the slot writer.
 club took the Attack Coach's set play and rerolled the remaining cards with
 the Welfare Manager's gift still waiting. It was captured through the slot
 writer.
+
+`v43-card-week-facilities.json.gz` loads the staff pick above on v43, pays the
+catalogue price to build a Physio Centre at (2, 2), then records the slot bytes.
+The save still has a restricted facility ledger. Video Room and Physio Centre
+are open, and Medical Bay is locked.

@@ -184,7 +184,8 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
       const s = getState();
       const ready = cardHandView(s).filter(face => !face.refusal && (!RECOVERY_CARDS.has(face.cardId) || recoveryUseful(face, s)));
       if (!ready.length) break;
-      const candidates = order(ready, slip(), s);
+      const blueprint = ready.find(face => face.kind === 'blueprint');
+      const candidates = blueprint ? [blueprint] : order(ready, slip(), s);
       const success = candidates.some(face => acted(() =>
         playChosenCard('hand', face.index, targetFor(face, s, config.events === 'first'))));
       if (!success) break;

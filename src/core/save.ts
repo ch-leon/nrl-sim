@@ -457,6 +457,15 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: 41, to: 42, run: old => old },
   // Existing hires begin counting from their next League match; historical hires have no recorded match date.
   { from: 42, to: 43, run: old => old },
+  // Card Week now uses its saved facility ledger for blueprints. An absent ledger already meant all open.
+  { from: 43, to: 44, run: old => {
+    const state = old as unknown as GameState;
+    const unlocks = state.unlocks;
+    if (!state.cardWeek || !Array.isArray(unlocks?.facilities) || !Array.isArray(state.facilities)) return old;
+    const built = new Set(state.facilities.flatMap(f => f?.defId ? [f.defId] : []));
+    const missing = [...built].filter(id => !unlocks.facilities.includes(id));
+    return missing.length ? { ...old, unlocks: { ...unlocks, facilities: [...unlocks.facilities, ...missing] } } : old;
+  } },
   // v32 snapshots the agreement observed under v31 ID-only protection.
   // Already recorded exact terms keep their provenance, including queued terms.
   { from: 31, to: 32, run: old => {

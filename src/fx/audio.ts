@@ -1359,12 +1359,14 @@ export function initAudioUi(): () => void {
   const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
   const syncUnlocks = (): void => {
     openAllRow.replaceChildren();
-    openAllRow.hidden = !getState().unlocks;
-    openAllRow.style.display = getState().unlocks ? '' : 'none';
-    if (!getState().unlocks) return;
-    openAllRow.append(button('Open everything now', () => {
+    const { cardWeek, unlocks } = getState();
+    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
+    openAllRow.hidden = !available;
+    openAllRow.style.display = available ? '' : 'none';
+    if (!available) return;
+    openAllRow.append(button(cardWeek ? 'Open Office tiles now' : 'Open everything now', () => {
       openAllRow.replaceChildren(
-        el('span', { text: 'Open every facility and Office tile now?' }),
+        el('span', { text: cardWeek ? 'Open every Office tile now? Locked facilities still need blueprints.' : 'Open every facility and Office tile now?' }),
         button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
         button('Cancel', syncUnlocks),
       );

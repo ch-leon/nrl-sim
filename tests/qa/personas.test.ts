@@ -72,7 +72,15 @@ describe('AI personas (#534)', () => {
     }
     expect(Object.values(withCards.seasons[0]!.cardsKept).reduce((n,k) => n+k,0)).toBeGreaterThanOrEqual(5);
     expect(Object.values(withCards.seasons[0]!.cardsPlayed).reduce((n,k) => n+k,0)).toBeGreaterThan(0);
+    const season = withCards.seasons[0]!;
+    const facilities = season.blueprints!;
+    expect(Object.keys(facilities.progress)).toHaveLength(season.cardsPlayed['blueprint'] ?? 0);
+    for (const id of facilities.built) {
+      const progress = facilities.progress[id]!;
+      expect(progress.firstPlaced!.regularRoundsPlayed).toBeGreaterThanOrEqual(progress.unlocked!.regularRoundsPlayed);
+    }
     expect(withoutCards.seasons[0]).toMatchObject({cardsKept:{}, cardsPlayed:{}, strikes:0, startersAbove60:0});
+    expect(withoutCards.seasons[0]!.blueprints).toBeUndefined();
   }, 30_000);
 
   it('each starter plays real weeks; defaults stay shallow and min-maxer uses coach/playbook/tactics APIs', () => {

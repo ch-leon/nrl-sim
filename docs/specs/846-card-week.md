@@ -77,6 +77,7 @@ who cross either injury line as fatigue rises or they recover.
 | Recovery: Fatigue wipe | Choose one squad player and clear his fatigue. | At least one squad player has fatigue above zero. |
 | Recovery: Ice baths | Take 30 fatigue off every squad player, never below zero. | At least one squad player has fatigue above zero. |
 | Recovery: Injury repair | Choose one injured squad player and take two weeks off his time out, never below zero. A healed player can be selected again unless away or suspended. | At least one squad player has at least one week of injury left. |
+| Blueprint | Permanently unlocks one facility for free. Building it on the grounds still costs its usual price. | The facility is locked and its blueprint is not in the hand. |
 | Cash | Money now, booked to the Events line of the books as `card: <title>`. | Always. |
 | Dilemma | A gold-tier player joins (as a player card) at the position with the lowest card floor, and board patience drops by one. | As a player card, and only while board patience is at least 2, so it never takes the last point. |
 | Saved rival recruit or set play | The recruit transfers with his career history and his former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
@@ -89,6 +90,26 @@ held, play another straight from its pick or pass it; you cannot take a third.
 A saved offer keeps its faces even if the squad has since recovered. Playing
 a card rechecks who can benefit, and a refusal does not spend it or use a keep.
 Clearing fatigue updates the Lineup kick-off preview straight away.
+
+**Facility blueprints.** New Card-week clubs can build the Training Paddock,
+Weights Room, Canteen and Sponsor Board from week 1. Video Room, Physio Centre,
+Coach's Office, Scout Office, Medical Bay, Team Gym, Academy and Grandstand need
+their own blueprint. Build shows “Needs its blueprint card” until the blueprint
+is played, then the coach announces the opening. The free-build grid, build
+prices and facility levels work as usual. Neither the League ladder nor season
+rollover opens these facilities in Card week.
+
+One blueprint can be held per facility. It has no levels. Discarding it lets
+another come up. If two saved picks contain the same blueprint, a second Take
+or Play from a pick is refused while it is in hand. Once played, any saved copy
+is refused as already open. Refusals leave the pick and its keeps in place.
+Existing careers keep their open and built facilities. An older save whose
+unlock ledger was already absent keeps all facilities open.
+
+The veteran start and the in-career Settings shortcut can open Office tiles
+immediately. Card-week buildings follow the same blueprint rules with either
+shortcut. Finance, Staff & Board and Contracts otherwise open on their usual
+schedule, and careers without Card week keep the round-based facility ladder.
 
 **Cards from staff.** After every third completed League match played with
 that hire, your Welfare Manager offers an eligible Recovery card and your
@@ -144,6 +165,7 @@ the club as it is now and as playing the card would settle it:
 | Trait | What the trait does (`TRAITS[id].blurb`) and, when it has a fit, "Suits: fullback, winger". Also shown once the trait is bound to its man. |
 | Staff | What the job does (the staff screen's blurb), "Wage $X a week" as he would be paid at this card's level (the hire's wage cut by `STAFF_WAGE_FACTOR`), and "Saves the $X fee" on a first hire only. An attack coach's first hire also lists the plays he opens and says each is still bought separately. |
 | Set play | The play's one-line description and "Saves $X" when the card grants the play free; its name is already the face's detail line. An upgrade saves nothing. |
+| Blueprint | The facility name, a plain description of its benefit, and the current build cost. |
 | Cash, Decree | Nothing more. |
 
 A trait card lists who can take it (starters first), each with his real step at this
@@ -175,6 +197,7 @@ card.
 | `CARD_RECOVERY.HAND_CAP` | `src/data/cards.ts` | 2 | Recovery cards that can be held at once, within the normal hand limit. |
 | `CARD_RECOVERY.ICE_BATHS_FATIGUE` / `.INJURY_REPAIR_WEEKS` / `.INJURY_REPAIR_MIN_WEEKS` | `src/data/cards.ts` | 30 / 2 / 1 | Fatigue Ice baths removes, weeks Injury repair removes, and weeks out needed to offer Injury repair. |
 | `CARD_RECOVERY.WEIGHT` | `src/data/cards.ts` | 3 each | Starting weights targeting about one recovery card in every three eligible picks. The actual frequency depends on squad and deck eligibility. |
+| `BLUEPRINT_CARDS` tier and weight | `src/data/cards.ts` | Grey, 4 each for Video Room, Physio Centre, Coach's Office and Scout Office. Gold, 2 each for Medical Bay, Team Gym, Academy and Grandstand. | Tier on the face and relative chance of appearing while that facility is locked. |
 | Card `weight` | `src/data/cards.ts` `CARDS` | grey players 10, gold halfback 4; staff 6 (attack coach 4); set play 8; grey traits 7, Finisher 4; cash 8; dilemma 3 | How often each card turns up, relative to the others that can be offered. |
 | Cash `amount` | `src/data/cards.ts` `cashInjection` | $15,000 | The cash card's money. |
 | Dilemma `patience` | `src/data/cards.ts` `marqueeGamble` | −1 | Board patience the dilemma costs. |
@@ -195,6 +218,8 @@ Position links, the opening pack, the album across careers, and any scoring.
   risk. `src/systems/liveMatchRecord.ts` stores Card-week kick-off sheets.
 - `src/systems/recoveryCards.ts`: eligibility, effect, and target previews for recovery.
 - `src/systems/cardWeekStaff.ts`: appointment cadence, eligible gifts and retention on reroll.
+- Save v44 adds blueprint cards and keeps the existing facility unlock ledger.
+  Migration also opens any facility already placed in a restricted old save.
 - Save v43 records appointment cadence and the staff source on supplied cards. The
   v42 migration preserves existing picks and starts staff with no recorded matches.
 - Save v42 recognises the new recovery faces in the existing saved pick and hand.

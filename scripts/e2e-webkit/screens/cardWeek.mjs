@@ -26,7 +26,7 @@ async function checkPick(page, portrait, count = 5, decree = false) {
   }
   const actions = await page.locator(`${PICK} .nrl-card-face button, ${PICK} [data-card-reroll], ${PICK} [data-card-pass]`).evaluateAll(buttons =>
     buttons.map(button => [button.offsetWidth, button.offsetHeight]));
-  const tier = decree ? /Rest of season/ : /Level (I|II|III)|Recovery/;
+  const tier = decree ? /Rest of season/ : /Level (I|II|III)|Recovery|^(Grey|Gold)$/;
   assert.ok((await cards.locator('.nrl-card-tier').allTextContents()).every(text => tier.test(text)));
   assert.ok(actions.every(([width, height]) => width >= 44 && height >= 44), JSON.stringify(actions));
   const lastAction = cards.last().locator('button').first();
@@ -175,6 +175,54 @@ async function checkStaffSupplyPick(page, out, playerId) {
   log('ok staff labels, full recovery hand, partial keep, reroll and reload in iPhone WebKit');
 }
 
+async function checkBlueprint(page, out) {
+  await openNav(page, 'build');
+  const build = page.locator('[data-screen-key="build"]');
+  const physio = build.locator('.nrl-build-row').filter({ hasText: 'Physio Centre' });
+  assert.match(await physio.textContent(), /Needs its blueprint card/);
+  assert.equal(await physio.getAttribute('aria-disabled'), 'true');
+  assert.equal(await build.locator('[data-facility]').count(), 4);
+  await physio.scrollIntoViewIfNeeded();
+  await page.screenshot({ animations: 'disabled', path: join(out, '667x375-blueprint-locked.png') });
+  await openNav(page, 'club');
+
+  const before = await page.evaluate(() => {
+    const s = window.__nrlState();
+    return { money: s.money, open: s.unlocks.facilities, built: s.facilities.length };
+  });
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('blueprint:physioCentre')), null);
+  const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Physio Centre blueprint' });
+  assert.match(await face.textContent(), /players recover fatigue faster.*Build cost \$22,000/s);
+  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Grey');
+  const play = face.getByRole('button', { name: 'Play Physio Centre blueprint now' });
+  for (const [width, height] of [[667, 375], [375, 667]]) {
+    await page.setViewportSize({ width, height });
+    await play.scrollIntoViewIfNeeded();
+    const box = await play.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+    await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-blueprint-card.png`) });
+  }
+  await play.tap();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.reload();
+  await page.locator('[data-nrl-continue-1]').tap();
+  await page.waitForFunction(() => !!window.__nrlState?.()?.cardWeek);
+  const ready = await page.evaluate(() => {
+    const s = window.__nrlState();
+    return { money: s.money, open: s.unlocks.facilities, built: s.facilities.length };
+  });
+  assert.deepEqual(ready, { ...before, open: [...before.open, 'physioCentre'] });
+  await openNav(page, 'build');
+  await build.locator('[data-facility="physioCentre"]').tap();
+  await page.locator('.nrl-placebar [data-place-go]').tap();
+  assert.deepEqual(await page.evaluate(() => {
+    const s = window.__nrlState();
+    const physio = s.facilities.find(f => f.defId === 'physioCentre');
+    return { money: s.money, spend: physio?.constructionSpend };
+  }), { money: before.money - 22_000, spend: 22_000 });
+  log('ok blueprint lock, free unlock across reload, and paid placement at iPhone widths');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -196,8 +244,12 @@ export async function runCardWeek(browser) {
     const option = page.locator('[data-nrl-card-week]');
     assert.equal(await option.isChecked(), false);
     await option.check();
+    const veteran = page.locator('[data-nrl-open-all]');
+    assert.match(await veteran.locator('..').textContent(), /open Office tiles now.*blueprints/i);
+    await veteran.check();
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
+    assert.equal(await page.evaluate(() => window.__nrlState().unlocks.screens === undefined), true);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.locator('[data-screen="club"]').tap();
@@ -400,6 +452,7 @@ export async function runCardWeek(browser) {
     assert.match(await freshStarter.getAttribute('aria-label'), /fatigue 0.*Starts at 100% energy/i);
     log('ok recovery hand limit, targeted play and refreshed Lineup at iPhone widths');
     await checkStaffSupplyPick(page, out, playerId);
+    await checkBlueprint(page, out);
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;

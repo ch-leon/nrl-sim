@@ -20,7 +20,8 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type CardDef, type CardKind, type CardTier } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type CardTier } from '../data/cards';
+import { FACILITY_CATALOG } from '../data/facility';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
 import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
@@ -45,6 +46,7 @@ import { weeklyWages } from './economy';
 import type { MatchEvent } from '../sim/events';
 import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetViews } from './recoveryCards';
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
+import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 export { recoveryCandidates } from './recoveryCards';
 
 /** Is this a card-week career? */
@@ -124,7 +126,7 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
   const def = cardDefById(cardId);
-  if (def?.kind === 'recovery') return 1;
+  if (def?.kind === 'recovery' || def?.kind === 'blueprint') return 1;
   const held = state.cardWeek?.hand.find(h => h.cardId === cardId);
   const active = activeCard(state, cardId);
   const player = active?.kind === 'trait' ? state.squad.find(p => p.id === active.playerId) : undefined;
@@ -133,9 +135,15 @@ function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
   return level === 3 ? null : (level + 1) as TraitLevel;
 }
 
+function blueprintRefusal(state: GameState, def: BlueprintCardDef): string | null {
+  if (isFacilityOpen(state, def.facility)) return `${FACILITY_CATALOG[def.facility].name} is already open.`;
+  return state.cardWeek?.hand.some(card => card.cardId === def.id) ? 'This blueprint is already in your hand.' : null;
+}
+
 /** Can `def` go in a pick now, before any dice? A player card may still sit out once it is rolled (resolveCard). */
 function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
+  if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
   if (!nextCardLevel(state, def.id)) return false;
   if (gambleRefusal(state, def)) return false;
   const held = state.cardWeek?.hand.find(h => h.cardId === def.id);
@@ -221,7 +229,7 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
 
 function existingCardFace(state: GameState, def: CardDef): OfferedCard | undefined {
   // A recovery card is a consumable, not an upgrade of the held face (which may be staff-marked).
-  if (def.kind === 'recovery') return undefined;
+  if (def.kind === 'recovery' || def.kind === 'blueprint') return undefined;
   const held = state.cardWeek?.hand.find(h => h.cardId === def.id);
   if (held) return held.offered;
   const active = activeCard(state, def.id);
@@ -247,7 +255,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, excludePlays: rea
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -564,7 +572,9 @@ function pickedCard(state: GameState, cw: CardWeekState, index: number, grant?: 
   if (!offer) return grant === undefined ? 'No pick is waiting.' : 'That pick is no longer waiting.';
   const card = offer.cards[index];
   if (!card) return 'There is no card there.';
-  return recruitUpgradeRefusal(state, card) ?? { at, card };
+  const def = card.kind === 'blueprint' ? cardDefById(card.cardId) : undefined;
+  const refusal = def?.kind === 'blueprint' ? blueprintRefusal(state, def) : recruitUpgradeRefusal(state, card);
+  return refusal ?? { at, card };
 }
 
 /** Take a pick into the hand, or apply its upgrade to a card already in play. */
@@ -618,6 +628,17 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
   const cw = state.cardWeek!;
   const def = cardDefById(card.cardId);
   if (!def || def.kind !== card.kind) return 'That card is no longer in the deck.';
+  if (card.kind === 'blueprint') {
+    if (def.kind !== 'blueprint') return 'That card is no longer in the deck.';
+    const refusal = blueprintRefusal(state, def);
+    if (refusal) return refusal;
+    const unlocks = state.unlocks!;
+    return {
+      state: { ...state, unlocks: { ...unlocks, facilities: [...unlocks.facilities, def.facility] },
+        cardWeek: { ...cw, history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'info', from: 'coach', text: facilityOpeningLine([def.facility]) }],
+    };
+  }
   const refusal = recruitUpgradeRefusal(state, card) ?? gambleRefusal(state, def);
   if (refusal) return refusal;
   if (card.kind === 'recovery') {
@@ -913,6 +934,7 @@ export interface CardFaceView {
   tier: CardTier;
   /** What it does, in a line. */
   effect: string;
+  buildCost?: number;
   /** A player card's man (and the dilemma's). */
   player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
   /** Eligible squad members and the effect each would get. */
@@ -974,6 +996,7 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
     case 'trait': return `+${level} trait ${level === 1 ? 'level' : 'levels'}.`;
     case 'decree': return def.kind === 'decree' ? def.effect : def.title;
     case 'recovery': return def.kind === 'recovery' ? recoveryEffect(def.id) : def.title;
+    case 'blueprint': return def.kind === 'blueprint' ? `Unlocks the ${FACILITY_CATALOG[def.facility].name}: ${def.benefit}.` : def.title;
     case 'cash': return def.kind === 'cash' ? `Bank +${fmtMoney(def.amount * CARD_WEEK.CASH_FACTOR[level])}.` : def.title;
   }
 }
@@ -986,6 +1009,7 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   trait: 'a player needs a boost.',
   cash: 'you need money now.',
   recovery: 'you have tired or injured players.',
+  blueprint: 'you want to build this facility.',
 };
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
@@ -1002,6 +1026,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   };
   // The facts to choose with (#846 play-test), as applyCard would settle them today.
   const previous = activeCard(state, def.id);
+  if (def.kind === 'blueprint') view.buildCost = FACILITY_CATALOG[def.facility].cost;
   if (card.kind === 'staff' && def.kind === 'staff') {
     view.detail = card.name;
     // The wage as applyCard sets it: the hire's wage (or the card hire's, on an upgrade) cut by the level's factor. Only a first hire waives a fee.
@@ -1064,7 +1089,8 @@ export function cardOfferView(state: GameState, grant?: number): { owed: number;
   if (!cw || !offer) return { owed: 0, starterLeft: 0, keepsLeft: 0, cards: [] };
   const blocked = pickBlocked(state);
   const cards = offer.cards.flatMap((card, index) => cardFaceView(state, card, index, nextCardLevel(state, card.cardId) ?? 3,
-    card.kind !== 'recovery' && (!!activeCard(state, card.cardId) || cw.hand.some(h => h.cardId === card.cardId))).map((view) => {
+    card.kind !== 'recovery' && card.kind !== 'blueprint'
+    && (!!activeCard(state, card.cardId) || cw.hand.some(h => h.cardId === card.cardId))).map((view) => {
     const taken = blocked ?? takeCard(state, index, grant);
     const takeRefusal = typeof taken === 'string' ? taken : null;
     const probe = blocked ?? playPickCard(state, index, view.targets?.[0]?.playerId, grant);
@@ -1104,7 +1130,7 @@ function commit(t: CardTake): void {
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
-    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!,
+    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks,
   });
   if (t.joined) bus.emit('player:signed', t.joined);
   for (const m of t.money) bus.emit('money:changed', {

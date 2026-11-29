@@ -5,7 +5,8 @@ import { __setStorage, __unlockSaves, captureSlot, flushSaveMeta, getActiveSlot,
 import { getState, loadState, setState, type GameState } from '../../core/state';
 import { careerNamespace, setCareerNamespace } from '../../core/storage/local';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, TICK_ORDER, weekHeld } from '../../core/time';
-import { WEEKLY_FATIGUE } from '../../data/cards';
+import { BLUEPRINT_CARDS, WEEKLY_FATIGUE } from '../../data/cards';
+import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { overallRating } from '../../data/player';
 import { homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../../systems/economy';
@@ -18,6 +19,7 @@ import { captureCampAction, confirmCampAction } from '../../systems/playerAssign
 import { currentSkillsCamp } from '../../systems/playerAssignments';
 import { awayPlayerIds } from '../../systems/playerAvailability';
 import { levelPointSpendMode, setSpendMode } from '../../systems/training';
+import { isFacilityOpen } from '../../systems/unlocks';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
 import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
@@ -44,6 +46,8 @@ interface LeagueMatchSample extends Kickoff {
   winnerId: string | null;
   decider: LeagueFixtureView['decider'];
 }
+interface FacilityMilestone { season: number; week: number; regularRoundsPlayed: number }
+interface BlueprintProgress { unlocked?: FacilityMilestone; firstPlaced?: FacilityMilestone }
 interface LeaguePersonaSeason extends CardPolicyStats {
   season: number;
   status: 'complete' | 'sacked' | 'partial';
@@ -68,6 +72,7 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   startersAtKickoff: number;
   startersAbove60: number;
   fixtures: LeagueMatchSample[];
+  blueprints?: { progress: Partial<Record<FacilityDefId, BlueprintProgress>>; built: FacilityDefId[] };
 }
 export interface LeaguePersonaResult {
   careerMode: 'league';
@@ -178,6 +183,25 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   const fatigueObserver = options.observeFatigue ? createFatigueObserver() : null;
   const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined) : null;
   const bonusPolicy = options.bonusEvents ? createLeagueBonusPolicy(options.bonusEvents, restAbove(config)) : null;
+  const blueprintProgress: Partial<Record<FacilityDefId, BlueprintProgress>> = {};
+  function observeBlueprints(state: GameState): void {
+    let point: FacilityMilestone | undefined;
+    const now = (): FacilityMilestone => {
+      if (!point) {
+        const view = leagueSeasonView(state);
+        const played = view?.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'league'
+          && f.status === 'completed' && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId)).length ?? 0;
+        point = { season: state.season, week: state.week, regularRoundsPlayed: played };
+      }
+      return point;
+    };
+    for (const { facility } of BLUEPRINT_CARDS) {
+      if (!isFacilityOpen(state, facility)) continue;
+      const progress = blueprintProgress[facility] ??= {};
+      progress.unlocked ??= now();
+      if (!progress.firstPlaced && state.facilities.some(f => f.defId === facility)) progress.firstPlaced = now();
+    }
+  }
   function sample(state: GameState, status: LeaguePersonaSeason['status']): LeaguePersonaSeason {
     const view = leagueSeasonView(state);
     if (!view) throw new Error('no real League is available to read');
@@ -222,6 +246,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         intervals:fatigueObserver.snapshot(),
         levelIII:cardPolicy?.progressionDiagnostics() ?? {held:[],activated:[]},
       }} : {}),
+      ...(cardPolicy ? { blueprints: { progress: structuredClone(blueprintProgress),
+        built: BLUEPRINT_CARDS.map(c => c.facility).filter(id => state.facilities.some(f => f.defId === id)) } } : {}),
       startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
     };
   }
@@ -277,8 +303,11 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         fatigueObserver?.begin(before);
         fatigueObserver?.capture('beforeOffers',before);
         cardPolicy?.settleOffers();
-        fatigueObserver?.capture('afterOffers',getState());
+        const afterOffers = getState();
+        if (cardPolicy && afterOffers.unlocks?.facilities !== before.unlocks?.facilities) observeBlueprints(afterOffers);
+        fatigueObserver?.capture('afterOffers',afterOffers);
         manager.weekly();
+        if (cardPolicy && getState().facilities !== afterOffers.facilities) observeBlueprints(getState());
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
         fatigueObserver?.capture('beforeRotation',getState());
@@ -341,6 +370,25 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
         `${event.showground.dueFatigue ?? 'n/a'} → ${event.showground.fatigueAfterReturn ?? 'n/a'}`,
         event.showground.consideredTooTired.length].join(' | ')} |`);
     }
+  }
+  if (results.some(r => r.seasons.some(s => s.blueprints))) {
+    const header = ['Persona', 'Difficulty', 'Seed', 'Season', ...BLUEPRINT_CARDS.map(c => FACILITY_CATALOG[c.facility].name)];
+    const round = (point?: FacilityMilestone) => point ? `S${point.season} R${point.regularRoundsPlayed}` : '—';
+    lines.push('', '## Blueprint unlocks and first placements', '',
+      'Each cell gives unlock / first placement, measured after the stated number of completed regular League rounds. Round 0 is before the first League round. A dash means the event had not happened by the endpoint.', '',
+      `| ${header.join(' | ')} |`, `| ${header.map(() => '---').join(' | ')} |`);
+    for (const result of results) for (const s of result.seasons) if (s.blueprints) {
+      const values = BLUEPRINT_CARDS.map(({ facility }) => {
+        const progress = s.blueprints!.progress[facility];
+        return `${round(progress?.unlocked)} / ${round(progress?.firstPlaced)}`;
+      });
+      lines.push(`| ${[result.persona, result.difficulty, result.seed, s.season, ...values].join(' | ')} |`);
+    }
+    const finished = results.flatMap(r => r.seasons.filter(s => s.season === 1 && s.status === 'complete' && s.blueprints));
+    const missing = (id: FacilityDefId) => finished.filter(s => !s.blueprints!.built.includes(id)).length;
+    const locked = (id: FacilityDefId) => finished.filter(s => !s.blueprints!.progress[id]?.unlocked).length;
+    const either = finished.filter(s => !['physioCentre', 'medicalBay'].every(id => s.blueprints!.built.includes(id as FacilityDefId))).length;
+    lines.push('', `Of ${finished.length} careers that finished season one, ${missing('physioCentre')} finished without a built Physio Centre, ${missing('medicalBay')} without a built Medical Bay, and ${either} without at least one of the two. Physio Centre remained locked in ${locked('physioCentre')} careers and Medical Bay in ${locked('medicalBay')}.`);
   }
   const problems = results.flatMap(r => r.problems.map(p => `- ${r.pack}/${r.persona}/${r.difficulty}/${r.seed}: ${p}`));
   return [...lines, '', '## Problems', ...(problems.length ? problems : ['None.']), ''].join('\n');

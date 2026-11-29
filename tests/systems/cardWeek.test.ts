@@ -910,6 +910,11 @@ describe('a League week with the card week on', () => {
 });
 
 describe('card-week save migrations', () => {
+  async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
+    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, home });
+    return startCardWeek({ ...state, unlocks: undefined }, newCardWeek(seed));
+  }
+
   function legacy(s: GameState, owed: number) {
     const cw = s.cardWeek!;
     const current = cw.offers[0]!;
@@ -923,7 +928,7 @@ describe('card-week save migrations', () => {
   }
 
   it('preserves the v36 resolved starter and fills the other owed pick with the legacy card stream', async () => {
-    const s = taken(playPickCard(planted(await career(37), 'analyst'), 0)).state;
+    const s = taken(playPickCard(planted(await beforeBlueprints(37), 'analyst'), 0)).state;
     const raw = legacy(s, 2);
     const bytes = JSON.stringify(raw);
     const result = migrateState(raw);
@@ -945,7 +950,7 @@ describe('card-week save migrations', () => {
   });
 
   it('keeps a same-season paid replacement without attributing it to the v36 staff card', async () => {
-    const s = taken(playPickCard(planted(await career(37), 'analyst'), 0)).state;
+    const s = taken(playPickCard(planted(await beforeBlueprints(37), 'analyst'), 0)).state;
     loadState(s);
     expect(releaseStaff('analyst')).toBe(true);
     const replacement = hireStaff('analyst')!;
@@ -964,7 +969,7 @@ describe('card-week save migrations', () => {
   });
 
   it('identifies older v37 offers without treating the old watermark as proof a match offer was shown', async () => {
-    const s = await career();
+    const s = await beforeBlueprints();
     const offers = s.cardWeek!.offers.map(({ grant: _grant, keptCardIds: _kept, ...offer }) => ({ ...offer, cards: offer.cards.slice(0, LEGACY_CARD_OFFER_SIZE) }));
     const match = { ...offers[0]!, kind: 'match', week: leagueSlot(s) };
     const old = { ...s, version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
@@ -976,7 +981,7 @@ describe('card-week save migrations', () => {
   });
 
   it('keeps a full v36 match queue, passed picks and already applied players and traits', async () => {
-    const base = await career(37);
+    const base = await beforeBlueprints(37);
     const target = base.squad[0]!.id;
     const withTrait = taken(playPickCard(planted(base, 'playmaker'), 0, target)).state;
     const withPlayer = taken(playPickCard(planted(withTrait, 'propSigning'), 0)).state;
@@ -998,7 +1003,7 @@ describe('card-week save migrations', () => {
 
   it('resolves the remaining UK v36 picks identically before and after choosing the UK pack', async () => {
     await preparePack('uk');
-    const s = await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, home: { town: 'London', country: 'GB' }, cardWeek: true });
+    const s = await beforeBlueprints(37, { town: 'London', country: 'GB' });
     expect(s.pack).toBe('uk');
     const raw = legacy(s, 3);
     try {
@@ -1129,7 +1134,7 @@ describe('League match offers', () => {
     // A strong squad used to trigger the fallback to a rival set play.
     for (let rng = 0; rng < 128; rng++) {
       const squad = rng % 2 === 0 ? state.squad : strongSquad;
-      const before = { ...state, squad, cardWeek: { ...state.cardWeek!, rng } };
+      const before = { ...state, squad, unlocks: undefined, cardWeek: { ...state.cardWeek!, rng } };
       const dealt = cardWeekTick(before);
       expect(cardWeekTick(before)).toEqual(dealt);
       const offer = dealt.cardWeek!.offers.slice(-1)[0]!;
@@ -1145,7 +1150,7 @@ describe('League match offers', () => {
       expect(rerolled.eventDeck).toEqual(state.eventDeck);
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
-    // Captured on main before staff could supply cards.
+    // Captured before staff supply, with blueprints ineligible because all facilities are open.
     expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"b0876eb0d64d6c6334f05d5c44bb23f844c2090902009981861535405603622d"`);
   });
 
@@ -1191,7 +1196,7 @@ describe('Phase 2 card levels', () => {
 
   it('gives seed 150’s Harley Kestwick Playmaker III at card Level II and extra rating at Level III', async () => {
     const state = await career(150);
-    const base = fillCardOffers({ ...state, cardWeek: newCardWeek(150) }, LEGACY_CARD_OFFER_SIZE);
+    const base = fillCardOffers({ ...state, unlocks: undefined, cardWeek: newCardWeek(150) }, LEGACY_CARD_OFFER_SIZE);
     const pick = base.cardWeek!.offers[2]!;
     const index = pick.cards.findIndex(c => c.kind === 'player' && c.player.name === 'Harley Kestwick');
     expect(index).toBeGreaterThanOrEqual(0);

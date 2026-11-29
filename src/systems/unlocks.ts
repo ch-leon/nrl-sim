@@ -3,7 +3,7 @@ import { getState, setState, type GameState } from '../core/state';
 import { bus } from '../core/events';
 import { registerTickHook, TICK_ORDER } from '../core/time';
 import { SEASON_ROUNDS } from '../config';
-import { FACILITY_CATALOG, type FacilityDefId } from '../data/facility';
+import { FACILITY_CATALOG, STARTING_FACILITIES, type FacilityDefId } from '../data/facility';
 import type { LeagueReadState } from './leagueSeasonView';
 import { SCREEN_UNLOCK_LADDER, isScreenOpen, ladderReason, leagueUnlockProgress, registerScreenUnlockSystem } from './screenUnlocks';
 
@@ -17,7 +17,7 @@ export const UNLOCK_LADDER: readonly {
   reason: string;
   screens?: readonly string[];
 }[] = [
-  { facilities: ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'], trigger: 'start', reason: 'Open from the start' },
+  { facilities: STARTING_FACILITIES, trigger: 'start', reason: 'Open from the start' },
   { facilities: ['videoRoom', 'physioCentre'], trigger: 'roundOrWin', round: 2, reason: 'Opens at round 2, or after your first win' },
   { facilities: ['coachsOffice'], trigger: 'home', reason: 'Opens after your first home game' },
   { facilities: ['scoutOffice', 'medicalBay'], trigger: 'round', round: 5, reason: 'Opens at round 5' },
@@ -34,10 +34,11 @@ export function isFacilityOpen(state: Pick<GameState, 'unlocks'>, id: FacilityDe
 }
 
 /** Without a state (or in Classic) the Classic wording; a League career's names its league rounds. */
-export function unlockReason(id: FacilityDefId, state?: LeagueReadState): string {
+export function unlockReason(id: FacilityDefId, state?: Partial<LeagueReadState> & Pick<GameState, 'cardWeek'>): string {
+  if (state?.cardWeek) return 'Needs its blueprint card';
   const row = UNLOCK_LADDER.find((r) => r.facilities.includes(id))!;
-  if (row.trigger !== 'lastRoundOrReputation' || !state?.competitions?.leagueCareer) return ladderReason(state, row.reason);
-  const rounds = leagueUnlockProgress(state)?.regularRounds;
+  if (row.trigger !== 'lastRoundOrReputation' || !state?.league || !state.competitions?.leagueCareer) return ladderReason(state, row.reason);
+  const rounds = leagueUnlockProgress({ ...state, league: state.league })?.regularRounds;
   return rounds ? `Opens at league round ${rounds}, or reputation 40` : 'Opens at the last league round, or reputation 40';
 }
 
@@ -47,7 +48,7 @@ export function unlockReason(id: FacilityDefId, state?: LeagueReadState): string
  * played, so `week` (the hook's look-ahead) does not move its ladder.
  */
 export function unlocksDue(state: GameState): FacilityDefId[] {
-  if (!state.unlocks) return [];
+  if (!state.unlocks || state.cardWeek) return [];
   const league = leagueUnlockProgress(state);
   let home: boolean, win: boolean;
   if (league) ({ home, win } = league);
@@ -73,6 +74,11 @@ export function unlocksDue(state: GameState): FacilityDefId[] {
   }).flatMap((row) => row.facilities.filter((id) => !isFacilityOpen(state, id)));
 }
 
+export function facilityOpeningLine(ids: readonly FacilityDefId[]): string {
+  const names = ids.map(id => FACILITY_CATALOG[id].name).join(', ');
+  return `${names} ${ids.length === 1 ? 'is' : 'are'} open. Build when the club can afford it.`;
+}
+
 export function registerUnlockSystem(): void {
   registerScreenUnlockSystem();
   // After results/reputation, before autosave. Counters advance after all hooks:
@@ -87,13 +93,13 @@ export function registerUnlockSystem(): void {
     const screensComplete = SCREEN_UNLOCK_LADDER.every((row) => isScreenOpen(s, row.id));
     setState({ unlocks: complete && screensComplete ? undefined : { ...s.unlocks, facilities } });
     if (due.length) {
-      const names = due.map((id) => FACILITY_CATALOG[id].name).join(', ');
-      bus.emit('ui:notify', { from: 'coach', kind: 'info', text: `${names} ${due.length === 1 ? "is" : "are"} open. Build when the club can afford it.` });
+      bus.emit('ui:notify', { from: 'coach', kind: 'info', text: facilityOpeningLine(due) });
     }
   });
 }
 
 /** The existing Settings opt-out from staged unlocks. No immediate save or notification. */
 export function openAllUnlocks(): void {
-  setState({ unlocks: undefined });
+  const { cardWeek, unlocks } = getState();
+  setState({ unlocks: cardWeek && unlocks ? { facilities: unlocks.facilities } : undefined });
 }

@@ -6,6 +6,7 @@
 // Tiers: grey is the everyday card, gold the rarer, stronger one. Weights are
 // relative within the cards eligible for a pick. Money is in dollars.
 import type { AttackCoachSpeciality, Position, StaffRole } from '../core/state';
+import { FACILITY_CATALOG, type FacilityDefId } from './facility';
 import { POSITIONS } from './player';
 import { isBasePlayId, type BasePlayId } from './plays';
 import type { TraitId } from './traits';
@@ -54,6 +55,7 @@ export const CARD_WEEK = {
 /** The first save format that recognises recovery cards on an offer or in hand. */
 export const RECOVERY_CARD_SAVE_VERSION = 42;
 export const STAFF_CARD_SAVE_VERSION = 43;
+export const BLUEPRINT_SAVE_VERSION = 44;
 
 /** The ordinary set-play card keeps its existing upgrade chain. */
 const COACHED_PLAY_PREFIX = 'staff-play:';
@@ -144,7 +146,22 @@ export const DECREES: readonly DecreeCardDef[] = [
   { id: 'nextManUp', kind: 'decree', title: 'Next man up', tier: 'gold', weight: 0, effect: '+3 rating for interchange players when they come on.' },
 ];
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef;
+export interface BlueprintCardDef extends CardBase { kind: 'blueprint'; facility: FacilityDefId; benefit: string }
+
+export const BLUEPRINT_CARDS: readonly BlueprintCardDef[] = ([
+  { facility: 'videoRoom', tier: 'grey', weight: 4, benefit: 'players gain more training XP' },
+  { facility: 'physioCentre', tier: 'grey', weight: 4, benefit: 'players recover fatigue faster' },
+  { facility: 'coachsOffice', tier: 'grey', weight: 4, benefit: 'more coach calls become available' },
+  { facility: 'scoutOffice', tier: 'grey', weight: 4, benefit: 'better free agents and lower signing fees' },
+  { facility: 'medicalBay', tier: 'gold', weight: 2, benefit: 'injured players get back sooner' },
+  { facility: 'teamGym', tier: 'gold', weight: 2, benefit: 'players gain more training XP' },
+  { facility: 'academy', tier: 'gold', weight: 2, benefit: 'more juniors come through each season' },
+  { facility: 'grandstand', tier: 'gold', weight: 2, benefit: 'home games bring in more gate money' },
+] satisfies Pick<BlueprintCardDef, 'facility' | 'tier' | 'weight' | 'benefit'>[]).map(def => ({
+  ...def, kind: 'blueprint', id: `blueprint:${def.facility}`, title: `${FACILITY_CATALOG[def.facility].name} blueprint`,
+}));
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -177,6 +194,7 @@ export const CARDS: readonly CardDef[] = [
   { id: 'cashInjection', kind: 'cash', title: 'Cash injection', tier: 'grey', weight: 8, amount: 15_000 },
   { id: 'marqueeGamble', kind: 'dilemma', title: 'Marquee gamble', tier: 'gold', weight: 3, margin: PLAYER_CARD_MARGIN.gold, patience: -1 },
   ...RECOVERY_CARDS,
+  ...BLUEPRINT_CARDS,
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */
