@@ -534,12 +534,6 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
   if (competitions && typeof competitions === 'object' && 'leagueCareer' in competitions) {
-    // A v45 League save has the current shape except for Training cards and
-    // Assistant Coach cadence. Check its declared format before stamping v46.
-    if (version === TRAINING_CARD_SAVE_VERSION - 1) {
-      const problem = validateInput(cur, version);
-      if (problem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: problem };
-    }
     let state = cur as unknown as GameState;
     if (version === 32) state = createOpenCupOffer({...structuredClone(state),version:SAVE_VERSION,competitionRewards:[]});
     if (version === 33 || version === 34 || version === 35) state = {...state,version:SAVE_VERSION};
@@ -565,7 +559,15 @@ function migrateChecked(raw: unknown): MigrateResult {
     const trip = problem ? repairClosedSeasonTrip(state) : null;
     const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
       ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
-    if (trip && !leagueCareerStateProblem(trip.state)) return { ok: true, outcome: 'repaired', state: identifyOffers(trip.state), repairs: [...repairs, trip.repair] };
+    const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
+    // Check the declared format for a v45 save before allowing the v46 fields.
+    // The trip repair can make a previous save valid in its original format.
+    if (version === TRAINING_CARD_SAVE_VERSION - 1 && (!problem || repairedTrip)) {
+      const previous = { ...(repairedTrip?.state ?? state), version };
+      const invalid = validateInput(previous, version);
+      if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
+    }
+    if (repairedTrip) return { ok: true, outcome: 'repaired', state: identifyOffers(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
     return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
       reason: 'corrupt', message: problem.message }
       : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: identifyOffers(state), repairs };
