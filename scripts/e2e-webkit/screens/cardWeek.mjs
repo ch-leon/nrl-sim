@@ -680,7 +680,7 @@ export async function runCardWeek(browser) {
     await page.evaluate(() => {
       const state = window.__nrlState();
       const cardId = 'rare-signing:five-eighth';
-      const player = { ...state.squad[0], position: 'five-eighth' };
+      const player = { ...state.squad[0], id: 'rare-signing-preview', position: 'five-eighth' };
       state.cardWeek.hand = [{
         cardId, level: 1, gotSeason: state.season, gotWeek: state.week,
         offered: { cardId, kind: 'player', player, salary: player.deal.salary },
@@ -693,11 +693,13 @@ export async function runCardWeek(browser) {
       await page.setViewportSize({ width, height });
       assert.equal(await title.textContent(), 'Five-Eighth off the market');
       assert.equal(await signing.locator('.nrl-card-tier').textContent(), 'Rare');
-      await title.scrollIntoViewIfNeeded();
       assert.ok(await title.evaluate(node => {
+        node.scrollIntoView({ block: 'center' });
         const box = node.getBoundingClientRect();
         const scroll = node.closest('.nrl-modal-scroll').getBoundingClientRect();
-        return box.left >= scroll.left - 1 && box.right <= scroll.right + 1 && node.scrollWidth <= node.clientWidth + 1;
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return node.contains(hit) && box.left >= scroll.left - 1 && box.right <= scroll.right + 1
+          && node.scrollWidth <= node.clientWidth + 1;
       }), 'The rare signing title fits in the Cards screen');
       await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-rare-signing.png`) });
     }
