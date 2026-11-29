@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const CARDS = '[data-cards-screen]';
@@ -367,6 +367,60 @@ async function checkBoosterCard(page, out) {
   log('ok Booster pick, hand, target rows and Lineup at both phone sizes at Larger text');
 }
 
+async function checkSponsorDeal(page, out) {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await openNav(page, 'club');
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('youngGuns')), null);
+  const pick = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Young guns' });
+  assert.equal(await pick.getAttribute('aria-label'), 'Young guns. Club, Sponsor, Common, Free');
+  assert.match(await pick.textContent(), /aged 21 or under.*Pays \$16,000/);
+  assert.doesNotMatch(await pick.textContent(), /Level [IV]/);
+  await pick.getByRole('button', { name: 'Play Young guns now' }).tap();
+  const closePick = page.locator('.nrl-card-modal .nrl-screen-x');
+  if (await closePick.count()) await closePick.tap();
+  await openNav(page, 'cards');
+  const active = page.locator('[data-active-sponsor]');
+  assert.match(await active.textContent(), /0 of 4 matches with 2 young starters, 4 matches left/);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await active.scrollIntoViewIfNeeded();
+  assert.ok(await active.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+  }), 'The sponsor deal fits in portrait at Larger text');
+  await page.screenshot({ animations: 'disabled', path: join(out, '375x667-sponsor-active.png') });
+
+  await page.setViewportSize({ width: 667, height: 375 });
+  await openNav(page, 'club');
+  // Guarantee eligible starters while playing a real League match through the phone controls.
+  await page.evaluate(() => {
+    const state = window.__nrlState();
+    for (const player of state.squad) player.age = 21;
+    state.settings.weekSummary = true;
+  });
+  const summary = page.locator('[data-week-summary]');
+  for (let step = 0; step < 8; step++) {
+    await playPhoneWeek(page);
+    await summary.waitFor();
+    const left = await page.evaluate(() => window.__nrlState().cardWeek.sponsorDeal?.matchesLeft);
+    if (left === 3) {
+      const line = summary.locator('[data-summary-sponsor]');
+      assert.match(await line.textContent(), /1 of 4 matches with 2 young starters, 3 matches left/);
+      await line.scrollIntoViewIfNeeded();
+      assert.ok(await line.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+      }), 'The sponsor progress line fits in the phone week summary');
+      await page.screenshot({ animations: 'disabled', path: join(out, '667x375-sponsor-summary.png') });
+      await summary.locator('[data-summary-close]').tap();
+      log('ok sponsor choice and active deal on phone, with progress after a played League match');
+      return;
+    }
+    await summary.locator('[data-summary-close]').tap();
+    if (await closePick.count()) await closePick.tap();
+  }
+  assert.fail('The phone career did not reach a counted League match');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -622,6 +676,7 @@ export async function runCardWeek(browser) {
         return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
       }), 'The Card week guide text fits within the phone viewport');
     }
+    await checkSponsorDeal(page, out);
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;

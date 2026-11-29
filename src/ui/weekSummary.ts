@@ -1,6 +1,7 @@
 import { crossedFatigueLines } from '../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { strikeText } from '../systems/cardWeek';
+import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals';
 // src/ui/weekSummary.ts — the weekly summary card (#368): what changed since the
 // last card (the training gains, who got hurt or banned and who is back, the
 // money in and out by line, and the board's mood), shown once the club is back
@@ -44,6 +45,8 @@ const STAT_WORD: Readonly<Record<keyof PlayerStats, string>> = {
 export interface WeekSnapshot {
   cardGrants?: number;
   strikes?: CardWeekState['strikes'];
+  sponsorProgress?: string;
+  sponsorResult?: CardWeekState['sponsorResult'];
   season: number;
   week: number;
   preseason?: GameState['preseason'];
@@ -59,8 +62,11 @@ export interface WeekSnapshot {
 /** The club now, for the card to compare against later. `runwayWeeks` is the money tile's. */
 export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): WeekSnapshot {
   const chip = boardChip(s, runwayWeeks);
+  const sponsorProgress = sponsorProgressLine(s);
   return {
     ...(s.cardWeek ? { cardGrants: s.cardWeek.grants, strikes: s.cardWeek.strikes } : {}),
+    ...(sponsorProgress ? { sponsorProgress } : {}),
+    ...(s.cardWeek?.sponsorResult ? { sponsorResult: s.cardWeek.sponsorResult } : {}),
     season: s.season,
     week: s.week,
     ...(s.competitions?.leagueCareer ? { elapsedIntervals: s.competitions.calendar!.elapsedIntervals } : {}),
@@ -83,6 +89,7 @@ export type BoardMood = 'happy' | 'watching' | 'worried';
 export interface WeekSummary {
   newCardPicks?: number;
   strikes?: string[];
+  sponsor?: string;
   fatigueCrossings?: readonly string[];
   /** Advances the card covers: 1 for a week, more for a ▾ run. */
   weeks: number;
@@ -172,8 +179,12 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
   const why = after.board ? `${after.board.text} (${RISK_WORD[after.board.risk].toLowerCase()})` : 'every objective on track';
   const newCardPicks = (after.cardGrants ?? 0) - (before.cardGrants ?? 0);
   const strikes = after.strikes?.log.slice(before.strikes?.season === after.strikes.season ? before.strikes.count : 0).map(strike => strikeText(strike)) ?? [];
+  const result = after.sponsorResult;
+  const sponsor = result && result !== before.sponsorResult ? sponsorResultLine(result)
+    : after.sponsorProgress !== before.sponsorProgress ? after.sponsorProgress : undefined;
   return {
     ...(strikes.length ? { strikes } : {}),
+    ...(sponsor ? { sponsor } : {}),
     ...(newCardPicks > 0 ? { newCardPicks } : {}),
     weeks,
     title,
@@ -263,6 +274,7 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
     el('span', { class: `nrl-summary-net ${v.net < 0 ? 'nrl-summary-down' : 'nrl-summary-up'}`, text: `${fmtSigned(v.net)} net` }),
     el('p', { text: `In ${fmtMoneyShort(v.moneyIn)}${moneyIn.length ? `: ${capList(moneyIn).join(' · ')}` : ''}` }),
     el('p', { text: `Out ${fmtMoneyShort(-v.moneyOut)}${moneyOut.length ? `: ${capList(moneyOut).join(' · ')}` : ''}` }),
+    ...(v.sponsor ? [el('p', { text: v.sponsor, attrs: { 'data-summary-sponsor': '' } })] : []),
   );
   // The board's line is "why · patience a/b": the why reads first, the patience under it, muted.
   const cut = v.board.text.lastIndexOf(' · patience ');
