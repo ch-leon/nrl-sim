@@ -361,7 +361,7 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
 export interface Applied {
   state: GameState;
   money: { amount: number; reason: string; booked?: boolean }[];
-  news: { text: string; kind: 'info' | 'success' | 'danger' }[];
+  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach' }[];
   /** Why the choice couldn't go ahead (replaces its outcome line), e.g. a signing that fell through. */
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */

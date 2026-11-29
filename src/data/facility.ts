@@ -7,6 +7,8 @@ export type FacilityDefId =
   | 'canteen' | 'sponsorBoard' | 'grandstand' | 'academy'
   | 'coachsOffice' | 'scoutOffice' | 'medicalBay' | 'teamGym';
 
+export const STARTING_FACILITIES = ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'] as const satisfies readonly FacilityDefId[];
+
 export type FacilitySpecial =
   | 'income' | 'gate' | 'recruitQuality' | 'injuryRecovery' | 'morale';
 

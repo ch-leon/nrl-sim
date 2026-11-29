@@ -12,7 +12,7 @@ import { bus } from './events';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS } from '../data/player';
-import type { FacilityDefId } from '../data/facility';
+import { STARTING_FACILITIES, type FacilityDefId } from '../data/facility';
 import { BOARD, LEAGUE, DEFAULT_DIFFICULTY, difficultyMultipliers, type Difficulty } from '../config';
 import { FINANCE_STARTING_CASH } from '../data/financeRules';
 import { admitOpeningSquad, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, type CapAccount, type SignedDeal } from '../systems/cap';
@@ -132,7 +132,7 @@ export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
  * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = 43;
+export const SAVE_VERSION = 44;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -300,7 +300,7 @@ export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource }
   | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
   | { cardId: string; kind: 'staff'; name: string }
   | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' }
+  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' }
   | { cardId: string; kind: 'recovery' });
 
 /** The remaining cards in a pick and when they were drawn. */
@@ -400,7 +400,7 @@ export interface GameState {
   season: number; // starts at 1
   squad: Player[];
   facilities: PlacedFacility[];
-  /** Absent means everything is open: old saves and the veteran skip. */
+  /** Absent means facilities and Office tiles are all open. */
   unlocks?: { facilities: FacilityDefId[]; screens?: string[] | undefined } | undefined;
   freeAgents: Player[];
   playerPopulation: PlayerPopulation;
@@ -594,7 +594,7 @@ export function buildNewGameState(
     season: 1,
     squad,
     facilities: [],
-    ...(options.openAll ? {} : { unlocks: { facilities: ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'] as FacilityDefId[], screens: [] } }),
+    ...(options.openAll ? {} : { unlocks: { facilities: [...STARTING_FACILITIES], screens: [] } }),
     freeAgents,
     playerPopulation: initialPlayerPopulation({ season: 1, squad, freeAgents, league }),
     league,

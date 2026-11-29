@@ -14,6 +14,7 @@ import { clearLiveMatch } from './liveMatchRecord';
 import { admitGeneratedPeople, initialPlayerPopulation } from './playerCareer';
 import { hashString } from './rivals';
 import { commitUndo } from './undo';
+import { STARTING_FACILITIES } from '../data/facility';
 
 export interface LeagueCareerOptions extends NewGameOptions {
   clubName: string;
@@ -59,6 +60,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     candidate.freeAgents = admitted.players;
     candidate.playerPopulation = { ...admitted.playerPopulation, shortlistIds: admitted.players.map(p => p.id) };
     // Card week (#846, Labs): the career remembers it, with three picks owed and the first on show.
+    if (options.cardWeek && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
     const career = options.cardWeek ? startCardWeek(candidate, newCardWeek(seed)) : candidate;
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);

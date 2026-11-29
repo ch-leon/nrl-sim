@@ -64,6 +64,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Facility blueprints in Card week.** Four buildings start open. Play a blueprint to open any of the other eight before paying its usual Build cost. [Card week rules](../specs/846-card-week.md#cards).
+
 - **Card week Slice 1a balance run** measured the free-card baseline in 480 AU Local League careers. [On-vs-off report](../specs/858-card-week-balance.md)
 
 - **Cards from staff.** Your Welfare Manager can slip a Recovery card into the pick, and your Attack Coach can teach a set play from his speciality. They try after every third League match they watch, and rerolls keep their marked cards. [Card week rules](../specs/846-card-week.md#cards).

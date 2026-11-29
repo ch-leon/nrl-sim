@@ -24,7 +24,7 @@ import {
   type FacilityDefId,
   type FacilityDef,
 } from '../../data/facility';
-import type { PlacedFacility } from '../../core/state';
+import type { GameState, PlacedFacility } from '../../core/state';
 import { isFacilityOpen, unlockReason } from '../../systems/unlocks';
 import type { LeagueReadState } from '../../systems/leagueSeasonView';
 import { getState } from '../../core/state';
@@ -111,8 +111,8 @@ export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<Bu
  * Why a facility can't be built now, or null when it can: a unique one already
  * on the grounds, or the money short ("Need $23,390 more"). Pure.
  */
-export function buildBlocker(def: Pick<FacilityDef, 'id' | 'cost' | 'unique'>, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState>): string | null {
-  if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state.league ? { ...state, league: state.league } : undefined);
+export function buildBlocker(def: Pick<FacilityDef, 'id' | 'cost' | 'unique'>, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'>): string | null {
+  if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state);
   if (def.unique && state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
   if (state.money < def.cost) return `Need ${fmtMoney(def.cost - Math.max(0, state.money))} more`;
   return null;

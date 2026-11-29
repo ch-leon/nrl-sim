@@ -908,7 +908,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       veteran.setAttribute('data-nrl-open-all', '');
       const veteranRow = mk('label', 'nrl-title-veteran');
       veteranRow.appendChild(veteran);
-      veteranRow.appendChild(mk('span', '', "I've played before: open every building and Office tile now"));
+      const veteranLabel = mk('span', '');
+      veteranRow.appendChild(veteranLabel);
       foot.appendChild(veteranRow);
       // Card week (#846): a Labs test, offered on a League career only while its switch is on.
       const cardWeek = mk('input', '');
@@ -917,6 +918,12 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const cardWeekRow = mk('label', 'nrl-title-veteran');
       cardWeekRow.appendChild(cardWeek);
       cardWeekRow.appendChild(mk('span', '', 'Card week (test): pick a card after each League match'));
+      const refreshVeteranLabel = (): void => {
+        veteranLabel.textContent = cardWeek.checked
+          ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
+          : "I've played before: open every building and Office tile now";
+      };
+      cardWeek.addEventListener('change', refreshVeteranLabel);
       const refreshCardWeek = (): void => {
         if (experimentOn('card-week')) {
           if (!cardWeekRow.parentNode) foot.insertBefore(cardWeekRow, build);
@@ -924,6 +931,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           cardWeek.checked = false;
           if (cardWeekRow.parentNode === foot) foot.removeChild(cardWeekRow);
         }
+        refreshVeteranLabel();
       };
       foot.appendChild(build);
       refreshCardWeek();
