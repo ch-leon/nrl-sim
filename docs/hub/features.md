@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 - **One-match boosters in Card week.** Give one available player +10, +15 or +20 Strength, Speed, Stamina or Footy IQ for the next club match. The card and Lineup name the match and show the stat change. Your Analyst can bring a free Booster after every third played League match. [Card week rules](../specs/846-card-week.md#cards).
 
+- **Booster previews show the real gain.** Picks and Lineup include existing match bonuses when showing the stat change. You cannot spend a new Booster on a stat that will already be at 100 for that match.
+
 - **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week signing fees.** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card week rules](../specs/846-card-week.md#cards).
