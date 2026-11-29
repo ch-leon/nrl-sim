@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Coach calls keep their place.** Buttons for regular calls stay under your finger as temporary calls come and go during the same set.
+
 - **Sponsor deals in Card week.** Play Winning run, Cup night or Young guns for a cash payout if you meet the deal. Cards and the week summary show progress. [Card week rules](../specs/846-card-week.md#cards).
 
 - **One-match boosters in Card week.** Give one available player +10, +15 or +20 Strength, Speed, Stamina or Footy IQ for the next club match. The card and Lineup name the match and show the stat change. Your Analyst can bring a free Booster after every third played League match. [Card week rules](../specs/846-card-week.md#cards).
