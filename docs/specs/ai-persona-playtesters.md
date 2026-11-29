@@ -180,3 +180,114 @@ Only real soak problems retain its existing nonzero exit. Do not refresh a
 checked baseline to conceal a regression; inspect the report and leave balance
 retunes to follow-up work. This baseline is measurement evidence, not a target
 for how strong each persona should be.
+
+
+## Normal League and Card Week (#857)
+
+The existing Classic command and its baselines are unchanged. For a matched
+comparison use both of these commands with the same seeds, packs and difficulties:
+
+```bash
+npm run soak -- --personas all --career-mode league --pack au --difficulties normal --seasons 1 --seeds 1 --jobs 2 --json work/league-off.json
+npm run soak -- --personas all --card-week --pack au --difficulties normal --seasons 1 --seeds 1 --jobs 2 --json work/league-on.json
+```
+
+Both arms use the same normal slot, initial division, calendar and ordinary
+persona decisions. Annual choices retain the starting division to avoid comparing
+different grades after promotion. Each season starts and ends with a production
+slot save/import that must reload without repairs. These commands have their own
+JSON and Markdown outputs; Classic baselines and diary options do not apply.
+
+- Bots resolve opening picks (one keep), match picks (two) and Decrees (one),
+  using real pick and hand actions, skipping refused choices and passing only
+  when no suitable action can be taken. Decrees take effect on selection. The
+  min-maxer ranks visible player improvements, useful recovery, liquidity,
+  suitable traits, set plays and staff. Casual and newcomer prefer the first
+  available card. Careless evaluates visible value on a good roll and shuffles
+  on a slip. All slips use the existing persona mistake rates on a separate
+  seeded stream, so more card choices do not reshuffle the ordinary policy.
+- Before a match, min-maxer benches tired starters above 40, casual above 60,
+  newcomer above 80, and careless never rests anyone. A starter rests only
+  when there is a fit, fresher replacement; the bot can miss a change at its
+  usual mistake rate. If a legal fatigue recovery card can help a starter
+  above 60, it is played; a legal injury repair is used on the longest injury.
+  A card not immediately useful can be held. A full hand can be cleared to
+  leave room for the next pick.
+- Both arms try Skills Camp using the same preferred order; Card Week skips
+  anyone above that persona's rest threshold. They do not enter Open Cup or
+  the individual challenge editions in this baseline, so this is not evidence
+  about a calendar with all optional events switched on.
+- Saved fixture IDs pair kick-off and full-time observations; trials, League
+  rounds, League finals, other tournaments and forfeits remain separate.
+  Forfeits count in the saved League record, but never in the kick-off fatigue
+  denominator. Starter fatigue is measured after passive recovery, at the real
+  kick-off. Injuries are in-game own-player match injuries; hurt player-weeks
+  count squad members still injured after weekly treatment, not the sum of
+  estimated absence at the time the injuries happened. Cash at round 7 is after
+  that League fixture settles, not calendar week 7. Round-7 cash is null if
+  the career did not reach it.
+- The season row reports League wins/draws/losses, ladder, strikes, board
+  patience, injuries, hurt player-weeks, bonus entries, cards kept and played
+  by kind, recoveries, and distinct card IDs first reaching level III. Raw
+  rows include the calendar week and regular League rounds already completed
+  at each level III transition, to distinguish mid-season from a late upgrade.
+  Partial and sacked careers are visibly separate endpoints. The report does
+  not change any tuning or claim balance from a one-seed smoke run.
+
+### Optional bonus-event cohorts (#858 preparation)
+
+Leave the ordinary Skills Camp-only comparison unchanged. To test a busier
+calendar, add the **same** opt-in flag to **both** matched commands:
+
+```bash
+npm run soak -- --personas all --career-mode league --bonus-events cup-showground --pack au --difficulties normal --seasons 1 --seeds 2 --jobs 4 --json work/bonus-au-off.json
+npm run soak -- --personas all --card-week --bonus-events cup-showground --pack au --difficulties normal --seasons 1 --seeds 2 --jobs 4 --json work/bonus-au-on.json
+```
+
+- `cup` accepts the real Open Cup offer at the first playable week of a season.
+  Subsequent ties are earned by actual results; a knockout, forfeit or bye is
+  not an extra played tie. `cup-showground` adds the first Showground
+  individual challenge, not the invitation-only edition.
+- At the last registration week, the Showground bot prefers a fit selected
+  starter and then the strongest fit alternative. It reviews the production
+  eligibility and cover first, then skips candidates above the persona's fatigue
+  line. Those skipped players are recorded independently from rejected roster
+  requests. At departure the bot withdraws a booked player above its line
+  rather than fabricating a late substitution; otherwise it uses the normal
+  start and finish commands. Production eligibility failures at departure are
+  recorded separately. A completed event is verified after the actual return.
+- Output additionally records entry week, played Cup ties, participant choices
+  and refusals, fatigue at departure decision and after return, and the real
+  match-day bench IDs. The season bonus-event count includes a completed
+  Skills Camp, a completed Showground, and each Cup tie actually played.
+  Don't pool these optional cohorts with the ordinary matched baseline or
+  assume that offering an event means the club qualified or could field a player.
+- Cup advancement and challenge awards depend on actual play. Cards can improve
+  squad strength and extend the Cup run; report that exposure change, not just
+  aggregate fatigue. Sampling a few Normal seeds verifies the policy path, not
+  a conclusion about game balance or tuning across all difficulties.
+
+#### Observe fatigue and card progression without changing decisions
+
+Add `--observe-fatigue` to either League arm for raw JSON instrumentation.
+The bots still choose recovery and rest from **stored fatigue before advancing**
+using their existing thresholds; they do not use the new forecast as policy
+input. For each interval, data shows the same production weekly recovery rule
+applied to the current booked side before offers, after offers, before and after
+rotation, and immediately before advancing. Starter and bench roles are recorded
+separately. Fatigue for the real side is joined to the final projection by
+unique saved fixture ID and player ID. A fixture not yet scheduled when the
+button is pressed (such as an unmaterialised Cup draw) is identified as such.
+Late formation or availability changes can change roles without changing a
+player's correctly projected fatigue. Nonplaying intervals are not evidence of
+a match start or an avoided exposure.
+
+Successful fatigue wipe, ice baths and injury repair are logged separately
+with each affected player's exact before/after injury, stored fatigue and
+projected kickoff fatigue. The coarse before/after-offer snapshots also include
+recruits and other card actions and cannot be used to attribute fatigue changes
+to a single card. The raw record separately dates each card ID's first level
+III in the hand and its first actual level III activation, retaining the
+existing combined first-seen stat. Bench/lineup, cards, seeds and results are
+otherwise unchanged. Do not read "number of actual tired starters" alone as the
+number who would have started tired without recovery or team selection.

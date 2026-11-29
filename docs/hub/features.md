@@ -45,6 +45,8 @@ What's in the game, with the PR that added each.
 
 ## UI and accessibility
 
+- The right edge of lineup cards responds to taps on small landscape phones without losing the pitch’s scroll cue ([#746](https://github.com/ch-leon/nrl-sim/issues/746)).
+
 - Broadcast Quiet look ([PR](https://github.com/ch-leon/nrl-sim/pull/381))
 - 5-tab bar ([PR](https://github.com/ch-leon/nrl-sim/pull/436)). On a phone, the game plays in landscape: holding it upright shows “Turn your phone sideways” with a Cards shortcut in Card week careers, and the Android app locks to landscape.
 - Three-tap onboarding, Undo ([PR](https://github.com/ch-leon/nrl-sim/pull/380))
@@ -64,7 +66,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- The right edge of lineup cards responds to taps on small landscape phones without losing the pitch’s scroll cue ([#746](https://github.com/ch-leon/nrl-sim/issues/746)).
+- **Card week Slice 1a balance run** measured the free-card baseline in 480 AU Local League careers. [On-vs-off report](../specs/858-card-week-balance.md)
+
+- **Cards from staff.** Your Welfare Manager can slip a Recovery card into the pick, and your Attack Coach can teach a set play from his speciality. They try after every third League match they watch, and rerolls keep their marked cards. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week recovery cards.** Clear one player's fatigue, take 30 fatigue off the squad, or cut two weeks off an injury. Hold up to two recovery cards or play another straight from a pick. [Card week rules](../specs/846-card-week.md#cards).
 
