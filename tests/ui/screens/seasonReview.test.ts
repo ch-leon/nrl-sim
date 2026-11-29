@@ -215,6 +215,29 @@ it('shows the first-season line for season 1 only, even after rollover', () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('isolates right-to-left player names from counts and ages in the season review (#624)', () => {
+  const name = 'محمد بن عبد الرحمن';
+  stubDocument();
+  setState(createNewGame('RTL review', 624));
+  try {
+    const tree = openSeasonReview({
+      season: 2, ladderPosition: 2, premiership: false, topScorer: { name, tries: 27 },
+      review: { potm: { total: 19, best: { name, count: 12 } }, retired: [{ name, age: 38 }] },
+    }) as unknown as StubNode;
+    const value = (label: string) => tree.querySelectorAll('.nrl-review-line')
+      .find(row => row.children[0]?.textContent === label)?.children[1];
+    const cases = [
+      ['Top try-scorer', `${name} (27)`],
+      ['Player of the match', `19 awards in matches you watched · most: ${name} (12)`],
+      ['Retired', `${name} (38)`],
+    ] as const;
+    for (const [label, text] of cases) {
+      expect(value(label)?.children.map(child => [child.tagName, child.textContent])).toEqual([['BDI', name]]);
+      expect(value(label)?.textContent).toBe(text);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('routes only the exact live League close to next-league choice, rechecking on click', () => {
   stubDocument();
   const s = createNewGame('Review choice', 574);
