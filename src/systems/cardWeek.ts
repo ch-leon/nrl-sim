@@ -184,7 +184,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'booster') {
     if (state.version < BOOSTER_CARD_SAVE_VERSION || !nextCardLevel(state, def.id)) return false;
     const match = boosterMatch(state);
-    return !!match && boosterTargets(state, match).length > 0;
+    return !!match && boosterTargets(state, match, def.stat).some(({ before }) => before < STAT_MAX);
   }
   if (def.kind === 'training') return state.version >= TRAINING_CARD_SAVE_VERSION && trainingTargets(state, def.stat).length > 0;
   if (!nextCardLevel(state, def.id)) return false;
@@ -742,13 +742,15 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     const match = boosterMatch(state);
     if (!match) return 'There is no scheduled match to boost yet.';
     if (targetId && cw.matchBoosters?.some(b => b.playerId === targetId)) return 'That player already has a booster for this match.';
-    const targets = boosterTargets(state, match);
+    const targets = boosterTargets(state, match, def.stat);
     if (!targets.length) return 'No eligible squad players can take a booster for this match.';
-    if (!targetId) return 'Choose a player for the booster.';
+    if (!targetId) return targets.some(({ before }) => before < STAT_MAX) ? 'Choose a player for the booster.'
+      : `All eligible players are already at maximum ${def.statLabel} for this match.`;
     const target = targets.find(({ player }) => player.id === targetId);
     if (!target) return 'That player is unavailable for this match.';
-    const { player, slot } = target;
-    const line = boosterStatLine(player, def, level, match.label, slot);
+    const { player, before } = target;
+    if (before >= STAT_MAX) return `That player is already at maximum ${def.statLabel} for this match.`;
+    const line = boosterStatLine(before, def, level, match.label);
     return {
       state: { ...state, cardWeek: { ...cw, matchBoosters: [...(cw.matchBoosters ?? []), { cardId: def.id, level, playerId: player.id }],
         history: recordCard(cw, state, def.id, 'play') } },
@@ -1234,9 +1236,10 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     const match = boosterMatch(state);
     view.targets = [];
     if (match) {
-      const targets = boosterTargets(state, match).map(({ player, slot }) => ({
-        playerId: player.id, name: player.name, starter: slot !== undefined, label: boosterStatLine(player, def, level, match.label, slot),
-      }));
+      const targets = boosterTargets(state, match, def.stat).filter(({ before }) => before < STAT_MAX)
+        .map(({ player, starter, before }) => ({
+          playerId: player.id, name: player.name, starter, label: boosterStatLine(before, def, level, match.label),
+        }));
       view.targets = targets;
       const first = targets[0];
       view.detail = first ? `${first.name}: ${first.label}` : match.label;

@@ -87,7 +87,7 @@ who cross either injury line as fatigue rises or they recover.
 | Saved rival recruit or set play | Squad or Club | Player or Set play | The recruit transfers with his career history at the Common player card fee. His former club receives a fit replacement at the same position. The set play goes into the playbook for free. | Already in the hand or a waiting pick in an older save. |
 | Cap boost | Special | Specialty | Free Gold card. Each copy permanently raises the salary cap by one level. The face shows the new annual cap. | The current cap level plus Cap boosts in the hand is below three. |
 | Training: Strength, Speed, Stamina, Footy IQ | Matchday | Training | Common and free. Choose a squad player to gain up to 2 points permanently in that stat, capped at his own ceiling and the stat maximum. Each copy is used once. | At least one squad player who is not away has at least one point of room in that stat. |
-| Boosters: Strength, Speed, Stamina, Footy IQ | Matchday | Booster | Common and free. Give one player +10/+15/+20 at Levels I/II/III for the next club match. | A match is scheduled and at least one squad player can take a booster. |
+| Boosters: Strength, Speed, Stamina, Footy IQ | Matchday | Booster | Common and free. Give one player up to +10/+15/+20 at Levels I/II/III for the next club match. | A match is scheduled and an eligible squad player has room in that stat. |
 
 The calendar and the club’s facilities determine [weekly fatigue](#weekly-fatigue) alongside these card rules.
 
@@ -162,10 +162,14 @@ a card into your hand while short of cash and play it once you can afford the di
 Play a Booster on one available squad player before the next League match,
 final or Open Cup tie. Pick and hand show the projected stat and match, with
 starters first in the player picker. Lineup shows the staged boost. A held
-duplicate raises its level. The boost applies once, up to the stat maximum,
-even above the player's development ceiling. It sits outside the Decree and
-levelled-play team-sheet bonus cap. Only the saved match sheet gets the gain,
-and the card expires after that fixture even if the player stayed in reserve.
+duplicate raises its level. The preview includes positional fit and team-sheet
+bonuses for the projected starters and interchange. A reserve shows his natural
+stat until picked. Playing rechecks that the stat has room and leaves the card
+and any keeps in place if it is already at the maximum. The boost applies once,
+up to the stat maximum, even above the player's development ceiling. It sits
+outside the Decree and levelled-play team-sheet bonus cap. Only the saved match
+sheet gets the gain. A staged card expires after that fixture even if the
+player stayed in reserve or his stat reached the maximum before kick-off.
 
 **Sponsor deals.** Keep copies in separate hand slots. Playing one fixes its
 payout and starts the deal. Cards shows the running deal and the week summary
