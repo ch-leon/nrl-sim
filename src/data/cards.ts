@@ -62,6 +62,16 @@ export const CAP_BOOST_SAVE_VERSION = 45;
 export const TRAINING_CARD_SAVE_VERSION = 46;
 /** The first save with Booster cards, staged boosts or Analyst supply progress. */
 export const BOOSTER_CARD_SAVE_VERSION = 47;
+export const SPONSOR_CARD_SAVE_VERSION = 48;
+
+export const CARD_SPONSOR = {
+  WEIGHT: 3,
+  winningRun: { matches: 5, wins: 3, payoutMultiple: 2.5 },
+  cupNight: { matches: 1, payoutMultiple: 1.5 },
+  youngGuns: { matches: 4, starters: 2, maxAge: 21, payoutMultiple: 2 },
+} as const;
+
+export type SponsorDealId = 'winningRun' | 'cupNight' | 'youngGuns';
 
 export const CARD_BOOSTER = {
   GAIN: { 1: 10, 2: 15, 3: 20 },
@@ -200,7 +210,17 @@ export interface BoosterCardDef extends CardBase {
   statLabel: string;
 }
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef;
+export interface SponsorCardDef extends CardBase { id: SponsorDealId; kind: 'sponsor' }
+
+export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
+  { id: 'winningRun', title: 'Winning run' },
+  { id: 'cupNight', title: 'Cup night' },
+  { id: 'youngGuns', title: 'Young guns' },
+] satisfies Pick<SponsorCardDef, 'id' | 'title'>[]).map(def => ({
+  ...def, kind: 'sponsor', family: 'Club', type: 'Sponsor', tier: 'common', weight: CARD_SPONSOR.WEIGHT,
+}));
+
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
@@ -258,6 +278,7 @@ export const CARDS: readonly CardDef[] = [
   { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
   ...TRAINING_CARDS,
   ...BOOSTER_CARDS,
+  ...SPONSOR_CARDS,
 ];
 
 /** The history's id for a pick passed rather than taken. No card has it. */

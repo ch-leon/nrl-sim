@@ -1,5 +1,5 @@
 import { withLastMatch } from './cardWeek';
-import { CARD_BOOSTER, cardDefById } from '../data/cards';
+import { CARD_BOOSTER, CARD_SPONSOR, cardDefById } from '../data/cards';
 import { applyMatchWeeklyFatigue, weeklyFatigueOf } from './weeklyFatigue';
 import { cardSheetBonuses } from './cardBonuses';
 import { leagueFixtureView } from './leagueSeasonView';
@@ -275,10 +275,13 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const structural = hasStructuralCalendar(before);
   const knockout = structural ? calendarKnockout(before, fixture) : isFinalsRound(fixture.round);
   const context = structural ? calendarFixtureContext(before, fixture) : undefined;
+  // Players cannot change clubs during a live interval. The frozen nine decides who started.
+  const youngStarters = before.cardWeek?.sponsorDeal?.cardId === 'youngGuns'
+    ? before.squad.filter(p => p.age <= CARD_SPONSOR.youngGuns.maxAge && playedIds.includes(p.id)).length : undefined;
   const applied = applyResult(before, fixture, {
     homeScore: sim.homeScore,
     awayScore: sim.awayScore,
-  });
+  }, youngStarters);
   if (applied === before) return () => {};
   commitMatchState(applied, {
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
