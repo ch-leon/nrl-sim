@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Build counts the debt.** The Build list and placement bar now show the same amount still needed for a new facility, including when the club's cash is negative.
+
 - **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week faces show family, type, tier and play price.** Picks, held cards and active cards share the face. Rare signings can appear at all nine positions, and cards show Free to play. [Card week rules](../specs/846-card-week.md#the-pick-screen).
