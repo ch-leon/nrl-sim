@@ -4,6 +4,7 @@ import { createNewGame, getState, loadState, SAVE_VERSION, type GameState } from
 import { earnMoney, spendMoney } from '../../src/data/club';
 import { FINANCE_STARTING_CASH, FINANCE_TIERS } from '../../src/data/financeRules';
 import { bus } from '../../src/core/events';
+import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import {
   __setStorage, __unlockSaves, exportOriginalSave, importSave, installImportedSave, LAST_PRE_FINANCE_VERSION, loadSlot, save, setActiveSlot, writeSlot,
 } from '../../src/core/save';
@@ -139,7 +140,7 @@ describe('rejected import', () => {
     const destinationBytes = bytes.get(slotKey(1));
     const old = JSON.stringify({ ...destination, version: 27 });
     expect(importSave(old)).toMatchObject({ ok: false, message: expect.stringMatching(/older version.*start a new career/i) });
-    expect(installImportedSave(old, 1)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
+    expect(installImportedSave(old, 1)).toMatchObject({ ok: false, message: CLASSIC_RETIRED_TEXT });
     expect(bytes.get(slotKey(1))).toBe(destinationBytes);
     expect(exportOriginalSave(1)).toBe(destinationBytes);
     expect(JSON.parse(destinationBytes!).version).toBe(SAVE_VERSION);

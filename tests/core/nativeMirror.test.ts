@@ -19,6 +19,7 @@ import { APP_PLATFORM, IS_IOS_APP } from '../../src/platform';
 import { CACHE_KEY, STUB_KEY, commercialStorage } from '../../src/commercial/entitlements';
 import { FIRST_RUN_KEY } from '../../src/commercial/demo';
 import { LOG_MODE_KEY as OVERLAY_LOG_MODE_KEY } from '../../src/ui/screens/matchOverlay';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import capacitorConfig from '../../capacitor.config';
 
 // docs/specs/ios.md Phase 2: in the iOS app every storage-layer write of a mirrored key
@@ -666,9 +667,8 @@ describe('boot on iOS, through save.ts', () => {
     const mirror = new NativeMirror(native.api, quiet());
     const storage = fakeStorage();
     __setStorage(mirroredStorage(storage, mirror));
-    createNewGame('Mirror FC', 7);
     setActiveSlot(2);
-    save(getState());
+    save(await prepareLeagueCareer({ clubName: 'Mirror FC', seed: 7 }));
     await Promise.resolve(); // the meta sidecar is written a microtask later
     await mirror.idle();
     expect(native.files.get(F(slotKey(2)))).toBe(storage.map.get(slotKey(2)));

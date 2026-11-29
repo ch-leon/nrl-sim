@@ -694,11 +694,11 @@ function slotPlace(state: GameState, place?: (state: GameState) => number): { la
 
 /** Write `state` to `slot`. Returns false (after warning + ui:notify) on failure. */
 export function writeSlot(slot: number, state: GameState, expectedOriginal?: string | null, verifyPayload = false): boolean {
-  return persistSlot(getStore(), slot, state, expectedOriginal, {verifyPayload});
+  return persistSlot(getStore(), slot, state, expectedOriginal, {verifyPayload, preserveClassic: expectedOriginal !== undefined});
 }
 
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
-  options: {parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean}): boolean {
+  options: {parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean}): boolean {
   if (savesLocked) return false;
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
@@ -719,7 +719,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       if (approved.preserve) store.keepCorrupt(original, slot);
     }
     const payload = JSON.stringify(state);
-    if (original !== null && approved?.classic && original !== payload) retireClassicSlot(store.storage, slot);
+    if (options.preserveClassic && original !== null && approved?.classic && original !== payload) retireClassicSlot(store.storage, slot);
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
     const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
     if (options.current && !options.current()) return false;
@@ -1536,7 +1536,7 @@ export function installImportedSave(text: string, slot: number): ImportResult {
   }
   const verify = !!installed.state.competitions?.leagueCareer || hasExecutableCupRewards(installed.state) || installed.state.competitionRewards.length > 0;
   if (verify) {
-    const options = {verifyPayload: true, current, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
+    const options = {verifyPayload: true, current, preserveClassic: true, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
     if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
       return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
     return installed;
