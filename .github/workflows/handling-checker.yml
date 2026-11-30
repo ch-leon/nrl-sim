@@ -3,30 +3,26 @@ on:
   push:
     branches: [codex/match-handling-review]
 permissions:
-  contents: read
-  models: read
+  pull-requests: write
 jobs:
-  review:
+  request-review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
-        issue: [932, 931]
+        pr: [933, 934]
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Review the complete PR diff against the issue
+      - name: Request GitHub Copilot code review at the current PR head
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          ISSUE: ${{ matrix.issue }}
-        run: python3 scripts/handling-checker/review.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: checker-${{ matrix.issue }}
-          path: checker-report
-          if-no-files-found: ignore
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ matrix.pr }}
+        run: |
+          status=$(curl --silent --show-error --output reply.json --write-out '%{http_code}' \
+            --request POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            "https://api.github.com/repos/ch-leon/nrl-sim/pulls/$PR/copilot-code-review")
+          jq '{message,failure_reason,status,id}' reply.json
+          case "$status" in
+            200|201|202|204|409) echo "Review requested or already in progress." ;;
+            *) exit 1 ;;
+          esac
