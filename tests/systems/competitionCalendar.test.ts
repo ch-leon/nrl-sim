@@ -23,6 +23,7 @@ import { validateCurrent } from '../../src/core/saveValidation';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { stubDocument } from '../ui/stubDom';
+import { FORFEIT_SCORE } from '../../src/config';
 
 interface Started { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData }
 let starts: Started[];
@@ -431,6 +432,65 @@ describe('structural calendar freeze recovery', () => {
       expect(run.weeksPlayed).toBe(3);
       expect(getState().season).toBe(2);
       expect(getState().competitions!.instances.find(i => i.definition.id === 'league')!.status).toBe('completed');
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('notifies once when a failed developer match commit settles with the existing tie-order forfeit', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      workerThatFinishes();
+      const state = activate();
+      const { instance, fixture } = currentCalendarFixtures(state)[0]!;
+      const rival = state.league.clubs.find(club => club.id === fixture.awayId)!;
+      const winnerId = instance.tieOrder[0]!;
+      systems();
+      __blockCalendarResults(true);
+      registerTickHook('allow-forfeit-settlement', 41, () => __blockCalendarResults(false));
+      const notices: string[] = [];
+      bus.on('ui:notify', ({ text }) => { if (text.includes('recorded as a forfeit')) notices.push(text); });
+
+      await within(advanceUntil({ kind: 'weeks', weeks: 1 }, async () => {}));
+
+      expect(errors).toHaveBeenCalledWith('the fast-forwarded match failed to land', expect.any(Error));
+      expect(getState().week).toBe(2);
+      expect(getState().competitions!.instances[0]!.fixtures[0]).toMatchObject({
+        status: 'completed',
+        result: {
+          homeScore: winnerId === fixture.homeId ? FORFEIT_SCORE : 0,
+          awayScore: winnerId === fixture.awayId ? FORFEIT_SCORE : 0,
+          winnerId,
+          decider: 'forfeit',
+        },
+      });
+      expect(notices).toEqual([`Week 1 vs ${rival.name}: recorded as a forfeit.`]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('does not notify when the developer calendar settles a rival-only leftover forfeit', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const state = prototype();
+      const league = state.competitions!.instances[0]!;
+      const rivalId = state.league.clubs.find(club => !league.entrantIds.includes(club.id))!.id;
+      league.entrantIds = league.entrantIds.map(id => id === state.clubId ? rivalId : id);
+      league.tieOrder = league.tieOrder.map(id => id === state.clubId ? rivalId : id);
+      league.fixtures = league.fixtures.map(fixture => ({
+        ...fixture,
+        homeId: fixture.homeId === state.clubId ? rivalId : fixture.homeId,
+        awayId: fixture.awayId === state.clubId ? rivalId : fixture.awayId,
+      }));
+      activate(state);
+      const notify = vi.fn();
+      bus.on('ui:notify', notify);
+
+      advanceWeek();
+
+      expect(getState().competitions!.instances[0]!.fixtures[0]!.result?.decider).toBe('forfeit');
+      expect(notify).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
     }
