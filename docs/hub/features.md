@@ -446,4 +446,5 @@ Newest first; merge dates in UTC.
 - In a developer career, a toast names your match if the calendar records it as a forfeit after the result fails to register.
 - Rare signing cards in Card week now read “Five-Eighth off the market” and show the Rare label on the card face.
 - A played Match Booster expires at season close or if its match is withdrawn, forfeited or removed from the calendar.
+- On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.

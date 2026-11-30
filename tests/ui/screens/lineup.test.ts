@@ -68,3 +68,19 @@ describe('Long press to swap on touch (#731 review)', () => {
     expect(body.querySelector('[data-spot="s0"]')!.attrs['data-selected']).toBeUndefined();
   });
 });
+
+describe('Pitch tile names', () => {
+  it('keeps shared surnames distinguishable by initial and by slot when initials match', () => {
+    const { lineup, squad } = getState();
+    ['Alex Trescothick', 'Avery Trescothick', 'Arlo Trescothick', 'Blake Trescothick'].forEach((name, slot) => {
+      squad.find((p) => p.id === lineup.starters[slot])!.name = name;
+    });
+
+    openLineupScreen();
+
+    const body = document.body as unknown as StubNode;
+    const labels = lineup.starters.slice(0, 4).map((_, slot) =>
+      body.querySelector(`[data-spot="s${slot}"]`)!.querySelector('.nrl-pcard-name')!.textContent);
+    expect(labels).toEqual(['FB · A. Trescothick', 'W1 · A. Trescothick', 'W2 · A. Trescothick', 'B. Trescothick']);
+  });
+});

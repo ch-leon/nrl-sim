@@ -1008,3 +1008,176 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   await ctx.close();
   return report.steps.filter((s) => !s.ok).length + report.errors.length;
 }
+
+/** #624 item 4: long names in the pitch, season history and contracts. */
+export async function runLongNames(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'long-names');
+  mkdirSync(out, { recursive: true });
+  let failed = 0;
+  for (const [width, height] of [[667, 375], [375, 667], [390, 844]]) {
+    // Upright fine-pointer windows expose the sheets below the touch phone's rotate prompt.
+    const landscape = width > height;
+    const ctx = await browser.newContext({
+      viewport: { width, height },
+      ...(landscape ? { isMobile: true, hasTouch: true, userAgent: IPHONE_UA } : {}),
+    });
+    await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    const page = await ctx.newPage();
+    const press = (selector) => page.locator(selector).first()[landscape ? 'tap' : 'click']();
+    const snapshot = async (name) => {
+      await page.locator('.nrl-screen-region').waitFor();
+      const hint = page.locator('.nrl-screen-region .nrl-hint-x');
+      if (await hint.isVisible()) await hint.click();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => {})));
+      });
+      await page.screenshot({ path: join(out, `${width}x${height}-${name}.png`) });
+    };
+    const check = async (name, fn) => {
+      const problems = await fn();
+      if (problems.length) failed++;
+      log(`${problems.length ? 'FAIL' : 'ok '} long names ${width}x${height} ${name}${problems.length ? ` — ${problems.join('; ')}` : ''}`);
+    };
+    try {
+      await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
+      await page.goto(BASE);
+      await setupStep(page, 2);
+      await page.locator('[data-nrl-clubname]').fill('Long Names FC');
+      await setupStep(page, 3);
+      await page.locator('[data-nrl-open-all]').check();
+      await press('[data-nrl-start]');
+      await confirmStartingLeague(page, press);
+      await press('[data-expansion-work]');
+      await press('.nrl-tutorial-skip');
+      await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
+      await page.evaluate(() => {
+        const s = window.__nrlState();
+        s.lineup.tactics = { attack: 'expansive', defence: 'compressed' };
+        // Match the reported summary while retaining the seeded bench and sale offers.
+        const picked = new Set([...s.lineup.starters, ...s.lineup.bench]);
+        const startersAndBench = s.squad.filter((p) => picked.has(p.id));
+        s.squad = [...startersAndBench, ...s.squad.filter((p) => !picked.has(p.id)).slice(0, 16 - startersAndBench.length)];
+        const positions = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'];
+        for (const [slot, id] of s.lineup.starters.entries()) {
+          const player = s.squad.find((p) => p.id === id);
+          player.position = positions[slot];
+          player.stats = { speed: 56, strength: 56, stamina: 56, handling: 56, kicking: 56, footyIQ: 56 };
+        }
+        for (const [slot, name] of ['Alexander Trescothick-Woolloomooloo', 'Benjamin Trescothick-Woolloomooloo'].entries()) {
+          s.squad.find((p) => p.id === s.lineup.starters[slot]).name = name;
+        }
+        s.history.push({
+          season: 1, ladderPosition: 1, premiership: true, wins: 18, draws: 2, losses: 4,
+          topScorer: { name: 'Alexander Trescothick-Woolloomooloo', tries: 31 }, review: {},
+        });
+      });
+      for (const size of ['normal', 'larger']) {
+        await press('.nrl-nav [data-nav-more]');
+        await press('.nrl-nav-sheet [data-screen="settings"]');
+        await press(`.nrl-settings-textsize [data-seg="${size}"]`);
+        await press('.nrl-settings-modal .nrl-screen-x');
+        await press('.nrl-nav [data-screen="squad"]');
+        if (!await page.locator('.nrl-lineup-field').count()) await press('[data-squad-view="pitch"]');
+        await snapshot(`${size}-lineup`);
+        await check(`${size} Lineup summary and nine distinct, whole pitch tiles`, async () => {
+          const pitch = await screenProblems(page, {
+            box: '.nrl-lineup', rows: '.nrl-pitch-cards > .nrl-pcard', all: '.nrl-pitch-cards > .nrl-pcard',
+            primary: ['[data-squad-more]'], exit: SHEET_EXIT,
+          }, { l: 0, t: 0, r: 0, b: 0 });
+          const labels = await page.evaluate(() => {
+            const summary = document.querySelector('.nrl-lineup-summary');
+            const range = document.createRange();
+            range.selectNodeContents(summary);
+            const r = range.getBoundingClientRect();
+            const sub = summary.parentElement.getBoundingClientRect();
+            const names = ['s0', 's1'].map((slot) => {
+              const name = document.querySelector(`[data-spot="${slot}"] .nrl-pcard-name`);
+              range.setStart(name.firstChild, 0);
+              range.setEnd(name.firstChild, 2);
+              return range.getBoundingClientRect().right <= name.getBoundingClientRect().right + 1
+                ? name.textContent : '';
+            });
+            return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
+              fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
+          });
+          return [...pitch.problems,
+            ...(labels.count === 9 ? [] : [`expected nine pitch tiles, got ${labels.count}`]),
+            ...(labels.fit ? [] : ['the fit count is clipped or missing']),
+            ...(labels.names[0]?.startsWith('A. ') && labels.names[1]?.startsWith('B. ') ? [] : ['the shared surname is not distinguished by initials']),
+          ];
+        });
+        await press('.nrl-lineup [data-squad-more]');
+        await snapshot(`${size}-plan`);
+        await check(`${size} Plan shows attack and defence`, () => page.locator('[data-plan]').evaluate((plan) => {
+          const rect = plan.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(plan);
+          const text = range.getBoundingClientRect();
+          return /Expansive · Compressed/i.test(plan.textContent) &&
+            text.left >= Math.max(0, rect.left) - 1 && text.right <= Math.min(innerWidth, rect.right) + 1 &&
+            text.bottom <= rect.bottom + 1 ? [] : [`the plan text is clipped (${Math.round(text.width)}×${Math.round(text.height)} in a ${Math.round(rect.width)}×${Math.round(rect.height)} button)`];
+        }));
+        await press('[data-plan]');
+        await press('[data-plan-done]');
+        await press(SHEET_EXIT);
+
+        await press('.nrl-nav [data-nav-more]');
+        await press('.nrl-nav-sheet [data-screen="history"]');
+        await snapshot(`${size}-history`);
+        await check(`${size} History scorer, Review and Books`, async () => {
+          const history = await screenProblems(page, {
+            box: '.nrl-history', rows: '[data-history-season]', exit: SHEET_EXIT,
+            primary: ['.nrl-history-review', '.nrl-history-books'],
+          }, { l: 0, t: 0, r: 0, b: 0 });
+          const scorer = await page.locator('[data-history-season] .nrl-history-player').evaluate((el) => {
+            const name = document.createRange();
+            name.selectNode(el.firstChild);
+            return el.textContent.includes('Alexander Trescothick-Woolloomooloo') &&
+              name.getClientRects().length <= 3 && el.scrollWidth <= el.clientWidth + 1;
+          });
+          return [...history.problems, ...(scorer ? [] : ['the scorer name is cramped or overflows'])];
+        });
+        await press(SHEET_EXIT);
+
+        await press('.nrl-nav [data-nav-more]');
+        await press('.nrl-nav-sheet [data-screen="finance"]');
+        await press('[data-finance-contracts]');
+        await check(`${size} Contracts Release and Sell`, async () => {
+          const id = await page.locator('[data-contract-sell]').evaluateAll((buttons) => {
+            const sharedSurname = window.__nrlState().lineup.starters.slice(0, 2);
+            return buttons.find((button) => button.textContent.startsWith('SELL ') &&
+              !sharedSurname.includes(button.dataset.contractSell))?.dataset.contractSell;
+          });
+          if (!id) return ['no player with a sale offer'];
+          const row = `[data-contract="${id}"]`;
+          if (size === 'normal') {
+            await page.evaluate((id) => {
+              const player = window.__nrlState().squad.find((p) => p.id === id);
+              player.name = 'Christopher Schoonover-Woolloomooloo';
+            }, id);
+            await press('.nrl-contracts [data-back]');
+            await press('[data-finance-contracts]');
+          }
+          await page.locator(row).scrollIntoViewIfNeeded();
+          await snapshot(`${size}-contracts`);
+          const contract = await screenProblems(page, {
+            box: '.nrl-contracts', rows: `${row} .nrl-btn`, exit: SHEET_EXIT,
+            primary: [`${row} .nrl-contract-actions button:nth-child(2)`, `${row} [data-contract-sell]`],
+          }, { l: 0, t: 0, r: 0, b: 0 });
+          const name = await page.locator(`${row} .nrl-contract-name`).textContent();
+          return [...contract.problems, ...(name === 'Christopher Schoonover-Woolloomooloo' ? [] : ['the long contract name is missing'])];
+        });
+        await press(SHEET_EXIT);
+      }
+    } catch (error) {
+      failed++;
+      log(`FAIL long names ${width}x${height} — ${error.message}`);
+      await page.screenshot({ path: join(out, `${width}x${height}-failure.png`) }).catch(() => {});
+    } finally {
+      await ctx.close();
+    }
+  }
+  return failed;
+}
