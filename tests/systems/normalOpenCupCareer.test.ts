@@ -7,7 +7,7 @@ import { bus, type Events } from '../../src/core/events';
 import { getState, loadState, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
-import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward } from '../../src/core/time';
+import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward, unregisterTickHook } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -431,3 +431,24 @@ it.each(['watched', 'worker', 'shared rival'] as const)(
   },
   25000
 );
+
+it('does not show the developer notice for a leftover forfeit in a normal League career', async () => {
+  await start('au', 42, 'decline');
+  until(5);
+  const state = getState();
+  const { instance, fixture } = calendar.currentCalendarFixtures(state)
+    .find(({ fixture }) => fixture.homeId === state.clubId || fixture.awayId === state.clubId)!;
+  unregisterTickHook('matchday-player');
+  const notify = vi.fn();
+  bus.on('ui:notify', notify);
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    play();
+    const settled = getState().competitions!.instances.find(i => i.id === instance.id)!
+      .fixtures.find(f => f.id === fixture.id)!;
+    expect(settled.result?.decider).toBe('forfeit');
+    expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('recorded as a forfeit') }));
+  } finally {
+    errors.mockRestore();
+  }
+});
