@@ -11,11 +11,12 @@ import { BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, type DecreeId }
 import { PLAY_IDS, PLAYS_BY_ID } from '../../src/data/plays';
 import { runMatch } from '../../src/match/league/match';
 import { cardHandView, cardOfferView, plantCard, playCard, playChosenCard, playPickCard, startCardWeek, takeCard } from '../../src/systems/cardWeek';
+import { __blockCalendarResults, settleStructuralCalendar } from '../../src/systems/competitionCalendar';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
-import { chooseOpenCupEntry, previewOpenCupEntry } from '../../src/systems/openCupEntry';
+import { chooseOpenCupEntry, previewOpenCupEntry, requestOpenCupWithdrawal } from '../../src/systems/openCupEntry';
 import { LINEUP_SLOTS, statsAt } from '../../src/systems/lineup';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { lineupBoosterLabels } from '../../src/systems/matchBoosters';
@@ -289,6 +290,7 @@ describe('one-match boosters', () => {
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.state.cardWeek!.hand).toEqual(held.cardWeek!.hand);
+    expect(spent.cardWeek!.matchBoosters).toEqual([{ cardId: 'booster:strength', level: 1, playerId: id }]);
     expect(loaded.state.cardWeek!.matchBoosters).toEqual(spent.cardWeek!.matchBoosters);
     loadState(loaded.state);
 
@@ -383,6 +385,107 @@ describe('one-match boosters', () => {
     expect(migrateState({ ...previous, cardWeek: { ...cw,
       matchBoosters: [{ cardId: face.cardId, playerId: previous.squad[0]!.id, level: 1 }] } }).ok).toBe(false);
     expect(migrateState({ ...previous, staff: [{ ...analyst, cardSupplyMatches: 1 }] }).ok).toBe(false);
+  });
+});
+
+describe('unused match boosters', () => {
+  function stageSpeed(state: GameState, playerId: string): GameState {
+    return action(playPickCard(action(plantCard(state, 'booster:speed')), 0, playerId)).state;
+  }
+
+  function playNextWithoutBoost() {
+    const next = leagueSeasonView(getState())!.next!;
+    if (next.slot! > getState().week) advanceWeeks(next.slot! - getState().week);
+    const state = getState();
+    const id = state.lineup.starters[1]!;
+    const speed = statsAt(state.squad.find(p => p.id === id)!, 'winger').speed;
+    const match = kickoff();
+    expect(match.fixture.id).toBe(next.fixture.id);
+    expect(match.own.roster!.find(p => p.id === id)?.stats?.speed).toBe(speed);
+    finish(match);
+  }
+
+  it('clears a stranded booster at season close and leaves the new season opener unboosted', async () => {
+    const state = await beforeLeagueMatch();
+    const boosters = stageSpeed(state, state.lineup.starters[1]!).cardWeek!.matchBoosters!;
+    expect(boosters).toHaveLength(1);
+    const last = state.competitions!.calendar!.slots.length;
+    advanceWeeks(last - state.week);
+    expect(getState().week).toBe(last);
+    expect(leagueSeasonView(getState())!.next).toBeUndefined();
+    // Simulate a saved, unused boost whose match is already gone by season close.
+    setState({ cardWeek: { ...getState().cardWeek!, matchBoosters: boosters } });
+    advanceWeek();
+    const closed = getState();
+    expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
+    expect(closed.cardWeek!.matchBoosters).toEqual([]);
+
+    const preview = previewLeagueEntry(closed, leagueSeasonView(closed)!.division.id);
+    if (!preview.ok) throw new Error(preview.message);
+    const started = acceptLeagueEntry(closed, preview.preview);
+    if (!started.ok) throw new Error(started.message);
+    loadState(started.state);
+    expect(getState().season).toBe(state.season + 1);
+    expect(getState().cardWeek!.matchBoosters).toEqual([]);
+    playNextWithoutBoost();
+  }, 45_000);
+
+  it('spends the booster on an Open Cup withdrawal and leaves the next match unboosted', async () => {
+    const before = await beforeLeagueMatch();
+    const preview = previewOpenCupEntry(before);
+    if (!preview.ok) throw new Error(preview.message);
+    const entered = chooseOpenCupEntry(before, { ...preview.preview, choice: 'enter' });
+    if (!entered.ok) throw new Error(entered.message);
+    loadState(entered.state);
+    for (let i = 0; i < 12 && leagueSeasonView(getState())?.next?.instance.definition.name !== 'Open Cup'; i++) advanceWeeks(1);
+    const tie = leagueSeasonView(getState())!.next!;
+    expect(tie.instance.definition.name).toBe('Open Cup');
+    if (tie.slot! > getState().week) advanceWeeks(tie.slot! - getState().week);
+    const state = getState();
+    const staged = stageSpeed(state, state.lineup.starters[1]!);
+    const withdrawal = previewOpenCupEntry(staged);
+    if (!withdrawal.ok) throw new Error(withdrawal.message);
+    const requested = requestOpenCupWithdrawal(staged, withdrawal.preview);
+    if (!requested.ok) throw new Error(requested.message);
+    loadState(requested.state);
+
+    advanceWeek();
+    expect(weekHeld()).toBe(false);
+    expect(getState().competitions!.openCupEntry!.current.withdrawal!.fulfilled).toMatchObject({
+      fixtureId: tie.fixture.id, result: { decider: 'forfeit' },
+    });
+    expect(getState().cardWeek!.matchBoosters).toEqual([]);
+    playNextWithoutBoost();
+  }, 30_000);
+
+  it('spends the booster on a matchday forfeit and leaves the next match unboosted', async () => {
+    const state = await beforeLeagueMatch();
+    const fixture = leagueSeasonView(state)!.next!.fixture;
+    const staged = stageSpeed(state, state.lineup.starters[1]!);
+    loadState({ ...staged, squad: staged.squad.map(p => ({ ...p, injuredWeeks: 2 })) });
+
+    advanceWeek();
+    expect(weekHeld()).toBe(false);
+    expect(leagueSeasonView(getState())!.fixtures.find(f => f.fixture.id === fixture.id)?.decider).toBe('forfeit');
+    expect(getState().cardWeek!.matchBoosters).toEqual([]);
+    setState({ squad: getState().squad.map(p => ({ ...p, injuredWeeks: 0 })) });
+    playNextWithoutBoost();
+  });
+
+  it('clears the booster when calendar recovery removes its fixture without a result', async () => {
+    const state = await beforeLeagueMatch();
+    const target = leagueSeasonView(state)!.next!;
+    const staged = stageSpeed(state, state.lineup.starters[1]!);
+    __blockCalendarResults(true);
+    try {
+      const settled = settleStructuralCalendar(staged, staged.week);
+      const removed = settled.competitions!.instances.find(i => i.id === target.instance.id)?.fixtures.find(f => f.id === target.fixture.id);
+      expect(removed?.status).toBe('cancelled');
+      expect(removed?.result).toBeUndefined();
+      expect(settled.cardWeek!.matchBoosters).toEqual([]);
+    } finally {
+      __blockCalendarResults(false);
+    }
   });
 });
 

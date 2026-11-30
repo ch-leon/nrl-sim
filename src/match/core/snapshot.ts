@@ -149,7 +149,7 @@ export interface BombContestSnap {
   releasedTick?: number;
 }
 
-/** A player has taken a loose ball in open play. These positions only align the picture. */
+/** A player has gathered the ball from the turf in open play. These positions only align the picture. */
 export interface GroundPickupSnap {
   tick: number;
   at: { x: number; y: number };
