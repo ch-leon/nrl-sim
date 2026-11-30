@@ -460,3 +460,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261129-870-card-week-fees | Card Week fee comparison (#870) | 941001e / 8c94a40 | main | [report](runs/20261129-870-card-week-fees/report.md) |
 | 20261129-093515-standard | standard | 000ee09 | main | [report](runs/20261129-093515-standard/report.md) |
 | 20261129-121016-standard | standard | 5c66d70 | main | [report](runs/20261129-121016-standard/report.md) |
+| 20261130-013022-standard | standard | 95d77a7 | main | [report](runs/20261130-013022-standard/report.md) |
