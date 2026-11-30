@@ -20,7 +20,8 @@
     "e2e:perf": "node scripts/e2e-perf.mjs",
     "e2e:webkit": "node scripts/e2e-webkit.mjs",
     "e2e:analytics": "node scripts/e2e-analytics.mjs",
-    "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard",
+    "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard --career-mode league",
+    "soak:personas:classic": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard",
     "soak:personas:smoke": "vitest run tests/qa/personas.test.ts"
   },
   "dependencies": {
