@@ -442,6 +442,7 @@ Newest first; merge dates in UTC.
 - Upright menus ([PR](https://github.com/ch-leon/nrl-sim/pull/436)), 29 Oct
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
+- In a League career, the Guide now gives the costs to build and upgrade a Grandstand, shows staff appointment fees and explains what played matches and finals pay.
 - In a developer career, a toast names your match if the calendar records it as a forfeit after the result fails to register.
 - Rare signing cards in Card week now read “Five-Eighth off the market” and show the Rare label on the card face.
 - A played Match Booster expires at season close or if its match is withdrawn, forfeited or removed from the calendar.

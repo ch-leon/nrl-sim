@@ -12,7 +12,7 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, LEAGUE, PRIZE, SQUAD_MIN, TRAINING_FOCUS, WILDCARDS } from '../../config';
+import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, SQUAD_MIN, TRAINING_FOCUS, WILDCARDS } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
@@ -25,8 +25,14 @@ import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { officeUnlockLine } from '../coachCallsText';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
+import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
+const matchRates = { matchBase: 100, kind: 'played', venue: 'home', result: 'loss' } as const;
+const homeRate = matchCashQuote(matchRates).home;
+const sponsorRates = ([1, 2, 3] as const).map(sponsorLevel => `${matchCashQuote({ ...matchRates, sponsorLevel }).sponsor}%`).join(' / ');
+const grandstandRates = ([1, 2, 3] as const).map(grandstandLevel => `${matchCashQuote({ ...matchRates, grandstandLevel }).home - homeRate}%`).join(' / ');
+const facilityFees = `Moving costs ${percent(GROUNDS.MOVE_FEE_RATE)} of the build price. Demolishing refunds ${percent(GROUNDS.DEMOLISH_REFUND_RATE)} of what you paid to build and upgrade.`;
 /** A facility's build price, read from the catalog so the guide cannot drift from it (#836). */
 const price = (id: FacilityDefId): string => fmtMoney(FACILITY_CATALOG[id].cost);
 const seats = (level: 1 | 2 | 3): string => ECON.CAPACITY[level]!.toLocaleString('en-AU');
@@ -52,7 +58,7 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
   const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'sponsorBoard' ? Math.max(m, f.level) : m), 0);
   const tier = club && 'clubId' in club ? matchIncomeTier(club) : club?.capAccount?.tier ?? 'premier';
   const amount = fmtMoney(sponsorReturn(level || 1, 0, tier));
-  return `A Sponsor Board pays 3% / 9% / 18% of match base at levels 1 / 2 / 3 on played non-trial matches. ${level ? `Yours (level ${level}) pays` : 'A new one would pay'} ${amount} per eligible match. No income while idle.`;
+  return `A Sponsor Board pays ${sponsorRates} of match base at levels 1 / 2 / 3 on played non-trial matches. ${level ? `Yours (level ${level}) pays` : 'A new one would pay'} ${amount} per eligible match. No income while idle.`;
 }
 
 /**
@@ -68,10 +74,10 @@ export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = 
 /**
  * The Tactics page's set plays (#326), worded from the catalogue and the
  * staff table so they move with them: the four attack coaches and their
- * wages, what each opens, the three taken in, and what IQ and style do.
+ * appointment fees, what each opens, the three taken in, and what IQ and style do.
  */
 export function setPlaysBullets(): string[] {
-  const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(ATTACK_COACHES[sp].wage)} a week on Normal)`).join(', ');
+  const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} upfront)`).join(', ');
   const families = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short}: ${playsOfFamily(sp).map((p) => p.name).join(', ')}`).join('. ');
   return [
     `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs reputation ${PLAYS.razzleRep}. Each opens a family of plays to buy once on Office ▸ Playbook; plays you buy stay if he goes.`,
@@ -117,7 +123,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     title: 'Your week',
     sections: [
       {
-        text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small home gate, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
+        text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
         heading: 'Advancing further',
@@ -146,8 +152,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         // A getter, so the Sponsor Board line quotes the club's reputation each time the page is shown (N12).
         get bullets(): string[] {
           return [
-            'Played matches pay a guaranteed base: Local $8,000, Championship $12,000, Premier $18,000. Home venue income adds half that base; a Grandstand adds 15% / 45% / 90% more at levels 1 / 2 / 3. Crowds remain a visual measure of reputation and form, not an extra ticket payment.',
-            'Wins add 10% of the base; draws add 5%. Trials pay a quarter-base only. Byes, unplayed fixtures and idle weeks earn nothing.',
+            `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of reputation and form, not an extra ticket payment.`,
+            `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
             `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
             `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met (Easy ${percent(DIFFICULTY.easy.prize)}, Hard ${percent(DIFFICULTY.hard.prize)}); some event cards pay too.`,
@@ -159,7 +165,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: [
           'A signing fee: one year’s wage up front, or a quarter of that for an Academy prospect. A Scout Office takes 10% off the fee per level. The salary then sits on the cap, not the bank, and difficulty does not scale either number.',
           'Releasing a player: a quarter of the salary still to run, and never more than one year’s salary. It is refused when the cash is short. The signing fee is not refunded.',
-          'Building, moving (10% of the build cost) and demolishing (30% back).',
+          `Building and upgrading take cash. ${facilityFees}`,
           'A renewal costs no cash. The new salary starts when the current deal ends.',
         ],
       },
@@ -201,10 +207,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Staff',
         bullets: [
-          'Three hires the facilities don’t cover, beside the board’s objectives on the Staff & Board screen (in Office). Each is paid a wage a week with the running costs and stays until you let him go.',
-          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF.assistantCoach.wage)} a week on Normal): changes your plan at the break when you fast-forward a match, the same way a rival’s does. A match you watch, and Skip, stay on the plan you set.`,
-          `${STAFF.analyst.title} (${fmtMoney(STAFF.analyst.wage)} a week on Normal): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
-          `${STAFF.welfare.title} (${fmtMoney(STAFF.welfare.wage)} a week on Normal): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
+          'Hire staff on Staff & Board in Office. You pay a one-off appointment fee, and they stay until you let them go.',
+          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront): changes your plan at the break when you fast-forward a match, the same way a rival’s does. A match you watch, and Skip, stay on the plan you set.`,
+          `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
+          `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
         ],
       },
       {
@@ -333,7 +339,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'build',
     sections: [
       {
-        text: 'Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building for its popup: upgrade (levels 1–3, each about 1.6× then 2.2× as effective; an upgrade costs the build price × the level), move (10% of the build cost) or demolish (30% back). Some pair up: a Weights Room next to a Training Paddock trains 25% harder.',
+        text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3, with about 1.6× then 2.2× the effect). ${facilityFees} Some pair up: a Weights Room next to a Training Paddock trains 25% harder.`,
       },
       {
         heading: 'What each one does',
@@ -343,14 +349,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
             `Training Paddock (${price('trainingPaddock')}): speed and stamina. Weights Room (${price('weightsRoom')}): strength. Team Gym (${price('teamGym')}): strength, speed and stamina. Video Room (${price('videoRoom')}): ${IQ_INLINE}.`,
             coachsOfficeBullet(),
             `Physio Centre (${price('physioCentre')}): stamina, and injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`,
-            `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): 3% / 9% / 18% of the match base on played matches at levels 1 / 2 / 3. Grandstand (${price('grandstand')}, one only): seats ${seats(1)}, ${seats(2)} or ${seats(3)}, and home matches pay 15% / 45% / 90% more of the base.`,
+            `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on played non-trial matches at levels 1 / 2 / 3.`,
             `Academy (${price('academy')}): handling, kicking and IQ, more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`,
+            `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
           ];
         },
       },
       {
         heading: 'Life on the grounds',
-        text: 'Players, staff and (on match weeks) fans walk the paths; buildings pop up with scaffolding and come down the same way. It is all show: nothing on the grounds changes a match except what the facilities train.',
+        text: 'Players, staff and (on match weeks) fans walk the paths; buildings pop up with scaffolding and come down the same way. Those animations are for show.',
       },
     ],
   },
@@ -364,7 +371,7 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   const dates = definition.stages.map(stage => `${stage.name}: ${stage.slotIds?.length ? `weeks ${stage.slotIds.join(', ')}` : 'dates not recorded'}`).join(' · ');
   const rules = definition.matchRules;
   const tie = definition.drawnKnockout === 'higher-seed' ? 'the higher seed advances' : 'the saved tie draw decides who advances';
-  const rewards = 'No extra title cash, board grant or salary-cap prize is paid in this career. Ordinary played-match income still applies.';
+  const rewards = 'No extra title cash, finals prize, board grant or salary-cap prize is paid at rollover. Played finals still earn ordinary match income.';
   if (page.id === 'week') return { ...page, sections: [
     { text: `This saved year has ${view.calendar.slots.length} weeks, including trials, competition dates and quiet weeks. Play Week advances one calendar interval: training, recovery and any scheduled matches, followed by an autosave. Quiet weeks still count toward the year and contracts; they earn no match income. Salaries sit on the cap and are not weekly cash deductions.` },
     { heading: 'Your dates', text: dates },
@@ -378,7 +385,7 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
   if (page.id === 'money') return { ...page, sections: page.sections.map(section => section.heading === 'Coming in'
     ? { ...section, bullets: [...section.bullets!.slice(0, 2), sponsorBullet(state), rewards,
-      'Match payments follow the chosen sporting division, even when the club retains a higher salary-cap capacity. Choosing an easier league does not reduce that capacity.'] } : section) };
+      'The match base follows the home club’s division, or the lower division at a neutral venue. Your salary-cap capacity stays with your club when you switch leagues.'] } : section) };
   if (page.id === 'ladder') return { ...page, sections: [
     { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
     { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied knockout plays ${rules.goldenPointMinutes} minutes of golden point; if still tied, ${tie}.` },
@@ -394,6 +401,6 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
     : section.heading === 'The bonus zone' ? { ...section, text: `The marked in-goal area between the posts is the bonus zone: a try grounded there is worth ${rules.bonusTryPoints} points.` } : section) };
   if (page.id === 'squad') return { ...page, sections: page.sections.map(section => section.heading === 'Contracts'
     ? { ...section, bullets: ['While choosing next season, signing and renewal quotes cover that upcoming year. During play, remaining time follows the saved calendar. Existing signed terms and queued renewals survive league choice; new promises must fit the club’s retained salary-cap capacity.', ...section.bullets!.slice(1)] }
-    : section.heading === 'Staff' ? { ...section, bullets: ['Staff stay until you let them go. Displayed wages are not weekly cash deductions.', ...section.bullets!.slice(1)] } : section) };
+    : section) };
   return page;
 }
