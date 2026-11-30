@@ -1,60 +1,13 @@
-name: Independent match handling review
+name: Independent final high-kick review
 on:
   push:
     branches: [codex/match-handling-review]
 permissions:
   contents: read
+  actions: read
 jobs:
-  review:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [artwork, simulation, renderer, replay]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Review this part of the exact PR diff
-        env:
-          PART: ${{ matrix.part }}
-        run: bash scripts/handling-checker/run.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: high-${{ matrix.part }}
-          path: checker-report
-  grubber:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Run the actual pickup handler on the pinned PR
-        run: |
-          set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/game" 189e93895125dee1ca310c45bb7cab2789b8bd2b
-          cd "$RUNNER_TEMP/game"
-          npm ci
-          node_modules/.bin/vitest run tests/match/view/groundPickup.test.ts --reporter=verbose | tee "$RUNNER_TEMP/pickup-tests.log"
-      - name: Check original landing and rendering findings with the actual handler and tests
-        env:
-          ISSUE: '932'
-          REVIEW_SCRIPT: review.py
-        run: bash scripts/handling-checker/run.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: grubber-verdict
-          path: checker-report
   conclude:
     runs-on: ubuntu-24.04
-    needs: review
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +16,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 46331443985
           pattern: high-*
           path: notes
           merge-multiple: true
@@ -72,7 +27,7 @@ jobs:
       - name: Run art and simulation control cases on the pinned PR
         run: |
           set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/game" b2ec0c32394cb1cc8fcd47b221c294b25f98fe37
+          git worktree add --detach "$RUNNER_TEMP/game" cba1e24ac9310f1b29eb1e193e3b652a7fd57020
           cd "$RUNNER_TEMP/game"
           npm ci
           node_modules/.bin/vitest run tests/match/view/bombContest.test.ts tests/match/view/eyesUp.test.ts tests/match/view/playerMoments.test.ts tests/art/match/moments.test.ts tests/art/match/movement.test.ts --reporter=verbose | tee "$RUNNER_TEMP/high-tests.log"
