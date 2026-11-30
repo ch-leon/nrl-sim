@@ -240,6 +240,24 @@ describe('contested open-play bombs', () => {
     }
   });
 
+  it('raises the hands as a lone fullback runs under a long punt', () => {
+    const sim = new LiveSim(labSheet(DEFAULT_HOME), labSheet(DEFAULT_AWAY), 4);
+    while (sim.tick < 4597) sim.step();
+    let prev = sim.snapshot();
+    const arrives = prev.ball.flight!.arrivesTick;
+    const receiver = prev.ball.flight!.receiver!;
+    for (let left = 4; left >= 0; left--) {
+      sim.step();
+      const s = sim.snapshot();
+      expect(s.tick).toBe(arrives - left);
+      const held = left === 0;
+      expect(jumpers(s, prev)).toEqual([expect.objectContaining({
+        who: receiver.who, action: held ? 'airCatch' : 'highReach', frame: held ? 0 : 4 - left, lift: 0, possession: held,
+      })]);
+      prev = s;
+    }
+  });
+
   it('keeps Wade facing into the opening kick through his reach and catch, on either screen orientation', () => {
     const sim = new LiveSim(labSheet(DEFAULT_HOME), labSheet(DEFAULT_AWAY), 1);
     while (sim.tick < 114) sim.step();

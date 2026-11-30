@@ -492,16 +492,17 @@ export abstract class LiveKicks extends LiveClock {
       }
       return;
     }
-    // Before takeoff, allow for a chaser still closing while the first one slows or runs through.
-    // A short projection ranks players already in reach. At landing the resolver uses their real positions.
+    // A returning fullback can run under the kick during its last few ticks. Project to the
+    // step before the award, when the landing resolver will read the players' actual positions.
     const lead = (left - 1) * TICK_S;
-    // The landing resolver first needs somebody inside ordinary catch reach. A kick clears retreat.
+    const distanceAtLanding = ({ body }: Player) =>
+      dist({ x: body.pos.x + body.vel.x * lead, y: body.pos.y + body.vel.y * lead }, b.to);
     const fielder = this.underKick(b.to, b.receiver);
-    if (!fielder || dist(fielder.body.pos, b.to) > LIVE.kickCatchReach) {
+    if (!fielder || (dist(fielder.body.pos, b.to) > LIVE.kickCatchReach && distanceAtLanding(fielder) > LIVE.kickCatchReach)) {
       this.visualHighCatch = undefined;
       return;
     }
-    const pair = this.bombContenders(b, ({ body }) => dist({ x: body.pos.x + body.vel.x * lead, y: body.pos.y + body.vel.y * lead }, b.to));
+    const pair = this.bombContenders(b, distanceAtLanding);
     const nominated = b.receiver === null ? undefined : this.players[b.receiver];
     // In a bomb duel the resolver's named catcher and chaser own the reach. A chip or cross-field
     // kick can instead be aimed at a teammate; that intended receiver may still be beaten to it.
