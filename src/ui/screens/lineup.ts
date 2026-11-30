@@ -127,7 +127,7 @@ const LINEUP_CSS = `
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); max-height: calc(100% - 64px); overflow-y: auto; overscroll-behavior: contain; }
 .nrl-squad-more-tray > .nrl-btn { justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrl-squad-more-tray > :not(.nrl-btn) { grid-column: 1 / -1; }
-.nrl-squad-more-tray > .nrl-btn[data-plan] { white-space: normal; }
+.nrl-squad-more-tray > .nrl-btn[data-plan] { padding-block: 4px; white-space: normal; }
 .nrl-squad-more-label { padding: 4px 4px 0; font-family: var(--nrl-f-label); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-squad-focus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .nrl-squad-focus > .nrl-btn { min-height: 40px; padding: 0 6px; border-radius: 8px; font-size: 0.8125rem; }
@@ -154,6 +154,7 @@ const LINEUP_CSS = `
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
   .nrl-lineup .nrl-screen-tools { grid-row: 3; flex-wrap: wrap; justify-content: flex-end; }
+  .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
 }

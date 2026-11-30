@@ -1055,6 +1055,16 @@ export async function runLongNames(browser) {
       await page.evaluate(() => {
         const s = window.__nrlState();
         s.lineup.tactics = { attack: 'expansive', defence: 'compressed' };
+        // Match the reported summary while retaining the seeded bench and sale offers.
+        const picked = new Set([...s.lineup.starters, ...s.lineup.bench]);
+        const startersAndBench = s.squad.filter((p) => picked.has(p.id));
+        s.squad = [...startersAndBench, ...s.squad.filter((p) => !picked.has(p.id)).slice(0, 16 - startersAndBench.length)];
+        const positions = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'];
+        for (const [slot, id] of s.lineup.starters.entries()) {
+          const player = s.squad.find((p) => p.id === id);
+          player.position = positions[slot];
+          player.stats = { speed: 56, strength: 56, stamina: 56, handling: 56, kicking: 56, footyIQ: 56 };
+        }
         for (const [slot, name] of ['Alexander Trescothick-Woolloomooloo', 'Benjamin Trescothick-Woolloomooloo'].entries()) {
           s.squad.find((p) => p.id === s.lineup.starters[slot]).name = name;
         }
@@ -1090,7 +1100,7 @@ export async function runLongNames(browser) {
                 ? name.textContent : '';
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
-              fit: /9\/9 picked · rated \d+ · (\d+)\/\1 fit/.test(summary.textContent) && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
+              fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
             ...(labels.count === 9 ? [] : [`expected nine pitch tiles, got ${labels.count}`]),
@@ -1107,7 +1117,7 @@ export async function runLongNames(browser) {
           const text = range.getBoundingClientRect();
           return /Expansive · Compressed/i.test(plan.textContent) &&
             text.left >= Math.max(0, rect.left) - 1 && text.right <= Math.min(innerWidth, rect.right) + 1 &&
-            text.bottom <= rect.bottom + 1 ? [] : ['the plan text is clipped'];
+            text.bottom <= rect.bottom + 1 ? [] : [`the plan text is clipped (${Math.round(text.width)}×${Math.round(text.height)} in a ${Math.round(rect.width)}×${Math.round(rect.height)} button)`];
         }));
         await press('[data-plan]');
         await press('[data-plan-done]');
