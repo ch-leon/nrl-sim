@@ -44,8 +44,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // Seed 7923 reaches a Level III card within nine weeks with Cap boost in the deck.
-  const common = {seed:7923,seasons:1,weeks:9,mode:'persona' as const,persona:'min-maxer',
+  // This seed reaches an active Level III recruit by week 12 with Sponsor cards in the draw.
+  const common = {seed:87109,seasons:1,weeks:13,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});
@@ -55,10 +55,12 @@ it('joins opt-in projections to real Cup and League kickoff without changing any
   const {observeFatigue,seasons,...rest} = result;
   expect({...rest,seasons:seasons.map(({fatigueDiagnostics,...s})=>s)}).toEqual(unchanged);
   const rows = seasons[0]!.fatigueDiagnostics!.intervals;
-  expect(rows).toHaveLength(9);
+  expect(rows).toHaveLength(common.weeks);
   expect(rows.some(r=>!r.match)).toBe(true);
   const played = rows.filter(r=>r.match);
-  expect(new Set(played.map(r=>r.match!.fixtureId))).toEqual(new Set(seasons[0]!.fixtures.filter(r=>r.decider!=='forfeit').map(r=>r.fixtureId)));
+  const fixtures = seasons[0]!.fixtures.filter(r=>r.decider!=='forfeit');
+  expect(fixtures.map(f=>f.kind)).toEqual(expect.arrayContaining(['regular','cup']));
+  expect(new Set(played.map(r=>r.match!.fixtureId))).toEqual(new Set(fixtures.map(r=>r.fixtureId)));
   for (const r of played) {
     expect(r.match!.fixtureMismatch).toBe(false);
     expect(r.match!.fatigueMismatches).toEqual([]);

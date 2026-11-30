@@ -175,6 +175,11 @@ export function withWeeklyFatigue(entry: RosterEntry, fatigue: number): RosterEn
   };
 }
 
+/** Bake a one-match stat gain into a sheet entry, after positional fit and other bonuses. */
+export function withMatchStatBoost(entry: RosterEntry, stat: keyof NonNullable<RosterEntry['stats']>, gain: number): RosterEntry {
+  return entry.stats ? { ...entry, stats: { ...entry.stats, [stat]: clampStat(entry.stats[stat] + gain) } } : entry;
+}
+
 /** A rival's squad-built sheet with the style its nine gives it (N11, `rivalTactics`). */
 export function withRivalStyle(sheet: TeamSheet, club: { id: string; strength: number }, context?: RivalPlanContext): TeamSheet {
   return { ...sheet, tactics: rivalTactics(club, sheet.roster, context) };

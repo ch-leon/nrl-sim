@@ -797,3 +797,33 @@ it('prints the recovery hold limit beside Take but keeps Play now available', as
   expect(getState().cardWeek!.hand).toHaveLength(2);
   expect(getState().cardWeek!.weeklyFatigue[playerId]).toBe(25);
 });
+
+it.each([
+  ['propSigning', 'Common', '$8,000'],
+  ['rare-signing:prop', 'Rare', '$16,000'],
+  ['starHalfback', 'Gold', '$24,000'],
+])('shows the %s tier fee on the face and in the accessible label before play', async (id, tier, price) => {
+  const base = await prepareLeagueCareer({ clubName: 'Card FC', seed: 103, cardWeek: true });
+  loadState(plant({ ...base, capAccount: { ...base.capAccount, tier: 'premier' } }, id));
+  openCardPick();
+  const face = pick().querySelector('.nrl-card-face')!;
+  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(`${price} to play`);
+  expect(face.getAttribute('aria-label')).toContain(`Squad, Player, ${tier}, ${price} to play`);
+});
+
+it('names the player being released and shows the combined total once on the face', async () => {
+  const state = plant(await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, cardWeek: true }), 'propSigning');
+  const card = state.cardWeek!.offers[0]!.cards[0]!;
+  if (card.kind !== 'player') throw new Error('Expected a player card');
+  const target = state.squad[0]!;
+  Object.assign(card, { replacesId: target.id, replacesName: target.name });
+  const release = releasedState(state, target.id);
+  if (!('state' in release)) throw new Error(release.message);
+  const price = `${fmtMoney(8_000 + release.terms.payout)} to play`;
+  loadState(state);
+  openCardPick();
+  const face = pick().querySelector('.nrl-card-face')!;
+  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(price);
+  expect(face.querySelector('.nrl-card-replaces')!.textContent).toBe(`Replaces ${target.name}`);
+  expect(face.getAttribute('aria-label')).toContain(price);
+});

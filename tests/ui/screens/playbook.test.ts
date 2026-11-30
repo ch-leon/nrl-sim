@@ -239,7 +239,7 @@ describe('the half-time card’s read-only line and the words', () => {
 
   it('the Guide’s set-plays bullets come from the staff table and the catalogue', () => {
     const text = setPlaysBullets().join(' ');
-    expect(text).toContain('Direct ($800 a week on Normal), Width ($950 a week on Normal), Kicking ($900 a week on Normal), Razzle ($1,250 a week on Normal)');
+    expect(text).toContain('Direct ($16,000 upfront), Width ($19,000 upfront), Kicking ($18,000 upfront), Razzle ($25,000 upfront)');
     expect(text).toContain('reputation 50');
     for (const id of PLAY_IDS) expect(text).toContain(PLAYS_BY_ID[id].name);
     expect(text).toContain('Take up to 3');

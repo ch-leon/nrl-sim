@@ -1,6 +1,7 @@
 import { withLastMatch } from './cardWeek';
+import { CARD_BOOSTER, CARD_SPONSOR, cardDefById } from '../data/cards';
 import { applyMatchWeeklyFatigue, weeklyFatigueOf } from './weeklyFatigue';
-import { cardSheetBonuses } from './cardBonuses';
+import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueFixtureView } from './leagueSeasonView';
 import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchEffects } from './matchIncome';
 // Orchestrator-owned: the PLAYER's match of the round (rival-vs-rival matches
@@ -19,7 +20,7 @@ import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
 import { DEFAULT_PLAYER_COLORS, FORFEIT_SCORE, SQUAD_MIN, SEASON_ROUNDS, STAT_MAX, difficultyMultipliers } from '../config';
 import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixtures';
-import { teamSheetFromSquad, withWeeklyFatigue } from '../match/league/sheets';
+import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
 import { validPlays } from './playbook';
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
@@ -165,14 +166,8 @@ function sheetFor(clubId: string, fixture: Fixture): TeamSheet {
     const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
     const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
     const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
-    const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size) ? (p: Player) => {
-      const rating = bonus.ratingByPlayer.get(p.id) ?? 0;
-      const strength = bonus.strengthByPlayer.get(p.id) ?? 0;
-      const stats = { ...p.stats };
-      for (const key of Object.keys(stats) as (keyof Player['stats'])[]) stats[key] = Math.min(STAT_MAX, stats[key] + rating);
-      stats.strength = Math.min(STAT_MAX, stats.strength + strength);
-      return stats;
-    } : undefined;
+    const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+      ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
     const sheet = teamSheetFromSquad(
       state.squad,
       PLAYER_ID,
@@ -185,10 +180,7 @@ function sheetFor(clubId: string, fixture: Fixture): TeamSheet {
       // The live sim reads roster stats. Bake the attack bonus into the three
       // stats that make up the attack aggregate for starters and interchange.
       for (const entry of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
-        if (!entry.stats) continue;
-        for (const stat of ['speed', 'handling', 'footyIQ'] as const) {
-          entry.stats[stat] = Math.min(STAT_MAX, entry.stats[stat] + bonus.attack);
-        }
+        if (entry.stats) entry.stats = withCardAttackBonus(entry.stats, bonus.attack);
       }
     }
     if (state.cardWeek) {
@@ -274,10 +266,13 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const structural = hasStructuralCalendar(before);
   const knockout = structural ? calendarKnockout(before, fixture) : isFinalsRound(fixture.round);
   const context = structural ? calendarFixtureContext(before, fixture) : undefined;
+  // Players cannot change clubs during a live interval. The frozen nine decides who started.
+  const youngStarters = before.cardWeek?.sponsorDeal?.cardId === 'youngGuns'
+    ? before.squad.filter(p => p.age <= CARD_SPONSOR.youngGuns.maxAge && playedIds.includes(p.id)).length : undefined;
   const applied = applyResult(before, fixture, {
     homeScore: sim.homeScore,
     awayScore: sim.awayScore,
-  });
+  }, youngStarters);
   if (applied === before) return () => {};
   commitMatchState(applied, {
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
@@ -376,6 +371,19 @@ export function registerPlayerMatchSystem(): void {
     const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
+    // Rival tactics read the same pre-booster squad as before. Only our saved sheet carries the boosts.
+    const boosts = state.cardWeek?.matchBoosters;
+    if (boosts?.length) {
+      for (const entries of [player.roster, player.bench]) {
+        if (!entries) continue;
+        for (const [i, entry] of entries.entries()) {
+          const boost = boosts.find(b => b.playerId === entry.id);
+          if (!boost) continue;
+          const def = cardDefById(boost.cardId);
+          if (def?.kind === 'booster') entries[i] = withMatchStatBoost(entry, def.stat, CARD_BOOSTER.GAIN[boost.level]);
+        }
+      }
+    }
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);

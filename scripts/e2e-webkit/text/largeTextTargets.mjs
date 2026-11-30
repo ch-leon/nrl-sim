@@ -189,6 +189,7 @@ export async function runLargeTextTargets(browser) {
             const sr = sub.getBoundingClientRect();
             for (const c of tools.children) {
               const cr = c.getBoundingClientRect();
+              if (sr.bottom <= cr.top || sr.top >= cr.bottom) continue;
               if (cr.width && sr.right > Math.max(cr.left, tr.left) + 1 && sr.left < cr.right) out.push(`the line (to ${Math.round(sr.right)}) runs under ${c.textContent.trim()} (from ${Math.round(Math.max(cr.left, tr.left))})`);
             }
             const hit = document.elementFromPoint(sr.left + Math.min(20, sr.width / 2), (sr.top + sr.bottom) / 2);

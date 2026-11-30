@@ -229,8 +229,9 @@ export function applyResult(
   state: GameState,
   fixture: Fixture,
   result: { homeScore: number; awayScore: number },
+  youngStarters?: number,
 ): GameState {
-  if (hasStructuralCalendar(state)) return finaliseCalendarFixture(state, fixture, result);
+  if (hasStructuralCalendar(state)) return finaliseCalendarFixture(state, fixture, result, false, undefined, youngStarters);
   if (state.league.fixtures.some(f => sameFixtureIdentity(f, fixture) && f.result)) return reconcileMatchEffects(state);
   if (!state.league.fixtures.some(f => sameFixtureIdentity(f, fixture))) return state;
   state = freezeMatchEffects(state, fixture);

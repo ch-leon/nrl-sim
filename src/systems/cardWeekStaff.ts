@@ -11,13 +11,15 @@ export type { StaffCardSource } from '../core/state';
 export const STAFF_CARD_SOURCE_LABEL: Record<StaffCardSource, string> = {
   welfare: 'your Welfare Manager',
   attackCoach: 'your Attack Coach',
+  assistantCoach: 'your Assistant Coach',
+  analyst: 'your Analyst',
 };
 
 /** Missing is an appointment that has not yet watched a League match under this rule. */
 export function advanceStaffCardCadence(staff: StaffMember[]): StaffMember[] {
   let changed = false;
   const next = staff.map(member => {
-    if ((member.role !== 'welfare' && member.role !== 'attackCoach')
+    if ((member.role !== 'welfare' && member.role !== 'attackCoach' && member.role !== 'assistantCoach' && member.role !== 'analyst')
       || (member.cardSupplyMatches ?? 0) >= CARD_WEEK.STAFF_SUPPLY_MATCHES) return member;
     changed = true;
     return { ...member, cardSupplyMatches: (member.cardSupplyMatches ?? 0) + 1 };
@@ -44,9 +46,9 @@ export function supplyStaffPick(
 ): { staff: StaffMember[]; cards: OfferedCard[]; rng: number } {
   let nextCards = cards;
   const rng = makeRng(seed);
-  const nextStaff = staff.map(member => {
+  const supply = (member: StaffMember): StaffMember => {
     const source = member.role;
-    if ((source !== 'welfare' && source !== 'attackCoach')
+    if ((source !== 'welfare' && source !== 'attackCoach' && source !== 'assistantCoach' && source !== 'analyst')
       || (member.cardSupplyMatches ?? 0) < CARD_WEEK.STAFF_SUPPLY_MATCHES) return member;
     const slots = nextCards.flatMap((card, index) => card.staffSource ? [] : [index]);
     if (!slots.length) return member;
@@ -62,7 +64,13 @@ export function supplyStaffPick(
     if (duplicate !== undefined && duplicate !== slot) nextCards[duplicate] = nextCards[slot]!;
     nextCards[slot] = { ...gift, staffSource: source };
     return { ...member, cardSupplyMatches: 0 };
-  });
+  };
+  // New suppliers use remaining slots so existing roles keep their priority.
+  const nextStaff = staff.map(member => member.role === 'assistantCoach' || member.role === 'analyst' ? member : supply(member));
+  for (const role of ['assistantCoach', 'analyst'] as const) {
+    const index = staff.findIndex(member => member.role === role);
+    if (index >= 0) nextStaff[index] = supply(staff[index]!);
+  }
   return { staff: nextCards === cards ? staff : nextStaff, cards: nextCards, rng: rng.state() };
 }
 
