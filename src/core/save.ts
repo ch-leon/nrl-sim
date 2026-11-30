@@ -28,7 +28,8 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
-import { hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION } from './saveVersions';
+import { hasCompetitionCapRewardFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -483,6 +484,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: 46, to: 47, run: old => old },
   // Existing picks and hands carry over. Older careers have no running sponsor deal.
   { from: 47, to: 48, run: old => old },
+  // Older careers carry over their existing reward receipts as written.
+  { from: COMPETITION_CAP_REWARD_SAVE_VERSION - 1, to: COMPETITION_CAP_REWARD_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -535,6 +538,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   }
   if (version <= 32 && hasV33Fields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains Open Cup data from a later format.'};
+  if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(cur))
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains competition cap rewards from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};

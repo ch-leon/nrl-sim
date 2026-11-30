@@ -48,6 +48,7 @@ export type CompetitionRewardReceipt = CompetitionRewardReceiptIdentity & (
   | { kind: 'cash'; delta: number }
   | { kind: 'reputation'; advertisedDelta: number; delta: number; reputationBefore: number; reputationAfter: number }
   | { kind: 'honour'; title: string; squad: CompetitionRewardSquad }
+  | { kind: 'capAllowance'; uniqueKey: string; basisPoints: number; effectiveSeason: number }
 );
 
 export interface SettledCompetitionReward extends CompetitionRewardPromise {
@@ -64,6 +65,10 @@ export function competitionRewardPromiseId(season: number, instanceId: string, f
 
 export function competitionRewardReceiptId(outcomeId: string, policyId: string, kind: CompetitionRewardReceipt['kind']): string {
   return JSON.stringify(['competition-reward', outcomeId, policyId, kind]);
+}
+
+export function competitionCapRewardKey(clubId: string, uniqueKey: string): string {
+  return JSON.stringify([clubId, uniqueKey]);
 }
 
 export function competitionRewardPolicies(instance: CompetitionInstance, fixture: Pick<CompetitionFixture, 'stageId' | 'round'>): ExecutableCompetitionRewardPolicy[] {
@@ -162,6 +167,8 @@ function samePolicy(saved: ExecutableCompetitionRewardPolicy, expected: Executab
     case 'cash': return expected.kind === saved.kind && expected.matchBaseMultiplier === saved.matchBaseMultiplier;
     case 'reputation': return expected.kind === saved.kind && expected.amount === saved.amount;
     case 'honour': return expected.kind === saved.kind && expected.title === saved.title;
+    case 'capAllowance': return expected.kind === saved.kind && expected.uniqueKey === saved.uniqueKey
+      && expected.basisPoints === saved.basisPoints && expected.effective === saved.effective;
   }
 }
 
@@ -205,7 +212,7 @@ function sameResult(a: CompetitionResult, b: CompetitionResult | undefined): boo
   return !!b && a.homeScore === b.homeScore && a.awayScore === b.awayScore && a.winnerId === b.winnerId && a.decider === b.decider;
 }
 
-function validReceipt(v: unknown, policy: SettledCompetitionReward['policies'][number], outcomeId: string, clubId: string): boolean {
+function validReceipt(v: unknown, policy: SettledCompetitionReward['policies'][number], outcomeId: string, clubId: string, season: number): boolean {
   const { policy: p, cash } = policy;
   if (!object(v) || v.outcomeId !== outcomeId || v.policyId !== p.id || v.clubId !== clubId || v.kind !== p.kind
     || v.id !== competitionRewardReceiptId(outcomeId, p.id, p.kind)) return false;
@@ -213,6 +220,9 @@ function validReceipt(v: unknown, policy: SettledCompetitionReward['policies'][n
   if (p.kind === 'cash') return keys(v, [...common, 'delta']) && v.delta === cash;
   if (p.kind === 'honour') return keys(v, [...common, 'title', 'squad']) && v.title === p.title
     && validSquad(v.squad, clubId) && v.squad.players.length > 0;
+  if (p.kind === 'capAllowance') return keys(v, [...common, 'uniqueKey', 'basisPoints', 'effectiveSeason'])
+    && v.uniqueKey === p.uniqueKey && v.basisPoints === p.basisPoints
+    && integer(v.effectiveSeason, 2) && v.effectiveSeason === season + 1;
   if (!keys(v, [...common, 'advertisedDelta', 'delta', 'reputationBefore', 'reputationAfter'])
     || v.advertisedDelta !== p.amount || typeof v.reputationBefore !== 'number'
     || !Number.isFinite(v.reputationBefore) || v.reputationBefore < REP_MIN || v.reputationBefore > REP_MAX) return false;
@@ -220,7 +230,8 @@ function validReceipt(v: unknown, policy: SettledCompetitionReward['policies'][n
   return v.reputationAfter === after && v.delta === after - v.reputationBefore;
 }
 
-function validSettlement(promise: SettledCompetitionReward, instance: CompetitionInstance | undefined, fixture: CompetitionFixture | undefined): boolean {
+function validSettlement(promise: SettledCompetitionReward, instance: CompetitionInstance | undefined,
+  fixture: CompetitionFixture | undefined, earnedCapKeys: Set<string>): boolean {
   const resolution: unknown = promise.resolution;
   if (!object(resolution)) return false;
   if (resolution.kind === 'cancelled') return keys(resolution, ['kind']) && (!fixture || fixture.status === 'cancelled')
@@ -242,13 +253,19 @@ function validSettlement(promise: SettledCompetitionReward, instance: Competitio
     }
   }
   if (!outcomes.has('round-win') || promise.neutral !== outcomes.has('title')) return false;
-  const eligible = promise.policies.filter(({ policy }) => outcomes.has(policy.execution.trigger));
-  if (promise.receipts.length !== eligible.length) return false;
+  let receiptCount = 0;
   let winningSquad: CompetitionRewardSquad | undefined;
   let reputation: number | undefined;
-  for (const policy of eligible) {
-    const receipt = promise.receipts.find(candidate => object(candidate) && candidate.policyId === policy.policy.id);
-    if (!receipt || !validReceipt(receipt, policy, outcomes.get(policy.policy.execution.trigger)!, winner)) return false;
+  for (const item of promise.policies) {
+    const { policy } = item;
+    const outcomeId = outcomes.get(policy.execution.trigger);
+    if (!outcomeId) continue;
+    const capKey = policy.kind === 'capAllowance' ? competitionCapRewardKey(winner, policy.uniqueKey) : undefined;
+    if (capKey && earnedCapKeys.has(capKey)) continue;
+    const receipt = promise.receipts.find(candidate => object(candidate) && candidate.policyId === policy.id);
+    if (!receipt || !validReceipt(receipt, item, outcomeId, winner, promise.season)) return false;
+    receiptCount++;
+    if (capKey) earnedCapKeys.add(capKey);
     if (receipt.kind === 'honour') {
       if (winningSquad && !sameSquad(winningSquad, receipt.squad)) return false;
       winningSquad = receipt.squad;
@@ -257,7 +274,7 @@ function validSettlement(promise: SettledCompetitionReward, instance: Competitio
       reputation = receipt.reputationAfter;
     }
   }
-  return true;
+  return promise.receipts.length === receiptCount;
 }
 
 /** Validate saved evidence without filling in missing promises or applying any awards.
@@ -267,6 +284,7 @@ export function competitionRewardsProblem(value: unknown, state: Pick<GameState,
   const instances = state.competitions?.instances ?? [];
   const clubIds = new Set([state.clubId, ...state.league.clubs.map(club => club.id)]);
   const fixtureIds = new Set<string>();
+  const earnedCapKeys = new Set<string>();
   for (const promise of value) {
     if (!storedPromise(promise, state.season) || fixtureIds.has(promise.fixtureId)
       || !clubIds.has(promise.homeId) || !clubIds.has(promise.awayId)) return 'competition reward promise';
@@ -288,7 +306,7 @@ export function competitionRewardsProblem(value: unknown, state: Pick<GameState,
           if (!winner.players.length) return 'competition reward winning squad';
         }
       }
-    } else if (!validSettlement(promise, instance, fixture)) return 'competition reward settlement';
+    } else if (!validSettlement(promise, instance, fixture, earnedCapKeys)) return 'competition reward settlement';
   }
   for (const instance of instances) for (const fixture of instance.fixtures) {
     if (fixtureIds.has(fixture.id) || !competitionRewardPolicies(instance, fixture).length) continue;

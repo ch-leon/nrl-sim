@@ -15,6 +15,7 @@ import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -396,6 +397,22 @@ export function hasV33Fields(v: Record<string, unknown>): boolean {
       record(p) && ['execution','basis','squad'].some(key => key in p))));
 }
 
+export function hasCompetitionCapRewardFields(v: Record<string, unknown>): boolean {
+  const capPolicy = (policy: unknown): boolean => record(policy) && policy.kind === 'capAllowance' && 'execution' in policy;
+  const hasPolicies = (snapshot: unknown): boolean => record(snapshot) && record(snapshot.definition)
+    && Array.isArray(snapshot.definition.rewards) && snapshot.definition.rewards.some(capPolicy);
+  if (Array.isArray(v.competitionRewards) && v.competitionRewards.some(reward => record(reward) && (
+    (Array.isArray(reward.policies) && reward.policies.some(item => record(item) && capPolicy(item.policy)))
+    || (Array.isArray(reward.receipts) && reward.receipts.some(receipt => record(receipt) && receipt.kind === 'capAllowance'))
+  ))) return true;
+  const c = v.competitions;
+  if (!record(c)) return false;
+  const entry = c.openCupEntry;
+  return (Array.isArray(c.instances) && c.instances.some(hasPolicies)) || (record(entry) && (
+    hasPolicies(entry.current) || (Array.isArray(entry.retained) && entry.retained.some(hasPolicies))
+  ));
+}
+
 /** Validate structures a migration reads before it can spread/map/dereference
  * them. Required fields are version-aware; optional fields are checked if present.
  * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
@@ -408,6 +425,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   const finiteTree = (value: unknown): boolean => typeof value === 'number' ? Number.isFinite(value)
     : Array.isArray(value) ? value.every(finiteTree) : record(value) ? Object.values(value).every(finiteTree) : true;
   if (!finiteTree(v)) return fail('non-finite number');
+  if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');

@@ -22,6 +22,11 @@ const saveKey = DEV_TEST_PREFIX + slotKey(1);
 const matchKey = DEV_TEST_PREFIX + liveMatchKey(1);
 const roundWin = { version: 1, trigger: 'round-win', recipient: 'winner', repeat: 'each-outcome', eligibility: 'played' } as const;
 const titleWin = { ...roundWin, trigger: 'title', titleEligibility: 'played-final' } as const;
+const testCapReward = {
+  id: 'future-cap', kind: 'capAllowance', stageId: 'cup', round: 5,
+  basisPoints: 500, uniqueKey: 'test-title', effective: 'next-season',
+  execution: { ...titleWin, repeat: 'first-per-club' },
+} as const;
 
 function paidWeek(round: 1 | 5, liveRivals = false) {
   setup('au', true, firstTieSeed());
@@ -133,7 +138,8 @@ describe('paid developer Open Cup results', () => {
   });
 
   it.each(['cancelled', 'forfeit'] as const)('settles a %s final without payment, reputation, XP or a trophy', terminal => {
-    const start = paidWeek(5);
+    const start = clone(paidWeek(5));
+    cup(start).definition.rewards.push(testCapReward);
     const fixture = getCurrentFixture(start, start.clubId)!;
     const pending = freezeMatchEffects(start, fixture);
     let next: GameState;
@@ -252,6 +258,7 @@ describe('paid developer Open Cup results', () => {
   it('exports a held or failed paid checkpoint when kickoff generated the due final from saved semi-final scores', () => {
     const state = clone(paidWeek(5));
     const instance = cup(state);
+    instance.definition.rewards.push(testCapReward);
     instance.fixtures = instance.fixtures.filter(f => f.round < 5);
     expect(structuralPolicyProblem(state)).toBeNull();
     setState(state);
@@ -280,6 +287,12 @@ describe('paid developer Open Cup results', () => {
     expect(replay.id).toBe(fixture.id);
     bus.emit('match:finished', {fixture:replay, result:playerWin(replay)});
     expect(getState().competitionRewards).toHaveLength(1);
+    expect(getState().competitionRewards[0]).toMatchObject({
+      status: 'settled', receipts: [{ kind: 'cash' }, { kind: 'reputation' }, { kind: 'honour' }, { kind: 'capAllowance' }],
+    });
+    const finished = getState();
+    bus.emit('match:finished', { fixture: replay, result: playerWin(replay) });
+    expect(getState()).toBe(finished);
     expect(cup().winnerId).toBe(state.clubId);
   });
 
@@ -520,5 +533,67 @@ describe('isolated developer accepted-result recovery',()=>{
     expect(bytes.get(sidecar)).toBe('saved match');expect(getState()).toBe(installed);
     const retry=installImportedSave(JSON.stringify(accepted),2);
     expect(retry.ok && retry.state).toEqual(settled);
+  });
+
+  it('opens a v48 save with its paid final and trophy intact', () => {
+    const start = paidWeek(5);
+    const fixture = getCurrentFixture(start, start.clubId)!;
+    const { homeScore, awayScore } = playerWin(fixture);
+    const settled = finaliseCalendarFixture(start, fixture, { homeScore, awayScore });
+    bytes.set(saveKey, JSON.stringify({ ...settled, version: 48 }));
+    const loaded = loadSlot();
+    if (loaded.status !== 'ok') throw Error('v48 save refused');
+    expect(loaded.state).toEqual(settled);
+    expect(prizes.competitionHonours(loaded.state, start.clubId)).toHaveLength(1);
+  });
+
+  it('recovers an entitlement with the final payouts once and leaves both cap accounts alone', () => {
+    const start = clone(paidWeek(5));
+    cup(start).definition.rewards.unshift(testCapReward);
+    const fixture = getCurrentFixture(start, start.clubId)!;
+    const pending = freezeMatchEffects(start, fixture);
+    const { homeScore, awayScore } = playerWin(fixture);
+    const result = { homeScore, awayScore };
+    const settled = finaliseCalendarFixture(pending, fixture, result);
+    const accepted = { ...pending, competitions: settled.competitions };
+    bytes.set(saveKey, JSON.stringify(accepted));
+    const loaded = loadSlot();
+    if (loaded.status !== 'ok') throw Error('Accepted final could not be recovered');
+    expect(loaded.state).toEqual(settled);
+    expect(settled.competitionRewards[0]).toMatchObject({
+      receipts: [
+        { kind: 'capAllowance', clubId: start.clubId, uniqueKey: 'test-title', basisPoints: 500, effectiveSeason: 2 },
+        { kind: 'cash' }, { kind: 'reputation' }, { kind: 'honour' },
+      ],
+    });
+    expect(settled.capAccount).toEqual(start.capAccount);
+    expect(settled.league.clubs.map(club => club.capAccount)).toEqual(start.league.clubs.map(club => club.capAccount));
+    expect(finaliseCalendarFixture(loaded.state, fixture, result)).toBe(loaded.state);
+    bytes.set(saveKey, JSON.stringify(settled));
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: settled });
+    for (const state of [start, pending, settled]) {
+      expect(importSave(JSON.stringify({ ...state, version: 48 }))).toMatchObject({ ok: false });
+    }
+    const forged = clone(settled);
+    const settledRecord = forged.competitionRewards[0]!;
+    if (settledRecord.status !== 'settled') throw Error('Missing settlement');
+    const entitlement = settledRecord.receipts.find(receipt => receipt.kind === 'capAllowance')!;
+    entitlement.effectiveSeason = start.season;
+    expect(importSave(JSON.stringify(forged))).toMatchObject({ ok: false });
+  });
+
+  it('discards a staged entitlement when a later cash award fails and permits a clean retry', () => {
+    const start = clone(paidWeek(5));
+    cup(start).definition.rewards.unshift(testCapReward);
+    const fixture = getCurrentFixture(start, start.clubId)!;
+    const broken = { ...start, finance: [{ ...start.finance[0]!, prize: Number.MAX_SAFE_INTEGER }] };
+    const original = clone(broken);
+    const { homeScore, awayScore } = playerWin(fixture);
+    const result = { homeScore, awayScore };
+    expect(() => finaliseCalendarFixture(broken, fixture, result)).toThrow(prizes.CompetitionRewardError);
+    expect(broken).toEqual(original);
+    expect(finaliseCalendarFixture(start, fixture, result).competitionRewards[0]).toMatchObject({
+      status: 'settled', receipts: [{ kind: 'capAllowance' }, { kind: 'cash' }, { kind: 'reputation' }, { kind: 'honour' }],
+    });
   });
 });
