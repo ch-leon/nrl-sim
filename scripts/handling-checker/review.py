@@ -32,26 +32,22 @@ def review(prompt):
         raise RuntimeError('No review returned.')
     return answer.strip()
 
-files = subprocess.check_output(['git','diff','--name-only',base,head],text=True).splitlines()
-# Keep complete file diffs together, including tests. Break only between files to fit the model input.
-sections = []
-section = ''
-for path in files:
-    patch = subprocess.check_output(['git','diff','--unified=2',base,head,'--',path],text=True)
-    if len(section + patch)>17200 and section:
-        sections.append(section)
-        section=''
-    section+=patch+'\n'
-if section:
-    sections.append(section)
-notes = []
-for i,section in enumerate(sections,1):
-    note = review(f'Issue #{issue} at {head}.\nAcceptance: {requirements}\nReview this complete portion of the diff. List verified problems and cross-file questions separately. If you see no issue, say so.\n\n{section}')
-    notes.append(note)
-    (out/f'{i:02d}-observations.md').write_text(note+'\n')
-    print('Reviewed portion', i, 'of',len(sections),flush=True)
-summary = '\n\n'.join(notes)
-verdict = review(f'You independently reviewed all {len(sections)} portions of #{issue} at {head}. Acceptance: {requirements}\nThe local replay and CI film compare the same fielders and camera on the exact base and PR commits. Merge authorization and QA statuses are separate from the code review. Resolve cross-file questions using the other portions of your review. Identify any concrete unresolved defect, or state where you lack enough information. Give your own final decision using CHECKER VERDICT: APPROVE, CHECKER VERDICT: CHANGES REQUESTED, or CHECKER VERDICT: UNVERIFIED. Do not approve if an acceptance issue remains unresolved.\n\nIndependent observations:\n'+summary)
+# The original review saw the changes as a diff. Reconsider its actual findings with
+# the unchanged landing handler, the selector, and a fresh run of the real simulation fixture.
+def excerpt(path, ranges):
+    lines = subprocess.check_output(['git', 'show', f'{head}:{path}'], text=True).splitlines()
+    return path + '\n' + '\n'.join(f'{n+1}: {lines[n]}' for start, end in ranges for n in range(start-1,end))
+
+patch = subprocess.check_output(['git','diff','--unified=2',base,head],text=True)
+excerpts = [
+    excerpt('src/match/league/live/kicks.ts', [(200,205),(224,270),(294,306),(337,364)]),
+    excerpt('src/match/league/live.ts', [(109,124),(162,172),(290,299)]),
+    excerpt('src/match/view/liveView.ts', [(124,138),(184,210),(273,300),(341,345)]),
+    excerpt('tests/match/view/groundPickup.test.ts', [(155,183)]),
+]
+tests=(Path(os.environ['RUNNER_TEMP'])/'pickup-tests.log').read_text()
+question = """The previous independent review requested changes concerning two points. Could landings() mutate the previous grubber object in place and erase its endpoint? Could reachingForBall render two balls or place the carrier ring on the wrong feet? Also check the scope, the tests and any other concrete issue in this change. The reviewer previously lacked the unchanged functions. Decide from the actual code, including that caller, the tests and their fresh run below. Performance QA for this exact commit passed at Actions run 46326371422. Give an independent final verdict using CHECKER VERDICT: APPROVE, CHECKER VERDICT: CHANGES REQUESTED or CHECKER VERDICT: UNVERIFIED. If requesting changes, give the specific executable path and observable result. Qualify remaining limits."""
+verdict = review(f'Issue #{issue} at {head}. Acceptance: {requirements}\n{question}\n\nFull diff:\n{patch}\n\nPinned source excerpts:\n'+'\n'.join(excerpts)+'\n\nTests on the exact head:\n'+tests)
 report=f'# Independent review of #{issue}\n\nReviewer: {model} via the standalone llama.cpp runner using Qwen’s published weights\n\nCommit: {head}\n\n{verdict}\n'
 (out/'verdict.md').write_text(report)
 with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as stream:

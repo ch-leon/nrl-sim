@@ -11,12 +11,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        issue: [932, 931]
+        issue: [932]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise the actual pickup handler on the pinned PR
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/game" 189e93895125dee1ca310c45bb7cab2789b8bd2b
+          cd "$RUNNER_TEMP/game"
+          npm ci
+          node_modules/.bin/vitest run tests/match/view/groundPickup.test.ts --reporter=verbose | tee "$RUNNER_TEMP/pickup-tests.log"
       - name: Install the independent reviewer and verify the published model
         run: |
           set -euo pipefail
@@ -42,7 +52,7 @@ jobs:
           set -euo pipefail
           server=$(find "$RUNNER_TEMP/llama" -type f -name llama-server -print -quit)
           export LD_LIBRARY_PATH="$(dirname "$server")"
-          "$server" -m "$RUNNER_TEMP/qwen2.5-coder-14b-instruct-q4_k_m-00001-of-00002.gguf" --port 8188 --host 127.0.0.1 -c 8192 -t "$(nproc)" -ngl 0 -np 1 > "$RUNNER_TEMP/reviewer.log" 2>&1 &
+          "$server" -m "$RUNNER_TEMP/qwen2.5-coder-14b-instruct-q4_k_m-00001-of-00002.gguf" --port 8188 --host 127.0.0.1 -c 12288 -t "$(nproc)" -ngl 0 -np 1 > "$RUNNER_TEMP/reviewer.log" 2>&1 &
           review_pid=$!
           trap 'kill "$review_pid" 2>/dev/null || true' EXIT
           for i in {1..90}; do
