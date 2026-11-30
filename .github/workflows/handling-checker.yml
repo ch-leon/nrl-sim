@@ -1,0 +1,32 @@
+name: Independent match handling review
+on:
+  push:
+    branches: [codex/match-handling-review]
+permissions:
+  contents: read
+  models: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        issue: [932, 931]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Review the complete PR diff against the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ matrix.issue }}
+        run: python3 scripts/handling-checker/review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checker-${{ matrix.issue }}
+          path: checker-report
+          if-no-files-found: ignore
