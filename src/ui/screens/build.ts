@@ -114,7 +114,7 @@ export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<Bu
 export function buildBlocker(def: Pick<FacilityDef, 'id' | 'cost' | 'unique'>, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'>): string | null {
   if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state);
   if (def.unique && state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
-  if (state.money < def.cost) return `Need ${fmtMoney(def.cost - Math.max(0, state.money))} more`;
+  if (state.money < def.cost) return `Need ${fmtMoney(def.cost - state.money)} more`;
   return null;
 }
 

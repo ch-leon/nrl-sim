@@ -11,28 +11,110 @@ const CAREER_SEED = 468;
 const ALL_CALLS = ['hit-up', 'hold', 'fresh-legs', 'kickoff-short', 'kickoff-long', 'shift-left', 'shift-right', 'rush', 'offload', 'gang-tackle', 'kick-early', 'run-it', 'grubber', 'take-two', 'tap-go', 'bomb', 'field-goal', 'forty-twenty'];
 const SHORT = { 'second-man': 'Second man', 'block-play': 'Block play', 'cut-out-winger': 'Cut-out' };
 
+/** Drive snapshots of one set through the actual tray renderer in iPhone WebKit.
+ * Only readiness is controlled; the production DOM, CSS, priorities and tap guard run. */
+async function stableCoachCallsProblems(page) {
+  return page.evaluate((allCalls) => {
+    const sc = window.__nrlGame.scene.getScene('Match');
+    const pb = sc.playback, root = document.documentElement;
+    const original = { unlocked: sc.unlocked, refusal: pb.callRefusal, text: root.getAttribute('data-text-size'),
+      scale: root.style.getPropertyValue('--nrl-text-scale'), getStyle: window.getComputedStyle };
+    const defence = ['hold', 'rush', 'gang-tackle'], attack = ['hit-up', 'shift-left', 'shift-right', 'offload'];
+    const stable = new Set([...defence, ...attack]);
+    const phases = [
+      { tackle: 1, on: attack, waiting: { 'kick-early': 'tackles 3–4', 'run-it': 'late in the set' } },
+      { tackle: 3, on: [...attack, 'kick-early'], waiting: { 'run-it': 'late in the set' } },
+      { tackle: 4, on: [...attack, 'kick-early', 'run-it', 'bomb', 'fresh-legs'], waiting: {} },
+      { tackle: 5, on: [...attack.slice(0, 3), 'run-it', 'bomb', 'fresh-legs'], waiting: { offload: 'tackles 1–4' } },
+      { tackle: 2, defending: true, on: defence, waiting: { 'fresh-legs': 'no one’s tired yet' } },
+      { tackle: 3, defending: true, on: [...defence, 'fresh-legs'], waiting: {} },
+    ];
+    const problems = [];
+    let styleReads = 0;
+    window.getComputedStyle = (element, pseudo) => {
+      if (element === sc.trayList) styleReads++;
+      return original.getStyle.call(window, element, pseudo);
+    };
+    try {
+      for (const unlocked of [original.unlocked, allCalls]) {
+        sc.unlocked = unlocked;
+        for (const [size, scale] of [['normal', '1'], ['large', '1.15'], ['larger', '1.3']]) {
+          if (size === 'normal') root.removeAttribute('data-text-size');
+          else root.setAttribute('data-text-size', size);
+          root.style.setProperty('--nrl-text-scale', scale);
+          const anchors = new Map();
+          const readsBefore = styleReads;
+          for (const p of phases) {
+            const attacking = p.defending ? sc.callSide === 'home' ? 'away' : 'home' : sc.callSide;
+            Object.defineProperty(pb, 'inPossession', { configurable: true, value: attacking });
+            Object.defineProperty(pb, 'controlTackle', { configurable: true, value: p.tackle - 1 });
+            pb.callRefusal = (side, call, play) => call === 'set-play' ? original.refusal.call(pb, side, call, play)
+              : p.on.includes(call) ? null : p.waiting[call] ?? 'not available';
+            const oldKey = sc.trayKey;
+            sc.refreshCallChips();
+            const tray = document.querySelector('.nrl-mo-tray'), rect = tray.getBoundingClientRect();
+            const label = `${size} ${unlocked === allCalls ? 'full office' : 'new club'} ${p.defending ? 'defend' : 'attack'} ${p.tackle}`;
+            if (p.defending && !unlocked.includes('rush')) {
+              const firstSetCall = [...tray.querySelectorAll('.nrl-mo-tray-list [data-call]')].find(tile => tile.dataset.call !== 'fresh-legs');
+              if (firstSetCall?.dataset.call !== 'hold' || firstSetCall.hasAttribute('data-locked')) problems.push(`${label}: an unlock hint precedes the available Hold`);
+            }
+            if (tray.scrollHeight > tray.clientHeight + 1) problems.push(`${label}: tray scrolls`);
+            if (oldKey && oldKey !== sc.trayKey && !sc.trayTapWaits()) problems.push(`${label}: stale-tap guard released during a tray change`);
+            let last = null;
+            for (const tile of tray.querySelectorAll('.nrl-mo-tray-list [data-call]')) {
+              const r = tile.getBoundingClientRect(), call = tile.dataset.call;
+              const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+              if (r.height < 43.5 || r.top < rect.top - 1 || r.bottom > rect.bottom + 1 || !tile.contains(center)) problems.push(`${label}: ${call} is small, clipped or covered`);
+              if (last && (r.y < last.y - 1 || (Math.abs(r.y - last.y) <= 1 && r.x < last.x - 1))) problems.push(`${label}: ${call} focus order does not follow the grid`);
+              last = r;
+              if (!stable.has(call)) continue;
+              const old = anchors.get(call);
+              if (old && (Math.abs(r.x - old.x) > 1 || Math.abs(r.y - old.y) > 1)) problems.push(`${label}: ${call} moved from (${old.x}, ${old.y}) to (${r.x}, ${r.y})`);
+              anchors.set(call, r);
+            }
+          }
+          if (styleReads - readsBefore > 1) problems.push(`${size}: recomputed the column breakpoint during live phases`);
+        }
+      }
+      return problems;
+    } finally {
+      window.getComputedStyle = original.getStyle;
+      delete pb.inPossession;
+      delete pb.controlTackle;
+      delete pb.callRefusal;
+      sc.unlocked = original.unlocked;
+      if (original.text === null) root.removeAttribute('data-text-size');
+      else root.setAttribute('data-text-size', original.text);
+      if (original.scale) root.style.setProperty('--nrl-text-scale', original.scale);
+      else root.style.removeProperty('--nrl-text-scale');
+      sc.trayKey = '';
+      sc.refreshCallChips();
+    }
+  }, ALL_CALLS);
+}
+
 /**
  * Today's coach tray, as tags and classes (the shape a club with no playbook must
- * keep, #326 risk 4): the head (title, note), the list of call tiles, the footer.
+ * keep, #326 risk 4): the head (title, note), the call-availability note, the list of tiles.
  * Nothing else is in the tray: no Plays section, hidden or not.
  */
 // SuperCOOKED 41: the title and the tackle sit together, a dot before them.
-const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-mo-tray-who[span.nrl-mo-tray-title,span.nrl-mo-tray-tackle],span.nrl-mo-tray-note],div.nrl-mo-tray-list,div.nrl-mo-tray-foot]';
+const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-mo-tray-who[span.nrl-mo-tray-title,span.nrl-mo-tray-tackle],span.nrl-mo-tray-note],div.nrl-mo-tray-foot,div.nrl-mo-tray-list]';
 
 /**
  * Set plays on the match screen (#326, phase 3): the coach tray's Plays section at
  * 844×390, 667×375 and 568×320, a new club with and without a playbook.
  *   - No playbook: the tray is today's tray (its tag-and-class shape is TODAY_TRAY,
  *     no tile names a play, the COACH badge never counts plays) — the DOM diff.
- *   - Three plays taken in: with the ball the tray shows a Plays section under the
+ *   - Three plays taken in: with the ball the tray shows a Plays section above the
  *     calls, three 44px tiles on one line with an IQ caption each ("✓ IQ" or
  *     "⚠ Name 49") or the refusal; the section adds at most one line (a small label
  *     and one row of tiles) and the open tray never scrolls, on screen; the badge
  *     counts the plays ("· 1 play"). The same with every call unlocked (a top Coach's
  *     Office): the calls give way to three tiles and the tray still does not scroll.
  *   - The bottom row with the tray shut and the longest badge ("6 calls · 3 plays"):
- *     COACH, LOG and the speed pill do not overlap; the badge stacks, so COACH is no
- *     wider than with today's longest badge. The badge is one width (#608): LOG's left
+ *     COACH, LOG, visible PLAN and playback controls fit without overlap; the badge stacks,
+ *     so COACH is no wider than with today's longest badge. The badge is one width (#608): LOG's left
  *     edge is the same whatever the badge reads and with the tray open, and the longest
  *     label ("Take the two") is not cut.
  *   - Defending, the section is hidden.
@@ -185,7 +267,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           if (/play/.test(atk.badge)) problems.push(`the badge counts plays: "${atk.badge}"`);
         } else {
           // The frame is today's with the Plays section between the calls and the footer.
-          const expected = TODAY_TRAY.replace('div.nrl-mo-tray-list,', 'div.nrl-mo-tray-list,div.nrl-mo-tray-plays[span.nrl-mo-tray-plays-label,div.nrl-mo-tray-plays-list],');
+          const expected = TODAY_TRAY.replace('div.nrl-mo-tray-list]', 'div.nrl-mo-tray-plays[span.nrl-mo-tray-plays-label,div.nrl-mo-tray-plays-list],div.nrl-mo-tray-list]');
           if (atk.shape !== expected) problems.push(`the tray's frame is ${atk.shape}`);
           if (!atk.shown) problems.push('no Plays section with the ball');
           if (atk.tiles.length !== 3) problems.push(`${atk.tiles.length} play tiles, want 3`);
@@ -219,9 +301,13 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           await page.evaluate((all) => { const sc = window.__nrlGame.scene.getScene('Match'); sc.unlocked = all; sc.trayKey = ''; sc.refreshCallChips(); }, atkUnlocked);
         }
 
-        // The bottom row with the tray shut: the badge's longer "2 calls · 1 play" still leaves COACH, LOG
-        // and the speed pill side by side, none over another, COACH and LOG on screen. Forced to the longest it reads so the
-        // check does not depend on the moment.
+        if ((w === 568 && h === 320) || (w === 667 && h === 375)) {
+          await settle();
+          problems.push(...await stableCoachCallsProblems(page));
+        }
+
+        // The bottom row with the tray shut: force the longest badge so the fit check
+        // doesn't depend on the moment. Include the whole playback group and PLAN when shown.
         await shutTray();
         const bar = await page.evaluate((longest) => {
           const badge = document.querySelector('.nrl-mo-coach-badge');
@@ -237,16 +323,21 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
             badge.replaceChildren(sp('nrl-mo-badge-calls', a), sp('nrl-mo-badge-sep', ' · '), sp('nrl-mo-badge-plays', b));
             badge.setAttribute('data-parts', '');
           }
-          const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-          // SuperCOOKED 40: the commentary line sits beside COACH where the LOG switch was.
-          const parts = [['COACH', rect('.nrl-mo-bar [data-coach]')], ['LOG', rect('.nrl-mo-strip')], ['speed pill', rect('.nrl-mo-controls')]];
+          const footer = document.querySelector('.nrl-mo-bar');
+          const rect = (sel) => footer.querySelector(sel)?.getBoundingClientRect() ?? null;
+          const row = footer.getBoundingClientRect();
+          const parts = [['COACH', rect('[data-coach]')], ['LOG', rect('.nrl-mo-strip')], ['playback', rect('.nrl-mo-controls')]];
+          const plan = rect('.nrl-mo-planchip:not([hidden])');
+          if (plan) parts.push(['PLAN', plan]);
           const out = [];
-          // The speed pill runs past the edge at 568 wide just after a speed tap (it shows every speed for a
-          // moment), with or without plays: only COACH and LOG, which the badge can push, must be on screen.
-          for (const [n, r] of parts) if (!r) out.push(`no ${n}`); else if (n !== 'speed pill' && (r.l < -1 || r.r > innerWidth + 1 || r.b > innerHeight + 1)) out.push(`${n} off screen`);
+          if (row.left < -1 || row.right > innerWidth + 1 || row.top < -1 || row.bottom > innerHeight + 1) out.push('row off screen');
+          for (const [name, r] of parts) {
+            if (!r) out.push(`no ${name}`);
+            else if (r.left < row.left - 1 || r.right > row.right + 1 || r.top < row.top - 1 || r.bottom > row.bottom + 1) out.push(`${name} outside the row`);
+          }
           for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
             const [a, ra] = parts[i], [b, rb] = parts[j];
-            if (ra && rb && ra.l < rb.r - 1 && rb.l < ra.r - 1 && ra.t < rb.b - 1 && rb.t < ra.b - 1) out.push(`${a} overlaps ${b}`);
+            if (ra && rb && ra.left < rb.right - 1 && rb.left < ra.right - 1 && ra.top < rb.bottom - 1 && rb.top < ra.bottom - 1) out.push(`${a} overlaps ${b}`);
           }
           if (longest && innerWidth <= 720 && coach() > todayW + 1) out.push(`COACH is ${Math.round(coach())}px wide with "${longest}", ${Math.round(todayW)}px with today's longest badge`);
           // One width whatever it reads (#608): LOG's left edge does not move with the badge's text,

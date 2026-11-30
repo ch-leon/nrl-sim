@@ -14,9 +14,9 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
-import { CLASSIC_RETIRED_TEXT } from '../core/classicSave';
+import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
-  capturePlayerSlot, classicSlots, deleteSlot, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSave, listSlotMeta, pickSaveFile, setActiveSlot, type SlotSummary,
+  capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSaveForPlayer, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -470,11 +470,6 @@ export function showLeagueLoading(root: HTMLElement): HTMLElement {
  * player's choice, after making that slot active so load()/save() target it,
  * then removes itself.
  */
-/** The Classic notice shows once per launch, the first time a title finds a Classic save. */
-let classicNoticeDue = true;
-/** Test hook: show the Classic notice again. */
-export function __resetClassicNotice(): void { classicNoticeDue = true; }
-
 export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
   return new Promise<TitleChoice>((resolve) => {
     listenForPress();
@@ -493,11 +488,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     build.setAttribute('data-nrl-build', '');
     overlay.appendChild(build);
 
-    const settingsButton = (onRemove?: () => void): HTMLButtonElement => {
+    const settingsButton = (onRemove?: () => void, onArchiveDelete?: () => void): HTMLButtonElement => {
       const settings = mkButton('Settings', 'data-nrl-settings', 'nrl-title-btn-small');
       settings.addEventListener('click', () => {
         void import('../fx/audio').then((m) => {
-          if (settings.isConnected) m.openTitleSettings(onRemove);
+          if (settings.isConnected) m.openTitleSettings(onRemove, onArchiveDelete);
         });
       });
       return settings;
@@ -590,8 +585,15 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
             del.setAttribute('data-armed', '');
             return;
           }
-          deleteSlot(s.slot);
-          showSlots();
+          try {
+            const result = deleteSlotForPlayer(s.slot);
+            if (result instanceof Promise) {
+              del.disabled = true;
+              void result.then(() => showSlots(), () => showSlots('Could not delete the slot. The original save was kept.'));
+            } else showSlots();
+          } catch {
+            showSlots('Could not delete the slot. Check storage and try again.');
+          }
         });
         menu.appendChild(del);
         if (!what.includes('export')) what.push('export');
@@ -646,15 +648,20 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       importBtn.addEventListener('click', () => {
         void pickSaveFile().then((text) => {
           if (text === null) return;
+          if (isClassicSave(text)) return showSlots(CLASSIC_RETIRED_TEXT);
           const free = getSlotSummaries().find((x) => x.status === 'empty');
           if (!free) return showSlots('All slots are full — delete one before importing.');
-          const res = installImportedSave(text, free.slot);
-          if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
-          showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
+          const done = (res: Awaited<ReturnType<typeof installImportedSaveForPlayer>>) => {
+            if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
+            showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
+          };
+          const res = installImportedSaveForPlayer(text, free.slot);
+          if (res instanceof Promise) void res.then(done);
+          else done(res);
         });
       });
       foot.appendChild(importBtn);
-      foot.appendChild(settingsButton());
+      foot.appendChild(settingsButton(undefined, () => showSlots()));
       // #364: the full game and "Already bought? Log in", with the commercial flag on only.
       if (commercialEnabled()) {
         const buy = mk('div', 'nrl-title-buy');
@@ -1138,14 +1145,12 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       });
     };
 
-    // A Classic career is no longer loadable (#819): its slot reads as empty, and starting a
-    // League career there overwrites it. Nothing is deleted. Say so once per launch.
-    const retired = classicNoticeDue ? classicSlots() : [];
-    if (retired.length) classicNoticeDue = false;
+    // Keep the Classic career before presenting its slot as available for a new club.
+    const retired = retireClassicSaves();
     // Fresh install (all slots empty): go straight to setting up a club in slot 1.
     const summaries = getSlotSummaries();
     if (error) showSlots(error);
-    else if (retired.length) showSlots(CLASSIC_RETIRED_TEXT, 'info');
+    else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info');
     else if (summaries.every((x) => x.status === 'empty')) showSetup(summaries[0]!);
     else showSlots();
 

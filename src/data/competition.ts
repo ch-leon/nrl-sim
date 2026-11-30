@@ -28,16 +28,18 @@ type RewardPolicyIdentity = { id: string; stageId: string; round: number };
 type WinnerExecution = { version: 1; recipient: 'winner'; repeat: 'each-outcome'; eligibility: 'played' };
 type TitleExecution = WinnerExecution & { trigger: 'title'; titleEligibility: 'played-final' };
 export type RewardExecution = TitleExecution | (WinnerExecution & { trigger: 'round-win'; titleEligibility?: never });
+type CapAllowanceTerms = { kind: 'capAllowance'; basisPoints: number; uniqueKey: string; effective: 'next-season' };
 export type ExecutableCompetitionRewardPolicy = RewardPolicyIdentity & (
   | { kind: 'cash'; matchBaseMultiplier: number; basis: 'fixture-match-base'; execution: RewardExecution }
   | { kind: 'reputation'; amount: number; execution: RewardExecution }
   | { kind: 'honour'; title: string; squad: 'title-time-registered'; execution: TitleExecution }
+  | (CapAllowanceTerms & { execution: Omit<TitleExecution, 'repeat'> & { repeat: 'first-per-club' } })
 );
 type LegacyCompetitionRewardPolicy = RewardPolicyIdentity & { execution?: never } & (
   | { kind: 'cash'; matchBaseMultiplier: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'honour'; title: string }
-  | { kind: 'capAllowance'; basisPoints: number; uniqueKey: string; effective: 'next-season' }
+  | CapAllowanceTerms
 );
 export type CompetitionRewardPolicy = LegacyCompetitionRewardPolicy | ExecutableCompetitionRewardPolicy;
 export interface CompetitionLineupPolicy { onField: number; benchSize: number; minSquad: number; maxSquad: number }
@@ -152,7 +154,7 @@ export function isExecutableCompetitionRewardPolicy(v: unknown): v is Executable
   if (!record(v) || !text(v.id) || !text(v.stageId) || !integer(v.round, 1)) return false;
   const exec = v.execution;
   if (!record(exec) || exec.version !== 1 || exec.recipient !== 'winner'
-    || exec.repeat !== 'each-outcome' || exec.eligibility !== 'played') return false;
+    || exec.repeat !== (v.kind === 'capAllowance' ? 'first-per-club' : 'each-outcome') || exec.eligibility !== 'played') return false;
   const commonExecution = ['version', 'trigger', 'recipient', 'repeat', 'eligibility'];
   if (exec.trigger === 'round-win') {
     if (!keys(exec, commonExecution)) return false;
@@ -165,6 +167,8 @@ export function isExecutableCompetitionRewardPolicy(v: unknown): v is Executable
     case 'reputation': return keys(v, [...common, 'amount']) && integer(v.amount);
     case 'honour': return keys(v, [...common, 'title', 'squad']) && text(v.title)
       && v.squad === 'title-time-registered' && exec.trigger === 'title';
+    case 'capAllowance': return keys(v, [...common, 'basisPoints', 'uniqueKey', 'effective']) && integer(v.basisPoints, 0, 10_000)
+      && text(v.uniqueKey) && v.effective === 'next-season' && exec.trigger === 'title';
     default: return false;
   }
 }

@@ -8,6 +8,7 @@ import { fixtureBridge } from '../../../src/systems/competitionCalendar';
 import { drawOpenCup } from '../../../src/systems/openCup';
 import { cupDefinition } from '../../fixtures/competition';
 import { competitionRewardPromiseId } from '../../../src/data/competitionRewards';
+import { competitionHonours } from '../../../src/systems/competitionRewards';
 import { matchCashQuote } from '../../../src/data/financeRules';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
@@ -274,11 +275,15 @@ describe('settled match payments', () => {
         { id: 'cash', outcomeId: 'win', policyId: 'cash', clubId: 'player', kind: 'cash', delta: 37_500 },
         { id: 'rep', outcomeId: 'win', policyId: 'rep', clubId: 'player', kind: 'reputation',
           advertisedDelta: 1, delta: 0, reputationBefore: 100, reputationAfter: 100 },
+        { id: 'title', outcomeId: 'title', policyId: 'honour', clubId: 'player', kind: 'honour',
+          title: 'Open Cup', squad: { clubId: 'player', clubName: state.clubName, players: [{ id: 'p1', name: 'Final Winner' }] } },
       ],
     }];
     const saved = leagueFixtureView(instance, actual);
     const result = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
     const original = structuredClone(state);
+    const trophies = competitionHonours(original, state.clubId);
+    expect(trophies).toHaveLength(1);
     stubDocument();
     try {
       loadState(state);
@@ -298,6 +303,7 @@ describe('settled match payments', () => {
         expect(prize.words()).toMatch(/Extra Open Cup prize.*Cash received.*\$37,500.*Base payment for this match.*\$7,500/);
         closeModal();
         expect(getState()).toEqual(original);
+        expect(competitionHonours(getState(), state.clubId)).toEqual(trophies);
       }
     } finally {
       closeModal();

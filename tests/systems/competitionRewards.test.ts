@@ -83,6 +83,33 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+it('retains the first entitlement after its draw is pruned and awards the same policy to a different club', () => {
+  const capPolicy = {
+    id: 'future-cap', kind: 'capAllowance', stageId: 'cup', round: 2, basisPoints: 500,
+    uniqueKey: 'test-title', effective: 'next-season',
+    execution: { ...titleWin, repeat: 'first-per-club' },
+  } as const;
+  const final = (season: number) => {
+    const { state, instance } = career('au', 2, true, season);
+    instance.definition.rewards = [capPolicy];
+    return state;
+  };
+  const first = final(1);
+  const earned = reconcileCompetitionRewards(accept(frozen(first), first.clubId));
+  const later = final(4);
+  const retained = pruneCompetitionRewards({ ...later, competitionRewards: earned.competitionRewards });
+  expect(retained.competitionRewards).toEqual(earned.competitionRewards);
+  const repeat = reconcileCompetitionRewards(accept(frozen(retained), later.clubId));
+  expect(repeat.competitionRewards[1]).toMatchObject({ status: 'settled', receipts: [] });
+  const following = { ...final(5), competitionRewards: repeat.competitionRewards };
+  const rival = following.league.clubs[0]!;
+  const newWinner = reconcileCompetitionRewards(accept(frozen(following), rival.id));
+  expect(newWinner.competitionRewards[2]).toMatchObject({
+    status: 'settled', receipts: [{ kind: 'capAllowance', clubId: rival.id, effectiveSeason: 6 }],
+  });
+  expect(newWinner.league).toBe(following.league);
+});
+
 describe('Open Cup reward promises', () => {
   it('freezes the ordinary match base, policies in saved order and both full final squads', () => {
     const { state, fixture, clubs } = career();

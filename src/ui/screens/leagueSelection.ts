@@ -11,6 +11,8 @@ import { button, closeModal, el, hintScroll, openModal } from '../dom';
 
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
+  /** Optional first-run backdrop lease; released on every exit, including Escape. */
+  onOpen?: () => () => void;
 }
 
 const TITLE_ID = 'nrl-league-selection-title';
@@ -155,13 +157,16 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
 
   refresh();
   const stopScrollHint = hintScroll(detail);
+  let releaseBackdrop: (() => void) | undefined;
   const backdrop = openModal(content, {
     class: 'nrl-league-selection-modal',
     onRemove: () => {
+      releaseBackdrop?.();
       stopScrollHint();
       if (opener?.isConnected && opener instanceof HTMLElement) opener.focus();
     },
   });
+  releaseBackdrop = options.onOpen?.();
   (selectedId ? cards.get(selectedId) ?? dismiss : dismiss).focus();
   return backdrop;
 }

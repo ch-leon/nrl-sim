@@ -124,15 +124,18 @@ export class LiveView {
     if (ctx.quickTap) ctx.drawnTick = drawn;
     const pickup = cur.groundPickup;
     const age = pickup ? drawn - pickup.tick : 0;
-    const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder && !prev.ball.flight
-      && prev.ball.lift === 0 && prev.ball.x === pickup.at.x && prev.ball.y === pickup.at.y;
+    const incoming = prev.ball.flight;
+    const pickupFrom = incoming?.grubber && incoming.arrivesTick === cur.tick ? incoming.to
+      : !incoming && prev.ball.lift === 0 ? prev.ball : undefined;
+    const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder
+      && pickupFrom?.x === pickup.at.x && pickupFrom.y === pickup.at.y;
     const project = (pos: Vec) => {
       const f = toFieldPt(pos);
       return this.s.fieldToWorld(f.fx, f.fy);
     };
     const world = (pos: Vec) => snap(project(pos));
     const pickupSpot = pickup && world(pickup.at);
-    let looseOnTurf = false;
+    let reachingForBall = false;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
     const brk = breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
@@ -186,7 +189,7 @@ export class LiveView {
         picture.action = 'groundPickup';
         picture.possession = !reaching;
         picture.frame = reaching ? (age < -.5 ? 0 : 1) : Math.min(5, 2 + Math.floor(age * 3 / PICKUP_RISE_TICKS));
-        looseOnTurf = reaching;
+        reachingForBall = reaching;
         if (picture.frame < 5) {
           delete picture.strideFrame;
           delete picture.movement;
@@ -272,14 +275,14 @@ export class LiveView {
     const flight = cb.flight ?? (cur.tick === prev.tick + 1 && cur.tick === pb.flight?.arrivesTick ? pb.flight : undefined);
     const grubber = flight?.grubber;
     const finishesOnTurf = !!flight && !cb.flight && cb.lift === 0 && cb.x === flight.to.x && cb.y === flight.to.y;
-    if (looseOnTurf && pickupSpot) {
+    if (reachingForBall && pickupSpot && !grubber) {
       this.s.ball.place(pickupSpot.x, pickupSpot.y, 0, pickupSpot.y + 2);
       this.s.focus?.carrier(null);
-    } else if (cb.holder) {
+    } else if (cb.holder && !reachingForBall) {
       const h = cur.players.find((q) => q.side === cb.holder!.side && q.slot === cb.holder!.slot);
       const hand = h && screenFacing(h, this.before(prev, h), this.screenDir).left ? -4 : 4;
       this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 1.01 + cb.holder.slot * 0.001, motion);
-      const drawn = layout?.feet.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
+      const drawn = (layout?.feet ?? (pickup ? points : undefined))?.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
       this.s.focus?.carrier(brk ? null : { side: cb.holder.side, x: drawn?.x ?? bw.x, y: drawn?.y ?? bw.y });
     } else if (flight && grubber && drawn >= flight.startedTick && (drawn < flight.arrivesTick || finishesOnTurf)) {
       const u = (drawn - flight.startedTick) / (flight.arrivesTick - flight.startedTick);
@@ -337,7 +340,7 @@ export class LiveView {
     if (placed >= CUT_BODIES) this.s.cut?.();
     this.faded = !!brk;
     // Held balls are painted once in the player's hands (or the shared tackle).
-    const embedded = !looseOnTurf && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
+    const embedded = !reachingForBall && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
     this.s.ball.setRendered?.(!embedded);
   }
 
