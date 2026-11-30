@@ -123,7 +123,6 @@ export class LiveView {
     const consecutive = prev.tick + 1 === cur.tick;
     const toHand = aerialBallPoint(this.s, this.screenDir, cur, prev, ctx.highCatch, ctx);
     const fromHand = consecutive && !prev.ball.holder ? aerialBallPoint(this.s, this.screenDir, prev, prev, beforeCatch) : undefined;
-    let takingInAir = false;
     let frontReach: { actor: ActorView; feet: Vec; hand: Vec } | undefined;
     this.kickTip = undefined;
     // After a try (#668): mates drawn gathered round the scorer, interpolated like any position.
@@ -146,7 +145,7 @@ export class LiveView {
     };
     const world = (pos: Vec) => snap(project(pos));
     const pickupSpot = pickup && world(pickup.at);
-    let looseOnTurf = false;
+    let reachingForBall = false;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
     const brk = breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
@@ -193,7 +192,7 @@ export class LiveView {
       if (cue && toHand && a < 1 && consecutive && prev.ball.flight?.via === 'kick'
         && cur.tick === cue.arrivesTick && picture?.possession && (picture.action === 'airCatch' || picture.action === 'catch')) {
         picture.possession = false;
-        takingInAir = true;
+        reachingForBall = true;
       }
       const f = toFieldPt(ground);
       const w = snap(this.s.fieldToWorld(f.fx, f.fy));
@@ -204,7 +203,7 @@ export class LiveView {
         picture.action = 'groundPickup';
         picture.possession = !reaching;
         picture.frame = reaching ? (age < -.5 ? 0 : 1) : Math.min(5, 2 + Math.floor(age * 3 / PICKUP_RISE_TICKS));
-        looseOnTurf = reaching;
+        reachingForBall = reaching;
         if (picture.frame < 5) {
           delete picture.strideFrame;
           delete picture.movement;
@@ -296,7 +295,7 @@ export class LiveView {
     const motion: BallMotion = ballPlaced
       ? { dx: 0, dy: 0, t: prev.tick + a }
       : { dx: w1.x - w0.x, dy: w1.y - w0.y - (currentLift - beforeLift) * LIFT_PX_PER_M, t: prev.tick + a };
-    if ((fromHand || toHand) && (!cb.holder || takingInAir || (toHand && cur.tick === ctx.highCatch?.arrivesTick))) {
+    if ((fromHand || toHand) && (!cb.holder || reachingForBall || (toHand && cur.tick === ctx.highCatch?.arrivesTick))) {
       const centre = (w: Vec, h: number) => ({ x: Math.round(w.x), y: Math.round(w.y) - Math.round(h * LIFT_PX_PER_M) + BALL_CENTRE_Y });
       const tip = lerp(fromHand ?? centre(w0, beforeLift), toHand ?? centre(w1, currentLift), consecutive ? a : 1);
       this.kickTip = { ...tip, tick: cur.tick };
@@ -314,15 +313,10 @@ export class LiveView {
     const flight = cb.flight ?? (cur.tick === prev.tick + 1 && cur.tick === pb.flight?.arrivesTick ? pb.flight : undefined);
     const grubber = flight?.grubber;
     const finishesOnTurf = !!flight && !cb.flight && cb.lift === 0 && cb.x === flight.to.x && cb.y === flight.to.y;
-    if (looseOnTurf && pickupSpot) {
+    if (reachingForBall && pickupSpot && !grubber) {
       this.s.ball.place(pickupSpot.x, pickupSpot.y, 0, pickupSpot.y + 2);
       this.s.focus?.carrier(null);
-    } else if (this.kickTip && (!cb.holder || takingInAir)) {
-      // Sort the last few inches in front of the reaching hands, even across the iso depth axis.
-      const reaches = points.filter(p => ctx.highCatch?.contenders.some(c => c.side === p.player.side && c.slot === p.player.slot));
-      this.s.ball.place(bw.x, bw.y, lift, Math.max(catchDepth, bw.y, ...reaches.map(p => p.y)) + 2, motion);
-      this.s.focus?.carrier(null);
-    } else if (cb.holder) {
+    } else if (cb.holder && !reachingForBall) {
       const h = cur.players.find((q) => q.side === cb.holder!.side && q.slot === cb.holder!.slot);
       const hand = h && screenFacing(h, this.before(prev, h), this.screenDir).left ? -4 : 4;
       this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 1.01 + cb.holder.slot * 0.001, motion);
@@ -340,6 +334,11 @@ export class LiveView {
       const angle = dir * Math.PI * (skips + Math.min(0.5, remaining / 2));
       const shadowAlpha = Math.min(1, 2 * skips, 2 * remaining);
       this.s.ball.place(spot.x, spot.y, height, spot.y + 2, { ...motion, tumble: { angle, shadowAlpha } });
+      this.s.focus?.carrier(null);
+    } else if (this.kickTip) {
+      // Sort the last few inches in front of the reaching hands, even across the iso depth axis.
+      const reaches = points.filter(p => ctx.highCatch?.contenders.some(c => c.side === p.player.side && c.slot === p.player.slot));
+      this.s.ball.place(bw.x, bw.y, lift, Math.max(catchDepth, bw.y, ...reaches.map(p => p.y)) + 2, motion);
       this.s.focus?.carrier(null);
     } else {
       const contact = this.contactState;
@@ -384,7 +383,7 @@ export class LiveView {
     if (placed >= CUT_BODIES) this.s.cut?.();
     this.faded = !!brk;
     // Held balls are painted once in the player's hands (or the shared tackle).
-    const embedded = !takingInAir && !looseOnTurf && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
+    const embedded = !reachingForBall && !!cb.holder && !!this.s.players[cb.holder.side][cb.holder.slot]?.paint;
     this.s.ball.setRendered?.(!embedded);
   }
 
