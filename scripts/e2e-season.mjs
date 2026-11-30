@@ -1049,7 +1049,8 @@ async function play() {
       attemptCall: () => page.evaluate(() => {
         const coach = document.querySelector('.nrl-mo-bar [data-coach]');
         if (coach?.getAttribute('aria-expanded') !== 'true') coach?.click();
-        const b = [...document.querySelectorAll('.nrl-mo-calls:not([hidden]) [data-call]')]
+        // A locked tile can be tapped for its unlock hint, not to make a call.
+        const b = [...document.querySelectorAll('.nrl-mo-calls:not([hidden]) [data-call]:not([data-locked]):not(:disabled)')]
           .find((el) => !/^(kickoff-short|kickoff-long|take-two|tap-go|fresh-legs)$/.test(el.getAttribute('data-call') ?? ''));
         if (!b) return null;
         b.click();

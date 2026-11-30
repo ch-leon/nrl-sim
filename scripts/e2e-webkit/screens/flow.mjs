@@ -182,7 +182,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await tap('[data-decisions-chip] .nrl-decisions-review');
     await page.waitForSelector('[data-decisions] [data-event-choice]');
     await tap('.nrl-hud-menu-toggle');
-    await page.waitForTimeout(200);
+    await page.locator('.nrl-hud-menu').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))));
     const out = await flowReach(page, ['.nrl-hud-menu-item:nth-child(1)', '.nrl-hud-menu-item:nth-child(2)', '.nrl-hud-menu-item:nth-child(3)']);
     await shot('menu-at-check');
     await page.keyboard.press('Escape');

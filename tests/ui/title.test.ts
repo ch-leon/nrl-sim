@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
-import { __resetClassicNotice, DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
+import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
 import { deleteSlot, slotKey, writeSlot } from '../../src/core/save';
@@ -20,6 +20,7 @@ import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { __setLabs, setExperiment } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
+import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 describe('the build label (#350 T1)', () => {
   it('sits in the corner, and after the setup on an iPhone SE on its side, never over the panel', () => {
@@ -480,7 +481,6 @@ describe('League setup destination', () => {
     const kept = localStorage.getItem(slotKey(2));
     const said: string[] = [];
     bus.on('ui:notify', (e) => { said.push(e.text); });
-    __resetClassicNotice();
     const root = new StubNode('div');
     const choice = showTitleFlow(root as unknown as HTMLElement);
     expect(said).toEqual([CLASSIC_RETIRED_TEXT]);
@@ -712,6 +712,33 @@ describe('Settings on the title', () => {
     expect(root.querySelector('[data-nrl-settings]')).toBe(settings);
     await Promise.resolve();
     expect(finished).not.toHaveBeenCalled();
+  });
+
+  it('exports the exact retired save from Settings after a League career takes its slot', async () => {
+    writeSlot(1, classicCareer('Classic Club', 54));
+    const classic = localStorage.getItem(slotKey(1));
+    const host = getRoot();
+    const root = host as unknown as StubNode;
+    const choice = showTitleFlow(host);
+    root.querySelector('[data-nrl-new-1]')!.click();
+    await vi.dynamicImportSettled();
+    root.querySelector('[data-nrl-start]')!.click();
+    const start = await choice;
+    if (start.mode !== 'new') throw new Error('No new career selected');
+    expect((await startLeagueCareer({ clubName: 'League Club', seed: 54 }, start.destination)).ok).toBe(true);
+    void showTitleFlow(host);
+    root.querySelector('[data-nrl-settings]')!.click();
+    await vi.dynamicImportSettled();
+    const row = root.querySelector('.nrl-retired-save')!;
+    expect(row.textContent).toContain('Classic Club');
+    const createUrl = vi.spyOn(URL, 'createObjectURL');
+    try {
+      row.all().find((node) => node.tagName === 'BUTTON' && node.textContent === 'Export')!.click();
+      const [blob] = createUrl.mock.calls[0]!;
+      expect(await (blob as Blob).text()).toBe(classic);
+    } finally {
+      createUrl.mockRestore();
+    }
   });
 
   it('refreshes Card week after closing Developer settings and keeps the setup fields', async () => {

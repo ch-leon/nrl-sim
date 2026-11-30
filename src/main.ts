@@ -57,6 +57,7 @@ import { openSquadScreen } from './ui/screens/squad';
 import { openLineupScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
+import { firstClubBackdrop } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
@@ -273,6 +274,7 @@ async function boot(): Promise<void> {
 
   const g = new Phaser.Game(config);
   game = g;
+  const holdFirstClubBackdrop = firstClubBackdrop(g);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.
@@ -504,7 +506,12 @@ async function boot(): Promise<void> {
   function onChooseLeague(): HTMLElement {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
-    return openLeagueSelection({onConfirmed: () => { void startLeagueGuidance(); }});
+    // Annual selection, normal club play and match simulation stay full-rate.
+    const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
+    return openLeagueSelection({
+      ...(initial ? { onOpen: holdFirstClubBackdrop } : {}),
+      onConfirmed: () => { void startLeagueGuidance(); },
+    });
   }
 
   async function startLeagueGuidance(): Promise<void> {
@@ -515,7 +522,8 @@ async function boot(): Promise<void> {
     if (state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
       for (const text of expansionIntroLines(state, state.objectives))
         bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
-      await showExpansionIntro();
+      const release = holdFirstClubBackdrop();
+      try { await showExpansionIntro(); } finally { release(); }
     }
     if (stateInstallation() === installation && !getState().sacked && !weekHeld()) startTutorial();
   }

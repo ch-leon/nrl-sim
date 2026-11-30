@@ -333,4 +333,17 @@ export const CONTRACTS_CSS = `
   .nrl-contract-sub > .nrl-contract-pos { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrl-contract-sub > .nrl-stars { flex: 0 0 auto; }
 }
+/* On upright sheets, keep the player's details above a full-width row of actions. */
+@media (max-width: 560px) {
+  .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }
+  .nrl-contracts-table :is(thead, tbody) { display: block; }
+  .nrl-contracts-table thead { position: sticky; top: 0; z-index: 1; }
+  .nrl-contracts-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; }
+  .nrl-contracts-table th { position: static; }
+  .nrl-contracts-table td { height: auto; padding-block: 4px; }
+  .nrl-contracts-table td.nrl-contract-info { max-width: none; width: auto; }
+  .nrl-contracts-table td:last-child { grid-column: 1 / -1; border-top: 0; }
+  .nrl-contracts-table .nrl-contract-gone .nrl-contract-info { grid-column: 1 / -1; }
+  .nrl-contract-actions .nrl-btn { flex: 1 1 0; min-height: 44px; padding: 0 4px; white-space: normal; }
+}
 `;
