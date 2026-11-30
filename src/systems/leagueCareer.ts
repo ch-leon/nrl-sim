@@ -1,7 +1,8 @@
 import type { GameState } from '../core/state';
-import { completedLeagueFinal, leagueCloseFacts, leagueHistoryFacts } from '../data/leagueCareer';
+import { completedLeagueFinal, leagueCloseFacts, leagueHistoryFacts, leagueTitlePrize } from '../data/leagueCareer';
 import { competitionLadder } from './competitionCalendar';
 import { reconcileMatchIncome } from './matchIncome';
+import { creditPlayerPrize } from './competitionRewards';
 import { leagueAccessFromClose } from './leagueSelection';
 import { PREMIERSHIP_REP_BONUS, recordSeasonHonours } from './fixtures';
 import type { CompetitionWorldMetadata } from '../data/competitionDivisions';
@@ -55,8 +56,17 @@ export function closeLeagueSeason(state: GameState): GameState {
   const board = reviewObjectives({...next, reputation}, outcome);
   next = {...next, reputation: board.reputation, boardPatience: board.patience, objectives: board.objectives,
     ...(board.sacked && !state.sacked ? {sacked: {season: state.season, reason: sackingReason(board)}} : {})};
+  // Use the earned access and history from before close. The same title that
+  // opens the next division still gets paid here. The board verdict is unchanged.
+  const award = outcome.premiership
+    ? leagueTitlePrize(c.world, progress.access, state.season, own.leagueId,
+      state.history.some(h => h.premiership && h.league?.leagueId === own.leagueId))
+    : undefined;
+  const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
+  if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
   const review = buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next);
-  const closed: GameState = {...next, history: next.history.map(h => h.season === state.season ? {...h, league: leagueHistoryFacts(close, instance, own.leagueId, state.clubId), review} : h),
+  const closed: GameState = {...next, history: next.history.map(h => h.season === state.season ? {...h, league: {
+    ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},
     calendar: {...calendar, status: 'awaiting-next-season', elapsedIntervals: close.endingInterval}}};

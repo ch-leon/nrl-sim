@@ -15,7 +15,7 @@ import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION } from './saveVersions';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -413,6 +413,12 @@ export function hasCompetitionCapRewardFields(v: Record<string, unknown>): boole
   ));
 }
 
+export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
+  return (record(v.competitions) && record(v.competitions.leagueCareer) && 'titlePrizeStartSeason' in v.competitions.leagueCareer)
+    || (Array.isArray(v.history) && v.history.some(row =>
+      record(row) && record(row.league) && 'titlePrize' in row.league));
+}
+
 /** Validate structures a migration reads before it can spread/map/dereference
  * them. Required fields are version-aware; optional fields are checked if present.
  * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
@@ -426,6 +432,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     : Array.isArray(value) ? value.every(finiteTree) : record(value) ? Object.values(value).every(finiteTree) : true;
   if (!finiteTree(v)) return fail('non-finite number');
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
+  if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');
@@ -521,7 +528,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (admission) return fail(admission);
   }
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
-    const problem = validateLeagueHistory(v as unknown as GameState);
+    const problem = validateLeagueHistory(v as unknown as GameState, version);
     if (problem) return fail(problem);
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;
     const cards = (v as unknown as GameState).cardWeek;

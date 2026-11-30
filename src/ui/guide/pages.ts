@@ -24,10 +24,13 @@ import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { officeUnlockLine } from '../coachCallsText';
+import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
+const titleCashRule = `First League titles pay ${fmtMoney(LEAGUE_TITLE_CASH[0]!)} in Local, ${fmtMoney(LEAGUE_TITLE_CASH[1]!)} in Championship and ${fmtMoney(LEAGUE_TITLE_CASH[2]!)} in Premier League. Repeats pay 25%. Below your highest unlocked league a title pays no cash.`;
+
 const matchRates = { matchBase: 100, kind: 'played', venue: 'home', result: 'loss' } as const;
 const homeRate = matchCashQuote(matchRates).home;
 const sponsorRates = ([1, 2, 3] as const).map(sponsorLevel => `${matchCashQuote({ ...matchRates, sponsorLevel }).sponsor}%`).join(' / ');
@@ -316,7 +319,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Finals',
         bullets: [
           `The top ${LOCAL.finalsSize} play the finals: two semi finals, then a grand final at a neutral ground. A final level at full time goes to golden point: ${NINES.goldenPointMinutes} more minutes, and the next score wins (a try needs no conversion). Still level after that, the saved tie draw decides who goes through.`,
-          'The finals title unlocks the next league and is worth 15 reputation; a title in a league below your highest unlocked one is worth half. There is no extra title cash.',
+          'The finals title unlocks the next league and is worth 15 reputation; a title in a league below your highest unlocked one is worth half.',
+          titleCashRule,
         ],
       },
       {
@@ -371,7 +375,7 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   const dates = definition.stages.map(stage => `${stage.name}: ${stage.slotIds?.length ? `weeks ${stage.slotIds.join(', ')}` : 'dates not recorded'}`).join(' · ');
   const rules = definition.matchRules;
   const tie = definition.drawnKnockout === 'higher-seed' ? 'the higher seed advances' : 'the saved tie draw decides who advances';
-  const rewards = 'No extra title cash, finals prize, board grant or salary-cap prize is paid at rollover. Played finals still earn ordinary match income.';
+  const rewards = `${titleCashRule} Played finals still earn ordinary match income. Titles do not grant salary-cap capacity.`;
   if (page.id === 'week') return { ...page, sections: [
     { text: `This saved year has ${view.calendar.slots.length} weeks, including trials, competition dates and quiet weeks. Play Week advances one calendar interval: training, recovery and any scheduled matches, followed by an autosave. Quiet weeks still count toward the year and contracts; they earn no match income. Salaries sit on the cap and are not weekly cash deductions.` },
     { heading: 'Your dates', text: dates },

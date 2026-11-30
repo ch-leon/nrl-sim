@@ -230,9 +230,22 @@ describe('the deck at the League choice (#837)', () => {
     expect({ ...repaired, history: stuck.history }).toEqual(stuck);
     expect(valid(repaired)).toBeNull();
 
-    const previousRaw = JSON.stringify({ ...stuck, version: TRAINING_CARD_SAVE_VERSION - 1 });
+    const withoutTitleCash = (src: GameState): GameState => {
+      const state = structuredClone(src), row = state.history[0]!;
+      const prize = row.league!.titlePrize;
+      delete row.league!.titlePrize;
+      state.money -= prize?.amount ?? 0;
+      if (prize) {
+        state.finance.find(b => b.season === row.season)!.prize = prize.prizeBefore;
+        row.review!.money!.in -= prize.amount;
+      }
+      return state;
+    };
+    const previousRaw = JSON.stringify({ ...withoutTitleCash(stuck), version: TRAINING_CARD_SAVE_VERSION - 1 });
+    const expected = withoutTitleCash(repaired);
+    expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
     bytes.set(saveKey, previousRaw);
-    expect(loadSlot(slot)).toMatchObject({ status: 'ok', outcome: 'repaired', state: repaired });
+    expect(loadSlot(slot)).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
     expect(exportRecoverySaves(slot)).toContain(previousRaw);
 
     // The repaired career chooses its league and plays on.

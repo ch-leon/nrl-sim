@@ -528,6 +528,13 @@ function buildSeasonPnl(state: GameState): HTMLElement {
   const tbody = el('tbody');
   for (const r of pnl.rows) {
     tbody.append(el('tr', {}, el('td', { text: r.line === 'overhead' ? overheadLabel(state) : r.label }), moneyCell(r.thisSeason), moneyCell(r.lastSeason)));
+    if (r.line === 'prize') {
+      const title = (season: number | null): number | null =>
+        state.history.find(h => h.season === season)?.league?.titlePrize?.amount || null;
+      const recent = title(pnl.season), last = title(pnl.lastSeason);
+      if (recent !== null || last !== null) tbody.append(el('tr', { class: 'nrl-finance-pnl-sub' },
+        el('td', { text: 'Includes League title prize' }), moneyCell(recent), moneyCell(last)));
+    }
     // The board loan (N14.3) is board money moved, not a line of its own: a note under the board's row.
     if (r.line === 'boardGrant' && state.boardLoan.owed > 0) {
       tbody.append(el('tr', { class: 'nrl-finance-pnl-sub' },

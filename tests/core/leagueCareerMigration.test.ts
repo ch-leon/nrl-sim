@@ -11,6 +11,36 @@ import { competitions, progress } from '../data/leagueCareerFixtures';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 afterEach(() => {__setStorage(null); setCareerNamespace(null); clearHeldWeek(); clearTickHooks();});
+describe('v50 League title prize save boundary', () => {
+  it('does not infer title prize fields or mutate a v49 original', () => {
+    const old = { ...clone(createNewGame('v49 club', 50)), version: 49 };
+    const original = JSON.stringify(old);
+    expect(MIGRATIONS.find(m => m.from === 49)?.to).toBe(50);
+    expect(migrateState(old)).toMatchObject({ok: true, repairs: [], state: {...old, version: 50}});
+    expect(JSON.stringify(old)).toBe(original);
+  });
+
+  it.each([['initial-choice', 1, undefined], ['active', 1, undefined], ['active', 4, 4], ['next-season-choice', 4, 5]])('sets a v49 cutoff for %s without touching prior state', (phase, season, start) => {
+    const legacy = { ...clone(createNewGame('v49 club', 50)), version: 49, season,
+      competitions: { leagueCareer: { phase } } };
+    expect(MIGRATIONS.find(m => m.from === 49)?.run(legacy)).toEqual({ ...legacy,
+      competitions: { leagueCareer: { phase, ...(start === undefined ? {} : {titlePrizeStartSeason: start}) } } });
+  });
+
+  it('refuses the prize cutoff falsely stamped v49', () => {
+    const bad = { ...clone(createNewGame('v49 club', 50)), version: 49, competitions: { leagueCareer: { titlePrizeStartSeason: 1 } } };
+    expect(migrateState(bad)).toMatchObject({ok: false, reason: 'corrupt', message: expect.stringMatching(/League title prize from a later format/)});
+  });
+
+  it('refuses a title prize falsely stamped v49 before migration', () => {
+    const bad = { ...clone(createNewGame('v49 club', 50)), version: 49,
+      history: [{ season: 1, league: { titlePrize: { version: 1, amount: 40_000, reason: 'first-title' } } }] };
+    const original = JSON.stringify(bad);
+    expect(migrateState(bad)).toMatchObject({ok: false, reason: 'corrupt', message: expect.stringMatching(/League title prize from a later format/)});
+    expect(JSON.stringify(bad)).toBe(original);
+  });
+});
+
 describe('v31 additive progression save boundary', () => {
   it('introduces progression at v31 without moving the pre-finance cutoff', () => {
     expect(MIGRATIONS.find(m => m.from === 30)?.to).toBe(31);

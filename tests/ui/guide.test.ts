@@ -282,7 +282,8 @@ describe('League career guide pages (#836)', () => {
       expect(money).toContain(`A new one would pay ${fmtMoney(matchCashQuote({ ...quote, sponsorLevel: 1 }).sponsor)} per eligible match`);
       expect(weeklyIncome(state)).toBe(0);
       expect(money).toContain('Byes, unplayed fixtures and idle weeks earn nothing');
-      expect(money).toContain('No extra title cash, finals prize, board grant or salary-cap prize is paid at rollover');
+      expect(money).toContain('First League titles pay $40,000 in Local, $80,000 in Championship and $150,000 in Premier League');
+      expect(money).toContain('Below your highest unlocked league a title pays no cash');
       expect(money).not.toMatch(/finals prize money at the rollover|Easy pays|Hard pays|\bpays? [^.!?]* (?:a|per) week\b/i);
 
       for (const def of Object.values(FACILITY_CATALOG)) {

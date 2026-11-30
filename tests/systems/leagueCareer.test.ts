@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, setState, loadState, emptyFinance as importedEmptyFinance, type GameState } from '../../src/core/state';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { competitionLadder, finaliseCalendarFixture } from '../../src/systems/competitionCalendar';
-import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
+import { leagueEntryReceiptId, leagueTitlePrize } from '../../src/data/leagueCareer';
 import { competitions, progress, profile, clubIds } from '../data/leagueCareerFixtures';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, resumeWeek, weekHeld, type WeekRelease } from '../../src/core/time';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -71,13 +71,14 @@ describe('pure League season close', () => {
     expect(h.league!.final).toBeDefined();expect(h.league!.lastPlayerFinal!.fixtureId).not.toBe(h.league!.final!.fixtureId);
     expect(h.review).not.toHaveProperty('finals');expect(validateLeagueHistory(closed)).toBeNull();
   });
-  it('credits a promised played final before freezing books, without adding a prize, grant or cap cash', () => {
+  it('credits ordinary final income and a separate title prize before freezing books', () => {
     let s=closingState();const i=s.competitions!.instances[0]!;const f=i.fixtures[2]!;const result=f.result!;
     delete f.result;f.status='scheduled';i.status='active';delete i.winnerId;
     s=freezeMatchIncome(s,fixtureBridge({instance:i,fixture:f}));
     f.status='completed';f.result=result;i.status='completed';i.winnerId=result.winnerId!;
     const paid=reconcileMatchIncome(s);const closed=closeLeagueSeason(s);
-    expect(closed.money).toBe(paid.money);expect(closed.league.clubs).toEqual(paid.league.clubs);expect(closed.finance).toEqual(paid.finance);
+    expect(closed.money).toBe(paid.money + 40_000);expect(closed.league.clubs).toEqual(paid.league.clubs);
+    expect(closed.finance).toEqual(paid.finance.map(b => ({...b, prize: b.prize + 40_000})));
     expect(closed.matchIncome).toEqual(paid.matchIncome);expect(closed.matchIncome[0]!.receipt).toBeDefined();
     expect(closed.history[0]!.review!.money).toBeDefined();expect(closed.capAccount).toBe(s.capAccount);
   });
@@ -107,7 +108,9 @@ describe('pure League season close', () => {
     const next=closeLeagueSeason({...first,season:2,week:5,competitions:c});
     expect(next.history).toHaveLength(2); expect(JSON.stringify(next.history[0])).toBe(old);
     expect(next.history[0]!.league!.minorPremierId).toBeDefined();expect(next.competitions!.leagueCareer!.close!.season).toBe(2);
-    expect(next.history[1]!.league).toMatchObject({startInterval:5,endingInterval:10});expect(validateLeagueHistory(next)).toBeNull();
+    expect(next.history[1]!.league).toMatchObject({startInterval:5,endingInterval:10,
+      titlePrize:{version:1,amount:0,prizeBefore:0,reason:'below-highest'}});
+    expect(next.money).toBe(first.money);expect(validateLeagueHistory(next)).toBeNull();
   });
   it.each(['history final','history standings','history clock','close clock','review unknown','review board','missing board','review books','review reputation'] as const)('rejects forged %s facts', fault => {
     const s=closeLeagueSeason(closingState()); const row=s.history[0]!;
@@ -142,12 +145,16 @@ describe('pure League season close', () => {
     s.matchIncome[0]!.receipt!.home.base++; s.matchIncome[0]!.receipt!.home.total++;
     expect(validMatchIncome(s.matchIncome, s)).toBe(false);
   });
-  it('freezes sporting history/access/review and closes the source interval without annual people or cash work', () => {
+  it('freezes sporting history/access/review and closes without doing next-season work', () => {
     const s = closingState(); const bytes = JSON.stringify(s); const next = closeLeagueSeason(s);
     expect(next).not.toBe(s); expect(JSON.stringify(s)).toBe(bytes);
     expect(next).toMatchObject({season: 1, week: 5, competitions: {leagueCareer: {phase: 'next-season-choice'}, calendar: {status: 'awaiting-next-season', elapsedIntervals: 5}}});
-    for (const key of ['squad', 'freeAgents', 'playerPopulation', 'rngSeed', 'money', 'boardLoan', 'capAccount'] as const) expect(next[key]).toEqual(s[key]);
+    for (const key of ['squad', 'freeAgents', 'playerPopulation', 'rngSeed', 'boardLoan', 'capAccount'] as const) expect(next[key]).toEqual(s[key]);
     expect(next.league.clubs).toEqual(s.league.clubs);
+    expect(next.money).toBe(s.money + 40_000);
+    expect(next.finance.find(b => b.season === 1)!.prize).toBe(40_000);
+    expect(next.history[0]!.league!.titlePrize).toEqual({ version: 1, amount: 40_000, prizeBefore: 0, reason: 'first-title' });
+    expect(next.history[0]!.review!.money!.in).toBe(40_000);
     expect(next.history).toHaveLength(1); expect(next.history[0]).toMatchObject({season: 1, premiership: true, league: {closeId: `${profile.id}:close:s1`, startInterval: 0, endingInterval: 5}});
     expect(next.history[0]!.review?.reputation).toEqual({from: s.reputation, to: next.reputation});
     expect(next.competitions!.leagueCareer!.access).toHaveLength(2);
@@ -156,6 +163,73 @@ describe('pure League season close', () => {
     expect(next.history[0]!.review).not.toHaveProperty('finals');
     expect(next.history[0]!.league!.lastPlayerFinal).toMatchObject({stageId: 'finals', round: 1, slot: 5, result: {winnerId: 'player'}});
   });
+  it.each([0, 1, 2])('uses fixed full and repeat money in tier %i, before the title may unlock the next league', rank => {
+    const s = closingState(), world = s.competitions!.world!, league = world.divisions[rank]!.id;
+    const next = world.divisions[rank + 1]?.id;
+    // Only the year of the immutable source matters for the pre-close filter.
+    const generated = closeLeagueSeason(s).competitions!.leagueCareer!.access[1]!.earnedFrom!;
+    const access = [{ leagueId: league }, ...(next ? [{ leagueId: next, earnedFrom: { ...generated, season: 3 } }] : [])];
+    const full = [40_000, 80_000, 150_000][rank]!;
+    expect(leagueTitlePrize(world, access, 3, league, false)).toEqual({ version: 1, amount: full, reason: 'first-title' });
+    expect(leagueTitlePrize(world, access, 3, league, true)).toEqual({ version: 1, amount: full / 4, reason: 'repeat-title' });
+    if (next) for (const repeat of [false, true])
+      expect(leagueTitlePrize(world, access, 4, league, repeat)).toEqual({ version: 1, amount: 0, reason: 'below-highest' });
+  });
+
+  it('keeps a recorded cash award through serialization and never backpays a pre-award title', () => {
+    const s = closingState(); s.finance = [{ ...importedEmptyFinance(1), prize: 8_000 }];
+    const closed = closeLeagueSeason(s);
+    expect(closed.money).toBe(s.money + 40_000);
+    expect(closed.finance[0]!.prize).toBe(48_000); // Other prizes stay in the same line.
+    expect(closed.history[0]!.review!.money).toEqual({in: 48_000, out: 0});
+    const fresh: GameState = JSON.parse(JSON.stringify(closed));
+    expect(validateLeagueHistory(fresh)).toBeNull();
+    expect(fresh.history[0]!.league!.titlePrize).toEqual(closed.history[0]!.league!.titlePrize);
+    expect(closeLeagueSeason(fresh)).toBe(fresh);
+    const old = structuredClone(fresh);
+    old.competitions!.leagueCareer!.titlePrizeStartSeason = 2; // v49 migration of a closed year
+    delete old.history[0]!.league!.titlePrize;
+    old.money -= 40_000; old.finance[0]!.prize -= 40_000; old.history[0]!.review!.money!.in -= 40_000;
+    expect(old.history[0]!.premiership).toBe(true);
+    expect(validateLeagueHistory(old)).toBeNull();
+    expect(closeLeagueSeason(old)).toBe(old);
+    expect(old.history[0]!.league!.titlePrize).toBeUndefined();
+    const missingCutoff = structuredClone(old);
+    delete missingCutoff.competitions!.leagueCareer!.titlePrizeStartSeason;
+    expect(validateLeagueHistory(missingCutoff)).toBe('league career title prize presence');
+    // Enough unrelated cash to make the receipt look credible does not turn a
+    // pre-upgrade title into a post-upgrade prize.
+    old.finance[0]!.prize = 48_000; old.history[0]!.review!.money!.in = 48_000;
+    const bogus = structuredClone(fresh.history[0]!.league!.titlePrize!);
+    old.history[0]!.league!.titlePrize = bogus;
+    expect(validateLeagueHistory(old)).toBe('league career title prize presence');
+  });
+
+  it('rejects forged title amounts, higher-tier tags and receipts without cash evidence', () => {
+    const s = closeLeagueSeason(closingState());
+    for (const fault of ['amount', 'reason', 'books', 'remove', 'cash-before', 'future-cutoff'] as const) {
+      const forged = structuredClone(s), receipt = forged.history[0]!.league!.titlePrize!;
+      if (fault === 'amount') receipt.amount = 150_000;
+      if (fault === 'reason') receipt.reason = 'repeat-title';
+      if (fault === 'remove') delete forged.history[0]!.league!.titlePrize;
+      if (fault === 'cash-before') receipt.prizeBefore = 1;
+      if (fault === 'future-cutoff') forged.competitions!.leagueCareer!.titlePrizeStartSeason = 3;
+      if (fault === 'books') {
+        forged.finance[0]!.prize = 0;
+        forged.history[0]!.review!.money!.in = 0;
+      }
+      expect(validateLeagueHistory(forged)).toContain('league career title prize');
+      expect(validateInput(forged as unknown as Record<string, unknown>, forged.version)).toContain('league career title prize');
+    }
+  });
+
+  it('cannot commit a receipt or mutate cash when a championship credit overflows', () => {
+    const original = closingState(); original.money = Number.MAX_SAFE_INTEGER;
+    const before = JSON.stringify(original);
+    expect(() => closeLeagueSeason(original)).toThrow('Competition reward exceeds safe player cash balance');
+    expect(JSON.stringify(original)).toBe(before);
+  });
+
   it('refuses early close, initial-choice, legacy conversion and indebted prototype conversion unchanged', () => {
     const s = closingState(); expect(closeLeagueSeason({...s, week: 4})).toEqual({...s, week: 4});
     const initial = {...s, competitions: {...s.competitions!, leagueCareer: progress()}}; expect(closeLeagueSeason(initial)).toBe(initial);
@@ -176,6 +250,7 @@ describe('pure League season close', () => {
     else {league.status = 'withdrawn'; delete league.winnerId; final.status = 'cancelled'; delete final.result;}
     const next = closeLeagueSeason(s);
     expect(next.history[0]!.premiership).toBe(kind === 'forfeit');
+    expect(next.history[0]!.league!.titlePrize?.amount).toBe(kind === 'forfeit' ? 40_000 : undefined);
     expect(next.competitions!.leagueCareer!.access).toHaveLength(kind === 'forfeit' ? 2 : 1);
     expect(next.history[0]!.league!.minorPremierId).toBeDefined();
   });

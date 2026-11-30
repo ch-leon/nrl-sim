@@ -127,7 +127,22 @@ it('wins two normal Australian cups across a league change and preserves both ho
     if (loaded.status !== 'ok') throw Error('invalid winning save');
     loadState(loaded.state);
     until(25);
+    const cupCash = getState().competitionRewards.filter(r => r.season === season && r.status === 'settled')
+      .flatMap(r => r.status === 'settled' ? r.receipts : [])
+      .reduce((total, r) => total + (r.kind === 'cash' && r.clubId === state.clubId ? r.delta : 0), 0);
+    expect(cupCash).toBeGreaterThanOrEqual(40_000);
     play();
+    const closed = getState(), book = closed.finance.find(b => b.season === season)!;
+    const leagueCash = season === 1 ? 40_000 : 80_000;
+    expect(closed.history[season - 1]!.league!.titlePrize).toEqual({
+      version: 1, amount: leagueCash, reason: 'first-title', prizeBefore: cupCash
+    });
+    expect(book.prize).toBe(cupCash + leagueCash);
+    const mislabelled = structuredClone(closed);
+    mislabelled.history[season - 1]!.league!.titlePrize!.prizeBefore -= leagueCash;
+    mislabelled.finance.find(b => b.season === season)!.prize -= leagueCash;
+    expect(migrateState(mislabelled)).toMatchObject({ok: false, message: expect.stringMatching(/league career title prize/i)});
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { money: closed.money, history: closed.history, finance: closed.finance } });
     enterLeague(season === 1 ? 1 : 0);
     const forged = structuredClone(getState());
     forged.competitions!.openCupEntry!.retained = [];

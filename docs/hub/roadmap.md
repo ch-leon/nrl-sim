@@ -240,6 +240,7 @@ and groups away, and choose between seasonal events. Keep main leagues believabl
 and make special events/opponents/rewards playful. Personal XP/traits/badges,
 sponsors, bounded cap rewards and invitation chains provide goals; gear is later.
 Design direction is agreed; named events and numerical balance are working designs.
+[#821](https://github.com/ch-leon/nrl-sim/issues/821) covers League title prizes and a separate invitation/unlock presentation. The cash award is implemented; the invitation and named item choices remain open.
 The older implementation and filing context below is retained for traceability:
 The [Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
 is filed in NRL Sim HQ → Specs & Decisions, linked to NRL Sim and **In review**.
