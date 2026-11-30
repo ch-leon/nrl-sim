@@ -606,6 +606,71 @@ export function trayRows(calls: readonly TrayButton[], attacking: boolean, cap: 
   return shown.sort((p, q) => rank(p, TRAY_ORDER) - rank(q, TRAY_ORDER));
 }
 
+/** Slot coordinates in the bottom-anchored part of the open tray (#624). */
+export interface TrayCell {
+  row: TrayRow;
+  col: number;
+  fromBottom: number;
+}
+
+/** Keep a retained set call at the same coordinates when the other calls change.
+ *  This only places the rows already selected by trayRows/trayWithLocked; neither
+ *  the call budget nor the priority for a usable call changes. */
+export function anchoredTrayCells(rows: readonly TrayRow[], columns: 2 | 3, withPlays: boolean, rookieDefence = false): TrayCell[] | null {
+  // Kick-off/penalty interrupt the set; show their time-sensitive choices first.
+  if (!rows.length || rows.some(r => r.id === 'kickoff' || r.id === 'penalty')) return null;
+  const height = Math.ceil((withPlays ? TRAY_CAP_WITH_PLAYS : TRAY_CAP).buttons / columns);
+  const wide = columns === 3;
+  // In a three-tile Plays row Offload and the full Shift pair cannot coexist:
+  // Hit-up is always unlocked, shares their gate and is selected before them.
+  const slots: Record<string, readonly [col: number, fromBottom: number]> = wide
+    ? { 'hit-up': [1, 1], shift: [2, 1], offload: withPlays ? [3, 1] : [1, 2],
+        rush: [2, 1], hold: [1, 1], 'gang-tackle': [3, 1] }
+    : { 'hit-up': [1, 2], shift: [1, 1], offload: [2, 2],
+        // With no Office, both defensive alternatives are only unlock hints.
+        // Reserve Hold's upper slot for the entire set, whether or not the hints fit.
+        rush: rookieDefence ? [1, 1] : [2, 1],
+        hold: rookieDefence ? [1, 2] : [1, 1],
+        'gang-tackle': rookieDefence ? [2, 1] : [1, 2] };
+  const placed: TrayCell[] = [];
+  const free = (row: TrayRow, col: number, fromBottom: number) =>
+    col + row.buttons.length - 1 <= columns && fromBottom <= height
+      && placed.every(p => p.fromBottom !== fromBottom ||
+        col + row.buttons.length <= p.col || p.col + p.row.buttons.length <= col);
+  const transient: TrayRow[] = [];
+  for (const row of rows) {
+    const anchor = slots[row.id];
+    if (!anchor) { transient.push(row); continue; }
+    const col = anchor[0] + Number(row.id === 'shift' && row.buttons[0]?.call === 'shift-right');
+    if (!free(row, col, anchor[1])) return null;
+    placed.push({ row, col, fromBottom: anchor[1] });
+  }
+  // Use the least height that fits. Within that space put temporary calls above
+  // the anchors where possible, using any free cells without shuffling an anchor.
+  const minHeight = Math.max(1, ...placed.map(p => p.fromBottom), Math.ceil(rows.reduce((n, r) => n + r.buttons.length, 0) / columns));
+  const anchors = placed.length;
+  for (let h = minHeight; h <= height; h++) {
+    placed.length = anchors;
+    for (const row of transient) {
+      let found = false;
+      for (let fromBottom = h; fromBottom >= 1 && !found; fromBottom--) {
+        for (let col = 1; col <= columns; col++) {
+          if (!free(row, col, fromBottom)) continue;
+          placed.push({ row, col, fromBottom });
+          found = true;
+          break;
+        }
+      }
+      if (!found) break;
+    }
+    if (placed.length === rows.length) {
+      // The DOM follows the visual order (including keyboard focus).
+      return placed.sort((a, b) => b.fromBottom - a.fromBottom || a.col - b.col);
+    }
+  }
+  return null;
+}
+
 /** The calls on now that the tray's rows leave out (#396): the footer names them. */
 export function trayHidden(calls: readonly TrayButton[], attacking: boolean, rows: readonly TrayRow[]): CoachCall[] {
   const shown = new Set(rows.flatMap((r) => r.buttons.map((b) => b.call)));
@@ -1180,6 +1245,8 @@ export interface MatchOverlayHandle {
    * so a score or a call is never tagged on it.
    */
   comment(line: string, weight?: CommentWeight, follow?: boolean): void;
+  /** Keep a protected read and its repeat duel in order, with time to read each line (#815). */
+  commentRun(lines: readonly string[]): void;
   /** Coach calls made and paid off, home and away (#73): the stats line, and the coach's own lines in the log. */
   setCalls?(made: Readonly<Record<'home' | 'away', number>>, paid: Readonly<Record<'home' | 'away', number>>): void;
   /** Show Replay for eight seconds after a try (N15.5). Tapping hides it and calls `onTap`. */
@@ -1585,9 +1652,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     const at = hold.nextAt();
     if (at !== null) holdTimer = setTimeout(releaseStrip, Math.max(0, at - performance.now()));
   };
-  const offerToStrip = (text: string, weight: CommentWeight): void => {
-    const now = performance.now();
-    const shown = hold.offer(text, weight, now);
+  const applyStrip = (shown: string | null, now: number): void => {
     if (shown !== null) showOnStrip(shown);
     if (holdTimer) clearTimeout(holdTimer);
     holdTimer = null;
@@ -1602,7 +1667,10 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       const lines = [...feed.children] as HTMLElement[];
       lines[logLineToDrop(lines.map((l) => l.dataset.kind))]?.remove();
     }
-    if (strip) offerToStrip(text, strip);
+    if (strip) {
+      const now = performance.now();
+      applyStrip(hold.offer(text, strip, now), now);
+    }
     if (eventSince) {
       batch = [];
       eventSince = false;
@@ -1760,6 +1828,14 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     comment(line: string, weight: CommentWeight = 'routine', follow = false): void {
       const added = addLine(line, '', weight);
       if (follow) added.dataset.follow = '1';
+    },
+    commentRun(lines): void {
+      lines.forEach((line, i) => {
+        const added = addLine(line, '', null);
+        if (i > 0) added.dataset.follow = '1';
+      });
+      const now = performance.now();
+      applyStrip(hold.offerRun(lines, now), now);
     },
     setCalls(made, paid): void {
       const mine = opts.mine;
@@ -2177,7 +2253,12 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 @keyframes nrl-mo-tray-changed { from { opacity: 0.6; } }
 /* The tray and the full log side by side: the log gives way on a narrow phone (667px) rather than sit under the tray. */
 .nrl-mo-tray-open .nrl-mo-full { width: min(330px, calc(100vw - 32px - 440px - 8px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
-.nrl-mo-tray-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px; }
+.nrl-mo-tray-list {
+  --nrl-tray-columns: 2;
+  --nrl-tray-row: 44px;
+  display: grid; grid-template-columns: repeat(var(--nrl-tray-columns), minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px;
+}
+.nrl-mo-tray-list[data-anchored] .nrl-btn.nrl-mo-tray-call { height: 100%; }
 /* A pair (#396: Shift ◀ ▶, Take the two / Tap and go) is one row: two tiles that stay together. */
 .nrl-mo-tray-pair { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .nrl-mo-tray-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2212,7 +2293,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-tray-none { grid-column: 1 / -1; padding: 6px 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-mo-tray-foot { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-muted); }
 .nrl-mo-tray-foot:empty { display: none; }
-/* Set plays (#326): a section under the calls, only while his side has the ball and only for a
+/* Set plays (#326): a section above the anchored calls, only while his side has the ball and only for a
    club that took plays in (otherwise it is not in the tray at all). At most PLAYS.takeMax (3)
    tiles, three a line at every size, so it is one line of 44px tiles under a small label. */
 .nrl-mo-tray-plays { display: flex; flex-direction: column; gap: 2px; }
@@ -2229,13 +2310,14 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 /* A tall screen (a tablet) has room for the mockup's 64px tiles; a phone on its side keeps 44 so the tray never scrolls (#396). */
 @media (min-height: 560px) {
   html:not([data-text-size]) .nrl-btn.nrl-mo-tray-call { height: 64px; }
+  html:not([data-text-size]) .nrl-mo-tray-list { --nrl-tray-row: 64px; }
 }
-/* Under the plays the footer keeps to one line, so the tray fits a 375-tall phone unscrolled. */
-.nrl-mo-tray-plays:not([hidden]) ~ .nrl-mo-tray-foot { flex-shrink: 0; -webkit-line-clamp: 1; }
+/* With plays the call-availability note keeps to one line, so the tray fits a short phone unscrolled. */
+.nrl-mo-tray:has(.nrl-mo-tray-plays:not([hidden])) > .nrl-mo-tray-foot { flex-shrink: 0; -webkit-line-clamp: 1; }
 /* A short wide phone (956×330): three tiles a line in a wider tray, so six fit in two. */
 @media (max-height: 360px) and (min-width: 760px) {
   .nrl-mo-tray { width: min(540px, calc(100vw - 32px)); }
-  .nrl-mo-tray-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nrl-mo-tray-list { --nrl-tray-columns: 3; }
   .nrl-mo-tray-open .nrl-mo-full { width: min(330px, calc(100vw - 32px - 540px - 8px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
 }
 /* A short narrow phone (568×320, 640×360; #403 review): three a line as well, the tray as wide as the
@@ -2243,13 +2325,14 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
    room for the full log beside it: the log gives way while the tray is open. */
 @media (max-height: 360px) and (max-width: 759px) {
   .nrl-mo-tray { width: min(540px, calc(100vw - 32px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
-  .nrl-mo-tray-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nrl-mo-tray-list { --nrl-tray-columns: 3; }
   .nrl-mo-tray-open .nrl-mo-full { display: none; }
 }
 /* Any short phone (#403 review): a little less padding, and the footer one line that never shrinks
    away (its "+2 more" comes first), so at Larger text a full tray keeps its footer as well. */
 @media (max-height: 360px) {
   .nrl-mo-tray { gap: 4px; padding: 6px 12px; }
+  .nrl-mo-tray:has(.nrl-mo-tray-plays:not([hidden])) { gap: 2px; }
   .nrl-mo-tray-foot { flex-shrink: 0; -webkit-line-clamp: 1; }
   html[data-text-size] .nrl-btn.nrl-mo-tray-call { height: auto; min-height: 44px; padding: 2px 8px; }
   html[data-text-size] .nrl-mo-tray-call span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -2272,7 +2355,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
     gap: 4px;
     padding: 6px 10px;
   }
-  html[data-text-size] .nrl-mo-tray-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-text-size] .nrl-mo-tray-list { --nrl-tray-columns: 3; }
   html[data-text-size] .nrl-mo-tray-open .nrl-mo-full { display: none; }
   html[data-text-size] .nrl-mo-tray-foot {
     flex-shrink: 0;
@@ -2285,6 +2368,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
    columns are too slim for the longest caption, at Normal as well as Large. The caption
    wraps to a second line and the tile grows; a wide phone is unchanged. */
 @media (max-width: 520px) {
+  .nrl-mo-tray-list { --nrl-tray-row: max(44px, calc(2.9rem + 8px)); }
   .nrl-btn.nrl-mo-tray-call { height: auto; min-height: 44px; padding: 3px 8px; }
   .nrl-mo-tray-call span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }

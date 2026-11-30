@@ -37,7 +37,7 @@ import { SET_TACKLES } from '../../config';
 import type { TeamSheet } from '../../sim/events';
 import { TICK_S, type MatchSim } from '../core/engine';
 import { speedOf } from '../core/body';
-import { CARRY_LIFT, flightAt } from '../core/ball';
+import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
@@ -114,9 +114,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
       this.launchGoal();
       const before = this.ball;
       this.landings();
-      if (before.kind === 'loose') {
+      const spot = before.kind === 'loose' ? before.pos
+        : before.kind === 'flight' && before.via === 'kick' && before.bounces > 0 && landed(before, this.tick) ? before.to : undefined;
+      if (spot) {
         const collector = this.holder();
-        if (collector?.catchTick === this.tick) recovery = { at: before.pos, collector };
+        if (collector?.catchTick === this.tick) recovery = { at: spot, collector };
       }
     }
     switch (this.phase.kind) {

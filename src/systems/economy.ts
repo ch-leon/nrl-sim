@@ -6,6 +6,7 @@ import { emptyFinance, getState, setState, type FinanceLine, type Fixture, type 
 import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
 import { sortLadder } from './fixtures';
+import { CARDS, LEGACY_RARE_SIGNING_TITLES, LEGACY_RIVAL_SIGNING_TITLE, SPONSOR_CARDS } from '../data/cards';
 import { FACILITY_CATALOG, facilityUpkeep } from '../data/facility';
 import { closedGatesFlag, EVENT_CARDS } from '../data/events';
 import { careerActionClock, currentRound, inTrials } from '../core/season';
@@ -315,8 +316,14 @@ export function classifyReason(reason: string): FinanceLine {
   if (reason === 'gate') return 'gate';
   if (reason === 'finals prize money') return 'prize';
   if (reason === 'board grant' || reason === BOARD_LOAN || reason === BOARD_LOAN_REPAID) return 'boardGrant';
-  // A card week's cash card (#846) books like an event card's money.
-  if (reason.startsWith('event: ') || reason.startsWith('card: ') || MODIFIER_LABELS.has(reason)) return 'events';
+  if (reason.startsWith('card: ')) {
+    const title = reason.slice('card: '.length);
+    if (SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
+    return title === LEGACY_RIVAL_SIGNING_TITLE || LEGACY_RARE_SIGNING_TITLES.has(title)
+      || CARDS.some(card => card.kind === 'player' && card.title === title)
+      ? 'transfers' : 'events';
+  }
+  if (reason.startsWith('event: ') || MODIFIER_LABELS.has(reason)) return 'events';
   if (/^(sign|sell):/.test(reason)) return 'transfers';
   if (/^(renew|release):/.test(reason)) return 'contracts';
   // A set play bought from the Playbook (#326) is spent on the club like a build.

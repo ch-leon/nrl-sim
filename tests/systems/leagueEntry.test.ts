@@ -21,6 +21,8 @@ import { previewLeagueEntry, acceptLeagueEntry } from '../../src/systems/leagueE
 import { clearHeldWeek, clearTickHooks, clearSeasonHooks, withFastForward, advanceWeek } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { bus } from '../../src/core/events';
+import { plantCard, playPickCard } from '../../src/systems/cardWeek';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 async function initial(region: 'au' | 'uk' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
@@ -441,4 +443,28 @@ describe('League entry quotes and atomic candidates', () => {
       if (checked.ok) loadState(checked.state);
     }
   }, 90000);
+});
+
+
+it('keeps a played Cap boost through League rollover, promotion and relegation', async () => {
+  const opening = await prepareLeagueCareer({ clubName: 'Cap FC', seed: 573, cardWeek: true });
+  const [local, middle] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];
+  const offered = plantCard(accept(opening), 'capBoost');
+  if (typeof offered === 'string') throw new Error(offered);
+  const played = playPickCard(offered, 0);
+  if (typeof played === 'string') throw new Error(played);
+
+  const stayed = accept(settleWithTitle(played.state, true), local);
+  expect(stayed).toMatchObject({ season: 2, capAccount: { purchasedLevel: 1 } });
+  expect(publishedCap(stayed.capAccount)).toBe(367_500);
+
+  const promoted = accept(settleWithTitle(stayed, true), middle);
+  expect(promoted).toMatchObject({ season: 3, capAccount: { purchasedLevel: 1 },
+    competitions: { leagueCareer: { accepted: { leagueId: middle } } } });
+  expect(publishedCap(promoted.capAccount)).toBe(472_500);
+
+  const relegated = accept(settleWithTitle(promoted, false), local);
+  expect(relegated).toMatchObject({ season: 4, capAccount: { purchasedLevel: 1 },
+    competitions: { leagueCareer: { accepted: { leagueId: local } } } });
+  expect(publishedCap(relegated.capAccount)).toBe(472_500);
 });

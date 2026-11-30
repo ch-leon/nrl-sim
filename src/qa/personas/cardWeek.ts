@@ -179,13 +179,17 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
     if (config.events === 'first') return mistake && cards.length > 1 ? [cards[1]!, cards[0]!, ...cards.slice(2)] : cards;
     return cards.sort((a,b) => value(b, state) - value(a, state) || a.index - b.index);
   }
+  function canPlay(face: CardFaceView, state: GameState): boolean {
+    return !face.refusal && (face.kind !== 'player' || state.money - face.price > config.recruits.reserve);
+  }
   function playHand(): void {
     for (let n = 0; n < CARD_WEEK.HAND_CAP; n++) {
       const s = getState();
-      const ready = cardHandView(s).filter(face => !face.refusal && (!RECOVERY_CARDS.has(face.cardId) || recoveryUseful(face, s)));
+      const ready = cardHandView(s).filter(face => canPlay(face, s) && (!RECOVERY_CARDS.has(face.cardId) || recoveryUseful(face, s)));
       if (!ready.length) break;
-      const blueprint = ready.find(face => face.kind === 'blueprint');
-      const candidates = blueprint ? [blueprint] : order(ready, slip(), s);
+      const priority = ready.find(face => face.kind === 'sponsor')
+        ?? ready.find(face => face.kind === 'capBoost') ?? ready.find(face => face.kind === 'blueprint');
+      const candidates = priority ? [priority] : order(ready, slip(), s);
       const success = candidates.some(face => acted(() =>
         playChosenCard('hand', face.index, targetFor(face, s, config.events === 'first'))));
       if (!success) break;
@@ -199,13 +203,13 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
       const offer = preferredCardOffer(s);
       if (!offer) return;
       const faces = cardOfferView(s, offer.grant).cards;
-      const ranked = order(faces.filter(face => !face.takeRefusal || !face.refusal), slip(), s);
+      const ranked = order(faces.filter(face => !face.takeRefusal || canPlay(face, s)), slip(), s);
       const urgentFatigue = (face: CardFaceView): boolean => !face.refusal
         && (face.cardId === 'fatigueWipe' || face.cardId === 'iceBaths') && recoveryUseful(face, s);
       const candidates = [...ranked.filter(urgentFatigue), ...ranked.filter(face => !urgentFatigue(face))];
       const progress = candidates.some(face => {
         const urgent = RECOVERY_CARDS.has(face.cardId) && recoveryUseful(face, s);
-        const allowedPlay = !face.refusal && (!RECOVERY_CARDS.has(face.cardId) || urgent);
+        const allowedPlay = canPlay(face, s) && (!RECOVERY_CARDS.has(face.cardId) || urgent);
         const play = () => acted(() => playChosenCard('pick', face.index, targetFor(face, s, config.events === 'first'), offer.grant));
         if (urgent && allowedPlay && play()) return true;
         if (!face.takeRefusal && acted(() => chooseCard(face.index, offer.grant))) return true;
@@ -221,7 +225,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
       if (!getState().cardWeek || getState().sacked) return;
       playHand();
       drainPicks();
-      // If the hand is entirely future recovery and is capped, make space for the next offer.
+      // If the hand is still capped, make space for the next offer.
       if (getState().cardWeek?.hand.length === CARD_WEEK.HAND_CAP) acted(() => discardHeldCard(CARD_WEEK.HAND_CAP - 1));
     },
     rest(): void {

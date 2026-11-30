@@ -2,7 +2,7 @@ import { bus } from '../core/events';
 import { getState, setState, type GameState, type Position } from '../core/state';
 import { advanceInProgress } from '../core/advance';
 import { saveIfChanged } from '../core/save';
-import { CARD_WEEK, cardDefById, type CardTier } from '../data/cards';
+import { CARD_WEEK, cardDefById, type CardFamily, type CardTier } from '../data/cards';
 import { ROMAN, TRAITS } from '../data/traits';
 import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
 import { POSITION_SHORT } from '../systems/lineup';
@@ -13,9 +13,10 @@ import { isTutorialActive } from './tutorial';
 
 // ── View model (pure) ─────────────────────────────────────────────────────────
 
-/** A tier in words, so gold and grey never rest on colour alone. */
+const TIER_LABEL: Record<CardTier, string> = { common: 'Common', rare: 'Rare', gold: 'Gold' };
+
 export function tierLabel(tier: CardTier): string {
-  return tier === 'gold' ? 'Gold' : 'Grey';
+  return TIER_LABEL[tier];
 }
 
 /** "Replaces Sam Smith (release costs $4,000)", or null when he fits as things are. */
@@ -38,20 +39,20 @@ export function traitStepLabel(traitName: string, current: number, level: number
   return `${traitName} ${current ? ROMAN[current as 1 | 2 | 3] : 'new'} → ${ROMAN[level as 1 | 2 | 3]}`;
 }
 
-/** Who a trait card can go to, starters first (in the nine's order), then the rest by name, each with his step ("Playmaker I → II"). */
+/** Who a targeted card can go to, starters first (in the nine's order), then the rest by name, each with his step ("Playmaker I → II"). */
 export function cardTargetRows(state: GameState, face: CardFaceView): CardTargetRow[] {
   const def = cardDefById(face.cardId);
-  if (!def || (def.kind !== 'trait' && def.kind !== 'recovery')) return [];
+  if (!def || !face.targets) return [];
   const starters = state.lineup.starters;
   const byId = new Map(state.squad.map((p) => [p.id, p]));
-  const rows = (face.targets ?? []).flatMap((t) => {
+  const rows = face.targets.flatMap((t) => {
     const p = byId.get(t.playerId);
     if (!p) return [];
     const at = starters.indexOf(t.playerId);
     const label = 'label' in t ? t.label : def.kind === 'trait' ? traitStepLabel(TRAITS[def.trait].name, t.current, t.level) : '';
-    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: at >= 0, suited: 'suited' in t && t.suited }, at }];
+    return [{ row: { playerId: t.playerId, name: t.name, position: p.position, label, starter: 'starter' in t ? t.starter ?? at >= 0 : at >= 0, suited: 'suited' in t && t.suited }, at }];
   });
-  rows.sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at) || a.row.name.localeCompare(b.row.name));
+  if (def.kind !== 'booster') rows.sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at) || a.row.name.localeCompare(b.row.name));
   return rows.map((r) => r.row);
 }
 
@@ -96,7 +97,9 @@ export interface FaceLine { text: string; tone: 'plain' | 'pos' | 'neg' | 'note'
  * plays. A set play: what it is and any price saved (its name is the detail line).
  * Cash and decrees have none.
  */
-export function faceLines(face: CardFaceView): FaceLine[] {
+type FaceFacts = Pick<CardFaceView, 'floor' | 'board' | 'trait' | 'staff' | 'play' | 'buildCost'>;
+
+export function faceLines(face: FaceFacts): FaceLine[] {
   const out: FaceLine[] = [];
   if (face.floor) {
     out.push({ text: face.floor.line, tone: 'plain' });
@@ -122,12 +125,27 @@ export function faceLines(face: CardFaceView): FaceLine[] {
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
-export function cardFacts(face: CardFaceView): HTMLElement {
-  const box = el('div', { class: `nrl-card-face nrl-card-${face.tier}` },
-    el('span', { class: 'nrl-card-tier', text: face.kind === 'decree' ? 'Rest of season'
-      : face.kind === 'recovery' ? 'Recovery' : face.kind === 'blueprint' ? tierLabel(face.tier) : `${tierLabel(face.tier)} · Level ${ROMAN[face.level]}` }),
+type CardFace = FaceFacts & Pick<CardFaceView,
+  'family' | 'type' | 'tier' | 'price' | 'kind' | 'level' | 'title' | 'effect' | 'source' | 'player' | 'detail'>;
+
+export function cardFacts(face: CardFace): HTMLElement {
+  const tier = tierLabel(face.tier);
+  const price = face.price === 0 ? 'Free' : `${fmtMoney(face.price)} to play`;
+  const level = face.kind === 'decree' ? ' · Rest of season'
+    : face.kind === 'recovery' || face.kind === 'blueprint' || face.kind === 'capBoost' || face.kind === 'training'
+      || face.kind === 'sponsor' ? '' : ` · Level ${ROMAN[face.level]}`;
+  const box = el('div', {
+    class: 'nrl-card-face',
+    attrs: { role: 'group', 'aria-label': `${face.title}. ${face.family}, ${face.type}, ${tier}, ${price}` },
+  },
+    el('div', { class: 'nrl-card-meta' },
+      el('span', { class: 'nrl-card-type', text: `${face.family} · ${face.type}` }),
+      el('span', { class: 'nrl-card-price', text: price }),
+      el('span', { class: 'nrl-card-rank' }, el('span', { class: 'nrl-card-tier', text: tier }), level)),
     el('strong', { class: 'nrl-card-title', text: face.title }),
     el('span', { class: 'nrl-card-effect', text: face.effect }));
+  box.style.setProperty('--card-family', CARD_FAMILY_COLOURS[face.family]);
+  box.style.setProperty('--card-tier', CARD_TIER_COLOURS[face.tier]);
   if (face.source) box.append(el('span', { class: 'nrl-card-source', text: `From ${face.source}` }));
   const who = playerLine(face);
   if (face.player && who) box.append(el('span', { class: 'nrl-card-player', text: face.player.name }), el('span', { class: 'nrl-card-facts', text: who }));
@@ -172,7 +190,7 @@ export function lastMatchPanel(view: LastMatchView | null): HTMLElement {
 }
 
 export function cardTargets(state: GameState, face: CardFaceView, onPlay: (targetId: string) => void, onBack: () => void): HTMLElement {
-  const list = el('div', { class: 'nrl-card-targets' });
+  const list = el('div', { class: 'nrl-card-targets', attrs: face.kind === 'booster' ? { 'data-booster-targets': '' } : {} });
   for (const r of cardTargetRows(state, face)) {
     const b = button('', () => onPlay(r.playerId), { class: 'nrl-card-target' });
     b.setAttribute('data-card-target', r.playerId);
@@ -286,7 +304,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       play.setAttribute('data-card-play-now', String(face.index));
       play.setAttribute('aria-label', `Play ${face.title} now`);
       if (face.refusal && face.refusal !== blocked) box.append(cardProblem(face.refusal));
-      if (face.kind === 'recovery' && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
+      if ((face.kind === 'recovery' || face.kind === 'capBoost') && face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== face.refusal) {
         box.append(cardProblem(face.takeRefusal));
       }
       box.append(el('div', { class: 'nrl-card-buttons' }, take, ...(!decree ? [play] : [])));
@@ -389,6 +407,14 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
+export const CARD_FAMILY_COLOURS: Readonly<Record<CardFamily, string>> = {
+  Squad: '#74e4b0', Club: '#8acbff', Matchday: '#ffac98', Special: '#dabcff',
+};
+
+export const CARD_TIER_COLOURS: Readonly<Record<CardTier, string>> = {
+  common: '#c6cfdf', rare: '#8de7ef', gold: '#ffda80',
+};
+
 const CARD_STYLE_ID = 'nrl-card-week-styles';
 
 export function ensureCardStyles(): void {
@@ -413,17 +439,18 @@ export const CARD_CSS = `
   box-sizing: border-box; min-height: 48px; min-width: 0;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   padding: 10px 12px; border-radius: 14px; text-align: left; text-transform: none; letter-spacing: 0; white-space: normal;
-  background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-top-width: 4px;
+  background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-top: 4px solid var(--card-family);
 }
-.nrl-card-face.nrl-card-gold { border-top-color: var(--nrl-accent); }
-.nrl-card-face.nrl-card-grey { border-top-color: var(--nrl-bench); }
 .nrl-card-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; width: 100%; }
-.nrl-card-buttons .nrl-btn { min-height: 44px; min-width: 44px; flex: 1 0 auto; height: auto; padding: 0 6px; font-size: 0.8125rem; }
+.nrl-card-buttons .nrl-btn { min-height: 44px; min-width: 44px; flex: 1 1 auto; height: auto; padding: 0 6px; font-size: 0.8125rem; white-space: normal; }
 .nrl-card-targets + .nrl-btn { min-height: 44px; margin-top: 0.5rem; }
 .nrl-card-pick > .nrl-card-refusal, .nrl-card-face > .nrl-card-refusal { margin: 0; }
 .nrl-card-actions .nrl-btn, .nrl-card-targets .nrl-btn { min-height: 44px; height: auto; white-space: normal; }
-.nrl-card-tier { font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); }
-.nrl-card-gold .nrl-card-tier { color: var(--nrl-accent); }
+.nrl-card-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; width: 100%; font-size: 0.75rem; }
+.nrl-card-type { color: var(--card-family); font-weight: 700; overflow-wrap: anywhere; }
+.nrl-card-rank { color: var(--nrl-text-2); flex-basis: 100%; }
+.nrl-card-tier { color: var(--card-tier); font-weight: 700; }
+.nrl-card-price { color: var(--nrl-text); border: 1px solid var(--nrl-line); border-radius: 5px; padding: 0 4px; margin-left: auto; }
 .nrl-card-title { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; color: var(--nrl-text); overflow-wrap: anywhere; }
 .nrl-card-effect { font-size: 0.875rem; line-height: 1.35; color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-card-player { font-weight: 700; font-size: 0.9375rem; color: var(--nrl-text); overflow-wrap: anywhere; }
@@ -444,6 +471,8 @@ export const CARD_CSS = `
 .nrl-card-target-name { font-weight: 700; overflow-wrap: anywhere; }
 .nrl-card-target-pos { font-family: var(--nrl-f-num); font-size: 0.8125rem; color: var(--nrl-muted); }
 .nrl-card-target-level { font-size: 0.8125rem; color: var(--nrl-pos); }
+[data-booster-targets] .nrl-btn.nrl-card-target { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+[data-booster-targets] .nrl-card-target-level { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .nrl-card-last { margin-top: 12px; border-top: 1px solid var(--nrl-line); padding-top: 8px; }
 .nrl-card-last summary { cursor: pointer; font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-height: 44px; display: flex; align-items: center; }
 .nrl-card-last-list { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }

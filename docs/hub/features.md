@@ -6,6 +6,8 @@ What's in the game, with the PR that added each.
 
 ## Match
 
+- **Match commentary gives the tactical read time to land.** When the same player beats his opponent again, the strip lets you read the tactic counter first, then shows the repeat. Both lines still go in the full log. [#815](https://github.com/ch-leon/nrl-sim/issues/815).
+
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
 - Bench of four ([PR](https://github.com/ch-leon/nrl-sim/pull/118)); traits on screen ([PR](https://github.com/ch-leon/nrl-sim/pull/105))
@@ -13,6 +15,8 @@ What's in the game, with the PR that added each.
 - Steady tackle count ([PR](https://github.com/ch-leon/nrl-sim/pull/440))
 
 ## Coach calls
+
+- **Long names fit on the half-time tactics card.** Player names and ratings wrap on small phones rather than getting cut off.
 
 - Hit-up, shifts, kicks, Rush, Hold ([PR](https://github.com/ch-leon/nrl-sim/pull/159))
 - Offload, Gang tackle, Grubber, 40/20, penalty choice ([PR](https://github.com/ch-leon/nrl-sim/pull/405)); Fresh legs ([PR](https://github.com/ch-leon/nrl-sim/pull/379))
@@ -45,6 +49,8 @@ What's in the game, with the PR that added each.
 
 ## UI and accessibility
 
+- The right edge of lineup cards responds to taps on small landscape phones without losing the pitch’s scroll cue ([#746](https://github.com/ch-leon/nrl-sim/issues/746)).
+
 - Broadcast Quiet look ([PR](https://github.com/ch-leon/nrl-sim/pull/381))
 - 5-tab bar ([PR](https://github.com/ch-leon/nrl-sim/pull/436)). On a phone, the game plays in landscape: holding it upright shows “Turn your phone sideways” with a Cards shortcut in Card week careers, and the Android app locks to landscape.
 - Three-tap onboarding, Undo ([PR](https://github.com/ch-leon/nrl-sim/pull/380))
@@ -63,6 +69,22 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Coach calls keep their place.** Buttons for regular calls stay under your finger as temporary calls come and go during the same set.
+
+- **Sponsor deals in Card week.** Play Winning run, Cup night or Young guns for a cash payout if you meet the deal. Cards and the week summary show progress. [Card week rules](../specs/846-card-week.md#cards).
+
+- **One-match boosters in Card week.** Give one available player +10, +15 or +20 Strength, Speed, Stamina or Footy IQ for the next club match. The card and Lineup name the match and show the stat change. Your Analyst can bring a free Booster after every third played League match. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Booster previews show the real gain.** Picks and Lineup include existing match bonuses when showing the stat change. You cannot spend a new Booster on a stat that will already be at 100 for that match.
+
+- **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Card week signing fees.** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Card week faces show family, type, tier and play price.** Picks, held cards and active cards share the face. Rare signings can appear at all nine positions, and cards show Free to play. [Card week rules](../specs/846-card-week.md#the-pick-screen).
 
 - **Facility blueprints in Card week.** Four buildings start open. Play a blueprint to open any of the other eight before paying its usual Build cost. [Card week rules](../specs/846-card-week.md#cards).
 
@@ -160,6 +182,8 @@ What's in the game, with the PR that added each.
 - **Conversion touch judges.** Two officials watch from the goalposts. Both raise their flags vertically on a make and wave them side to side at the waist on a miss. [PR #778](https://github.com/ch-leon/nrl-sim/pull/778)
 
 - **Loose-ball pickups.** The player who gets to a loose ball in open play drops his hips, scoops it from the turf and tucks it into his running or standing carry. Ported from [draft PR #764](https://github.com/ch-leon/nrl-sim/pull/764). [Match rules](../specs/BAK-208-match-rules-and-skills.md#44-kicks--first-slice-implemented-long-bomb-grubber-chip-cross-field)
+
+- **Fielding a grubber.** When a player reaches a grubber on its final bounce, he gets his hand down to the ball and scoops it into his carry as it touches the turf.
 
 - **Centre carries out wide.** A centre catching an ordinary pass near touch reads the nearest free defender ahead. He straightens onto the outside shoulder of a man holding infield, or cuts back inside a man sliding toward touch, and only when that lane has room. The read lasts at most 0.9 seconds. A covered lane, a square defender, a manual step or a set play leaves the usual gap-seeking carry. Pass, sprint and contact odds are unchanged. `live.centreShoulderTicks:0` turns the read off. [PR #770](https://github.com/ch-leon/nrl-sim/pull/770), ported from [draft PR #755](https://github.com/ch-leon/nrl-sim/pull/755), part of [#649](https://github.com/ch-leon/nrl-sim/issues/649).
 
@@ -418,3 +442,5 @@ Newest first; merge dates in UTC.
 - Upright menus ([PR](https://github.com/ch-leon/nrl-sim/pull/436)), 29 Oct
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
+- Rare signing cards in Card week now read “Five-Eighth off the market” and show the Rare label on the card face.
+- A played Match Booster expires at season close or if its match is withdrawn, forfeited or removed from the calendar.

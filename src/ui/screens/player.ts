@@ -21,7 +21,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 import { bus } from '../../core/events';
 import { getState, setState, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
-import { marketWage, overallRating, playerStars, shownStats } from '../../data/player';
+import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip } from '../../data/traits';
 import { PROGRESSION, MORALE, SQUAD_CAP, SQUAD_MIN } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
@@ -130,10 +130,7 @@ export function riskWord(risk: number): string {
   return risk < 34 ? 'low' : risk < 67 ? 'moderate' : 'high';
 }
 
-/** Title-case a position, hyphens kept: "five-eighth" → "Five-Eighth". */
-export function positionLabel(pos: string): string {
-  return pos.replace(/(^|-)([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
-}
+export { positionLabel } from '../../data/player';
 
 const weeksText = (w: number): string => `${w} week${w === 1 ? '' : 's'}`;
 
