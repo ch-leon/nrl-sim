@@ -80,7 +80,6 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         return [];
       }, contested));
     }
-    await page.goto('about:blank');
   }
 
   await step('new-game', async () => {
