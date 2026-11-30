@@ -1,0 +1,65 @@
+name: Match handling comparison
+on:
+  push:
+    branches: [codex/match-handling-qa]
+permissions:
+  contents: read
+jobs:
+  record:
+    name: ${{ matrix.film }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - film: high-catches
+            ref: fcf406dd785665bcf0c4e5eb10bcd1d963390da4
+          - film: grubber-handoff
+            ref: 189e93895125dee1ca310c45bb7cab2789b8bd2b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Record the same Match Lab frames on the base and exact PR commit
+        env:
+          SUBJECT: ${{ matrix.ref }}
+          FILM: ${{ matrix.film }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/before" e29ce06eb4c6b6b07d04b535e5ec71dc2d4a83bf
+          git worktree add --detach "$RUNNER_TEMP/after" "$SUBJECT"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/before/node_modules"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/after/node_modules"
+          (cd "$RUNNER_TEMP/before" && exec node_modules/.bin/vite --host 127.0.0.1 --port 5185 --strictPort) > "$RUNNER_TEMP/before.log" 2>&1 &
+          before_pid=$!
+          (cd "$RUNNER_TEMP/after" && exec node_modules/.bin/vite --host 127.0.0.1 --port 5186 --strictPort) > "$RUNNER_TEMP/after.log" 2>&1 &
+          after_pid=$!
+          trap 'kill "$before_pid" "$after_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused --fail --silent http://127.0.0.1:5185/ > /dev/null
+          curl --retry 20 --retry-delay 1 --retry-connrefused --fail --silent http://127.0.0.1:5186/ > /dev/null
+          command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          python3 -m venv "$RUNNER_TEMP/film-python"
+          "$RUNNER_TEMP/film-python/bin/pip" install Pillow
+          mkdir -p e2e-output/match-animation-review
+          if [[ "$FILM" == high-catches ]]; then
+            node scripts/handling-evidence/high.mjs
+            "$RUNNER_TEMP/film-python/bin/python" scripts/handling-evidence/high.py
+          else
+            node scripts/handling-evidence/ground.cjs before 5185 sample
+            node scripts/handling-evidence/ground.cjs after 5186 sample
+            "$RUNNER_TEMP/film-python/bin/python" scripts/handling-evidence/ground.py
+          fi
+          ffmpeg -v error -i "e2e-output/match-animation-review/$FILM.mp4" -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.film }}
+          path: e2e-output/match-animation-review
+          retention-days: 7
+          if-no-files-found: error

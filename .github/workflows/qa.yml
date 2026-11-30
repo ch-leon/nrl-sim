@@ -6,6 +6,8 @@ name: QA
 # (no browser download, never `playwright install`); the screenshots, report and save
 # dumps are kept as an artifact for a week, and the summary shows on the run's page.
 on:
+  push:
+    branches: [codex/match-handling-qa]
   schedule:
     - cron: '20 16 * * *' # 02:20 AEST, after the day's merges
   workflow_dispatch:
@@ -41,6 +43,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: fcf406dd785665bcf0c4e5eb10bcd1d963390da4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,6 +76,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: fcf406dd785665bcf0c4e5eb10bcd1d963390da4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -134,6 +140,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: fcf406dd785665bcf0c4e5eb10bcd1d963390da4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
