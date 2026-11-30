@@ -47,8 +47,8 @@ export interface ReportSide {
   /** The club's last word ("Larrikins"), for the narrow stats columns. */
   short: string;
   score: number;
-  /** "Name 4', 11' (bonus)" per try scorer, in order of his first; a bonus-zone try (5 points) is marked by what it is, not "(5)", which read as a try count (#423). */
-  tries: string[];
+  /** Each scorer's name and minute marks, in order of his first. Keep the name apart from the numbers for bidi text (#624). A bonus-zone try is marked "(bonus)", not "(5)" (#423). */
+  tries: { name: string; marks: string[] }[];
   /** Conversions and penalty goals kicked / taken. */
   goals: { made: number; taken: number };
   fieldGoals: number;
@@ -88,14 +88,14 @@ export interface MatchReport {
 
 const minute = (e: MatchEvent): string => `${Math.max(1, Math.ceil(e.t))}'`;
 
-/** "Name 4', 11'" for each player, in order of his first event. */
-function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string): string[] {
+/** Group each player's event marks, in order of his first event. */
+function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string): ReportSide['tries'] {
   const out = new Map<string, string[]>();
   for (const e of events) {
     const who = e.player ?? '—';
     out.set(who, [...(out.get(who) ?? []), mark(e)]);
   }
-  return [...out].map(([who, marks]) => `${who} ${marks.join(', ')}`);
+  return [...out].map(([name, marks]) => ({ name, marks }));
 }
 
 function side(result: MatchResult, id: string, name: string, score: number): ReportSide {
@@ -109,7 +109,7 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
     tries: byPlayer(mine.filter((e) => e.kind === 'try'), (e) => `${minute(e)}${e.detail === 'bonus' ? ` ${BONUS_TRY_MARK}` : ''}`),
     goals: { made: goals.filter((e) => e.detail === 'good').length, taken: goals.length },
     fieldGoals: mine.filter((e) => e.kind === 'field-goal' && e.detail === 'good').length,
-    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute),
+    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute).map(({ name, marks }) => `${name} ${marks.join(', ')}`),
     injuries: result.injuries.filter((i) => i.teamId === id).map((i) => `${i.playerName} (${i.weeks} week${i.weeks === 1 ? '' : 's'})`),
   };
 }
@@ -552,19 +552,28 @@ export function splitReportRows(rows: readonly ReportRow[]): { first: ReportRow[
 function sideBlock(s: ReportSide, colour: string, lead: boolean, mine: boolean): HTMLElement {
   const stripe = el('i', { class: 'nrl-rp-stripe', attrs: { 'aria-hidden': 'true' } });
   stripe.style.background = colour;
-  const scoring: string[] = [];
-  if (s.tries.length) scoring.push(`Tries: ${s.tries.join(' · ')}`);
-  if (s.goals.taken) scoring.push(`Goals ${s.goals.made}/${s.goals.taken}`);
-  if (s.fieldGoals) scoring.push(`Field goals ${s.fieldGoals}`);
-  if (!scoring.length) scoring.push('No score');
-  const lines = [scoring.join(' · ')];
-  if (s.sinBins.length) lines.push(`Sin bin: ${s.sinBins.join(', ')}`);
-  if (s.injuries.length) lines.push(`Injured: ${s.injuries.join(', ')}`);
+  const scoring: (Node | string)[] = [];
+  for (const { name, marks } of s.tries) {
+    // The RTL name keeps its own reading direction; the minutes stay LTR.
+    scoring.push(scoring.length ? ' · ' : 'Tries: ', el('bdi', { text: name }), ` ${marks.join(', ')}`);
+  }
+  const appendScore = (text: string): void => {
+    if (scoring.length) scoring.push(' · ');
+    scoring.push(text);
+  };
+  if (s.goals.taken) appendScore(`Goals ${s.goals.made}/${s.goals.taken}`);
+  if (s.fieldGoals) appendScore(`Field goals ${s.fieldGoals}`);
+  if (!scoring.length) appendScore('No score');
+  const more = [
+    ...(s.sinBins.length ? [`Sin bin: ${s.sinBins.join(', ')}`] : []),
+    ...(s.injuries.length ? [`Injured: ${s.injuries.join(', ')}`] : []),
+  ];
   return el('div', { class: lead ? 'nrl-rp-team nrl-rp-lead' : 'nrl-rp-team' },
     stripe,
     el('span', { class: 'nrl-rp-body' },
       el('span', { class: 'nrl-rp-name', text: mine ? `${s.name} ★` : s.name }),
-      ...lines.map((t, i) => el('span', { class: i === 0 ? 'nrl-rp-detail' : 'nrl-rp-detail nrl-rp-detail-more', text: t }))),
+      el('span', { class: 'nrl-rp-detail' }, ...scoring),
+      ...more.map((text) => el('span', { class: 'nrl-rp-detail nrl-rp-detail-more', text }))),
     el('span', { class: 'nrl-rp-pts', text: String(s.score) }));
 }
 

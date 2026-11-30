@@ -96,6 +96,8 @@ What's in the game, with the PR that added each.
 
 - **Card week recovery cards.** Clear one player's fatigue, take 30 fatigue off the squad, or cut two weeks off an injury. Hold up to two recovery cards or play another straight from a pick. [Card week rules](../specs/846-card-week.md#cards).
 
+- **Right-to-left names keep scoring numbers in order.** In the season review and match report, player names keep their natural reading direction without moving neighbouring try counts or scoring minutes. [#624](https://github.com/ch-leon/nrl-sim/issues/624).
+
 - **Fatigue at selection time.** Squad and Lineup show each player's weekly fatigue. Event booking reviews and bonus-match previews name the next League opponent and show how much energy the player is due to start with after recovery. [Card week rules](../specs/846-card-week.md#weekly-fatigue).
 
 - **Settings on the title screen.** Open Developer settings from the save slots or new-club setup to enable experiments before starting a career. [Developer settings](../specs/developer-settings.md#finding-it).
