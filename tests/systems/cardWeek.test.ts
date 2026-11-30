@@ -2284,3 +2284,23 @@ describe('player card fees', () => {
     expect(getState()).toBe(before);
   });
 });
+
+describe('rare signing titles', () => {
+  const labels: Record<Position, string> = {
+    fullback: 'Fullback', winger: 'Winger', centre: 'Centre', 'five-eighth': 'Five-Eighth',
+    halfback: 'Halfback', hooker: 'Hooker', prop: 'Prop', 'second-row': 'Second-Row', lock: 'Lock',
+  };
+
+  it.each(POSITIONS)('gives %s a plain title and books both titles under transfers', position => {
+    const id = `rare-signing:${position}`;
+    const card = cardDefById(id)!;
+    expect(card).toMatchObject({ id, kind: 'player', tier: 'rare', position, title: `${labels[position]} off the market` });
+
+    const ledger = new FinanceLedger();
+    ledger.record({ season: 1, week: 5, reason: `card: Signing: ${position}`, delta: -1_000 });
+    ledger.record({ season: 1, week: 5, reason: `card: ${card.title}`, delta: -2_000 });
+    const [row] = ledger.rows();
+    expect(row!.otherLines).toEqual({ transfers: -3_000 });
+    expect(row!.net).toBe(-3_000);
+  });
+});

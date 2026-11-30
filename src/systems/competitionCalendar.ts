@@ -17,6 +17,7 @@ import { isOpenCupInstance, openCupProblem } from './openCup';
 import { validateInput } from '../core/saveValidation';
 import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeals';
 import { bus } from '../core/events';
+import { nextSeasonFixture } from './leagueSeasonView';
 
 export const hasStructuralCalendar = (state: Pick<GameState, 'competitions'>): boolean => state.competitions?.calendar?.mode === 'structural';
 export const structuralRuntimeAllowed = (): boolean => careerNamespace() === DEV_TEST_PREFIX;
@@ -327,7 +328,16 @@ function applyInstances(state: GameState, instances: CompetitionInstance[]): Gam
     recoveryLog(`left unchanged (${problem})`);
     return null;
   }
-  return { ...state, competitions };
+  const next = { ...state, competitions };
+  if (state.cardWeek?.matchBoosters?.length) {
+    // Recovery can remove the advertised fixture without committing a result.
+    const target = nextSeasonFixture(state);
+    const surviving = target && instances.find(i => i.id === target.competitionId)?.fixtures.find(f => f.id === target.id);
+    if (target && surviving?.status !== 'scheduled') {
+      return { ...next, cardWeek: { ...state.cardWeek, matchBoosters: [] } };
+    }
+  }
+  return next;
 }
 
 /**
