@@ -1,6 +1,6 @@
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { activePack, packForCountry, preparePack, selectPack } from '../content';
-import { captureSlot, getActiveSlot, writeSlot } from '../core/save';
+import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
 import { startCardWeek } from './cardWeek';
 import { careerNamespace } from '../core/storage/local';
@@ -85,7 +85,11 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const { raw, result } = captureSlot(slot);
   if (result.status !== 'empty' && result.status !== 'ok') return {ok: false, message: result.message};
   if (raw !== expectedOriginal || !ownsDestination()) return changed;
-  if (!writeSlot(slot, state, expectedOriginal)) return {ok: false, message: 'The new League career could not be saved. Check your storage and try again.'};
+  const pendingArchive = prepareClassicReplacement(slot, expectedOriginal, ownsDestination);
+  const archive = pendingArchive ? await pendingArchive : undefined;
+  if (archive === null) return { ok: false, message: CLASSIC_ARCHIVE_UNCONFIRMED };
+  if (!ownsDestination()) return changed;
+  if (!writeSlot(slot, state, expectedOriginal, false, archive)) return {ok: false, message: 'The new League career could not be saved. Check your storage and try again.'};
   commitUndo();
   clearLiveMatch(slot);
   loadState(state);
