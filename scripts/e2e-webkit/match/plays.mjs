@@ -113,8 +113,8 @@ const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-m
  *     counts the plays ("· 1 play"). The same with every call unlocked (a top Coach's
  *     Office): the calls give way to three tiles and the tray still does not scroll.
  *   - The bottom row with the tray shut and the longest badge ("6 calls · 3 plays"):
- *     COACH, LOG and the speed pill do not overlap; the badge stacks, so COACH is no
- *     wider than with today's longest badge. The badge is one width (#608): LOG's left
+ *     COACH, LOG, visible PLAN and playback controls fit without overlap; the badge stacks,
+ *     so COACH is no wider than with today's longest badge. The badge is one width (#608): LOG's left
  *     edge is the same whatever the badge reads and with the tray open, and the longest
  *     label ("Take the two") is not cut.
  *   - Defending, the section is hidden.
@@ -306,9 +306,8 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           problems.push(...await stableCoachCallsProblems(page));
         }
 
-        // The bottom row with the tray shut: the badge's longer "2 calls · 1 play" still leaves COACH, LOG
-        // and the speed pill side by side, none over another, COACH and LOG on screen. Forced to the longest it reads so the
-        // check does not depend on the moment.
+        // The bottom row with the tray shut: force the longest badge so the fit check
+        // doesn't depend on the moment. Include the whole playback group and PLAN when shown.
         await shutTray();
         const bar = await page.evaluate((longest) => {
           const badge = document.querySelector('.nrl-mo-coach-badge');
@@ -324,16 +323,21 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
             badge.replaceChildren(sp('nrl-mo-badge-calls', a), sp('nrl-mo-badge-sep', ' · '), sp('nrl-mo-badge-plays', b));
             badge.setAttribute('data-parts', '');
           }
-          const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-          // SuperCOOKED 40: the commentary line sits beside COACH where the LOG switch was.
-          const parts = [['COACH', rect('.nrl-mo-bar [data-coach]')], ['LOG', rect('.nrl-mo-strip')], ['speed pill', rect('.nrl-mo-controls')]];
+          const footer = document.querySelector('.nrl-mo-bar');
+          const rect = (sel) => footer.querySelector(sel)?.getBoundingClientRect() ?? null;
+          const row = footer.getBoundingClientRect();
+          const parts = [['COACH', rect('[data-coach]')], ['LOG', rect('.nrl-mo-strip')], ['playback', rect('.nrl-mo-controls')]];
+          const plan = rect('.nrl-mo-planchip:not([hidden])');
+          if (plan) parts.push(['PLAN', plan]);
           const out = [];
-          // The speed pill runs past the edge at 568 wide just after a speed tap (it shows every speed for a
-          // moment), with or without plays: only COACH and LOG, which the badge can push, must be on screen.
-          for (const [n, r] of parts) if (!r) out.push(`no ${n}`); else if (n !== 'speed pill' && (r.l < -1 || r.r > innerWidth + 1 || r.b > innerHeight + 1)) out.push(`${n} off screen`);
+          if (row.left < -1 || row.right > innerWidth + 1 || row.top < -1 || row.bottom > innerHeight + 1) out.push('row off screen');
+          for (const [name, r] of parts) {
+            if (!r) out.push(`no ${name}`);
+            else if (r.left < row.left - 1 || r.right > row.right + 1 || r.top < row.top - 1 || r.bottom > row.bottom + 1) out.push(`${name} outside the row`);
+          }
           for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
             const [a, ra] = parts[i], [b, rb] = parts[j];
-            if (ra && rb && ra.l < rb.r - 1 && rb.l < ra.r - 1 && ra.t < rb.b - 1 && rb.t < ra.b - 1) out.push(`${a} overlaps ${b}`);
+            if (ra && rb && ra.left < rb.right - 1 && rb.left < ra.right - 1 && ra.top < rb.bottom - 1 && rb.top < ra.bottom - 1) out.push(`${a} overlaps ${b}`);
           }
           if (longest && innerWidth <= 720 && coach() > todayW + 1) out.push(`COACH is ${Math.round(coach())}px wide with "${longest}", ${Math.round(todayW)}px with today's longest badge`);
           // One width whatever it reads (#608): LOG's left edge does not move with the badge's text,
