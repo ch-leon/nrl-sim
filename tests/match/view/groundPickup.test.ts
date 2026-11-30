@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { PICKUP_BALL_X } from '../../../src/art/match/moments';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { kickFlight, passFlight, rollFlight } from '../../../src/match/core/ball';
+import { flightLift, grubberFlight, kickFlight, passFlight, rollFlight } from '../../../src/match/core/ball';
 import { TICK_S } from '../../../src/match/core/engine';
 import { FIELD_LENGTH, MID_X, MID_Y, toFieldPt } from '../../../src/match/core/field';
 import type { Side, Snapshot } from '../../../src/match/core/snapshot';
+import { lerp } from '../../../src/match/core/vec';
 import { LiveSim } from '../../../src/match/league/live';
 import { NINES } from '../../../src/match/league/rules';
-import { LiveView, type ActorView } from '../../../src/match/view/liveView';
+import { LIFT_PX_PER_M, LiveView, type ActorView, type BallMotion } from '../../../src/match/view/liveView';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 
 class GroundBallFixture extends LiveSim {
   private releaseAt = -1;
 
-  constructor(kind: 'loose' | 'still' | 'tackle' | 'try' | 'pass' | 'roll' | 'kick' = 'loose') {
+  constructor(kind: 'loose' | 'still' | 'tackle' | 'try' | 'pass' | 'roll' | 'kick' | 'grubber' = 'loose') {
     super(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 1);
     this.tick = 100;
     this.attacking = 'home';
@@ -29,7 +30,7 @@ class GroundBallFixture extends LiveSim {
     const collector = this.at('home', 0);
     const x = kind === 'try' ? FIELD_LENGTH + 1 : MID_X;
     collector.body.pos = { x, y: MID_Y };
-    const running = kind === 'loose' || kind === 'tackle';
+    const running = kind === 'loose' || kind === 'tackle' || kind === 'grubber';
     collector.target = { x: x + (running ? 12 : 0), y: MID_Y };
     collector.body.vel = { x: running ? 4 : 0, y: 0 };
     collector.body.heading = { x: 1, y: 0 };
@@ -46,9 +47,11 @@ class GroundBallFixture extends LiveSim {
     this.ball = kind === 'roll' ? rollFlight(from, at, this.tick, by, 1)
       : kind === 'pass' ? passFlight(from, at, this.tick, by)
       : kind === 'kick' ? kickFlight(from, at, this.tick, by)
+      : kind === 'grubber' ? grubberFlight(from, at, this.tick)
       : { kind: 'loose', pos: at, vel: { x: 0, y: 0 } };
     if (this.ball.kind === 'flight') this.ball.t0 = this.tick + 1 - this.ball.ticks;
     if (kind === 'kick') this.kickInAir = 'long';
+    if (kind === 'grubber') this.kickInAir = 'grubber';
   }
 
   protected override assignTargets(): void {}
@@ -87,12 +90,14 @@ function surface(mirrored = false) {
     return { x: Math.round(w.x), y: Math.round(w.y) };
   };
   let ball = { x: 0, y: 0, lift: 0, visible: false };
+  let tumble: BallMotion['tumble'];
+  let marker: { x: number; y: number; side: Side } | null = null;
   let contact = false;
   const view = new LiveView({ players: { home: actors('home'), away: actors('away') }, fieldToWorld, ball: {
-    place: (x, y, lift) => { ball = { ...ball, x, y, lift }; },
+    place: (x, y, lift, _depth, motion) => { ball = { ...ball, x, y, lift }; tumble = motion?.tumble; },
     setRendered: visible => { ball.visible = visible; },
-  }, contact: { paint: (state, layout) => { contact = !!state && !!layout; } } });
-  return { view, world, feet, pictures, ball: () => ball, contact: () => contact };
+  }, focus: { carrier: at => { marker = at; } }, contact: { paint: (state, layout) => { contact = !!state && !!layout; } } });
+  return { view, world, feet, pictures, ball: () => ball, tumble: () => tumble, marker: () => marker, contact: () => contact };
 }
 
 const carrier = (s: Snapshot) => s.players.find(p => p.side === 'home' && p.slot === 0)!;
@@ -147,7 +152,37 @@ describe('ground-ball pick-ups', () => {
     expect(sought.ball()).toEqual({ ...ballSpot, lift: 0, visible: true });
   });
 
-  it.each(['loose', 'still'] as const)('hands back to the real standing or running carry (%s)', kind => {
+  it.each([false, true])('finishes the grubber’s last skip into the collector’s low hand (mirrored: %s)', mirrored => {
+    const sim = new GroundBallFixture('grubber');
+    const incoming = sim.snapshot(), gathered = sim.next();
+    const flight = incoming.ball.flight!;
+    const grubber = flight.grubber!;
+    const field = surface(mirrored);
+    expect(flight).toMatchObject({ via: 'kick', arrivesTick: gathered.tick, grubber: { bounces: 4 } });
+    expect(gathered.groundPickup).toMatchObject({ tick: gathered.tick, at: flight.to,
+      player: { side: 'home', slot: 0, who: carrier(gathered).who } });
+    expect(carrier(gathered).aerialCatchTick).toBeUndefined();
+    for (const alpha of [0, .5, .98]) {
+      field.view.draw(incoming, gathered, alpha);
+      const u = (incoming.tick + alpha - flight.startedTick) / (flight.arrivesTick - flight.startedTick);
+      expect(field.ball()).toEqual({ ...field.world(lerp(flight.from, flight.to, u)),
+        lift: Math.round(flightLift(flight.fromLift, grubber.peak, u, grubber.bounces) * LIFT_PX_PER_M), visible: true });
+      expect(field.tumble()).toBeDefined();
+      expect(field.marker()).toBeNull();
+      expect(field.pictures.get('home/0')).toMatchObject({ action: 'groundPickup', frame: alpha < .5 ? 0 : 1, possession: false });
+      expect(holding(field)).toHaveLength(0);
+    }
+    field.view.draw(incoming, gathered, 1);
+    expect(field.ball().visible).toBe(false);
+    expect(holding(field)).toEqual([expect.objectContaining({ action: 'groundPickup', frame: 2, who: carrier(gathered).who })]);
+    const took = field.feet.get('home/0')!;
+    const spot = field.world(flight.to);
+    expect(field.marker()).toEqual({ side: 'home', ...took });
+    expect(Math.abs(took.x + (mirrored ? -PICKUP_BALL_X : PICKUP_BALL_X) - spot.x)).toBeLessThanOrEqual(.5);
+    expect(took.y).toBe(spot.y);
+  });
+
+  it.each(['loose', 'still', 'grubber'] as const)('hands back to the real standing or running carry (%s)', kind => {
     const sim = new GroundBallFixture(kind);
     const field = surface();
     let prev = sim.snapshot();
