@@ -3,7 +3,7 @@ import {
   isOpenCupDefinitionId, validateCompetitionDefinition, type CompetitionFixture, type CompetitionInstance,
 } from '../data/competition';
 import {
-  competitionRewardOutcomes, competitionRewardPolicies, competitionRewardPromiseId, competitionRewardReceiptId,
+  competitionCapRewardKey, competitionRewardOutcomes, competitionRewardPolicies, competitionRewardPromiseId, competitionRewardReceiptId,
   competitionRewardsProblem, type CompetitionRewardReceipt, type CompetitionRewardSquad,
   type PendingCompetitionReward, type SettledCompetitionReward,
 } from '../data/competitionRewards';
@@ -120,7 +120,8 @@ function updateRival(state: GameState, club: RivalClub, patch: Pick<RivalClub, '
   return { ...state, league: { ...state.league, clubs: state.league.clubs.map(item => item === club ? { ...club, ...patch } : item) } };
 }
 
-function settlePromise(state: GameState, promise: PendingCompetitionReward, instance: CompetitionInstance, fixture: CompetitionFixture):
+function settlePromise(state: GameState, promise: PendingCompetitionReward, instance: CompetitionInstance,
+  fixture: CompetitionFixture, earnedCapKeys: Set<string>):
   { state: GameState; record: SettledCompetitionReward } {
   const { squads, ...evidence } = promise;
   if (fixture.status === 'cancelled') {
@@ -165,6 +166,14 @@ function settlePromise(state: GameState, promise: PendingCompetitionReward, inst
         receipts.push({ ...identity, kind: 'honour', title: policy.title, squad });
         break;
       }
+      case 'capAllowance': {
+        const { uniqueKey, basisPoints } = policy;
+        const key = competitionCapRewardKey(clubId, uniqueKey);
+        if (earnedCapKeys.has(key)) break;
+        earnedCapKeys.add(key);
+        receipts.push({ ...identity, kind: 'capAllowance', uniqueKey, basisPoints, effectiveSeason: promise.season + 1 });
+        break;
+      }
     }
   }
   return {
@@ -181,13 +190,19 @@ export function reconcileCompetitionRewards(state: GameState): GameState {
   validateLedger(state);
   let next = state;
   let records: GameState['competitionRewards'] | undefined;
+  const earnedCapKeys = new Set<string>();
   for (const [index, record] of state.competitionRewards.entries()) {
-    if (record.status !== 'pending') continue;
+    if (record.status === 'settled') {
+      for (const receipt of record.receipts) {
+        if (receipt.kind === 'capAllowance') earnedCapKeys.add(competitionCapRewardKey(receipt.clubId, receipt.uniqueKey));
+      }
+      continue;
+    }
     // Ledger validation established a current canonical source for every pending promise.
     const instance = state.competitions!.instances.find(item => item.id === record.instanceId)!;
     const fixture = instance.fixtures.find(item => item.id === record.fixtureId)!;
     if (fixture.status !== 'completed' && fixture.status !== 'cancelled') continue;
-    const settled = settlePromise(next, record, instance, fixture);
+    const settled = settlePromise(next, record, instance, fixture, earnedCapKeys);
     next = settled.state;
     records ??= [...state.competitionRewards];
     records[index] = settled.record;
@@ -231,7 +246,7 @@ export function competitionHonours(state: GameState, clubId: string): readonly C
   return Object.freeze(honours);
 }
 
-/** Keep older settlements while their fixtures are retained and keep honours permanently. */
+/** Keep older settlements while their fixtures are retained, and keep honours and entitlements permanently. */
 export function pruneCompetitionRewards(state: GameState): GameState {
   const fixtureIds = new Set(state.competitions?.instances.flatMap(instance => instance.fixtures.map(fixture => fixture.id)));
   const competitionRewards = state.competitionRewards.filter(record => {
@@ -240,7 +255,7 @@ export function pruneCompetitionRewards(state: GameState): GameState {
       return true;
     }
     return record.season >= state.season - 1 || fixtureIds.has(record.fixtureId)
-      || record.receipts.some(receipt => receipt.kind === 'honour');
+      || record.receipts.some(receipt => receipt.kind === 'honour' || receipt.kind === 'capAllowance');
   });
   return competitionRewards.length === state.competitionRewards.length ? state : { ...state, competitionRewards };
 }
