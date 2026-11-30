@@ -443,3 +443,4 @@ Newest first; merge dates in UTC.
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
 - A played Match Booster expires at season close or if its match is withdrawn, forfeited or removed from the calendar.
+- On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.

@@ -1164,7 +1164,7 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
   html[data-text-size="larger"] .nrl-dock-tabs { gap: 0; }
   html[data-text-size="larger"] .nrl-dock-tabs > .nrl-btn { letter-spacing: 0; }
 }
-/* A narrow phone (667px): tighter tabs, the sub-line goes. */
+/* A narrow phone (667px): tighter tabs and side padding. */
 @media (max-width: 760px) {
   .nrl-dock { padding: 0 6px 0 10px; }
   .nrl-dock-statusbox { padding-right: 8px; }
@@ -1176,6 +1176,8 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
   html[data-text-size="larger"] .nrl-dock-statusbox { padding-right: 6px; }
   html[data-text-size="larger"] .nrl-dock-tabs > .nrl-btn { padding: 0 4px; }
   html[data-text-size="larger"] .nrl-dock-advance { padding: 0 6px; }
+  /* The subtitle uses the button's width without contributing to it. */
+  html[data-text-size="larger"] .nrl-dock-advance-sub { width: 0; min-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
   /* Larger at 667: an alert dot in its tab's corner, as at 620 and under. After the label it took 14px, so an open
      OFFICE ▴ with unread news was cut (webkit portrait, dock 667×375 larger: it failed only when the news had a dot). */
   html[data-text-size="larger"] .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 5px; right: 3px; }
