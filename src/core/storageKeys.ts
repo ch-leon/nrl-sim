@@ -60,3 +60,15 @@ export const LOG_MODE_KEY = 'nrlsim.logMode';
 export function recoveryKey(slot: number): string {
   return `nrl-sim-save-recovery-${slot}`;
 }
+
+/** Retired Classic saves and their title notice, outside the playable slot. */
+export const RETIRED_SAVE_PREFIX = 'nrl-sim-save-retired-';
+export const RETIRED_NOTICE_PREFIX = 'nrl-sim-save-retired-notice-';
+
+export function retiredSaveKey(slot: number): string {
+  return `${RETIRED_SAVE_PREFIX}${slot}`;
+}
+
+export function retiredNoticeKey(slot: number): string {
+  return `${RETIRED_NOTICE_PREFIX}${slot}`;
+}

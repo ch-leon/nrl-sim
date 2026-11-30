@@ -1,7 +1,7 @@
 // Challenge outcomes on iPhone must be recoverable before the game reveals them.
 // The caller captures the physical slot key, the verified save bytes and its
 // gameplay ownership before awaiting. Ordinary saves never wait on this bridge.
-import { SAVE_SLOT_PREFIX } from '../storageKeys';
+import { RETIRED_SAVE_PREFIX, SAVE_SLOT_PREFIX } from '../storageKeys';
 import type { StorageLike } from './local';
 import { isMirroredKey, type NativeMirror } from './nativeMirror';
 import { isIosNative } from './platform';
@@ -35,4 +35,15 @@ export function acknowledgeNativeCheckpoint(key: string, payload: string): Promi
   if (!active || !boot || !key.startsWith(SAVE_SLOT_PREFIX) || !isMirroredKey(key)) return Promise.resolve('unavailable');
   const {storage, mirror} = active;
   return mirror.confirm(key, payload, () => storage.getItem(key) === payload, boot.signal);
+}
+
+
+/** Confirm just this archive key, using the same native bytes the next boot would restore. */
+export function confirmNativeClassicArchive(storage: StorageLike, key: string, payload: string, owns: () => boolean):
+{ result: Promise<NativeCheckpointResult>; current: () => boolean } {
+  const attachment = active, owner = boot;
+  if (!ios || !attachment || !owner || attachment.storage !== storage || !key.startsWith(RETIRED_SAVE_PREFIX) || !isMirroredKey(key))
+    return { result: Promise.resolve('unavailable'), current: () => false };
+  const current = () => active === attachment && boot === owner && !owner.signal.aborted && owns() && storage.getItem(key) === payload;
+  return { result: attachment.mirror.confirm(key, payload, current, owner.signal), current };
 }

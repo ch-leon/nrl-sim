@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { __resetDemo, FIRST_RUN_KEY, recordFirstRun } from '../../src/commercial/demo';
 import { __setCommercial } from '../../src/commercial/flags';
 import {
-  __setStorage, capturePlayerSlot, captureSlot, classicSlots, firstRunSlotSummaries, flushSaveMeta, getSlotSummaries, hasSave,
-  installImportedSave, listSlotMeta, loadCareer, loadSlot, setActiveSlot, slotHasLeagueData, slotKey, writeSlot,
+  __setStorage, capturePlayerSlot, captureSlot, classicSlots, deleteRetiredClassicSave, deleteSlot, firstRunSlotSummaries, flushSaveMeta, getSlotSummaries, hasSave,
+  installImportedSave, listRetiredClassicSaves, listSlotMeta, loadCareer, loadSlot, retireClassicSaves, setActiveSlot, slotHasLeagueData, slotKey, writeSlot,
 } from '../../src/core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../../src/core/classicSave';
-import { createNewGame, type GameState } from '../../src/core/state';
+import { createNewGame, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
-import { DEV_TEST_PREFIX, LEGACY_SAVE_KEY, liveMatchKey } from '../../src/core/storageKeys';
+import { DEV_TEST_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey } from '../../src/core/storageKeys';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -285,5 +285,67 @@ describe('a Classic save captured before league initialisation is Classic too (#
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.message).toBe(CLASSIC_RETIRED_TEXT);
     expect(storage.getItem(slotKey(1))).toBeNull();
+  });
+});
+
+describe('retired Classic archives (#834)', () => {
+  it('keeps both archives when the same slot retires a second Classic save', () => {
+    const storage = stubLocalStorage();
+    const first = JSON.stringify(classicCareer('First', 9));
+    const second = JSON.stringify(classicCareer('Second', 10));
+    storage.setItem(retiredSaveKey(2), first);
+    storage.setItem(retiredNoticeKey(2), '1');
+    storage.setItem(slotKey(2), second);
+    expect(retireClassicSaves()).toBe(true);
+    expect(retireClassicSaves()).toBe(false);
+    expect(listRetiredClassicSaves().map((archive) => archive.raw)).toEqual([first, second]);
+  });
+
+  it('keeps archives through refused import, League start and slot deletion until archive Delete', async () => {
+    const storage = stubLocalStorage();
+    const first = JSON.stringify(classicCareer('First', 9));
+    const second = JSON.stringify(classicCareer('Second', 10));
+    storage.setItem(retiredSaveKey(2), first);
+    storage.setItem(slotKey(2), second);
+    retireClassicSaves();
+    const before = new Map(storage.map);
+    expect(installImportedSave(first, 2)).toEqual({ ok: false, message: CLASSIC_RETIRED_TEXT });
+    expect(storage.map).toEqual(before);
+    setActiveSlot(2);
+    expect((await startLeagueCareer({ clubName: 'Local', seed: 10 }, { slot: 2, expectedOriginal: second })).ok).toBe(true);
+    const league = storage.getItem(slotKey(2));
+    const [firstArchive, secondArchive] = listRetiredClassicSaves();
+    expect([firstArchive?.raw, secondArchive?.raw]).toEqual([first, second]);
+    expect(deleteRetiredClassicSave(firstArchive!)).toBe(true);
+    expect(storage.getItem(slotKey(2))).toBe(league);
+    expect(storage.getItem(retiredNoticeKey(2))).toBeNull();
+    deleteSlot(2);
+    expect(listRetiredClassicSaves().map((archive) => archive.raw)).toEqual([second]);
+    expect(deleteRetiredClassicSave(secondArchive!)).toBe(true);
+    expect(storage.getItem(retiredSaveKey(2))).toBeNull();
+  });
+
+  it('preserves the source slot when the archive cannot be written', async () => {
+    const storage = stubLocalStorage();
+    const classic = JSON.stringify(classicCareer('Kept', 9));
+    storage.setItem(slotKey(2), classic);
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (key !== retiredSaveKey(2)) setItem(key, value);
+    };
+    setActiveSlot(2);
+    expect((await startLeagueCareer({ clubName: 'Local', seed: 10 }, { slot: 2, expectedOriginal: classic })).ok).toBe(false);
+    expect(storage.getItem(slotKey(2))).toBe(classic);
+  });
+
+  it('keeps the update message and never archives a newer Classic-shaped save', () => {
+    const storage = stubLocalStorage();
+    const raw = JSON.stringify({ ...classicCareer('Future', 9), version: SAVE_VERSION + 1 });
+    storage.setItem(slotKey(2), raw);
+    expect(retireClassicSaves()).toBe(false);
+    expect(listRetiredClassicSaves()).toEqual([]);
+    expect(getSlotSummaries()[1]).toMatchObject({ status: 'future', message: expect.stringContaining('Update the game') });
+    expect(installImportedSave(raw, 1)).toMatchObject({ ok: false, message: expect.stringContaining('Update the game') });
+    expect(storage.getItem(slotKey(2))).toBe(raw);
   });
 });

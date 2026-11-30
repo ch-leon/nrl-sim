@@ -2,10 +2,10 @@
 // deletes anything natively. The Codex r4/r5 failure states, simulated with the
 // production mirror code.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __setStorage, capturePlayerSlot, captureSlot, classicSlots, getSlotSummaries, hasSave, listSlotMeta, loadCareer, loadSlot, type StorageLike } from '../../src/core/save';
+import { __setStorage, capturePlayerSlot, captureSlot, classicSlots, deleteRetiredClassicSave, getSlotSummaries, hasSave, listRetiredClassicSaves, listSlotMeta, loadCareer, loadSlot, retireClassicSaves, type StorageLike } from '../../src/core/save';
 import { createNewGame } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
-import { LEGACY_SAVE_KEY, liveMatchKey, slotKey } from '../../src/core/storageKeys';
+import { LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey, slotKey } from '../../src/core/storageKeys';
 import { setMirroredStorage } from '../../src/core/storage/local';
 import { fileForKey, type NativeFiles, type NativeMirror } from '../../src/core/storage/nativeMirror';
 import { bootNativeMirror } from '../../src/core/storage/native';
@@ -52,7 +52,7 @@ function webView(refuse: (key: string) => boolean = () => false): StorageLike & 
   };
 }
 
-async function bootAndRead(web: ReturnType<typeof webView>, native: ReturnType<typeof nativeDir>): Promise<void> {
+async function bootAndRead(web: ReturnType<typeof webView>, native: ReturnType<typeof nativeDir>): Promise<NativeMirror | undefined> {
   let mirror: NativeMirror | undefined;
   await bootNativeMirror({
     ios: true, storage: web, keys: () => [...web.map.keys()], loadFiles: async () => native.api,
@@ -63,11 +63,38 @@ async function bootAndRead(web: ReturnType<typeof webView>, native: ReturnType<t
   for (const slot of [1, 2, 3]) { hasSave(slot); loadSlot(slot); loadCareer(slot); captureSlot(slot); capturePlayerSlot(slot); }
   classicSlots();
   await mirror?.idle();
+  return mirror;
 }
 
 const goneMarkers = (native: ReturnType<typeof nativeDir>) => [...native.files.keys()].filter((n) => n.endsWith('.gone'));
 
 describe('a Classic save on iPhone: nothing is deleted on load', () => {
+  it('archives a native-only Classic save at title and mirrors Delete across another boot', async () => {
+    const native = nativeDir();
+    const raw = classicRaw();
+    const slot = 2;
+    native.files.set(fileForKey(slotKey(slot)), raw);
+    const web = webView();
+    const mirror = await bootAndRead(web, native);
+    expect(retireClassicSaves()).toBe(true);
+    await mirror?.idle();
+    expect(getSlotSummaries()[slot - 1]?.status).toBe('empty');
+    const [archive] = listRetiredClassicSaves();
+    expect(archive).toMatchObject({ slot, raw });
+    expect(native.files.get(fileForKey(retiredSaveKey(slot)))).toBe(JSON.stringify([raw]));
+    expect(native.files.get(fileForKey(retiredNoticeKey(slot)))).toBe('1');
+
+    expect(deleteRetiredClassicSave(archive!)).toBe(true);
+    await mirror?.idle();
+    for (const key of [retiredSaveKey(slot), retiredNoticeKey(slot), slotKey(slot)]) {
+      expect(web.map.has(key)).toBe(false);
+      expect(native.files.has(fileForKey(key))).toBe(false);
+    }
+    await bootAndRead(webView(), native);
+    expect(retireClassicSaves()).toBe(false);
+    expect(listRetiredClassicSaves()).toEqual([]);
+  });
+
   it('r4: the legacy League save failed to restore (quota); its native file and checkpoint stay', async () => {
     const native = nativeDir();
     native.files.set(fileForKey(slotKey(1)), classicRaw());

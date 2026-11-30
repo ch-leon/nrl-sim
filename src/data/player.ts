@@ -15,6 +15,11 @@ export const POSITIONS: readonly Position[] = [
   'hooker', 'prop', 'second-row', 'lock',
 ];
 
+/** Title-case a position, hyphens kept: "five-eighth" → "Five-Eighth". */
+export function positionLabel(pos: string): string {
+  return pos.replace(/(^|-)([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
 export type PositionGroup = 'outside-backs' | 'halves' | 'hooker' | 'forwards';
 
 export const POSITION_GROUPS: Readonly<Record<Position, PositionGroup>> = {
