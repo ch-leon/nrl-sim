@@ -7,7 +7,7 @@
 // relative within the cards eligible for a pick. Money is in dollars.
 import type { AttackCoachSpeciality, Position, StaffRole } from '../core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from './facility';
-import { POSITIONS } from './player';
+import { POSITIONS, positionLabel } from './player';
 import { isBasePlayId, type BasePlayId } from './plays';
 import type { TraitId } from './traits';
 
@@ -272,7 +272,7 @@ export const CARDS: readonly CardDef[] = [
   ...BLUEPRINT_CARDS,
   ...POSITIONS.map((position): PlayerCardDef => ({
     id: `rare-signing:${position}`, kind: 'player', family: 'Squad', type: 'Player',
-    title: `Signing: ${position}`, tier: 'rare', weight: PLAYER_CARD_WEIGHT.rare,
+    title: `${positionLabel(position)} off the market`, tier: 'rare', weight: PLAYER_CARD_WEIGHT.rare,
     position, margin: PLAYER_CARD_MARGIN.rare,
   })),
   { id: 'capBoost', kind: 'capBoost', family: 'Special', type: 'Specialty', title: 'Cap boost', tier: 'gold', weight: 2 },
@@ -285,6 +285,7 @@ export const CARDS: readonly CardDef[] = [
 export const CARD_PASS = 'pass';
 
 export const LEGACY_RIVAL_SIGNING_TITLE = 'Rival signing';
+export const LEGACY_RARE_SIGNING_TITLES: ReadonlySet<string> = new Set(POSITIONS.map(position => `Signing: ${position}`));
 
 const BY_ID: ReadonlyMap<string, CardDef> = new Map(CARDS.map((c) => [c.id, c]));
 
