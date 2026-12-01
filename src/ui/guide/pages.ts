@@ -26,6 +26,9 @@ import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
+import { drillsFor } from '../../data/drills';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { CURRENCY_LABEL } from '../../systems/drills';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -367,8 +370,47 @@ export const CLUB_PAGES: readonly GuidePage[] = [
   },
 ];
 
-/** Saved season facts replace legacy timing/rewards only for an opted-in League career. */
+/** What a building costs, makes and unlocks: "Training Paddock ($8,000): 4 / 6 / 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato". */
+function loopBuildingLine(id: FacilityDefId): string {
+  const def = FACILITY_CATALOG[id];
+  const made = def.production && def.production.currency !== 'snags'
+    ? `${def.production.weekly.join(' / ')} ${CURRENCY_LABEL[def.production.currency]} a week by level` : null;
+  const drills = drillsFor(id).map(d => d.name);
+  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null].filter(Boolean).join('; ')}`;
+}
+
+/** The club loop's Guide copy (#965): League careers with Card Week off, where drills replace the buildings' XP bonus. */
+export const CLUB_LOOP_GUIDE = {
+  training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
+  get grounds(): GuideSection {
+    const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => (FACILITY_CATALOG[id].production && FACILITY_CATALOG[id].production!.currency !== 'snags') || drillsFor(id).length);
+    return {
+      heading: 'Electrolytes, Smarts and drills',
+      bullets: [
+        'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
+        ...makers.map(loopBuildingLine),
+        'Spend them from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+      ],
+    };
+  },
+};
+
+/** Saved season facts replace legacy timing/rewards only for an opted-in League career; the club loop's pages replace the XP copy. */
 export function guidePageForCareer(page: GuidePage, state: GameState | null = clubNow()): GuidePage {
+  const career = leagueCareerPage(page, state);
+  if (!state || !clubLoopOn(state)) return career;
+  if (career.id === 'squad') return { ...career, sections: career.sections.map(section => section.heading === 'Training and age'
+    ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] } : section) };
+  if (career.id === 'grounds') return { ...career, sections: [
+    { text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3). ${facilityFees}` },
+    CLUB_LOOP_GUIDE.grounds,
+    // The training buildings' line is the old XP model; the section above replaces it.
+    ...career.sections.slice(1).map(section => section.heading === 'What each one does' ? { heading: section.heading, bullets: section.bullets!.slice(1) } : section),
+  ] };
+  return career;
+}
+
+function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   const view = state ? leagueSeasonView(state) : null;
   if (!view || !state) return page;
   const definition = view.instance.definition;

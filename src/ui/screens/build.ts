@@ -39,6 +39,11 @@ import { REP_BASELINE } from '../../systems/league';
 import { coachsOfficeLevel } from '../../systems/matchday';
 import { officeUnlockLine } from '../coachCallsText';
 import { openCoachCallsScreen } from './coachCalls';
+import { drillsFor } from '../../data/drills';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { CURRENCY_LABEL } from '../../systems/drills';
+import { focusLabel } from '../../systems/training';
+import { currencyAmount, ensureLoopStyles, type ShownCurrency } from '../clubLoop';
 import {
   activeGroundsScene, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
 } from '../../world/placement';
@@ -68,6 +73,20 @@ export interface BlurbContext {
   reputation: number;
   officeLevel?: number;
   tier?: import('../../data/financeRules').FinanceTier;
+  /** The club loop is on (#965): no XP bonus; the building's weekly production and the drills it unlocks instead. */
+  loop?: boolean;
+}
+
+/** "Makes 6 Electrolytes a week" at that level, or null (nothing, or Snags while Stage 1 hides them). */
+export function productionCopy(def: FacilityDef, level: 1 | 2 | 3): string | null {
+  const p = def.production;
+  return p && p.currency !== 'snags' ? `Makes ${p.weekly[level - 1]} ${CURRENCY_LABEL[p.currency]} a week` : null;
+}
+
+/** "Unlocks Chase the Ute (Speed) and Hot Potato (Handling)", or null for a building that unlocks no drill. */
+export function drillUnlockCopy(def: FacilityDef): string | null {
+  const drills = drillsFor(def.id);
+  return drills.length ? `Unlocks ${drills.map(d => `${d.name} (${d.effect.kind === 'stat' ? focusLabel(d.effect.stat) : 'injuries'})`).join(' and ')}` : null;
 }
 
 /**
@@ -94,12 +113,13 @@ function sponsorCopy({ level, reputation, tier = 'premier' }: BlurbContext): str
  */
 export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, reputation: REP_BASELINE }): string {
   const parts: string[] = [];
-  if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
+  if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def)].filter((p): p is string => !!p));
+  else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
 }
 
-/** The Build menu's categories (3c): TRAINING is every facility that boosts XP, CLUB the rest. */
+/** The Build menu's categories (3c): TRAINING is every training facility (an XP boost, or drills in the club loop), CLUB the rest. */
 export type BuildCategory = 'all' | 'training' | 'club';
 
 /** Which category a facility is listed under (besides ALL). */
@@ -138,6 +158,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     const s = getState();
     const reputation = s.reputation;
     const officeLevel = coachsOfficeLevel(s);
+    const loop = clubLoopOn(s);
     const tiles = Object.values(FACILITY_CATALOG)
       .filter((def) => category === 'all' || facilityCategory(def) === category)
       .map((def) => {
@@ -157,7 +178,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             el('span', { class: 'nrl-build-title', text: def.name }),
             // A unique facility already built has no price to pay (3c: "—").
             el('span', { class: 'nrl-build-cost nrl-num', text: built ? '—' : fmtMoney(def.cost) })),
-          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s) }) }),
+          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s), loop }) }),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
           blocked
@@ -246,7 +267,17 @@ function levelPips(level: number): HTMLElement {
  */
 function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean): HTMLElement {
   const s = getState();
-  const blurb = facilityBlurb(def, { level, tier: matchIncomeTier(s), reputation: s.reputation, officeLevel: coachsOfficeLevel(s) });
+  const loop = clubLoopOn(s);
+  const blurb = facilityBlurb(def, { level, tier: matchIncomeTier(s), reputation: s.reputation, officeLevel: coachsOfficeLevel(s), loop });
+  // The club loop (#965): the big figure is the week's production, the line the drills and the rest.
+  const made = loop && def.production && def.production.currency !== 'snags' ? def.production : null;
+  if (loop) {
+    return el('div', { class: next ? 'nrl-facility-box nrl-facility-next' : 'nrl-facility-box', attrs: { 'data-facility-loop': '' } },
+      el('span', { class: 'nrl-facility-box-tag', text: tag }),
+      ...(made ? [el('span', { class: 'nrl-facility-box-big' }, currencyAmount(made.currency as ShownCurrency, made.weekly[level - 1], { suffix: ' a week', attr: 'data-facility-production' }))] : []),
+      el('p', { class: next ? 'nrl-facility-box-text' : 'nrl-facility-box-text nrl-facility-blurb',
+        text: made ? blurb.replace(/^Makes \d+ \w+ a week\.?\s*/, '') : blurb }));
+  }
   const xp = def.training ? `+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[level - 1] * 100)}% XP` : null;
   // The big figure says the boost; the line keeps the cap and whatever else the facility does.
   const rest = xp ? blurb.replace(/^\+\d+% XP \(total cap (\d+)%\)\.?\s*/, (_m, cap: string) => `Training boost (total cap ${cap}%). `).trim() : blurb;
@@ -337,6 +368,7 @@ const BUILD_STYLE_ID = 'nrl-build-styles';
 function ensureBuildStyles(): void {
   if (typeof document === 'undefined') return;
   ensureStyles();
+  ensureLoopStyles();
   if (document.getElementById(BUILD_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = BUILD_STYLE_ID;
