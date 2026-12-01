@@ -1,4 +1,4 @@
-import { INTERCEPT_TICKS, QUICK_TAP_PICTURE_TICKS, type BombContestSnap, type DummyPassSnap, type InterceptionSnap, type PlayerSnap, type Side, type Snapshot } from '../core/snapshot';
+import { INTERCEPT_TICKS, QUICK_TAP_PICTURE_TICKS, plantedHeading, type DummyPassSnap, type InterceptionSnap, type PlayerSnap, type Side, type Snapshot } from '../core/snapshot';
 import { DUMMY_PASS_PHASES, type Facing, type Movement } from '../../art/prototype/player';
 import { PLAYER_ANIMS, type PlayerAnim } from '../../art/match/players';
 import { LIVE } from '../league/live/knobs';
@@ -12,7 +12,7 @@ import { eyesUp, type EyesUp } from './eyesUp';
 import { goalKickPicture } from './goalKick';
 import { callingPass, receivingPass, type ReceivePicture } from './handling';
 import { playerMotion, movementStride, type MotionContext } from './playerMotion';
-import { bombPlayer, bombPose } from './bombContest';
+import { highCatch, type HighCatchPicture } from './bombContest';
 
 export interface PlayerPicture {
   /** Terminal tee-kick body can turn while the empty tee stays on its original posts side. */
@@ -67,7 +67,7 @@ export interface PictureContext extends MotionContext {
   tryScene?: { side: Side; age: number; mob: Map<string, { moving: boolean; left: boolean }> };
   /** A bomb in the air (#671): the few men under it, looking up. */
   eyesUp?: EyesUp;
-  bombContest?: BombContestSnap;
+  highCatch?: HighCatchPicture;
   quickTap?: Snapshot['quickTap'];
   /** Interpolated sim tick, where a rendered frame supplies it. */
   drawnTick?: number;
@@ -133,7 +133,8 @@ export function pictureContext(s: Snapshot, prev?: Snapshot): PictureContext {
   if (s.contact) ctx.contactPlayers = new Set([s.contact.carrier, ...s.contact.defenders].map(p => `${p.side}/${p.slot}/${p.who}`));
   const up = prev && eyesUp(prev, s);
   if (up) ctx.eyesUp = up;
-  if (s.bombContest) ctx.bombContest = s.bombContest;
+  const reach = highCatch(s);
+  if (reach) ctx.highCatch = reach;
   if (s.quickTap) ctx.quickTap = s.quickTap;
   const h = s.ball.holder && s.players.find(p => p.side === s.ball.holder!.side && p.slot === s.ball.holder!.slot);
   if (h) ctx.carrier = { side: h.side, x: h.x, y: h.y };
@@ -210,15 +211,14 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     && catchAge >= 0 && catchAge < 6 && ['catch', 'run', 'idle'].includes(p.pose)) {
     action = 'airCatch'; frame = clampFrame(catchAge);
   }
-  const contest = ctx.bombContest;
-  const jumper = bombPlayer(contest, p);
-  const wonBomb = contest && p.aerialCatchTick === contest.arrivesTick && p.caughtTick === contest.arrivesTick;
-  const aerial = contest && jumper && !p.binned && ctx.motionLive !== false && !ctx.contactPlayers?.has(`${p.side}/${p.slot}/${p.who}`)
-    && (!possession || wonBomb) && (p.pose === 'idle' || p.pose === 'run' || p.pose === 'catch')
-    ? bombPose(contest, tick, jumper === contest.players[0], possession) : undefined;
-  if (aerial) { action = 'bombContest'; frame = aerial.frame; }
+  const contest = ctx.highCatch?.tick === tick ? ctx.highCatch : undefined;
+  const jumper = contest?.contenders.find(ref => ref.side === p.side && ref.slot === p.slot && ref.who === p.who);
+  const wonHigh = contest && p.aerialCatchTick === contest.arrivesTick && p.caughtTick === contest.arrivesTick;
+  const aerial = jumper && !p.binned && ctx.motionLive !== false && !ctx.contactPlayers?.has(`${p.side}/${p.slot}/${p.who}`)
+    && (!possession || wonHigh) && (p.pose === 'idle' || p.pose === 'run' || p.pose === 'catch') ? contest : undefined;
+  if (aerial) { action = aerial.action; frame = aerial.frame; }
   // A different player can arrive first. He takes it on his feet while the two who jumped settle.
-  else if (action === 'airCatch' && wonBomb && !jumper) {
+  else if (action === 'airCatch' && wonHigh && !jumper) {
     action = catchAge < 4 ? 'catch' : 'carry'; frame = catchAge < 4 ? clampFrame(catchAge * 5 / 3) : Math.max(0, stride) % 6;
   }
   const tryAge = p.tryTick === undefined ? -1 : tick - p.tryTick;
@@ -236,16 +236,17 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
   // After a try (#668): the mates the view gathers round the scorer run in, cheer on their own, run back;
   // the side that conceded slumps, hands on hips, or trudges back head down.
   const travelEnd = frame === 5 && !possession && !!p.kick && TRAVEL_ENDINGS.includes(action as MomentAction);
-  const landing = (action === 'airCatch' || action === 'bombContest') && frame >= 4;
-  const bombEnd = action === 'bombContest' && frame === 5;
+  const landing = action === 'airCatch' && frame >= 4;
+  const emptyLanding = landing && frame === 5 && !possession;
   let gait = stride;
   // Profiles belong to everyday movement/handling; shared contact, ruck and kicks
   // retain their authored front/back poses until their own art pass.
-  let facing: { facing: Facing; left: boolean } = (['idle', 'run', 'carry', 'catch', 'pass', 'call', 'receive', 'guard', 'fend'].includes(action) || landing || travelEnd)
+  let facing: { facing: Facing; left: boolean } = (['idle', 'run', 'carry', 'catch', 'highReach', 'airCatch', 'pass', 'call', 'receive', 'guard', 'fend'].includes(action) || travelEnd)
     ? screenPlayerFacing(p, previous, screenDir) : screenFacing(p, previous, screenDir);
   if (aerial && jumper && contest && !landing) {
-    const toward = { headX: contest.at.x - jumper.x, headY: contest.at.y - jumper.y };
-    facing = screenFacing(toward, toward, screenDir);
+    const toward = plantedHeading(jumper, contest.at);
+    const heading = toward.headX || toward.headY ? toward : p;
+    facing = screenPlayerFacing(heading, heading, screenDir);
   }
   const tap = ctx.quickTap;
   const tapAge = tap ? (ctx.drawnTick ?? tick) - tap.tick : -1;
@@ -282,17 +283,18 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     if (shot.action === 'teeKick' && shot.frame === 5) teeFlip = facing.left !== shot.left;
     else facing = { facing: shot.facing, left: shot.left };
   }
-  const lift = aerial?.lift ?? (MOMENT_ACTIONS.includes(action as MomentAction) ? momentLift(action as MomentAction, frame) : 0);
-  let strideFrame = travelEnd || bombEnd || ['run', 'carry', 'catch', 'pass', 'call', 'receive', 'guard', 'airCatch', 'fend', 'handsOnHead', 'handsOnHips', 'armsFolded'].includes(action)
+  const lift = (action === 'highReach' || action === 'airCatch') ? aerial?.lift ?? 0
+    : MOMENT_ACTIONS.includes(action as MomentAction) ? momentLift(action as MomentAction, frame) : 0;
+  let strideFrame = travelEnd || ['run', 'carry', 'catch', 'pass', 'call', 'receive', 'guard', 'airCatch', 'fend', 'handsOnHead', 'handsOnHips', 'armsFolded'].includes(action)
     ? gait : undefined;
   // Only free movement uses these poses. Handling keeps its hand timing over the same legs;
   // a shared contact/ruck/kick, whistle or celebration never inherits a movement pose.
   let movement: Movement | undefined;
-  if (!scene && !off?.action && !shot && (['idle', 'run', 'carry', 'catch', 'pass', 'call', 'receive', 'guard', 'fend'].includes(action) || (landing && action === 'airCatch') || bombEnd || travelEnd)) {
+  if (!scene && !off?.action && !shot && (['idle', 'run', 'carry', 'catch', 'pass', 'call', 'receive', 'guard', 'fend'].includes(action) || landing || travelEnd)) {
     const motion = playerMotion(p, previous, screenDir, ctx);
     movement = motion.movement;
     // A ball-holder and his handling follow-through always keep the ball-side silhouette.
-    if (!possession && (action === 'run' || (bombEnd && gait >= 0)) && motion.facing) facing = { facing: motion.facing, left: motion.left! };
+    if (!possession && (action === 'run' || (emptyLanding && gait >= 0)) && motion.facing) facing = { facing: motion.facing, left: motion.left! };
     else if (movement === 'shuffleBack' || movement === 'shuffleForward' || movement === 'backpedal') movement = undefined;
     if (movement && strideFrame !== undefined) strideFrame = movementStride(strideFrame, movement, p.odometer, p.slot);
     if (movement && (action === 'run' || action === 'carry')) frame = Math.max(0, strideFrame ?? stride) % 6;

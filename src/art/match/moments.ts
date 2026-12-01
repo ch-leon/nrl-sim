@@ -1,14 +1,15 @@
 // The same short-limbed characters through kicks, high takes and scored tries.
-import { PixelBuffer } from '../pixel';
+import { PixelBuffer, shade } from '../pixel';
 import { OUTLINE, type Kit } from './kit';
-import { WIDTH, PAINT_H, FOOT, CENTRE, ballPixels, drawPrototypePlayer, stand as standFrame, type Appearance, type Facing, type Movement } from '../prototype/player';
+import { WIDTH, HEIGHT, PAINT_H, FOOT, CENTRE, ballPixels, drawPrototypePlayer, stand as standFrame, type Appearance, type Facing, type Movement } from '../prototype/player';
+import { drawHead } from '../prototype/head';
 import { add, body, contactPainter, type Body, type Point } from '../prototype/tackle';
 import { tiltedHead } from '../prototype/contact';
 import { fitLegs, bentContactArm } from './limbs';
 
-export type MomentAction = 'kick' | 'grubberKick' | 'dropKick' | 'airCatch' | 'bombContest' | 'groundPickup' | 'quickTap' | 'dive' | 'tryRise' | 'celebrate' | 'fistPump' | 'point' | 'advantage' | 'kneeSlide' | 'chestBump' | 'blowing' | 'goalRoutine' | 'teeKick';
-export const MOMENT_ACTIONS: readonly MomentAction[] = ['kick', 'grubberKick', 'dropKick', 'airCatch', 'bombContest', 'groundPickup', 'quickTap', 'dive', 'tryRise', 'celebrate', 'fistPump', 'point', 'advantage', 'kneeSlide', 'chestBump', 'blowing', 'goalRoutine', 'teeKick'];
-export interface MomentPose { pose: Body; ball: Point; near: Point; far: Point; tilt: number; lift: number }
+export type MomentAction = 'kick' | 'grubberKick' | 'dropKick' | 'highReach' | 'airCatch' | 'groundPickup' | 'quickTap' | 'dive' | 'tryRise' | 'celebrate' | 'fistPump' | 'point' | 'advantage' | 'kneeSlide' | 'chestBump' | 'blowing' | 'goalRoutine' | 'teeKick';
+export const MOMENT_ACTIONS: readonly MomentAction[] = ['kick', 'grubberKick', 'dropKick', 'highReach', 'airCatch', 'groundPickup', 'quickTap', 'dive', 'tryRise', 'celebrate', 'fistPump', 'point', 'advantage', 'kneeSlide', 'chestBump', 'blowing', 'goalRoutine', 'teeKick'];
+export interface MomentPose { pose: Body; ball: Point; near: Point; far: Point; tilt: number; lift: number; lookUp?: number }
 const stand = (crouch = 0, lean = 0) => body([19, 27 + crouch], [19 + lean, 20 + crouch], [12 + lean, 3 + crouch], [23, 31], [24, 35], [16, 31], [15, 35]);
 /** The same body `dx` pixels along (the goal kicker stepping back from his tee). */
 const shift = (b: Body, dx: number): Body => ({
@@ -52,25 +53,36 @@ export const KICK_POSES = {
     knee: [[20, 31], [22, 31], [24, 30], [25, 28], [23, 31], [23, 31]],
     ball: [[23, 24], [23, 24], [23, 24], [23, 24], [23, 24], [23, 24]] },
 } as const;
-export const TRAVEL_ENDINGS: readonly MomentAction[] = ['kick', 'grubberKick', 'dropKick', 'teeKick', 'airCatch', 'bombContest', 'groundPickup', 'quickTap'];
+export const TRAVEL_ENDINGS: readonly MomentAction[] = ['kick', 'grubberKick', 'dropKick', 'teeKick', 'airCatch', 'groundPickup', 'quickTap'];
 /** Stopped players return to idle; no run pose or ball is invented at a kick's end. */
 export function momentHandoff(action: MomentAction, frame: number, possession: boolean, strideFrame?: number): 'idle' | 'run' | 'carry' | null {
   if (frame !== 5 || !TRAVEL_ENDINGS.includes(action)) return null;
-  if ((action === 'airCatch' || action === 'bombContest' || action === 'groundPickup' || action === 'quickTap') && possession) return 'carry';
+  if ((action === 'airCatch' || action === 'groundPickup' || action === 'quickTap') && possession) return 'carry';
   if (possession) return null;
   return strideFrame === undefined || strideFrame === -1 ? 'idle' : 'run';
 }
 
 const landing = body([15, 32], [24, 30], [23, 16], [12, 33], [9, 35], [11, 32], [8, 33]);
 
-/** Braced feet, one reaching hand, both hands at the take, then knees and arms absorb the fall. */
-const BOMB_POSES = [
-  { pose: body([19, 29], [20, 24], [12, 7], [25, 32], [25, 35], [15, 32], [14, 35]), near: [27, 30], far: [14, 29], ball: [21, 24], tilt: -15 },
-  { pose: body([19, 27], [22, 20], [8, 4], [24, 30], [25, 33], [16, 32], [13, 35]), near: [32, 10], far: [12, 24], ball: [21, 10], tilt: -25 },
-  { pose: body([20, 27], [20, 20], [10, 5], [25, 30], [24, 34], [16, 32], [15, 35]), near: [30, 10], far: [10, 10], ball: [17, 9], tilt: -18 },
-  { pose: body([19, 28], [20, 22], [12, 5], [24, 31], [24, 35], [16, 31], [15, 34]), near: [27, 22], far: [12, 21], ball: [19, 20], tilt: -5 },
-  { pose: stand(3, 1), near: [26, 28], far: [14, 27], ball: [19, 24], tilt: 0 },
+/** Four empty beats into a high take. The ball meets the palms beside the face.
+ * The last reach and first owned frame are the same pose; the arms then draw the ball to the chest.
+ */
+const HIGH_BALL: Point = [26, 8];
+const HIGH_TAKE = [
+  { pose: body([19, 29], [20, 24], [12, 7], [25, 32], [25, 35], [15, 32], [14, 35]), near: [27, 29], far: [15, 28], ball: [22, 24], lookUp: 2 },
+  { pose: stand(2, 1), near: [29, 20], far: [17, 21], ball: [24, 18], lookUp: 2 },
+  { pose: body([19, 27], [21, 20], [13, 3], [24, 30], [25, 34], [16, 32], [13, 35]), near: [31, 13], far: [21, 16], ball: [25, 12], lookUp: 1 },
+  { pose: body([20, 27], [20, 20], [12, 3], [25, 30], [24, 34], [16, 32], [15, 35]), near: [32, 12], far: [25, 13], ball: HIGH_BALL, lookUp: 1 },
+  { pose: stand(1, 1), near: [30, 18], far: [23, 17], ball: [24, 14], lookUp: 0 },
+  { pose: body([19, 28], [20, 22], [12, 5], [24, 31], [24, 35], [16, 31], [15, 34]), near: [28, 22], far: [23, 21], ball: [23, 18], lookUp: 0 },
+  { pose: stand(2, 1), near: [28, 26], far: [22, 25], ball: [22, 23], lookUp: 0 },
 ] as const;
+
+/** Centre of the ball at the take relative to the player's feet, before screen flip and jump lift. */
+export function highBallAnchor(look: Appearance, frame = 0): { x: number; y: number } {
+  const ball = HIGH_TAKE[3 + Math.min(3, Math.max(0, frame))]!.ball;
+  return { x: ball[0] + 4.5 - CENTRE, y: ball[1] + 3.5 + HEIGHT - PAINT_H - look.stature - FOOT };
+}
 
 /** The low hand gathers the same ball at the same height as the flat turf sprite. */
 const TURF_BALL: Point = [19, 30];
@@ -114,7 +126,9 @@ export const TRY_RISE_POSES = [
 
 export function momentLift(action: MomentAction, frame: number): number {
   const f = Math.max(0, Math.min(5, Math.floor(frame)));
-  return action === 'airCatch' ? [3, 6, 5, 2, 0, 0][f]!
+  // The contest peaks at the take; the view keeps a clear catch on the turf.
+  return action === 'highReach' ? [0, 1, 3, 6][Math.min(f, 3)]!
+    : action === 'airCatch' ? [6, 4, 2, 0, 0, 0][f]!
     : action === 'celebrate' || action === 'chestBump' ? [0, 1, 3, 4, 2, 0][f]! : 0;
 }
 
@@ -133,14 +147,10 @@ export function momentPoseAt(action: MomentAction, frame: number, possession = f
     ball = key.ball[f]!;
     near = possession ? add(ball, 4, 2) : ([[27, 25], [28, 22], [27, 20], [29, 18], [27, 23], [25, 27]] as const)[f]!;
     far = possession ? add(ball, 0, 2) : ([[13, 27], [12, 25], [11, 23], [10, 22], [12, 25], [15, 27]] as const)[f]!;
-  } else if (action === 'airCatch') {
-    pose = stand([0, 0, 1, 3, 1, 0][f]!);
-    ball = [23, [11, 11, 16, 22, 26, 25][f]!];
-    near = add(ball, 4, 2); far = add(ball, 0, 2);
-  } else if (action === 'bombContest') {
-    const reach = BOMB_POSES[Math.min(4, f)]!;
-    ({ pose, ball, near, far, tilt } = reach);
-    if (possession) { near = add(ball, 7, 4); far = add(ball, 1, 4); }
+  } else if (action === 'highReach' || action === 'airCatch') {
+    const beat = HIGH_TAKE[Math.min(f, 3) + (action === 'airCatch' ? 3 : 0)]!;
+    const farHand = action === 'airCatch' && !possession ? add(beat.far, -2 * Math.min(3, f), 0) : beat.far;
+    return { ...beat, pose: fitLegs(beat.pose), far: farHand, tilt: 0, lift: momentLift(action, f) };
   } else if (action === 'groundPickup') {
     ({ pose, ball, near, far, tilt } = PICKUP_POSES[Math.min(4, f)]!);
   } else if (action === 'quickTap') {
@@ -186,29 +196,37 @@ export function drawMomentPlayer(look: Appearance, kit: Kit, action: MomentActio
     if (action === 'teeKick') pixels.blit(TEE, teeFlip ? 2 * CENTRE - TEE_X - TEE.w : TEE_X, FOOT - 8);
     return pixels;
   }
-  if (action === 'airCatch' && frame === 4) return drawPrototypePlayer(look, kit, 'land', 0, facing, possession, strideFrame, tired, movement);
+  if (action === 'airCatch' && frame === 4) {
+    const landing = possession ? 'land' : strideFrame === undefined || strideFrame < 0 ? 'idle' : 'run';
+    return drawPrototypePlayer(look, kit, landing, 0, facing, possession, strideFrame, tired, movement);
+  }
   const out = new PixelBuffer(WIDTH, PAINT_H); const brush = contactPainter(out);
-  const { pose: p, ball, near, far, tilt } = momentPoseAt(action, frame, possession);
-  const reach = action === 'bombContest' && (frame === 1 || frame === 2);
+  const { pose: p, ball, near, far, tilt, lookUp } = momentPoseAt(action, frame, possession);
+  const reach = action === 'highReach' ? frame >= 2 : action === 'airCatch' && frame < 2;
   const arm = (start: Point, target: Point, dark: boolean, open = false) => {
-    const a = bentContactArm(start, target, target[1] < start[1] ? -1 : 1);
+    const a = bentContactArm(start, target, !reach && target[1] < start[1] ? -1 : 1);
     brush.arm(a.shoulder, a.elbow, a.hand, look, dark);
     if (open) out.set(a.hand[0] + 1, a.hand[1] - 1, look.skin);
+    return a.hand;
   };
   const sleeve = (side: number, color: number) => {
     for (let x = 0; x < 3; x++) out.line(p.shoulder[0] + side * 3 + x, p.shoulder[1] + 1, p.shoulder[0] + side * 5 + x, p.shoulder[1] - 2, color);
   };
   brush.legs(p, look, kit);
-  if (!reach || frame === 1) arm(add(p.shoulder, -3, 1), far, true);
+  const farPalm = arm(add(p.shoulder, reach ? -2 : -3, reach ? -2 : 1), far, true, reach);
+  if (lookUp !== undefined) out.fillRect(p.shoulder[0], p.shoulder[1] - 2, 3, 3, shade(look.skin, .7));
   brush.torso(p, look, kit);
-  out.blit(tiltedHead(look, kit, facing, false, tilt), Math.round(p.head[0] - 6), Math.round(p.head[1] - 6));
-  if (reach && frame === 2) {
-    arm(add(p.shoulder, -5, -2), far, true, !possession);
-    sleeve(-1, kit.jerseyShade);
+  if (reach) sleeve(-1, kit.jerseyShade);
+  if (lookUp !== undefined) out.blit(drawHead(look, kit, facing, 0, lookUp), p.head[0], p.head[1]);
+  else out.blit(tiltedHead(look, kit, facing, false, tilt), Math.round(p.head[0] - 6), Math.round(p.head[1] - 6));
+  if (reach) {
+    // The far forearm passes behind the cheek. Only its palm cups the inside lip of the ball.
+    out.fillRect(farPalm[0], farPalm[1], 2, 2, shade(look.skin, .7));
+    out.set(farPalm[0] + 1, farPalm[1] - 1, look.skin);
   }
   const teed = action === 'goalRoutine' || action === 'teeKick';
-  if (possession && !teed) out.blit(ballPixels(), Math.round(ball[0]), Math.round(ball[1]));
-  arm(add(p.shoulder, reach ? 5 : 3, reach ? -2 : 1), near, false, !possession && (reach || (action === 'groundPickup' && frame === 1)));
+  if (possession && !teed && action !== 'highReach') out.blit(ballPixels(), Math.round(ball[0]), Math.round(ball[1]));
+  arm(add(p.shoulder, reach ? 5 : 3, reach ? -2 : 1), near, false, reach || (!possession && action === 'groundPickup' && frame === 1));
   if (reach) sleeve(1, kit.jersey);
   if (action === 'dive' && frame >= 2 && frame <= 4) {
     out.fillRect(4, 35, 2, 1, 0x98b765); out.fillRect(6, 32, 2, 1, 0xc0b77b);

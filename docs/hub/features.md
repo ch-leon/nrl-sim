@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier when it is the club’s highest unlocked league. Repeat titles there pay 25%; titles in lower leagues pay no cash. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)
 
+- **High kicks reach the hands.** The receiver lifts his gaze and opens his hands under the ball. He stays on his feet in space and jumps when a chaser can contest the take. [#931](https://github.com/ch-leon/nrl-sim/issues/931)
+
 - **Coach calls keep their place.** Buttons for regular calls stay under your finger as temporary calls come and go during the same set.
 
 - **Sponsor deals in Card week.** Play Winning run, Cup night or Young guns for a cash payout if you meet the deal. Cards and the week summary show progress. [Card week rules](../specs/846-card-week.md#cards).

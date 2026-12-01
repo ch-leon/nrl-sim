@@ -19,7 +19,6 @@ import { GROUNDED_LIFT } from './commentary';
 import { RING_STYLES } from '../../art/match/kitClash';
 import { drawRing } from './rings';
 import { screenDensity } from '../../world/viewport';
-import { bombBallLift } from './bombContest';
 
 /** The events a kick in general play starts with. */
 export const KICK_STARTS: ReadonlySet<string> = new Set(['kick', 'kickoff', 'drop-out']);
@@ -60,6 +59,8 @@ export interface BallPoint {
   x: number;
   y: number;
   lift: number;
+  /** Painted hand position in world pixels during the last part of a high reception. */
+  tip?: WorldPt;
 }
 
 /** Where a kick comes down and the top of its flight, read off its first ticks in the air. */
@@ -190,17 +191,24 @@ export class KickWatch {
   }
 
   /** Each tick's snapshot, after its events. */
-  tick(s: Snapshot): void {
+  tick(s: Snapshot, tip?: WorldPt): void {
     const k = this.kick;
-    if (!k || k.downTick !== null || s.tick <= k.strikeTick) return;
+    if (!k || s.tick <= k.strikeTick) return;
     const b = s.ball;
+    const point = { x: b.x, y: b.y, lift: b.lift, ...(tip ? { tip } : {}) };
+    if (k.downTick !== null) {
+      // Events run first. Include the winner's hands or the point of the spill on that last tick.
+      if (tip && k.downTick === s.tick) k.path.push(point);
+      return;
+    }
     if (b.holder !== null) {
       // Taken without a word (grounded in-goal, say): whoever has it won the contest.
       k.downTick = s.tick;
       if (k.contest) k.winner = { ...b.holder };
+      if (tip) k.path.push(point);
       return;
     }
-    k.path.push({ x: b.x, y: b.y, lift: bombBallLift(s) });
+    k.path.push(point);
     if (k.path.length === 3 && k.type !== 'grubber') k.flight = predictFlight(k.path);
     if (k.type === 'grubber' && b.lift < SKID_LIFT_M && this.prevLift >= SKID_LIFT_M) k.skids.push({ x: b.x, y: b.y, lift: 0 });
     // Coming down: the nearest of each side to where it lands are under it, and the rings follow them.
@@ -381,6 +389,7 @@ export class KickLayer {
     zoom: number,
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
+    drawnTip?: WorldPt & { tick: number },
   ): void {
     if (k !== this.drawn) {
       this.drawn = k;
@@ -401,7 +410,8 @@ export class KickLayer {
       return { x: w.x, y: w.y - p.lift * LIFT_PX_PER_M };
     };
     // The trail: from the boot to the ball, older stretches fainter, over a dark edge so it reads on the grass.
-    const pts = [at({ ...k.strike, lift: 0.4 }), ...k.path.map(at)];
+    const pts = [at({ ...k.strike, lift: 0.4 }), ...k.path.map(p => p.tip ?? at(p))];
+    if (drawnTip && (k.downTick === null || k.downTick === drawnTip.tick)) pts[pts.length - 1] = drawnTip;
     const style = trailStyle(k.boot === true);
     for (const [width, color, strength] of [[style.widths[0], TRAIL_SHADE, 0.3], [style.widths[1], style.color, 1]] as const) {
       for (let i = 1; i < pts.length; i++) {

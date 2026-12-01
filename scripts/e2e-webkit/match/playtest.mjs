@@ -46,6 +46,42 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
   };
 
+  if (W === 844) {
+    const lab = new URL(BASE);
+    lab.search = '';
+    lab.hash = 'lab?seed=1&home=rival-reapers&away=rival-wolves';
+    await page.goto(lab.href);
+    await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
+    await page.locator('.nrl-lab-collapse').click();
+    for (const contested of [false, true]) {
+      await step(contested ? 'contested-high-take' : 'planted-high-take', () => page.evaluate(contested => {
+        const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
+        ctrl.pause();
+        game.loop.sleep();
+        r.skipUntil(s => {
+          const cue = s.highCatch ?? s.bombContest;
+          return cue?.arrivesTick === s.tick && cue.players.length === (contested ? 2 : 1)
+            && s.players.some(p => p.aerialCatchTick === s.tick) && s.ball.holder;
+        }, 4000);
+        const holder = r.cur.ball.holder;
+        if (!holder || r.cur.players.find(p => p.side === holder.side && p.slot === holder.slot)?.aerialCatchTick !== r.tick) return ['no fielded high kick'];
+        const actor = scene.players[holder.side][holder.slot];
+        scene.view.draw(r.prev, r.cur, .999);
+        const ball = scene.ball.sprite, incoming = { x: ball.x, y: ball.y };
+        if (!ball.visible || actor.shown.possession) return ['ball missing or doubled before the take'];
+        scene.view.draw(r.prev, r.cur, 1);
+        const p = actor.shown, hand = actor.ballAnchor(p);
+        if (p.action !== 'airCatch' || !p.possession || ball.visible || p.lift !== (contested ? 6 : 0)) return ['incorrect award pose'];
+        if (Math.hypot(actor.sprite.x + hand.x - incoming.x, actor.sprite.y + hand.y - incoming.y) > 1) return ['ball jumped on the award'];
+        scene.cameras.main.centerOn(actor.sprite.x, actor.sprite.y - 12);
+        game.renderer.preRender();
+        game.scene.render(game.renderer);
+        game.renderer.postRender();
+        return [];
+      }, contested));
+    }
+  }
+
   await step('new-game', async () => {
     await page.goto(BASE);
     await setupStep(page);
