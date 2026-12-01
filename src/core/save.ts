@@ -29,6 +29,8 @@ import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { reconcileRogueliteProfile } from './rogueliteProfile';
+import { divisionForClub } from '../data/competitionDivisions';
+import { isCountedAcademyFixture } from '../data/roguelite';
 import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
 import { hasCompetitionCapRewardFields, hasLeagueTitlePrizeFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -501,9 +503,13 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: ROGUELITE_OPENING_SAVE_VERSION, to: ACADEMY_CLUB_SAVE_VERSION, run(old) {
     if (!old.roguelite) return old;
     const state = old as unknown as GameState;
-    const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
+    const competitions = state.competitions;
+    const membership = competitions?.world && divisionForClub(competitions.world, competitions.instances, state.clubId);
+    const playedLocal = membership && membership.division.id === competitions?.world?.profile.startingDivisionId
+      && membership.instance.fixtures.some(fixture => isCountedAcademyFixture(membership.instance, fixture, state.clubId));
+    const missedEvidence = competitions?.leagueCareer?.phase === 'next-season-choice' || !!playedLocal;
     return { ...old, roguelite: { ...state.roguelite, startingClub: 'local', academyStarts: [],
-      academyStartsFromSeason: state.season + Number(!initial) } };
+      academyStartsFromSeason: state.season + Number(missedEvidence) } };
   } },
 ];
 

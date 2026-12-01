@@ -139,16 +139,18 @@ it('awards a successfully saved close once and admits Academy into another slot 
   expect(await startLeagueCareer({ ...options, startingClub: 'academy' })).toMatchObject({ ok: true, state: { roguelite: { startingClub: 'academy' } } });
 });
 
-it('migrates an active opening-era save and begins tracking from its next season', async () => {
+it('migrates an opening-era save without inventing starts for league games already played', async () => {
   const state = await active();
-  const saved = structuredClone(state);
-  const { opening } = saved.roguelite!;
-  const legacy = { ...saved, version: 51, roguelite: { opening } };
-  const loaded = migrateState(legacy);
-  expect(loaded).toMatchObject({ ok: true, state: { roguelite: {
+  const { opening } = state.roguelite!;
+  const legacy = { version: 51, roguelite: { opening } };
+  expect(migrateState({ ...state, ...legacy })).toMatchObject({ ok: true, state: { roguelite: {
+    startingClub: 'local', academyStartsFromSeason: 1, academyStarts: [], opening,
+  } } });
+  const late = academySeasonFixture(state);
+  expect(migrateState({ ...late, ...legacy })).toMatchObject({ ok: true, state: { roguelite: {
     startingClub: 'local', academyStartsFromSeason: 2, academyStarts: [], opening,
   } } });
-  expect(migrateState({ ...legacy, version: 50 }).ok).toBe(false);
+  expect(migrateState({ ...state, ...legacy, version: 50 }).ok).toBe(false);
 });
 
 it('counts accepted kickoff starters through fast-forward and watched match commits', async () => {

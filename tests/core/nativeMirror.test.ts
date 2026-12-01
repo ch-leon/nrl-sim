@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, deleteSlot, listSlotMeta, loadSlot, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 import { createNewGame, getState } from '../../src/core/state';
 import {
-  COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
+  ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY, LOG_MODE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
@@ -110,6 +110,7 @@ describe('which keys are mirrored', () => {
     const mirrored = [
       ...[1, 2, 3].flatMap((s) => [slotKey(s), saveMetaKey(s), liveMatchKey(s), recoveryKey(s)]),
       LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, IOS_INSTALL_HINT_KEY, LOG_MODE_KEY,
+      ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX + 'blueprint:academy',
       ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY,
     ];
     for (const key of mirrored) expect(isMirroredKey(key), key).toBe(true);
@@ -123,7 +124,7 @@ describe('which keys are mirrored', () => {
   it('leaves out the playtest career, the corrupt copy and anything not the game\'s', () => {
     for (const key of [
       DEV_TEST_PREFIX + slotKey(1), DEV_TEST_PREFIX + saveMetaKey(1), DEV_TEST_PREFIX + DEVICE_ID_KEY,
-      DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, CORRUPT_SAVE_KEY,
+      DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, CORRUPT_SAVE_KEY, DEV_TEST_PREFIX + ACADEMY_CLUB_KEY,
       'ph_phc_abc_posthog', 'nrl-sim-save-slot-', 'nrl-sim-save-slot-x', 'nrl-sim-save-slot-01', 'nrl-sim-other',
     ]) expect(isMirroredKey(key), key).toBe(false);
   });

@@ -92,4 +92,5 @@ export async function runRoguelite(browser) {
   } finally {
     await context.close();
   }
+  return 0;
 }
