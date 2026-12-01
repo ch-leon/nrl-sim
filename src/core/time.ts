@@ -445,7 +445,11 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   try {
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
-      if (current()) bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome()}, current);
+      if (current()) {
+        const unlocked = next.competitions?.leagueCareer?.access.find(a => a.earnedFrom?.season === settled.season);
+        bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome(),
+          ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
+      }
     }
   } finally {
     if (current()) {

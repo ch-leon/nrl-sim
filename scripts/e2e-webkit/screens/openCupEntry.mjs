@@ -419,7 +419,11 @@ export async function runOpenCupEntry(browser) {
       assert(cup(won).winnerId === won.clubId && same(won.competitions.leagueCareer.access, startingAccess), 'Cup title failed or unlocked a league');
       await inspectTrophy(page, shot);
       while ((await state(page)).competitions.leagueCareer.phase === 'active') await advanceOne(page);
-      await page.locator('[data-review-choose-league]').tap();
+      const invitation = page.locator('[data-nrl-league-invitation]');
+      const review = page.locator('[data-review-choose-league]');
+      await invitation.or(review).first().waitFor();
+      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
+      else await review.tap();
       await page.locator(CHOOSER).waitFor();
       const league = (await state(page)).competitions.leagueCareer.accepted.leagueId;
       await page.locator(`[data-nrl-league-choice="${league}"]`).tap();
