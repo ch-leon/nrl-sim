@@ -2,7 +2,8 @@ import { DEFAULT_PLAYER_COLORS } from '../config';
 import { activePack, packForCountry, preparePack, selectPack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
-import { startCardWeek } from './cardWeek';
+import { openingLibrary } from '../core/rogueliteProfile';
+import { drawRogueliteOpening, startCardWeek } from './cardWeek';
 import { careerNamespace } from '../core/storage/local';
 import { createDivisionWorld } from '../data/divisions';
 import { freshCapAccount, tierForRank } from './cap';
@@ -60,8 +61,12 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     candidate.freeAgents = admitted.players;
     candidate.playerPopulation = { ...admitted.playerPopulation, shortlistIds: admitted.players.map(p => p.id) };
     // Card week (#846, Labs): the career remembers it, with three picks owed and the first on show.
-    if (options.cardWeek && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
-    const career = options.cardWeek ? startCardWeek(candidate, newCardWeek(seed)) : candidate;
+    if ((options.cardWeek || options.roguelite) && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
+    const cardWeek = options.cardWeek || options.roguelite ? newCardWeek(seed) : undefined;
+    const career = options.roguelite
+      ? { ...candidate, roguelite: { opening: drawRogueliteOpening(candidate, seed, openingLibrary()) },
+        cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } }
+      : options.cardWeek ? startCardWeek(candidate, cardWeek!) : candidate;
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);
     return career;
@@ -89,7 +94,7 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const archive = pendingArchive ? await pendingArchive : undefined;
   if (archive === null) return { ok: false, message: CLASSIC_ARCHIVE_UNCONFIRMED };
   if (!ownsDestination()) return changed;
-  if (!writeSlot(slot, state, expectedOriginal, false, archive)) return {ok: false, message: 'The new League career could not be saved. Check your storage and try again.'};
+  if (!writeSlot(slot, state, expectedOriginal, !!options.roguelite, archive)) return {ok: false, message: 'The new League career could not be saved. Check your storage and try again.'};
   commitUndo();
   clearLiveMatch(slot);
   loadState(state);
