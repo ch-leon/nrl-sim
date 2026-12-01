@@ -44,8 +44,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // This seed reaches an active Level III recruit by week 12 with Sponsor cards in the draw.
-  const common = {seed:87109,seasons:1,weeks:13,mode:'persona' as const,persona:'min-maxer',
+  // This career holds a Level III centre and plays a Level III halfback within twelve weeks.
+  const common = {seed:87205,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});
