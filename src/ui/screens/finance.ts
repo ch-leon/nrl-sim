@@ -40,9 +40,9 @@ export interface FinanceSummary {
   money: number;
   /** Σ squad wages per week (weeklyWages). */
   wagesWeekly: number;
-  /** Σ facility upkeep per week (weeklyUpkeep, N6). */
+  /** Legacy upkeep estimate. */
   upkeepWeekly: number;
-  /** The club's running costs per week (weeklyOverhead, N12.3). */
+  /** Legacy running-cost estimate. */
   overheadWeekly: number;
   /** Sponsor Board part of weeklyIncome. */
   sponsorWeekly: number;
@@ -57,9 +57,9 @@ export interface FinanceSummary {
    * games left, e.g. in the off-season stretch of the finals.
    */
   gateWeekly: number;
-  /** income + average gate − wages − upkeep − running costs. */
+  /** Weekly income plus the projected home gate average. */
   netWeekly: number;
-  /** max(0, wages + upkeep + running costs − income − average gate): the weekly cash drain. */
+  /** Weekly cash drain from recurring costs, currently zero. */
   burnWeekly: number;
   /** Weeks of cash left at the current burn; null when the club is not burning cash. */
   runwayWeeks: number | null;
@@ -451,7 +451,7 @@ export function fmtExpiring(n: number): string {
 
 // ── DOM screen ─────────────────────────────────────────────────────────────────
 
-/** The running costs' label: it names the staff once any are hired (N14.5), since their wages are paid there. */
+/** The legacy running-cost line includes staff in its label once any are hired. */
 export function overheadLabel(state: Pick<GameState, 'staff'>): string {
   return state.staff.length > 0 ? 'Running costs and staff' : FINANCE_LINE_LABELS.overhead;
 }
