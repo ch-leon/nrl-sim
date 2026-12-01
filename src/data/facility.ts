@@ -9,6 +9,10 @@ export type FacilityDefId =
 
 export const STARTING_FACILITIES = ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'] as const satisfies readonly FacilityDefId[];
 
+/** The club loop's currencies (#963, docs/specs/club-loop-stage-1.md). */
+export type ClubCurrency = 'electrolytes' | 'smarts' | 'snags';
+export const CLUB_CURRENCIES = ['electrolytes', 'smarts', 'snags'] as const satisfies readonly ClubCurrency[];
+
 export type FacilitySpecial =
   | 'income' | 'gate' | 'recruitQuality' | 'injuryRecovery' | 'morale';
 
@@ -23,6 +27,8 @@ export interface FacilityDef {
   special?: FacilitySpecial; // marks facilities with a special effect for the Build screen
   /** Income/gate facilities earn from one copy only, so placement blocks a second (#38). */
   unique?: boolean;
+  /** Club loop currency made each week at levels 1-3 (#963); absent makes nothing. */
+  production?: { currency: ClubCurrency; weekly: readonly [number, number, number] };
 }
 
 export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
@@ -33,6 +39,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 80,
     footprint: { w: 2, h: 2 },
     training: true,
+    production: { currency: 'electrolytes', weekly: [4, 6, 8] },
   },
   weightsRoom: {
     id: 'weightsRoom',
@@ -41,6 +48,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 150,
     footprint: { w: 2, h: 2 },
     training: true,
+    production: { currency: 'electrolytes', weekly: [4, 6, 8] },
   },
   videoRoom: {
     id: 'videoRoom',
@@ -49,6 +57,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 180,
     footprint: { w: 2, h: 2 },
     training: true,
+    production: { currency: 'smarts', weekly: [4, 6, 8] },
   },
   physioCentre: {
     id: 'physioCentre',
@@ -66,6 +75,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 120,
     footprint: { w: 2, h: 2 },
     special: 'morale',
+    production: { currency: 'snags', weekly: [4, 6, 8] },
   },
   sponsorBoard: {
     id: 'sponsorBoard',
@@ -75,6 +85,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 2, h: 1 },
     special: 'income',
     unique: true,
+    production: { currency: 'snags', weekly: [3, 5, 7] },
   },
   grandstand: {
     id: 'grandstand',
@@ -84,6 +95,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 3, h: 3 },
     special: 'gate',
     unique: true,
+    production: { currency: 'snags', weekly: [5, 7, 9] },
   },
   academy: {
     id: 'academy',
@@ -93,6 +105,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 3, h: 3 },
     training: true,
     special: 'recruitQuality',
+    production: { currency: 'smarts', weekly: [5, 7, 9] },
   },
   coachsOffice: {
     id: 'coachsOffice',
@@ -102,6 +115,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 2, h: 2 },
     training: true,
     special: 'morale',
+    production: { currency: 'smarts', weekly: [4, 6, 8] },
   },
   scoutOffice: {
     id: 'scoutOffice',
@@ -110,6 +124,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 250,
     footprint: { w: 2, h: 2 },
     special: 'recruitQuality',
+    production: { currency: 'smarts', weekly: [3, 5, 7] },
   },
   medicalBay: {
     id: 'medicalBay',
@@ -126,6 +141,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 400,
     footprint: { w: 3, h: 3 },
     training: true,
+    production: { currency: 'electrolytes', weekly: [5, 7, 9] },
   },
 };
 
@@ -153,4 +169,24 @@ export const UPKEEP_LEVEL_MULT: readonly [number, number, number] = [1, 1.5, 2];
 /** Unused as a League career charge, kept because weeklyUpkeep feeds Finance summaries and QA. */
 export function facilityUpkeep(def: FacilityDef, level: 1 | 2 | 3): number {
   return Math.round(def.upkeep * UPKEEP_LEVEL_MULT[level - 1]);
+}
+
+/** Stage 1 keeps Snags in the save and in the table but pays none until Stage 2 (#963). */
+export const SNAGS_PAY = false;
+
+/**
+ * Weekly club loop production (#963): each building type makes its best placed
+ * level's amount, and extra copies add nothing. The one read model slot
+ * settlement and the screens share. With `snags` off (Stage 1) Snags read zero.
+ */
+export function weeklyProduction(facilities: readonly { defId: FacilityDefId; level: 1 | 2 | 3 }[],
+  snags: boolean = SNAGS_PAY): Record<ClubCurrency, number> {
+  const best = new Map<FacilityDefId, 1 | 2 | 3>();
+  for (const f of facilities) best.set(f.defId, Math.max(best.get(f.defId) ?? 1, f.level) as 1 | 2 | 3);
+  const made: Record<ClubCurrency, number> = { electrolytes: 0, smarts: 0, snags: 0 };
+  for (const [defId, level] of best) {
+    const production = FACILITY_CATALOG[defId].production;
+    if (production && (snags || production.currency !== 'snags')) made[production.currency] += production.weekly[level - 1];
+  }
+  return made;
 }

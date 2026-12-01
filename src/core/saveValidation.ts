@@ -5,7 +5,7 @@ import { validMatchIncome } from '../systems/matchIncome';
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
 import { POSITIONS, shownStats } from '../data/player';
-import { FACILITY_CATALOG } from '../data/facility';
+import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
@@ -16,7 +16,7 @@ import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isOpeningCardId } from '../data/roguelite';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -420,6 +420,15 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
       record(row) && record(row.league) && 'titlePrize' in row.league));
 }
 
+/** Whole-number balances and a paid-slot marker no later than the career's season (#963). */
+function validClubLoop(v: unknown, season: unknown): boolean {
+  if (!record(v) || !Object.keys(v).every(k => k === 'lastPaidSlot' || CLUB_CURRENCIES.some(c => c === k))
+    || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
+  const paid = v.lastPaidSlot;
+  return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
+    && integer(season) && paid.season <= season;
+}
+
 /** Validate structures a migration reads before it can spread/map/dereference
  * them. Required fields are version-aware; optional fields are checked if present.
  * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
@@ -458,6 +467,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
   if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
+  if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season)) return fail('club loop');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');

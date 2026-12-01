@@ -21,6 +21,7 @@ import { stubLocalStorage } from '../commercial/memStorage';
 import { stubDocument, type StubNode } from '../ui/stubDom';
 import { openCardPick } from '../../src/ui/cardWeek';
 import { closeModal } from '../../src/ui/dom';
+import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 function offeredByStaff(state: GameState, source?: StaffCardSource): OfferedCard[] {
   return state.cardWeek!.offers.flatMap(offer => offer.cards).filter((card) =>
@@ -151,7 +152,7 @@ describe('staff supply in an installed Card Week League career', () => {
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.repairs).toEqual([]);
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(raw));
 
     const pick = latest(loaded.state);
     const gift = pick.cards.find(card => card.staffSource === 'welfare');
@@ -170,7 +171,7 @@ describe('staff supply in an installed Card Week League career', () => {
     const state = await prepareLeagueCareer({ clubName: 'Staff Migration', seed: 7919, cardWeek: true });
     const member: StaffMember = { role: 'welfare', hiredSeason: 1, name: 'Morgan', wage: 1_000 };
     const candidate = staffState(state, [member]);
-    const old = { ...candidate, version: 42 };
+    const old = { ...withoutClubLoop(candidate), version: 42 };
     const migrated = migrateState(JSON.parse(JSON.stringify(old)));
     expect(migrated).toMatchObject({ ok: true, outcome: 'valid', state: { version: SAVE_VERSION, staff: [member] }, repairs: [] });
     expect(migrateState({ ...candidate, staff: [{ ...member, cardSupplyMatches: 4 }] }).ok).toBe(false);

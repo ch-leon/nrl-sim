@@ -56,6 +56,7 @@ import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '.
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
+import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -960,14 +961,14 @@ describe('card-week save migrations', () => {
   async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
     const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, home });
     const version = (TRAINING_CARD_SAVE_VERSION - 1) as typeof state.version;
-    return startCardWeek({ ...state, version, unlocks: undefined }, newCardWeek(seed));
+    return startCardWeek({ ...withoutClubLoop(state), version, unlocks: undefined } as GameState, newCardWeek(seed));
   }
 
   function legacy(s: GameState, owed: number) {
     const cw = s.cardWeek!;
     const current = cw.offers[0]!;
     return {
-      ...s, version: 36, cardWeek: {
+      ...withoutClubLoop(s), version: 36, cardWeek: {
         rng: cw.rng, owed, offer: { season: current.season, week: current.week, cards: current.cards.slice(0, LEGACY_CARD_OFFER_SIZE) },
         history: cw.history.filter(h => h.action !== 'play').map(({ cardId, season, week }) => ({ cardId, season, week })),
         cardPlayers: cw.cardPlayers, cardTraits: cw.cardTraits.map(({ playerId, trait }) => ({ playerId, trait })),
@@ -1020,7 +1021,7 @@ describe('card-week save migrations', () => {
     const s = await beforeBlueprints();
     const offers = s.cardWeek!.offers.map(({ grant: _grant, keptCardIds: _kept, ...offer }) => ({ ...offer, cards: offer.cards.slice(0, LEGACY_CARD_OFFER_SIZE) }));
     const match = { ...offers[0]!, kind: 'match', week: leagueSlot(s) };
-    const old = { ...s, version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
+    const old = { ...withoutClubLoop(s), version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
     const loaded = migrateState(old);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
@@ -1067,10 +1068,11 @@ describe('card-week save migrations', () => {
 
   it.each([35, 36])('only updates the version for a v%i League save without card week', async version => {
     const state = await career(11, false);
-    const raw = { ...state, version };
+    const raw = { ...withoutClubLoop(state), version };
     expect(migrateState(raw)).toMatchObject({ ok: true, state });
     const result = migrateState(raw);
-    if (result.ok) expect(JSON.stringify(result.state)).toBe(JSON.stringify(state));
+    // The migration appends the club loop (v53), so compare the rest byte for byte.
+    if (result.ok) expect(JSON.stringify(withoutClubLoop(result.state))).toBe(JSON.stringify(withoutClubLoop(state)));
     expect('cardWeek' in raw).toBe(false);
   });
 
@@ -1381,8 +1383,9 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
+    expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);
     expect(rest).toEqual(originalRest);
     expect(staff).toEqual(name === 'after-starters'
@@ -1579,7 +1582,7 @@ describe('weekly fatigue saves', () => {
     __unlockSaves(); setActiveSlot(1);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(raw));
     expect(loaded.state.cardWeek!.weeklyFatigue).toEqual({ [raw.squad[0]!.id]: 50, [raw.squad[1]!.id]: 100 });
     for (const weeklyFatigue of [undefined, null, [], { bad: -1 }, { bad: 101 }, { bad: 50.5 }, { bad: '50' }, { '': 20 }]) {
       expect(migrateState({ ...raw, cardWeek: { ...raw.cardWeek, weeklyFatigue } }).ok).toBe(false);
@@ -1597,7 +1600,7 @@ describe('five-card pick saves', () => {
     const raw = JSON.parse(bytes) as GameState;
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION, cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
     expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
     expect(offer.cards).toHaveLength(4);
@@ -1641,7 +1644,7 @@ describe('v38 save exports', () => {
     expect(loaded).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!loaded.ok) return;
     if (!raw.cardWeek) {
-      expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+      expect(loaded.state).toEqual(asCurrent(raw));
       return;
     }
     expect(loaded.state.cardWeek?.offers).toEqual(raw.cardWeek.offers.map(offer => ({ ...offer, keptCardIds: [] })));
@@ -2003,11 +2006,11 @@ describe('Cap boost', () => {
     const seed = 872;
     const state = await career(seed);
     const previousVersion = CAP_BOOST_SAVE_VERSION - 1;
-    const previous = startCardWeek({ ...state, version: previousVersion as typeof state.version }, newCardWeek(seed));
+    const previous = startCardWeek({ ...withoutClubLoop(state), version: previousVersion } as GameState, newCardWeek(seed));
     bytes.setItem(slotKey(1), JSON.stringify(previous));
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(previous));
     const offered = planted(loaded.state, 'capBoost');
     expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
     const held = changed(takeCard(offered, 0));
@@ -2141,11 +2144,11 @@ describe('Training cards', () => {
     const base = await career(871);
     const previousVersion = (TRAINING_CARD_SAVE_VERSION - 1) as typeof base.version;
     const assistant = newStaffMember(base, 'assistantCoach', 'Assistant');
-    const previous = startCardWeek({ ...base, staff: [assistant], version: previousVersion }, newCardWeek(871));
+    const previous = startCardWeek({ ...withoutClubLoop(base), staff: [assistant], version: previousVersion } as GameState, newCardWeek(871));
     bytes.setItem(slotKey(1), JSON.stringify(previous));
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(previous));
     const offered = planted(loaded.state, 'training:strength');
     expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
     expect(isCardWeek(changed(takeCard(offered, 0)).cardWeek, previousVersion)).toBe(false);
