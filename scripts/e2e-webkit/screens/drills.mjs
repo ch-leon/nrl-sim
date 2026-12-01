@@ -1,0 +1,173 @@
+// #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
+// Paddock, plays two slots (a trial and a rest week, 4 Electrolytes each), opens Drills from
+// Squad's ⋯, and at Normal and then Large text checks that the costs and the before → after
+// gains read whole, that the locked and unaffordable drills say why, and that Cancel spends
+// nothing. Then it confirms a three-player Chase the Ute, reads the gains applied, reloads the
+// slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+
+const SCREEN = '[data-drills-screen]';
+const DIALOG = '[data-drills-dialog]';
+
+/** Put a text size on the root the way Settings does, and in the save (largeTextTargets.mjs). */
+async function textSize(page, size) {
+  await page.evaluate((size) => {
+    window.__nrlState().settings.textSize = size;
+    const root = document.documentElement;
+    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
+    root.setAttribute('data-text-size', size);
+    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
+  }, size);
+  await page.waitForTimeout(200);
+}
+
+/** Every cost, name, reason and gain on the screen sits whole inside its row and its column, at a readable size. */
+function readProblems(page) {
+  return page.evaluate(([screen]) => {
+    const out = [];
+    const root = document.querySelector(screen);
+    if (!root) return [`${screen} not shown`];
+    if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+    for (const text of root.querySelectorAll('.nrl-drills-name, .nrl-drills-effect, .nrl-loop-amount, .nrl-drills-why, .nrl-drills-pname, .nrl-drills-change')) {
+      const row = text.closest('.nrl-drills-drill, .nrl-drills-player, .nrl-drills-foot, .nrl-screen-head');
+      const col = text.closest('.nrl-drills-list, .nrl-drills-players') ?? root;
+      const r = text.getBoundingClientRect();
+      if (!r.width) continue; // scrolled out of a column: checked when it is scrolled to
+      const label = `${text.className} "${text.textContent.trim().slice(0, 40)}"`;
+      for (const box of [row, col].filter(Boolean)) {
+        const b = box.getBoundingClientRect();
+        if (r.left < b.left - 1 || r.right > b.right + 1) out.push(`${label} runs out of ${box.className.split(' ')[0]} (${Math.round(r.left)}–${Math.round(r.right)} in ${Math.round(b.left)}–${Math.round(b.right)})`);
+      }
+      if (text.scrollWidth > text.clientWidth + 1 && getComputedStyle(text).overflow !== 'visible') out.push(`${label} is cut`);
+      const px = parseFloat(getComputedStyle(text).fontSize);
+      if (px < 10) out.push(`${label} is ${px}px`);
+    }
+    return out;
+  }, [SCREEN]);
+}
+
+/** The drills, the players and the foot at one text size: what each says, and a tap target check. */
+async function checkScreen(page, rec, shot, tag) {
+  const tile = (id) => page.locator(`${SCREEN} [data-drill="${id}"]`);
+  const why = async (id) => (await tile(id).locator('[data-drill-why]').textContent())?.trim();
+  if (await why('milkCrateMaxOut') !== 'Needs a Weights Room') rec.problems.push(`${tag}: the locked drill reads "${await why('milkCrateMaxOut')}"`);
+  if (await why('hotPotato') !== 'Need 4 more Smarts') rec.problems.push(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
+  if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') rec.problems.push(`${tag}: Chase the Ute's cost is not 8 Electrolytes`);
+  // A locked drill explains itself when tapped, too.
+  await tile('milkCrateMaxOut').tap({ force: true }); // aria-disabled: Playwright won't tap it unforced
+  const said = await page.locator(`${SCREEN} [data-drills-status]`).textContent();
+  if (!/build a Weights Room/.test(said)) rec.problems.push(`${tag}: tapping the locked drill said "${said}"`);
+  await tile('chaseTheUte').tap();
+  const picked = await page.locator(`${SCREEN} [data-drill-player][aria-checked="true"]`).count();
+  if (picked < 3) {
+    for (let i = picked; i < 3; i++) await page.locator(`${SCREEN} [data-drill-player][aria-checked="false"]:not([data-drill-block])`).first().tap();
+  }
+  const changes = await page.locator(`${SCREEN} [data-drill-player][aria-checked="true"] [data-drill-change]`).allTextContents();
+  if (changes.length !== 3 || !changes.every((t) => /^\d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t.trim()))) rec.problems.push(`${tag}: the three picks read ${JSON.stringify(changes)}`);
+  const left = await page.locator(`${SCREEN} [data-drills-left] [data-currency="electrolytes"] .nrl-num`).textContent();
+  if (left !== '0') rec.problems.push(`${tag}: the balance left reads ${left}`);
+  rec.problems.push(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
+  rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-drills-run]`, `${SCREEN} [data-drills-clear]`])).map((p) => `${tag}: ${p}`));
+  // A blocked player says why: scroll the first one into view and read it.
+  const blocked = page.locator(`${SCREEN} [data-drill-player][data-drill-block]`).first();
+  if (await blocked.count()) {
+    await blocked.scrollIntoViewIfNeeded();
+    if (!(await blocked.locator('.nrl-drills-why').textContent())?.trim()) rec.problems.push(`${tag}: a blocked player gives no reason`);
+    rec.problems.push(...(await readProblems(page)).map((p) => `${tag} (blocked rows): ${p}`));
+    await shot(`${tag}-blocked`);
+    await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => { n.scrollTop = 0; });
+  }
+  await shot(`${tag}-picked`);
+  // Cancel: the dialog closes and nothing is spent.
+  await page.locator(`${SCREEN} [data-drills-run]`).tap();
+  await page.locator(DIALOG).waitFor();
+  if (await page.locator(`${DIALOG} [data-drill-preview]`).count() !== 3) rec.problems.push(`${tag}: the confirm lists the wrong number of players`);
+  rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-drills-confirm]`, `${DIALOG} [data-drills-cancel]`])).map((p) => `${tag} confirm: ${p}`));
+  await shot(`${tag}-confirm`);
+  await page.locator(`${DIALOG} [data-drills-cancel]`).tap();
+  await page.locator(DIALOG).waitFor({ state: 'detached' });
+  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: Cancel spent Electrolytes`);
+}
+
+export async function runDrills(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'drills');
+  mkdirSync(out, { recursive: true });
+  const results = [];
+  for (const [width, height] of [[667, 375], [844, 390]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
+    await ctx.addInitScript(closeWeekSummary);
+    const page = await ctx.newPage();
+    const tag = `${width}x${height}`;
+    const rec = { tag, problems: [], notes: [] };
+    page.on('pageerror', (e) => rec.problems.push(e.message));
+    const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
+    try {
+      await page.goto(BASE);
+      await setupStep(page, 2);
+      await page.locator('[data-nrl-clubname]').fill('Drill Club');
+      await setupStep(page, 3);
+      await page.locator('[data-nrl-start]').tap();
+      await confirmStartingLeague(page);
+      await page.locator('[data-expansion-work]').tap();
+      await page.locator('.nrl-tutorial-skip').tap();
+      // Build a Training Paddock: it makes 4 Electrolytes a week and unlocks Chase the Ute.
+      await openNav(page, 'build');
+      const paddock = page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]');
+      if (!/Makes 4 Electrolytes a week/.test(await paddock.textContent())) rec.problems.push('the Paddock tile does not say what it makes');
+      await paddock.tap();
+      await page.waitForSelector('.nrl-placebar:not([hidden])');
+      await page.locator('.nrl-placebar [data-place-go]').tap();
+      await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'trainingPaddock'));
+      // Two slots: the first trial and a rest week.
+      await openNav(page, 'club');
+      await playSkippedWeek(page);
+      await openNav(page, 'club');
+      await playSkippedWeek(page);
+      const bank = await page.evaluate(() => window.__nrlState().clubLoop);
+      if (bank.electrolytes !== 8 || bank.smarts !== 0) throw new Error(`after two slots the bank is ${JSON.stringify(bank)}`);
+      rec.notes.push('two slots paid 8 Electrolytes');
+      // Squad ▸ ⋯ ▸ Drills, the bank on the way.
+      await openNav(page, 'squad');
+      await page.locator('.nrl-screen-region [data-squad-more]').tap();
+      const entry = page.locator('.nrl-squad-more-tray [data-squad-drills]');
+      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') rec.problems.push('Squad ⋯ does not show 8 Electrolytes');
+      if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
+      await shot('squad-menu');
+      await squadMenu(page, '[data-squad-drills]');
+      await page.locator(SCREEN).waitFor();
+      await shot('drills');
+      await checkScreen(page, rec, shot, 'normal');
+      await textSize(page, 'large');
+      await checkScreen(page, rec, shot, 'large');
+      // Confirm the session, read the gains, and find them saved after a reload.
+      const before = await page.evaluate(() => window.__nrlState().squad.map((p) => [p.id, p.stats.speed]));
+      await page.locator(`${SCREEN} [data-drills-run]`).tap();
+      await page.locator(`${DIALOG} [data-drills-confirm]`).tap();
+      const applied = page.locator('[data-drills-applied]');
+      await applied.waitFor();
+      const lines = await applied.locator('[data-drill-applied]').allTextContents();
+      if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) rec.problems.push(`the gains applied read ${JSON.stringify(lines)}`);
+      rec.problems.push(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
+      await shot('large-applied');
+      await page.locator('[data-drills-done]').tap();
+      const after = await page.evaluate(() => ({ bank: window.__nrlState().clubLoop, squad: window.__nrlState().squad.map((p) => [p.id, p.stats.speed]) }));
+      const trained = after.squad.filter(([id, speed]) => speed !== before.find(([b]) => b === id)[1]);
+      if (after.bank.electrolytes !== 0 || trained.length !== 3) throw new Error(`after the drill: ${after.bank.electrolytes} Electrolytes, ${trained.length} players changed`);
+      await page.reload();
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+      const reloaded = await page.evaluate(() => ({ bank: window.__nrlState().clubLoop, squad: window.__nrlState().squad.map((p) => [p.id, p.stats.speed]) }));
+      if (JSON.stringify(reloaded) !== JSON.stringify(after)) throw new Error('the drill did not survive the reload');
+      rec.notes.push(`drill saved: ${trained.map(([id, s]) => `${id} ${s}`).join(', ')}`);
+    } catch (e) {
+      rec.problems.push(e.stack ?? String(e));
+      await shot('failure').catch(() => {});
+    } finally { await ctx.close(); }
+    results.push(rec);
+    log(`${rec.problems.length ? 'FAIL' : 'ok '} drills ${tag}${rec.problems.length ? `: ${rec.problems.join('; ')}` : `: ${rec.notes.join('; ')}`}`);
+  }
+  writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2));
+  return results.reduce((n, r) => n + r.problems.length, 0);
+}

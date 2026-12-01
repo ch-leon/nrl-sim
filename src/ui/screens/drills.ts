@@ -197,11 +197,14 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
       el('h2', { text: `Run ${drill.name}?` }),
       el('div', { class: 'nrl-drills-dlist' }, ...preview.players.map(p => el('div', { class: 'nrl-drills-dline', attrs: { 'data-drill-preview': p.playerId } },
         el('span', { class: 'nrl-drills-pname', text: p.name }),
-        el('span', { class: 'nrl-num', text: `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}` })))),
-      el('div', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(preview.cost)),
-      el('div', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }), balanceRow(preview.balanceAfter)),
+        el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
+          el('span', { class: 'nrl-pos', text: p.stat ? ` ${gainText(p.gain)}` : '' }))))),
+      el('div', { class: 'nrl-drills-summary' },
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(preview.cost)),
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }), balanceRow(preview.balanceAfter))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm));
+    // On a short phone at a large text size the player lines scroll; the title and the buttons hold still.
     openModal(card, { region: true, class: 'nrl-drills-modal' });
     confirm.focus();
   }
@@ -217,8 +220,9 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
         el('span', { class: 'nrl-drills-pname', text: p.name }),
         el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
           el('span', { class: 'nrl-pos', text: p.stat ? ` ${gainText(p.gain)}` : ` −${p.gain} wk` }))))),
-      el('div', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Bank ' }), balanceRow(preview.balanceAfter)),
-      el('div', { class: 'nrl-drills-actions' }, done)), { region: true, class: 'nrl-drills-modal' });
+      el('div', { class: 'nrl-drills-foot' },
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Bank ' }), balanceRow(preview.balanceAfter)),
+        el('div', { class: 'nrl-drills-actions' }, done))), { region: true, class: 'nrl-drills-modal' });
     done.focus();
   }
 
@@ -254,10 +258,10 @@ export const DRILLS_CSS = `
   min-height: 44px; padding: 6px 10px; box-sizing: border-box; flex: 0 0 auto;
 }
 .nrl-drills-drill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
-.nrl-drills-drill .nrl-drills-why { grid-column: 1 / -1; }
+.nrl-drills-drill .nrl-drills-why, .nrl-drills-drill .nrl-loop-balance { grid-column: 1 / -1; }
 .nrl-drills-name { font-family: var(--nrl-f-label); font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; }
 .nrl-drills-effect { font-size: 0.75rem; color: var(--nrl-text-2); text-align: right; }
-.nrl-drills-drill .nrl-loop-balance { grid-column: 1 / -1; font-size: 0.75rem; }
+.nrl-drills-drill .nrl-loop-balance { font-size: 0.75rem; }
 .nrl-drills-on { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
 .nrl-drills-locked .nrl-drills-name, .nrl-drills-locked .nrl-drills-effect, .nrl-drills-locked .nrl-loop-balance { opacity: 0.55; }
 .nrl-drills-why { font-size: 0.75rem; color: var(--nrl-neg); }
@@ -272,16 +276,22 @@ export const DRILLS_CSS = `
 .nrl-drills-player .nrl-drills-why { text-align: right; }
 .nrl-drills-cap { font-size: 0.6875rem; color: var(--nrl-muted); }
 .nrl-drills-none { color: var(--nrl-text-2); margin: 4px; }
-.nrl-drills-status { margin: 4px 0 0; min-height: 1.2em; font-size: 0.75rem; color: var(--nrl-text-2); flex: 0 0 auto; }
+.nrl-drills-status { margin: 4px 0 0; font-size: 0.75rem; color: var(--nrl-text-2); flex: 0 0 auto; }
+/* Empty, it takes no room (it stays in place for a screen reader). */
+.nrl-drills-status:empty { margin: 0; }
 .nrl-drills-status.nrl-drills-warn { color: var(--nrl-neg); }
 .nrl-drills-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px; flex: 0 0 auto; }
 .nrl-drills-summary { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; min-width: 0; }
 .nrl-drills-sumline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .nrl-drills-actions { display: flex; gap: 8px; margin-left: auto; }
-.nrl-drills-modal .nrl-drills-dialog { display: flex; flex-direction: column; gap: 8px; }
-.nrl-drills-dialog h2 { margin: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; letter-spacing: 0.03em; text-transform: uppercase; }
-.nrl-drills-dlist { display: flex; flex-direction: column; gap: 4px; }
-.nrl-drills-dline { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 10px; background: var(--nrl-panel); }
+/* The confirm and the gains: the list scrolls if it must; the head and the buttons hold still. */
+.nrl-drills-modal .nrl-drills-dialog { display: flex; flex-direction: column; gap: 6px; max-height: 100%; min-height: 0; }
+.nrl-modal.nrl-drills-modal { display: flex; flex-direction: column; overflow: hidden; }
+.nrl-modal.nrl-drills-modal > .nrl-drills-dialog { flex: 1 1 auto; }
+.nrl-drills-dialog h2 { margin: 0; font-family: var(--nrl-f-label); font-size: 1.125rem; letter-spacing: 0.03em; text-transform: uppercase; flex: 0 0 auto; }
+.nrl-drills-dlist { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-drills-dline { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 10px; min-height: 32px; box-sizing: border-box; border-radius: 10px; background: var(--nrl-panel); flex: 0 0 auto; }
+.nrl-drills-dialog .nrl-drills-summary, .nrl-drills-dialog .nrl-drills-actions, .nrl-drills-dialog .nrl-drills-foot, .nrl-drills-dialog .nrl-drills-status { flex: 0 0 auto; }
 @media (max-height: 340px) {
   .nrl-drills-drill, .nrl-drills-player { padding: 4px 8px; }
   .nrl-drills .nrl-screen-head { margin-bottom: 4px; }
