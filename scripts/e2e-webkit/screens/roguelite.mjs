@@ -41,7 +41,9 @@ export async function runRoguelite(browser) {
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
+    await page.locator('[data-screen="club"]').tap();
     await page.locator('[data-card-chip] button').tap();
+    await page.locator('[data-opening-card]').first().waitFor();
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
     await page.locator('[data-opening-card]').first().getByRole('button', { name: 'Discard' }).tap();
     assert.equal(await page.locator('[data-opening-card]').count(), 8);
