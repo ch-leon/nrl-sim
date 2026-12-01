@@ -363,6 +363,21 @@ export async function runIndividualChallenges(browser) {
         const kept = await state(page);
         assert(kept.roguelite.mick.decision === 'keep' && kept.lineup.starters.includes(half.id), 'Keep was lost on reload');
         assert(!record(kept), 'Keep created a Showground booking');
+        await openNav(page, 'club');
+        await page.locator('[data-open-events]').tap();
+        const listing = page.locator('[data-opportunity="showground"]');
+        assert(/closed/i.test(await listing.innerText()), 'The ordinary Events screen reopened the camp offer');
+        await page.keyboard.press('Escape');
+        while ((await state(page)).week < 6) await advance(page);
+        let played = false;
+        await advance(page, async () => {
+          const raw = await page.evaluate(key => localStorage.getItem(key), SIDECAR);
+          assert(raw.includes('"id":"' + half.id + '"'), 'Keep omitted Finn from the live derby roster');
+          played = true;
+          await shot('derby-with-finn');
+        });
+        assert(played, 'Keep never reached the derby');
+
         return;
       }
       await page.locator('[data-challenge-review]').click();
