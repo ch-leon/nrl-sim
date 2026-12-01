@@ -22,8 +22,9 @@ import { bus } from '../core/events';
 import { getState, stateInstallation, FINANCE_LINES, type CardWeekState, type FinanceLine, type GameState, type PlayerStats } from '../core/state';
 import { advanceInProgress } from '../core/advance';
 import { weekHeld } from '../core/time';
-import { BOARD, WEEKS_PER_SEASON } from '../config';
+import { BOARD, PROGRESSION, WEEKS_PER_SEASON } from '../config';
 import { RISK_WORD, type ObjectiveRisk } from '../systems/board';
+import { focusLabel } from '../systems/training';
 import { el, button, hintScroll, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { boardChip, fmtMoney, fmtMoneyShort } from './hud';
 import { infoPill, type Tone } from './parts';
@@ -51,7 +52,7 @@ export interface WeekSnapshot {
   week: number;
   preseason?: GameState['preseason'];
   elapsedIntervals?: number;
-  squad: { id: string; name: string; stats: PlayerStats; injuredWeeks: number; suspendedWeeks: number }[];
+  squad: { id: string; name: string; age: number; xp: number; level: number; stats: PlayerStats; injuredWeeks: number; suspendedWeeks: number }[];
   /** Each season's books on the snapshot, by line (GameState.finance). */
   finance: { season: number; lines: Record<FinanceLine, number> }[];
   boardPatience: number;
@@ -71,7 +72,10 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
     week: s.week,
     ...(s.competitions?.leagueCareer ? { elapsedIntervals: s.competitions.calendar!.elapsedIntervals } : {}),
     ...(s.preseason === undefined ? {} : { preseason: s.preseason }),
-    squad: s.squad.map((p) => ({ id: p.id, name: p.name, stats: { ...p.stats }, injuredWeeks: p.injuredWeeks, suspendedWeeks: p.suspendedWeeks ?? 0 })),
+    squad: s.squad.map((p) => ({
+      id: p.id, name: p.name, age: p.age, xp: p.xp ?? 0, level: p.level ?? 1,
+      stats: { ...p.stats }, injuredWeeks: p.injuredWeeks, suspendedWeeks: p.suspendedWeeks ?? 0,
+    })),
     finance: s.finance.map((f) => ({ season: f.season, lines: Object.fromEntries(FINANCE_LINES.map((l) => [l, f[l]])) as Record<FinanceLine, number> })),
     boardPatience: s.boardPatience,
     board: chip ? { risk: chip.risk, text: `${chip.title.replace(/^Board: /, '')}, ${chip.detail.charAt(0).toLowerCase()}${chip.detail.slice(1)}` } : null,
@@ -94,6 +98,8 @@ export interface WeekSummary {
   /** Advances the card covers: 1 for a week, more for a ▾ run. */
   weeks: number;
   title: string;
+  /** The player who earned the most XP, with his progress within each level. */
+  topXp?: { name: string; earned: number; before: number; after: number; levelUp?: string };
   /** "Smith +0.8 speed", biggest first. */
   gains: string[];
   /** "Smith out 3 wks" for each man hurt since the last card and still out. */
@@ -122,6 +128,7 @@ const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 
 
 /** One decimal, the player page's "+0.8/wk" (whole numbers lose the ".0"). */
 const fmtGain = (n: number): string => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+const fmtXp = (n: number): string => String(Math.round(n * 100) / 100);
 
 /** The board in a word: worried when an objective is off track or patience is thin, watching when one is at risk. */
 export function boardMood(patience: number, risk: ObjectiveRisk | null): BoardMood {
@@ -140,6 +147,7 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     ? `Weeks ${before.week}–${lastWeek}` : `Last ${weeks} weeks`;
 
   const was = new Map(before.squad.map((p) => [p.id, p] as const));
+  let topXp: { old: WeekSnapshot['squad'][number]; player: WeekSnapshot['squad'][number]; earned: number } | undefined;
   const gains: { name: string; stat: keyof PlayerStats; by: number }[] = [];
   const injuries: string[] = [];
   const bans: string[] = [];
@@ -147,6 +155,13 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
   for (const p of after.squad) {
     const old = was.get(p.id);
     if (!old) continue; // signed since: nothing to compare
+    // Level-ups spend XP. Include the amount that rolled over, as in the Skills Camp receipt.
+    const earned = (p.level - old.level) * PROGRESSION.XP_PER_LEVEL + p.xp - old.xp;
+    // Equal awards can differ by floating-point noise when starting XP differs.
+    const difference = earned - (topXp?.earned ?? 0);
+    if (earned > 0 && (difference > 1e-9 || (topXp && Math.abs(difference) <= 1e-9 && p.age < topXp.player.age))) {
+      topXp = { old, player: p, earned };
+    }
     for (const stat of STAT_KEYS) {
       const by = p.stats[stat] - old.stats[stat];
       if (Math.round(by * 10) > 0) gains.push({ name: p.name, stat, by });
@@ -156,6 +171,15 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     if (p.injuredWeeks <= 0 && p.suspendedWeeks <= 0 && (old.injuredWeeks > 0 || old.suspendedWeeks > 0)) back.push(p.name);
   }
   gains.sort((a, b) => b.by - a.by || a.name.localeCompare(b.name));
+  let xpGain: WeekSummary['topXp'];
+  if (topXp) {
+    const { old, player, earned } = topXp;
+    xpGain = { name: player.name, earned, before: old.xp, after: player.xp };
+    if (player.level > old.level) {
+      const rises = STAT_KEYS.filter(stat => player.stats[stat] > old.stats[stat]).map(stat => focusLabel(stat));
+      xpGain.levelUp = `Levelled up · Lv ${player.level} · ${rises.length ? rises.join(', ') + ' up' : 'No stat increases.'}`;
+    }
+  }
 
   // Each season's lines less what they held on the last card; a season opened since counts from 0.
   const totals = Object.fromEntries(FINANCE_LINES.map((l) => [l, 0])) as Record<FinanceLine, number>;
@@ -186,6 +210,7 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     ...(strikes.length ? { strikes } : {}),
     ...(sponsor ? { sponsor } : {}),
     ...(newCardPicks > 0 ? { newCardPicks } : {}),
+    ...(xpGain ? { topXp: xpGain } : {}),
     weeks,
     title,
     gains: gains.slice(0, TOP_GAINS).map((g) => `${g.name} +${fmtGain(g.by)} ${STAT_WORD[g.stat]}`),
@@ -293,8 +318,15 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
   const sidelines = section('Injuries & bans', squad.map(sidelineRow), 'Nobody new on the sidelines.');
   if (v.fatigueCrossings?.length) sidelines.append(el('h3', { text: 'Weekly fatigue' }),
     ...v.fatigueCrossings.map(text => el('p', { text, attrs: { 'data-fatigue-crossing': '' } })));
+  const training: HTMLElement[] = [];
+  if (v.topXp) {
+    const { name, earned, before, after, levelUp } = v.topXp;
+    training.push(row(name, `+${fmtXp(earned)} XP · ${fmtXp(before)} → ${fmtXp(after)}`, 'nrl-summary-up'));
+    if (levelUp) training.push(el('p', { text: levelUp }));
+  }
+  training.push(...v.gains.map(gainRow));
   const cols = el('div', { class: 'nrl-summary-cols' },
-    section('Training', v.gains.map(gainRow), 'No gains to speak of.'),
+    section('Training', training, 'No gains to speak of.'),
     money,
     sidelines,
     board);
