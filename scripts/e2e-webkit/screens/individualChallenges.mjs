@@ -151,6 +151,10 @@ async function finish(page, checkToastReserve = false) {
 }
 
 async function startMickPreset(page, preset) {
+  // League matches also offer unrelated cards. Leave those picks waiting so the
+  // preset roster remains comparable when the coach returns from a fixture.
+  const matchPick = page.locator('.nrl-card-modal').filter({ has: page.locator('[data-card-pick]') });
+  await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
   await page.addInitScript(() => {
     localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
     localStorage.setItem('nrlsim.iosInstallHintShown', '1');
@@ -386,7 +390,8 @@ export async function runIndividualChallenges(browser) {
       const booked = await state(page);
       assert(booked.roguelite.mick.decision === 'send' && record(booked)?.participantId === half.id, 'Send booking was lost on reload');
       while ((await state(page)).week < 6) await advance(page);
-      await startDue(page);
+      await open(page);
+      await page.locator('[data-challenge-start]').tap();
       await finish(page);
       await leave(page);
       await advance(page, async () => {
@@ -409,7 +414,8 @@ export async function runIndividualChallenges(browser) {
       await confirm(page);
       await leave(page);
       while ((await state(page)).week < 14) await advance(page);
-      await startDue(page);
+      await open(page, 'invitational');
+      await page.locator('[data-challenge-start]').tap();
       await finish(page);
       await leave(page);
       await advance(page);
