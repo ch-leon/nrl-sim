@@ -224,4 +224,32 @@ describe('the Guide in the club loop', () => {
     expect(words('squad', cardWeek)).toMatch(/Each facility trains particular stats/);
     expect(words('grounds', cardWeek)).not.toMatch(/Electrolytes/);
   });
+
+  it('no Guide page claims a building trains stats or adds XP in a club loop career; Card Week keeps every line', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const loop = getState();
+    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
+    const iq = 'footy IQ|IQ';
+    // A building named with its price, then a stat it trains; the old XP bonus and its pairing.
+    const trains = new RegExp(`\\(\\$[\\d,]+(?:, one only)?\\): (?:speed|strength|stamina|handling|kicking|${iq})\\b`, 'i');
+    const claims = [trains, /\+\d+% XP/, /trains? (?:particular stats|25% harder)/, /Training boost/, /total cap \d+%/];
+    for (const page of CLUB_PAGES) {
+      const text = JSON.stringify(guidePageForCareer(page, loop).sections);
+      for (const claim of claims) expect(text, `${page.id}: ${claim}`).not.toMatch(claim);
+    }
+    // What the buildings still do stays.
+    const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
+    expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. Medical Bay/);
+    expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
+    expect(grounds).toMatch(/Coach’s Office \(\$30,000\): morale, and it unlocks coach calls/);
+    expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
+    expect(grounds).toMatch(/Grandstand \(one only\)/);
+    // A Card Week career reads exactly as before: the building lines and the training line as authored.
+    const section = (id: string, heading: string, state: GameState | null) =>
+      (state ? guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state) : CLUB_PAGES.find(p => p.id === id)!).sections.find(x => x.heading === heading)!;
+    expect(section('grounds', 'What each one does', cardWeek).bullets).toEqual(section('grounds', 'What each one does', null).bullets);
+    expect(section('squad', 'Training and age', cardWeek).bullets).toEqual(section('squad', 'Training and age', null).bullets);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): stamina/);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/IQ, handling and kicking, and morale/);
+  });
 });

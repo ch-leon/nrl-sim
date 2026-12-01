@@ -70,11 +70,12 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
 /**
  * The Grounds page's Coach's Office line (N9.6): what it trains, morale, and the
  * coach calls it unlocks, with what the club's next level unlocks (from CALLS.unlocks).
+ * In the club loop (#965, `loop`) buildings train nothing, so the line starts at morale.
  */
-export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = clubNow()): string {
+export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = clubNow(), loop = false): string {
   const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'coachsOffice' ? Math.max(m, f.level) : m), 0);
   const yours = level > 0 ? `Yours is level ${level}. ` : '';
-  return `Coach’s Office (${price('coachsOffice')}): IQ, handling and kicking, and morale, and it unlocks coach calls (Office ▸ Coach calls lists them all). ${yours}${officeUnlockLine(level)}`;
+  return `Coach’s Office (${price('coachsOffice')}): ${loop ? '' : 'IQ, handling and kicking, and '}morale, and it unlocks coach calls (Office ▸ Coach calls lists them all). ${yours}${officeUnlockLine(level)}`;
 }
 
 /**
@@ -121,6 +122,10 @@ export interface GuidePage {
 
 /** The league every new career starts in (Local: eight clubs, four-team finals). */
 const LOCAL = AU_CAREER_PROFILE.divisions.find((d) => d.id === AU_CAREER_PROFILE.startingDivisionId)!;
+
+/** What the Physio Centre, Medical Bay, Academy and Scout Office do besides training: the club loop's lines keep these (#965). */
+const PHYSIO_LINE = `injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
+const ACADEMY_LINE = `more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
 
 export const CLUB_PAGES: readonly GuidePage[] = [
   {
@@ -355,9 +360,9 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           return [
             `Training Paddock (${price('trainingPaddock')}): speed and stamina. Weights Room (${price('weightsRoom')}): strength. Team Gym (${price('teamGym')}): strength, speed and stamina. Video Room (${price('videoRoom')}): ${IQ_INLINE}.`,
             coachsOfficeBullet(),
-            `Physio Centre (${price('physioCentre')}): stamina, and injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`,
+            `Physio Centre (${price('physioCentre')}): stamina, and ${PHYSIO_LINE}`,
             `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on played non-trial matches at levels 1 / 2 / 3.`,
-            `Academy (${price('academy')}): handling, kicking and IQ, more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`,
+            `Academy (${price('academy')}): handling, kicking and IQ, ${ACADEMY_LINE}`,
             `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
           ];
         },
@@ -404,10 +409,23 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   if (career.id === 'grounds') return { ...career, sections: [
     { text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3). ${facilityFees}` },
     CLUB_LOOP_GUIDE.grounds,
-    // The training buildings' line is the old XP model; the section above replaces it.
-    ...career.sections.slice(1).map(section => section.heading === 'What each one does' ? { heading: section.heading, bullets: section.bullets!.slice(1) } : section),
+    // The buildings' stat training was the old XP bonus: the section above replaces the training
+    // buildings' line, and the rest keep only what they still do.
+    ...career.sections.slice(1).map(section => section.heading === 'What each one does' ? { heading: section.heading, bullets: clubLoopBuildingBullets(section.bullets!, state) } : section),
   ] };
   return career;
+}
+
+/** "What each one does" in the club loop: no stats trained, the rest of each line kept. Its order is CLUB_PAGES's grounds page. */
+function clubLoopBuildingBullets(bullets: readonly string[], state: GameState): string[] {
+  const [, , , canteen, , grandstand] = bullets;
+  return [
+    coachsOfficeBullet(state, true),
+    `Physio Centre (${price('physioCentre')}): ${PHYSIO_LINE}`,
+    canteen!,
+    `Academy (${price('academy')}): ${ACADEMY_LINE}`,
+    grandstand!,
+  ];
 }
 
 function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {

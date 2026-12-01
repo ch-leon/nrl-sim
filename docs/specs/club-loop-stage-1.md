@@ -241,7 +241,10 @@ and the same save, as the slot.
   bonus is shown. Card Week careers read as before.
 - **The Guide.** In a club loop career the Squad page's training line and the
   Grounds page describe drills and each building's production and drills, in place
-  of the buildings' training.
+  of the buildings' training. The Grounds page's other building lines keep what
+  those buildings still do and drop the stats they trained (the Coach's Office's
+  IQ, handling and kicking; the Physio Centre's stamina; the Academy's handling,
+  kicking and IQ). Card Week careers read as before.
 - **WebKit.** `npm run e2e:webkit -- --drills-only` (CI shard `screens`) starts a
   Local career, builds a Paddock, plays two slots, and at 667×375 and 844×390, at
   Normal and Large text, checks the costs, gains and reasons read whole, Cancel
