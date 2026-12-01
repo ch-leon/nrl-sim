@@ -732,7 +732,7 @@ function preserveRogueliteRewards(store: LocalSaveStore, raw: string | null): bo
 }
 
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
-  options: {parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
+  options: {skipIdentical?: boolean; parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
   if (savesLocked) return false;
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
@@ -757,6 +757,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       if (approved.preserve) store.keepCorrupt(original, slot);
     }
     const payload = JSON.stringify(state);
+    if (options.skipIdentical && !approved?.preserve && original === payload) return true;
     if (original !== null && approved?.classic && original !== payload) {
       if (nativeClassicProtectionRequired() && !archivePermissionMatches(options.classicArchive, store, slot))
         throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
@@ -923,10 +924,14 @@ function persistIfChanged(state: GameState, verifyPayload = false): boolean {
  * the active slot: the page is on its way to the title screen to load it.
  */
 export function save(state: GameState): void {
+  saveActiveSlot(state, false);
+}
+
+function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
   if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || slotImported || savesLocked) return;
   if (stateInstallation() && awaitingCampReplay(getState())) return;
   if (currentPendingSave()) { saveIfChanged(state); return; }
-  if (writeSlot(activeSlot, state)) lastSaved = state;
+  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical })) lastSaved = state;
 }
 
 export type LoadResult =
@@ -1736,7 +1741,9 @@ export function enableAutosave(page: PageEvents = {
 }): () => void {
   slotImported = false;
   const persist = (): void => save(getState());
-  const offWeek = bus.on('week:advanced', persist);
+  // A sidecar-protected League settlement may already have written the exact
+  // post-tick bytes. Avoid its second storage write and metadata revision.
+  const offWeek = bus.on('week:advanced', () => saveActiveSlot(getState(), true));
   // A held week (the live match, the rival round) is never written, so a change made since the
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
