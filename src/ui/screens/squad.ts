@@ -125,7 +125,7 @@ export function squadMore(): HTMLButtonElement {
       drills.setAttribute('data-squad-drills', '');
       drills.setAttribute('aria-haspopup', 'dialog');
       drills.setAttribute('role', 'menuitem');
-      drills.title = 'Spend Electrolytes and Smarts to train up to three players';
+      drills.title = 'Spend Electrolytes and Smarts on up to three players at a time';
     }
     const t = el('div', { class: 'nrl-pop nrl-squad-more-tray', attrs: { role: 'menu' } },
       plan, plays, ...(drills ? [drills] : []),

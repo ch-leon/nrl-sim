@@ -1,7 +1,9 @@
 // src/ui/screens/drills.ts — the Drills screen (#965, docs/specs/club-loop-stage-1.md).
 // Opened from Squad's ⋯. The coach picks one drill and one to three players; each
 // player shows his stat (or injury weeks) before and after to one decimal, and the
-// foot shows the session price and the balance left. RUN DRILL asks to confirm
+// bar under the header shows the session price and the balance left. RUN DRILL and
+// CLEAR sit in the header, as other sheets' controls do: the bottom of a sheet is
+// where the week's toasts land, and a toast there would take the tap. RUN DRILL asks to confirm
 // with the preview captureDrillPreview took; Confirm hands it to confirmDrill,
 // which applies it only if nothing moved, then the gains applied show. A locked
 // drill names its building, an unaffordable one what it is short, and a player
@@ -72,7 +74,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
   run.setAttribute('data-drills-run', '');
   const clear = button('Clear', () => { picked = []; message = ''; render(); }, { class: 'nrl-btn-outline' });
   clear.setAttribute('data-drills-clear', '');
-  const foot = el('div', { class: 'nrl-drills-foot' }, summary, el('div', { class: 'nrl-drills-actions' }, clear, run));
+  const bar = el('div', { class: 'nrl-drills-bar' }, summary, status);
 
   function drillTile(drill: DrillDef): HTMLElement {
     const s = getState();
@@ -118,7 +120,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
       if (block) { message = `${player.name}: ${drillBlockText(block, drill)}.`; render(); return; }
       // Read the picks as they are now, not as they were when this row was drawn.
       if (picked.includes(player.id)) picked = picked.filter(id => id !== player.id);
-      else if (picked.length >= DRILL_MAX_PLAYERS) { message = `A session takes up to ${DRILL_MAX_PLAYERS} players. Untick one first.`; render(); return; }
+      else if (picked.length >= DRILL_MAX_PLAYERS) { message = `${DRILL_MAX_PLAYERS} is the most a session takes. Untick one first.`; render(); return; }
       else picked = [...picked, player.id];
       message = '';
       render();
@@ -134,7 +136,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     const drill = selectedDrill ? drillDef(selectedDrill) : undefined;
     const club = drillClub(s);
     if (!drill) {
-      playersCol.replaceChildren(el('p', { class: 'nrl-screen-empty', text: 'Pick a drill to see who can train.' }));
+      playersCol.replaceChildren(el('p', { class: 'nrl-screen-empty', text: 'Pick a drill to see who’s up for it.' }));
     } else {
       const candidates = drillCandidates(club, drill.id);
       // Gone from the squad, or now blocked (an injury, a camp): off the selection.
@@ -144,10 +146,10 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
         el('span', { text: `${drill.name} · ${drillEffectText(drill)}` }),
         el('span', { class: 'nrl-num', text: `${picked.length}/${DRILL_MAX_PLAYERS} picked` }));
       playersCol.replaceChildren(head,
-        ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can take this drill right now.' })]),
+        ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can do this one right now.' })]),
         ...[...free, ...candidates.filter(c => c.block !== null)].map(c => playerRow(c.player, c.block, drill)));
     }
-    // The foot: price and what is left, or what stops the session.
+    // The bar: price and what is left, or what stops the session.
     const cost = drill ? drillCost(drill) : null;
     const held = drillHeldProblem(s);
     const lock = drill ? drillLockText(s, drill) : null;
@@ -228,9 +230,9 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
 
   const lead = back ? [backButton('Squad', back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '' } },
-    screenHead('Drills', { lead, sub }),
-    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol),
-    status, foot);
+    screenHead('Drills', { lead, sub, controls: [clear, run] }),
+    bar,
+    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol));
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'squad');
   render();
@@ -246,7 +248,7 @@ function ensureDrillStyles(): void {
   document.head.appendChild(style);
 }
 
-/** Two columns on a phone on its side: the drills, then who can take the one picked. Each scrolls; the foot holds still. */
+/** Two columns on a phone on its side: the drills, then who can take the one picked. Each scrolls; the header and the bar under it hold still. */
 export const DRILLS_CSS = `
 .nrl-drills-bank { display: flex; align-items: center; gap: 6px; -webkit-line-clamp: unset; min-width: 0; }
 .nrl-drills-bank-label, .nrl-drills-sumlabel { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); }
@@ -280,6 +282,8 @@ export const DRILLS_CSS = `
 /* Empty, it takes no room (it stays in place for a screen reader). */
 .nrl-drills-status:empty { margin: 0; }
 .nrl-drills-status.nrl-drills-warn { color: var(--nrl-neg); }
+.nrl-drills-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 6px; flex: 0 0 auto; }
+.nrl-drills-bar .nrl-drills-status { margin: 0; }
 .nrl-drills-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px; flex: 0 0 auto; }
 .nrl-drills-summary { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; min-width: 0; }
 .nrl-drills-sumline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

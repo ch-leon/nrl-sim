@@ -23,14 +23,6 @@ async function textSize(page, size) {
   await page.waitForTimeout(200);
 }
 
-/** Tap away the week's transient toasts (a result, a decision waiting) so a reach check measures the screen, as flow.mjs does. */
-async function clearToasts(page) {
-  for (let i = 0; i < 20 && (await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').count()); i++) {
-    await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').first().tap({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(150);
-  }
-}
-
 /** Every cost, name, reason and gain on the screen sits whole inside its row and its column, at a readable size. */
 function readProblems(page) {
   return page.evaluate(([screen]) => {
@@ -77,7 +69,6 @@ async function checkScreen(page, rec, shot, tag) {
   const left = await page.locator(`${SCREEN} [data-drills-left] [data-currency="electrolytes"] .nrl-num`).textContent();
   if (left !== '0') rec.problems.push(`${tag}: the balance left reads ${left}`);
   rec.problems.push(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
-  await clearToasts(page);
   rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-drills-run]`, `${SCREEN} [data-drills-clear]`])).map((p) => `${tag}: ${p}`));
   // A blocked player says why: scroll the first one into view and read it.
   const blocked = page.locator(`${SCREEN} [data-drill-player][data-drill-block]`).first();
@@ -93,7 +84,6 @@ async function checkScreen(page, rec, shot, tag) {
   await page.locator(`${SCREEN} [data-drills-run]`).tap();
   await page.locator(DIALOG).waitFor();
   if (await page.locator(`${DIALOG} [data-drill-preview]`).count() !== 3) rec.problems.push(`${tag}: the confirm lists the wrong number of players`);
-  await clearToasts(page);
   rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-drills-confirm]`, `${DIALOG} [data-drills-cancel]`])).map((p) => `${tag} confirm: ${p}`));
   await shot(`${tag}-confirm`);
   await page.locator(`${DIALOG} [data-drills-cancel]`).tap();
@@ -158,8 +148,7 @@ export async function runDrills(browser) {
       const applied = page.locator('[data-drills-applied]');
       await applied.waitFor();
       const lines = await applied.locator('[data-drill-applied]').allTextContents();
-      await clearToasts(page);
-      if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) rec.problems.push(`the gains applied read ${JSON.stringify(lines)}`);
+          if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) rec.problems.push(`the gains applied read ${JSON.stringify(lines)}`);
       rec.problems.push(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
       await shot('large-applied');
       await page.locator('[data-drills-done]').tap();

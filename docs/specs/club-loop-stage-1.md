@@ -226,10 +226,13 @@ and the same save, as the slot.
     ceiling is marked "ceiling". A player who can't be picked says why
     (`drillBlockText`: away, injured, not one of his four stats, at his ceiling, not
     injured). A fourth pick is refused.
-  - The foot shows the session price and the balance left. RUN DRILL is off, with
-    the reason beside it, until the drill is unlocked and affordable, one to three
-    players are picked, and no settling slot, parked match or unsaved settlement
-    holds the career (`drillHeldProblem`).
+  - CLEAR and RUN DRILL sit in the header, as other sheets' controls do; the bar
+    under it shows the session price and the balance left. (The week's toasts land
+    at the bottom of a sheet, where a button would lose its tap to them; the lists
+    there scroll clear of a toast.) RUN DRILL is off, with the reason in the bar,
+    until the drill is unlocked and affordable, one to three players are picked, and
+    no settling slot, parked match or unsaved settlement holds the career
+    (`drillHeldProblem`).
   - RUN DRILL opens a confirm with the preview from `captureDrillPreview`: each
     player's before and after, the price and the balance left. Cancel spends
     nothing. Confirm calls `confirmDrill`; if anything moved, the new preview

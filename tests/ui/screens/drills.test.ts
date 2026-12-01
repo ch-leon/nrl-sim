@@ -144,7 +144,7 @@ describe('the Drills screen', () => {
     // A fourth is refused: a session takes three.
     expect(screen.querySelector(`[data-drill-player="${four[3]}"]`)!.attrs['aria-checked']).toBe('false');
     expect(screen.querySelectorAll('[data-drill-player]').filter(n => n.attrs['aria-checked'] === 'true')).toHaveLength(3);
-    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/up to 3 players/);
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/3 is the most a session takes/);
     for (const id of ids) {
       const p = before.squad.find(x => x.id === id)!;
       expect(screen.querySelector(`[data-drill-player="${id}"]`)!.querySelector('[data-drill-change]')!.textContent)
