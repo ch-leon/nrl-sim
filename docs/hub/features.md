@@ -82,6 +82,8 @@ What's in the game, with the PR that added each.
 
 - **Training cards in Card week.** Give one squad player up to +2 Strength, Speed, Stamina or Footy IQ for good. Your Assistant Coach brings a free Training card after every third played League match when a player can use it. [Card week rules](../specs/846-card-week.md#cards).
 
+- **Build counts the debt.** The Build list and placement bar now show the same amount still needed for a new facility, including when the club's cash is negative.
+
 - **Card week signing fees.** Common, Rare and Gold player cards show what they cost to play, including any named release payout. You can keep a card in hand while you save up. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Cap boost in Card week.** Play the free Gold card to raise your salary cap permanently by 5% of the league base, up to three times. [Card week rules](../specs/846-card-week.md#cards).
@@ -95,6 +97,8 @@ What's in the game, with the PR that added each.
 - **Cards from staff.** Your Welfare Manager can slip a Recovery card into the pick, and your Attack Coach can teach a set play from his speciality. They try after every third League match they watch, and rerolls keep their marked cards. [Card week rules](../specs/846-card-week.md#cards).
 
 - **Card week recovery cards.** Clear one player's fatigue, take 30 fatigue off the squad, or cut two weeks off an injury. Hold up to two recovery cards or play another straight from a pick. [Card week rules](../specs/846-card-week.md#cards).
+
+- **Right-to-left names keep scoring numbers in order.** In the season review and match report, player names keep their natural reading direction without moving neighbouring try counts or scoring minutes. [#624](https://github.com/ch-leon/nrl-sim/issues/624).
 
 - **Fatigue at selection time.** Squad and Lineup show each player's weekly fatigue. Event booking reviews and bonus-match previews name the next League opponent and show how much energy the player is due to start with after recovery. [Card week rules](../specs/846-card-week.md#weekly-fatigue).
 
@@ -184,6 +188,8 @@ What's in the game, with the PR that added each.
 - **Conversion touch judges.** Two officials watch from the goalposts. Both raise their flags vertically on a make and wave them side to side at the waist on a miss. [PR #778](https://github.com/ch-leon/nrl-sim/pull/778)
 
 - **Loose-ball pickups.** The player who gets to a loose ball in open play drops his hips, scoops it from the turf and tucks it into his running or standing carry. Ported from [draft PR #764](https://github.com/ch-leon/nrl-sim/pull/764). [Match rules](../specs/BAK-208-match-rules-and-skills.md#44-kicks--first-slice-implemented-long-bomb-grubber-chip-cross-field)
+
+- **Fielding a grubber.** When a player reaches a grubber on its final bounce, he gets his hand down to the ball and scoops it into his carry as it touches the turf.
 
 - **Centre carries out wide.** A centre catching an ordinary pass near touch reads the nearest free defender ahead. He straightens onto the outside shoulder of a man holding infield, or cuts back inside a man sliding toward touch, and only when that lane has room. The read lasts at most 0.9 seconds. A covered lane, a square defender, a manual step or a set play leaves the usual gap-seeking carry. Pass, sprint and contact odds are unchanged. `live.centreShoulderTicks:0` turns the read off. [PR #770](https://github.com/ch-leon/nrl-sim/pull/770), ported from [draft PR #755](https://github.com/ch-leon/nrl-sim/pull/755), part of [#649](https://github.com/ch-leon/nrl-sim/issues/649).
 
@@ -442,3 +448,10 @@ Newest first; merge dates in UTC.
 - Upright menus ([PR](https://github.com/ch-leon/nrl-sim/pull/436)), 29 Oct
 - Play-test fixes ([PR](https://github.com/ch-leon/nrl-sim/pull/435)), 28 Oct
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)), 28 Oct
+- In a League career, the Guide now gives the costs to build and upgrade a Grandstand, shows staff appointment fees and explains what played matches and finals pay.
+- In a developer career, a toast names your match if the calendar records it as a forfeit after the result fails to register.
+- Rare signing cards in Card week now read “Five-Eighth off the market” and show the Rare label on the card face.
+- A played Match Booster expires at season close or if its match is withdrawn, forfeited or removed from the calendar.
+- On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
+- **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
+- Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.

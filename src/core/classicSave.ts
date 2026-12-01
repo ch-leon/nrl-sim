@@ -4,8 +4,8 @@
 // load it.
 //
 // Classic needs positive evidence: a version this game understands, and the
-// Classic league table (16 clubs in AU, 12 in the UK pack). A missing leagueCareer is not enough, so a later League shape
-// is not ignored. A save newer than SAVE_VERSION is not Classic: it keeps the
+// single table and round fixtures (16 clubs in AU, 12 in the UK pack). A
+// save newer than SAVE_VERSION is not Classic: it keeps the
 // "Update the game" message. A League career calendar is the structural calendar
 // (mode 'structural') shared by a League career and an isolated developer
 // prototype. Those stay where they are. Anything that is not a save object
@@ -38,11 +38,17 @@ export function isLeagueCareerCalendar(competitions: unknown): boolean {
   return record(calendar) && calendar.mode === 'structural';
 }
 
-/** The old single table (16 AU clubs or 12 UK clubs, or not yet filled): each club is an object with an id. */
+/** The old single table and round fixtures, or a Classic club saved before league setup. */
 function isClassicLeague(save: Record<string, unknown>): boolean {
   const league = save.league;
-  if (!record(league) || !Array.isArray(league.clubs) || !CLASSIC_CLUB_COUNTS.includes(league.clubs.length)) return false;
-  return league.clubs.every((club) => record(club) && typeof club.id === 'string');
+  if (!record(league) || !Array.isArray(league.clubs) || !Array.isArray(league.fixtures)
+      || !Array.isArray(league.ladder) || !CLASSIC_CLUB_COUNTS.includes(league.clubs.length)) return false;
+  if (typeof save.clubId !== 'string' || typeof save.clubName !== 'string' || !Array.isArray(save.squad)) return false;
+  if (league.clubs.length === 0) return save.week === 1 && league.fixtures.length === 0 && league.ladder.length === 0;
+  return league.clubs.every((club) => record(club) && typeof club.id === 'string')
+    && league.clubs.some((club) => club.id === save.clubId)
+    && league.fixtures.some((fixture) => record(fixture) && Number.isInteger(fixture.round)
+      && (fixture.homeId === save.clubId || fixture.awayId === save.clubId));
 }
 
 /** True when the payload is a Classic career save. Never throws. */

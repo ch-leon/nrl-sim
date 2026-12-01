@@ -2,7 +2,10 @@
 // blurbs say the real numbers (N12, #247). The DOM screen is not rendered here
 // (the vitest env is 'node'); facilityBlurb is plain text.
 import { describe, it, expect } from 'vitest';
-import { facilityBlurb } from '../../../src/ui/screens/build';
+import { createNewGame } from '../../../src/core/state';
+import { placementBarModel } from '../../../src/ui/placementBar';
+import { validatePlacement } from '../../../src/world/placement';
+import { buildBlocker, facilityBlurb, facilityCategory } from '../../../src/ui/screens/build';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
 
 const board = FACILITY_CATALOG.sponsorBoard;
@@ -23,9 +26,6 @@ describe('the scouting blurbs (N12)', () => {
   });
 });
 
-// Broadcast Quiet 3c: the Build menu's categories and why a tile can't be built.
-import { buildBlocker, facilityCategory } from '../../../src/ui/screens/build';
-
 describe('the Build menu (3c)', () => {
   it('TRAINING is every facility that trains a stat; CLUB the rest', () => {
     expect(facilityCategory(FACILITY_CATALOG.trainingPaddock)).toBe('training');
@@ -34,11 +34,25 @@ describe('the Build menu (3c)', () => {
     expect(facilityCategory(FACILITY_CATALOG.grandstand)).toBe('club');
   });
 
-  it('says why a tile is out of reach: the money short, or a one-only facility already built', () => {
+  it.each([
+    [-45_000, 'Need $53,000 more'],
+    [0, 'Need $8,000 more'],
+    [5_500, 'Need $2,500 more'],
+    [7_999, 'Need $1 more'],
+    [8_000, null],
+    [8_001, null],
+  ])('quotes the same shortfall as placement at a bank of %s (#624)', (money, message) => {
+    const state = { ...createNewGame('Test', 624), money, facilities: [] };
     const paddock = FACILITY_CATALOG.trainingPaddock;
-    expect(buildBlocker(paddock, { money: paddock.cost, facilities: [] })).toBeNull();
-    expect(buildBlocker(paddock, { money: paddock.cost - 2500, facilities: [] })).toBe('Need $2,500 more');
-    expect(buildBlocker(paddock, { money: -1000, facilities: [] })).toBe(`Need $${paddock.cost.toLocaleString('en-US')} more`);
+    const v = validatePlacement(state, paddock.id, 0, 0);
+    expect(v).toEqual(message ? { ok: false, reason: 'insufficient-funds' } : { ok: true });
+    expect(placementBarModel({ kind: 'build', defId: paddock.id }, { x: 0, y: 0, v, home: false }, money))
+      .toMatchObject({ why: message ?? '', disabled: message !== null });
+    expect(buildBlocker(paddock, state)).toBe(message);
+  });
+
+  it('keeps one-only facilities disabled when already built', () => {
+    const paddock = FACILITY_CATALOG.trainingPaddock;
     expect(buildBlocker(board, { money: 1e7, facilities: [{ defId: 'sponsorBoard' }] })).toBe('Built: upgrade it on the grounds');
     // A second paddock is fine.
     expect(buildBlocker(paddock, { money: 1e7, facilities: [{ defId: 'trainingPaddock' }] })).toBeNull();
@@ -46,9 +60,7 @@ describe('the Build menu (3c)', () => {
 });
 
 describe('closed facility tiles (#481)', () => {
-  it('gives the opening reason before the money reason', async () => {
-    const { buildBlocker } = await import('../../../src/ui/screens/build');
-    const { createNewGame } = await import('../../../src/core/state');
+  it('gives the opening reason before the money reason', () => {
     const s = createNewGame('Test', 481);
     s.money = 0;
     expect(buildBlocker(FACILITY_CATALOG.teamGym, s)).toBe('Opens at round 8');

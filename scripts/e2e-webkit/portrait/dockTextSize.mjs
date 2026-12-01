@@ -5,9 +5,9 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
- * 956×330); an iPhone SE on its side (568×320, where Settings scrolls to Coach calls); and two
- * narrow upright windows with a mouse (375×667, 320×568: a desktop window, fine pointer,
- * which is never the rotate card), where the dock stacks into two rows.
+ * 956×330); an iPhone SE on its side (568×320, where Settings scrolls to Coach calls); and three
+ * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
+ * rotate prompt), where the dock stacks into two rows.
  */
 const DOCK_RUNS = [
   { w: 844, h: 390, safe: { l: 47, t: 0, r: 47, b: 21 } },
@@ -16,6 +16,7 @@ const DOCK_RUNS = [
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
+  { w: 390, h: 844, safe: NO_INSETS, mouse: true },
 ];
 /** What the phase opens at each text size: home, each tab's sheet, Office's sheet up, a screen from a tile. */
 const DOCK_STATES = [
@@ -172,6 +173,7 @@ export async function runDockTextSize(browser) {
     const tabNames = () => page.locator('.nrl-nav').ariaSnapshot();
 
     await step('setup', async (rec) => {
+      await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
       await page.waitForSelector('[data-nrl-town]');
       await page.evaluate((s) => {
@@ -247,6 +249,7 @@ export async function runDockTextSize(browser) {
             await page.waitForSelector('.nrl-screen-region[data-screen-key="staff"]');
           } else if (st.open) await press(`.nrl-nav > .nrl-btn[data-screen="${st.open}"]`);
           await page.waitForTimeout(300);
+          await page.evaluate(() => document.fonts.ready);
           const d = await dockProblems(page, st.marked, safe);
           const out = [...d.problems];
           rec.notes.push(d.note);
@@ -271,15 +274,16 @@ export async function runDockTextSize(browser) {
         }
       }
     }
+    await page.evaluate(() => window.__nrlNotify({ text: 'Dock layout test news', kind: 'info' }));
     // The longest PLAY WEEKs there are, beside the widest tab (OFFICE ▴ with its count): a parked match
     // with decisions waiting and a long opponent, and a run of weeks with STOP. The sub-line gives way
     // first, then (RESUME MATCH at Larger, 16px short at 667) tab labels ellipsize, noted: nothing
     // overlaps or leaves the screen, every tab stays 44px, PLAY WEEK's label stays whole. A plain
-    // PLAY WEEK with a long opponent cuts no tab: its sub-line gives way, all of it (the next
-    // opponent comes from the random town, so the real dock only sometimes draws a long one).
+    // PLAY WEEK with a long opponent cuts no tab. Both #738 cases plant the same opponent
+    // text so the subtitle has to give up room every time.
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
     for (const [name, label, sub, stop, cut, staff = false] of [
-      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · home', false, false],
+      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false],
       ['larger-resume', 'RESUME MATCH ▸<span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
       ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
       // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
@@ -304,17 +308,23 @@ export async function runDockTextSize(browser) {
           document.querySelector('.nrl-hud-stop').hidden = !stop;
         }, [label, sub, stop]);
         await page.waitForTimeout(300);
-        if (staff) {
-          await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          if (await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
-            return ["Staff & Board's tile isn't marked"];
+        await page.evaluate(() => document.fonts.ready);
+        const d = await dockProblems(page, 'office', safe, cut);
+        if (name.startsWith('larger-long-opponent') && W === 667 && H === 375) {
+          if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
+            d.problems.push("Staff & Board's tile isn't marked");
           }
           const menu = await page.locator('.nrl-hud-menu-toggle').boundingBox();
           if (!menu || Math.round(menu.width * 100) < 4400 || Math.round(menu.height * 100) < 4400) {
-            return ['PLAY WEEK menu is missing or smaller than 44×44px'];
+            d.problems.push('PLAY WEEK menu is missing or smaller than 44×44px');
+          }
+          const elided = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
+            s.textContent === 'v Woolloomooloo · away' && s.scrollWidth > s.clientWidth && getComputedStyle(s).textOverflow === 'ellipsis');
+          if (!elided) d.problems.push('the long subtitle does not give up space with an ellipsis');
+          if (!await page.locator('.nrl-nav [data-screen="office"] .nrl-nav-dot').isVisible()) {
+            d.problems.push('the Office alert is missing');
           }
         }
-        const d = await dockProblems(page, 'office', safe, cut);
         rec.notes.push(d.note);
         return d.problems;
       });

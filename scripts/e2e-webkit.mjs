@@ -79,7 +79,7 @@ import { runSize } from './e2e-webkit/portrait/size.mjs';
 import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';
 import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
-import { SCREEN_RUNS, runScreens } from './e2e-webkit/screens/screens.mjs';
+import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
 import { runDockTextSize } from './e2e-webkit/portrait/dockTextSize.mjs';
 import { runPlaytest } from './e2e-webkit/match/playtest.mjs';
@@ -141,6 +141,7 @@ const SECTIONS = [
   ['runDevSettings', (b) => runDevSettings(b)],
   ['runPlaybook', (b) => runPlaybook(b, [[667, 375], [844, 390]])],
   ['runMatchPlays', (b) => runMatchPlays(b, [[844, 390], [667, 375], [568, 320]])],
+  ['runLongNames', (b) => runLongNames(b)],
 ];
 /**
  * The CI shards (ci.yml, job webkit-shard), balanced on section times from CI.
@@ -149,7 +150,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardWeek', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook'],
+  screens: ['runCardWeek', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -222,7 +223,7 @@ const plan = CARDS_ONLY
     : CONTROLS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runLabsControls')
     : SCREENS_ONLY
-      ? SECTIONS.filter(([n]) => ['runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets'].includes(n))
+      ? SECTIONS.filter(([n]) => ['runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
       : GROUP
         ? SECTIONS.filter(([n]) => GROUPS[GROUP].includes(n))
         : SECTIONS;

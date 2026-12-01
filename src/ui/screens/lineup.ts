@@ -127,6 +127,7 @@ const LINEUP_CSS = `
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); max-height: calc(100% - 64px); overflow-y: auto; overscroll-behavior: contain; }
 .nrl-squad-more-tray > .nrl-btn { justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrl-squad-more-tray > :not(.nrl-btn) { grid-column: 1 / -1; }
+.nrl-squad-more-tray > .nrl-btn[data-plan] { padding-block: 4px; white-space: normal; }
 .nrl-squad-more-label { padding: 4px 4px 0; font-family: var(--nrl-f-label); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-squad-focus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .nrl-squad-focus > .nrl-btn { min-height: 40px; padding: 0 6px; border-radius: 8px; font-size: 0.8125rem; }
@@ -137,7 +138,25 @@ const LINEUP_CSS = `
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) 11rem; gap: 8px; }
   .nrl-pitch-lane-label { flex-basis: 3.4rem; font-size: 0.5625rem; letter-spacing: 0.08em; }
   .nrl-pitch-cards { gap: 5px; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-face { flex-basis: 23px; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-tag { left: 0; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-inline: 4px; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-name { padding-right: 0; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-fit { top: auto; right: auto; bottom: 4px; left: 3px; }
   .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 8px; }
+  .nrl-lineup .nrl-screen-head { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 6px; }
+  .nrl-lineup .nrl-screen-head > .nrl-screen-titles { display: contents; }
+  .nrl-lineup .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / -1; min-width: 0; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools { gap: 4px; max-width: none; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools > .nrl-btn { padding-inline: 8px; }
+  .nrl-lineup-summary > span { display: inline-block; white-space: nowrap; }
+}
+@media (max-width: 560px) {
+  .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup .nrl-screen-tools { grid-row: 3; flex-wrap: wrap; justify-content: flex-end; }
+  .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
+  .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nrl-pitch-lane-label { flex-basis: 2.9rem; }
 }
 @media (max-width: 420px) {
   .nrl-lineup-body[data-has-booster] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
@@ -146,8 +165,9 @@ const LINEUP_CSS = `
 /* Short sheets (667×375, 956×330): the lanes share less height; the cards keep 44px to tap. */
 @media (max-height: 400px) {
   .nrl-lineup-field { padding: 4px 6px; gap: 2px; }
+  .nrl-pitch-lane { flex-basis: 44px; }
   .nrl-pitch-cards > .nrl-pcard, .nrl-btn.nrl-pitch-empty { min-height: 44px; }
-  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding: 3px 7px; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-block: 3px; }
   .nrl-side-cards > .nrl-pcard { min-height: 44px; }
 }
 /* At small touch sizes the native overlay scroll thumb can catch taps meant
@@ -350,7 +370,7 @@ export function openLineupScreen(): void {
   const kit = (): Kit => kitFromColors(getState().league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
 
   /** A card for `p` in `spot` (or a reserve, spot null): tap opens his page, a long press swaps. */
-  const card = (p: Player | null, spot: Spot | null, slotPos: Position | null, cover?: Player | null): HTMLElement => {
+  const card = (p: Player | null, spot: Spot | null, slotPos: Position | null, cover?: Player | null, tileName?: string): HTMLElement => {
     const label = spot?.kind === 'starter' ? POSITION_SHORT[slotPos!] : spot ? `B${spot.index + 1}` : '';
     if (!p) {
       // An empty slot or seat: a dashed card that starts the swap for it.
@@ -368,7 +388,7 @@ export function openLineupScreen(): void {
     const word = away ? `away at ${away.title}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
     const c = playerCard({
       portrait: portraitDataUrl(p.id, kit()),
-      name: shortName(p.name),
+      name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
       fitness: { tone: away || injured || banned ? 'alert' : fitnessTone(pct), word },
@@ -442,10 +462,19 @@ export function openLineupScreen(): void {
     const byId = new Map(s.squad.map((p) => [p.id, p] as const));
     const at = (id: string | null): Player | null => (id ? byId.get(id) ?? null : null);
 
+    const pitchNames = lineup.starters.map((id) => {
+      const p = at(id);
+      return p ? shortName(p.name) : '';
+    });
     // A man away at camp keeps his place on the sheet; the card says who covers him on the day.
     const coverCard = (slot: number, pos: Position): HTMLElement => {
       const p = at(lineup.starters[slot] ?? null);
-      return card(p, { kind: 'starter', slot }, pos, p && away.has(p.id) ? today.starters[slot] ?? null : undefined);
+      const name = pitchNames[slot]!;
+      // Put the slot first when even the initials match, so it survives an ellipsis.
+      const slotLabel = pos === 'winger' ? `W${slot - LINEUP_SLOTS.indexOf(pos) + 1}` : POSITION_SHORT[pos];
+      const tileName = pitchNames.some((other, i) => i !== slot && other.toUpperCase() === name.toUpperCase())
+        ? `${slotLabel} · ${name}` : name;
+      return card(p, { kind: 'starter', slot }, pos, p && away.has(p.id) ? today.starters[slot] ?? null : undefined, tileName);
     };
     // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
     field.replaceChildren(
@@ -545,7 +574,9 @@ export function openLineupScreen(): void {
       sub.textContent = 'Tap the card to swap';
       sub.title = sub.textContent;
     } else {
-      sub.textContent = `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} · ${fitCount}/${s.squad.length} fit${notes}`;
+      sub.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
+        el('span', { text: `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} ·` }), ' ',
+        el('span', { text: `${fitCount}/${s.squad.length} fit` })), notes);
       sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;
     }
     swapBtn.setAttribute('aria-pressed', String(choosing || swapping !== null));

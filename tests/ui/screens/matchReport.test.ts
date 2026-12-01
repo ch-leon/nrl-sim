@@ -8,6 +8,7 @@ import { fixtureBridge } from '../../../src/systems/competitionCalendar';
 import { drawOpenCup } from '../../../src/systems/openCup';
 import { cupDefinition } from '../../fixtures/competition';
 import { competitionRewardPromiseId } from '../../../src/data/competitionRewards';
+import { competitionHonours } from '../../../src/systems/competitionRewards';
 import { matchCashQuote } from '../../../src/data/financeRules';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
@@ -39,7 +40,7 @@ describe('match report (N9.5)', () => {
     expect(r.title).toBe('Round 3 · Full time');
     expect([r.home.score, r.away.score]).toEqual([result.homeScore, result.awayScore]);
     // A line per scorer, a minute per try.
-    const marks = (s: typeof r.home) => s.tries.flatMap((t) => t.match(/\d+'( \(bonus\))?/g) ?? []);
+    const marks = (s: typeof r.home) => s.tries.flatMap(({ marks }) => marks);
     expect([marks(r.home).length, marks(r.away).length]).toEqual(result.stats.tries);
     const goals = (id: string) => result.events.filter((e) => e.teamId === id && (e.kind === 'conversion' || e.kind === 'penalty-goal'));
     expect(r.home.goals).toEqual({ made: goals('player').filter((e) => e.detail === 'good').length, taken: goals('player').length });
@@ -52,10 +53,31 @@ describe('match report (N9.5)', () => {
   it('marks a bonus-zone try by what it is, never a bare "(5)" that reads as a try count (#423)', () => {
     const ev = (t: number, detail?: string): MatchEvent => ({ t, kind: 'try', teamId: 'player', player: 'Deakin Whitbread', ...(detail ? { detail } : {}) });
     const four: MatchResult = { ...result, homeScore: 17, awayScore: 0, events: [ev(3), ev(7), ev(8), ev(9, 'bonus')] };
-    const line = buildMatchReport(four, fixture, names, null).home.tries[0];
+    const line = buildMatchReport(four, fixture, names, null).home.tries[0]!.marks.join(', ');
     expect(line).toMatch(/9' \(bonus\)$/);
     expect(line).not.toContain('(5)');
     expect(line.match(/\d+'/g)).toHaveLength(4);
+  });
+
+  it('isolates right-to-left try-scorer names from their minutes and the goal tally (#624)', () => {
+    const name = 'محمد بن عبد الرحمن';
+    const evt = (t: number, kind: MatchEvent['kind'], player: string, detail?: string): MatchEvent =>
+      ({ t, kind, teamId: 'player', player, ...(detail === undefined ? {} : { detail }) });
+    const events = [evt(3, 'try', name), evt(7, 'try', 'Jack Taufa'), evt(17, 'try', name, 'bonus'),
+      evt(4, 'conversion', name, 'good'), evt(8, 'conversion', name, 'bad')];
+    stubDocument();
+    try {
+      const report = buildMatchReport({ ...result, homeScore: 15, awayScore: 0, events }, fixture, names, null);
+      const tree = openMatchReport(report) as unknown as StubNode;
+      const scoring = tree.querySelectorAll('.nrl-rp-detail')[0]!;
+      expect(scoring.children.map(child => [child.tagName, child.textContent])).toEqual([
+        ['BDI', name], ['BDI', 'Jack Taufa'],
+      ]);
+      expect(scoring.textContent).toBe(`Tries: ${name} 3', 17' (bonus) · Jack Taufa 7' · Goals 1/2`);
+    } finally {
+      closeModal();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('the numbers match the overlay’s tallies, side by side', () => {
@@ -253,11 +275,15 @@ describe('settled match payments', () => {
         { id: 'cash', outcomeId: 'win', policyId: 'cash', clubId: 'player', kind: 'cash', delta: 37_500 },
         { id: 'rep', outcomeId: 'win', policyId: 'rep', clubId: 'player', kind: 'reputation',
           advertisedDelta: 1, delta: 0, reputationBefore: 100, reputationAfter: 100 },
+        { id: 'title', outcomeId: 'title', policyId: 'honour', clubId: 'player', kind: 'honour',
+          title: 'Open Cup', squad: { clubId: 'player', clubName: state.clubName, players: [{ id: 'p1', name: 'Final Winner' }] } },
       ],
     }];
     const saved = leagueFixtureView(instance, actual);
     const result = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
     const original = structuredClone(state);
+    const trophies = competitionHonours(original, state.clubId);
+    expect(trophies).toHaveLength(1);
     stubDocument();
     try {
       loadState(state);
@@ -277,6 +303,7 @@ describe('settled match payments', () => {
         expect(prize.words()).toMatch(/Extra Open Cup prize.*Cash received.*\$37,500.*Base payment for this match.*\$7,500/);
         closeModal();
         expect(getState()).toEqual(original);
+        expect(competitionHonours(getState(), state.clubId)).toEqual(trophies);
       }
     } finally {
       closeModal();

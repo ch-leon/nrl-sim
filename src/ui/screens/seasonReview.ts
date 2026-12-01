@@ -93,8 +93,11 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
   ensureHistoryStyles();
   const r = entry.review ?? {};
   const body = el('div', { class: 'nrl-review-body' });
-  const line = (label: string, text: string, cls = ''): HTMLElement =>
-    el('div', { class: `nrl-review-line ${cls}`.trim() }, el('span', { class: 'nrl-label', text: label }), el('span', { text }));
+  const line = (label: string, value: string | (Node | string)[], cls = ''): HTMLElement =>
+    el('div', { class: `nrl-review-line ${cls}`.trim() }, el('span', { class: 'nrl-label', text: label }),
+      el('span', {}, ...(typeof value === 'string' ? [value] : value)));
+  // Isolate the name, not its adjoining count or age (#624).
+  const nameCount = (name: string, count: number): (Node | string)[] => [el('bdi', { text: name }), ` (${count})`];
 
   const toHistory = (): void => { closeScreen(); (opts.back ?? openHistoryScreen)(); };
   const history = opts.back ? backButton('History', toHistory) : button('History', toHistory, { class: 'nrl-btn-outline' });
@@ -143,8 +146,12 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
     }
     season.append(line('Rewards', 'No extra title cash, board grant or salary-cap prize. Ordinary played-match income is recorded in the books.'));
   }
-  if (entry.topScorer) season.append(line('Top try-scorer', `${entry.topScorer.name} (${entry.topScorer.tries})`));
-  if (r.potm) season.append(line('Player of the match', fmtPotmTotal(r.potm)));
+  if (entry.topScorer) season.append(line('Top try-scorer', nameCount(entry.topScorer.name, entry.topScorer.tries)));
+  if (r.potm) {
+    const { total, best } = r.potm;
+    const awards = fmtPotmTotal({ total });
+    season.append(line('Player of the match', best ? [awards, ' · most: ', ...nameCount(best.name, best.count)] : awards));
+  }
   if (r.board) {
     const b = r.board;
     const verdict = b.sacked ? 'sacked' : b.missed === 0 ? 'all met' : `${b.met} met, ${b.missed} missed`;
@@ -160,7 +167,9 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
     const books = seasonBooks(getState(), entry.season);
     club.append(line('Money', `${fmtMoneyInOut(r.money)}${books ? ` · closed on ${fmtMoney(books.closing)}` : ''}`, moneyLineBad(books?.closing) ? 'nrl-review-bad' : ''));
   }
-  if (r.retired && r.retired.length > 0) club.append(line('Retired', r.retired.map((p) => `${p.name} (${p.age})`).join(', ')));
+  if (r.retired && r.retired.length > 0) {
+    club.append(line('Retired', r.retired.flatMap((p, i) => [...(i ? [', '] : []), ...nameCount(p.name, p.age)])));
+  }
   if (r.juniors) club.append(line('Academy', `${r.juniors} prospect${r.juniors === 1 ? '' : 's'} in the free-agent pool`));
   if (r.movers && r.movers.length > 0) club.append(line('Rivals', fmtMovers(r.movers)));
   body.append(el('div', { class: 'nrl-review-lines' }, season, ...(club.childElementCount > 0 ? [club] : [])));

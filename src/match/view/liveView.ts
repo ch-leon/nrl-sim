@@ -137,8 +137,11 @@ export class LiveView {
     if (ctx.quickTap) ctx.drawnTick = drawn;
     const pickup = cur.groundPickup;
     const age = pickup ? drawn - pickup.tick : 0;
-    const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder && !prev.ball.flight
-      && prev.ball.lift === 0 && prev.ball.x === pickup.at.x && prev.ball.y === pickup.at.y;
+    const incoming = prev.ball.flight;
+    const pickupFrom = incoming?.grubber && incoming.arrivesTick === cur.tick ? incoming.to
+      : !incoming && prev.ball.lift === 0 ? prev.ball : undefined;
+    const reaching = !!pickup && age < 0 && cur.tick === pickup.tick && prev.tick === pickup.tick - 1 && !prev.ball.holder
+      && pickupFrom?.x === pickup.at.x && pickupFrom.y === pickup.at.y;
     const project = (pos: Vec) => {
       const f = toFieldPt(pos);
       return this.s.fieldToWorld(f.fx, f.fy);
@@ -320,7 +323,7 @@ export class LiveView {
       const h = cur.players.find((q) => q.side === cb.holder!.side && q.slot === cb.holder!.slot);
       const hand = h && screenFacing(h, this.before(prev, h), this.screenDir).left ? -4 : 4;
       this.s.ball.place(bw.x + hand, bw.y, lift, bw.y + 1.01 + cb.holder.slot * 0.001, motion);
-      const drawn = layout?.feet.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
+      const drawn = (layout?.feet ?? (pickup ? points : undefined))?.find(p => p.player.side === cb.holder!.side && p.player.slot === cb.holder!.slot);
       this.s.focus?.carrier(brk ? null : { side: cb.holder.side, x: drawn?.x ?? bw.x, y: drawn?.y ?? bw.y });
     } else if (flight && grubber && drawn >= flight.startedTick && (drawn < flight.arrivesTick || finishesOnTurf)) {
       const u = (drawn - flight.startedTick) / (flight.arrivesTick - flight.startedTick);
