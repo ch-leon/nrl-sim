@@ -47,7 +47,7 @@ export async function runCoachName(browser) {
         await openNav(page, 'news');
         await page.waitForSelector('.nrl-news');
         const news = await page.locator('.nrl-news').textContent();
-        record.board = `${address}, the board's objectives for our first season in the league:`;
+        record.board = `${address}, here's what the board wants in our first season in the league.`;
         if (!news.includes(record.board)) record.problems.push('season-1 board objectives missing from News');
         await page.screenshot({ path: join(out, `${tag}-news.png`) });
         // Reload through the real save path and confirm identity survives (or stays absent).
