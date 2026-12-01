@@ -16,9 +16,9 @@ import { traitLevel } from '../../../data/traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { PROP, ROLES } from '../roles';
 import { other, type Player, type ScriptedPlay } from './types';
-import { LiveCalls } from './calls';
+import { LivePairingRecords } from './pairingRecords';
 
-export abstract class LiveSetPlays extends LiveCalls {
+export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
 
   /** A side's plays as the sim runs them (its sheet's, none when `plays.on` is 0). */
@@ -163,6 +163,7 @@ export abstract class LiveSetPlays extends LiveCalls {
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;
     const by = pending ? 'coach' : 'half';
+    this.recordCutOutLaunch(id, caller, men[men.length - 1]!, edge);
     this.pendingPlay[side] = null;
     this.playUsed[side] = true;
     const used = this.autoUsed[side];

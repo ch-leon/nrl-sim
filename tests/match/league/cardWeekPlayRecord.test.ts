@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { sideSheet } from '../../../src/match/balance/measure';
+import type { Side } from '../../../src/match/core/snapshot';
+import { cardWeekPlayLine } from '../../../src/match/league/cardWeekPlay';
+import { LiveSim } from '../../../src/match/league/live';
+import { FULLBACK, KICKER, PROP } from '../../../src/match/league/roles';
+
+// Enter a real pass flight at contact, then run the engine's landing logic. The
+// scripted catch roll selects each branch without changing the ordinary sim.
+class OffloadRecord extends LiveSim {
+  constructor(readonly sideUnderTest: Side, enabled = true) {
+    const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
+    const own = sideUnderTest === 'home' ? home : away;
+    if (enabled) own.cardWeekPairings = true;
+    super(home, away, 42);
+    this.phase = { kind: 'play' };
+    this.attacking = sideUnderTest;
+    this.dir = this.dirOf(sideUnderTest);
+    this.callState[sideUnderTest].attack = 'offload';
+    this.ball = { kind: 'held', by: this.indexOf(this.prop) };
+  }
+
+  get prop() { return this.at(this.sideUnderTest, PROP); }
+  get result() { return this.events.flatMap(e => e.cardWeekPlay ? [e.cardWeekPlay] : []); }
+
+  begin() {
+    this.recordPropCarry(this.prop);
+    this.resolvePairings();
+    this.recordPropCarry(this.prop);
+  }
+
+  land(slot: number, roll: number, preferred: boolean) {
+    const target = this.at(this.sideUnderTest, slot);
+    this.prop.body.pos = { x: 60, y: 32 };
+    target.body.pos = { x: 60 - 2 * this.dir, y: 34 };
+    this.pass(this.prop, target, 0.04, 0);
+    this.recordOffloadRelease(this.prop, target, preferred);
+    if (this.ball.kind !== 'flight') throw new Error('Expected a pass');
+    target.body.pos = { ...this.ball.to };
+    this.tick = this.ball.t0 + this.ball.ticks;
+    this.rng.next = () => roll;
+    this.landings();
+    this.resolvePairings();
+  }
+
+  endCarry(slot: number, metres: number) {
+    const runner = this.at(this.sideUnderTest, slot);
+    runner.body.pos.x += this.dir * metres;
+    this.pass(runner, this.prop, 0, 0);
+    this.resolvePairings();
+    // Same slot reused between this carry and the next screen render.
+    runner.key = 'replacement';
+    runner.name = 'Replacement';
+    this.resolvePairings();
+  }
+
+  stopCall() {
+    this.callState[this.sideUnderTest].attack = null;
+    this.resolvePairings();
+  }
+}
+
+describe('resolved Card Week outcomes', () => {
+  it.each(['home', 'away'] as const)('credits signed post-catch metres toward the %s try line exactly once', side => {
+    const sim = new OffloadRecord(side);
+    sim.begin();
+    sim.land(FULLBACK, 0.99, true);
+    expect(sim.result).toEqual([]);
+    sim.endCarry(FULLBACK, 8);
+    expect(sim.result).toHaveLength(1);
+    const play = sim.result[0]!;
+    expect(play).toMatchObject({ play: 'offload', matched: true, receiver: { slot: FULLBACK }, outcome: 'carry', metres: 8, turnover: false });
+    expect(play.receiver!.key).not.toBe('replacement');
+    expect(cardWeekPlayLine(play)).toContain('makes 8 m');
+  });
+
+  it('credits a contained fallback receiver, and never the absent fullback', () => {
+    const sim = new OffloadRecord('home');
+    sim.begin();
+    sim.land(KICKER, 0.99, false);
+    sim.endCarry(KICKER, 0);
+    expect(sim.result[0]).toMatchObject({ matched: false, receiver: { slot: KICKER }, outcome: 'carry', metres: 0 });
+    expect(cardWeekPlayLine(sim.result[0]!)).toContain('contained at the catch');
+  });
+
+  it('describes a spill and resulting turnover without inventing a receiver or metres', () => {
+    const sim = new OffloadRecord('home');
+    sim.begin();
+    sim.land(FULLBACK, 0, true);
+    expect(sim.result[0]).toMatchObject({ outcome: 'spill', turnover: true, target: { slot: FULLBACK }, spilledBy: { slot: FULLBACK } });
+    expect(sim.result[0]).not.toHaveProperty('receiver');
+    expect(sim.result[0]).not.toHaveProperty('metres');
+    expect(cardWeekPlayLine(sim.result[0]!)).toContain('Opposition ball');
+  });
+
+  it('counts a carry with no release once and leaves ordinary careers alone', () => {
+    for (const enabled of [true, false]) {
+      const sim = new OffloadRecord('home', enabled);
+      sim.begin();
+      sim.stopCall();
+      sim.stopCall();
+      expect(sim.result.map(p => p.outcome)).toEqual(enabled ? ['no-release'] : []);
+    }
+  });
+});

@@ -464,7 +464,14 @@ export abstract class LivePositioning extends LiveContact {
       const lead = carrier ?? receiver!;
       const pool = attackers.filter((p) => p !== lead && p !== this.dummyHalf(atk) && !this.locked(p) && this.tick >= p.busyUntil && !this.anticipatingGrubber(p));
       pool.sort((a, b) => dist(a.body.pos, lead.body.pos) - dist(b.body.pos, lead.body.pos));
-      supports.push(...pool.slice(0, 2));
+      const fullback = carrier && ph.kind === 'play' ? this.calledOffloadSupport(carrier) : null;
+      if (fullback && pool.includes(fullback)) {
+        supports.push(fullback);
+        const other = pool.find(p => p !== fullback);
+        if (other) supports.push(other);
+      } else {
+        supports.push(...pool.slice(0, 2));
+      }
     }
     const handoverMarkers = ph.kind === 'ruck' && ph.handover && ph.stage !== 'dh' ? this.currentMarkers() : [];
     const spots = supportSpots(anchor, this.dir);

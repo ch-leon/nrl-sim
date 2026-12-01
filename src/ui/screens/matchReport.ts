@@ -11,6 +11,7 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
+import { cardWeekPlayLine } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
 import type { MatchCashQuote } from '../../data/financeRules';
@@ -78,6 +79,7 @@ export interface MatchReport {
   note: string;
   /** The commentary's summary (N15.2), first lines first: the card shows as many as fit. */
   summary: string[];
+  cardWeekPlays?: string[];
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
   rows: ReportRow[];
@@ -209,6 +211,7 @@ export function buildMatchReport(
     away,
     note,
     summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }),
+    cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,
     potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, short: potmShort } : null,
@@ -623,6 +626,9 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {}): HTMLElem
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(r.payments ? paymentSections(r.payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
+    ...(r.cardWeekPlays?.length ? [el('details', { class: 'nrl-report-changes' },
+      el('summary', { text: `Card Week plays (${r.cardWeekPlays.length})` }),
+      ...r.cardWeekPlays.map(text => el('p', { class: 'nrl-report-change', text })))] : []),
     ...changes,
     // #368: on a loss, "Why did I lose?" folds under them, so the scorers stay above the fold.
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),

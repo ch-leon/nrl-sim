@@ -69,6 +69,8 @@ export interface SideSpec {
 }
 
 export interface ScenarioSpec {
+  /** Replay one of the legal Card Week draft choices as the home side. */
+  cardWeekDraft?: import('./cardWeekDraft').DraftTrial;
   name: string;
   home: SideSpec;
   away: SideSpec;
@@ -117,6 +119,7 @@ export interface PlanRule {
 
 export interface CallRule {
   call: CoachCall;
+  play?: PlayId;
   /** Only with this many tackles made in the set; any time it is allowed when absent. */
   tackle?: number;
 }
@@ -172,8 +175,16 @@ export function checkPlan(p: Plan): string[] {
     if (s.bothWays && !s.track) errs.push(`${s.name}: bothWays needs track, the side whose wins are pooled`);
     if (s.weather !== undefined && !['clear', 'rain', 'wind'].includes(s.weather)) errs.push(`${s.name}: weather must be clear / rain / wind`);
     if (s.aiCoach !== undefined && (!Array.isArray(s.aiCoach) || s.aiCoach.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: aiCoach must list home / away`);
+    if (s.cardWeekDraft && (!['cut-out-winger', 'offload'].includes(s.cardWeekDraft.play)
+      || !['common', 'higher-rated', 'partner-absent'].includes(s.cardWeekDraft.pick)
+      || Object.keys(s.home ?? {}).length > 0 || s.bothWays || s.away?.squad)) {
+      errs.push(`${s.name}: Card Week draft needs a known play and pick, an empty home spec and a fixed opponent in the written orientation`);
+    }
     for (const side of ['home', 'away'] as const) {
-      for (const r of s.calls?.[side] ?? []) if (!isCoachCall(r.call)) errs.push(`${s.name}: unknown call "${String(r.call)}" for ${side}`);
+      for (const r of s.calls?.[side] ?? []) {
+        if (!isCoachCall(r.call)) errs.push(`${s.name}: unknown call "${String(r.call)}" for ${side}`);
+        if ((r.call === 'set-play' && !isPlayId(r.play)) || (r.play !== undefined && r.call !== 'set-play')) errs.push(`${s.name}: set-play calls must name a valid play`);
+      }
     }
     if (s.breakRule !== undefined && (!Array.isArray(s.breakRule) || s.breakRule.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: breakRule must list home / away`);
     for (const r of s.plans ?? []) {

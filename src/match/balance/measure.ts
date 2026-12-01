@@ -31,6 +31,10 @@ import { POSITION_GROUPS, type Cell, type SideSpec } from './plan';
 import { KickReturns, kickReturnStats, type KickReturnStats } from './kickReturns';
 import { FLOW, FirstReceivers, LAST_TACKLES, ORIGINS, PlayWatch, RECEIVERS, ScoreLine, TERRITORY, Territory, TapWatch, emptyTapSamples, type TapSamples, type FlowKey, type LastTackleKey, type OriginKey, type ReceiverKey, type TerritoryKey } from './watch';
 
+import { measureDraftPlays, type DraftSample, type prepareDraftTrial } from './cardWeekDraft';
+
+type DraftFixture = Awaited<ReturnType<typeof prepareDraftTrial>>;
+
 type DartSample = { attempts: number; chosen: number };
 type DartGroup = 'all' | 'fresh' | 'tired' | 'mixed' | 'unmarked';
 const DART_GROUPS: readonly DartGroup[] = ['all', 'fresh', 'tired', 'mixed', 'unmarked'];
@@ -168,6 +172,7 @@ export interface WatchStats {
 }
 
 export interface CellResult {
+  cardWeekDraft?: { info: DraftFixture['info']; samples: DraftSample[] };
   variant: string;
   scenario: string;
   tuning: Record<string, number>;
@@ -636,7 +641,7 @@ const MAX_TICKS = 100_000;
  * matches unless the scenario (or else the plan) gives `minutes`: then one
  * stretch of that long from a kick-off.
  */
-export function measureCell(cell: Cell, seeds: number, planMinutes?: number, seedStart = 1): CellResult {
+export function measureCell(cell: Cell, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture): CellResult {
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});
@@ -648,6 +653,10 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     // Flat and club sides once; squad-built sides (N12.2) a new pair every seed.
     const squads = cell.scenario.home.squad !== undefined || cell.scenario.away.squad !== undefined;
     const fixed = squads ? null : scenarioSides(cell.scenario.home, cell.scenario.away, seedStart);
+    const trial = cell.scenario.cardWeekDraft;
+    if (trial && (!draft || !fixed)) throw new Error('Prepare the Card Week draft fixture before measuring');
+    if (fixed && draft) fixed.home = draft.sheet;
+    const draftSamples: DraftSample[] = [];
     const nineSum = { home: 0, away: 0 };
     const edge = scenarioEdge(cell.scenario.home, cell.scenario.away);
     const perSeed: Record<CountKey, number>[] = [];
@@ -725,8 +734,8 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         if (rules) {
           for (const written of ['home', 'away'] as const) {
             const side = onSim(written);
-            const r = (rules[written] ?? []).find((x) => (x.tackle === undefined || x.tackle === sim.tackleCount) && sim.callRefusal(side, x.call) === null);
-            if (r) callList.push({ tick: sim.tick + 1, side, call: r.call });
+            const r = (rules[written] ?? []).find((x) => (x.tackle === undefined || x.tackle === sim.tackleCount) && sim.callRefusal(side, x.call, x.play) === null);
+            if (r) callList.push({ tick: sim.tick + 1, side, call: r.call, ...(r.play ? { play: r.play } : {}) });
           }
         }
         if (planRules.length) {
@@ -790,6 +799,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
           nextLegs += 3;
         }
       }
+      if (trial && !flip) draftSamples.push(measureDraftPlays(events, trial, seed));
       if (track) {
         const trackedSide = onSim(track);
         if (cell.variant.tuning?.['balanceFixture.wingerSpeed'] !== undefined) {
@@ -892,6 +902,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     return {
       variant: cell.variant.name,
       scenario: cell.scenario.name,
+      ...(draft ? { cardWeekDraft: { info: draft.info, samples: draftSamples } } : {}),
       tuning: { ...(cell.variant.tuning ?? {}) },
       seeds,
       minutes,

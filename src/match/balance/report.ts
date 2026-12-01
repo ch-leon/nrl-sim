@@ -89,7 +89,7 @@ export function reportMarkdown(r: ReportInput): string {
     'Penalties count whistles, including recalls. penaltiesWaived counts offsides where the referee called advantage over.',
     '',
   );
-  out.push(...weeklyFatigueTable(r.results));
+  out.push(...weeklyFatigueTable(r.results), ...draftTrialTable(r.results));
   const scenarios = [...new Set(r.results.map((x) => x.scenario))];
   for (const sc of scenarios) {
     const rows = r.results.filter((x) => x.scenario === sc);
@@ -157,6 +157,34 @@ export function reportMarkdown(r: ReportInput): string {
   const secs = r.results.reduce((a, x) => a + x.ms, 0) / 1000;
   out.push(`_${r.results.length} cells in ${secs.toFixed(0)} s._`, '');
   return out.join('\n');
+}
+
+/** Raw opportunity counts per disjoint group; never substitute zero for an empty rate. */
+function draftTrialTable(rows: readonly CellResult[]): string[] {
+  const trials = rows.filter(row => row.cardWeekDraft);
+  if (!trials.length) return [];
+  const out = ['## Card Week draft choices', '',
+    '| Scenario | Match seeds | Opportunities | Catches | Useful wing carries | Fullback m | All receiver m | Other receiver catches on offloads | No release | Spills | Turnovers | Wing carries / opportunity | Fullback m / opportunity |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
+  for (const row of trials) {
+    const samples = row.cardWeekDraft!.samples;
+    // The predeclared comparison uses 1–20 and 21–40. Keep each subsequent 20 separate on extension.
+    for (let i = 0; i < samples.length; i += 20) {
+      const group = samples.slice(i, i + 20);
+      const sum = (key: Exclude<keyof typeof group[number], 'moment'>) => group.reduce((n, s) => n + s[key], 0);
+      const n = sum('opportunities');
+      const useful = sum('usefulWingCarries');
+      const fullback = sum('fullbackMetres');
+      out.push('| ' + [row.scenario, group[0]!.seed + '–' + group[group.length - 1]!.seed, n, sum('catches'),
+        useful, fullback, sum('allMetres'), sum('fallbackCatches'), sum('noRelease'), sum('spills'), sum('turnovers'),
+        n ? (useful / n).toFixed(3) : '—', n ? (fullback / n).toFixed(3) : '—'].join(' | ') + ' |');
+    }
+  }
+  for (const trial of trials) {
+    const freq = trial.cardWeekDraft!.info.offloadOffers;
+    if (freq) out.push('', `Common Jets fullback offers for this squad: ${freq.jets} in ${freq.draws} draws (${freq.fullbacks} draws offered a Common fullback).`);
+  }
+  return [...out, ''];
 }
 
 function weeklyFatigueTable(rows: readonly CellResult[]): string[] {
