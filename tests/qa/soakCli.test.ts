@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 it('rejects tuning before the fixed career-agency gate can start any careers', () => {
@@ -11,3 +11,11 @@ it('rejects tuning before the fixed career-agency gate can start any careers', (
   expect(result.stderr).toContain('tuning');
   expect(result.stderr).not.toContain('--jobs must be a positive integer');
 }, 15_000);
+
+it('routes the named persona command to League without changing the Classic or generic soak commands', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const classic = 'vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard';
+  expect(scripts.soak).toBe('vite-node scripts/soak.ts --');
+  expect(scripts['soak:personas:classic']).toBe(classic);
+  expect(scripts['soak:personas']).toBe(`${classic} --career-mode league`);
+});
