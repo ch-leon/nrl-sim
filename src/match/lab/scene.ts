@@ -191,7 +191,9 @@ export class LabScene extends MatchScene {
       r.setSpeed(chosen);
       this.previewTick = r.tick;
     } else r.update(delta);
-    this.view?.draw(r.prev, r.cur, r.alpha, r.playing ? shownSpeed : 0.001, this.breakClock.advance(r.cur, delta, shownSpeed, r.finished));
+    // Step and seek select a whole snapshot. A pause between ticks keeps its fractional frame.
+    const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
+    this.view?.draw(r.prev, r.cur, alpha, r.playing ? shownSpeed : 0.001, this.breakClock.advance(r.cur, delta, shownSpeed, r.finished));
     // The close-up MatchScene picked for a big moment eases back out after a beat.
     if (this.closeupUntil && time > this.closeupUntil) {
       this.closeupUntil = 0;

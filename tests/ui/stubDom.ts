@@ -35,6 +35,7 @@ export class StubNode {
   }
 
   get children(): StubNode[] { return this.childNodes.filter((c) => c.tagName !== '#TEXT'); }
+  get childElementCount(): number { return this.children.length; }
   get textContent(): string { return this.childNodes.length ? this.childNodes.map((c) => c.textContent).join('') : this.text; }
   set textContent(v: string) { this.replaceChildren(); this.text = v; }
   set innerHTML(v: string) { this.textContent = v; }

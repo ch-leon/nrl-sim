@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { appearanceFor, HEAD_OPTIONS, MOVEMENT_POSES, type Movement } from '../../../src/art/prototype/player';
-import { buildKit } from '../../../src/art/match/kit';
+import { appearanceFor, HEAD_OPTIONS, HEIGHT, PAINT_H, MOVEMENT_POSES, prototypeUpperAt, type Movement } from '../../../src/art/prototype/player';
+import { drawHead } from '../../../src/art/prototype/head';
+import { buildKit, OUTLINE } from '../../../src/art/match/kit';
 import { drawLivePlayer } from '../../../src/art/match/livePlayer';
 import { opaqueBounds } from '../../../src/art/match/players';
-import { headSpot } from '../../../src/art/match/lookUp';
 
 const kit = buildKit(0xe6b632, 0x21394a, 'sleeves');
 const movements = Object.keys(MOVEMENT_POSES) as Movement[];
@@ -56,15 +56,41 @@ describe('movement pose artwork (#698)', () => {
         .toEqual(drawLivePlayer(look, kit, 'run', 0, facing, false, gait, 0, 0, movement).data);
     }
   });
-  it('tips the head at the movement anchor and preserves every pixel below the chin', () => {
+  it('keeps the gaze on the moving shoulders and preserves every pixel below the chin', () => {
     for (const movement of movements) for (const gait of [0, 1, 3, 4]) for (const facing of ['front', 'back', 'side'] as const) for (const tired of [0, 2]) {
-      const at = headSpot('run', gait, gait, tired, base.stature, movement);
+      const { headY } = prototypeUpperAt(base.build, 'run', gait, gait, tired, movement);
+      const collar = headY + HEIGHT - PAINT_H - base.stature + 17;
       const straight = drawLivePlayer(base, kit, 'run', gait, facing, false, gait, tired, 0, movement);
       const up = drawLivePlayer(base, kit, 'run', gait, facing, false, gait, tired, 2, movement);
       expect(up.data).not.toEqual(straight.data);
-      expect(up.data.subarray((at.y + 17) * up.w * 4)).toEqual(straight.data.subarray((at.y + 17) * up.w * 4));
+      expect(up.data.subarray(collar * up.w * 4)).toEqual(straight.data.subarray(collar * up.w * 4));
       const bounds = opaqueBounds(up)!;
       expect(bounds.x0).toBeGreaterThan(0); expect(bounds.x1).toBeLessThan(up.w - 1);
+    }
+  });
+  it('raises the eye line without rolling the crown, displacing the jaw, or losing the hair swing', () => {
+    for (const head of HEAD_OPTIONS) for (const facing of ['front', 'side', 'back'] as const) {
+      const look = { ...base, head };
+      const neutral = drawHead(look, kit, facing, 1);
+      const glance = drawHead(look, kit, facing, 1, 1);
+      const high = drawHead(look, kit, facing, 1, 2);
+      expect(glance.data).not.toEqual(neutral.data);
+      expect(high.data).not.toEqual(glance.data);
+      expect(high.data.subarray(0, 7 * high.w * 4)).toEqual(neutral.data.subarray(0, 7 * high.w * 4));
+      for (let x = 0; x < high.w; x++) {
+        expect(high.get(x, 16).alpha).toBe(neutral.get(x, 16).alpha);
+      }
+      if (facing === 'back') {
+        expect(Array.from({ length: high.h }, (_, y) => high.get(6, y).color)).not.toContain(0xfff4dc);
+      } else {
+        const eyeX = facing === 'front' ? 6 : 12;
+        const eyeY = ['headband', 'headgear', 'curls'].includes(head) ? 8 : 7;
+        expect(high.get(eyeX, eyeY).color).toBe(OUTLINE);
+        expect(high.get(eyeX, eyeY + (facing === 'front' ? 2 : 1)).color).toBe(0xfff4dc);
+      }
+      if (['mullet', 'ponytail', 'braids', 'headband'].includes(head)) {
+        expect(high.data).not.toEqual(drawHead(look, kit, facing, -1, 2).data);
+      }
     }
   });
   it('does not apply movement to shared ruck, contact and moment artwork', () => {

@@ -9,9 +9,8 @@ import { EYES_UP, eyesUp, flightPeak } from '../../../src/match/view/eyesUp';
 import { pictureContext, playerPicture } from '../../../src/match/view/playerPicture';
 import { PlayerFrameCache } from '../../../src/scenes/matchPlayers';
 import { kitFromColors } from '../../../src/art/match/kit';
-import { appearanceFor } from '../../../src/art/prototype/player';
+import { appearanceFor, HEIGHT, PAINT_H, prototypeUpperAt } from '../../../src/art/prototype/player';
 import { drawLivePlayer } from '../../../src/art/match/livePlayer';
-import { headSpot } from '../../../src/art/match/lookUp';
 
 interface Tick { prev: Snapshot; cur: Snapshot; kick: string }
 
@@ -103,14 +102,15 @@ describe('eyes on the bomb (#671)', () => {
     for (const facing of ['front', 'back', 'side'] as const) for (const [action, frame, stride] of [['idle', 0, undefined], ['idle', 1, undefined], ['run', 2, 2], ['run', 4, 9]] as const) {
       const base = drawLivePlayer(look, kit, action, frame, facing, false, stride, 0, 0);
       const up = drawLivePlayer(look, kit, action, frame, facing, false, stride, 0, 2);
-      const at = headSpot(action, frame, stride, 0, look.stature);
+      const { headY } = prototypeUpperAt(look.build, action, frame, stride);
+      const collar = headY + HEIGHT - PAINT_H - look.stature + 17;
       let moved = 0;
       for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
         const a = base.get(x, y);
         const b = up.get(x, y);
         if (a.alpha !== b.alpha || a.color !== b.color) {
           moved++;
-          expect(y).toBeLessThan(at.y + 17);
+          expect(y).toBeLessThan(collar);
         }
       }
       expect(moved).toBeGreaterThan(0);

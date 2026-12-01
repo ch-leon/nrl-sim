@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MOMENT_ACTIONS, drawMomentPlayer, momentPoseAt } from '../../../src/art/match/moments';
-import { appearanceFor, HEAD_OPTIONS, drawPrototypePlayer } from '../../../src/art/prototype/player';
+import { MOMENT_ACTIONS, drawMomentPlayer, highBallAnchor, momentLift, momentPoseAt } from '../../../src/art/match/moments';
+import { appearanceFor, CENTRE, FOOT, HEAD_OPTIONS, drawPrototypePlayer } from '../../../src/art/prototype/player';
 import { opaqueBounds } from '../../../src/art/match/players';
 import { buildKit } from '../../../src/art/match/kit';
 import { add } from '../../../src/art/prototype/tackle';
@@ -46,23 +46,46 @@ describe('big-moment artwork', () => {
         .toEqual(drawPrototypePlayer(look, kit, 'carry', 0, 'front', true, gait).data);
     }
   });
-  it('shows open hands clear of the head, with sleeves joining the raised arms to the jersey', () => {
+  it('brings both short arms up to the high ball with sleeves joining them to the jersey', () => {
     const darkKit = buildKit(0x583d33, 0x191720, 'sleeves');
-    for (const build of ['lean', 'stocky'] as const) for (const frame of [1, 2]) {
+    for (const build of ['lean', 'stocky'] as const) for (const frame of [2, 3]) {
       const look = { ...appearanceFor('captain'), build, skin: 0x78513c, stature: 0 };
-      const pixels = drawMomentPlayer(look, darkKit, 'bombContest', frame, 'front', false);
-      const { pose } = momentPoseAt('bombContest', frame);
+      const pixels = drawMomentPlayer(look, darkKit, 'highReach', frame, 'front', false);
+      const { pose, near, far, ball } = momentPoseAt('highReach', frame);
       const y = pose.shoulder[1]; // raised shoulder row −2, plus two spare rows in the final texture
-      for (const [side, color] of [[1, darkKit.jersey], ...(frame === 2 ? [[-1, darkKit.jerseyShade]] : [])] as const) {
-        for (let row = y; row <= y + 3; row++) {
-          const shoulder = pose.shoulder[0] + side! * (row <= y + 1 ? 5 : 3);
+      for (const [side, color] of [[1, darkKit.jersey], [-1, darkKit.jerseyShade]] as const) {
+        for (let row = y + 2; row <= y + 3; row++) {
+          const shoulder = pose.shoulder[0] + side * 3;
           expect([shoulder - 1, shoulder, shoulder + 1, shoulder + 2].some(x => pixels.get(x, row).color === color)).toBe(true);
         }
       }
-      const hasHand = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
-        .some(x => [10, 11, 12, 13, 14].some(row => pixels.get(x, row).color === look.skin));
-      expect(hasHand(29, 35)).toBe(true);
-      if (frame === 2) expect(hasHand(9, 13)).toBe(true);
+      for (const [shoulder, palm] of [[-2, far], [5, near]] as const) {
+        const at = bentContactArm(add(pose.shoulder, shoulder, -2), palm).hand;
+        expect(pixels.get(at[0] + 1, at[1] + 1).color).toBe(look.skin); // open fingertip, including the two spare rows
+        if (frame === 3) expect(distance(at, add(ball, 4.5, 3.5))).toBeLessThan(7);
+      }
+    }
+  });
+  it('uses the same palms and ball centre on the final empty reach and first owned frame', () => {
+    expect([0, 1, 2, 3].map(f => momentLift('highReach', f))).toEqual([0, 1, 3, 6]);
+    expect([0, 1, 2, 3, 4, 5].map(f => momentLift('airCatch', f))).toEqual([6, 4, 2, 0, 0, 0]);
+    for (const facing of ['front', 'side', 'back'] as const) for (const stature of [-2, 2]) {
+      const look = { ...appearanceFor('captain'), stature };
+      const empty = drawMomentPlayer(look, kit, 'highReach', 3, facing, false);
+      const missed = drawMomentPlayer(look, kit, 'airCatch', 0, facing, false);
+      const caught = drawMomentPlayer(look, kit, 'airCatch', 0, facing, true);
+      const at = highBallAnchor(look);
+      const x0 = at.x + CENTRE - 4.5, y0 = at.y + FOOT - 3.5;
+      expect(missed.data).toEqual(empty.data);
+      // Both white panels stay exposed between the hands on the first owned frame.
+      for (const x of [x0 + 2, x0 + 6]) {
+        expect(caught.get(x, y0 + 2).color).toBe(0xffffff);
+        expect(empty.get(x, y0 + 2).color).not.toBe(0xffffff);
+      }
+      for (let y = 0; y < caught.h; y++) for (let x = 0; x < caught.w; x++) {
+        // Allow the edge outline that appears where the ball meets transparent turf.
+        if (x < x0 - 1 || x > x0 + 9 || y < y0 - 1 || y > y0 + 6) expect(caught.get(x, y)).toEqual(empty.get(x, y));
+      }
     }
   });
   it('plants both boots as the hand dips to the turf and tucks into the carry', () => {

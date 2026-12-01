@@ -5,6 +5,7 @@ import type { PlayerAnim } from '../art/match/players';
 import type { RingStyle } from '../art/match/kitClash';
 import { liveRingPixels, RING_SCALE } from '../match/view/ringTexture';
 import { appearanceFor, playerBallAnchor, WIDTH, HEIGHT, CENTRE, FOOT, type Appearance } from '../art/prototype/player';
+import { highBallAnchor } from '../art/match/moments';
 import { drawLivePlayer } from '../art/match/livePlayer';
 import { CONTACT_W, CONTACT_H, CONTACT_X, CONTACT_FOOT, drawContact, offloadBallCentre } from '../art/prototype/contact';
 import type { MatchArtRegistry } from './matchArt';
@@ -53,7 +54,9 @@ export class PlayerFrameCache {
     const action = p.action === 'airCatch' && p.frame === 4 ? 'land'
       : p.action === 'catch' || p.action === 'pass' || p.action === 'intercept' || p.action === 'dummyPass' ? p.action : 'carry';
     const frame = p.action === 'airCatch' && p.frame >= 4 ? 0 : p.frame;
-    const at = playerBallAnchor(this.look(p.who), action, frame, p.strideFrame, p.tired, p.movement, p.facing);
+    const look = this.look(p.who);
+    const at = p.action === 'highReach' || (p.action === 'airCatch' && p.frame < 4)
+      ? highBallAnchor(look, p.action === 'airCatch' ? p.frame : 0) : playerBallAnchor(look, action, frame, p.strideFrame, p.tired, p.movement, p.facing);
     return { x: p.left ? -at.x : at.x, y: at.y };
   }
   private evict(): void {

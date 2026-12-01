@@ -1,7 +1,6 @@
 import { PixelBuffer } from '../pixel';
 import { drawPrototypePlayer, HEIGHT, PAINT_H, prototypeUpperAt, WIDTH, type Appearance, type ArmPose, type Facing } from '../prototype/player';
 import { OUTLINE, type Kit } from './kit';
-import { lookUpFrame } from './lookUp';
 
 export const TOUCH_JUDGE_POSES = ['ready', 'watch', 'raise', 'up', 'waveOut', 'waveMidOut', 'waveAcross', 'waveMidIn', 'waveIn'] as const;
 export type TouchJudgePose = typeof TOUCH_JUDGE_POSES[number];
@@ -39,8 +38,7 @@ export function drawTouchJudge(look: Appearance, kit: Kit, facing: Facing, pose:
   const arm: FlagPose = pose === 'sideline' ? {
     ...SIDELINE, hand: [SIDELINE.hand[0] - armShift, SIDELINE.hand[1]], tip: [SIDELINE.tip[0] - armShift, SIDELINE.tip[1]],
   } : ARMS[pose];
-  const base = drawPrototypePlayer(look, kit, action, frame, facing, false, stride, 0, undefined, arm);
-  const body = pose === 'watch' ? lookUpFrame(base, look, kit, facing, 'idle', 0, undefined, 0, 1) : base;
+  const body = drawPrototypePlayer(look, kit, action, frame, facing, false, stride, 0, undefined, arm, pose === 'watch' ? 1 : 0);
   const bodyWidth = look.build === 'stocky' ? 11 : look.build === 'athletic' ? 9 : 7;
   const shoulderX = left + bodyWidth - 2;
   const frameY = shoulderY + 2 + HEIGHT - PAINT_H - look.stature;

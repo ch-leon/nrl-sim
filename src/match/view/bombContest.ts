@@ -1,40 +1,48 @@
-import { BOMB_RECOVERY_TICKS, BOMB_TAKEOFF_LEAD, type BombContestSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
+import { momentLift } from '../../art/match/moments';
+import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, type ContactPlayer, type HighCatchSnap, type PlantedPlayer, type Snapshot } from '../core/snapshot';
 
-export function bombPlayer(contest: BombContestSnap | undefined, player: PlayerSnap) {
-  return contest?.players.find(p => p.side === player.side && p.slot === player.slot && p.who === player.who);
-}
-
-/** Feet clear of the turf, in world pixels per tick, from takeoff through the landing. */
-const JUMP_LIFT = [5, 10, 12, 12, 8, 3, 0];
 const ABORT_LAND_TICKS = 3;
 
-export function bombPose(contest: BombContestSnap, tick: number, chaser: boolean, possession: boolean): { frame: number; lift: number } | undefined {
-  const age = tick - contest.arrivesTick;
-  if (tick < contest.plantTick || age > BOMB_RECOVERY_TICKS) return undefined;
-  const released = contest.releasedTick;
-  if (released !== undefined && tick >= released) {
-    const since = tick - released + 1;
-    const lastLift = released - 1 === contest.plantTick ? 0 : JUMP_LIFT[released - 1 - contest.arrivesTick + BOMB_TAKEOFF_LEAD] ?? 0;
-    return { frame: since < ABORT_LAND_TICKS ? 3 : since === ABORT_LAND_TICKS ? 4 : 5, lift: lastLift * Math.max(0, 1 - since / ABORT_LAND_TICKS) };
-  }
-  if (tick === contest.plantTick || age < -BOMB_TAKEOFF_LEAD) return { frame: 0, lift: 0 };
-  const frame = age < 0 ? chaser || age === -BOMB_TAKEOFF_LEAD ? 1 : 2
-    : age === 0 && possession ? 2 : age < 3 ? 3 : age < BOMB_RECOVERY_TICKS ? 4 : 5;
-  return { frame, lift: JUMP_LIFT[age + BOMB_TAKEOFF_LEAD] ?? 0 };
+interface ReachPose { action: 'highReach' | 'airCatch'; frame: number; lift: number }
+export interface HighCatchPicture extends ReachPose {
+  tick: number;
+  primary: ContactPlayer;
+  contenders: readonly PlantedPlayer[];
+  at: HighCatchSnap['at'];
+  plantTick: number;
+  arrivesTick: number;
+  releasedTick?: number;
 }
 
-/** The last part of a visually contested flight meets the overhead reach. A spill then falls onto its real bounce. */
-export function bombBallLift(s: Snapshot): number {
-  const c = s.bombContest;
-  const b = s.ball;
-  if (!c || !b.flight) return b.lift;
-  const age = s.tick - c.arrivesTick;
-  const approach = b.flight.via === 'kick' && b.flight.arrivesTick === c.arrivesTick;
-  const bounce = b.flight.via === 'bounce' && b.flight.startedTick === c.arrivesTick;
-  if (!approach && !bounce) return b.lift;
-  const reachM = 3.5;
-  const fallTicks = 4;
-  const lift = approach ? reachM - age * .12 : reachM * Math.max(0, 1 - age / fallTicks);
-  const factor = c.releasedTick === undefined ? 1 : Math.max(0, 1 - (s.tick - c.releasedTick + 1) / fallTicks);
-  return Math.max(b.lift, lift * factor);
+function reachPose(cue: HighCatchSnap, tick: number): ReachPose | undefined {
+  const age = tick - cue.arrivesTick;
+  if (tick < cue.plantTick || age > BOMB_RECOVERY_TICKS) return undefined;
+  const contested = cue.players.length === 2;
+  const released = cue.releasedTick;
+  if (released !== undefined && tick >= released) {
+    const since = tick - released + 1;
+    const previousFrame = Math.max(0, Math.min(3, released - 1 - cue.arrivesTick + BOMB_PLANT_TICKS));
+    const lastLift = contested && released - 1 > cue.plantTick ? momentLift('highReach', previousFrame) : 0;
+    return { action: 'airCatch', frame: Math.min(5, 1 + since), lift: Math.round(lastLift * Math.max(0, 1 - since / ABORT_LAND_TICKS)) };
+  }
+  const action = age < 0 ? 'highReach' : 'airCatch';
+  const frame = age < 0 ? tick === cue.plantTick ? 0 : Math.max(0, age + BOMB_PLANT_TICKS) : age;
+  return { action, frame, lift: contested ? momentLift(action, frame) : 0 };
+}
+
+/** Named at the plant; ownership can only come from a later real catch or spill. */
+export function highCatch(s: Snapshot): HighCatchPicture | undefined {
+  const cue = s.highCatch ?? s.bombContest;
+  if (!cue || (s.phase && s.phase.kind !== 'play')) return undefined;
+  const pose = reachPose(cue, s.tick);
+  if (!pose) return undefined;
+  const f = s.ball.flight;
+  if (s.tick < cue.arrivesTick && (!f || s.ball.holder || f.via !== 'kick' || f.grubber || f.arrivesTick !== cue.arrivesTick)) return undefined;
+  if (s.tick >= cue.arrivesTick && f && (f.via !== 'bounce' || f.startedTick !== cue.arrivesTick)) return undefined;
+  const winner = s.ball.holder && s.players.find(p => p.side === s.ball.holder!.side && p.slot === s.ball.holder!.slot
+    && p.aerialCatchTick === cue.arrivesTick && p.caughtTick === cue.arrivesTick);
+  const primary = winner?.who ? { side: winner.side, slot: winner.slot, who: winner.who }
+    : f?.spill?.player ?? cue.primary ?? cue.players[1] ?? cue.players[0];
+  return { ...pose, tick: s.tick, primary, contenders: cue.players, at: cue.at, plantTick: cue.plantTick, arrivesTick: cue.arrivesTick,
+    ...(cue.releasedTick === undefined ? {} : { releasedTick: cue.releasedTick }) };
 }

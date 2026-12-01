@@ -272,7 +272,7 @@ export function prototypeUpperAt(build: Build, action: Action | ReactAction, fra
  * `tired` (#666): 1 on tired legs, 2 spent or blown. A tired man runs and stands lower and hunched,
  * head down, without the lift into flight; spent, his arms barely pump. 0 is the fresh figure, unchanged.
  */
-export function drawPrototypePlayer(a: Appearance, kit: Kit, action: Action | ReactAction, frame: number, facing: Facing = 'front', possession = false, strideFrame?: number, tired = 0, movement?: Movement, nearArm?: ArmPose): PixelBuffer {
+export function drawPrototypePlayer(a: Appearance, kit: Kit, action: Action | ReactAction, frame: number, facing: Facing = 'front', possession = false, strideFrame?: number, tired = 0, movement?: Movement, nearArm?: ArmPose, lookUp = 0): PixelBuffer {
   const b = new PixelBuffer(WIDTH, PAINT_H);
   const stocky = a.build === 'stocky';
   const bodyW = stocky ? 11 : a.build === 'athletic' ? 9 : 7;
@@ -409,7 +409,7 @@ export function drawPrototypePlayer(a: Appearance, kit: Kit, action: Action | Re
     line(headX + 16, headY + 12, headX + 11, headY + 7, a.skin, 2);
   }
   // Long hair swings against the bob: it stays where it was a beat ago while the head rises or drops (#670).
-  b.blit(drawHead(a, kit, facing, running ? -bob : 0), headX, headY);
+  b.blit(drawHead(a, kit, facing, running ? -bob : 0, lookUp), headX, headY);
 
   let handX = shX + 1;
   let handY = shY + 6;
