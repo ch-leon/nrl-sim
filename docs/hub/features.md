@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Card Week partnerships.** Draft a Common Playmaker halfback for a Finisher or Jets winger, or pair an Offload King prop with a Jets fullback. The card and Lineup name the teammate, and the match report records the actual pass and carry.
+- **Card Week partnerships.** Draft a Common Playmaker halfback for a Finisher or Jets winger, or pair an Offload King prop with a Jets fullback. The card and Lineup name the teammate, and the match report records the actual pass and carry. [PR #957](https://github.com/ch-leon/nrl-sim/pull/957)
 
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier. A title the club has already won pays 25%, and a title below one it has already won pays 50%. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)
 
