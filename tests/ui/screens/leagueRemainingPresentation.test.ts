@@ -73,7 +73,7 @@ describe('saved League presentation outside the hub', () => {
     expect(help('ladder')).toContain(`${view.fieldSize} clubs`);
     expect(help('ladder')).toContain(`Top ${view.finalsSize}`);
     expect(help('ladder')).not.toMatch(/top eight|quarter finals|week 27/i);
-    expect(help('money')).toContain('No extra title cash');
+    expect(help('money')).toContain('already won pays 25%');
     expect(help('ladder')).toContain('permanently');
     expect(help('ladder')).not.toContain('Each one met pays');
     const future = view.fixtures.filter(f => f.status === 'scheduled' && f.slot! >= s.week && f.fixture.homeId === s.clubId);

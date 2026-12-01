@@ -1,7 +1,7 @@
 import { getState, type GameState } from '../../core/state';
 import { annualCapQuote, FINANCE_TIERS, tierForRank } from '../../data/financeRules';
 import type { CompetitionDefinition } from '../../data/competition';
-import type { LeagueMovement } from '../../data/leagueCareer';
+import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer';
 import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntry, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
 import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
@@ -298,12 +298,14 @@ function financePanel(quote: ClubCommitmentQuote, hypothetical: boolean): HTMLEl
 function rewardPanel(preview: LeagueEntryPreview, unlock: LeagueEntryPreview | undefined): HTMLElement {
   const matchBase = FINANCE_TIERS[tierForRank(preview.rank)].matchBase;
   const finals = hasFinals(preview.definition);
+  const titleCash = LEAGUE_TITLE_CASH[preview.rank];
   const regular = preview.definition.stages.some(stage => stage.kind === 'league' && stage.rounds > 0);
   return panel('Match income and honours', 'rewards',
     el('p', { text: `Ordinary match payments use this league’s ${fmtMoney(matchBase)} match base. The payout depends on match type, venue, result and facilities.` }),
     ...(regular ? [el('p', { text: 'Minor premiership goes to the club leading the regular-season table. A minor premiership does not unlock another league.' })] : []),
     el('p', { text: finals
-      ? 'The finals winner earns the league title. There is no extra title cash or salary-cap prize.'
+      ? titleCash === undefined ? 'The finals winner earns the league title.'
+        : `A first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%.${preview.rank < LEAGUE_TITLE_CASH.length - 1 ? ' If you have already won a higher league, it pays 50%.' : ''}`
       : 'No finals are scheduled, so no league title can be earned.' }),
     ...(unlock ? [el('p', { text: unlock.evidence
       ? `${unlock.leagueName} is already unlocked permanently.`
