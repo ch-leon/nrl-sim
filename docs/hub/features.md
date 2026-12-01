@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 - **League recruitment timing.** Recruit shows that new players arrive when the coach chooses next season’s league. A reach player’s fee shows the cash still needed.
 
+- **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
+
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier. A title the club has already won pays 25%, and a title below one it has already won pays 50%. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)
 
 - **High kicks reach the hands.** The receiver lifts his gaze and opens his hands under the ball. He stays on his feet in space and jumps when a chaser can contest the take. [#931](https://github.com/ch-leon/nrl-sim/issues/931)
