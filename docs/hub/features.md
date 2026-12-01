@@ -70,7 +70,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **League title invitations.** A first Local or Championship finals title opens an invitation to the next league with the cash won and a preview of rivals, salary cap and match pay. Accept preselects the new league for next season. Not yet preselects the current league and keeps the unlock.
+- **League title invitations.** A first Local or Championship finals title opens an invitation to the next league with the cash won and a preview of rivals, salary cap and match pay. Accept preselects the new league for next season. Not yet preselects the current league and keeps the unlock. [PR](https://github.com/ch-leon/nrl-sim/pull/969).
+
+- **Weekly training XP.** The summary names the player who earned the most XP, shows his XP before and after, and calls out level-ups and stat increases.
 
 - **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
 
