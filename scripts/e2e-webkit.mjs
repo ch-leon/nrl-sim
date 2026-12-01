@@ -1,3 +1,4 @@
+import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
@@ -106,6 +107,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 // under e2e-output/webkit, so a section plays the same alone as after the others.
 const SECTIONS = [
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runRoguelite', (b) => runRoguelite(b)],
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
   ['runPlayerAssignments', (b) => runPlayerAssignments(b)],
@@ -150,7 +152,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardWeek', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -175,6 +177,7 @@ const GROUPS = {
   }
 }
 
+const ROGUELITE_ONLY = argv.includes('--roguelite-only');
 const CARDS_ONLY = argv.includes('--cards-only');
 const EVENTS_ONLY = argv.includes('--event-opportunities-only');
 const CHALLENGES_ONLY = argv.includes('--individual-challenges-only');
@@ -193,12 +196,14 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || DEV_ONLY)) {
+if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || DEV_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
 /** [name, run] pairs this invocation plays, in the full run's order. */
-const plan = CARDS_ONLY
+const plan = ROGUELITE_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runRoguelite')
+  : CARDS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runCardWeek')
   : EVENTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runEventOpportunities')
