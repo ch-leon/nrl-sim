@@ -9,10 +9,12 @@ between matches. Stage 1 ships in three issues, built in order:
 | --- | --- | --- |
 | [#963](https://github.com/ch-leon/nrl-sim/issues/963) | Saved balances and weekly production | Save section, Production (below) |
 | [#964](https://github.com/ch-leon/nrl-sim/issues/964) | Drill rules and the drill action | Drills (below) |
-| [#965](https://github.com/ch-leon/nrl-sim/issues/965) | Payout at slot settlement, the Drills screen, removing the shared XP bonus | To come |
+| [#965](https://github.com/ch-leon/nrl-sim/issues/965) | Payout at slot settlement, the Drills screen, removing the shared XP bonus | Payout, On screen, XP bonus (below) |
 
-After #964 a drill can spend a balance, but nothing pays one out and nothing shows on screen until #965. The numbers are playtest
-defaults; [#547](https://github.com/ch-leon/nrl-sim/issues/547) owns tuning.
+The loop runs in League careers with Card Week off (`clubLoopOn` in
+`src/systems/clubLoop.ts`). Card Week careers, roguelite ones included, keep the
+old XP bonus and see none of it. The numbers are playtest defaults;
+[#547](https://github.com/ch-leon/nrl-sim/issues/547) owns tuning.
 
 ## Save section
 
@@ -81,8 +83,8 @@ settlement and the screens both use. It returns the weekly amount of each curren
 
 A drill spends currency to lift one stat for up to three players. The catalogue is
 `DRILLS` in `src/data/drills.ts`; the rules are in `src/systems/drills.ts` and the
-action that saves a session is `src/systems/drillCommit.ts`. Nothing shows on screen
-until #965.
+action that saves a session is `src/systems/drillCommit.ts`. The Drills screen
+(#965, On screen below) is the way in.
 
 | Unlocked by | Drill | Session cost | Each chosen player gets |
 | --- | --- | --- | --- |
@@ -179,4 +181,88 @@ Seed 541, season 1:
 Full rate is sessions × three players × 0.50, the arithmetic behind the issue's
 figures of about 18, 135 and 267. By season 3 at level 3 the squad has used most of
 its room: drills add 40 points and XP 91.
+
+## Payout (#965)
+
+`payClubLoopSlot` (`src/systems/clubLoop.ts`) pays one week of `weeklyProduction`
+for the slot that has just settled. `finishLeagueInterval` (`src/core/time.ts`) calls
+it on the settled career before it moves the week on or closes the season
+(`closeLeagueSeason`), so the balance and the marker are in the same state change,
+and the same save, as the slot.
+
+- **Every slot.** Trials, rest weeks and byes pay like match weeks: every League slot
+  goes through `finishLeagueInterval`. Fast-forward settles slots the same way.
+- **The marker.** The slot paid is `{ season, elapsedIntervals }` with
+  `elapsedIntervals` as it is once the slot has settled (one more than before it). A
+  slot pays only when it comes after `lastPaidSlot` (a later season, or a later count
+  in the same season), and the marker moves to it.
+- **No double pay.** A held or parked match pays when its slot settles and not
+  before. A blocked advance settles nothing. A failed settlement never reaches the
+  payout. A settled slot whose save failed is retried as the same bytes
+  (`retryPendingLeagueSave`), not settled again. A reload goes back to the saved
+  slot, with its balance and marker, and settles that slot once.
+- **No back-pay.** A payout is one week however far behind the marker is.
+- **Buildings.** The payout reads the buildings placed when the slot settles. A
+  building placed or upgraded between slots changes the next payout, never one
+  already paid.
+- **The final slot** pays before `closeLeagueSeason`, so the closed season carries
+  its last week's pay and its marker at the season's `endingInterval`. Nothing
+  settles while the next season's choice waits. The new season's first slot is past
+  that marker (`elapsedIntervals` carries on across seasons) and pays as usual.
+- **Snags** stay unpaid: `SNAGS_PAY` is still `false`.
+
+## On screen (#965)
+
+- **Squad ▸ ⋯ ▸ Drills.** The Squad header's ⋯ (pitch and list) lists Drills with
+  the two balances. Electrolytes and Smarts each show their label and a pixel icon,
+  drawn in code (`src/ui/clubLoop.ts`): an energy drink can and a light bulb. Snags
+  never show in Stage 1.
+- **The Drills screen** (`src/ui/screens/drills.ts`) has the bank in its header,
+  the seven drills on the left, and the squad for the drill picked on the right.
+  - A drill shows its effect and its price. A locked one says which building it
+    needs; one the bank can't pay says what it is short ("Need 4 more Smarts").
+  - Each player who can train shows his stat before and after to one decimal and
+    the gain (Ice baths: injury weeks). A player whose session takes him to his
+    ceiling is marked "ceiling". A player who can't be picked says why
+    (`drillBlockText`: away, injured, not one of his four stats, at his ceiling, not
+    injured). A fourth pick is refused.
+  - The foot shows the session price and the balance left. RUN DRILL is off, with
+    the reason beside it, until the drill is unlocked and affordable, one to three
+    players are picked, and no settling slot, parked match or unsaved settlement
+    holds the career (`drillHeldProblem`).
+  - RUN DRILL opens a confirm with the preview from `captureDrillPreview`: each
+    player's before and after, the price and the balance left. Cancel spends
+    nothing. Confirm calls `confirmDrill`; if anything moved, the new preview
+    replaces the old one with the reason. After a confirm the gains applied show.
+- **Build and the facility card.** In a club loop career a building's line says what
+  it makes a week at that level and the drills it unlocks ("Makes 4 Electrolytes a
+  week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)"); on the facility
+  card the week's production is the big figure, now and at the next level. No XP
+  bonus is shown. Card Week careers read as before.
+- **The Guide.** In a club loop career the Squad page's training line and the
+  Grounds page describe drills and each building's production and drills, in place
+  of the buildings' training.
+- **WebKit.** `npm run e2e:webkit -- --drills-only` (CI shard `screens`) starts a
+  Local career, builds a Paddock, plays two slots, and at 667×375 and 844×390, at
+  Normal and Large text, checks the costs, gains and reasons read whole, Cancel
+  spends nothing, Confirm applies a three-player session, and a reload keeps it.
+
+## XP bonus (#965)
+
+`xpBonusFacilities(state)` (`src/systems/training.ts`) is the buildings whose shared
+XP bonus a career's XP uses: none in a club loop career, every placed building in a
+Card Week or Classic career. Weekly XP (`applyTraining`) and match XP
+(`systems/matchday.ts`) both take it, so a Card Week career earns exactly what it did
+for the same players, buildings and results. Base XP, age, traits, injury effects,
+veteran decline and the level-point rules are unchanged. `facilityXpMultiplier`,
+`PROGRESSION.FACILITY_XP_BONUS` and `FACILITY_XP_CAP` stay for Card Week. The XP
+checks in the QA harnesses (`src/qa/playerAssignments.ts`,
+`src/qa/individualChallengeCareers.ts`, `src/qa/personas/metrics.ts`) expect the same
+rule.
+
+On the #541 report (seed 541), a 25-year-old starter's three-season gain is the
+"no buildings" column in a club loop career, against the "each XP-producing building
+at level 3" column before; drills now make up the difference (Progression report,
+above). The matrix itself is unchanged: it passes its buildings to the XP code
+explicitly.
 
