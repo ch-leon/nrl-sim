@@ -6,6 +6,8 @@ running it.
 
 Follow AGENTS.md for the development process (issues, build, check, prove, play-test, merge).
 
+Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle humour is welcome (about 12+); gambling stays flavour text only, and paid random rewards are never allowed.
+
 ## Checks (what CI runs on every PR)
 
 ```bash
