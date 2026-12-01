@@ -2,7 +2,7 @@
 //
 // The build menu (Broadcast Quiet 3c) is a sheet of tiles, three across, with a
 // category control (ALL / TRAINING / CLUB): each tile has the name, cost, what it
-// does at L1, and its upkeep a week (N6) and footprint. A tile the club can't
+// does at L1, and its footprint. A tile the club can't
 // build stays visible, dimmed, and says why in place of its meta line.
 // Selecting a buildable tile closes the menu and hands off to the live
 // GroundsScene's placement mode via the scene registry in world/placement.ts
@@ -10,7 +10,7 @@
 //
 // openFacilityPopup() renders the tap-a-placed-facility card (3b) on the right
 // of the grounds, so the building stays in view: its level pips, what it does,
-// upkeep, the upgrade priced via upgradeCost (capped at L3; unaffordable says
+// the upgrade priced via upgradeCost (capped at L3; unaffordable says
 // how much more is needed), Move (placement mode with that facility's ghost, for
 // a fee) and Demolish (two taps, part refund) — GitHub #78.
 
@@ -123,7 +123,7 @@ let category: BuildCategory = 'all';
 
 /**
  * Open the build menu. Renders one tile per catalog entry (name, cost, what it
- * does, upkeep and footprint). Tiles the club cannot build are dimmed and say
+ * does, and footprint). Tiles the club cannot build are dimmed and say
  * why. Clicking a buildable tile closes the menu and enters placement mode on
  * the active GroundsScene.
  *
