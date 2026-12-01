@@ -116,12 +116,12 @@ describe('the season-end trip card', () => {
 
   it("reads today's text from the pack", () => {
     const trip = cardById('baliTrip')!;
-    expect(trip.title).toBe('Trip to Bali');
-    expect(trip.text).toBe('The season is done and the squad wants the end-of-season trip to Bali. The group chat is already full of jet skis.');
-    expect(trip.choices[0]!.outcome).toBe('The squad is off to Bali.');
+    expect(trip.title).toBe('Bali with the boys');
+    expect(trip.text).toBe('Season\'s done. The boys want Bali. The group chat\'s all jet skis.');
+    expect(trip.choices[0]!.outcome).toBe('The boys are off to Bali. The group chat\'s switched to airport photos.');
     const chance = trip.choices[0]!.effects.find((e) => e.kind === 'chance');
     expect(chance?.kind === 'chance' && chance.hitNews).toEqual(AU_PACK.events.trip.hitNews);
-    expect(chance?.kind === 'chance' && chance.missNews).toBe('The trip stayed in the group chat and off the back page.');
+    expect(chance?.kind === 'chance' && chance.missNews).toBe('The boys made it home. The Bali photos stayed in the group chat and off the back page.');
     expect(AU_PACK.events.trip.destination).toBe('Bali');
   });
 

@@ -86,7 +86,7 @@ const valid = (s: GameState) => validateInput(s as unknown as Record<string, unk
 /** The first season's review, frozen at its close. */
 const closedReview = (s: GameState) => s.history.find(h => h.season === 1)!.review!;
 
-/** The closed state with a deck seed whose "Let them go" has the incident. */
+/** The closed state with a deck seed whose "Give them the trip" has the incident. */
 function withIncident(closed: GameState): GameState {
   for (let seed = 1; seed < 200; seed++) {
     const s = structuredClone(closed);
@@ -129,7 +129,7 @@ describe('the deck at the League choice (#837)', () => {
     // At the choice the card is shown as waiting and cannot be answered.
     const view = decisionViews(getState()).find(v => v.id === trip(seeded).id)!;
     expect(view.waiting).toBe(true);
-    expect(deadlineText(view)).toBe(`Confirm next season's league, then answer before you advance, or it's "Ban the trip".`);
+    expect(deadlineText(view)).toBe(`Confirm next season's league, then answer before you advance, or it's "Call the trip off".`);
     expect(decisionChipItems(getState()).find(i => i.title === view.title)?.note).toBe('after the league choice');
     expect(chooseEvent(trip(seeded).id, 0)).toBe(false);
     expect(getState()).toBe(seeded);
@@ -192,9 +192,9 @@ describe('the deck at the League choice (#837)', () => {
     const played = getState();
     expect(played.week).toBe(2);
     expect(played.eventDeck.pending.some(p => p.id === 'hangover-due' || p.cardId === 'baliTrip')).toBe(false);
-    // Ban the trip and Ride it out are the defaults; the board's patience drops in the new season.
-    expect(notices.some(t => t.includes('The trip is off.'))).toBe(true);
-    expect(notices.some(t => t.includes('The club rode it out.'))).toBe(true);
+    // Call the trip off and Let it blow over are the defaults; the board's patience drops in the new season.
+    expect(notices.some(t => t.includes('The trip\'s off.'))).toBe(true);
+    expect(notices.some(t => t.includes('The club let the footage run its course.'))).toBe(true);
     expect(played.boardPatience).toBe(started.boardPatience - 1);
     expect(closedReview(played).board).toEqual(review.board);
     expect(closedReview(played).money).toEqual(review.money);
