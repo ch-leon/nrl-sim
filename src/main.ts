@@ -11,6 +11,7 @@ import { getState, loadState, setState, stateInstallation, type GameState } from
 import {
   captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
 } from './core/save';
+import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
 import { showLeagueLoading, showTitleFlow, type TitleChoice } from './ui/title';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines } from './ui/expansionCopy';
@@ -506,6 +507,7 @@ async function boot(): Promise<void> {
   function onChooseLeague(invitationLeagueId?: string): HTMLElement {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
+    if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
     // Annual selection, normal club play and match simulation stay full-rate.
     const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
     return openLeagueSelection({

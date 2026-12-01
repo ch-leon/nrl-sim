@@ -64,7 +64,9 @@ export function closeLeagueSeason(state: GameState): GameState {
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
   const review = buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next);
-  const closed: GameState = {...next, history: next.history.map(h => h.season === state.season ? {...h, league: {
+  const closed: GameState = {...next,
+    ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
+    history: next.history.map(h => h.season === state.season ? {...h, league: {
     ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},

@@ -28,6 +28,7 @@ import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
+import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
 import { fmtMoney } from '../utils/money';
@@ -319,6 +320,27 @@ function recruitUpgradeRefusal(state: GameState, card: OfferedCard): string | nu
 
 function rivalHasDepth(squad: readonly Player[]): boolean {
   return POSITIONS.every(position => squad.filter(p => p.position === position).length >= RIVAL_POSITION_MIN);
+}
+
+/** Founding faces use the standard Local squad. Admissibility is checked against the selected club at play time. */
+export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[]): RogueliteOpening {
+  const rng = makeRng((seed ^ 0x6ac1753d) >>> 0);
+  const resolved = OPENING_CARD_DEFS.flatMap(def => {
+    const card = resolveCard(reference, def, rng);
+    return card ? [{ def, card }] : [];
+  });
+  const pack: OfferedCard[] = [];
+  const draw = (pool: typeof resolved): void => {
+    const def = pickWeighted(pool.map(entry => entry.def), rng);
+    const at = resolved.findIndex(entry => entry.def === def);
+    if (at < 0) throw new Error('The opening card pool is incomplete.');
+    pack.push(resolved.splice(at, 1)[0]!.card);
+  };
+  draw(resolved.filter(({def}) => def.kind === 'player'));
+  draw(resolved.filter(({def}) => def.kind === 'staff' || def.kind === 'blueprint'));
+  while (pack.length < OPENING_PACK_SIZE) draw(resolved);
+  return { pack: rng.shuffle(pack), library: resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card),
+    picks: [], confirmed: false, remaining: [] };
 }
 
 /** Weighted pick; null when nothing is left. */
@@ -630,8 +652,17 @@ function takeCardResult(state: GameState, index: number, grant?: number): CardTa
   const picked = pickedCard(state, cw, index, grant);
   if (typeof picked === 'string') return picked;
   const { at, card } = picked;
+  return takeAvailableCard(state, card, keepCard(cw, at, index, card.cardId, state));
+}
+
+function takeAvailableCard(state: GameState, card: OfferedCard, spent: CardWeekState): CardTake | string {
+  const cw = state.cardWeek!;
   const def = cardDefById(card.cardId);
   if (!def || def.kind !== card.kind) return 'That card is no longer in the deck.';
+  if (def.kind === 'blueprint') {
+    const refusal = blueprintRefusal(state, def);
+    if (refusal) return refusal;
+  }
   const held = holdsSeparateCopies(card.kind) ? undefined : cw.hand.find(h => h.cardId === card.cardId);
   if (card.kind === 'capBoost') {
     const refusal = capBoostTakeRefusal(state);
@@ -646,7 +677,6 @@ function takeCardResult(state: GameState, index: number, grant?: number): CardTa
   const level = nextCardLevel(state, card.cardId);
   if (!level) return 'That card is already Level III.';
   const existing = activeCard(state, card.cardId);
-  const spent = keepCard(cw, at, index, card.cardId, state);
   // A paid upgrade can wait in the hand until the coach wants to spend the fee.
   if (card.kind === 'decree' || (!held && existing && existing.kind !== 'cash' && card.kind !== 'player')) return applyCard({ ...state, cardWeek: spent }, card, level);
   if (!held && cw.hand.length >= CARD_WEEK.HAND_CAP) return 'Your hand is full. Play or discard a card first.';
@@ -1274,6 +1304,48 @@ function playRefusal(view: CardFaceView, probe: CardTake | string): string | nul
     : probe;
 }
 
+function openingFaceForClub(state: GameState, card: OfferedCard): OfferedCard {
+  if (card.kind !== 'player') return card;
+  const { replacesId: _id, replacesName: _name, ...recruit } = card;
+  const replacement = replacementFor(state, recruit.player.position, recruit.salary);
+  return replacement ? { ...recruit, replacesId: replacement.id, replacesName: replacement.name } : recruit;
+}
+
+export function openingCardView(state: GameState, card: OfferedCard, index: number): CardFaceView {
+  const face = openingFaceForClub(state, card);
+  const current = activeCard(state, card.cardId);
+  const held = state.cardWeek?.hand.find(h => h.cardId === card.cardId);
+  const level = nextCardLevel(state, card.cardId);
+  const view = cardFaceView(state, face, index, level ?? 3, !!(current || held))[0]!;
+  view.refusal = playRefusal(view, !level ? 'That card is already Level III.'
+    : playAvailableOpeningCard(state, face, view.targets?.[0]?.playerId));
+  return view;
+}
+
+function playAvailableOpeningCard(state: GameState, card: OfferedCard, targetId?: string): CardTake | string {
+  const cw = state.cardWeek!;
+  const level = nextCardLevel(state, card.cardId);
+  if (!level) return 'That card is already Level III.';
+  const held = holdsSeparateCopies(card.kind) ? undefined : cw.hand.find(h => h.cardId === card.cardId);
+  return applyCard({ ...state, cardWeek: { ...cw, hand: cw.hand.filter(h => h !== held) } }, held?.offered ?? card, level, targetId);
+}
+
+export function openingCardAction(state: GameState, cardId: string, action: 'take' | 'play' | 'discard', targetId?: string): CardTake | string {
+  const opening = state.roguelite?.opening;
+  const cw = state.cardWeek;
+  if (!opening?.confirmed || !cw || !opening.remaining.includes(cardId)) return 'That opening card is no longer available.';
+  const card = [...opening.pack, ...opening.library].find(entry => entry.cardId === cardId);
+  if (!card) return 'That opening card is no longer available.';
+  const face = openingFaceForClub(state, card);
+  const spent = { ...cw, history: recordCard(cw, state, cardId, action) };
+  const result = action === 'discard' ? { state: { ...state, cardWeek: spent }, money: [], news: [] }
+    : action === 'take' ? takeAvailableCard(state, face, spent) : playAvailableOpeningCard(state, face, targetId);
+  if (typeof result === 'string') return result;
+  return { ...result, state: { ...result.state, roguelite: { ...state.roguelite!,
+    opening: { ...opening, remaining: opening.remaining.filter(id => id !== cardId) },
+  } } };
+}
+
 export function cardHandView(state: GameState): (CardFaceView & { level: TraitLevel })[] {
   const blocked = pickBlocked(state);
   return (state.cardWeek?.hand ?? []).flatMap((held, index) => cardFaceView(state, held.offered, index, held.level, false).map((view) => ({
@@ -1299,6 +1371,7 @@ function commit(t: CardTake): void {
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
     playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks,
+    ...(s.roguelite ? { roguelite: s.roguelite } : {}),
   });
   if (t.joined) bus.emit('player:signed', t.joined);
   for (const m of t.money) bus.emit('money:changed', {
@@ -1325,6 +1398,16 @@ export function playChosenCard(source: 'pick' | 'hand', index: number, targetId?
   saveIfChanged(getState());
   for (const n of out.news) bus.emit('ui:notify', n);
   return { ok: true, outcome: out.news.map((n) => n.text).join(' ') };
+}
+
+export function useOpeningCard(cardId: string, action: 'take' | 'play' | 'discard', targetId?: string): CardActionResult {
+  const state = getState();
+  const out = pickBlocked(state) ?? openingCardAction(state, cardId, action, targetId);
+  if (typeof out === 'string') return { ok: false, reason: out };
+  commit(out);
+  saveIfChanged(getState());
+  for (const note of out.news) bus.emit('ui:notify', note);
+  return { ok: true, outcome: out.news.map(note => note.text).join(' ') };
 }
 
 export function discardHeldCard(index: number): CardActionResult {

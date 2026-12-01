@@ -16,7 +16,7 @@ describe('v50 League title prize save boundary', () => {
     const old = { ...clone(createNewGame('v49 club', 50)), version: 49 };
     const original = JSON.stringify(old);
     expect(MIGRATIONS.find(m => m.from === 49)?.to).toBe(50);
-    expect(migrateState(old)).toMatchObject({ok: true, repairs: [], state: {...old, version: 50}});
+    expect(migrateState(old)).toMatchObject({ok: true, repairs: [], state: {...old, version: SAVE_VERSION}});
     expect(JSON.stringify(old)).toBe(original);
   });
 
