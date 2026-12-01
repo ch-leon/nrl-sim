@@ -139,12 +139,44 @@ const longestTask = (from, to) => page.evaluate(([a, b]) => {
 
 /** The longest click handler timed by clickTimed during the current moment. */
 let handlerMax = 0;
+let perfCdp;
+let traceEvents = [];
+const traceName = name => ['×4 advance #3', 'to finals (call 2)'].includes(name);
+async function startTrace() {
+  traceEvents = [];
+  await perfCdp.send('Tracing.start', {categories:'devtools.timeline,disabled-by-default-devtools.timeline,toplevel,blink.user_timing', transferMode:'ReportEvents'});
+  await page.evaluate(() => performance.mark('nrl-advance-trace-start'));
+}
+async function stopTrace(name, blockMs) {
+  await page.evaluate(() => performance.mark('nrl-advance-trace-end'));
+  const complete = new Promise(resolve => perfCdp.once('Tracing.tracingComplete', resolve));
+  await perfCdp.send('Tracing.end');
+  await complete;
+  const start = traceEvents.find(e => e.name === 'nrl-advance-trace-start');
+  const end = traceEvents.findLast(e => e.name === 'nrl-advance-trace-end');
+  if (!start || !end || start.pid !== end.pid || start.tid !== end.tid) {
+    log('Advance trace has no matched renderer marks: ' + name);
+    return;
+  }
+  const local = traceEvents.filter(e => e.pid === start.pid && e.tid === start.tid && e.ts >= start.ts && e.ts < end.ts && e.ph === 'X' && e.dur > 0);
+  const tasks = local.filter(e => /^(RunTask|ThreadControllerImpl::RunTask|TaskQueueManager::ProcessTaskFromWorkQueue)$/.test(e.name)).sort((a,b)=>b.dur-a.dur);
+  const primary = (tasks.length ? tasks : local.sort((a,b)=>b.dur-a.dur)).slice(0,6).map(t => {
+    const within = local.filter(e => e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur);
+    const largest = within.sort((a,b)=>b.dur-a.dur).slice(0,24).map(e => ({name:e.name, offsetMs:(e.ts-t.ts)/1000, durationMs:e.dur/1000}));
+    return {name:t.name, startMs:(t.ts-start.ts)/1000, durationMs:t.dur/1000, largest};
+  });
+  const kind = name.startsWith('×4') ? 'advance3' : 'finals2';
+  writeFileSync(join(OUT, kind+'-trace-summary.json'), JSON.stringify({name,blockMs,primary}, null, 2));
+  log('Advance trace ' + name + ': ' + JSON.stringify({blockMs, primary:primary.slice(0,2).map(t=>({...t,largest:t.largest.slice(0,8)}))}));
+}
 
 /**
  * Time `fn` (ms, wall clock); record it under `name` with any notes and the moment's
  * longest main-thread block. A number returned by `fn` replaces the wall clock.
  */
 async function timed(name, fn) {
+  const tracing = perfCdp && traceName(name);
+  if (tracing) await startTrace();
   const t0 = Date.now();
   handlerMax = 0;
   const p0 = await pageNow();
@@ -159,6 +191,7 @@ async function timed(name, fn) {
   const from = p0 && p1 && p0[0] === p1[0] ? p0[1] : 0;
   const blockMs = Math.max(handlerMax, p1 === null ? 0 : await longestTask(from, p1[1]).catch(() => 0));
   result.timings[name] = { ms, blockMs, ...(notes ? { notes } : {}) };
+  if (tracing) await stopTrace(name, blockMs);
   log(`${String(ms).padStart(6)} ms  ${name}  [block ${blockMs} ms]${notes ? `  (${notes})` : ''}`);
   return ms;
 }
@@ -336,6 +369,8 @@ async function run() {
   page.on('pageerror', (e) => result.errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') result.errors.push(`console: ${m.text()}`); });
   const cdp = await ctx.newCDPSession(page);
+  perfCdp = cdp;
+  cdp.on('Tracing.dataCollected', ({value}) => { for (const e of value) traceEvents.push({name:e.name,pid:e.pid,tid:e.tid,ts:e.ts,ph:e.ph,dur:e.dur}); });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
   await timed('load → title', async () => {
