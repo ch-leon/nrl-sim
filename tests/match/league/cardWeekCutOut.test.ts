@@ -32,6 +32,26 @@ class CutOutRuck extends LiveSim {
     expect(this.call('home', 'set-play', id)).toBeNull();
     this.assignTargets();
   }
+  /** Let the script run a good launch, then put the winger at a measured release distance. */
+  releaseAt(metres: number) {
+    this.prepare();
+    const dummy = this.dummyHalf('home');
+    dummy.body.pos = { ...this.mark };
+    this.ball = { kind: 'held', by: this.indexOf(dummy) };
+    this.rng.next = () => 0.99;
+    expect(this.launchPlay('ptb', dummy)).toBe(true);
+    this.tick = 40;
+    this.phase = { kind: 'play' };
+    const half = this.man(5);
+    half.body.pos = { x: 50, y: 40 };
+    half.catchTick = 15;
+    half.decided = false;
+    this.ball = { kind: 'held', by: this.indexOf(half) };
+    this.man(1).body.pos = { x: 50, y: 40 - metres };
+    this.at('away', 3).body.pos = { x: 52, y: 40 };
+    this.stepPlay();
+    return this.scripted?.step === 2;
+  }
   retarget() { this.assignTargets(); }
   moveOnce() { this.move(); }
   bin(slot: number) { this.man(slot).binUntilS = 30; this.refreshOnField(); }
@@ -53,6 +73,11 @@ describe('Card Week preparation for a called Cut-out (#944)', () => {
     called.moveOnce();
     expect(dist(called.man(wing).body.pos, from)).toBeLessThan(1);
     expect(dist(called.man(wing).body.pos, wingTarget)).toBeLessThan(dist(from, wingTarget));
+  });
+
+  it('keeps the normal 22 m scripted reach at the actual pass', () => {
+    expect(new CutOutRuck(44).releaseAt(22)).toBe(true);
+    expect(new CutOutRuck(44).releaseAt(22.1)).toBe(false);
   });
 
   it('requires the coach call, a Playmaker half and the eligible open winger', () => {
