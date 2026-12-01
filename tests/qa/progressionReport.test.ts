@@ -3,12 +3,17 @@ import { PROGRESSION } from '../../src/config';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { FACILITY_CATALOG, weeklyProduction } from '../../src/data/facility';
 import { overallRating, shownStats } from '../../src/data/player';
-import { progressionReportMarkdown, runProgressionReport } from '../../src/qa/progressionReport';
+import { progressionReportMarkdown, runProgressionReport, type ProgressionReport } from '../../src/qa/progressionReport';
 import { ageMod, levelPointSpendMode, setSpendMode } from '../../src/systems/training';
+
+// The report is deterministic for a seed, so the tests that only read seed 541's
+// share one run: each run takes several seconds on CI.
+let seed541: ProgressionReport | undefined;
+const report541 = (): ProgressionReport => (seed541 ??= runProgressionReport(541));
 
 describe('three-season progression report (#541)', () => {
   it('replays a full seeded matrix, even with the ambient manual spending flag', () => {
-    const auto = runProgressionReport(541);
+    const auto = report541();
     const prior = levelPointSpendMode();
     try {
       setSpendMode('manual');
@@ -51,7 +56,7 @@ describe('three-season progression report (#541)', () => {
   }, 30_000);
 
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
-    const report = runProgressionReport(541);
+    const report = report541();
     const starts = report.workload.flatMap(s => s.matches);
     const { calendarSlots, trialSlots, divisions, startingDivisionId } = AU_CAREER_PROFILE;
     const division = divisions.find(d => d.id === startingDivisionId)!;
@@ -93,7 +98,7 @@ describe('three-season progression report (#541)', () => {
   }, 30_000);
 
   it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
-    const report = runProgressionReport(541);
+    const report = report541();
     const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
     expect(report.schema).toBe(2);
     expect(report.drills.map(d => d.setup)).toEqual(['none', 'paddock', 'level 1', 'level 3']);
