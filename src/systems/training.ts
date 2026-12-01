@@ -9,6 +9,7 @@ import { currentDecree } from './cardBonuses';
 // ×0.3 THIS week and recovers AFTER.
 
 import { awaitingCampReplay } from './parkedLeagueFixture';
+import { clubLoopOn } from './clubLoop';
 import { awayPlayerIds } from './playerAssignments';
 import { getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';
@@ -44,6 +45,15 @@ export function ageMod(age: number): number {
   if (age <= 27) return 1.0;
   if (age <= 30) return 0.6;
   return 0.25;
+}
+
+/**
+ * The buildings whose shared XP bonus a career's weekly and match XP use. A League
+ * career with Card Week off runs the club loop instead and gets none (#965);
+ * Card Week careers and Classic keep it.
+ */
+export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions' | 'cardWeek'>): PlacedFacility[] {
+  return clubLoopOn(state) ? [] : state.facilities;
 }
 
 /** Generic additive facility XP rate; position and adjacency never enter it. */
@@ -228,7 +238,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
   const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, state.facilities, state.training?.focus ?? 'balanced', state.settings.spendPointsMyself === true, {
+  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', state.settings.spendPointsMyself === true, {
     skipXp: away.has(p.id),
     xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
   }));
