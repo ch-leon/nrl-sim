@@ -103,7 +103,11 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'dead-ball': ['Dead ball.', 'The ball goes dead.', "That's dead."],
   'charge-down': ['{player} charges down the field goal!', 'Charged down by {player}!', '{player} gets a hand to it — charged down!'],
   'card-week-play:carry': ['{from} to {to}, {gain} m.', '{to} takes it from {from}: {gain} m.', '{from} finds {to} for {gain} m.'],
-  'card-week-play:no-release': ['{from} keeps it in contact.', 'No offload from {from}.', '{from} carries into contact.'],
+  'card-week-play:no-release': ['No offload from {from}.', '{from} cannot offload.', 'The offload stays in hand.'],
+  'card-week-play:out-of-range': ['{to} is too far out.', 'Beyond reach for {from}.', '{from} cannot reach {to}.'],
+  'card-week-play:unavailable': ['{to} cannot take the pass.', 'No pass on for {from}.', '{to} is unavailable on the edge.'],
+  'card-week-play:tackled': ['{from} is caught before the pass.', 'They wrap up {from}.', 'Tackled before the cut-out.'],
+  'card-week-play:interrupted': ['The cut-out never leaves the hands.', 'No cut-out this time.', 'The move ends before the pass.'],
   'card-week-play:breakdown': ['The cut-out breaks down.', '{from} cannot find the wing.', 'The wing play comes to nothing.'],
   'card-week-play:spill': ['{to} spills the pass.', 'Knock-on from {to}.', '{to} cannot hold the ball.'],
   'card-week-play:intercept': ['{to} picks it off!', 'Intercepted by {to}!', '{to} reads the pass!'],
@@ -338,7 +342,7 @@ function scoreline(score: Readonly<Record<Side, number>>): { leader?: Side; hi: 
 export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record<Side, number>>): string {
   const d = e.detail;
   switch (e.kind) {
-    case 'card-week-play': return `card-week-play:${e.cardWeekPlay?.outcome ?? 'incomplete'}`;
+    case 'card-week-play': return `card-week-play:${e.cardWeekPlay?.noReleaseReason ?? e.cardWeekPlay?.outcome ?? 'incomplete'}`;
     case 'kick':
       return `kick:${d && LINES[`kick:${d}`] ? d : 'long'}`;
     case 'set-start':
@@ -570,8 +574,8 @@ export class Commentator {
     const pairing = e.cardWeekPlay;
     const runner = pairing?.receiver ?? pairing?.spilledBy ?? pairing?.target;
     const f: LineFill = {
-      ...(pairing ? { from: pairing.passer.name.split(' ').pop(),
-        to: runner?.name.split(' ').pop(), gain: String(pairing.metres ?? 0) } : {}),
+      ...(pairing ? { from: pairing.passer.name.split(' ').pop()!, gain: String(pairing.metres ?? 0) } : {}),
+      ...(runner ? { to: runner.name.split(' ').pop()! } : {}),
       ...(e.player ? { player: e.player } : {}),
       ...(side ? { team: this.words[side], other: this.words[side === 'home' ? 'away' : 'home'] } : {}),
       ...(isCoachCall(e.detail) ? { call: CALL_LABEL[e.detail].toLowerCase() } : {}),

@@ -30,7 +30,16 @@ export abstract class LivePairingRecords extends LiveCalls {
     this.attempts.push({ side: passer.side, dir: this.dir, stage: { kind: 'waiting' },
       play: { play: 'cut-out-winger', passer: participant(passer), target: participant(wing), edge,
         matched: traitLevel(passer.traits, 'playmaker') > 0 && hasWingFinish(wing.traits),
-        outcome: 'breakdown', turnover: false } });
+        outcome: 'no-release', turnover: false } });
+  }
+
+  /** A botched script is distinct from a good read that cannot be released. */
+  protected recordCutOutStop(passer: Player, reason: 'breakdown' | 'out-of-range' | 'unavailable'): void {
+    const a = this.attempts.find(a => a.play.play === 'cut-out-winger' && a.stage.kind === 'waiting'
+      && a.side === passer.side && a.play.passer.key === passer.key);
+    if (!a) return;
+    if (reason === 'breakdown') a.play.outcome = 'breakdown';
+    else a.play.noReleaseReason = reason;
   }
 
   protected recordPropCarry(p: Player): void {
@@ -99,6 +108,10 @@ export abstract class LivePairingRecords extends LiveCalls {
           const eligible = a.play.play === 'cut-out-winger' ? this.scripted?.id.startsWith('cut-out-winger')
             : holder?.key === a.play.passer.key && this.playCall() === 'offload';
           if (!eligible || lost || this.finished || (a.play.play === 'offload' && !carrying)) {
+            if (a.play.play === 'cut-out-winger' && a.play.outcome === 'no-release' && !a.play.noReleaseReason) {
+              const tackled = this.phase.kind === 'tackle' && this.players[this.phase.carrier]?.key === a.play.passer.key;
+              a.play.noReleaseReason = tackled ? 'tackled' : 'interrupted';
+            }
             this.finishPair(a, a.play.outcome, lost);
           }
           break;

@@ -108,11 +108,11 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   }
 
   /** Read the same play and available runners as launch does, without a roll or a change of state. */
-  protected playAtLaunch(from: PlayFrom, launcher: Player) {
+  protected playAtLaunch(from: PlayFrom, launcher: Player, ahead: 0 | 1 = 0) {
     const side = this.attacking;
     const list = this.sheetPlays[side];
     if (list.length === 0) return null;
-    const facts = this.playFacts(side, from, 0);
+    const facts = this.playFacts(side, from, ahead);
     const pending = this.pendingPlay[side];
     let id: PlayId | null = null;
     if (pending) id = playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
@@ -267,6 +267,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   protected breakDown(h: Player): void {
     const s = this.scripted!;
     const toward = this.playTarget(s);
+    this.recordCutOutStop(h, 'breakdown');
     this.scripted = null;
     const title = playTitle(livePlay(s.id));
     if (s.by === 'star') this.emit('signature-breakdown', `${h.name} tucks it up as ${title} breaks down`, h);

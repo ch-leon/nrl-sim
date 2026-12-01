@@ -336,7 +336,9 @@ export abstract class LivePlay extends LiveKicks {
       return 'carry';
     }
     const next = this.players[s.men[s.step]!]!;
-    if (!this.onField(next) || this.locked(next) || dist(next.body.pos, h.body.pos) > (play.reachM ?? PLAYS.reachM)) {
+    const available = this.onField(next) && !this.locked(next);
+    if (!available || dist(next.body.pos, h.body.pos) > (play.reachM ?? PLAYS.reachM)) {
+      this.recordCutOutStop(h, available ? 'out-of-range' : 'unavailable');
       this.scripted = null;
       h.decided = false;
       return 'fall';

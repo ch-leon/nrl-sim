@@ -54,6 +54,16 @@ class OffloadRecord extends LiveSim {
     this.resolvePairings();
   }
 
+  cutOutStops(reason: 'out-of-range' | 'unavailable' | 'breakdown' | 'tackled') {
+    const half = this.at(this.sideUnderTest, KICKER);
+    const wing = this.at(this.sideUnderTest, 1);
+    this.recordCutOutLaunch('cut-out-winger:II', half, wing, 'left');
+    if (reason === 'tackled') {
+      this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(half), tackler: 10, big: true, wrestle: null, wreck: 0 };
+    } else this.recordCutOutStop(half, reason);
+    this.resolvePairings();
+  }
+
   stopCall() {
     this.callState[this.sideUnderTest].attack = null;
     this.resolvePairings();
@@ -91,6 +101,18 @@ describe('resolved Card Week outcomes', () => {
     expect(sim.result[0]).not.toHaveProperty('receiver');
     expect(sim.result[0]).not.toHaveProperty('metres');
     expect(cardWeekPlayLine(sim.result[0]!)).toContain('Opposition ball');
+  });
+
+  it.each(['out-of-range', 'unavailable', 'tackled', 'breakdown'] as const)('records a Cut-out stopped by %s with its actual cause', reason => {
+    const sim = new OffloadRecord('home');
+    sim.cutOutStops(reason);
+    expect(sim.result).toHaveLength(1);
+    const play = sim.result[0]!;
+    expect(play).toMatchObject({ play: 'cut-out-winger', edge: 'left', passer: { slot: KICKER }, target: { slot: 1 },
+      outcome: reason === 'breakdown' ? 'breakdown' : 'no-release' });
+    if (reason !== 'breakdown') expect(play.noReleaseReason).toBe(reason);
+    expect(play).not.toHaveProperty('receiver');
+    expect(cardWeekPlayLine(play)).toContain(play.passer.name);
   });
 
   it('counts a carry with no release once and leaves ordinary careers alone', () => {

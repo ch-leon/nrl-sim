@@ -45,6 +45,10 @@ const SAMPLES: SimEvent[] = [
     .map(outcome => ev('card-week-play', { cardWeekPlay: { play: 'offload', outcome, matched: true, turnover: false,
       passer: { key: 'p', slot: 7, name: 'Lee King' }, target: { key: 'f', slot: 0, name: 'Jack West' },
       receiver: { key: 'f', slot: 0, name: 'Jack West' }, metres: 8 } })),
+  ...(['out-of-range', 'unavailable', 'tackled', 'interrupted'] as const)
+    .map(noReleaseReason => ev('card-week-play', { cardWeekPlay: { play: 'cut-out-winger', outcome: 'no-release',
+      noReleaseReason, matched: true, turnover: false, passer: { key: 'h', slot: 5, name: 'Lee King' },
+      target: { key: 'w', slot: 1, name: 'Jack West' } } })),
   ...['long', 'bomb', 'grubber', 'chip', 'cross-field'].map((d) => ev('kick', { detail: d })),
   ev('set-start'), ev('regather'), ev('drop'), ev('40-20'), ev('on-full'),
   // Kick contests (#99).

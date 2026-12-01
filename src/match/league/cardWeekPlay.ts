@@ -14,6 +14,7 @@ export interface CardWeekPlay {
   receiver?: PlayParticipant;
   spilledBy?: PlayParticipant;
   matched: boolean;
+  noReleaseReason?: 'out-of-range' | 'unavailable' | 'tackled' | 'interrupted';
   outcome: 'carry' | 'no-release' | 'breakdown' | 'incomplete' | 'spill' | 'intercept' | 'recalled';
   metres?: number;
   turnover: boolean;
@@ -35,6 +36,13 @@ export function cardWeekPlayLine(p: CardWeekPlay): string {
     case 'spill': return `${p.spilledBy?.name ?? target} spills ${name}’s ${play}. ${p.turnover ? 'Opposition ball.' : 'Possession retained.'}`;
     case 'incomplete': return `${name}’s ${play} to ${target} goes loose. ${p.turnover ? 'Opposition ball.' : 'Possession retained.'}`;
     case 'breakdown': return `${name} cannot complete the cut-out to ${target}.`;
-    case 'no-release': return `${name} carries without getting an offload away.`;
+    case 'no-release':
+      if (p.play === 'offload') return `${name} carries without getting an offload away.`;
+      switch (p.noReleaseReason) {
+        case 'out-of-range': return `${target} is out of range for ${name}’s cut-out.`;
+        case 'unavailable': return `${target} is unavailable when ${name} looks for the cut-out.`;
+        case 'tackled': return `${name} is tackled before he can pass to ${target}.`;
+        default: return `The cut-out ends before ${name} can pass to ${target}.`;
+      }
   }
 }
