@@ -11,6 +11,7 @@ import { button, closeModal, el, hintScroll, openModal } from '../dom';
 
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
+  invitationLeagueId?: string | undefined;
   /** Optional first-run backdrop lease; released on every exit, including Escape. */
   onOpen?: () => () => void;
 }
@@ -42,6 +43,7 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
   let results = new Map<string, LeaguePreviewResult>();
   let previews: LeagueEntryPreview[] = [];
   let confirming = false;
+  let inviting = false;
   const cards = new Map<string, HTMLButtonElement>();
 
   const confirm = button('Confirm league', () => {
@@ -137,25 +139,59 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
     }
   }
 
+  function answerInvitation(leagueId?: string): void {
+    if (!inviting || !content.isConnected) return;
+    inviting = false;
+    content.removeAttribute('data-nrl-league-invitation');
+    detail.setAttribute('aria-label', 'League preview');
+    dismiss.hidden = false;
+    footer.replaceChildren(status);
+    selectedId = leagueId;
+    refresh();
+    focusSelection();
+  }
+
+  function focusSelection(): void {
+    (selectedId ? cards.get(selectedId) ?? dismiss : dismiss).focus();
+  }
+
+  const notYet = button('Not yet', () => answerInvitation());
+  const accept = button('Accept', () => answerInvitation(options.invitationLeagueId), { class: 'nrl-btn-primary' });
+
   // Keep focus within this dialog while a career is waiting for a decision.
   content.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closeModal();
+      if (inviting) answerInvitation();
+      else closeModal();
     }
     if (e.key !== 'Tab') return;
-    const last = confirm.isConnected ? confirm : dismiss;
-    if (e.shiftKey && document.activeElement === dismiss) {
+    const first = inviting ? detail : dismiss;
+    const last = inviting ? accept : confirm.isConnected ? confirm : dismiss;
+    if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault();
-      dismiss.focus();
+      first.focus();
     }
   });
 
   refresh();
+  const target = previews.find(p => p.leagueId === options.invitationLeagueId && p.eligible
+    && p.phase === 'next-season-choice' && p.evidence?.season === snapshot.season);
+  const current = previews.find(p => p.leagueId === target?.currentLeagueId);
+  const prize = snapshot.history.find(h => h.season === snapshot.season)?.league?.titlePrize;
+  if (target && current && prize) {
+    inviting = true;
+    content.setAttribute('data-nrl-league-invitation', '');
+    title.textContent = `The ${target.leagueName} would like you to join us next season`;
+    choices.hidden = dismiss.hidden = true;
+    detail.setAttribute('aria-label', 'Title invitation');
+    renderInvitation(detail, current, target, snapshot.clubId, prize.amount);
+    footer.replaceChildren(notYet, accept);
+  }
   const stopScrollHint = hintScroll(detail);
   let releaseBackdrop: (() => void) | undefined;
   const backdrop = openModal(content, {
@@ -167,8 +203,24 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
     },
   });
   releaseBackdrop = options.onOpen?.();
-  (selectedId ? cards.get(selectedId) ?? dismiss : dismiss).focus();
+  if (inviting) detail.focus();
+  else focusSelection();
   return backdrop;
+}
+
+function renderInvitation(detail: HTMLElement, current: LeagueEntryPreview, target: LeagueEntryPreview, clubId: string, prize: number): void {
+  const strength = (preview: LeagueEntryPreview): string => preview.strength.mean.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  const cap = (preview: LeagueEntryPreview): number => preview.quote.commitments.find(c => c.clubId === clubId)!.cap;
+  const matchBase = (preview: LeagueEntryPreview): number => FINANCE_TIERS[tierForRank(preview.rank)].matchBase;
+  detail.replaceChildren(
+    el('p', { class: 'nrl-league-unlock', text: `${current.leagueName} finals title won · ${fmtMoney(prize)} prize` }),
+    panel(`Compared with ${current.leagueName}`, 'invitation-comparison', el('ul', { class: 'nrl-league-rows' },
+      line('Average rival strength', `${strength(current)} → ${strength(target)}`, true),
+      line('Annual salary cap', `${fmtMoney(cap(current))} → ${fmtMoney(cap(target))}`, true),
+      line('Base match pay', `${fmtMoney(matchBase(current))} → ${fmtMoney(matchBase(target))}`, true),
+    )),
+    el('p', { class: 'nrl-league-note', text: `${target.leagueName} stays unlocked if you choose to stay.` }),
+  );
 }
 
 function hasFinals(definition: CompetitionDefinition): boolean {
@@ -341,7 +393,22 @@ const CSS = `
   padding: 0;
   overflow: hidden;
 }
-.nrl-modal.nrl-league-selection-modal:has(.nrl-league-choices[hidden]) { height: auto; }
+.nrl-modal.nrl-league-selection-modal:has(.nrl-league-detail[hidden]) { height: auto; }
+.nrl-modal.nrl-league-selection-modal:has([data-nrl-league-invitation]) {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  padding: var(--nrl-safe-t, 0px) var(--nrl-safe-r, 0px) var(--nrl-safe-b, 0px) var(--nrl-safe-l, 0px);
+}
+[data-nrl-league-invitation] > :is(.nrl-league-head, .nrl-league-detail, .nrl-league-footer) {
+  width: min(100%, 720px);
+  box-sizing: border-box;
+  justify-self: center;
+}
+[data-nrl-league-invitation] .nrl-league-head { padding-block: 12px; }
+[data-nrl-league-invitation] .nrl-league-panel { margin-bottom: 8px; }
+[data-nrl-league-invitation] .nrl-league-footer { justify-content: flex-end; }
 .nrl-league-selection {
   height: 100%;
   display: grid;

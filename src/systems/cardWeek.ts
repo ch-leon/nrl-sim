@@ -52,6 +52,7 @@ import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetVi
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
+import { cardPairingLines } from './cardPairings';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
@@ -562,9 +563,11 @@ function recruitBenefit(before: Player, after: Player): string {
 
 /** The card man as he joins at card `level`: the dilemma's margin step per level above I, or a player card's signature trait (and rating past III). The face reads this too. */
 function recruitAtLevel(player: Player, kind: RecruitCard['kind'], level: TraitLevel): Player {
-  return kind === 'dilemma'
-    ? withRatingBonus(player, (level - 1) * CARD_WEEK.DILEMMA_MARGIN_STEP)
-    : withRecruitUpgrade(player, level - 1);
+  return upgradedRecruit(player, kind, level - 1);
+}
+
+function upgradedRecruit(player: Player, kind: RecruitCard['kind'], levels: number): Player {
+  return kind === 'dilemma' ? withRatingBonus(player, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(player, levels);
 }
 
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
@@ -827,8 +830,7 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       let benefit = '';
       if (upgraded) {
         const levels = level - previous!.level;
-        const player = card.kind === 'dilemma'
-          ? withRatingBonus(upgraded, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(upgraded, levels);
+        const player = upgradedRecruit(upgraded, card.kind, levels);
         benefit = recruitBenefit(upgraded, player);
         if (!benefit) {
           const limit = card.kind === 'player' ? 'signature trait and rating' : 'recruit rating';
@@ -1119,6 +1121,7 @@ export interface CardFaceView extends CardFaceDetails {
   /** What it does, in a line. */
   effect: string;
   buildCost?: number;
+  pairingLines?: string[];
   /** A player card's man (and the dilemma's). */
   player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
   /** Eligible squad members and the effect each would get. */
@@ -1249,6 +1252,20 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
       ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };
+    // A kept card can be inspected before the club can afford to play it.
+    // Use the signing's real traits, required release and usual placement, without spending anything.
+    const incumbent = previous?.kind === 'player' || previous?.kind === 'dilemma'
+      ? state.squad.find(p => p.id === previous.playerId) : undefined;
+    if (['halfback', 'winger', 'fullback', 'prop'].includes(card.player.position)
+      && (!card.replacesId || out)) {
+      const candidate = incumbent && previous ? upgradedRecruit(incumbent, card.kind, level - previous.level)
+        : recruitAtLevel(card.player, card.kind, level);
+      const squad = incumbent ? state.squad.map(p => p.id === incumbent.id ? candidate : p)
+        : [...state.squad.filter(p => p.id !== card.replacesId), candidate];
+      const lineup = incumbent ? state.lineup : placeSigning(state.lineup, squad, candidate, awayPlayerIds(state)).lineup;
+      const pairingLines = cardPairingLines({ ...state, lineup, squad }, candidate);
+      if (pairingLines.length) view.pairingLines = pairingLines;
+    }
     // An upgrade's man is already here: the floor would set him against himself.
     if (!here) view.floor = floorLine(state.squad, card.player.position, rating);
     if (def.kind === 'dilemma') {

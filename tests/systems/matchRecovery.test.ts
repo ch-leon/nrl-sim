@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { bus, type Events } from '../../src/core/events';
-import { getState, setState } from '../../src/core/state';
+import { getState, newCardWeek, setState } from '../../src/core/state';
 import { __setStorage, __unlockSaves, exportSave, installImportedSave, load, save, setActiveSlot } from '../../src/core/save';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, advanceWeek, registerTickHook, weekHeld } from '../../src/core/time';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -193,4 +193,28 @@ it('validates engine shape, finite nonnegative integral ticks and every timed in
   }
   expect(isLiveMatchRecord({ ...rec, calls: [{ tick: 1, side: 'home', call: 'set-play', play: 'block-play' }],
     plans: [{ tick: 2, side: 'away', tactics: { attack: 'grind', defence: 'rush' } }] })).toBe(true);
+});
+
+it('restarts a historical Card Week kickoff without a pairing marker and rejects a malformed marker', () => {
+  setState({ cardWeek: newCardWeek(524) });
+  const saved = JSON.stringify(getState());
+  advanceWeek();
+  const first = readLiveMatch()!;
+  const side = first.homeId === getState().clubId ? 'home' : 'away';
+  const legacy = structuredClone(first);
+  delete legacy.sheets![side].cardWeekPairings;
+  legacy.engineId = previousEngine;
+  legacy.tick = 90;
+  expect(isLiveMatchRecord(legacy)).toBe(true);
+  expect(liveMatchSameRules(legacy)).toBe(false);
+  const sheets = legacy.sheets!;
+  expect(isLiveMatchRecord({ ...legacy, sheets: { ...sheets,
+    [side]: { ...sheets[side], cardWeekPairings: 'yes' },
+  } })).toBe(false);
+  expect(writeLiveMatch(legacy)).toBe(true);
+
+  clearHeldWeek(); listen(); setState(JSON.parse(saved)); advanceWeek();
+  expect(notes).toContain(MATCH_RESTARTED_TEXT);
+  expect(readLiveMatch()).toMatchObject({ tick: 0, seed: first.seed, engineId: matchEngineIdentity(true),
+    sheets: { [side]: { cardWeekPairings: true } } });
 });

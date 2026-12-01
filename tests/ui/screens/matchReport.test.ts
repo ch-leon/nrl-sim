@@ -80,6 +80,43 @@ describe('match report (N9.5)', () => {
     }
   });
 
+  it('shows resolved Card Week passes in the report with the actual runner, metres and spill', () => {
+    const passer = { key: 'prop', name: 'Mo King', slot: 7 };
+    const target = { key: 'fb', name: 'Kai West', slot: 0 };
+    const fallback = { key: 'half', name: 'Joe Hart', slot: 5 };
+    const events: MatchEvent[] = [
+      { t: 2, teamId: fixture.homeId, kind: 'card-week-play', cardWeekPlay: {
+        play: 'offload', outcome: 'carry', passer, support: target, target: fallback, receiver: fallback, matched: false, metres: 8, turnover: false,
+      } },
+      { t: 3, teamId: fixture.homeId, kind: 'card-week-play', cardWeekPlay: {
+        play: 'offload', outcome: 'spill', passer, target, spilledBy: target, matched: true, turnover: true,
+      } },
+      { t: 4, teamId: fixture.homeId, kind: 'card-week-play', cardWeekPlay: {
+        play: 'offload', outcome: 'no-release', passer, matched: false, turnover: false,
+      } },
+      { t: 5, teamId: fixture.homeId, kind: 'card-week-play', cardWeekPlay: {
+        play: 'cut-out-winger', edge: 'right', outcome: 'carry', passer, target, receiver: fallback,
+        matched: false, metres: -2, turnover: false,
+      } },
+    ];
+    stubDocument();
+    try {
+      const report = buildMatchReport({ ...result, events }, fixture, names, null);
+      const tree = openMatchReport(report) as unknown as StubNode;
+      expect(tree.textContent).toContain('Card Week plays (3)');
+      expect(tree.textContent).toContain('Kai West is the support option.');
+      expect(tree.textContent).toContain('Right edge · Unpaired cut-out. Mo King aims the cut-out at Kai West.');
+      expect(tree.textContent).toContain('Joe Hart gathers it and is driven back 2 m.');
+      expect(tree.textContent).not.toContain('without getting an offload away');
+      expect(tree.textContent).toContain('Mo King finds Joe Hart with the offload. Joe Hart makes 8 m.');
+      expect(tree.textContent).toContain('Paired offload. Kai West spills Mo King’s offload. Opposition ball.');
+      expect(tree.textContent).not.toContain('Kai West makes');
+    } finally {
+      closeModal();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('the numbers match the overlay’s tallies, side by side', () => {
     const row = (label: string) => r.rows.find((x) => x.label === label)!;
     expect(row('Possession')).toMatchObject({ home: `${result.stats.possession[0]}%`, away: `${result.stats.possession[1]}%` });

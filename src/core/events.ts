@@ -56,7 +56,7 @@ export interface Events {
   'state:changed': GameState;
   'week:advanced': { week: number; season: number };
   'week:blocked': { week: number; season: number; reason: string };
-  'season:ended': { season: number; ladderPosition: number; premiership: boolean };
+  'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
   'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
   /** A facility taken off the grounds by an Undo (#370); `undo` is always true today. */

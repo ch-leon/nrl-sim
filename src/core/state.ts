@@ -13,7 +13,7 @@ import { MICK_DERBY_SAVE_VERSION } from './saveVersions';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS } from '../data/player';
-import { STARTING_FACILITIES, type FacilityDefId } from '../data/facility';
+import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { BOARD, LEAGUE, DEFAULT_DIFFICULTY, difficultyMultipliers, type Difficulty } from '../config';
 import { FINANCE_STARTING_CASH } from '../data/financeRules';
 import { admitOpeningSquad, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, type CapAccount, type SignedDeal } from '../systems/cap';
@@ -86,6 +86,22 @@ export interface PlacedFacility {
   x: number; y: number; // grid origin (top-left of footprint)
 }
 
+/**
+ * The club loop (#963, docs/specs/club-loop-stage-1.md): the whole-number
+ * currencies the buildings make each League slot, owned by the career. Stage 1
+ * only keeps them; nothing pays out or spends yet. Later stages add their parts.
+ */
+export type ClubLoopState = Record<ClubCurrency, number> & {
+  /** The last League slot already paid: the season and the calendar's
+   *  elapsedIntervals at that slot. A new or migrated career marks its current one. */
+  lastPaidSlot: { season: number; elapsedIntervals: number };
+};
+
+/** Nothing banked, and the slot the career is on marked as paid so it is never paid twice. */
+export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
+  return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals } };
+}
+
 export interface LadderRow {
   clubId: string; played: number; wins: number; draws: number; losses: number;
   pointsFor: number; pointsAgainst: number; points: number; // 2 win / 1 draw
@@ -132,7 +148,7 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). Finance state migrates from v28; v27 requires a new career. */
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963) and v54 the personal derby camp (#941). Finance state migrates from v28; v27 requires a new career. */
 export const SAVE_VERSION = MICK_DERBY_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
@@ -458,6 +474,8 @@ export interface GameState {
   /** Card week (#846): present only on a League career started with it. */
   cardWeek?: CardWeekState;
   roguelite?: import('../data/roguelite').RogueliteCareer;
+  /** The club loop's balances (#963). */
+  clubLoop: ClubLoopState;
   /** The player's kit design (#79). Absent = the look derived from the club colours. */
   kit?: import('../art/match/kit').KitDesign;
   /**
@@ -644,6 +662,7 @@ export function buildNewGameState(
     capAccount,
     staff: [],
     playbook: { owned: [] },
+    clubLoop: openClubLoop(1),
     rngSeed: rng.state(),
   };
 

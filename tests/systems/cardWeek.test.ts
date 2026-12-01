@@ -1,3 +1,4 @@
+import { cardPairingLines } from '../../src/systems/cardPairings';
 import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
 // League match. Rules, state and save; the pick screen comes later.
@@ -56,6 +57,7 @@ import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '.
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
+import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -401,6 +403,150 @@ describe('each card does what its face says', () => {
     expect(impatient.cardWeek).toBe(p.cardWeek);
     expect(plantCard({ ...s, boardPatience: 1 }, 'marqueeGamble')).toBe('That card cannot be offered now.');
     expect(BOARD.MAX_PATIENCE).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('Card Week combinations', () => {
+  const cut = 'cut-out-winger' as const;
+  async function pairingSide() {
+    const s = await career(37);
+    // No fixture has been booked. The IQ below is the selected nine's projection before the opponent spread.
+    delete s.competitions;
+    s.league.fixtures = [];
+    s.money = 1_000_000;
+    s.lineup.plays = [cut];
+    s.playbook.owned = [cut];
+    for (const p of s.squad) {
+      p.traits = [];
+      p.stats.footyIQ = 70;
+    }
+    const at = (slot: number) => s.squad.find(p => p.id === s.lineup.starters[slot])!;
+    at(5).traits = [{ id: 'playmaker', level: 1 }];
+    at(1).traits = [{ id: 'finisher', level: 1 }];
+    at(2).position = 'winger';
+    at(2).traits = [{ id: 'jets', level: 1 }];
+    at(0).traits = [{ id: 'jets', level: 1 }];
+    at(7).traits = [{ id: 'offloadKing', level: 1 }];
+    return { s, at };
+  }
+
+  it('checks all IQ jobs separately on each edge, and reads equipped and owned levels', async () => {
+    const { s, at } = await pairingSide();
+    at(5).stats.footyIQ = 59;
+    at(3).stats.footyIQ = 48;
+    at(2).stats.footyIQ = 51;
+    const lines = cardPairingLines(s);
+    expect(lines.find(l => l.startsWith('Left open edge'))).toContain(`${at(5).name} 3 Footy IQ short, ${at(3).name} 2 Footy IQ short`);
+    expect(lines.find(l => l.startsWith('Right open edge'))).toContain(`${at(2).name} 1 Footy IQ short`);
+    expect(lines.join(' ')).toContain('Projected IQ before opponent adjustment');
+    at(1).traits = [];
+    s.cardWeek!.active.push({ kind: 'setPlay', cardId: 'setPlay', playId: cut, level: 3 });
+    expect(cardPairingLines(s).join(' ')).toContain('Cut-out III · equipped');
+    expect(cardPairingLines(s).find(l => l.startsWith('Right open edge'))).toContain(`${at(5).name} 1 Footy IQ short.`);
+    expect(cardPairingLines(s).some(l => l.startsWith('Left open edge'))).toBe(false);
+    s.lineup.plays = [];
+    expect(cardPairingLines(s).join(' ')).toContain('Cut-out III · owned, equip in Lineup');
+    s.playbook.owned = [];
+    expect(cardPairingLines(s).join(' ')).toContain('Learn Cut-out');
+  });
+
+  it('names the selected prop and Jets fullback, including the locked call and a bench move', async () => {
+    const { s, at } = await pairingSide();
+    const prop = at(7);
+    const fullback = at(0);
+    s.facilities = s.facilities.filter(f => f.defId !== 'coachsOffice');
+    expect(cardPairingLines(s, fullback)).toEqual([
+      expect.stringContaining(`${prop.name} (selected at prop) to ${fullback.name} (selected at fullback)`),
+      expect.stringContaining('Offload is locked'),
+    ]);
+    const reserve = s.lineup.bench[0]!;
+    s.lineup.starters[7] = reserve;
+    s.lineup.bench[0] = prop.id;
+    const benched = cardPairingLines(s, fullback).join(' ');
+    expect(benched).toContain(`${prop.name} (on the bench)`);
+    expect(benched).toContain('Select the Offload King at prop');
+    fullback.traits = [{ id: 'lastLine', level: 3 }];
+    expect(cardPairingLines(s, fullback)).toEqual([]);
+    delete s.cardWeek;
+    expect(cardPairingLines(s)).toEqual([]);
+  });
+
+  it('shows the playbook call without an office and gates the separate Offload call', async () => {
+    const { s } = await pairingSide();
+    s.facilities = s.facilities.filter(f => f.defId !== 'coachsOffice');
+    const conditions = 'From a play-the-ball · tackles 2–4 · halfway to their 20 · to the open side';
+    expect(cardPairingLines(s)).toEqual(expect.arrayContaining([conditions, expect.stringContaining('Offload is locked')]));
+    s.facilities.push({ id: 'office', defId: 'coachsOffice', level: 1, x: 0, y: 0 });
+    expect(cardPairingLines(s)).toEqual(expect.arrayContaining([conditions, expect.stringContaining('Call Offload on tackles 1–4')]));
+    s.settings.coachCalls = false;
+    expect(cardPairingLines(s)).toContain('Coach calls are switched off.');
+    expect(cardPairingLines(s).join(' ')).not.toContain('Call Offload on tackles');
+  });
+
+  it.each([{ signedStar: false, iq: 51.25 }, { signedStar: true, iq: 72.5 }])(
+    'draws a signable Common halfback with $iq IQ from the first regular match offer', async ({ signedStar, iq }) => {
+      const base = await career(10);
+      const quote = previewLeagueEntry(base, base.competitions!.world!.profile.startingDivisionId);
+      if (!quote.ok) throw new Error(quote.message);
+      const entered = acceptLeagueEntry(base, quote.preview);
+      if (!entered.ok) throw new Error(entered.message);
+      let state = entered.state;
+      if (signedStar) {
+        const starter = state.cardWeek!.offers.find(o => o.cards.some(c => c.cardId === 'starHalfback'))!;
+        state = taken(playPickCard(state, starter.cards.findIndex(c => c.cardId === 'starHalfback'), undefined, starter.grant)).state;
+      }
+      state = cardWeekTick(played(state, leagueSlot(state), format => format === 'league'));
+      const offer = state.cardWeek!.offers.find(o => o.kind === 'match')!;
+      const index = offer.cards.findIndex(c => c.cardId === 'halfbackSigning');
+      expect(cardOfferView(state, offer.grant).cards[index]).toMatchObject({ tier: 'common', takeRefusal: null });
+      const joined = taken(playPickCard(state, index, undefined, offer.grant)).joined!;
+      expect(joined.stats.footyIQ).toBe(iq);
+      const target = PLAYS_BY_ID[cut].roles.find(r => r.job === 'caller')!.iq;
+      expect(joined.stats.footyIQ >= target).toBe(signedStar);
+      expect(traitLevel(joined.traits, 'playmaker')).toBeGreaterThan(0);
+    });
+
+  it('retains the quoted Common halfback and his salary across save, reload and signing', async () => {
+    const s = await career(182);
+    const pick = planted({ ...s, money: 1_000_000 }, 'halfbackSigning');
+    const player = first(pick);
+    if (player.kind !== 'player') throw new Error('Expected the Common halfback');
+    const storage = stubLocalStorage();
+    vi.stubGlobal('localStorage', storage);
+    __setStorage(storage); __unlockSaves(); setActiveSlot(1);
+    loadState(pick);
+    expect(saveIfChanged(getState())).toBe(true);
+    const loaded = loadCareer(1);
+    if (loaded.status !== 'ok') throw new Error('Failed to load saved offer');
+    expect(first(loaded.state)).toEqual(player);
+    const taken = playPickCard(loaded.state, 0);
+    if (typeof taken === 'string') throw new Error(taken);
+    expect(taken.joined).toMatchObject({ name: player.player.name, position: 'halfback', deal: { salary: player.salary } });
+    expect(traitLevel(taken.joined!.traits, 'playmaker')).toBeGreaterThan(0);
+    expect(commitment(taken.state.squad, taken.state.season)).toBeLessThanOrEqual(publishedCap(taken.state.capAccount));
+  });
+
+  it('projects a real Common signing before purchase and excludes the winger the club must release', async () => {
+    const { s, at } = await pairingSide();
+    // Leave a signing available at halfback. The offered signature arrives on signing.
+    at(8).stats = { speed: 99, strength: 99, kicking: 99, handling: 99, footyIQ: 99, stamina: 99 };
+    const offered = planted(s, 'halfbackSigning');
+    const card = first(offered);
+    if (card.kind !== 'player') throw new Error('Expected a Common halfback');
+    card.player.traits = [];
+    card.replacesId = at(1).id;
+    card.replacesName = at(1).name;
+    const before = JSON.stringify(offered);
+    const face = cardOfferView(offered).cards[0]!;
+    expect(face.tier).toBe('common');
+    expect(face.pairingLines?.join(' ')).toContain(at(2).name);
+    expect(face.pairingLines?.join(' ')).not.toContain(at(1).name);
+    expect(JSON.stringify(offered)).toBe(before);
+    expect(cardOfferView({ ...offered, money: 0 }).cards[0]!.pairingLines).toEqual(face.pairingLines);
+    const joined = taken(playPickCard(offered, 0));
+    expect(joined.joined!.traits).toContainEqual({ id: 'playmaker', level: 1 });
+    expect(cardPairingLines(joined.state, joined.joined)).toEqual(face.pairingLines);
+    expect(joined.state.squad.some(p => p.id === card.replacesId)).toBe(false);
   });
 });
 
@@ -771,6 +917,35 @@ describe('a League week with the card week on', () => {
     expect(getState().cardWeek!.grants).toBe(4);
   });
 
+  it('previews the actual opponent-adjusted Cut-out caller IQ and leaves the career untouched', () => {
+    activeLeague(573);
+    const cut = 'cut-out-winger';
+    const s = getState();
+    const halfId = s.lineup.starters[5];
+    const wingId = s.lineup.starters[1];
+    setState({ cardWeek: startCardWeek(s, newCardWeek(573)).cardWeek!,
+      playbook: { owned: [cut] }, lineup: { ...s.lineup, rotation: 'off', plays: [cut] },
+      squad: s.squad.map(p => p.id === halfId ? { ...p, traits: [{ id: 'playmaker', level: 1 }], stats: { ...p.stats, footyIQ: 37 } }
+        : p.id === wingId ? { ...p, traits: [{ id: 'finisher', level: 1 }] } : p) });
+    registerFixturesSystem(); registerPlayerMatchSystem();
+    advanceWeeks(leagueSlot(getState()) - 1);
+    const before = JSON.stringify(getState());
+    const preview = cardPairingLines(getState());
+    expect(JSON.stringify(getState())).toBe(before);
+    let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
+    bus.on('match:started', match => { started = match; });
+    advanceWeek();
+    const match = started!;
+    const side = match.home.clubId === s.clubId ? 'home' : 'away';
+    const opponent = side === 'home' ? match.away : match.home;
+    const sim = new LiveSim(match.home, match.away, match.live.seed, match.live);
+    const caller = sim.playFitOf(side, cut).roles.find(r => r.job === 'caller')!;
+    expect(caller.short).toBeGreaterThan(0);
+    expect(caller.iq).not.toBeCloseTo(match[side].roster!.find(p => p.id === halfId)!.stats!.footyIQ);
+    expect(preview.find(line => line.startsWith('Left open edge'))).toContain(`${caller.name} ${Number(caller.short.toFixed(1))} Footy IQ short`);
+    expect(preview).toContain(`Cut-out I · equipped. Projected IQ vs ${opponent.name}.`);
+  });
+
   it('reloads a held Card week from its saved sheets and replays the same match', () => {
     activeLeague(573);
     const state = getState();
@@ -786,6 +961,8 @@ describe('a League week with the card week on', () => {
     const first = started!;
     const ours = first.home.clubId === state.clubId ? first.home : first.away;
     const rivals = first.home.clubId === state.clubId ? first.away : first.home;
+    expect(ours.cardWeekPairings).toBe(true);
+    expect(rivals.cardWeekPairings).toBeUndefined();
     expect(ours.roster?.length).toBeGreaterThan(0);
     for (const player of ours.roster ?? []) {
       expect(player.startingEnergy).toBeCloseTo(player.id === before.squad[0]!.id ? 0.8 : 0.68);
@@ -960,14 +1137,14 @@ describe('card-week save migrations', () => {
   async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
     const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, home });
     const version = (TRAINING_CARD_SAVE_VERSION - 1) as typeof state.version;
-    return startCardWeek({ ...state, version, unlocks: undefined }, newCardWeek(seed));
+    return startCardWeek({ ...withoutClubLoop(state), version, unlocks: undefined } as GameState, newCardWeek(seed));
   }
 
   function legacy(s: GameState, owed: number) {
     const cw = s.cardWeek!;
     const current = cw.offers[0]!;
     return {
-      ...s, version: 36, cardWeek: {
+      ...withoutClubLoop(s), version: 36, cardWeek: {
         rng: cw.rng, owed, offer: { season: current.season, week: current.week, cards: current.cards.slice(0, LEGACY_CARD_OFFER_SIZE) },
         history: cw.history.filter(h => h.action !== 'play').map(({ cardId, season, week }) => ({ cardId, season, week })),
         cardPlayers: cw.cardPlayers, cardTraits: cw.cardTraits.map(({ playerId, trait }) => ({ playerId, trait })),
@@ -1020,7 +1197,7 @@ describe('card-week save migrations', () => {
     const s = await beforeBlueprints();
     const offers = s.cardWeek!.offers.map(({ grant: _grant, keptCardIds: _kept, ...offer }) => ({ ...offer, cards: offer.cards.slice(0, LEGACY_CARD_OFFER_SIZE) }));
     const match = { ...offers[0]!, kind: 'match', week: leagueSlot(s) };
-    const old = { ...s, version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
+    const old = { ...withoutClubLoop(s), version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
     const loaded = migrateState(old);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
@@ -1067,10 +1244,11 @@ describe('card-week save migrations', () => {
 
   it.each([35, 36])('only updates the version for a v%i League save without card week', async version => {
     const state = await career(11, false);
-    const raw = { ...state, version };
+    const raw = { ...withoutClubLoop(state), version };
     expect(migrateState(raw)).toMatchObject({ ok: true, state });
     const result = migrateState(raw);
-    if (result.ok) expect(JSON.stringify(result.state)).toBe(JSON.stringify(state));
+    // The migration appends the club loop (v53), so compare the rest byte for byte.
+    if (result.ok) expect(JSON.stringify(withoutClubLoop(result.state))).toBe(JSON.stringify(withoutClubLoop(state)));
     expect('cardWeek' in raw).toBe(false);
   });
 
@@ -1198,8 +1376,8 @@ describe('League match offers', () => {
       expect(rerolled.eventDeck).toEqual(state.eventDeck);
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
-    // Pin the Common/Rare/Gold draw stream, with Cap boost and training in the deck, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"a9edd741ea4ed6c16dc5995b8bdd9bf049a4345625537b429230e0e9c5589a8c"`);
+    // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"9399cc0ce61d63e9a900218fa933918b8eaaa59b1c8c277693a600a31760b5af"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1381,8 +1559,9 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
+    expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);
     expect(rest).toEqual(originalRest);
     expect(staff).toEqual(name === 'after-starters'
@@ -1579,7 +1758,7 @@ describe('weekly fatigue saves', () => {
     __unlockSaves(); setActiveSlot(1);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(raw));
     expect(loaded.state.cardWeek!.weeklyFatigue).toEqual({ [raw.squad[0]!.id]: 50, [raw.squad[1]!.id]: 100 });
     for (const weeklyFatigue of [undefined, null, [], { bad: -1 }, { bad: 101 }, { bad: 50.5 }, { bad: '50' }, { '': 20 }]) {
       expect(migrateState({ ...raw, cardWeek: { ...raw.cardWeek, weeklyFatigue } }).ok).toBe(false);
@@ -1597,7 +1776,7 @@ describe('five-card pick saves', () => {
     const raw = JSON.parse(bytes) as GameState;
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION, cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
     expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
     expect(offer.cards).toHaveLength(4);
@@ -1641,7 +1820,7 @@ describe('v38 save exports', () => {
     expect(loaded).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!loaded.ok) return;
     if (!raw.cardWeek) {
-      expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+      expect(loaded.state).toEqual(asCurrent(raw));
       return;
     }
     expect(loaded.state.cardWeek?.offers).toEqual(raw.cardWeek.offers.map(offer => ({ ...offer, keptCardIds: [] })));
@@ -2003,11 +2182,11 @@ describe('Cap boost', () => {
     const seed = 872;
     const state = await career(seed);
     const previousVersion = CAP_BOOST_SAVE_VERSION - 1;
-    const previous = startCardWeek({ ...state, version: previousVersion as typeof state.version }, newCardWeek(seed));
+    const previous = startCardWeek({ ...withoutClubLoop(state), version: previousVersion } as GameState, newCardWeek(seed));
     bytes.setItem(slotKey(1), JSON.stringify(previous));
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(previous));
     const offered = planted(loaded.state, 'capBoost');
     expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
     const held = changed(takeCard(offered, 0));
@@ -2141,11 +2320,11 @@ describe('Training cards', () => {
     const base = await career(871);
     const previousVersion = (TRAINING_CARD_SAVE_VERSION - 1) as typeof base.version;
     const assistant = newStaffMember(base, 'assistantCoach', 'Assistant');
-    const previous = startCardWeek({ ...base, staff: [assistant], version: previousVersion }, newCardWeek(871));
+    const previous = startCardWeek({ ...withoutClubLoop(base), staff: [assistant], version: previousVersion } as GameState, newCardWeek(871));
     bytes.setItem(slotKey(1), JSON.stringify(previous));
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(previous));
     const offered = planted(loaded.state, 'training:strength');
     expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
     expect(isCardWeek(changed(takeCard(offered, 0)).cardWeek, previousVersion)).toBe(false);

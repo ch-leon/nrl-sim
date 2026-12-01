@@ -4,7 +4,7 @@ import { STAT_MAX } from '../../src/config';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
 import { BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, type DecreeId } from '../../src/data/cards';
@@ -26,6 +26,7 @@ import { clubReservations } from '../../src/systems/playerAvailability';
 import { newStaffMember } from '../../src/systems/staff';
 import { cardTargetRows } from '../../src/ui/cardWeek';
 import { stubLocalStorage } from '../commercial/memStorage';
+import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 function storage() {
   const bytes = stubLocalStorage();
@@ -370,11 +371,11 @@ describe('one-match boosters', () => {
     const base = await prepareLeagueCareer({ clubName: 'Save test', seed: 874 });
     const analyst = newStaffMember(base, 'analyst', 'Morgan');
     const version = (BOOSTER_CARD_SAVE_VERSION - 1) as typeof base.version;
-    const previous = startCardWeek({ ...base, version, staff: [analyst] }, newCardWeek(874));
+    const previous = startCardWeek({ ...withoutClubLoop(base), version, staff: [analyst] } as GameState, newCardWeek(874));
     bytes.setItem(slotKey(1), JSON.stringify(previous));
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(previous));
     const face = { kind: 'booster', cardId: 'booster:speed' };
     const [first, ...rest] = previous.cardWeek!.offers;
     const cw = previous.cardWeek!;
@@ -495,7 +496,8 @@ it.each([577, 911])('matches main snapshots for career without Card Week and for
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);
-  const { version: _version, ...career } = getState();
+  // The club loop (v53) is new state, outside what main played.
+  const { version: _version, clubLoop: _clubLoop, ...career } = getState();
   expect({ career: digest(career), match: digest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();

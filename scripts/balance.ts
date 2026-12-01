@@ -20,6 +20,8 @@ import { measureCell, type CellResult } from '../src/match/balance/measure';
 import { reportMarkdown } from '../src/match/balance/report';
 import { listKnobs } from '../src/match/league/tuning';
 
+import { prepareDraftTrial } from '../src/match/balance/cardWeekDraft';
+
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const flag = (name: string): boolean => args.includes(`--${name}`);
 const opt = (name: string): string | undefined => {
@@ -115,15 +117,16 @@ if (jobs > 1 && !shard) {
   const tag = shard ? `[worker ${shardIdx + 1}/${shardN}] ` : '';
   if (!shard) console.log(`${plan.name}: ${cells.length} cells, ${todo.length} to run → ${dir}`);
   let spent = 0;
-  todo.forEach((cell, i) => {
-    const r = measureCell(cell, cell.scenario.seeds ?? plan.seeds, plan.minutes, plan.seedStart ?? 1);
+  for (const [i, cell] of todo.entries()) {
+    const draft = cell.scenario.cardWeekDraft ? await prepareDraftTrial(cell.scenario.cardWeekDraft) : undefined;
+    const r = measureCell(cell, cell.scenario.seeds ?? plan.seeds, plan.minutes, plan.seedStart ?? 1, draft);
     appendFileSync(resultsPath, `${JSON.stringify(r)}\n`);
     results.push(r);
     if (!shard) writeReport();
     spent += r.ms;
     const eta = (spent / (i + 1)) * (todo.length - i - 1);
     console.log(`${tag}[${i + 1}/${todo.length}] ${cellKey(cell)} — ${(r.ms / 1000).toFixed(1)} s, about ${Math.ceil(eta / 60000)} min left`);
-  });
+  }
   if (!shard) {
     writeReport();
     console.log(`Report: ${join(dir, 'report.md')}`);

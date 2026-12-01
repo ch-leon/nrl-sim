@@ -1,3 +1,4 @@
+import { cardPairingLines } from '../../systems/cardPairings';
 import { weekHeld } from '../../core/time';
 import { leagueSeasonView, nextSeasonFixture } from '../../systems/leagueSeasonView';
 import { roundLabel } from '../../systems/matchday';
@@ -80,6 +81,9 @@ const LINEUP_CSS = `
   border-radius: 12px; box-shadow: inset 0 0 0 1px #23573a;
   background: repeating-linear-gradient(180deg, #164029 0, #164029 28px, #1a4830 28px, #1a4830 56px);
 }
+.nrl-lineup-pairings { position: relative; padding: 5px 8px; border-radius: 6px; background: var(--nrl-panel); font-size: 0.8125rem; }
+.nrl-lineup-pairings summary { cursor: pointer; font-weight: 600; }
+.nrl-lineup-pairings p { margin: 4px 0; }
 .nrl-pitch-halfway { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
 .nrl-pitch-lane { position: relative; flex: 1 0 48px; display: flex; align-items: center; gap: 8px; }
 .nrl-pitch-lane-label { flex: 0 0 4.5rem; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
@@ -477,12 +481,22 @@ export function openLineupScreen(): void {
       return card(p, { kind: 'starter', slot }, pos, p && away.has(p.id) ? today.starters[slot] ?? null : undefined, tileName);
     };
     // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
+    const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
     field.replaceChildren(
       el('span', { class: 'nrl-pitch-halfway', attrs: { 'aria-hidden': 'true' } }),
       ...LANES.map((lane) => el('div', { class: 'nrl-pitch-lane', attrs: { 'data-lane': lane.label } },
         el('span', { class: 'nrl-pitch-lane-label', text: lane.label }),
         el('div', { class: 'nrl-pitch-cards' },
           ...LINEUP_SLOTS.flatMap((pos, slot) => (lane.positions.includes(pos) ? [coverCard(slot, pos)] : []))))));
+    if (s.cardWeek) {
+      const lines = cardPairingLines(s);
+      if (lines.length) {
+        const details = el('details', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-pairings': '' } },
+          el('summary', { text: 'Player combinations' }), ...lines.map(text => el('p', { text })));
+        details.open = pairingsOpen;
+        field.append(details);
+      }
+    }
     field.toggleAttribute('data-swapping', swapping !== null);
 
     // The side: who is being swapped and who can go there, or the bench and the reserves.
