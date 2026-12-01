@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRESSION } from '../../src/config';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { FACILITY_CATALOG } from '../../src/data/facility';
+import { FACILITY_CATALOG, weeklyProduction } from '../../src/data/facility';
 import { overallRating, shownStats } from '../../src/data/player';
 import { progressionReportMarkdown, runProgressionReport } from '../../src/qa/progressionReport';
 import { ageMod, levelPointSpendMode, setSpendMode } from '../../src/systems/training';
@@ -90,5 +90,44 @@ describe('three-season progression report (#541)', () => {
       }
       expect(row.weeksToFirstLevel).toBe(first);
     }
+  }, 30_000);
+
+  it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
+    const report = runProgressionReport(541);
+    const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
+    expect(report.schema).toBe(2);
+    expect(report.drills.map(d => d.setup)).toEqual(['none', 'paddock', 'level 1', 'level 3']);
+    expect(report.drills[0]!.buildings).toEqual([]);
+    expect(report.drills[1]!.buildings).toEqual([{ defId: 'trainingPaddock', level: 1 }]);
+    expect(report.drills[2]!.buildings.map(b => b.defId).sort()).toEqual(producing);
+    expect(report.drills[3]!.buildings.every(b => b.level === 3)).toBe(true);
+    expect(report.drills.map(d => [d.weekly.electrolytes, d.weekly.smarts, d.weekly.snags])).toEqual([[0, 0, 0], [4, 0, 0], [13, 16, 0], [25, 32, 0]]);
+    for (const d of report.drills) {
+      expect(d.weekly).toEqual(weeklyProduction(d.buildings));
+      for (const y of d.seasons) {
+        expect(y.made.electrolytes).toBe(d.weekly.electrolytes * report.weeksPerSeason);
+        expect(y.drillPoints).toBeLessThanOrEqual(y.fullRatePoints + 1e-9);
+        expect(y.fullRatePoints).toBe(y.sessions * 1.5);
+      }
+    }
+    const [none, paddock, level1, level3] = report.drills.map(d => d.seasons[0]!);
+    // No drills: XP alone, about 115 points a season for a matchday 13 (#964).
+    expect(none!.sessions).toBe(0);
+    expect(none!.drillPoints).toBe(0);
+    expect(none!.xpPoints).toBeGreaterThan(90);
+    expect(none!.xpPoints).toBeLessThan(130);
+    // Drills don't change XP while there is room, and spend every full eight of a season's pay.
+    for (const y of [paddock!, level1!, level3!]) {
+      expect(y.xpPoints).toBe(none!.xpPoints);
+      expect(y.sessions).toBe(Math.floor((y.made.electrolytes + y.made.smarts) / 8));
+    }
+    // The issue's arithmetic: about 18, 135 and 267 points a season.
+    expect(paddock!.drillPoints).toBeCloseTo(18, 6);
+    expect(level1!.drillPoints).toBeCloseTo(135, 6);
+    expect(level3!.drillPoints).toBeGreaterThan(0.9 * 267);
+    expect(level3!.drillPoints).toBeLessThanOrEqual(267);
+    const markdown = progressionReportMarkdown(report);
+    expect(markdown).toContain('## Drill setups (#964)');
+    expect(markdown).toContain('| level 3 | 25 / 32 | 1 | 178 |');
   }, 30_000);
 });
