@@ -31,12 +31,23 @@ npm run soak -- --personas min-maxer --difficulties normal --seeds 2 --weeks 4 -
 
 ## Full matrix (manual only)
 
+The named default starts fresh League careers with Card Week off. Use
+`--card-week` to include cards. The default writes `work/league-personas.json`
+and `work/league-personas.md`: League observations, not a Classic baseline
+comparison. For a short League check, pass `--seasons 1 --seeds 1 --weeks 4`.
+
 ```bash
-npm run soak:personas -- --seasons 5 --seeds 20 --jobs 4 --json work/personas.json --report work/personas.md
+npm run soak:personas -- --seasons 5 --seeds 20 --jobs 4
+```
+
+Use the explicit Classic command for the historical matrix and its reports:
+
+```bash
+npm run soak:personas:classic -- --seasons 5 --seeds 20 --jobs 4 --json work/personas.json --report work/personas.md
 # Split the same ordered case set across machines; repeat for each i in 1..4:
-npm run soak:personas -- --seasons 5 --seeds 20 --shard 1/4 --jobs 4 --json work/personas-1.json --report work/personas-1.md
+npm run soak:personas:classic -- --seasons 5 --seeds 20 --shard 1/4 --jobs 4 --json work/personas-1.json --report work/personas-1.md
 # Same four personas × easy/normal/hard for the prepared UK pack:
-npm run soak:personas -- --pack uk --seasons 5 --seeds 20 --jobs 4 --json work/personas-uk.json --report work/personas-uk.md
+npm run soak:personas:classic -- --pack uk --seasons 5 --seeds 20 --jobs 4 --json work/personas-uk.json --report work/personas-uk.md
 ```
 
 Persona matches use `fullMatch()`: two halves of `rules.halfMinutes` (2.5), five
@@ -50,19 +61,20 @@ difficulties), up to five seasons each, stopping when sacked. Seeds are `i * 791
 for `i=1..--seeds`, as on soak. `--jobs` partitions cases across processes and
 restores case order; `--shard i/n` selects unchanged cases before jobs. They can
 be expensive and are **not a merge gate**. Do not run `npm run balance` for this
-feature. `npm run soak` keeps its original idle/managed and AU old-save cases;
-persona matrices contain only selected persona careers. Direct `runSoak` callers
+feature. Bare `npm run soak` still runs Classic idle/managed cases. The CLI no
+longer schedules old-save cases; the save corpus and boundary tests cover them.
+Persona matrices contain only selected persona careers. Direct `runSoak` callers
 can still combine personas with `fromSave`/`fromVersion` and `liveRivals`.
 
 `--personas all` discovers configs; `--personas min-maxer,newcomer` selects ids.
 Without `--difficulties`, each config's defaults apply. The matrix npm script
-explicitly selects all three difficulties. Omitted output paths default to
+explicitly selects all three difficulties. Classic output paths default to
 `work/personas.json` and `work/personas.md`; choose distinct files for each shard.
-Each invocation writes JSON with raw per-run observations, per-run summaries,
+Each Classic invocation writes JSON with raw per-run observations, per-run summaries,
 rollups and comparison warnings, plus a Markdown report. Reports from partial
 shards describe that shard's observations, not an unrun full matrix.
 
-## Rules and measurements
+## Classic rules and measurements
 
 Configs under `src/qa/personas/configs/` specify every decision domain, reserves,
 default difficulties and mistake rates (3%, 20%, 60%, 15%). Discovery is automatic:
@@ -150,13 +162,13 @@ The old idle/managed fast-forward path is retained.
 - **Stability:** crashes/thrown ticks, invariant failures and non-finite number
   counts. The raw `problems` list remains the soak's hard-error exit condition.
 
-## Baselines (warnings only)
+## Classic baselines (warnings only)
 
 `src/qa/personas/baseline.json` contains measured AU season-one endpoints for all
 four personas and three difficulties, seed 7919. Reproduce it with:
 
 ```bash
-npm run soak:personas -- --seasons 1 --seeds 1 --jobs 3 --json work/baseline-check.json --report work/baseline-check.md
+npm run soak:personas:classic -- --seasons 1 --seeds 1 --jobs 3 --json work/baseline-check.json --report work/baseline-check.md
 ```
 
 A longer run compares its matching first-season endpoints too. Config contents,
@@ -168,8 +180,8 @@ number of matching endpoints; no coverage produces an explicit warning.
 To record a broader local baseline, then compare another run against it:
 
 ```bash
-npm run soak:personas -- --seasons 5 --seeds 20 --jobs 4 --write-baseline work/persona-baseline.json --json work/reference.json --report work/reference.md
-npm run soak:personas -- --seasons 5 --seeds 20 --jobs 4 --baseline work/persona-baseline.json --json work/candidate.json --report work/candidate.md
+npm run soak:personas:classic -- --seasons 5 --seeds 20 --jobs 4 --write-baseline work/persona-baseline.json --json work/reference.json --report work/reference.md
+npm run soak:personas:classic -- --seasons 5 --seeds 20 --jobs 4 --baseline work/persona-baseline.json --json work/candidate.json --report work/candidate.md
 ```
 
 Baseline warnings cover regular win rate falling more than 10 percentage points,
@@ -184,7 +196,8 @@ for how strong each persona should be.
 
 ## Normal League and Card Week (#857)
 
-The existing Classic command and its baselines are unchanged. For a matched
+Use `soak:personas:classic` for the previous default behaviour, including
+`--baseline`, `--write-baseline` and `--diary`. For a matched League
 comparison use both of these commands with the same seeds, packs and difficulties:
 
 ```bash
