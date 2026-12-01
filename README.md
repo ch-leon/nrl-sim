@@ -25,6 +25,12 @@ CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
 GitHub Pages automatically. Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
+## Progression report
+
+Run `npm run qa:progression -- --seed 541 --out e2e-output/progression` to compare
+three seasons of player XP across ages, potential and training facilities. See
+[how the progression report works](docs/specs/541-progression-report.md).
+
 ## Match lab
 
 The live match simulation (`docs/specs/BAK-207-live-match-sim.md`) is being
