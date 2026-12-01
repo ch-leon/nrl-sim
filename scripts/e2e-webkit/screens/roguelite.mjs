@@ -70,6 +70,7 @@ export async function runRoguelite(browser) {
     const award = page.locator('[data-academy-review]');
     await award.waitFor();
     assert.match(await award.textContent(), /Academy Club unlocked for new roguelite careers/);
+    assert.equal(await page.evaluate(ids => ids.every(id => localStorage.getItem('nrl-sim-roguelite-card:' + id) === '1'), pack), true);
     const out = join(OUT_ROOT, 'webkit', 'roguelite');
     mkdirSync(out, { recursive: true });
     await award.scrollIntoViewIfNeeded();

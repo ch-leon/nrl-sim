@@ -146,8 +146,10 @@ it('migrates an opening-era save without inventing starts for league games alrea
   expect(migrateState({ ...state, ...legacy })).toMatchObject({ ok: true, state: { roguelite: {
     startingClub: 'local', academyStartsFromSeason: 1, academyStarts: [], opening,
   } } });
-  const late = academySeasonFixture(state);
-  expect(migrateState({ ...late, ...legacy })).toMatchObject({ ok: true, state: { roguelite: {
+  const late = academySeasonFixture(state, true, 6, true);
+  const migratedLate = migrateState({ ...late, ...legacy });
+  if (!migratedLate.ok) throw new Error(migratedLate.message);
+  expect(migratedLate).toMatchObject({ ok: true, state: { roguelite: {
     startingClub: 'local', academyStartsFromSeason: 2, academyStarts: [], opening,
   } } });
   expect(migrateState({ ...state, ...legacy, version: 50 }).ok).toBe(false);

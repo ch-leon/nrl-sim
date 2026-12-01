@@ -1,7 +1,7 @@
 import type { GameState } from '../../src/core/state';
 import { recordAcademyStart } from '../../src/systems/academyClub';
-import { fixtureBridge, recoverUnfinishableCompetitions } from '../../src/systems/competitionCalendar';
-import { prepareDivisionFinals } from '../../src/systems/divisionCareer';
+import { competitionLadder, fixtureBridge, recoverUnfinishableCompetitions } from '../../src/systems/competitionCalendar';
+import { currentDivision, prepareDivisionFinals } from '../../src/systems/divisionCareer';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 
 export function academySeasonFixture(state: GameState, reachesFinals = true, secondJuniorStarts = 6, leaveFinalsScheduled = false): GameState {
@@ -20,6 +20,7 @@ export function academySeasonFixture(state: GameState, reachesFinals = true, sec
 
   for (const instance of next.competitions!.instances) {
     if (instance.definition.format.kind !== 'league' && instance.definition.format.kind !== 'exhibition') continue;
+    if (instance.definition.format.kind === 'league') instance.status = 'active';
     for (const fixture of instance.fixtures) {
       const own = fixture.homeId === next.clubId || fixture.awayId === next.clubId;
       const winner = !own ? fixture.homeId : (fixture.homeId === next.clubId) === reachesFinals ? fixture.homeId : fixture.awayId;
@@ -37,6 +38,7 @@ export function academySeasonFixture(state: GameState, reachesFinals = true, sec
     }
   }
 
+  next.league = { ...next.league, ladder: competitionLadder(currentDivision(next)!.instance) };
   for (const round of [1, 2]) {
     next.week = finalsSlots[round - 1]!;
     calendar.elapsedIntervals = next.week - 1;
