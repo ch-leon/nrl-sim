@@ -31,7 +31,7 @@
 
 import {
   COMMERCIAL_FIRST_RUN_KEY, DEVICE_ID_KEY, ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY,
-  LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX, LOG_MODE_KEY, RETIRED_NOTICE_PREFIX, RETIRED_SAVE_PREFIX, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, recoveryKey,
+  LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX, LOG_MODE_KEY, RETIRED_NOTICE_PREFIX, RETIRED_SAVE_PREFIX, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, ROGUELITE_CARD_PREFIX, recoveryKey,
 } from '../storageKeys';
 import type { StorageLike } from './local';
 
@@ -89,6 +89,7 @@ const MIRRORED_PER_SLOT = [SAVE_SLOT_PREFIX, SAVE_META_PREFIX, LIVE_MATCH_PREFIX
 /** Does the native mirror keep this key? */
 export function isMirroredKey(key: string): boolean {
   if (MIRRORED_KEYS.has(key)) return true;
+  if (key.startsWith(ROGUELITE_CARD_PREFIX)) return /^[a-zA-Z:-]+$/.test(key.slice(ROGUELITE_CARD_PREFIX.length));
   const prefix = MIRRORED_PER_SLOT.find((p) => key.startsWith(p));
   return prefix !== undefined && /^[1-9]\d*$/.test(key.slice(prefix.length));
 }
