@@ -45,6 +45,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { bundleSize, reportBundle } from './bundle-size.mjs';
 import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
@@ -86,7 +87,7 @@ async function startServer() {
   if (EXTERNAL) return;
   log('building…');
   await new Promise((res, rej) => {
-    const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
+    const b = spawn('npx', ['vite', 'build', '--sourcemap', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
   server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
@@ -162,10 +163,12 @@ const traceName = name => ['×4 advance #3', 'to finals (call 2)'].includes(name
 async function startTrace() {
   traceEvents = [];
   await perfCdp.send('Tracing.start', {categories:'devtools.timeline,disabled-by-default-devtools.timeline,toplevel,blink.user_timing', transferMode:'ReportEvents'});
+  await perfCdp.send('Profiler.start');
   await page.evaluate(() => performance.mark('nrl-advance-trace-start'));
 }
 async function stopTrace(name, blockMs) {
   await page.evaluate(() => performance.mark('nrl-advance-trace-end'));
+  const { profile } = await perfCdp.send('Profiler.stop');
   const complete = new Promise(resolve => perfCdp.once('Tracing.tracingComplete', resolve));
   await perfCdp.send('Tracing.end');
   await complete;
@@ -183,8 +186,37 @@ async function stopTrace(name, blockMs) {
     const largest = within.sort((a,b)=>b.dur-a.dur).slice(0,24).map(e => ({name:e.name, offsetMs:(e.ts-t.ts)/1000, durationMs:e.dur/1000}));
     return {name:t.name, startMs:(t.ts-start.ts)/1000, durationMs:t.dur/1000, largest};
   });
+  const maps = new Map();
+  const label = ({ callFrame: {url,functionName,lineNumber,columnNumber} }) => {
+    const f = url.split('/').at(-1);
+    if (url.startsWith('http') && !maps.has(f)) {
+      try { maps.set(f, new TraceMap(JSON.parse(readFileSync(join(DIST,'assets',f+'.map'),'utf8')))); } catch { maps.set(f,null); }
+    }
+    const m = maps.get(f);
+    const o = m && lineNumber >= 0 ? originalPositionFor(m,{line:lineNumber+1,column:Math.max(0,columnNumber)}) : null;
+    return o?.source ? (o.name||functionName||'(anonymous)')+'@'+o.source.replace(/^(?:.*?)(src\/|node_modules\/)/,'$1')+':'+o.line : functionName || '(unlabelled)';
+  };
+  const byId = new Map(profile.nodes.map(n=>[n.id,n]));
+  const parent = new Map(profile.nodes.flatMap(n=>(n.children??[]).map(id=>[id,n.id])));
+  let at = profile.startTime;
+  const windowTask = primary[0];
+  const top = new Map();
+  if (windowTask) {
+    const from = start.ts + 1000*windowTask.startMs;
+    const to = from + 1000*windowTask.durationMs;
+    for (let i=0; i<(profile.samples?.length??0);i++) {
+      const dt = profile.timeDeltas[i]; at += dt;
+      if (at<from || at>to || dt>30000) continue;
+      const stack = [];
+      for(let id=profile.samples[i];id && stack.length<8;id=parent.get(id)) stack.push(label(byId.get(id)));
+      const key = stack.join(' < ');
+      top.set(key, (top.get(key)??0)+dt/1000);
+    }
+  }
+  const sampled = [...top.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
+  log('Advance CPU '+name+': '+JSON.stringify({profileLengthMs:(profile.endTime-profile.startTime)/1000,clockAlignmentMs:(start.ts-profile.startTime)/1000,sampled}));
   const kind = name.startsWith('×4') ? 'advance3' : 'finals2';
-  writeFileSync(join(OUT, kind+'-trace-summary.json'), JSON.stringify({name,blockMs,markers,primary}, null, 2));
+  writeFileSync(join(OUT, kind+'-trace-summary.json'), JSON.stringify({name,blockMs,markers,primary,sampled}, null, 2));
   log('Advance trace ' + name + ': ' + JSON.stringify({blockMs, markers, primary:primary.slice(0,2).map(t=>({...t,largest:t.largest.slice(0,8)}))}));
 }
 
@@ -388,6 +420,8 @@ async function run() {
   page.on('console', (m) => { if (m.type() === 'error') result.errors.push(`console: ${m.text()}`); });
   const cdp = await ctx.newCDPSession(page);
   perfCdp = cdp;
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval',{interval:1000});
   cdp.on('Tracing.dataCollected', ({value}) => { for (const e of value) traceEvents.push({name:e.name,pid:e.pid,tid:e.tid,ts:e.ts,ph:e.ph,dur:e.dur}); });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
