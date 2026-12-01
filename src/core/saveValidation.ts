@@ -15,8 +15,9 @@ import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
+import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isOpeningCardId } from '../data/roguelite';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, MICK_DERBY_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -361,7 +362,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
 function isOfferedCard(c: unknown, version: number): boolean {
   if (!record(c) || !text(c.cardId)) return false;
   const def = cardDefById(c.cardId);
-  if (!def || c.kind !== def.kind) return false;
+  if (!def || c.kind !== def.kind || (c.cardId === MICK_CARD && version < MICK_DERBY_SAVE_VERSION)) return false;
   const steal = c.cardId.startsWith('steal-');
   if (steal ? !text(c.fromClubId) : c.fromClubId !== undefined) return false;
   const taught = c.cardId.startsWith('staff-play:');
@@ -429,14 +430,23 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   if (version < ROGUELITE_OPENING_SAVE_VERSION || !record(v) || !record(v.opening)
     || !record(state.cardWeek) || state.cardWeek.starterLeft !== 0 || !record(state.competitions)
     || !record(state.competitions.leagueCareer)) return false;
+  if (v.mick !== undefined) {
+    const branch = v.mick;
+    if (version < MICK_DERBY_SAVE_VERSION || !record(branch) || !oneOf(branch.preset,['thin','ready']) || !text(branch.participantId)
+      || !oneOf(branch.decision,['pending','send','keep']) || state.pack === 'uk'
+      || state.competitions.leagueCareer.scheduleSeed !== MICK_SEED) return false;
+    const records = state.competitions.individualChallenges;
+    const booked = Array.isArray(records) && records.some(r => record(r) && r.editionId === 'showground' && r.season === 1);
+    if ((branch.decision === 'send') !== booked) return false;
+  }
   const opening = v.opening;
-  const faces = (value: unknown): value is { cardId: string; kind: string }[] => Array.isArray(value)
-    && value.every(card => record(card) && text(card.cardId) && isOpeningCardId(card.cardId)
+  const faces = (value: unknown, library = false): value is { cardId: string; kind: string }[] => Array.isArray(value)
+    && value.every(card => record(card) && text(card.cardId) && (isOpeningCardId(card.cardId) || (library && card.cardId === MICK_CARD))
       && card.staffSource === undefined && isOfferedCard(card, version));
   if (!faces(opening.pack) || opening.pack.length !== OPENING_PACK_SIZE
     || !opening.pack.some(card => card.kind === 'player')
     || !opening.pack.some(card => card.kind === 'staff' || card.kind === 'blueprint')
-    || !faces(opening.library) || !unique([...opening.pack, ...opening.library].map(card => card.cardId))) return false;
+    || !faces(opening.library, true) || !unique([...opening.pack, ...opening.library].map(card => card.cardId))) return false;
   const choices = new Set(opening.library.map(card => card.cardId));
   if (!strings(opening.picks) || opening.picks.length > OPENING_LIBRARY_PICKS
     || !unique(opening.picks) || !opening.picks.every(id => choices.has(id))) return false;

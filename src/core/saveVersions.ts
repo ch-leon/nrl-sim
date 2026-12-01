@@ -6,3 +6,6 @@ export const LEAGUE_TITLE_PRIZE_SAVE_VERSION = 50;
 
 /** First save format with roguelite setup and a saved opening pack. */
 export const ROGUELITE_OPENING_SAVE_VERSION = 51;
+
+/** First save with the personal derby camp and its earned library card. */
+export const MICK_DERBY_SAVE_VERSION = 52;

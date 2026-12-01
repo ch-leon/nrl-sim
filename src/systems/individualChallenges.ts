@@ -1,3 +1,4 @@
+import { derbyBranch, MICK_NAME } from '../data/mickDerby';
 import { addBonusEventFatigue } from './weeklyFatigue';
 import type { GameState, Player } from '../core/state';
 import { CHALLENGE_EDITIONS, CHALLENGE_RULE_VERSION, type ChallengeCall, type ChallengeEditionId } from '../data/individualChallengeRules';
@@ -13,7 +14,7 @@ import { projectCampDeparture } from './playerAssignments';
 import { levelPointSpendMode } from './training';
 
 export type ChallengeAction = { kind: 'book'; participantId: string } | { kind: 'call'; call: ChallengeCall }
-  | { kind: 'set-auto'; enabled: boolean } | { kind: 'start' | 'cancel' | 'withdraw' | 'auto-clash' | 'finish' | 'interrupt' };
+  | { kind: 'set-auto'; enabled: boolean } | { kind: 'keep' | 'start' | 'cancel' | 'withdraw' | 'auto-clash' | 'finish' | 'interrupt' };
 export type ChallengeRefusal = {ok:false;reason:string;message:string};
 export type ChallengeResult = {ok:true;state:GameState} | ChallengeRefusal;
 export const refuseChallenge = (reason:string,message:string): ChallengeRefusal => ({ok:false,reason,message});
@@ -26,6 +27,9 @@ export function dueIndividualChallenge(state: GameState): IndividualChallengeRec
     && CHALLENGE_EDITIONS[r.editionId].eventWeek===state.week && ['booked','coaching','ready-for-interval'].includes(r.status)) ?? null;
 }
 export function challengeQualified(state: GameState): boolean {
+  const branch = derbyBranch(state);
+  if (branch) return branch.decision === 'send' && currentIndividualChallenge(state,'showground')?.status === 'completed'
+    && currentIndividualChallenge(state,'showground')?.participantId === branch.participantId;
   return !!state.competitions?.individualChallenges?.some(r=>r.clubId===state.clubId && r.editionId==='showground' && r.status==='completed' && r.contest?.progress.result==='won');
 }
 export function challengeHonours(state: GameState, playerId: string): IndividualChallengeRecord[] {
@@ -52,6 +56,10 @@ export function challengeEntryPreview(state: GameState, editionId: ChallengeEdit
   const edition = CHALLENGE_EDITIONS[editionId];
   const match = eventContext(state,editionId);
   if (!match) return refuseChallenge('closed','This contest needs an active League career and a scheduled club fixture.');
+  const branch = derbyBranch(state);
+  if (branch && editionId === 'showground' && branch.decision !== 'pending') return refuseChallenge('closed','The derby camp decision is closed.');
+  if (branch && participantId !== branch.participantId) return refuseChallenge('ineligible', 'This invitation belongs to ' + MICK_NAME + '.');
+  if (branch && edition.requiresFirstTitle && !challengeQualified(state)) return refuseChallenge('locked','Complete the derby camp to earn this invitation.');
   if (edition.requiresFirstTitle && !challengeQualified(state)) return refuseChallenge('locked','Win Break the Line to unlock this invitation.');
   if (state.week < edition.bookingStartWeek || state.week > edition.bookingEndWeek) return refuseChallenge('closed','Registration is closed for this contest.');
   const existing = currentIndividualChallenge(state,editionId);
@@ -74,6 +82,11 @@ function replace(state: GameState, record: IndividualChallengeRecord): GameState
 
 /** Inspect a deliberate command without sampling the seeded contest. */
 export function challengeActionProblem(state: GameState, editionId: ChallengeEditionId, action: ChallengeAction): ChallengeRefusal | null {
+  if (action.kind === 'keep') {
+    const ed = CHALLENGE_EDITIONS.showground;
+    return editionId === 'showground' && derbyBranch(state)?.decision === 'pending' && eventContext(state,editionId)
+      && state.week >= ed.bookingStartWeek && state.week <= ed.bookingEndWeek ? null : refuseChallenge('closed','The derby camp decision is closed.');
+  }
   if (action.kind === 'book') {
     const p = challengeEntryPreview(state,editionId,action.participantId);
     return p.ok ? null : p;
@@ -103,13 +116,20 @@ export function challengeActionProblem(state: GameState, editionId: ChallengeEdi
 /** Pure transformation. The command owner verifies this candidate before installing it. */
 export function changeChallenge(state: GameState, editionId: ChallengeEditionId, action: ChallengeAction): ChallengeResult {
   const edition = CHALLENGE_EDITIONS[editionId];
+  const branch = derbyBranch(state);
+  if (action.kind === 'keep') {
+    const problem = challengeActionProblem(state,editionId,action);
+    if (problem || !branch) return problem ?? refuseChallenge('closed','No derby camp offer.');
+    return {ok:true,state:{...state,roguelite:{...state.roguelite!,mick:{...branch,decision:'keep'}}}};
+  }
   const old = currentIndividualChallenge(state,editionId);
   const revision = (old?.revision ?? 0)+1;
   const done = (record:IndividualChallengeRecord): ChallengeResult => ({ok:true,state:replace(state,record)});
   if (action.kind==='book') {
     const p = challengeEntryPreview(state,editionId,action.participantId);
     if (!p.ok) return p;
-    return done({id:challengeId(state.season,state.clubId,editionId),editionId,season:state.season,clubId:state.clubId,
+    if (branch && editionId === 'showground') state = {...state,roguelite:{...state.roguelite!,mick:{...branch,decision:'send'}}};
+    return done({...(branch && editionId === 'invitational' ? {campInvitation:true as const} : {}),id:challengeId(state.season,state.clubId,editionId),editionId,season:state.season,clubId:state.clubId,
       pack:state.pack ?? 'au',instanceId:p.instanceId,fixtureId:p.fixtureId,opponentId:p.opponentId,revision,bookingRevision:revision,
       participantId:p.actor.id,participantName:p.actor.name,bookedWeek:state.week,status:'booked',reason:null,contest:null,award:null,awardBasis:null});
   }

@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Big Mick’s derby offer (Labs).** Two roguelite starts put Finn Marlow in the same derby with different cover. Keep him at half or send him to the Showground and coach the derby without him. Completing camp earns Finn a personal Invitational entry. Winning its title or scoring four regular carry points earns his card for future careers.
+
 - **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
 
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier. A title the club has already won pays 25%, and a title below one it has already won pays 50%. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)

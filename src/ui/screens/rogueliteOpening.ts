@@ -1,5 +1,6 @@
 import { saveIfChanged } from '../../core/save';
 import { getState, setState, stateInstallation } from '../../core/state';
+import { MICK_CARD } from '../../data/mickDerby';
 import { OPENING_LIBRARY_PICKS } from '../../data/roguelite';
 import { openingCardView } from '../../systems/cardWeek';
 import { cardAction, cardFacts, cardProblem, ensureCardStyles } from '../cardWeek';
@@ -17,6 +18,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
     const career = state.roguelite;
     const opening = career?.opening;
     if (!career || !opening || opening.confirmed) return;
+    if (cardId === MICK_CARD && state.squad.some(p => p.id === career.mick?.participantId)) return;
     const picks = !cardId ? opening.picks : opening.picks.includes(cardId)
       ? opening.picks.filter(id => id !== cardId) : [...opening.picks, cardId];
     if (picks.length > OPENING_LIBRARY_PICKS || !picks.every(id => opening.library.some(card => card.cardId === id))) return;
@@ -58,6 +60,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       const box = cardFacts(face);
       const picked = opening.picks.includes(card.cardId);
       const pick = cardAction(picked ? 'Remove pick' : 'Bring card', () => update(card.cardId),
+        card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId) ? 'Finn Marlow is already in your squad.' :
         !picked && opening.picks.length >= OPENING_LIBRARY_PICKS ? 'Remove a pick to bring a different card.' : null);
       pick.setAttribute('data-opening-library-card', card.cardId);
       pick.setAttribute('aria-pressed', String(picked));

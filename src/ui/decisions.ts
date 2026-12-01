@@ -29,7 +29,7 @@ import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
 import { dueIndividualChallenge } from '../systems/individualChallenges';
-import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
+import { derbyDecisionDue, challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';
@@ -107,6 +107,8 @@ export function decisionViews(state: GameState): DecisionView[] {
 /** The decisions chip's list (3a): soonest due first, each with when it is due. Pure. */
 export function decisionChipItems(state: GameState): { title: string; note: string }[] {
   const challenge = dueIndividualChallenge(state);
+  if (!weekHeld() && derbyDecisionDue(state)) return [{title: 'Big Mick’s derby offer', note: challengeAdvanceProblem(state)!},
+    ...decisionViews(state).map(v => ({title:v.title,note:deadlineText(v)}))];
   const challengeProblem = challenge && !weekHeld() ? challengeAdvanceProblem(state) : null;
   const event = challenge && challengeProblem
     ? [{ title: CHALLENGE_EDITIONS[challenge.editionId].name, note: challengeProblem }] : [];
@@ -118,13 +120,14 @@ export function decisionChipItems(state: GameState): { title: string; note: stri
 
 /** Number of cards waiting for a choice (the News and Advance Week badges). */
 export function pendingDecisionCount(state: GameState): number {
-  return state.eventDeck.pending.length + Number(!weekHeld() && !!dueIndividualChallenge(state) && !!challengeAdvanceProblem(state));
+  return state.eventDeck.pending.length + Number(!weekHeld() && (derbyDecisionDue(state) || !!dueIndividualChallenge(state)) && !!challengeAdvanceProblem(state));
 }
 
 /** A contest never supplies a default coaching decision to an advance. */
 function openRequiredChallenge(): HTMLElement | null {
   const state = getState();
   const challenge = dueIndividualChallenge(state);
+  if (!weekHeld() && derbyDecisionDue(state)) return openIndividualChallenge('showground');
   return !weekHeld() && challenge && challengeAdvanceProblem(state)
     ? openIndividualChallenge(challenge.editionId) : null;
 }

@@ -1,6 +1,7 @@
 // State-derived discovery and deadline rules. Entry remains owned by each event's
 // existing preview/commit operations; this module never chooses or saves an entry.
 import type { GameState } from '../core/state';
+import { derbyBranch } from '../data/mickDerby';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeFixture } from '../data/individualChallenges';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar } from '../data/playerAssignments';
@@ -49,10 +50,12 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
         : record.status === 'coaching' ? 'Contest in progress · Resume coaching'
         : record.status === 'ready-for-interval' ? `Contest complete · Back Week ${ed.returnWeek}`
         : record.status === 'interrupted' ? 'Interrupted · Player returned' : 'Completed · View report';
+    } else if (derbyBranch(state)?.decision === 'keep' || (derbyBranch(state) && record?.status === 'cancelled')) {
+      status = 'closed'; detail = 'Derby camp offer closed';
     } else if (record?.status === 'cancelled' && (!active || state.week > ed.bookingEndWeek)) {
       status = 'closed'; detail = 'Cancelled · Returns next season';
     } else if (ed.requiresFirstTitle && !challengeQualified(state)) {
-      status = 'locked'; detail = 'Win Break the Line to unlock entry';
+      status = 'locked'; detail = derbyBranch(state) ? 'Finn earns his invitation by completing derby camp' : 'Win Break the Line to unlock entry';
     } else if (!active || state.week > ed.bookingEndWeek) {
       status = 'missed'; detail = 'Registration closed · Returns next season';
     } else if (state.week < ed.bookingStartWeek) {

@@ -1,3 +1,5 @@
+import { CARRY_TARGET, MICK_CARD, MICK_NAME, MICK_TARGET, derbyBranch, mickCardEarned } from '../../data/mickDerby';
+import { openingLibrary } from '../../core/rogueliteProfile';
 import { weekHeld } from '../../core/time';
 import { portraitDataUrl } from '../../art/portrait';
 import { kitFromColors } from '../../art/match/kit';
@@ -7,7 +9,7 @@ import { downloadSave, getActiveSlot } from '../../core/save';
 import { getState, stateInstallation, type GameState } from '../../core/state';
 import { careerNamespace } from '../../core/storage/local';
 import { CHALLENGE_CALL_COST, CHALLENGE_CALL_NAMES as names, CHALLENGE_EDITIONS, type ChallengeClash, type ChallengeEdition, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { challengeEngines, type ChallengeContest } from '../../data/individualChallenges';
+import { challengeEngines, challengeFixture, type ChallengeContest } from '../../data/individualChallenges';
 import { challengeCheckpoint, challengeCalls, previewChallengeAction } from '../../systems/individualChallengeEngine';
 import { acknowledgeChallengeOutcome, captureChallengeAction, challengeAdvanceProblem, challengeOutcomeVisible, confirmChallengeAction, type ChallengeSelection } from '../../systems/individualChallengeCommit';
 import { challengeCover, challengeEntryPreview, challengeQualified, currentIndividualChallenge, type ChallengeAction, type ChallengeResult } from '../../systems/individualChallenges';
@@ -55,6 +57,11 @@ export function buildIndividualChallengeCards(state: GameState): HTMLElement[] {
       detail = 'Contest interrupted · Player returned without an award';
       label = 'Contest report';
     } else if (!locked && state.week > edition.bookingEndWeek) detail = 'Registration closed · Returns next season';
+    if (derbyBranch(state)) {
+      if (locked) detail = 'Personal invitation · Complete derby camp with Finn';
+      if (derbyBranch(state)?.decision === 'keep') detail = 'Kept for derby · Offer closed';
+      if (edition.id === 'showground' && derbyBranch(state)?.decision === 'pending') label = 'Mick’s derby offer';
+    }
     const opener = control(label,'open',()=>openIndividualChallenge(edition.id));
     opener.setAttribute('data-challenge-open',edition.id);
     opener.setAttribute('aria-haspopup','dialog');
@@ -166,6 +173,11 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     const record=currentIndividualChallenge(s,editionId);
     leave.textContent=record?.status==='coaching' || watching ? 'Save & return to club' : 'Back to club';
     if (status) body.append(el('p',{class:'duel-status',text:status,attrs:{role:'status','data-challenge-status':''}}));
+    const branch = derbyBranch(s);
+    if (branch && editionId === 'invitational') {
+      body.append(paragraph(MICK_TARGET));
+      if (record?.contest) body.append(paragraph(`Regular carry points: ${record.contest.progress.playerScore} / ${CARRY_TARGET}.`));
+    }
     if (busy) return;
     if (!challengeOutcomeVisible(s,editionId)) {
       body.append(el('h3',{text:'Confirm saved checkpoint'}),paragraph('Your choice is saved locally. Confirm the device copy to see the result and continue.'));
@@ -192,7 +204,14 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     } else if (record && ['ready-for-interval','completed','interrupted'].includes(record.status)) {
       const advanceProblem = record.status === 'ready-for-interval' ? challengeAdvanceProblem(s) : null;
       if (advanceProblem) body.append(el('p',{class:'duel-status',text:advanceProblem,attrs:{role:'status'}}));
-      body.append(report(record,record.contest?.edition ?? edition,challengeQualified(s)));
+      body.append(report(record,record.contest?.edition ?? edition,challengeQualified(s),!!branch));
+      if (branch && record.status === 'completed') {
+        if (editionId === 'showground') body.append(paragraph(`${MICK_NAME} earned his personal Invitational invitation by attending. Register in weeks 9–13.`));
+        else if (mickCardEarned(branch,[record])) body.append(paragraph(
+          (record.contest!.progress.result === 'won' ? 'Invitational title won.' : 'Carry target reached.')
+          + (openingLibrary().includes(MICK_CARD) ? ' Finn Marlow is in your permanent library.' : ' Card earned. Reopen the career to retry saving it to the library.')));
+        else body.append(paragraph(`Card target missed by ${CARRY_TARGET-record.contest!.progress.playerScore} carry points.`));
+      }
       const margins=(s.competitions?.individualChallenges ?? []).filter(r=>r.participantId===record.participantId && r.editionId===editionId && r.status==='completed' && r.contest)
         .map(r=>r.contest!.progress.playerScore-r.contest!.progress.crewScore);
       if (margins.length) body.append(paragraph(`${record.participantName}’s best settled margin in this edition: ${Math.max(...margins)}.`));
@@ -213,14 +232,36 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     return fatigueBookingNote(previewWeeklyFatigue(s, { week: edition.eventWeek, playerId: id }, weekHeld()), id);
   }
   function renderOffer(s: GameState): void {
+    const branch = derbyBranch(s);
+    if (branch) {
+      playerId = branch.participantId;
+      if (branch.decision === 'keep' || (currentIndividualChallenge(s,editionId)?.status === 'cancelled')) {
+        body.append(paragraph('The derby camp offer has closed. Continue your league campaign.'));
+        return;
+      }
+      if (editionId === 'showground') {
+        const fixture = s.competitions && challengeFixture(s.competitions,s.season,s.clubId,editionId)?.fixture;
+        const projection = challengeCover(s,editionId,playerId);
+        const cover = projection.cover;
+        const opponent = fixture && rivalClub(s,fixture.homeId === s.clubId ? fixture.awayId : fixture.homeId);
+        body.append(el('h3',{text:'Big Mick’s derby offer'}),
+          el('strong',{text:`Round 2 derby · Week ${edition.eventWeek} vs ${opponent ?? 'your local rival'}`}),
+          paragraph(projection.reason ?? (cover
+            ? `${MICK_NAME} misses the derby. ${cover.name} (${POSITION_SHORT[cover.position]}) covers his ${projection.role} place.`
+            : `${MICK_NAME} misses the derby. The selected side already has cover.`)),
+          paragraph(`Camp earns ${edition.completionXp} base XP and a personal invitation even in a loss. Coach the clashes or use auto-coach.`),paragraph(MICK_TARGET));
+        if (inWindow(s.week,edition) && branch.decision === 'pending' && !review)
+          actions.append(control('Keep him for the derby','keep',()=>run({kind:'keep'})));
+      }
+    }
     const locked=edition.requiresFirstTitle && !challengeQualified(s);
     body.append(el('h3',{text:locked ? 'Invitation locked' : 'One player against Mick’s crew'}),
-      paragraph(locked ? 'Win Break the Line to earn permanent club entry. Any eligible club player can then enter.' : 'Six clashes. Carry and defend against Gaz, Danny and Big Mick. Strong carriers and tacklers suit this physical contest.'),
+      paragraph(locked ? (branch ? 'Finn earns this invitation by completing derby camp.' : 'Win Break the Line to earn permanent club entry. Any eligible club player can then enter.') : 'Six clashes. Carry and defend against Gaz, Danny and Big Mick. Strong carriers and tacklers suit this physical contest.'),
       paragraph(`Free registration Weeks ${edition.bookingStartWeek}–${edition.bookingEndWeek}. Away Week ${edition.eventWeek}, back before Week ${edition.returnWeek}. Cancel freely before departure.`),
       el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
         el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))),guide(edition));
     if (locked || !inWindow(s.week,edition) || s.competitions?.leagueCareer?.phase!=='active') return;
-    if (!review) {
+    if (!review && !branch) {
       const select=el('select',{attrs:{'data-challenge-player':''}},el('option',{text:'Choose a squad player',attrs:{value:''}}),
         ...s.squad.filter(p=>isSelectable(p)).map(p=>el('option',{text:`${p.name} · ${POSITION_SHORT[p.position]}`,attrs:{value:p.id}})));
       select.value=playerId;
@@ -234,12 +275,12 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       el('h3',{text:preview.actor.name}),abilities(preview.actor),
       el('strong',{text:`Auto-coach title chance · ${titleOdds(preview.titleProbability)}`}),
       el('details',{},el('summary',{text:'How this is estimated'}),paragraph(`Exact chance from the public ratings, rival plans and auto-coach policy: ${exactPercent(preview.titleProbability)}. Recalculated at departure.`)),
-      paragraph(`Misses Week ${edition.eventWeek} against ${rivalClub(s,preview.opponentId)}. ${preview.cover ? preview.cover.name+' covers the '+preview.role+' place.' : 'Reserve · usual matchday places remain covered.'}`),
+      paragraph(`Misses Week ${edition.eventWeek} against ${rivalClub(s,preview.opponentId)}. ${preview.cover ? preview.cover.name + ' (' + POSITION_SHORT[preview.cover.position] + ') covers the ' + preview.role + ' place.' : 'Reserve · usual matchday places remain covered.'}`),
       paragraph(`Completion ${edition.completionXp} base XP · Title adds ${edition.winnerXp} base XP and ${money(edition.winnerCash)} for your club. Replaces the interval’s training.`)));
     const fatigue = bookingFatigue(s, playerId);
     if (fatigue) body.append(fatigue);
     if (review) confirmation();
-    else actions.append(control('Review booking','review',()=>inspect({kind:'book',participantId:playerId}),true));
+    else actions.append(control(branch && editionId === 'showground' ? 'Send Finn to camp' : 'Review booking','review',()=>inspect({kind:'book',participantId:playerId}),true));
   }
   function startLane(s:GameState, contest: ChallengeContest, opponentId:string, role:'carry'|'defend', caption:string, score:string, clash?:ChallengeClash):void {
     content.setAttribute('data-live','');

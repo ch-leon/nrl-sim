@@ -28,6 +28,7 @@ import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
+import { MICK_CARD, mickProspect } from '../data/mickDerby';
 import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -339,7 +340,15 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   draw(resolved.filter(({def}) => def.kind === 'player'));
   draw(resolved.filter(({def}) => def.kind === 'staff' || def.kind === 'blueprint'));
   while (pack.length < OPENING_PACK_SIZE) draw(resolved);
-  return { pack: rng.shuffle(pack), library: resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card),
+  const library = resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card);
+  if (owned.includes(MICK_CARD)) {
+    const player = mickProspect('mick-' + seed.toString(36));
+    const salary = salaryDemand(player);
+    const replaces = replacementFor(reference, player.position, salary);
+    library.push({cardId: MICK_CARD, kind: 'player', player, salary,
+      ...(replaces ? {replacesId: replaces.id, replacesName: replaces.name} : {})});
+  }
+  return { pack: rng.shuffle(pack), library,
     picks: [], confirmed: false, remaining: [] };
 }
 
@@ -558,6 +567,8 @@ function recruitAtLevel(player: Player, kind: RecruitCard['kind'], level: TraitL
 
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
 function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
+  if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
+    return 'Finn Marlow is already in your squad.';
   let s = state;
   const money: Applied['money'] = [];
   let released: string | undefined;

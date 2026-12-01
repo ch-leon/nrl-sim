@@ -1,7 +1,7 @@
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, log } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -148,6 +148,22 @@ async function finish(page, checkToastReserve = false) {
     await page.waitForFunction(() => !document.querySelector('[data-challenge-confirm]'));
   } else await confirm(page);
   await page.locator('[data-challenge-podium]').waitFor();
+}
+
+async function startMickPreset(page, preset) {
+  await page.addInitScript(() => {
+    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+  });
+  await page.goto(BASE);
+  await setupStep(page);
+  await page.locator('[data-nrl-roguelite]').check();
+  await page.locator('[data-nrl-mick-preset]').selectOption(preset);
+  await page.locator('[data-nrl-start]').tap();
+  await page.locator('[data-opening-confirm]').tap();
+  await confirmStartingLeague(page);
+  await page.locator('[data-expansion-work]').tap();
+  await page.locator('.nrl-tutorial-skip').tap();
 }
 
 export async function runIndividualChallenges(browser) {
@@ -323,6 +339,101 @@ export async function runIndividualChallenges(browser) {
     await reload(page); await open(page, 'invitational'); await shot('invitation-return');
     report.awards = end.competitions.individualChallenges.map(r => ({edition: r.editionId, award: r.award}));
   });
+
+  for (const preset of ['thin', 'ready']) {
+    await journey('mick-derby-' + preset, [844, 390], async (page, report, shot) => {
+      report.evidence = 'Preset selected through new career setup, genuine League fixtures and contest commands';
+      await startMickPreset(page, preset);
+      const initial = await state(page);
+      const branch = initial.roguelite.mick;
+      const half = initial.squad.find(player => player.id === branch.participantId);
+      assert(branch.preset === preset && half?.name === 'Finn Marlow', 'Preset did not start the named half');
+      assert(initial.lineup.starters.includes(half.id), 'The named half must start in both scenarios');
+      await open(page);
+      const offer = await page.locator(DIALOG).innerText();
+      assert(offer.includes(half.name) && /Invitational/i.test(offer), 'Offer omitted the participant or invitation');
+      const replacement = preset === 'thin' ? 'Kade Yeomans' : 'Sully Goalby';
+      assert(offer.includes(replacement) && offer.includes('Broken Hill'), 'Offer omitted the actual derby or projected cover');
+      report.offer = offer;
+      await shot('decision');
+      if (preset === 'thin') {
+        await page.locator('[data-challenge-keep]').click();
+        await page.waitForFunction(() => window.__nrlState().roguelite.mick.decision === 'keep');
+        await reload(page);
+        const kept = await state(page);
+        assert(kept.roguelite.mick.decision === 'keep' && kept.lineup.starters.includes(half.id), 'Keep was lost on reload');
+        assert(!record(kept), 'Keep created a Showground booking');
+        return;
+      }
+      await page.locator('[data-challenge-review]').click();
+      await confirm(page);
+      await reload(page);
+      const booked = await state(page);
+      assert(booked.roguelite.mick.decision === 'send' && record(booked)?.participantId === half.id, 'Send booking was lost on reload');
+      while ((await state(page)).week < 6) await advance(page);
+      await startDue(page);
+      await finish(page);
+      await leave(page);
+      await advance(page, async () => {
+        const match = await page.evaluate(key => localStorage.getItem(key), SIDECAR);
+        assert(!JSON.stringify(JSON.parse(match)).includes('"id":"' + half.id + '"'), 'The half played the derby while away');
+        await shot('derby');
+      });
+      await open(page);
+      await page.locator('[data-challenge-podium="completed"]').waitFor();
+      await shot('return');
+      const camp = record(await state(page));
+      assert(camp.award && camp.participantId === half.id, 'Camp did not settle for the named player');
+      await leave(page);
+      while ((await state(page)).week < 9) await advance(page);
+      await open(page, 'invitational');
+      const invitation = await page.locator(DIALOG).textContent();
+      assert(invitation.includes(half.name) && /four points across your three regular carries/i.test(invitation), 'Invitation omitted the player or target');
+      await shot('target');
+      await page.locator('[data-challenge-review]').click();
+      await confirm(page);
+      await leave(page);
+      while ((await state(page)).week < 14) await advance(page);
+      await startDue(page);
+      await finish(page);
+      await leave(page);
+      await advance(page);
+      await reload(page);
+      await open(page, 'invitational');
+      const final = record(await state(page), 'invitational');
+      assert(final?.participantId === half.id && final.status === 'completed', 'Invitational result did not survive reload');
+      await shot('result');
+      report.invitational = final.contest.progress;
+      assert(final.contest.progress.result === 'won' || final.contest.progress.playerScore >= 4, 'The reference run must earn the card');
+
+      // This browser profile belongs only to this journey. Delete the originating
+      // save through the title UI and recruit Finn into a standard roguelite start.
+      await page.reload();
+      await slotMenu(page, 1);
+      await page.locator('[data-nrl-delete-1]').tap();
+      await page.locator('[data-nrl-delete-1][data-armed]').tap();
+      await page.locator('[data-nrl-new-1]').tap();
+      await setupStep(page);
+      await page.locator('[data-nrl-roguelite]').check();
+      await page.locator('[data-nrl-start]').tap();
+      const pick = page.locator('[data-opening-library-card="finnMarlow"]');
+      await pick.waitFor();
+      await pick.scrollIntoViewIfNeeded();
+      await shot('future-library');
+      await pick.tap();
+      await page.locator('[data-opening-confirm]').tap();
+      await confirmStartingLeague(page);
+      await page.locator('[data-expansion-work]').tap();
+      await page.locator('.nrl-tutorial-skip').tap();
+      await openNav(page, 'club');
+      await page.locator('[data-card-chip] button').tap();
+      await page.locator('[data-opening-card="finnMarlow"]').getByRole('button', { name: 'Play', exact: true }).tap();
+      await page.waitForFunction(() => window.__nrlState().squad.some(p => p.name === 'Finn Marlow'));
+      const future = await state(page);
+      const fresh = future.squad.filter(p => p.name === half.name);
+      assert(!future.roguelite.mick && fresh.length === 1 && fresh[0].id !== half.id, 'Card failed to recruit one fresh player in an ordinary roguelite career');
+    });
+  }
 
   writeFileSync(join(out, 'report.json'), JSON.stringify(reports, null, 2));
   if (reports.some(r => !r.ok)) throw new Error('Individual challenge journeys failed; see '+join(out, 'report.json'));
