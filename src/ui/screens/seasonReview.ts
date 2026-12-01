@@ -145,9 +145,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
       season.append(line('Permanent access', `${name} unlocked by the finals title. Choose whether to stay or enter an earned league.`));
     }
     const prize = entry.league.titlePrize;
-    if (prize) club.append(line('League title prize', prize.reason === 'below-highest'
-      ? 'No cash below your highest unlocked league.'
-      : `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title' : ''}`));
+    if (prize) club.append(line('League title prize',
+      `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
   }
   if (entry.topScorer) season.append(line('Top try-scorer', nameCount(entry.topScorer.name, entry.topScorer.tries)));
   if (r.potm) {

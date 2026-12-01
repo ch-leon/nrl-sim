@@ -39,19 +39,28 @@ export interface LeagueTitlePrizeReceipt {
   amount: number;
   /** Closing-year prize line immediately before booking League cash. */
   prizeBefore: number;
-  reason: 'first-title' | 'repeat-title' | 'below-highest';
+  reason: 'first-title' | 'repeat-title' | 'lower-title';
 }
 
-/** Permanent access earned in the closing season must not demote that very title. */
-export function leagueTitlePrize(world: CompetitionWorldMetadata, access: readonly LeagueAccess[], season: number,
-  leagueId: string, repeat: boolean): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
-  const rank = world.divisions.find(d => d.id === leagueId)?.rank;
+/** Share of the full prize for a title already won (25%) or one below a title already won (50%). */
+export const LEAGUE_TITLE_REPEAT_SHARE = 0.25;
+export const LEAGUE_TITLE_LOWER_SHARE = 0.5;
+
+/**
+ * Leon's rule (1 Dec 2026): a first title pays in full; a title the club has already won
+ * pays 25%; a title below one the club has already won pays 50%. A repeat is a repeat
+ * even when a higher title has also been won. Only titles from earlier seasons count.
+ */
+export function leagueTitlePrize(world: CompetitionWorldMetadata, priorTitleLeagueIds: Iterable<string>,
+  leagueId: string): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
+  const rankOf = (id: string): number | undefined => world.divisions.find(d => d.id === id)?.rank;
+  const rank = rankOf(leagueId);
   const full = rank === undefined ? undefined : LEAGUE_TITLE_CASH[rank];
   if (rank === undefined || full === undefined) return undefined;
-  const highest = Math.max(0, ...access.filter(a => !a.earnedFrom || a.earnedFrom.season < season)
-    .map(a => world.divisions.find(d => d.id === a.leagueId)?.rank ?? 0));
-  if (rank < highest) return { version: 1, amount: 0, reason: 'below-highest' };
-  return repeat ? { version: 1, amount: full / 4, reason: 'repeat-title' } : { version: 1, amount: full, reason: 'first-title' };
+  const prior = [...priorTitleLeagueIds];
+  if (prior.includes(leagueId)) return { version: 1, amount: Math.round(full * LEAGUE_TITLE_REPEAT_SHARE), reason: 'repeat-title' };
+  if (prior.some(id => (rankOf(id) ?? -1) > rank)) return { version: 1, amount: Math.round(full * LEAGUE_TITLE_LOWER_SHARE), reason: 'lower-title' };
+  return { version: 1, amount: full, reason: 'first-title' };
 }
 
 /** Historical format and official honours survive pruning of source fixtures. */
@@ -365,7 +374,7 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
     if (titlePrize !== undefined) {
       if (!record(titlePrize) || !keys(titlePrize, ['version', 'amount', 'reason', 'prizeBefore'])) return 'league career title prize';
       const { prizeBefore, ...award } = titlePrize;
-      const expected = leagueTitlePrize(c.world, p.access, row.season, h.leagueId, priorTitles.has(h.leagueId));
+      const expected = leagueTitlePrize(c.world, priorTitles, h.leagueId);
       if (!expected || !equal(award, expected) || !integer(prizeBefore, 0)) return 'league career title prize';
       prizeEvidence ??= prizeBookEvidence(state, start ?? 1);
       if (prizeBefore < (prizeEvidence.totals.get(row.season) ?? 0)) return 'league career title prize';

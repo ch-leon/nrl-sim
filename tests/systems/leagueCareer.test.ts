@@ -109,8 +109,11 @@ describe('pure League season close', () => {
     expect(next.history).toHaveLength(2); expect(JSON.stringify(next.history[0])).toBe(old);
     expect(next.history[0]!.league!.minorPremierId).toBeDefined();expect(next.competitions!.leagueCareer!.close!.season).toBe(2);
     expect(next.history[1]!.league).toMatchObject({startInterval:5,endingInterval:10,
-      titlePrize:{version:1,amount:0,prizeBefore:0,reason:'below-highest'}});
-    expect(next.money).toBe(first.money);expect(validateLeagueHistory(next)).toBeNull();
+      titlePrize:{version:1,amount:10_000,prizeBefore:0,reason:'repeat-title'}});
+    // A second Local title is a repeat (25%), even though Championship is now unlocked.
+    expect(next.money).toBe(first.money + 10_000);expect(validateLeagueHistory(next)).toBeNull();
+    const forged = structuredClone(next); forged.history[1]!.league!.titlePrize = {version:1,amount:10_000,prizeBefore:0,reason:'lower-title'};
+    expect(validateLeagueHistory(forged)).not.toBeNull();
   });
   it.each(['history final','history standings','history clock','close clock','review unknown','review board','missing board','review books','review reputation'] as const)('rejects forged %s facts', fault => {
     const s=closeLeagueSeason(closingState()); const row=s.history[0]!;
@@ -163,17 +166,26 @@ describe('pure League season close', () => {
     expect(next.history[0]!.review).not.toHaveProperty('finals');
     expect(next.history[0]!.league!.lastPlayerFinal).toMatchObject({stageId: 'finals', round: 1, slot: 5, result: {winnerId: 'player'}});
   });
-  it.each([0, 1, 2])('uses fixed full and repeat money in tier %i, before the title may unlock the next league', rank => {
-    const s = closingState(), world = s.competitions!.world!, league = world.divisions[rank]!.id;
-    const next = world.divisions[rank + 1]?.id;
-    // Only the year of the immutable source matters for the pre-close filter.
-    const generated = closeLeagueSeason(s).competitions!.leagueCareer!.access[1]!.earnedFrom!;
-    const access = [{ leagueId: league }, ...(next ? [{ leagueId: next, earnedFrom: { ...generated, season: 3 } }] : [])];
+  it.each([0, 1, 2])('pays the full prize, 25% for a title already won and 50% below a title already won, in tier %i', rank => {
+    const world = closingState().competitions!.world!, league = world.divisions[rank]!.id;
+    const higher = world.divisions.filter(d => d.rank > rank).map(d => d.id);
+    const lower = world.divisions.filter(d => d.rank < rank).map(d => d.id);
     const full = [40_000, 80_000, 150_000][rank]!;
-    expect(leagueTitlePrize(world, access, 3, league, false)).toEqual({ version: 1, amount: full, reason: 'first-title' });
-    expect(leagueTitlePrize(world, access, 3, league, true)).toEqual({ version: 1, amount: full / 4, reason: 'repeat-title' });
-    if (next) for (const repeat of [false, true])
-      expect(leagueTitlePrize(world, access, 4, league, repeat)).toEqual({ version: 1, amount: 0, reason: 'below-highest' });
+    expect(leagueTitlePrize(world, [], league)).toEqual({ version: 1, amount: full, reason: 'first-title' });
+    expect(leagueTitlePrize(world, lower, league)).toEqual({ version: 1, amount: full, reason: 'first-title' });
+    expect(leagueTitlePrize(world, [league], league)).toEqual({ version: 1, amount: full / 4, reason: 'repeat-title' });
+    for (const id of higher) {
+      expect(leagueTitlePrize(world, [id], league)).toEqual({ version: 1, amount: full / 2, reason: 'lower-title' });
+      // A repeat stays a repeat after a higher title.
+      expect(leagueTitlePrize(world, [league, id], league)).toEqual({ version: 1, amount: full / 4, reason: 'repeat-title' });
+    }
+  });
+
+  it('pays $20,000 for a Local title won after a Championship title', () => {
+    const world = closingState().competitions!.world!;
+    const championship = world.divisions.find(d => d.rank === 1)!.id;
+    expect(leagueTitlePrize(world, [championship], world.divisions[0]!.id))
+      .toEqual({ version: 1, amount: 20_000, reason: 'lower-title' });
   });
 
   it('keeps a recorded cash award through serialization and never backpays a pre-award title', () => {

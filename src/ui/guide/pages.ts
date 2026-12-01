@@ -29,7 +29,7 @@ import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
-const titleCashRule = `First League titles pay ${fmtMoney(LEAGUE_TITLE_CASH[0]!)} in Local, ${fmtMoney(LEAGUE_TITLE_CASH[1]!)} in Championship and ${fmtMoney(LEAGUE_TITLE_CASH[2]!)} in Premier League. Repeats pay 25%. Below your highest unlocked league a title pays no cash.`;
+const titleCashRule = `First League titles pay ${fmtMoney(LEAGUE_TITLE_CASH[0]!)} in Local, ${fmtMoney(LEAGUE_TITLE_CASH[1]!)} in Championship and ${fmtMoney(LEAGUE_TITLE_CASH[2]!)} in Premier League. A title the club has already won pays 25%. A title below one the club has already won pays 50%.`;
 
 const matchRates = { matchBase: 100, kind: 'played', venue: 'home', result: 'loss' } as const;
 const homeRate = matchCashQuote(matchRates).home;

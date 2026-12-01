@@ -56,11 +56,10 @@ export function closeLeagueSeason(state: GameState): GameState {
   const board = reviewObjectives({...next, reputation}, outcome);
   next = {...next, reputation: board.reputation, boardPatience: board.patience, objectives: board.objectives,
     ...(board.sacked && !state.sacked ? {sacked: {season: state.season, reason: sackingReason(board)}} : {})};
-  // Use the earned access and history from before close. The same title that
-  // opens the next division still gets paid here. The board verdict is unchanged.
+  // Only titles from earlier seasons decide a repeat or a lower title. The board verdict is unchanged.
   const award = outcome.premiership
-    ? leagueTitlePrize(c.world, progress.access, state.season, own.leagueId,
-      state.history.some(h => h.premiership && h.league?.leagueId === own.leagueId))
+    ? leagueTitlePrize(c.world, state.history.flatMap(h => h.season < state.season && h.premiership && h.league ? [h.league.leagueId] : []),
+      own.leagueId)
     : undefined;
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
