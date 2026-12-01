@@ -93,7 +93,7 @@ it('quotes all opening replacements against the actual full squad and protects t
     });
     const full = {...club,squad,money:1000000};
     const draw = drawRogueliteOpening(reference,941,[MICK_CARD],full,finnId);
-    const cards = [...draw.pack,...draw.library].filter(c=>c.kind === 'player');
+    const cards = [...draw.pack,...draw.library].filter((c): c is Extract<typeof c,{kind:'player'|'dilemma'}> => c.kind === 'player');
     expect(cards.length).toBeGreaterThan(1);
     for (const card of cards) {
       expect(card.replacesId).toBeTruthy();
