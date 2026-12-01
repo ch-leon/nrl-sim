@@ -515,17 +515,23 @@ export function openRecruitScreen(): void {
       all.setAttribute('data-show-all', '');
       more.append(all);
     }
-    // Discovery cadence follows Advance Weeks; existing unsigned people stay in the world.
-    const n = weeksToPoolRefresh(s.week);
-    const when = n === 1 ? 'after this week' : `in ${n} weeks`;
+    const { season, structural } = careerActionClock(s);
+    let discoverySummary = 'new at league choice';
+    let discoveryDetail = 'New players arrive when you choose next season’s league.';
+    if (!structural) {
+      const n = weeksToPoolRefresh(s.week);
+      const when = n === 1 ? 'after this week' : `in ${n} weeks`;
+      discoverySummary = `next discovery ${when}`;
+      discoveryDetail = `Discovery refreshes ${when}.`;
+    }
     // The bank as the dock writes it (#600): in debt it is "-$84,448", the sign before the dollar.
     const bank = fmtMoney(s.money);
-    const season = careerActionClock(s).season;
     const room = fmtMoney(Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, season)));
-    sub.textContent = `${careerActionClock(s).structural ? `Season ${season} · ` : ''}${pool.length} scouted · next discovery ${when} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}`;
-    sub.title = `${pool.length} scouted players; discovery refreshes ${when}. Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
+    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} scouted · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}`;
+    const discoveryTip = structural ? `. ${discoveryDetail}` : `; ${discoveryDetail.toLowerCase()}`;
+    sub.title = `${pool.length} scouted players${discoveryTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
     if (pool.length === 0) {
-      list.appendChild(el('div', { class: 'nrl-screen-empty', text: `No scouted free agents available. Discovery refreshes ${when}.` }));
+      list.appendChild(el('div', { class: 'nrl-screen-empty', text: `No scouted free agents available. ${discoveryDetail}` }));
       return;
     }
     const full = s.squad.length >= SQUAD_CAP;
@@ -541,7 +547,7 @@ export function openRecruitScreen(): void {
     for (const { p: agent, fee } of visible) {
       const reach = !fullView && agent.id === shortlist.reachId;
       const salary = salaryDemand(agent);
-      const overCap = !capRoomFor(s.squad, s.capAccount, careerActionClock(s).season, salary);
+      const overCap = !capRoomFor(s.squad, s.capAccount, season, salary);
       const short = fee - s.money;
       const blocked = full || short > 0 || overCap;
       const action = button(full ? 'SQUAD FULL' : overCap ? 'OVER CAP' : short > 0 ? `NEED ${fmtMoneyShort(short, { roundUp: true })}` : 'SIGN', () => {
@@ -575,13 +581,16 @@ export function openRecruitScreen(): void {
       const who = el('span', { class: 'nrl-recruit-who' },
         el('span', { class: 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (reach) {
-        const income = weeklyIncome(s);
-        const gap = fee - s.money;
+        const income = structural ? 0 : weeklyIncome(s);
         const reason = overCap
           ? `Cap: he costs ${fmtMoney(salary)} a season`
-          : income > 0 && gap > 0 ? `Fee ${fmtMoney(fee)}: about ${Math.ceil(gap / income)} weeks away`
+          : structural ? `Fee ${fmtMoney(fee)} · ${fmtMoney(short)} more needed`
+          : income > 0 && short > 0 ? `Fee ${fmtMoney(fee)}: about ${Math.ceil(short / income)} weeks away`
           : `Fee ${fmtMoney(fee)}: more cash needed`;
-        who.append(el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title: 'The signing fee against weekly income. Gates and spending can change it. The salary sits on the cap, not the bank.' } }));
+        const title = structural
+          ? 'The signing fee comes out of the bank. The salary counts towards the cap.'
+          : 'The signing fee against weekly income. Gates and spending can change it. The salary sits on the cap, not the bank.';
+        who.append(el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title } }));
       }
       const feeCell = el('span', { class: 'nrl-num nrl-recruit-fee', text: fmtMoneyShort(fee), attrs: { title: `Signing fee ${fmtMoney(fee)} (${signingFeeBasis(s, agent)})` } });
       if (reach) feeCell.style.color = 'var(--nrl-alert)';
