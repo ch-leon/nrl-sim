@@ -48,3 +48,12 @@ not alter results on the shared match tape. The report does not model injury
 or minutes lost, selections, finals, optional events, Card Week bonuses,
 economics, or other positions. Check those separately before treating the
 measured development rate as representative of all league careers.
+
+## Drill setups (#964)
+
+The report (JSON `schema` 2) adds a second table for the club loop's drills: no
+drills, one level-1 Training Paddock, and every producing building at level 1 and
+at level 3. It plays the matchday 13 over the same match tape, with XP and no
+building bonus, and adds sessions with the game's drill rules. Its bench players
+are drawn after every draw above, so the matrix is unchanged. The setup and the
+seed-541 figures are in `docs/specs/club-loop-stage-1.md` (Progression report).

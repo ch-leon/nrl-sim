@@ -8,10 +8,10 @@ between matches. Stage 1 ships in three issues, built in order:
 | Issue | Adds | Section |
 | --- | --- | --- |
 | [#963](https://github.com/ch-leon/nrl-sim/issues/963) | Saved balances and weekly production | Save section, Production (below) |
-| [#964](https://github.com/ch-leon/nrl-sim/issues/964) | Drill rules and the drill action | To come |
+| [#964](https://github.com/ch-leon/nrl-sim/issues/964) | Drill rules and the drill action | Drills (below) |
 | [#965](https://github.com/ch-leon/nrl-sim/issues/965) | Payout at slot settlement, the Drills screen, removing the shared XP bonus | To come |
 
-After #963 nothing pays out, spends or shows on screen. The numbers are playtest
+After #964 a drill can spend a balance, but nothing pays one out and nothing shows on screen until #965. The numbers are playtest
 defaults; [#547](https://github.com/ch-leon/nrl-sim/issues/547) owns tuning.
 
 ## Save section
@@ -76,3 +76,107 @@ settlement and the screens both use. It returns the weekly amount of each curren
 - No buildings make nothing.
 - `SNAGS_PAY` is `false` in Stage 1, so Snags read zero. Their rates stay in the
   table for Stage 2.
+
+## Drills
+
+A drill spends currency to lift one stat for up to three players. The catalogue is
+`DRILLS` in `src/data/drills.ts`; the rules are in `src/systems/drills.ts` and the
+action that saves a session is `src/systems/drillCommit.ts`. Nothing shows on screen
+until #965.
+
+| Unlocked by | Drill | Session cost | Each chosen player gets |
+| --- | --- | --- | --- |
+| Training Paddock | Chase the Ute | 8 Electrolytes | Speed +0.50 |
+| Training Paddock | Hot Potato | 4 Electrolytes and 4 Smarts | Handling +0.50 |
+| Weights Room | Milk Crate Max-Out | 8 Electrolytes | Strength +0.50 |
+| Team Gym | The Stairwell of Regret | 8 Electrolytes | Stamina +0.50 |
+| Video Room | Pause It There, Gaz | 8 Smarts | Footy IQ +0.50 |
+| Coach's Office | Punt It Past the Bins | 8 Smarts | Kicking +0.50 |
+| Physio Centre | Ice baths | 8 Electrolytes | Back from injury one week sooner |
+
+- A drill unlocks while any copy of its building is placed, at any level, and locks
+  again when the last copy goes. Price and effect are the same at every level. The
+  Academy and Scout Office unlock no drill (`drillsFor`).
+- A session is one drill and one to three different squad players, for one price
+  whatever the number of players.
+
+### Who can train
+
+A stat drill takes a player who is fit (`injuredWeeks` 0), with the club (not away
+at a Skills Camp or contest, `awayPlayerIds`), and has room under his ceiling on the
+drill's stat, which must be one of the four shown for his position. A match
+suspension does not stop training. `drillCandidates` gives every squad player the
+reason he can't be picked, or none:
+
+| Reason | When |
+| --- | --- |
+| `away` | Away from the club |
+| `injured` | Injured (stat drills) |
+| `not-shown` | The stat isn't one of his four |
+| `at-ceiling` | No room left on the stat |
+| `not-injured` | Ice baths, and he is fit |
+
+### The gain
+
+`drillGain`: base gain × `ageMod` × the smaller of 1 and (room ÷ 8), rounded to
+hundredths, at least 0.01 where there is room, and never past the ceiling. Room is
+the ceiling less the current stat.
+
+| Player | Gain from +0.50 |
+| --- | ---: |
+| 20, eight or more points of room | +0.75 |
+| 25, eight or more points of room | +0.50 |
+| 25, four points of room | +0.25 |
+| 29, eight or more points of room | +0.30 |
+| 33, eight or more points of room | +0.13 |
+
+Ice baths take injured players who are with the club and take one week off each
+one's injury, down to zero. Age and ceilings play no part.
+
+Drills roll no dice, award no XP or level points, and stay out of the match engine,
+so no seed's match changes. A level point and a drill fill the same room under a
+ceiling; #547 decides whether a player drilled to all four ceilings, who then banks
+level points he can't spend, needs a fix.
+
+### Preview and confirm
+
+- `previewDrill` is the one calculation. It refuses an unknown or locked drill, a
+  selection that isn't one to three different squad players, any player who can't
+  train (naming each, with the reason), and too little of either currency. A
+  preview lists each player's stat (or injury weeks) before and after, the gain, the
+  price and the balance left.
+- `captureDrillPreview` previews the live career. `confirmDrill` recomputes the
+  preview from the live career; if the squad, balance, buildings or gains changed,
+  or the preview came from another slot, it returns the new preview (`changed`)
+  and applies nothing. A second confirm of a spent preview gets the new one.
+- Confirm refuses while a slot is settling (a held week or a League interval in
+  progress), while a parked match owns the career, and while a failed settlement or
+  an unsaved settled match is waiting (`drillHeldProblem`).
+- The debit and the squad changes go into one candidate career, saved through the
+  active slot (`saveIfChanged`, verified) before it is installed. A failed save, or
+  a refused selection, spends nothing and changes nothing.
+- There is no limit on drills a week while this is tested.
+
+### Progression report
+
+`npm run qa:progression` adds four drill setups to the #541 report (whose matrix is
+unchanged): no drills, one level-1 Training Paddock, and every building that makes a
+currency at level 1 and at level 3. Each plays the matchday 13 (the nine starters and
+four interchange players on bench XP, all 25 at the start) over the same three
+seasons, with XP and no building bonus, as #965 leaves League careers. Each slot pays
+its currency, then the coach runs sessions until no affordable drill adds anything,
+each time picking the drill whose three best-placed players gain most.
+
+Seed 541, season 1:
+
+| Setup | Weekly Electrolytes / Smarts | Sessions | Drill points (full rate) | XP points |
+| --- | ---: | ---: | ---: | ---: |
+| No drills | 0 / 0 | 0 | 0 | 101 |
+| One level-1 Paddock | 4 / 0 | 12 | 18.00 (18) | 101 |
+| Every producing building, level 1 | 13 / 16 | 90 | 135.00 (135) | 101 |
+| Every producing building, level 3 | 25 / 32 | 178 | 258.41 (267) | 101 |
+
+Full rate is sessions × three players × 0.50, the arithmetic behind the issue's
+figures of about 18, 135 and 267. By season 3 at level 3 the squad has used most of
+its room: drills add 40 points and XP 91.
+
