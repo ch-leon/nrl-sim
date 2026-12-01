@@ -6,7 +6,7 @@ import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../data/individualC
 import { challengeFixture } from '../data/individualChallenges';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar } from '../data/playerAssignments';
 import { currentSkillsCamp } from './playerAssignments';
-import { challengeQualified, currentIndividualChallenge } from './individualChallenges';
+import { closedDerbyCamp, challengeQualified, currentIndividualChallenge } from './individualChallenges';
 
 export type OpportunityId = ChallengeEditionId | 'skills-camp' | 'open-cup';
 export type OpportunityStatus = 'available' | 'upcoming' | 'locked' | 'registered' | 'declined' | 'completed' | 'missed' | 'closed';
@@ -39,6 +39,7 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
     else if (active && status === 'available' && state.week <= rules.closesWeek) add('skills-camp', rules.title, 'available', `${deadline(state.week, rules.closesWeek)} · Away Week ${rules.departureWeek}`, rules.closesWeek);
     else add('skills-camp', rules.title, 'missed', 'Booking closed · Opens next season', rules.closesWeek);
   }
+  const campClosed = closedDerbyCamp(state);
   for (const ed of Object.values(CHALLENGE_EDITIONS)) {
     const record = currentIndividualChallenge(state, ed.id);
     if (!record && !supported) continue;
@@ -50,8 +51,8 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
         : record.status === 'coaching' ? 'Contest in progress · Resume coaching'
         : record.status === 'ready-for-interval' ? `Contest complete · Back Week ${ed.returnWeek}`
         : record.status === 'interrupted' ? 'Interrupted · Player returned' : 'Completed · View report';
-    } else if (derbyBranch(state)?.decision === 'keep' || (derbyBranch(state) && record?.status === 'cancelled')) {
-      status = 'closed'; detail = 'Derby camp offer closed';
+    } else if (campClosed) {
+      status = 'closed'; detail = campClosed;
     } else if (record?.status === 'cancelled' && (!active || state.week > ed.bookingEndWeek)) {
       status = 'closed'; detail = 'Cancelled · Returns next season';
     } else if (ed.requiresFirstTitle && !challengeQualified(state)) {

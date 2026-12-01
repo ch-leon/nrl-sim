@@ -28,7 +28,8 @@ import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
-import { MICK_CARD, mickProspect } from '../data/mickDerby';
+import { MICK_CARD } from '../data/mickDerby';
+import { mickProspect } from '../data/mickProspect';
 import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -236,7 +237,7 @@ function releasable(state: GameState, p: Player): boolean {
  * release makes the signing legal. Undefined when he fits as things are; null
  * when no release would make room (the card is not offered).
  */
-export function replacementFor(state: GameState, position: Position, salary: number): Player | null | undefined {
+export function replacementFor(state: GameState, position: Position, salary: number, protectedId?: string): Player | null | undefined {
   if (fits(state, salary)) return undefined;
   const starters = new Set(state.lineup.starters.filter((id): id is string => id !== null));
   const weakest = (a: Player, b: Player): number => overallRating(a) - overallRating(b) || a.id.localeCompare(b.id);
@@ -244,7 +245,7 @@ export function replacementFor(state: GameState, position: Position, salary: num
     ...state.squad.filter((p) => p.position === position).sort(weakest),
     ...state.squad.filter((p) => p.position !== position && !starters.has(p.id)).sort(weakest),
   ];
-  return candidates.find((p) => releasable(state, p) && fits(state, salary, p.id)) ?? null;
+  return candidates.find((p) => p.id !== protectedId && releasable(state, p) && fits(state, salary, p.id)) ?? null;
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
@@ -324,7 +325,8 @@ function rivalHasDepth(squad: readonly Player[]): boolean {
 }
 
 /** Founding faces use the standard Local squad. Admissibility is checked against the selected club at play time. */
-export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[]): RogueliteOpening {
+export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[],
+  club: GameState = reference, protectedId?: string): RogueliteOpening {
   const rng = makeRng((seed ^ 0x6ac1753d) >>> 0);
   const resolved = OPENING_CARD_DEFS.flatMap(def => {
     const card = resolveCard(reference, def, rng);
@@ -344,11 +346,11 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   if (owned.includes(MICK_CARD)) {
     const player = mickProspect('mick-' + seed.toString(36));
     const salary = salaryDemand(player);
-    const replaces = replacementFor(reference, player.position, salary);
-    library.push({cardId: MICK_CARD, kind: 'player', player, salary,
-      ...(replaces ? {replacesId: replaces.id, replacesName: replaces.name} : {})});
+    library.push({cardId: MICK_CARD, kind: 'player', player, salary});
   }
-  return { pack: rng.shuffle(pack), library,
+  // The standard squad fixes the draw. Salary and release quotes belong to the receiving club.
+  const quote = (card: OfferedCard) => openingFaceForClub(club,card,protectedId);
+  return { pack: rng.shuffle(pack).map(quote), library: library.map(quote),
     picks: [], confirmed: false, remaining: [] };
 }
 
@@ -1315,10 +1317,11 @@ function playRefusal(view: CardFaceView, probe: CardTake | string): string | nul
     : probe;
 }
 
-function openingFaceForClub(state: GameState, card: OfferedCard): OfferedCard {
+function openingFaceForClub(state: GameState, card: OfferedCard,
+  protectedId = state.roguelite?.mick?.participantId): OfferedCard {
   if (card.kind !== 'player') return card;
   const { replacesId: _id, replacesName: _name, ...recruit } = card;
-  const replacement = replacementFor(state, recruit.player.position, recruit.salary);
+  const replacement = replacementFor(state, recruit.player.position, recruit.salary, protectedId);
   return replacement ? { ...recruit, replacesId: replacement.id, replacesName: replacement.name } : recruit;
 }
 

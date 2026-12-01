@@ -28,6 +28,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
+import { mickCardEarned } from '../data/mickDerby';
 import { reconcileRogueliteLibrary } from './rogueliteProfile';
 import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, MICK_DERBY_SAVE_VERSION } from './saveVersions';
 import { hasCompetitionCapRewardFields, hasLeagueTitlePrizeFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
@@ -770,7 +771,9 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
     approveOriginal(store, slot, payload, false, isClassicSave(state));
-    if (state.roguelite && store.read(slot) === payload) reconcileRogueliteLibrary(state.roguelite, store.storage, state.competitions?.individualChallenges);
+    const earned = state.roguelite?.libraryEarned || mickCardEarned(state.roguelite?.mick, state.competitions?.individualChallenges);
+    if (earned && store.read(slot) === payload)
+      reconcileRogueliteLibrary(state.roguelite, store.storage, state.competitions?.individualChallenges);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });

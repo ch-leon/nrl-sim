@@ -10,7 +10,7 @@
 // later hook's mutation.
 
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { dueIndividualChallenge, settleIndividualChallenge } from '../systems/individualChallenges';
+import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { completeCamp, currentSkillsCamp, departForCamp } from '../systems/playerAssignments';
 import { getState, setState, resetForNewSeason, stateInstallation, type GameState } from './state';
@@ -411,7 +411,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const final = week >= calendar.slots.length;
   const advanced = final ? closeLeagueSeason(settled) : {...settled, week: week + 1,
     competitions: {...competitions, calendar: {...calendar, elapsedIntervals: calendar.elapsedIntervals + 1}}};
-  const next = settleIndividualChallenge(interval.runningCamp ? completeCamp(advanced) : advanced);
+  const next = expireUnavailableDerbyOffer(interval.source, settleIndividualChallenge(interval.runningCamp ? completeCamp(advanced) : advanced));
   if (final && next === settled) {
     failLeagueInterval(interval, 'The settled final interval could not be closed. Reload the saved interval to recover.');
     return;

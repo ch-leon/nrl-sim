@@ -1,3 +1,5 @@
+import { mickProspect } from '../../src/data/mickProspect';
+import { challengeId } from '../../src/data/individualChallenges';
 import { describe, expect, it } from 'vitest';
 import {
   ATTACK_CALLS, CHALLENGE_EDITIONS, DEFENCE_CALLS, type ChallengeActor, type ChallengeCall, type ChallengeClash,
@@ -155,4 +157,21 @@ describe('individual challenge engine', () => {
     ] }])).toBeNull();
     expect(replayChallenge(showground, balanced, seed, [...clashes, clashes[0]])).toBeNull();
   });
+});
+
+it('wins an Invitational on the bonus carry while the regular carry total stays at two', () => {
+  const actor = freezeChallengeActor(mickProspect('test-finn'));
+  const ed = CHALLENGE_EDITIONS.invitational;
+  const seed = challengeEventSeed(120, challengeId(1,'player','invitational'));
+  let progress = initialChallengeProgress(actor);
+  const rounds: ChallengeClash[] = [];
+  for (const call of ['controlled','track','controlled','track','angle','track','angle'] as const) {
+    const checkpoint = challengeCheckpoint(ed,actor,progress)!;
+    const clash = resolveChallengeAction(checkpoint,call,challengeClashRoll(seed,progress.clashIndex));
+    rounds.push(clash);
+    progress = advanceChallengeProgress(progress,clash);
+  }
+  expect(rounds[6]).toMatchObject({bonus:true,score:2});
+  expect(progress).toMatchObject({result:'won',playerScore:2,crewScore:2});
+  expect(replayChallenge(ed,actor,seed,rounds)).toEqual(progress);
 });

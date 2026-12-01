@@ -942,7 +942,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         mickPreset.appendChild(option);
       }
       startingClub.appendChild(mickPreset);
-      startingClub.appendChild(mk('small', '', ' Silver City presets use the same Broken Hill derby and squad, with different cover for Finn Marlow.'));
+      startingClub.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
       startingClub.hidden = true;
       const refreshVeteranLabel = (): void => {
         startingClub.hidden = !roguelite.checked;

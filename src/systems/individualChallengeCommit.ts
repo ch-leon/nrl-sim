@@ -5,10 +5,9 @@ import { getState, loadState, stateInstallation, type GameState } from '../core/
 import { careerNamespace } from '../core/storage/local';
 import { acknowledgeNativeCheckpoint, nativeCheckpointRequired } from '../core/storage/nativeCheckpoint';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
-import { derbyBranch } from '../data/mickDerby';
-import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../data/individualChallengeRules';
+import type { ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeEngines } from '../data/individualChallenges';
-import { challengeActionProblem, challengeCover, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
+import { derbyDecisionDue, challengeActionProblem, challengeCover, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
   refuseChallenge, type ChallengeAction, type ChallengeRefusal, type ChallengeResult } from './individualChallenges';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
@@ -96,10 +95,6 @@ export async function confirmChallengeAction(selection:ChallengeSelection):Promi
 }
 
 /** Only consulted before taking ownership of an interval, never during match release/structural validation. */
-export function derbyDecisionDue(state: GameState): boolean {
-  return derbyBranch(state)?.decision === 'pending' && state.week === CHALLENGE_EDITIONS.showground.bookingEndWeek
-    && state.competitions?.leagueCareer?.phase === 'active';
-}
 export function challengeAdvanceProblem(state:GameState):string|null {
   if (derbyDecisionDue(state)) return 'Decide whether to send Finn Marlow to camp or keep him for the derby.';
   const r = dueIndividualChallenge(state);

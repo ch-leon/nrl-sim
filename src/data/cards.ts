@@ -1,3 +1,4 @@
+import { MICK_CARD, MICK_NAME } from './mickDerby';
 // src/data/cards.ts — the card week deck (#846, Labs). Pure data: each card says
 // what kind it is, how often it turns up and what its face promises. The rules
 // that draw, resolve and take cards live in src/systems/cardWeek.ts. No Phaser,
@@ -291,7 +292,7 @@ const BY_ID: ReadonlyMap<string, CardDef> = new Map(CARDS.map((c) => [c.id, c]))
 
 /** The card with `id`, or undefined (a card dropped since the save was made). */
 export function cardDefById(id: string): CardDef | undefined {
-  if (id === 'finnMarlow') return { id: 'finnMarlow', kind: 'player', family: 'Squad', type: 'Player', title: 'Finn Marlow', tier: 'gold', weight: 0, position: 'halfback', margin: 0 };
+  if (id === MICK_CARD) return { id, kind: 'player', family: 'Squad', type: 'Player', title: MICK_NAME, tier: 'gold', weight: 0, position: 'halfback', margin: 0 };
   const known = BY_ID.get(id);
   if (known) return known;
   const [kind, key, ...personId] = id.split(':');

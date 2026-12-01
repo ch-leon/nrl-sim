@@ -1,3 +1,4 @@
+import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
 import { validMatchIncome } from '../systems/matchIncome';
@@ -433,8 +434,11 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   if (v.mick !== undefined) {
     const branch = v.mick;
     if (version < MICK_DERBY_SAVE_VERSION || !record(branch) || !oneOf(branch.preset,['thin','ready']) || !text(branch.participantId)
-      || !oneOf(branch.decision,['pending','send','keep']) || state.pack === 'uk'
+      || !oneOf(branch.decision,['pending','send','keep','expired'])
+      || (branch.decision === 'expired' ? !text(branch.expiredReason) : branch.expiredReason !== undefined) || state.pack === 'uk'
       || state.competitions.leagueCareer.scheduleSeed !== MICK_SEED) return false;
+    if (branch.decision === 'expired' && state.season === 1
+      && (typeof state.week !== 'number' || state.week <= CHALLENGE_EDITIONS.showground.bookingEndWeek)) return false;
     const records = state.competitions.individualChallenges;
     const booked = Array.isArray(records) && records.some(r => record(r) && r.editionId === 'showground' && r.season === 1);
     if ((branch.decision === 'send') !== booked) return false;

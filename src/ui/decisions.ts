@@ -28,8 +28,8 @@ import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './d
 import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
-import { dueIndividualChallenge } from '../systems/individualChallenges';
-import { derbyDecisionDue, challengeAdvanceProblem } from '../systems/individualChallengeCommit';
+import { derbyDecisionDue, dueIndividualChallenge } from '../systems/individualChallenges';
+import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';

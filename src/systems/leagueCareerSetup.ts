@@ -1,5 +1,6 @@
 import { DEFAULT_PLAYER_COLORS } from '../config';
-import { MICK_SEED, mickProspect } from '../data/mickDerby';
+import { MICK_SEED } from '../data/mickDerby';
+import { mickProspect } from '../data/mickProspect';
 import { generatePlayerAround, overallRating } from '../data/player';
 import { makeRng } from '../utils/rng';
 import { activePack, packForCountry, preparePack, selectPack } from '../content';
@@ -90,7 +91,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     if ((options.cardWeek || options.roguelite) && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
     const cardWeek = options.cardWeek || options.roguelite ? newCardWeek(seed) : undefined;
     const career = options.roguelite
-      ? { ...candidate, roguelite: { opening: drawRogueliteOpening({...candidate, squad:standardSquad}, seed, openingLibrary()),
+      ? { ...candidate, roguelite: { opening: drawRogueliteOpening({...candidate, squad:standardSquad}, seed, openingLibrary(), candidate, participantId),
           ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}) },
         cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } }
       : options.cardWeek ? startCardWeek(candidate, cardWeek!) : candidate;

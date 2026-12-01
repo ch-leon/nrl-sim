@@ -52,6 +52,41 @@ function eventContext(state: GameState, editionId: ChallengeEditionId) {
   const match = challengeFixture(c,state.season,state.clubId,editionId);
   return match?.fixture.status === 'scheduled' ? match : null;
 }
+// Showground can only be chosen once. Its completion gives a personal invitation
+// which can be rebooked during registration if an Invitational booking is cancelled.
+export function closedDerbyCamp(state: GameState): string | null {
+  const branch = derbyBranch(state);
+  if (!branch) return null;
+  if (branch.decision === 'keep') return 'Finn was kept for the derby. The camp offer is closed.';
+  if (branch.decision === 'expired') return branch.expiredReason ?? 'The camp offer has expired.';
+  const camp = currentIndividualChallenge(state,'showground');
+  if (camp?.status === 'cancelled' || camp?.status === 'interrupted')
+    return (camp.reason ?? 'The camp ended early.') + ' Finn has no personal Invitational entry.';
+  return null;
+}
+
+function derbyDeadlineProblem(state: GameState): string | null {
+  const branch = derbyBranch(state)!;
+  if (!eventContext(state,'showground')) return 'The derby fixture is unavailable.';
+  return challengeCover(state,'showground',branch.participantId).reason;
+}
+
+function derbyDeadline(state: GameState): boolean {
+  return derbyBranch(state)?.decision === 'pending' && state.week === CHALLENGE_EDITIONS.showground.bookingEndWeek
+    && state.competitions?.leagueCareer?.phase === 'active';
+}
+export function derbyDecisionDue(state: GameState): boolean {
+  return derbyDeadline(state) && !derbyDeadlineProblem(state);
+}
+
+/** Remember why an unavailable half missed the deadline on the same verified interval. */
+export function expireUnavailableDerbyOffer(before: GameState, next: GameState): GameState {
+  if (!derbyDeadline(before)) return next;
+  const reason = derbyDeadlineProblem(before);
+  if (!reason || !next.roguelite?.mick) return next;
+  return {...next,roguelite:{...next.roguelite,mick:{...next.roguelite.mick,decision:'expired',expiredReason:reason}}};
+}
+
 export function challengeEntryPreview(state: GameState, editionId: ChallengeEditionId, participantId: string) {
   const edition = CHALLENGE_EDITIONS[editionId];
   const match = eventContext(state,editionId);
