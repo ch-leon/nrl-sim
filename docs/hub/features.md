@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Card Week partnerships.** Draft a Common Playmaker halfback for a Finisher or Jets winger, or pair an Offload King prop with a Jets fullback. The card and Lineup name the teammate. On a called Cut-out the pair sets up at the ruck, and the match report records the actual pass and carry. [PR #957](https://github.com/ch-leon/nrl-sim/pull/957)
+
 - **Club loop groundwork.** Careers now save three building currencies (Electrolytes, Smarts and Snags) and the weekly amount each building makes. Nothing pays out or shows yet; drills and payouts follow. Spec: `docs/specs/club-loop-stage-1.md`. [#963](https://github.com/ch-leon/nrl-sim/issues/963)
 
 - **League title invitations.** A first Local or Championship finals title opens an invitation to the next league with the cash won and a preview of rivals, salary cap and match pay. Accept preselects the new league for next season. Not yet preselects the current league and keeps the unlock. [PR](https://github.com/ch-leon/nrl-sim/pull/969).

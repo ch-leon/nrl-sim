@@ -204,6 +204,7 @@ export const GROUND_PICKUP_TICKS = 6;
 
 /** Something that happened on this tick, for the lab log / commentary. */
 export interface SimEvent {
+  cardWeekPlay?: import('../league/cardWeekPlay').CardWeekPlay;
   tick: number;
   kind: string;
   /** Commentary line. */

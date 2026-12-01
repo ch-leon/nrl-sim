@@ -247,11 +247,12 @@ export const BOOSTER_CARDS: readonly BoosterCardDef[] = (
 
 export const CARDS: readonly CardDef[] = [
   ...DECREES,
-  // Players: one per position line, the halfback the gold one.
+  // Ordinary Common signings and the Gold star halfback.
   { id: 'fullbackSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Fullback off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'fullback', margin: PLAYER_CARD_MARGIN.common },
   { id: 'centreSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Centre off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'centre', margin: PLAYER_CARD_MARGIN.common },
   { id: 'hookerSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Hooker off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'hooker', margin: PLAYER_CARD_MARGIN.common },
   { id: 'propSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Prop off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'prop', margin: PLAYER_CARD_MARGIN.common },
+  { id: 'halfbackSigning', kind: 'player', family: 'Squad', type: 'Player', title: 'Halfback off the market', tier: 'common', weight: PLAYER_CARD_WEIGHT.common, position: 'halfback', margin: PLAYER_CARD_MARGIN.common },
   { id: 'starHalfback', kind: 'player', family: 'Squad', type: 'Player', title: 'Star halfback', tier: 'gold', weight: PLAYER_CARD_WEIGHT.gold, position: 'halfback', margin: PLAYER_CARD_MARGIN.gold },
   // Staff.
   { id: 'assistantCoach', kind: 'staff', family: 'Club', type: 'Staff', title: 'Assistant Coach', tier: 'common', weight: 6, role: 'assistantCoach' },

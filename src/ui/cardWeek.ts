@@ -97,7 +97,7 @@ export interface FaceLine { text: string; tone: 'plain' | 'pos' | 'neg' | 'note'
  * plays. A set play: what it is and any price saved (its name is the detail line).
  * Cash and decrees have none.
  */
-type FaceFacts = Pick<CardFaceView, 'floor' | 'board' | 'trait' | 'staff' | 'play' | 'buildCost'>;
+type FaceFacts = Pick<CardFaceView, 'floor' | 'board' | 'trait' | 'staff' | 'play' | 'buildCost' | 'pairingLines'>;
 
 export function faceLines(face: FaceFacts): FaceLine[] {
   const out: FaceLine[] = [];
@@ -105,6 +105,7 @@ export function faceLines(face: FaceFacts): FaceLine[] {
     out.push({ text: face.floor.line, tone: 'plain' });
     if (face.floor.gap !== null && face.floor.gap > 0) out.push({ text: `+${face.floor.gap} better`, tone: 'pos' });
   }
+  for (const text of face.pairingLines ?? []) out.push({ text, tone: 'note' });
   if (face.board) out.push({ text: face.board.line, tone: 'neg' });
   if (face.trait) {
     out.push({ text: face.trait.blurb, tone: 'plain' });
