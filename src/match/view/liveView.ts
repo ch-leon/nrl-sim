@@ -17,7 +17,8 @@ import { advanceContactAnimation, type ContactAnimation } from './contactAnimati
 import { flightPlayer, passSpriteOffset } from './handling';
 import { screenPlayerFacing } from './screenFacing';
 import { contactLayout, type ContactLayout, type ContactPoint } from './contactLayout';
-import { bombBallLift, bombPlayer, bombPose } from './bombContest';
+import { highCatch } from './bombContest';
+import { aerialBallPoint, BALL_CENTRE_Y, LIFT_PX_PER_M, plantWeight } from './aerialBall';
 
 export interface ActorView {
   place(x: number, y: number, depth: number): void;
@@ -35,7 +36,7 @@ export interface ActorView {
 
 /** Where the ball is heading on screen, per tick (world px, the climb included), and the tick it is drawn at (fractional): the flying ball turns to its heading and spins by it. */
 export interface BallMotion {
-  /** Sprite centre correction for a launched pass; ground/shadow do not move. */
+  /** Sprite centre correction at the hands. Ground coordinates stay on the pitch. */
   offsetX?: number;
   offsetY?: number;
   /** End-over-end rotation and continuous shadow fade for a grubber. */
@@ -65,8 +66,7 @@ export interface ViewSurface {
   officials?: { spot(p: PlayerSnap, s: Snapshot): { x: number; y: number } | null; draw(prev: Snapshot, cur: Snapshot, alpha: number, heldTicks: number): void };
 }
 
-/** World px per metre of lift (the ball sprite rises this much per metre). */
-export const LIFT_PX_PER_M = 10;
+export { LIFT_PX_PER_M } from './aerialBall';
 
 /** Whole world pixels: sub-pixel positions make pixel art shimmer as it moves. */
 function snap(p: { x: number; y: number }): { x: number; y: number } {
@@ -93,6 +93,8 @@ export class LiveView {
   private readonly s: ViewSurface;
   /** +1 when increasing x moves right on screen. */
   private readonly screenDir: number;
+  /** The visible end of a high kick's trail between simulation ticks. */
+  kickTip: (Vec & { tick: number }) | undefined;
   private contactState: ContactAnimation | null = null;
   /** The last few ticks drawn: which hand held the ball (0 when nobody did), to fade the offset after a release. */
   private readonly held = new Map<number, number>();
@@ -106,12 +108,23 @@ export class LiveView {
     this.screenDir = Math.sign(surface.fieldToWorld(60, 50).x - surface.fieldToWorld(40, 50).x) || 1;
   }
 
+  /** Where the watch should end its trail on this tick, including the possession award. */
+  kickPoint(s: Snapshot, previous = s): Vec | undefined {
+    return aerialBallPoint(this.s, this.screenDir, s, previous);
+  }
+
   /** `heldTicks`: ticks a break has stood still on screen (the full-time whistle, the half-time card; BreakClock), for the walk-off. */
   draw(prev: Snapshot, cur: Snapshot, alpha: number, timeScale = 1, heldTicks = 0): void {
     const a = Math.max(0, Math.min(1, alpha));
     const points: ContactPoint[] = [];
     let placed = 0;
     const ctx = pictureContext(cur, prev);
+    const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev);
+    const consecutive = prev.tick + 1 === cur.tick;
+    const toHand = aerialBallPoint(this.s, this.screenDir, cur, prev, ctx.highCatch, ctx);
+    const fromHand = consecutive && !prev.ball.holder ? aerialBallPoint(this.s, this.screenDir, prev, prev, beforeCatch) : undefined;
+    let frontReach: { actor: ActorView; feet: Vec; hand: Vec } | undefined;
+    this.kickTip = undefined;
     // After a try (#668): mates drawn gathered round the scorer, interpolated like any position.
     const mobNow = tryScene(cur); const mobBefore = tryScene(prev);
     const offset = (scene: TryScene | null, c: PlayerSnap) => scene?.offsets.find(o => o.side === c.side && o.slot === c.slot) ?? { dx: 0, dy: 0 };
@@ -168,17 +181,21 @@ export class LiveView {
       // A sin-binned man sits in his side's bin (#642); everyone else is where the sim (and a try's mob) has him.
       const picture = actor.paint ? playerPicture(c, p, cur.tick, cur.ball.holder, this.screenDir, ctx) : undefined;
       const ground = this.s.officials?.spot(c, cur) ?? { x: p.x + was.dx + (c.x + on.dx - p.x - was.dx) * a + (bm?.dx ?? 0), y: p.y + was.dy + (c.y + on.dy - p.y - was.dy) * a + (bm?.dy ?? 0) };
-      const bomb = ctx.bombContest;
-      const plant = picture?.action === 'bombContest' ? bombPlayer(bomb, c) : undefined;
-      if (bomb && plant && picture) {
-        // The last running step finishes at the plant. As the feet leave it, rejoin the sim's path.
-        const weight = drawn < bomb.plantTick ? a : Math.max(0, Math.min(1, (bomb.arrivesTick - 2 - drawn) / 2));
+      const cue = ctx.highCatch;
+      const plant = cue && (picture?.action === 'highReach' || picture?.action === 'airCatch')
+        ? cue.contenders.find(v => v.side === c.side && v.slot === c.slot && v.who === c.who) : undefined;
+      if (cue && plant && picture) {
+        // The last step finishes at the plant. Feet rejoin the runner's path as he takes the ball.
+        const weight = drawn < cue.plantTick ? a : plantWeight(cue, drawn);
         ground.x += (plant.x - ground.x) * weight;
         ground.y += (plant.y - ground.y) * weight;
-        const before = prev.bombContest;
-        const match = before && before.arrivesTick === bomb.arrivesTick && bombPlayer(before, p);
-        const lift = match ? bombPose(before, prev.tick, match === before.players[0], false)?.lift ?? 0 : 0;
-        picture.lift = Math.round(lift + ((picture.lift ?? 0) - lift) * a);
+        const beforeLift = beforeCatch?.arrivesTick === cue.arrivesTick ? beforeCatch.lift : 0;
+        picture.lift = Math.round(beforeLift + ((picture.lift ?? 0) - beforeLift) * a);
+      }
+      if (cue && toHand && a < 1 && consecutive && prev.ball.flight?.via === 'kick'
+        && cur.tick === cue.arrivesTick && picture?.possession && (picture.action === 'airCatch' || picture.action === 'catch')) {
+        picture.possession = false;
+        reachingForBall = true;
       }
       const f = toFieldPt(ground);
       const w = snap(this.s.fieldToWorld(f.fx, f.fy));
@@ -205,6 +222,12 @@ export class LiveView {
           w.y = Math.round(w.y + dy * weight);
         }
       }
+      if (cue && cue.contenders.length > 1 && cue.releasedTick === undefined
+        && cue.primary.side === c.side && cue.primary.slot === c.slot && cue.primary.who === c.who
+        && (picture?.action === 'highReach' || picture?.action === 'airCatch' || picture?.action === 'catch')) {
+        const hand = actor.ballAnchor?.(picture);
+        if (hand) frontReach = { actor, feet: w, hand: { x: w.x + hand.x, y: w.y + hand.y - (picture.lift ?? 0) } };
+      }
       if (bm && ctx.walkOff) {
         const ahead = bm.toward && toFieldPt({ x: c.x + bm.dx + bm.toward.x, y: c.y + bm.dy + bm.toward.y });
         ctx.walkOff.set(`${c.side}/${c.slot}`, { ...bm, ...(ahead ? { left: this.s.fieldToWorld(ahead.fx, ahead.fy).x < this.s.fieldToWorld(f.fx, f.fy).x } : {}) });
@@ -217,6 +240,17 @@ export class LiveView {
       const cadence = c.pose === 'run' ? Math.max(0.45, Math.min(1.7, c.speed / CADENCE_SPEED)) : 1;
       if (actor.paint && picture) actor.paint(picture);
       else actor.play(c.pose as PlayerAnim, faceLeft, timeScale * cadence);
+    }
+    // In a tight aerial contest a nearer jersey can cover the oval for the whole landing.
+    // Keep the primary reach visible from the plant through the tuck. The actual result can name a different fielder.
+    let catchDepth = -Infinity;
+    if (frontReach) {
+      for (const other of points) {
+        const dy = other.y - frontReach.feet.y;
+        if (dy >= 0 && dy <= 12 && Math.abs(other.x - frontReach.hand.x) <= 14
+          && other.y - frontReach.hand.y <= 40) catchDepth = Math.max(catchDepth, other.y + 1.04);
+      }
+      if (catchDepth > frontReach.feet.y + 1) frontReach.actor.place(frontReach.feet.x, frontReach.feet.y, catchDepth);
     }
     let layout: ContactLayout | null = null;
     let contactFacing: 'front' | 'back' = 'front';
@@ -256,7 +290,7 @@ export class LiveView {
     const carried = cb.holder ? breakMan(brk, cb.holder) : undefined;
     const bf = toFieldPt({ x: pb.x + (cb.x - pb.x) * ba + (carried?.dx ?? 0), y: pb.y + (cb.y - pb.y) * ba + (carried?.dy ?? 0) });
     const bw = snap(this.s.fieldToWorld(bf.fx, bf.fy));
-    const beforeLift = bombBallLift(prev), currentLift = bombBallLift(cur);
+    const beforeLift = pb.lift, currentLift = cb.lift;
     const lift = Math.round((beforeLift + (currentLift - beforeLift) * ba) * LIFT_PX_PER_M);
     // Heading and flight time for the ball's turn and spin: its screen step this tick, the climb included.
     const w0 = project(pb);
@@ -264,6 +298,13 @@ export class LiveView {
     const motion: BallMotion = ballPlaced
       ? { dx: 0, dy: 0, t: prev.tick + a }
       : { dx: w1.x - w0.x, dy: w1.y - w0.y - (currentLift - beforeLift) * LIFT_PX_PER_M, t: prev.tick + a };
+    if ((fromHand || toHand) && (!cb.holder || reachingForBall || (toHand && cur.tick === ctx.highCatch?.arrivesTick))) {
+      const centre = (w: Vec, h: number) => ({ x: Math.round(w.x), y: Math.round(w.y) - Math.round(h * LIFT_PX_PER_M) + BALL_CENTRE_Y });
+      const tip = lerp(fromHand ?? centre(w0, beforeLift), toHand ?? centre(w1, currentLift), consecutive ? a : 1);
+      this.kickTip = { ...tip, tick: cur.tick };
+      motion.offsetX = tip.x - bw.x;
+      motion.offsetY = tip.y - (bw.y - lift + BALL_CENTRE_Y);
+    }
     // Which hand holds it, remembered per tick: a release hands the offset back over HAND_BLEND_TICKS.
     for (const s of [prev, cur]) {
       const hh = s.ball.holder && s.players.find((q) => q.side === s.ball.holder!.side && q.slot === s.ball.holder!.slot);
@@ -296,6 +337,11 @@ export class LiveView {
       const angle = dir * Math.PI * (skips + Math.min(0.5, remaining / 2));
       const shadowAlpha = Math.min(1, 2 * skips, 2 * remaining);
       this.s.ball.place(spot.x, spot.y, height, spot.y + 2, { ...motion, tumble: { angle, shadowAlpha } });
+      this.s.focus?.carrier(null);
+    } else if (this.kickTip) {
+      // Sort the last few inches in front of the reaching hands, even across the iso depth axis.
+      const reaches = points.filter(p => ctx.highCatch?.contenders.some(c => c.side === p.player.side && c.slot === p.player.slot));
+      this.s.ball.place(bw.x, bw.y, lift, Math.max(catchDepth, bw.y, ...reaches.map(p => p.y)) + 2, motion);
       this.s.focus?.carrier(null);
     } else {
       const contact = this.contactState;

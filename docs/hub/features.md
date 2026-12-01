@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **High kicks reach the hands.** The receiver lifts his gaze and opens his hands under the ball. He stays on his feet in space and jumps when a chaser can contest the take. [#931](https://github.com/ch-leon/nrl-sim/issues/931)
+
 - **Coach calls keep their place.** Buttons for regular calls stay under your finger as temporary calls come and go during the same set.
 
 - **Sponsor deals in Card week.** Play Winning run, Cup night or Young guns for a cash payout if you meet the deal. Cards and the week summary show progress. [Card week rules](../specs/846-card-week.md#cards).

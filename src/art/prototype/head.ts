@@ -11,9 +11,9 @@ export interface HeadLook { skin: number; hair: number; head: Head; beard: boole
 /**
  * Large, original three-quarter heads: two eyes, visible cheek and recognisable hair outlines.
  * `sway` (#670) lifts (-1) or drops (+1) the long hair a pixel against the stride: mullet, ponytail,
- * braids and the headband's tails. Everything else on the head stays put.
+ * braids and the headband's tails. The two upward gazes are drawn within the same head and collar.
  */
-export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0): PixelBuffer {
+export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp = 0): PixelBuffer {
   const b = new PixelBuffer(17, 18);
   const skinShade = shade(a.skin, .74);
   const skinLight = mix(a.skin, 0xffefd9, .17);
@@ -22,8 +22,12 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0): Pixel
   const gear = mix(kit.trim, 0xb0cddd, .4);
   const polygon = (points: number[][], colour: number) => b.fillPoly(points.map(([x, y]) => ({ x: x!, y: y! })), colour);
   const profile = facing === 'side';
+  const up = Math.max(0, Math.min(2, Math.round(lookUp)));
+  const rearEarY = facing === 'back' ? 9 - up : 9;
+  // The eye line, nose and mouth travel together. A fringe or headband still covers the brow.
+  const eyeY = Math.max(['headband', 'headgear', 'curls'].includes(a.head) ? 8 : 7, 9 - up);
   const face = profile
-    ? [[7, 3], [12, 3], [14, 6], [14, 9], [16, 11], [14, 13], [14, 14], [11, 16], [7, 16], [4, 12], [4, 7]]
+    ? [[7, 3], [12, 3], [14, 6], [14, 9 - up], [16, 11 - up], [14, 13 - up], [14, 14], [11, 16], [7, 16], [4, 12], [4, 7]]
     : [[5, 3], [12, 3], [15, 6], [15, 12], [12, 16], [5, 16], [2, 12], [2, 7]];
   polygon(face, skinShade);
   polygon([[6, 4], [12, 4], [14, 6], [14, 12], [11, 15], [6, 14], [4, 11], [4, 7]], a.skin);
@@ -31,15 +35,15 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0): Pixel
   b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
   if (profile) {
     b.fillRect(6, 9, 2, 3, skinShade); // Ear behind the single visible eye.
-    b.fillRect(14, 10, 2, 2, skinLight); // Nose breaks the cheek silhouette.
-  } else b.fillRect(14, 9, 2, 3, skinLight); // Near ear.
+    b.fillRect(14, 10 - up, 2, 2, skinLight); // Nose breaks the cheek silhouette.
+  } else b.fillRect(14, rearEarY, 2, 3, skinLight); // Near ear.
 
   // Rear hair volume keeps the same outer silhouette; the far eye never leaks through.
   if (facing === 'back' && !['bald', 'buzz', 'mohawk'].includes(a.head)) {
     polygon(face, a.head === 'headgear' ? gear : a.hair);
     b.fillRect(3, 8, 3, 5, a.head === 'headgear' ? shade(gear, .65) : hairShade);
     b.fillRect(6, 5, 4, 3, a.head === 'headgear' ? mix(gear, 0xffffff, .25) : hairLight);
-    b.fillRect(14, 9, 2, 3, a.skin);
+    b.fillRect(14, rearEarY, 2, 3, a.skin);
     b.fillRect(7, 15, 5, 1, skinShade);
   }
 
@@ -99,23 +103,36 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0): Pixel
   }
 
   if (profile) {
-    b.fillRect(12, 9, 2, 2, OUTLINE); b.set(12, 9, 0xfff4dc);
-    b.set(15, 11, skinLight);
+    b.fillRect(12, eyeY, 2, 2, OUTLINE); b.set(12, eyeY + (up ? 1 : 0), 0xfff4dc);
+    b.set(15, 11 - up, skinLight);
     if (a.beard) {
       polygon([[8, 12], [11, 14], [14, 13], [14, 15], [11, 17], [7, 16], [6, 13]], a.hair);
       b.fillRect(9, 16, 3, 1, hairShade);
     }
-    b.fillRect(13, 14, 2, 1, mix(a.skin, 0x4a252b, .65));
+    b.fillRect(13, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
+    if (up && !a.beard) b.fillRect(9, 14, 3, 1, skinLight);
   } else if (facing === 'front') {
-    b.fillRect(6, 9, 2, 3, OUTLINE); b.fillRect(11, 9, 2, 3, OUTLINE);
-    b.set(6, 9, 0xfff4dc); b.set(11, 9, 0xfff4dc);
-    b.set(10, 12, skinLight);
+    b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
+    const whiteY = eyeY + (up ? 2 : 0);
+    b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
+    b.set(10, 12 - up, skinLight);
     if (a.beard) {
       polygon([[4, 12], [6, 13], [8, 14], [12, 13], [14, 12], [13, 15], [11, 17], [6, 16]], a.hair);
       b.fillRect(8, 14, 3, 1, a.skin); b.fillRect(7, 16, 4, 1, hairShade);
     }
     // A closed, two-pixel mouth: stronger than cheek shading, softer than the eyes.
-    b.fillRect(8, 14, 2, 1, mix(a.skin, 0x4a252b, .65));
+    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
+    if (up && !a.beard) b.fillRect(7, 14, 4, 1, skinLight);
+  } else if (up) {
+    // From behind, the crown settles toward the collar and the visible nape shortens.
+    // Keep the outside hair, hanging tails and headgear straps in place.
+    const crown = a.head === 'bald' ? a.skin : a.head === 'headgear' ? gear
+      : a.head === 'buzz' ? mix(a.hair, a.skin, .35) : a.head === 'mohawk' ? a.hair : hairShade;
+    const width = a.head === 'mohawk' ? 3 : 7;
+    const x = a.head === 'mohawk' ? 8 : 5;
+    b.fillRect(x, 13, width, up, crown);
+    b.fillRect(7, 13 + up, 5, 1, skinShade);
+    b.fillRect(14, rearEarY, 2, 2, skinLight);
   }
   return b;
 }
