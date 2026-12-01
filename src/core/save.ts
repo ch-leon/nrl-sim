@@ -542,6 +542,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   // Pre-finance careers are kept and are not converted. v28 and later migrate.
   if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
+  if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid roguelite data for this save format.'};
   if (version < 36 && 'cardWeek' in cur)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid card week data for this save format.'};
   if (version <= LAST_PRE_FINANCE_VERSION) {
@@ -994,7 +996,6 @@ export function slotHasLeagueData(slot: number): boolean {
  */
 export function capturePlayerSlot(slot: number): { result: LoadResult; raw: string | null } {
   const captured = captureSlot(slot);
-  if (captured.result.status === 'ok') reconcileRogueliteLibrary(captured.result.state.roguelite, getStore()?.storage ?? null);
   return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.raw) && !slotHasLeagueData(slot)
     ? { raw: captured.raw, result: { status: 'empty' } }
     : captured;
@@ -1003,6 +1004,7 @@ export function capturePlayerSlot(slot: number): { result: LoadResult; raw: stri
 /** Continue's loader: a Classic career is never installed (#819), so its slot reads as empty. */
 export function loadCareer(slot = activeSlot): LoadResult {
   const captured = captureSlot(slot);
+  if (captured.result.status === 'ok') reconcileRogueliteLibrary(captured.result.state.roguelite, getStore()?.storage ?? null);
   return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.raw)
     ? { status: 'empty' }
     : captured.result;
