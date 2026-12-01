@@ -305,7 +305,7 @@ function rewardPanel(preview: LeagueEntryPreview, unlock: LeagueEntryPreview | u
     ...(regular ? [el('p', { text: 'Minor premiership goes to the club leading the regular-season table. A minor premiership does not unlock another league.' })] : []),
     el('p', { text: finals
       ? titleCash === undefined ? 'The finals winner earns the league title.'
-        : `Your first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%. If you have already won a higher league, it pays 50%.`
+        : `A first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%.${preview.rank < LEAGUE_TITLE_CASH.length - 1 ? ' If you have already won a higher league, it pays 50%.' : ''}`
       : 'No finals are scheduled, so no league title can be earned.' }),
     ...(unlock ? [el('p', { text: unlock.evidence
       ? `${unlock.leagueName} is already unlocked permanently.`
