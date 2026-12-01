@@ -10,6 +10,7 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeCard, cardHandView, cardOfferView, drawOffer, passCard, plantCard, playCard, playPickCard, recoveryCandidates, takeCard, type CardTake } from '../../src/systems/cardWeek';
 import { isSelectable } from '../../src/systems/lineup';
 import { weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
+import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 let fresh: GameState;
 beforeEach(async () => { fresh = await prepareLeagueCareer({ clubName: 'Recovery Town', seed: 856, cardWeek: true }); });
@@ -111,7 +112,7 @@ describe('holding and saving recovery cards', () => {
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.repairs).toEqual([]);
-    expect(loaded.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(loaded.state).toEqual(asCurrent(raw));
     expect(loaded.state.cardWeek!.hand.filter(h => h.offered.kind === 'recovery').map(h => [h.cardId, h.level]))
       .toEqual([['fatigueWipe', 1], ['fatigueWipe', 1]]);
     expect(loaded.state.cardWeek!.offers[0]!.cards[0]).toEqual({ cardId: 'iceBaths', kind: 'recovery' });
@@ -131,7 +132,7 @@ describe('holding and saving recovery cards', () => {
   });
 
   it('admits v41 unchanged apart from version, and round-trips a saved offer and duplicate hand', () => {
-    expect(migrateState({ ...fresh, version: 41 })).toMatchObject({ ok: true, state: fresh, repairs: [] });
+    expect(migrateState({ ...withoutClubLoop(fresh), version: 41 })).toMatchObject({ ok: true, state: fresh, repairs: [] });
     const withCards = updated(plantCard(add(add(tired(), 'fatigueWipe'), 'fatigueWipe'), 'iceBaths'));
     const storage = new Map<string, string>();
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },

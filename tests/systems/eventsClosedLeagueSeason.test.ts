@@ -24,6 +24,7 @@ import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidatio
 import { TRIP_REPAIR_NOTICE } from '../../src/systems/leagueTripRepair';
 import { commitUndo } from '../../src/systems/undo';
 import { advancesLeft, deadlineText, decisionChipItems, decisionViews } from '../../src/ui/decisions';
+import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 const slot = 2;
 const saveKey = DEV_TEST_PREFIX + slotKey(slot);
@@ -241,9 +242,10 @@ describe('the deck at the League choice (#837)', () => {
       }
       return state;
     };
-    const previousRaw = JSON.stringify({ ...withoutTitleCash(stuck), version: TRAINING_CARD_SAVE_VERSION - 1 });
+    const previousRaw = JSON.stringify({ ...withoutClubLoop(withoutTitleCash(stuck)), version: TRAINING_CARD_SAVE_VERSION - 1 });
     const expected = withoutTitleCash(repaired);
     expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
+    expected.clubLoop = migratedClubLoop(stuck);
     bytes.set(saveKey, previousRaw);
     expect(loadSlot(slot)).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
     expect(exportRecoverySaves(slot)).toContain(previousRaw);

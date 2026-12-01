@@ -26,6 +26,7 @@ export const RETIRE_HARD_AGE = 38;
 export let ON_FIELD = league.onField;
 /** Tackles per set before a last-tackle kick (Nines trial — BAK-206 / #1). */
 export let SET_TACKLES = league.setTackles;
+/** Unused in a League career, kept because historical ledger tests reconcile pre-v28 opening balances. */
 export const STARTING_MONEY = 200_000;
 export const STAT_MAX = 100;
 
@@ -65,30 +66,9 @@ export const PROGRESSION = {
 // Legacy help-copy values; no longer used for stat growth. #546 owns help text.
 export const TRAINING_FOCUS = { ON: 1.3, OFF: 0.85 } as const;
 
-// Economy tuning (BAK-188, WU-10). Weekly income/expense loop constants read by
-// src/systems/economy.ts. See the ticket spec for formula derivations.
+// Crowd, debt and legacy finance quote settings.
 export const ECON = {
-  // The Sponsor Board (N12): SPONSOR_BASE + SPONSOR_PER_REP × reputation a week,
-  // at most SPONSOR_CAP, × the level step (LEVEL_MULT: 1 / 1.6 / 2.2). For its
-  // $10,000 build and $100 upkeep, L1 pays back in 29 weeks at reputation 30
-  // ($450 a week), 15 at 60 ($750) and 11 at 100 (the $1,000 cap, from 85). A
-  // flat $3,000 a level paid back in four weeks. Assumed (needs Leon).
-  SPONSOR_BASE: 150,
-  SPONSOR_PER_REP: 10,
-  SPONSOR_CAP: 1_000,
-  REP_GRANT_PER_POINT: 40,        // × reputation, weekly base grant (#176: was 50)
-  TICKET_PRICE: 21,               // $ per attendee (#176: 20 → 18; N12.3: back to 20; 25 Oct: 21, so a 7:00 half's gate matches the 9:00 soak)
-  // Gates with a roof (N6, #169): attendance = min(capacity, demand), where
-  // demand = (ATTEND_BASE + reputation × ATTEND_PER_REP) × form × occasion. Form
-  // runs 1 ∓ FORM_SWING across the last FORM_GAMES results (all wins +25%, all
-  // losses −25%); the occasion is BIG_MATCH_MULT for a top-eight opponent or
-  // FINALS_MULT for a home final. A new club at reputation 30 draws 1,200 ($25,200
-  // a game, about $300k a season against a $490k wage bill: a club has to earn
-  // its crowd); the hill sells out from reputation 57, a top club at 97 draws
-  // 3,200 (4,000 on a winning run) and fills a stand at its second level.
-  // A 7:00 half scores fewer points than a 9:00 one, and the gate followed
-  // (about 5% light on the 1a3b7f0 soak). The ticket is $21 so that line
-  // comes back. The difficulty gate factor is still applied on top.
+  // Attendance drives the crowd display. matchCashQuote sets venue and sponsor payments.
   ATTEND_BASE: 300,               // demand at reputation 0
   ATTEND_PER_REP: 30,             // × reputation
   FORM_GAMES: 5,
@@ -100,11 +80,7 @@ export const ECON = {
   BANKRUPTCY_WARN: 0,             // balance < 0 → warning
   FORCED_SALE_FLOOR: -100_000,    // balance < this → forced sales (#176: was −50k, so the red is a warning first)
   FORCED_SALE_MORALE_HIT: 10,     // squad-wide morale −10 per forced sale
-  // The club's running costs (N12.3): staff, travel, insurance, the same for every
-  // club whatever it has built, × the difficulty's `overhead`, paid every week after
-  // upkeep (ledger reason 'overhead', the books' "Running costs"). About $40k a
-  // season on Normal: the one cost an idle club cannot shed as its squad ages into
-  // cheap juniors (docs/status/2026-10-economy.md). Assumed (needs Leon).
+  // Unused as a League career charge, kept because Finance summaries and QA read the estimate.
   OVERHEAD_WEEKLY: 1_500,
 } as const;
 
@@ -121,7 +97,7 @@ export const BOARD = {
   LOAN_CAP: 50_000,          // most the board advances for renewals in a season (N14.3), repaid at the rollover
 } as const;
 
-/** Finals prize money, paid at season rollover (per round played, plus bonuses). */
+/** Unused for League career payouts, kept because Classic board review and the Money Guide read it. */
 export const PRIZE = {
   PER_FINALS_WEEK: 15_000,   // each finals match the club played in
   GRAND_FINAL: 25_000,       // extra for reaching the grand final
@@ -180,31 +156,16 @@ export const GROUNDS = {
 /** Contracts screen (GitHub #40). */
 export const CONTRACTS = {
   WARN_WEEKS: [8, 4, 1] as readonly number[], // toast when this many weeks remain
-  RENEW_FEE_WEEKS: 2,       // early-renewal fee = this × new weekly wage
-  RENEW_MORALE_SWING: 0.15, // wage ask ±15% across the morale range (low morale = dearer)
+  RENEW_FEE_WEEKS: 2,       // Unused in a League career, kept because legacy renewal fee tests exercise its formula.
+  RENEW_MORALE_SWING: 0.15, // Unused in a League career, kept because legacy renewal wage tests exercise its formula.
   NEW_CONTRACT_WEEKS: 52,
-  SELL_PER_OVERALL_SQ: 10,  // base transfer fee = overall² × this
-  // A club's standing prices its renewals (N6, #167): the ask is +RENEW_REP_PREMIUM at
-  // reputation 100 (nothing at the baseline, 30, and below) and +RENEW_SEASON_INFLATION
-  // for every season after the first, so a premier pays more to keep its stars and
-  // wages creep up as the game goes on.
-  RENEW_REP_PREMIUM: 0.25,
-  RENEW_SEASON_INFLATION: 0.04, // #176: was 0.03
+  SELL_PER_OVERALL_SQ: 10,  // Unused in a League career, kept because legacy transfer quote tests exercise its formula.
+  RENEW_REP_PREMIUM: 0.25, // Unused in a League career, kept because legacy renewal wage tests cover reputation premiums.
+  RENEW_SEASON_INFLATION: 0.04, // Unused in a League career, kept because legacy renewal wage tests cover season premiums.
 } as const;
 
-// Difficulty (GitHub #48). Multipliers applied at the existing call sites:
-// starting money (createNewGame), weekly wages (economy.weeklyWages), the
-// big-hit injury chance (engine opts.injuryRate via matchday) and the rival's
-// edge in the player's matches (matchday → the live sim's difficultyEdge, N12.2).
-// startRating (#140) is added to the starting squad's first-grade and depth
-// targets, in rating points. Normal is 1.0 / 0 everywhere so it plays exactly as
-// before; old saves load as Normal. Hard (#148): the rival's edge and, since the
-// economy's retune (#176, docs/status/2026-10-economy.md), three-quarters of the
-// money and wages ×1.15 (half and ×1.3 went bust in the first season once gates
-// had a roof); a managed club has to earn its signings and an idle one goes under.
-// N12.2 retired `rivalStrength` (×1.1 Hard, ×0.92 Easy on the rival sheet's
-// aggregates, which the live sim never reads: it changed nothing in a match).
-// Easy pays wages ×0.9 (N12; ×0.85 banked an idle club about $150k a season).
+// Difficulty includes match and squad settings and multipliers for legacy finance quotes.
+// League careers get their opening cash from FINANCE_STARTING_CASH.
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
@@ -221,20 +182,13 @@ export interface DifficultyMultipliers {
   rivalEdge: number;
   /** Rating points added to the starting squad's targets (new games only). */
   startRating: number;
-  /** × ECON.OVERHEAD_WEEKLY, the club's running costs (economy.weeklyOverhead, N12.3). Assumed (needs Leon). */
+  /** × ECON.OVERHEAD_WEEKLY in the legacy running-cost estimate. */
   overhead: number;
   /**
-   * × finals prize money and the board's cash grant (board.ts). Hard earns more
-   * of both, Easy less; Normal is 1, so a result pays what it always paid.
-   * Assumed (needs Leon): 0.85 / 1 / 1.2. Lower than the gate, which one idle
-   * Easy season cannot spare. 0.75 put a managing Easy club behind Normal.
+   * × Classic finals payouts and board grant quotes (board.ts).
    */
   prize: number;
-  /**
-   * × gate receipts (economy.homeGate). Easy pays a little less at the gate;
-   * Normal and Hard are 1, so a crowd still pays what the result, the form
-   * and the occasion say. Assumed (needs Leon): 0.96 on Easy.
-   */
+  /** Legacy gate multiplier. League venue payments use matchCashQuote. */
   gate: number;
 }
 
