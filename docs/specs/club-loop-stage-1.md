@@ -234,11 +234,13 @@ and the same save, as the slot.
     player's before and after, the price and the balance left. Cancel spends
     nothing. Confirm calls `confirmDrill`; if anything moved, the new preview
     replaces the old one with the reason. After a confirm the gains applied show.
-- **Build and the facility card.** In a club loop career a building's line says what
-  it makes a week at that level and the drills it unlocks ("Makes 4 Electrolytes a
-  week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)"); on the facility
-  card the week's production is the big figure, now and at the next level. No XP
-  bonus is shown. Card Week careers read as before.
+- **Build and the facility card.** In a club loop career a Build tile says what the
+  building makes a week and the drills it unlocks, in brief so four tiles still show
+  whole on a phone on its side ("4 Electrolytes a week · Chase the Ute, Hot Potato").
+  The facility card has the long form ("Makes 4 Electrolytes a week. Unlocks Chase
+  the Ute (Speed) and Hot Potato (Handling)"), with the week's production as the big
+  figure, now and at the next level. No XP bonus is shown. Card Week careers read as
+  before.
 - **The Guide.** In a club loop career the Squad page's training line and the
   Grounds page describe drills and each building's production and drills, in place
   of the buildings' training. The Grounds page's other building lines keep what

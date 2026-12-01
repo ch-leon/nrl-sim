@@ -190,7 +190,7 @@ describe('Build and the facility card in the club loop', () => {
 
     openBuildScreen(null);
     const tile = body().querySelector('[data-facility="trainingPaddock"]')!;
-    expect(tile.words()).toMatch(/Makes 4 Electrolytes a week\. Unlocks Chase the Ute/);
+    expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
     expect(tile.words()).not.toMatch(/XP/);
     closeScreen();
 

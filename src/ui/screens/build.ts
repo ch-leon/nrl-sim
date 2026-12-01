@@ -75,6 +75,8 @@ export interface BlurbContext {
   tier?: import('../../data/financeRules').FinanceTier;
   /** The club loop is on (#965): no XP bonus; the building's weekly production and the drills it unlocks instead. */
   loop?: boolean;
+  /** A Build tile (#965): the club loop's line in brief, so four tiles still show whole on a phone on its side. */
+  tile?: boolean;
 }
 
 /** "Makes 6 Electrolytes a week" at that level, or null (nothing, or Snags while Stage 1 hides them). */
@@ -113,7 +115,13 @@ function sponsorCopy({ level, reputation, tier = 'premier' }: BlurbContext): str
  */
 export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, reputation: REP_BASELINE }): string {
   const parts: string[] = [];
-  if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def)].filter((p): p is string => !!p));
+  if (ctx.loop && ctx.tile) {
+    // "4 Electrolytes a week · Chase the Ute, Hot Potato": the facility card has the long form.
+    const made = def.production && def.production.currency !== 'snags' ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
+    const drills = drillsFor(def.id).map(d => d.name).join(', ');
+    const loopLine = [made, drills || null].filter(Boolean).join(' · ');
+    if (loopLine) parts.push(loopLine);
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
@@ -178,7 +186,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             el('span', { class: 'nrl-build-title', text: def.name }),
             // A unique facility already built has no price to pay (3c: "—").
             el('span', { class: 'nrl-build-cost nrl-num', text: built ? '—' : fmtMoney(def.cost) })),
-          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s), loop }) }),
+          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s), loop, tile: true }) }),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
           blocked
