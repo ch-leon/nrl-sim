@@ -388,7 +388,7 @@ export async function runIndividualChallenges(browser) {
       while ((await state(page)).week < 9) await advance(page);
       await open(page, 'invitational');
       const invitation = await page.locator(DIALOG).textContent();
-      assert(invitation.includes(half.name) && /four points across your three regular carries/i.test(invitation), 'Invitation omitted the player or target');
+      assert(invitation.includes(half.name) && /four points across your three regular carries to unlock Finn’s card for future careers/i.test(invitation), 'Invitation omitted the player or target');
       await shot('target');
       await page.locator('[data-challenge-review]').click();
       await confirm(page);
