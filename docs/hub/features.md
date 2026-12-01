@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Big Mick’s derby offer (Labs).** Two roguelite starts put Finn Marlow in the same derby with different cover. Keep him at half or send him to the Showground and coach the derby without him. Completing camp earns Finn a personal Invitational entry. Winning its title or scoring four regular carry points earns his card for future careers. [PR #960](https://github.com/ch-leon/nrl-sim/pull/960).
+
 - **Card Week partnerships.** Draft a Common Playmaker halfback for a Finisher or Jets winger, or pair an Offload King prop with a Jets fullback. The card and Lineup name the teammate. On a called Cut-out the pair sets up at the ruck, and the match report records the actual pass and carry. [PR #957](https://github.com/ch-leon/nrl-sim/pull/957)
 
 - **Club loop groundwork.** Careers now save three building currencies (Electrolytes, Smarts and Snags) and the weekly amount each building makes. Nothing pays out or shows yet; drills and payouts follow. Spec: `docs/specs/club-loop-stage-1.md`. [#963](https://github.com/ch-leon/nrl-sim/issues/963)

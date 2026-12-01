@@ -1,7 +1,7 @@
 import { addBonusEventFatigue } from './weeklyFatigue';
 import { clubReservations } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
-import type { GameState, Player, TrainingFocus } from '../core/state';
+import type { GameState, Player, Position, TrainingFocus } from '../core/state';
 import {
   CAMP_RULES,
   COACH_CANCELLED,
@@ -12,7 +12,7 @@ import {
   type CampRecord
 } from '../data/playerAssignments';
 import { shownStats } from '../data/player';
-import { isFieldable, resolveLineup } from './lineup';
+import { isFieldable, LINEUP_SLOTS, resolveLineup } from './lineup';
 import { injuryRecoveryPerWeek, levelPointSpendMode } from './training';
 import { applyCampAward, campTrainingFoci } from './assignmentTraining';
 
@@ -61,6 +61,7 @@ interface CampProjection {
   starters: (Player | null)[];
   bench: Player[];
   cover: Player | null;
+  starterPosition: Position | null;
   role: 'starter' | 'bench' | 'reserve';
 }
 /** Project only from a week boundary. Before kickoff medical care has already run, discipline has not. */
@@ -112,6 +113,7 @@ export function projectCampDeparture(
     starters: side.starters,
     bench: side.bench,
     cover,
+    starterPosition: LINEUP_SLOTS[starter] ?? null,
     role: starter >= 0 ? 'starter' : benched ? 'bench' : 'reserve'
   };
 }

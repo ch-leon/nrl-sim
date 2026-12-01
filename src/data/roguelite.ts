@@ -21,6 +21,7 @@ export interface RogueliteOpening {
 
 export interface RogueliteCareer {
   opening: RogueliteOpening;
+  mick?: import('./mickDerby').MickBranch;
   /** The first durable season close earns the founding pack's definition IDs. */
   libraryEarned?: true;
 }
