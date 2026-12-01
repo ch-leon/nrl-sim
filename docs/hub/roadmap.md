@@ -9,7 +9,7 @@ live gameplay change; work still open below has not shipped.
 
 - **Club loop (current design direction, proposed and not built).** The 1 December design session set out four stages for the League career:
 
-  1. Currencies and drills
+  1. Currencies and drills ([spec](../specs/club-loop-stage-1.md); balances and weekly production saved in [#963](https://github.com/ch-leon/nrl-sim/issues/963), drills and payout next)
   2. Supporters and outreach
   3. Missions and sponsors
   4. Gear (boots and headgear, unparked for the League career)
