@@ -102,6 +102,13 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'dead-ball:held': ['{player} is held up in his own in-goal.', "{player} can't get it out — drop-out.", 'Held in-goal: goal-line drop-out.'],
   'dead-ball': ['Dead ball.', 'The ball goes dead.', "That's dead."],
   'charge-down': ['{player} charges down the field goal!', 'Charged down by {player}!', '{player} gets a hand to it — charged down!'],
+  'card-week-play:carry': ['{from} to {to}, {gain} m.', '{to} takes it from {from}: {gain} m.', '{from} finds {to} for {gain} m.'],
+  'card-week-play:no-release': ['{from} keeps it in contact.', 'No offload from {from}.', '{from} carries into contact.'],
+  'card-week-play:breakdown': ['The cut-out breaks down.', '{from} cannot find the wing.', 'The wing play comes to nothing.'],
+  'card-week-play:spill': ['{to} spills the pass.', 'Knock-on from {to}.', '{to} cannot hold the ball.'],
+  'card-week-play:intercept': ['{to} picks it off!', 'Intercepted by {to}!', '{to} reads the pass!'],
+  'card-week-play:incomplete': ['The pass to {to} goes loose.', 'The ball goes to ground.', '{from} cannot complete the pass.'],
+  'card-week-play:recalled': ['Back for the penalty.', 'The referee recalls the play.', 'Play comes back for the whistle.'],
   // ── The set ──
   handover: ['Tackled on the last — handover to {other}.', 'Handover. {other} take over.', 'Five tackles done — {other} ball.'],
   'six-again': ['Six again! {other} get a fresh set.', 'Six again — the ref calls it on {team}.', 'The ref waves six again.'],
@@ -331,6 +338,7 @@ function scoreline(score: Readonly<Record<Side, number>>): { leader?: Side; hi: 
 export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record<Side, number>>): string {
   const d = e.detail;
   switch (e.kind) {
+    case 'card-week-play': return `card-week-play:${e.cardWeekPlay?.outcome ?? 'incomplete'}`;
     case 'kick':
       return `kick:${d && LINES[`kick:${d}`] ? d : 'long'}`;
     case 'set-start':
@@ -411,6 +419,9 @@ export function variantIndex(n: number, seed: number, key: string, tick: number,
 
 /** The values a line can name. */
 export interface LineFill {
+  from?: string;
+  to?: string;
+  gain?: string;
   player?: string;
   team?: string;
   other?: string;
@@ -556,7 +567,11 @@ export class Commentator {
     const side = e.side;
     const plan = e.kind === 'plan' ? planLabel(e.detail) : undefined;
     const setPlay = e.kind === 'set-play' || e.kind === 'play-breaks-down' || e.kind === 'coach-call' ? playOfDetail(e.detail) : play.paid;
+    const pairing = e.cardWeekPlay;
+    const runner = pairing?.receiver ?? pairing?.spilledBy ?? pairing?.target;
     const f: LineFill = {
+      ...(pairing ? { from: pairing.passer.name.split(' ').pop(),
+        to: runner?.name.split(' ').pop(), gain: String(pairing.metres ?? 0) } : {}),
       ...(e.player ? { player: e.player } : {}),
       ...(side ? { team: this.words[side], other: this.words[side === 'home' ? 'away' : 'home'] } : {}),
       ...(isCoachCall(e.detail) ? { call: CALL_LABEL[e.detail].toLowerCase() } : {}),

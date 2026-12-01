@@ -7,12 +7,14 @@ import { placeAt, resolveLineup } from '../../systems/lineup';
 import { playerMatchSheet } from '../../systems/playerMatchSheet';
 import { hashString } from '../../systems/rivals';
 import type { SimEvent } from '../core/snapshot';
+import { roleSlot, type Edge } from '../league/plays';
 import { FULLBACK, PROP, ROLES } from '../league/roles';
 import type { CardWeekPlay } from '../league/cardWeekPlay';
 
 export interface DraftTrial {
   play: CardWeekPlay['play'];
   pick: 'common' | 'higher-rated' | 'partner-absent';
+  edge?: Edge;
 }
 
 // These are offer and career seeds, selected before simulating any matches.
@@ -73,7 +75,7 @@ export async function prepareDraftTrial(trial: DraftTrial) {
     : p.position === 'prop' && traitLevel(p.traits, 'offloadKing'));
   if (!partner) throw new Error('Missing qualifying partner on the trial squad');
   const away = new Set(trial.pick === 'partner-absent' ? [partner.id] : []);
-  const partnerSlot = wing ? ROLES.findIndex(role => role.name === 'winger') : PROP;
+  const partnerSlot = wing ? roleSlot('wing', trial.edge ?? 'left') : PROP;
   let lineup = placeAt(result.state.lineup, { kind: 'starter', slot: partnerSlot }, partner.id);
   const recruitSlot = ROLES.findIndex(role => role.name === result.joined!.position);
   lineup = placeAt(lineup, { kind: 'starter', slot: recruitSlot }, result.joined.id);
@@ -89,6 +91,8 @@ export interface DraftSample {
   opportunities: number;
   catches: number;
   usefulWingCarries: number;
+  matchedOpportunities: number;
+  usefulMatchedCarries: number;
   fullbackMetres: number;
   allMetres: number;
   turnovers: number;
@@ -99,12 +103,13 @@ export interface DraftSample {
 }
 
 export function measureDraftPlays(events: readonly SimEvent[], trial: DraftTrial, seed: number): DraftSample {
-  const row: DraftSample = { seed, opportunities: 0, catches: 0, usefulWingCarries: 0, fullbackMetres: 0,
+  const row: DraftSample = { seed, opportunities: 0, catches: 0, usefulWingCarries: 0, matchedOpportunities: 0, usefulMatchedCarries: 0, fullbackMetres: 0,
     allMetres: 0, turnovers: 0, spills: 0, fallbackCatches: 0, noRelease: 0 };
   for (const event of events) {
     const p = event.cardWeekPlay;
     if (event.side !== 'home' || p?.play !== trial.play) continue;
     row.opportunities++;
+    if (p.matched) row.matchedOpportunities++;
     if (p.turnover) row.turnovers++;
     if (p.outcome === 'spill') row.spills++;
     if (p.outcome === 'no-release') row.noRelease++;
@@ -116,7 +121,10 @@ export function measureDraftPlays(events: readonly SimEvent[], trial: DraftTrial
       if (p.receiver.slot === FULLBACK) row.fullbackMetres += p.metres;
       else row.fallbackCatches++;
     }
-    if (!row.moment && p.matched && p.metres > 0) row.moment = event.text;
+    if (p.matched && p.metres > 0) {
+      row.usefulMatchedCarries++;
+      row.moment ??= event.text;
+    }
   }
   return row;
 }

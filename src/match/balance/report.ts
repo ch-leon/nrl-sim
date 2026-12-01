@@ -164,8 +164,8 @@ function draftTrialTable(rows: readonly CellResult[]): string[] {
   const trials = rows.filter(row => row.cardWeekDraft);
   if (!trials.length) return [];
   const out = ['## Card Week draft choices', '',
-    '| Scenario | Match seeds | Opportunities | Catches | Useful wing carries | Fullback m | All receiver m | Other receiver catches on offloads | No release | Spills | Turnovers | Wing carries / opportunity | Fullback m / opportunity |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
+    '| Scenario | Match seeds | Opportunities | Catches | Useful wing carries | Matched positive carries | Fullback m | All receiver m | Other receiver catches on offloads | No release | Spills | Turnovers | Wing carries / opportunity | Fullback m / opportunity |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
   for (const row of trials) {
     const samples = row.cardWeekDraft!.samples;
     // The predeclared comparison uses 1–20 and 21–40. Keep each subsequent 20 separate on extension.
@@ -176,7 +176,7 @@ function draftTrialTable(rows: readonly CellResult[]): string[] {
       const useful = sum('usefulWingCarries');
       const fullback = sum('fullbackMetres');
       out.push('| ' + [row.scenario, group[0]!.seed + '–' + group[group.length - 1]!.seed, n, sum('catches'),
-        useful, fullback, sum('allMetres'), sum('fallbackCatches'), sum('noRelease'), sum('spills'), sum('turnovers'),
+        useful, sum('usefulMatchedCarries'), fullback, sum('allMetres'), sum('fallbackCatches'), sum('noRelease'), sum('spills'), sum('turnovers'),
         n ? (useful / n).toFixed(3) : '—', n ? (fullback / n).toFixed(3) : '—'].join(' | ') + ' |');
     }
   }

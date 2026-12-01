@@ -177,6 +177,7 @@ export function checkPlan(p: Plan): string[] {
     if (s.aiCoach !== undefined && (!Array.isArray(s.aiCoach) || s.aiCoach.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: aiCoach must list home / away`);
     if (s.cardWeekDraft && (!['cut-out-winger', 'offload'].includes(s.cardWeekDraft.play)
       || !['common', 'higher-rated', 'partner-absent'].includes(s.cardWeekDraft.pick)
+      || (s.cardWeekDraft.edge !== undefined && (s.cardWeekDraft.play !== 'cut-out-winger' || !['left', 'right'].includes(s.cardWeekDraft.edge)))
       || Object.keys(s.home ?? {}).length > 0 || s.bothWays || s.away?.squad)) {
       errs.push(`${s.name}: Card Week draft needs a known play and pick, an empty home spec and a fixed opponent in the written orientation`);
     }
