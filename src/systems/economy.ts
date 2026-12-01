@@ -34,9 +34,7 @@ export function weeklyWages(state: GameState): number {
 }
 
 /**
- * Σ weekly upkeep of every built facility at its level (N6, #164):
- * the running cost that grows with the grounds. A defId the catalog no longer
- * knows costs nothing rather than crashing an old save.
+ * Legacy upkeep estimate for Finance and QA. Unknown facility IDs contribute zero.
  */
 export function weeklyUpkeep(state: GameState): number {
   return state.facilities.reduce((sum, pf) => {
@@ -45,12 +43,7 @@ export function weeklyUpkeep(state: GameState): number {
   }, 0);
 }
 
-/**
- * The club's running costs a week (N12.3): staff, travel, insurance.
- * ECON.OVERHEAD_WEEKLY × the difficulty's overhead multiplier, the same whatever
- * the club has built or signed, so an idle club cannot shed it; plus the wages of
- * the staff it has hired (N14.5), paid on the same line.
- */
+/** Legacy running-cost estimate for Finance and QA, including staff wages. */
 export function weeklyOverhead(state: GameState): number {
   return Math.round(ECON.OVERHEAD_WEEKLY * difficultyMultipliers(state.settings.difficulty).overhead) + staffWages(state);
 }
@@ -245,10 +238,9 @@ export function handleBankruptcy(_state: GameState): GameState {
 }
 
 /**
- * Tick hook order 30. Time passing does not spend cash: wages, upkeep and
- * overhead are retired. Sponsor, reputation grant and the home gate still
- * credit cash until receipt-backed income replaces them (#559). Contracts
- * count down without a salary bill.
+ * Tick hook order 30. Reconcile match effects and advance the legacy contract
+ * clock. Played fixtures settle cash through matchIncome. Idle weeks have no
+ * passive income or recurring expenses.
  */
 export function applyEconomy(state: GameState): GameState {
   commitMatchState(reconcileMatchEffects(state));
