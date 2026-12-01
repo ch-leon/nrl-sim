@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { measureDraftPlays, prepareDraftTrial, type DraftTrial } from '../../../src/match/balance/cardWeekDraft';
+import { hasWingFinish, traitLevel } from '../../../src/data/traits';
+import { KICKER, PROP, ROLES } from '../../../src/match/league/roles';
 import type { CardWeekPlay } from '../../../src/match/league/cardWeekPlay';
 
 describe('Card Week draft trial', () => {
@@ -15,6 +17,15 @@ describe('Card Week draft trial', () => {
     expect(common.info.lineup).toContain(common.info.partner);
     expect(alternative.info.lineup).toContain(common.info.partner);
     expect(absent.info.lineup).toContain(common.info.name);
+    if (play === 'cut-out-winger') {
+      expect(traitLevel(common.sheet.roster![KICKER]!.traits, 'playmaker')).toBeGreaterThan(0);
+      expect(traitLevel(alternative.sheet.roster![KICKER]!.traits, 'playmaker')).toBe(0);
+      expect(absent.sheet.roster!.filter((_, i) => ROLES[i]!.name === 'winger')
+        .every(p => !hasWingFinish(p.traits))).toBe(true);
+    } else {
+      expect(traitLevel(common.sheet.roster![PROP]!.traits, 'offloadKing')).toBeGreaterThan(0);
+      expect(traitLevel(absent.sheet.roster![PROP]!.traits, 'offloadKing')).toBe(0);
+    }
     expect([...absent.info.lineup, ...absent.sheet.bench!.map(p => p.name)]).not.toContain(common.info.partner);
   });
 

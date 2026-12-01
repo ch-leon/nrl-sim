@@ -33,12 +33,12 @@ class CutOutRuck extends LiveSim {
     this.assignTargets();
   }
   /** Let the script run a good launch, then put the winger at a measured release distance. */
-  releaseAt(metres: number) {
+  releaseAt(metres: number, roll = 0.99) {
     this.prepare();
     const dummy = this.dummyHalf('home');
     dummy.body.pos = { ...this.mark };
     this.ball = { kind: 'held', by: this.indexOf(dummy) };
-    this.rng.next = () => 0.99;
+    this.rng.next = () => roll;
     expect(this.launchPlay('ptb', dummy)).toBe(true);
     this.tick = 40;
     this.phase = { kind: 'play' };
@@ -47,11 +47,26 @@ class CutOutRuck extends LiveSim {
     half.catchTick = 15;
     half.decided = false;
     this.ball = { kind: 'held', by: this.indexOf(half) };
-    this.man(1).body.pos = { x: 50, y: 40 - metres };
-    this.at('away', 3).body.pos = { x: 52, y: 40 };
+    const left = this.scripted!.edge === 'left';
+    this.man(left ? 1 : 2).body.pos = { x: 50, y: 40 + (left ? -metres : metres) };
+    this.at('away', 3).body.pos = { x: 50, y: 40 + (left ? -3 : 3) };
     this.stepPlay();
     return this.scripted?.step === 2;
   }
+  interceptedOnRight() {
+    this.man(2).traits = [];
+    this.releaseAt(12, 0);
+    const flight = this.ball;
+    if (flight.kind !== 'flight' || flight.receiver === null) throw new Error('Expected the intercepted scripted throw');
+    const defender = this.players[flight.receiver]!;
+    expect(defender.side).toBe('away');
+    this.tick = flight.t0 + flight.ticks;
+    this.landings();
+    this.resolvePairings();
+    expect(this.events.some(e => e.kind === 'intercept' && e.player === defender.name)).toBe(true);
+    return this.events.flatMap(e => e.cardWeekPlay ? [e.cardWeekPlay] : []);
+  }
+
   retarget() { this.assignTargets(); }
   moveOnce() { this.move(); }
   bin(slot: number) { this.man(slot).binUntilS = 30; this.refreshOnField(); }
@@ -73,6 +88,13 @@ describe('Card Week preparation for a called Cut-out (#944)', () => {
     called.moveOnce();
     expect(dist(called.man(wing).body.pos, from)).toBeLessThan(1);
     expect(dist(called.man(wing).body.pos, wingTarget)).toBeLessThan(dist(from, wingTarget));
+  });
+
+  it('records the defender who intercepts an unpaired right cut-out without crediting the left winger', () => {
+    const sim = new CutOutRuck(24);
+    expect(sim.interceptedOnRight()).toMatchObject([{ play: 'cut-out-winger', edge: 'right', matched: false,
+      passer: { key: sim.man(5).key }, target: { key: sim.man(2).key }, receiver: { slot: 3, name: 'A centre 3' },
+      outcome: 'intercept', turnover: true }]);
   });
 
   it('keeps the normal 22 m scripted reach at the actual pass', () => {

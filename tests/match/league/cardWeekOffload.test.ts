@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Side } from '../../../src/match/core/snapshot';
+import type { Player } from '../../../src/match/league/live/types';
 import { LiveSim } from '../../../src/match/league/live';
 import { FULLBACK, KICKER, PROP } from '../../../src/match/league/roles';
 import { supportSpots } from '../../../src/match/league/tactics';
@@ -47,9 +48,47 @@ class CalledOffload extends LiveSim {
     this.runner.body.pos = { x: 51, y: 34 };
     return this.offloadTarget(this.prop);
   }
+  offloadWithInterchange(timing: 'in flight' | 'during carry') {
+    const defender = this.at('away', PROP);
+    defender.body.pos = { x: 51, y: 34 };
+    this.recordPropCarry(this.prop);
+    // Put the contact roll in the offload band, then take a clean pass and catch.
+    this.rng.next = () => 0.27;
+    this.contest(this.prop, defender, [defender]);
+    const flight = this.ball;
+    if (flight.kind !== 'flight' || !this.tickEvents.some(e => e.kind === 'offload')) throw Error('Expected a contact offload');
+    const original = { key: this.runner.key, name: this.runner.name };
+    if (timing === 'in flight') this.replaceFullback();
+    this.runner.body.pos = { ...flight.to };
+    this.tick = flight.t0 + flight.ticks;
+    this.rng.next = () => 0.99;
+    this.landings();
+    this.resolvePairings();
+    this.runner.body.pos.x += 4;
+    this.resolvePairings();
+    if (timing === 'during carry') {
+      this.replaceFullback();
+      this.runner.body.pos.x += 10;
+    } else {
+      this.pass(this.runner, this.prop, 0, 0);
+    }
+    this.resolvePairings();
+    return { original, replacement: this.runner.key, records: this.tickEvents.flatMap(e => e.cardWeekPlay ?? []) };
+  }
   endCall() { this.callState[this.attacking].attack = null; }
   binFullback() { this.runner.binUntilS = 90; this.refreshOnField(); }
   replaceFullback() { this.swapIn(this.runner, 0); }
+}
+
+class ProjectedOffload extends CalledOffload {
+  constructor() {
+    super('home', false);
+    this.runner.body.pos = { x: 30, y: 30 };
+    this.at('home', KICKER).body.pos = { x: 85, y: 60 };
+  }
+  protected override candidates(passer: Player) {
+    return super.candidates(passer).map(c => c.idx === this.indexOf(this.runner) ? { ...c, pos: { x: 49, y: 34 } } : c);
+  }
 }
 
 describe('Card Week called offload (#944)', () => {
@@ -69,6 +108,20 @@ describe('Card Week called offload (#944)', () => {
   it('distinguishes an ordinary emergency pass to the Jets fullback from a legal preferred offload', () => {
     expect(new CalledOffload().noLegalTarget()).toEqual({ receiver: FULLBACK, preferred: false });
   });
+  it('uses actual player positions for ordinary-career offload range even if a pass candidate projects inside it', () => {
+    expect(new ProjectedOffload().targetAtRelease()).toBeNull();
+  });
+
+  it.each(['in flight', 'during carry'] as const)('attributes a real offload when the Jets fullback is interchanged %s', timing => {
+    const { original, replacement, records } = new CalledOffload().offloadWithInterchange(timing);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      play: 'offload', target: original, outcome: 'carry', metres: 4,
+      receiver: timing === 'in flight' ? { key: replacement, name: 'Replacement' } : original,
+      matched: timing === 'during carry',
+    });
+  });
+
   it.each([
     ['out of range', (s: CalledOffload) => { s.runner.body.pos.x = 38; }],
     ['ahead of the prop', (s: CalledOffload) => { s.runner.body.pos.x = 51; }],

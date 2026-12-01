@@ -11,7 +11,7 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
-import { cardWeekPlayLine } from '../../match/league/cardWeekPlay';
+import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
 import type { MatchCashQuote } from '../../data/financeRules';
@@ -211,7 +211,7 @@ export function buildMatchReport(
     away,
     note,
     summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }),
-    cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
+    cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay && showCardWeekPlay(e.cardWeekPlay) ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,
     potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, short: potmShort } : null,

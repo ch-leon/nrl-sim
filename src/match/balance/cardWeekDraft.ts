@@ -1,14 +1,15 @@
-import type { GameState } from '../../core/state';
+import { getState, loadState, type GameState } from '../../core/state';
 import { overallRating } from '../../data/player';
-import { traitLevel } from '../../data/traits';
-import { drawOffer, plantCard, playPickCard } from '../../systems/cardWeek';
+import { hasWingFinish, traitLevel } from '../../data/traits';
+import { drawOffer, playPickCard } from '../../systems/cardWeek';
+import { signPlayer } from '../../systems/freeagency';
 import { prepareLeagueCareer } from '../../systems/leagueCareerSetup';
 import { placeAt, resolveLineup } from '../../systems/lineup';
 import { playerMatchSheet } from '../../systems/playerMatchSheet';
 import { hashString } from '../../systems/rivals';
 import type { SimEvent } from '../core/snapshot';
 import { roleSlot, type Edge } from '../league/plays';
-import { FULLBACK, PROP, ROLES } from '../league/roles';
+import { FULLBACK, KICKER, PROP, ROLES } from '../league/roles';
 import type { CardWeekPlay } from '../league/cardWeekPlay';
 
 export interface DraftTrial {
@@ -20,7 +21,7 @@ export interface DraftTrial {
 // These are offer and career seeds, selected before simulating any matches.
 // The two choices in each trial come from a single ordinary five-card draw.
 const FIXTURES = {
-  'cut-out-winger': { career: 182, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop' },
+  'cut-out-winger': { career: 384, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop' },
   offload: { career: 7, offer: 148, common: 'fullbackSigning', alternative: 'rare-signing:second-row' },
 } as const;
 
@@ -28,14 +29,15 @@ export async function prepareDraftTrial(trial: DraftTrial) {
   const fixture = FIXTURES[trial.play];
   const wing = trial.play === 'cut-out-winger';
   let state = await prepareLeagueCareer({ clubName: 'Pairing trial', seed: fixture.career, cardWeek: true });
-  // This squad already signed a Rare halfback. The ordinary Common offer can
-  // therefore meet the IQ target without changing the Common stat generator.
+  // A normal transfer gives this career an experienced halfback without Playmaker.
+  // Both branches inherit his fee, contract and place in the side.
   if (wing) {
-    const pick = plantCard(state, 'rare-signing:halfback');
-    if (typeof pick === 'string') throw new Error(pick);
-    const prior = playPickCard(pick, 0);
-    if (typeof prior === 'string') throw new Error(prior);
-    state = prior.state;
+    const incumbent = state.freeAgents.find(p => p.name === 'Flynn Cobbleton' && p.position === 'halfback');
+    if (!incumbent || traitLevel(incumbent.traits, 'playmaker')) throw new Error('Missing trial incumbent');
+    loadState(state);
+    const signing = signPlayer(state, incumbent.id, { intoLineup: true, toast: false });
+    if (!signing.ok) throw new Error(signing.message);
+    state = getState();
   }
   const waiting: GameState = { ...state,
     facilities: [{ id: 'office', defId: 'coachsOffice', x: 0, y: 0, level: 1 }],
@@ -71,19 +73,28 @@ export async function prepareDraftTrial(trial: DraftTrial) {
   if (typeof result === 'string') throw new Error(result);
   if (!result.joined) throw new Error('Card Week trial signing did not join');
   const partner = result.state.squad.find(p => wing
-    ? p.position === 'winger' && p.stats.speed >= 52 && p.stats.footyIQ >= 52 && (traitLevel(p.traits, 'jets') || traitLevel(p.traits, 'finisher'))
+    ? p.position === 'winger' && p.stats.speed >= 52 && p.stats.footyIQ >= 52 && hasWingFinish(p.traits)
     : p.position === 'prop' && traitLevel(p.traits, 'offloadKing'));
   if (!partner) throw new Error('Missing qualifying partner on the trial squad');
-  const away = new Set(trial.pick === 'partner-absent' ? [partner.id] : []);
+  // Remove every possible matching partner before resolving the nine and bench.
+  const unavailablePartners = result.state.squad.filter(p => p.id !== result.joined!.id
+    && (wing ? hasWingFinish(p.traits) : traitLevel(p.traits, 'offloadKing') > 0));
+  const away = new Set(trial.pick === 'partner-absent' ? unavailablePartners.map(p => p.id) : []);
   const partnerSlot = wing ? roleSlot('wing', trial.edge ?? 'left') : PROP;
   let lineup = placeAt(result.state.lineup, { kind: 'starter', slot: partnerSlot }, partner.id);
   const recruitSlot = ROLES.findIndex(role => role.name === result.joined!.position);
   lineup = placeAt(lineup, { kind: 'starter', slot: recruitSlot }, result.joined.id);
   const selected = resolveLineup({ ...lineup, rotation: 'off', plays: wing ? ['cut-out-winger'] : [] }, result.state.squad, away);
   const sheet = playerMatchSheet(result.state, selected, away);
+  const roster = sheet.roster!;
+  if (wing && trial.pick === 'higher-rated' && traitLevel(roster[KICKER]!.traits, 'playmaker'))
+    throw new Error('The alternative must start a halfback without Playmaker');
+  if (trial.pick === 'partner-absent' && (wing
+    ? roster.some((p, i) => ROLES[i]!.name === 'winger' && hasWingFinish(p.traits))
+    : traitLevel(roster[PROP]!.traits, 'offloadKing') > 0)) throw new Error('A partner remained in the control');
   return { sheet, info: { ...(offloadOffers ? { offloadOffers } : {}), careerSeed: fixture.career, drawRng: waiting.cardWeek!.rng,
     card: choice.cardId, name: result.joined.name, overall: Math.round(overallRating(result.joined)),
-    partner: partner.name, lineup: sheet.roster!.map(p => p.name) } };
+    partner: partner.name, partnerAvailable: !away.has(partner.id), lineup: roster.map(p => p.name) } };
 }
 
 export interface DraftSample {

@@ -2,7 +2,7 @@ import type { GameState, Player, Position } from '../core/state';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { hasWingFinish, traitLevel } from '../data/traits';
 import { CALLS, unlockLevel } from '../match/league/calls';
-import { playFit, roleSlot, type Edge } from '../match/league/plays';
+import { playFit, playWhenLine, roleSlot, type Edge } from '../match/league/plays';
 import { FULLBACK, KICKER, PROP } from '../match/league/roles';
 import { spreadSheets } from '../match/league/spread';
 import { nextSeasonFixture } from './leagueSeasonView';
@@ -98,7 +98,7 @@ export function cardPairingLines(state: GameState, candidate?: Player): string[]
       const level = read.play.id.split(':')[1] ?? 'I';
       const iq = read.opponent ? `Projected IQ vs ${read.opponent}.` : 'Projected IQ before opponent adjustment.';
       lines.push(`Cut-out ${level} · ${read.equipped ? 'equipped' : 'owned, equip in Lineup'}. ${iq}`);
-      if (read.equipped) lines.push('From a play-the-ball on the open side, tackles 2–4, from midfield into their 20.');
+      if (read.equipped) lines.push(playWhenLine(read.play, true));
       if (state.settings.coachCalls === false && read.equipped) lines.push('Coach calls are switched off.');
     } else lines.push('Learn Cut-out to the winger to use this pairing.');
   } else {

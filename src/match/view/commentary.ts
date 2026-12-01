@@ -17,6 +17,7 @@
 // time in the Worker ends on the line it would have ended on.
 //
 // The match report's summary (matchReport.ts) takes its first lines from here too.
+import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
@@ -543,6 +544,7 @@ export class Commentator {
    * Each says whether the strip should hold it.
    */
   said(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): Said[] {
+    if (e.cardWeekPlay && !showCardWeekPlay(e.cardWeekPlay)) return [];
     const main = this.main(e, score, minute, ballY);
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];

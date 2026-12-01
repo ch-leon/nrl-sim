@@ -473,8 +473,8 @@ export abstract class LivePositioning extends LiveContact {
       const fullback = carrier && ph.kind === 'play' ? this.calledOffloadSupport(carrier) : null;
       if (fullback && pool.includes(fullback)) {
         supports.push(fullback);
-        const other = pool.find(p => p !== fullback);
-        if (other) supports.push(other);
+        const secondSupport = pool.find(p => p !== fullback);
+        if (secondSupport) supports.push(secondSupport);
       } else {
         supports.push(...pool.slice(0, 2));
       }

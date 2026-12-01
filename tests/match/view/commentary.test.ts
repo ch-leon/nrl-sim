@@ -84,6 +84,15 @@ const SAMPLES: SimEvent[] = [
   nobody('full-time', { side: 'home' }), nobody('full-time', { side: 'home', detail: 'golden-point' }),
 ];
 
+it('keeps a called prop carry without a named pair out of the ticker', () => {
+  const c = new Commentator(1, { home: 'Home', away: 'Away' });
+  const e = ev('card-week-play', { cardWeekPlay: { play: 'offload', outcome: 'no-release',
+    matched: false, turnover: false, passer: { key: 'p', slot: 7, name: 'Lee King' } } });
+  expect(c.said(e)).toEqual([]);
+  e.cardWeekPlay!.support = { key: 'f', slot: 0, name: 'Jack West' };
+  expect(c.line(e)).not.toBe('');
+});
+
 describe('the lines', () => {
   it('uses explicit catch/pickup detail even when the previous ball frame suggests the opposite', () => {
     expect(lineKey(ev('set-start', { detail: 'gathered' }), true)).toBe('set-start:gathered');

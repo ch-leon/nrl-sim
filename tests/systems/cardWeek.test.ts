@@ -470,6 +470,41 @@ describe('Card Week combinations', () => {
     expect(cardPairingLines(s)).toEqual([]);
   });
 
+  it('shows the playbook call without an office and gates the separate Offload call', async () => {
+    const { s } = await pairingSide();
+    s.facilities = s.facilities.filter(f => f.defId !== 'coachsOffice');
+    const conditions = 'From a play-the-ball · tackles 2–4 · halfway to their 20 · to the open side';
+    expect(cardPairingLines(s)).toEqual(expect.arrayContaining([conditions, expect.stringContaining('Offload is locked')]));
+    s.facilities.push({ id: 'office', defId: 'coachsOffice', level: 1, x: 0, y: 0 });
+    expect(cardPairingLines(s)).toEqual(expect.arrayContaining([conditions, expect.stringContaining('Call Offload on tackles 1–4')]));
+    s.settings.coachCalls = false;
+    expect(cardPairingLines(s)).toContain('Coach calls are switched off.');
+    expect(cardPairingLines(s).join(' ')).not.toContain('Call Offload on tackles');
+  });
+
+  it.each([{ signedStar: false, iq: 51.25 }, { signedStar: true, iq: 72.5 }])(
+    'draws a signable Common halfback with $iq IQ from the first regular match offer', async ({ signedStar, iq }) => {
+      const base = await career(10);
+      const quote = previewLeagueEntry(base, base.competitions!.world!.profile.startingDivisionId);
+      if (!quote.ok) throw new Error(quote.message);
+      const entered = acceptLeagueEntry(base, quote.preview);
+      if (!entered.ok) throw new Error(entered.message);
+      let state = entered.state;
+      if (signedStar) {
+        const starter = state.cardWeek!.offers.find(o => o.cards.some(c => c.cardId === 'starHalfback'))!;
+        state = taken(playPickCard(state, starter.cards.findIndex(c => c.cardId === 'starHalfback'), undefined, starter.grant)).state;
+      }
+      state = cardWeekTick(played(state, leagueSlot(state), format => format === 'league'));
+      const offer = state.cardWeek!.offers.find(o => o.kind === 'match')!;
+      const index = offer.cards.findIndex(c => c.cardId === 'halfbackSigning');
+      expect(cardOfferView(state, offer.grant).cards[index]).toMatchObject({ tier: 'common', takeRefusal: null });
+      const joined = taken(playPickCard(state, index, undefined, offer.grant)).joined!;
+      expect(joined.stats.footyIQ).toBe(iq);
+      const target = PLAYS_BY_ID[cut].roles.find(r => r.job === 'caller')!.iq;
+      expect(joined.stats.footyIQ >= target).toBe(signedStar);
+      expect(traitLevel(joined.traits, 'playmaker')).toBeGreaterThan(0);
+    });
+
   it('retains the quoted Common halfback and his salary across save, reload and signing', async () => {
     const s = await career(182);
     const pick = planted({ ...s, money: 1_000_000 }, 'halfbackSigning');
@@ -879,6 +914,35 @@ describe('a League week with the card week on', () => {
     expect(getState().cardWeek).toMatchObject({ starterLeft: 3, owed: 1, grants: 4 });
     bus.emit('match:finished', match!);
     expect(getState().cardWeek!.grants).toBe(4);
+  });
+
+  it('previews the actual opponent-adjusted Cut-out caller IQ and leaves the career untouched', () => {
+    activeLeague(573);
+    const cut = 'cut-out-winger';
+    const s = getState();
+    const halfId = s.lineup.starters[5];
+    const wingId = s.lineup.starters[1];
+    setState({ cardWeek: startCardWeek(s, newCardWeek(573)).cardWeek!,
+      playbook: { owned: [cut] }, lineup: { ...s.lineup, rotation: 'off', plays: [cut] },
+      squad: s.squad.map(p => p.id === halfId ? { ...p, traits: [{ id: 'playmaker', level: 1 }], stats: { ...p.stats, footyIQ: 37 } }
+        : p.id === wingId ? { ...p, traits: [{ id: 'finisher', level: 1 }] } : p) });
+    registerFixturesSystem(); registerPlayerMatchSystem();
+    advanceWeeks(leagueSlot(getState()) - 1);
+    const before = JSON.stringify(getState());
+    const preview = cardPairingLines(getState());
+    expect(JSON.stringify(getState())).toBe(before);
+    let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
+    bus.on('match:started', match => { started = match; });
+    advanceWeek();
+    const match = started!;
+    const side = match.home.clubId === s.clubId ? 'home' : 'away';
+    const opponent = side === 'home' ? match.away : match.home;
+    const sim = new LiveSim(match.home, match.away, match.live.seed, match.live);
+    const caller = sim.playFitOf(side, cut).roles.find(r => r.job === 'caller')!;
+    expect(caller.short).toBeGreaterThan(0);
+    expect(caller.iq).not.toBeCloseTo(match[side].roster!.find(p => p.id === halfId)!.stats!.footyIQ);
+    expect(preview.find(line => line.startsWith('Left open edge'))).toContain(`${caller.name} ${Number(caller.short.toFixed(1))} Footy IQ short`);
+    expect(preview).toContain(`Cut-out I · equipped. Projected IQ vs ${opponent.name}.`);
   });
 
   it('reloads a held Card week from its saved sheets and replays the same match', () => {

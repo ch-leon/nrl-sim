@@ -172,7 +172,7 @@ export interface WatchStats {
 }
 
 export interface CellResult {
-  cardWeekDraft?: { info: DraftFixture['info']; samples: DraftSample[] };
+  cardWeekDraft?: { info: DraftFixture['info']; conditions?: string; samples: DraftSample[] };
   variant: string;
   scenario: string;
   tuning: Record<string, number>;
@@ -902,7 +902,15 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     return {
       variant: cell.variant.name,
       scenario: cell.scenario.name,
-      ...(draft ? { cardWeekDraft: { info: draft.info, samples: draftSamples } } : {}),
+      ...(draft ? { cardWeekDraft: {
+        info: draft.info, samples: draftSamples,
+        conditions: [
+          'opponent ' + (cell.scenario.away.club ?? 'flat ' + (cell.scenario.away.rating ?? 60)),
+          'weather ' + (cell.scenario.weather ?? 'clear'),
+          'AI coach ' + ((cell.scenario.aiCoach ?? aiCoachSides(['home', 'away'])).join(', ') || 'off'),
+          'home calls at first legal tick ' + JSON.stringify(cell.scenario.calls?.home ?? []),
+        ].join(' · '),
+      } } : {}),
       tuning: { ...(cell.variant.tuning ?? {}) },
       seeds,
       minutes,

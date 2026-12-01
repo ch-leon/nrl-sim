@@ -4,7 +4,7 @@ import type { BallState } from '../../core/ball';
 import type { Side } from '../../core/snapshot';
 import { hasWingFinish, traitLevel } from '../../../data/traits';
 import { cardWeekPlayLine, type CardWeekPlay, type PlayParticipant } from '../cardWeekPlay';
-import { PROP } from '../roles';
+import { FULLBACK, PROP } from '../roles';
 import { LiveCalls } from './calls';
 import type { Player } from './types';
 
@@ -45,8 +45,11 @@ export abstract class LivePairingRecords extends LiveCalls {
   protected recordPropCarry(p: Player): void {
     if (p.slot !== PROP || !this.cardWeekPairings[p.side] || this.playCall() !== 'offload') return;
     if (this.attempts.some(a => a.play.play === 'offload' && a.stage.kind === 'waiting' && a.play.passer.key === p.key && a.side === p.side)) return;
+    const fullback = this.at(p.side, FULLBACK);
+    const support = traitLevel(p.traits, 'offloadKing') && traitLevel(fullback.traits, 'jets')
+      ? participant(fullback) : undefined;
     this.attempts.push({ side: p.side, dir: this.dir, stage: { kind: 'waiting' },
-      play: { play: 'offload', passer: participant(p), matched: false, outcome: 'no-release', turnover: false } });
+      play: { play: 'offload', passer: participant(p), ...(support ? { support } : {}), matched: false, outcome: 'no-release', turnover: false } });
   }
 
   protected recordOffloadRelease(passer: Player, target: Player, preferred: boolean): void {
@@ -63,6 +66,7 @@ export abstract class LivePairingRecords extends LiveCalls {
     if (!a) return;
     a.play.target = participant(target);
     a.play.matched = matched;
+    if (play === 'offload' && matched) a.play.support = a.play.target;
     a.stage = { kind: 'flight', ball: this.ball };
   }
 
@@ -82,7 +86,7 @@ export abstract class LivePairingRecords extends LiveCalls {
     const a = this.attempts.find(a => a.stage.kind === 'flight' && a.stage.ball === ball);
     if (!a) return;
     a.play.spilledBy = participant(receiver);
-    this.finishPair(a, 'spill', this.attacking !== a.side);
+    this.finishPair(a, 'spill', true); // The engine has awarded the knock-on to the defence.
   }
 
   private finishPair(a: Attempt, outcome: CardWeekPlay['outcome'], turnover: boolean): void {
@@ -97,42 +101,50 @@ export abstract class LivePairingRecords extends LiveCalls {
     const holder = this.holder();
     const carrying = this.phase.kind === 'play' || this.phase.kind === 'tackle';
     for (const a of [...this.attempts]) {
-      const lost = this.attacking !== a.side;
+      const changedSides = this.attacking !== a.side;
+      // A handover, the next half or a kick may also change the attacking side.
+      const turnover = changedSides && this.events.some(e =>
+        e.kind === 'error' || e.kind === 'strip' || e.kind === 'intercept'
+        || (e.kind === 'touch' && e.detail !== 'kick' && e.detail !== 'penalty') || e.kind === 'dead-ball');
       const stage = a.stage;
       if (this.events.some(e => e.recalled)) {
-        this.finishPair(a, 'recalled', lost);
+        this.finishPair(a, 'recalled', false);
         continue;
       }
       switch (stage.kind) {
         case 'waiting': {
           const eligible = a.play.play === 'cut-out-winger' ? this.scripted?.id.startsWith('cut-out-winger')
             : holder?.key === a.play.passer.key && this.playCall() === 'offload';
-          if (!eligible || lost || this.finished || (a.play.play === 'offload' && !carrying)) {
+          if (!eligible || changedSides || this.finished || (a.play.play === 'offload' && !carrying)) {
             if (a.play.play === 'cut-out-winger' && a.play.outcome === 'no-release' && !a.play.noReleaseReason) {
               const tackled = this.phase.kind === 'tackle' && this.players[this.phase.carrier]?.key === a.play.passer.key;
               a.play.noReleaseReason = tackled ? 'tackled' : 'interrupted';
             }
-            this.finishPair(a, a.play.outcome, lost);
+            this.finishPair(a, a.play.outcome, turnover);
           }
           break;
         }
         case 'flight':
           if (this.ball === stage.ball && !this.finished) break;
           a.stage = { kind: 'loose' };
-          // A missed pass may bounce and be regathered several ticks later.
-          if (holder || lost || this.phase.kind !== 'play' || this.finished) this.finishPair(a, 'incomplete', lost);
           break;
         case 'loose':
-          if (holder || lost || this.phase.kind !== 'play' || this.finished) this.finishPair(a, 'incomplete', lost);
           break;
         case 'carry': {
           const receiver = this.at(a.side, a.play.receiver!.slot);
-          if (receiver.key === a.play.receiver!.key) stage.lastX = receiver.body.pos.x;
-          if (holder === receiver && receiver.key === a.play.receiver!.key && carrying && !lost && !this.finished) break;
+          if (holder === receiver && receiver.key === a.play.receiver!.key && carrying && !changedSides && !this.finished) {
+            stage.lastX = receiver.body.pos.x;
+            break;
+          }
           a.play.metres = Math.round((stage.lastX - stage.startX) * a.dir) || 0;
-          this.finishPair(a, 'carry', lost);
+          this.finishPair(a, 'carry', turnover);
           break;
         }
+      }
+      // A missed pass may bounce for several ticks before someone claims it.
+      if (a.stage.kind === 'loose' && (holder || changedSides || this.phase.kind !== 'play' || this.finished)) {
+        const opponentRecovered = this.phase.kind === 'play' && !!holder && holder.side !== a.side;
+        this.finishPair(a, 'incomplete', turnover || opponentRecovered);
       }
     }
   }

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-it('uses revision twenty-four and separates recovery identities by the actual frozen field', async () => {
+it('separates recovery identities by engine revision and the actual frozen field', async () => {
   const identities: string[] = [];
   const revisions: number[] = [];
   const accepts: ((engineId: string) => boolean)[] = [];

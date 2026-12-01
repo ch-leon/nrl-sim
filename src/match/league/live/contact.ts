@@ -231,7 +231,7 @@ export abstract class LiveContact extends LivePenalties {
   }
 
   protected offloadTarget(carrier: Player): { receiver: number | null; preferred: boolean } {
-    const nearby = this.candidates(carrier).filter(c => dist(c.pos, carrier.body.pos) < LIVE.offloadM + 2);
+    const nearby = this.candidates(carrier).filter(c => dist(this.players[c.idx]!.body.pos, carrier.body.pos) < LIVE.offloadM + 2);
     const fullback = this.calledOffloadSupport(carrier);
     if (fullback) {
       const candidate = nearby.find(c => c.idx === this.indexOf(fullback));
