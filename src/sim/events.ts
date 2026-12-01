@@ -51,6 +51,8 @@ export interface TeamSheet {
   kicking: number; // 1-100 aggregate
   fitness: number; // 1-100 aggregate
   colors: [string, string];
+  /** Enables the coach’s Card Week partner plays for this side, including on replay. */
+  cardWeekPairings?: true;
   /** The ON_FIELD players, if known (rivals get a generated roster). */
   roster?: RosterEntry[];
   /** How the side plays (BAK-208 §5); the live sim defaults to Balanced / Slide when absent. */
@@ -93,9 +95,11 @@ export type MatchEventKind =
   | 'full-time'
   // A man sent to the sin bin and his return (#71, the live sim).
   | 'sin-bin'
-  | 'sin-bin-return';
+  | 'sin-bin-return'
+  | 'card-week-play';
 
 export interface MatchEvent {
+  cardWeekPlay?: import('../match/league/cardWeekPlay').CardWeekPlay;
   t: number; // match minute 0-80
   kind: MatchEventKind;
   teamId: string; // acting team

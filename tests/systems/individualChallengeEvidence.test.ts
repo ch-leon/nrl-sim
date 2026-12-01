@@ -134,3 +134,9 @@ it('reuses a current completed challenge through the whole drawn-cup competition
   c.individualChallenges[0]!.contest!.titleProbability += 0.01;
   expect(validateCompetitions(c,current)).toBe('challenge replay');
 });
+
+it('rejects a personal derby invitation marker attached to an ordinary Showground record', () => {
+  const {records,c,ctx} = history(6,2,1);
+  records[0]!.campInvitation = true;
+  expect(validateIndividualChallenges(records,c,ctx)).toBe('personal invitation identity');
+});

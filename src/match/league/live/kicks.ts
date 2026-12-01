@@ -292,6 +292,7 @@ export abstract class LiveKicks extends LiveClock {
         this.lastTouch = r.side;
         this.bounce(b.to, { x: this.dir, y: (this.rng.next() - 0.5) * 0.6 }, 2.5, 12, 2);
         this.turnover('error');
+        this.recordPairSpill(b, r);
         this.looseFor = this.attacking; // a knock-on is theirs whoever reaches it
         if (this.siren) this.endHalf(); // a knock-on kills the ball
         return;
@@ -299,6 +300,7 @@ export abstract class LiveKicks extends LiveClock {
       if (r.side !== this.attacking && this.recallAdvantage()) return;
       this.ball = { kind: 'held', by: this.indexOf(r) };
       r.catchTick = this.tick;
+      if (b.via === 'pass') this.recordPairCatch(b, r);
       this.centreCarry = null;
       if (b.via === 'pass') this.readCentreCarry(r);
       if (b.via === 'kick' && b.bounces === 0) r.aerialCatchTick = this.tick;

@@ -6,9 +6,11 @@
 import type { GameState } from '../core/state';
 import { PLAYS_BY_ID, type Play, type PlayId } from '../data/plays';
 import { playFit, PLAYS, type PlayMan } from '../match/league/plays';
-import { PRESET_LABEL, type Zone } from '../match/league/presets';
+import { PRESET_LABEL } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup, statsAt } from '../systems/lineup';
 import { awayPlayerIds } from '../systems/playerAssignments';
+
+export { playWhenLine } from '../match/league/plays';
 
 const surname = (name: string): string => name.trim().split(/\s+/).pop() ?? name;
 
@@ -31,35 +33,6 @@ export function playFitLine(play: Play, nine: readonly PlayMan[]): string {
 export function playFitShort(play: Play, nine: readonly PlayMan[]): { ok: boolean; text: string } {
   const fit = playFit(play, nine);
   return fit.shortfall <= 0 ? { ok: true, text: '✓ IQ' } : { ok: false, text: `⚠ ${surname(fit.worst.name)} ${Math.round(fit.worst.iq)}/${fit.worst.need}` };
-}
-
-const ZONE_WORDS: Readonly<Record<Zone, string>> = {
-  own20: 'your 20', ownHalf: 'your half', midfield: 'halfway', attackingHalf: 'their half', redZone: 'their 20',
-};
-const ZONE_ORDER: readonly Zone[] = ['own20', 'ownHalf', 'midfield', 'attackingHalf', 'redZone'];
-
-const SIDE_WORDS: Readonly<Record<NonNullable<Play['when']['side']>, string>> = {
-  open: 'to the open side', short: 'down the short side', near: 'to the near wing', overlap: 'where the overlap is',
-};
-
-/** When a play can be run, in one line: "Tackles 1–3 · your half to their half · to the open side". */
-export function playWhenLine(play: Play): string {
-  const w = play.when;
-  const parts: string[] = [];
-  const tap = play.from.includes('tap');
-  if (tap && !play.from.includes('ptb')) parts.push('Off a tap');
-  else if (tap) parts.push('Off a tap or the play-the-ball');
-  if (w.tackles) parts.push(w.tackles[0] === w.tackles[1] ? `tackle ${w.tackles[0]}` : `tackles ${w.tackles[0]}–${w.tackles[1]}`);
-  if (w.toLineM) parts.push(w.toLineM[0] <= 0 ? `inside ${w.toLineM[1]} m of their line` : `${w.toLineM[0]}–${w.toLineM[1]} m out`);
-  if (w.zones) {
-    const zs = ZONE_ORDER.filter((z) => w.zones!.includes(z));
-    if (zs.length === 4 && !zs.includes('own20')) parts.push('anywhere but your 20');
-    else if (zs.length === 1) parts.push(ZONE_WORDS[zs[0]!]);
-    else if (zs.length > 1) parts.push(`${ZONE_WORDS[zs[0]!]} to ${ZONE_WORDS[zs[zs.length - 1]!]}`);
-  }
-  if (w.side) parts.push(SIDE_WORDS[w.side]);
-  const line = parts.join(' · ');
-  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 /** The play's attack style in words ("Tight", "Expansive"): the side's preset it leans into. */

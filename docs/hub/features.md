@@ -72,6 +72,10 @@ What's in the game, with the PR that added each.
 
 - **Club loop drill rules.** The rules for the seven building drills are in: a session spends Electrolytes or Smarts to lift one stat for up to three players (or take a week off injuries with Ice baths), scaled by age and room under the ceiling. Nothing pays out or shows on screen yet; the Drills screen and payout follow in [#965](https://github.com/ch-leon/nrl-sim/issues/965). `npm run qa:progression` now measures four drill setups. Spec: `docs/specs/club-loop-stage-1.md`. [#964](https://github.com/ch-leon/nrl-sim/issues/964)
 
+- **Big Mick’s derby offer (Labs).** Two roguelite starts put Finn Marlow in the same derby with different cover. Keep him at half or send him to the Showground and coach the derby without him. Completing camp earns Finn a personal Invitational entry. Winning its title or scoring four regular carry points earns his card for future careers. [PR #960](https://github.com/ch-leon/nrl-sim/pull/960).
+
+- **Card Week partnerships.** Draft a Common Playmaker halfback for a Finisher or Jets winger, or pair an Offload King prop with a Jets fullback. The card and Lineup name the teammate. On a called Cut-out the pair sets up at the ruck, and the match report records the actual pass and carry. [PR #957](https://github.com/ch-leon/nrl-sim/pull/957)
+
 - **Club loop groundwork.** Careers now save three building currencies (Electrolytes, Smarts and Snags) and the weekly amount each building makes. Nothing pays out or shows yet; drills and payouts follow. Spec: `docs/specs/club-loop-stage-1.md`. [#963](https://github.com/ch-leon/nrl-sim/issues/963)
 
 - **League title invitations.** A first Local or Championship finals title opens an invitation to the next league with the cash won and a preview of rivals, salary cap and match pay. Accept preselects the new league for next season. Not yet preselects the current league and keeps the unlock. [PR](https://github.com/ch-leon/nrl-sim/pull/969).

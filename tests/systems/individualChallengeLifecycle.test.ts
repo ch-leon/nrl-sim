@@ -1,3 +1,4 @@
+import { startMickTestCareer } from '../data/mickDerbyFixture';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preparePack } from '../../src/content';
@@ -18,13 +19,13 @@ import { advanceChallengeProgress, challengeCheckpoint, challengeClashRoll, init
 import { validateIndividualChallenges } from '../../src/systems/individualChallengeEvidence';
 import { createChallengePolicy } from '../../src/systems/individualChallengePolicy';
 import { challengeEngines } from '../../src/data/individualChallenges';
-import { registerAllSystems } from '../../src/qa/soak';
+import { registerAllSystems, advanceWeekAsTapped } from '../../src/qa/soak';
 import { confirmPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { signPlayer } from '../../src/systems/freeagency';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { acknowledgeChallengeOutcome, captureChallengeAction, challengeAdvanceProblem,
   challengeOutcomeVisible, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { changeChallenge, challengeHonours, challengeQualified, currentIndividualChallenge,
+import { closedDerbyCamp, expireUnavailableDerbyOffer, changeChallenge, challengeHonours, challengeQualified, currentIndividualChallenge,
   dueIndividualChallenge, settleIndividualChallenge, type ChallengeAction } from '../../src/systems/individualChallenges';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -610,4 +611,50 @@ it('reproduces a confirmed finish with manual or one-at-a-time auto coaching acr
     expect(record().status).toBe('ready-for-interval');
     expect(record().award).toBeNull();
   }
+});
+
+describe('Mick’s one-off derby camp', () => {
+  it('forfeits the invitation after withdrawal, and refuses a stale preview after a new injury', async () => {
+    storage();
+    const state = await startMickTestCareer('thin');
+    install(state);
+    const id = state.roguelite!.mick!.participantId;
+    const preview = captureChallengeAction('showground',{kind:'book',participantId:id});
+    if (!preview.ok) throw Error(preview.message);
+    setState({squad:state.squad.map(p=>p.id===id ? {...p,injuredWeeks:2} : p)});
+    expect(await confirmChallengeAction(preview.selection)).toMatchObject({ok:false,reason:'stale'});
+    const book = checked(changeChallenge(state,'showground',{kind:'book',participantId:id}));
+    const cancelled = checked(changeChallenge(book,'showground',{kind:'cancel'}));
+    expect(challengeQualified(cancelled)).toBe(false);
+    expect(changeChallenge(cancelled,'showground',{kind:'book',participantId:id}).ok).toBe(false);
+    const due = {...book,week:6,squad:getState().squad};
+    const refusedDeparture = checked(changeChallenge(due,'showground',{kind:'start'}));
+    expect(currentIndividualChallenge(refusedDeparture,'showground')).toMatchObject({status:'cancelled',award:null,reason:expect.stringMatching(/injured/)});
+    expect(closedDerbyCamp(refusedDeparture)).toMatch(/no personal Invitational/);
+  });
+
+  it('passes an unavailable derby decision at the deadline and returns to the league with the reason saved', async () => {
+    storage();
+    const state = await startMickTestCareer('ready');
+    install(state);
+    registerAllSystems();
+    while (getState().week < 5) {
+      const before = getState().week;
+      advanceWeekAsTapped();
+      expect(getState().week).toBe(before+1);
+    }
+    const deadline = getState();
+    const id = deadline.roguelite!.mick!.participantId;
+    for (const squad of [deadline.squad.filter(p=>p.id!==id), deadline.squad.map(p=>p.id===id ? {...p,suspendedWeeks:2} : p)]) {
+      const unavailable = {...deadline,squad};
+      expect(challengeAdvanceProblem(unavailable)).toBeNull();
+      expect(expireUnavailableDerbyOffer(unavailable,{...unavailable,week:6}).roguelite?.mick).toMatchObject({decision:'expired',expiredReason:expect.stringMatching(/left the club|suspended/)});
+    }
+    setState({squad:deadline.squad.map(p=>p.id===id ? {...p,injuredWeeks:2} : p)});
+    advanceWeekAsTapped();
+    expect(getState().week).toBe(6);
+    expect(getState().roguelite!.mick).toMatchObject({decision:'expired',expiredReason:expect.stringMatching(/injured/)});
+    expect(migrateState(JSON.parse(JSON.stringify(getState()))).ok).toBe(true);
+    expect(challengeQualified(getState())).toBe(false);
+  },45000);
 });

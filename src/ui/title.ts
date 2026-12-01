@@ -50,6 +50,7 @@ export type TitleChoice = {
   /** Card week (#846, Labs): only a League career takes it, and only with the Labs switch on. */
   cardWeek?: boolean;
   roguelite?: boolean;
+  mickPreset?: import('../data/mickDerby').MickPreset;
   difficulty?: Difficulty;
   colors?: [string, string];
   seed?: number;
@@ -932,7 +933,16 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const rogueliteRow = mk('label', 'nrl-title-veteran');
       rogueliteRow.appendChild(roguelite);
       rogueliteRow.appendChild(mk('span', '', 'Roguelite (test) · Choose a starting club, open a pack and bring cards from your library'));
-      const startingClub = mk('p', 'nrl-title-difficulty-copy', 'Starting club · Local · Standard squad and club setup');
+      const startingClub = mk('label', 'nrl-title-difficulty-copy', 'Starting club ');
+      const mickPreset = mk('select', '');
+      mickPreset.setAttribute('data-nrl-mick-preset', '');
+      for (const [value, label] of [['local', 'Local · Standard squad'], ['thin', 'Silver City · Thin halves cover'], ['ready', 'Silver City · Ready reserve half']] as const) {
+        const option = mk('option', '', label);
+        option.value = value;
+        mickPreset.appendChild(option);
+      }
+      startingClub.appendChild(mickPreset);
+      startingClub.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
       startingClub.hidden = true;
       const refreshVeteranLabel = (): void => {
         startingClub.hidden = !roguelite.checked;
@@ -1118,7 +1128,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const home = selected
           ? { town, region: selected.region, country: selected.country, lat: selected.lat, lon: selected.lon }
           : { town };
-        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true } : {}), colors: [primary, secondary],
+        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true,
+          ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           home, groundName: groundName.ok ? groundName.name : groundForTown(town || name, selected?.id ?? town) });
       };
       // Start waits for the town list, and says so while it does (#613).

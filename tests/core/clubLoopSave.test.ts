@@ -5,7 +5,7 @@ import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { CLUB_LOOP_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
+import { CLUB_LOOP_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, openClubLoop, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
@@ -59,7 +59,8 @@ function playSlot(): void {
 
 describe('a new career', () => {
   it('starts with nothing banked and its opening slot marked as paid', () => {
-    expect(SAVE_VERSION).toBe(CLUB_LOOP_SAVE_VERSION);
+    expect(SAVE_VERSION).toBe(MICK_DERBY_SAVE_VERSION);
+    expect(CLUB_LOOP_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
     expect(createNewGame('Loop FC', 7).clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
   });
 
@@ -106,6 +107,7 @@ describe('save validation', () => {
   it('needs the club loop at v53', () => {
     expect(validateInput(fresh() as never, SAVE_VERSION)).toBeNull();
     expect(validateInput(withoutClubLoop(fresh()) as never, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput(withoutClubLoop(fresh()) as never, CLUB_LOOP_SAVE_VERSION)).toBe('Invalid save data: club loop.');
     expect(migrateState(withoutClubLoop(fresh())).ok).toBe(false);
   });
 

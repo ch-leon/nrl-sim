@@ -13,3 +13,6 @@ export const ROGUELITE_OPENING_SAVE_VERSION = 51;
  * step at the version before it.
  */
 export const CLUB_LOOP_SAVE_VERSION = 53;
+
+/** First save with the personal derby camp and its earned library card. */
+export const MICK_DERBY_SAVE_VERSION = 54;
