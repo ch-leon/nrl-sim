@@ -1,10 +1,12 @@
 // Stage a qualifying career at its final interval, leaving the real UI to close it.
-import { readFileSync } from 'node:fs';
 import { preparePack, selectPack } from '../../../src/content';
 import { migrateState } from '../../../src/core/save';
 import { academySeasonFixture } from '../../../tests/helpers/academyCareer';
 
-const raw: unknown = JSON.parse(readFileSync(0, 'utf8'));
+process.stdin.setEncoding('utf8');
+let input = '';
+for await (const chunk of process.stdin) input += chunk;
+const raw: unknown = JSON.parse(input);
 const pack = (raw as { pack?: string }).pack === 'uk' ? 'uk' : 'au';
 await preparePack(pack);
 selectPack(pack);
