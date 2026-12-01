@@ -28,8 +28,8 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
-import { reconcileRogueliteLibrary } from './rogueliteProfile';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { reconcileRogueliteProfile } from './rogueliteProfile';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
 import { hasCompetitionCapRewardFields, hasLeagueTitlePrizeFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
@@ -498,6 +498,13 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     return titlePrizeStartSeason === 1 ? old : { ...old, competitions: { ...c, leagueCareer: { ...progress, titlePrizeStartSeason } } };
   } },
   { from: ROGUELITE_OPENING_SAVE_VERSION - 1, to: ROGUELITE_OPENING_SAVE_VERSION, run: old => old },
+  { from: ROGUELITE_OPENING_SAVE_VERSION, to: ACADEMY_CLUB_SAVE_VERSION, run(old) {
+    if (!old.roguelite) return old;
+    const state = old as unknown as GameState;
+    const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
+    return { ...old, roguelite: { ...state.roguelite, startingClub: 'local', academyStarts: [],
+      academyStartsFromSeason: state.season + Number(!initial) } };
+  } },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -728,7 +735,7 @@ const PENDING_PROFILE_REWARD = 'The roguelite reward could not be saved. Free up
 function preserveRogueliteRewards(store: LocalSaveStore, raw: string | null): boolean {
   if (!raw || !/"roguelite"\s*:/.test(raw)) return true;
   const loaded = importSave(raw);
-  return !loaded.ok || reconcileRogueliteLibrary(loaded.state.roguelite, store.storage);
+  return !loaded.ok || reconcileRogueliteProfile(loaded.state, store.storage);
 }
 
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
@@ -767,7 +774,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
     approveOriginal(store, slot, payload, false, isClassicSave(state));
-    if (state.roguelite?.libraryEarned && store.read(slot) === payload) reconcileRogueliteLibrary(state.roguelite, store.storage);
+    if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
@@ -904,7 +911,7 @@ function persistIfChanged(state: GameState, verifyPayload = false): boolean {
       && stateInstallation() === installation && getStore() === store;
     const original = store.read(slot);
     if (!current()) return false;
-    if (original === JSON.stringify(state)) reconcileRogueliteLibrary(state.roguelite, store.storage);
+    if (original === JSON.stringify(state)) reconcileRogueliteProfile(state, store.storage);
     else if (!persistSlot(store, slot, state, original, {verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
@@ -933,6 +940,12 @@ export type LoadResult =
   | { status: 'empty' }
   | { status: 'ok'; outcome: 'valid' | 'repaired'; state: GameState; repairs: SaveRepair[] }
   | { status: 'corrupt' | 'future'; outcome: 'unrecoverable' | 'unsupported'; message: string };
+
+/** Retry only from the durable active slot. */
+export function retryRogueliteProfile(): boolean {
+  const loaded = loadSlot();
+  return loaded.status === 'ok' && reconcileRogueliteProfile(loaded.state, getStore()?.storage ?? null);
+}
 
 /** Read without changing the source, including legacy and future-version bytes. */
 export function loadSlot(slot = activeSlot): LoadResult {
@@ -1004,7 +1017,7 @@ export function capturePlayerSlot(slot: number): { result: LoadResult; raw: stri
 /** Continue's loader: a Classic career is never installed (#819), so its slot reads as empty. */
 export function loadCareer(slot = activeSlot): LoadResult {
   const captured = captureSlot(slot);
-  if (captured.result.status === 'ok') reconcileRogueliteLibrary(captured.result.state.roguelite, getStore()?.storage ?? null);
+  if (captured.result.status === 'ok') reconcileRogueliteProfile(captured.result.state, getStore()?.storage ?? null);
   return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.raw)
     ? { status: 'empty' }
     : captured.result;

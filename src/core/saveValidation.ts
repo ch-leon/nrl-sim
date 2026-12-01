@@ -15,8 +15,8 @@ import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
-import { OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isOpeningCardId } from '../data/roguelite';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
+import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -425,6 +425,27 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
  * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
  * These persisted season limits are AU 24+3 and UK 22+3 (content/au.ts, uk.ts).
  */
+function validAcademyCareer(state: GameState): boolean {
+  const career = state.roguelite!;
+  if (career.startingClub === 'academy') return career.academyStarts === undefined && career.academyStartsFromSeason === undefined;
+  if (career.startingClub !== 'local' || !integer(career.academyStartsFromSeason, 1)
+    || career.academyStartsFromSeason > state.season + 1 || !Array.isArray(career.academyStarts)) return false;
+  const { academyStarts } = career;
+  const competitions = state.competitions!;
+  const instance = competitions.instances.find(item => item.season === state.season && item.entrantIds.includes(state.clubId)
+    && item.id === competitions.world?.divisions.find(d => d.id === competitions.world!.profile.startingDivisionId)?.instanceId);
+  if (!instance || state.season < career.academyStartsFromSeason) return academyStarts.length === 0;
+  const actual = new Set(instance.fixtures.filter(fixture => isCountedAcademyFixture(instance, fixture, state.clubId)).map(fixture => fixture.id));
+  if (academyStarts.length > actual.size) return false;
+  for (const entry of academyStarts) {
+    if (!record(entry) || !text(entry.fixtureId) || !actual.delete(entry.fixtureId)
+      || !Array.isArray(entry.juniors) || entry.juniors.length > instance.definition.lineup.onField
+      || !entry.juniors.every(player => record(player) && text(player.id) && text(player.name) && integer(player.age, 1, ACADEMY_GOAL.age))
+      || !unique(entry.juniors.map(player => player.id))) return false;
+  }
+  return true;
+}
+
 function validRoguelite(v: unknown, state: Record<string, unknown>, version: number): boolean {
   if (version < ROGUELITE_OPENING_SAVE_VERSION || !record(v) || !record(v.opening)
     || !record(state.cardWeek) || state.cardWeek.starterLeft !== 0 || !record(state.competitions)
@@ -553,6 +574,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (admission) return fail(admission);
   }
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
+    if (v.roguelite !== undefined && version >= ACADEMY_CLUB_SAVE_VERSION && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
     const problem = validateLeagueHistory(v as unknown as GameState, version);
     if (problem) return fail(problem);
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;

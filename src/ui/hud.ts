@@ -17,6 +17,9 @@ import { BOARD, ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
 import { el, button, mount, ensureStyles, dock, activeScreen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
+import { academyGoalPinned } from '../core/rogueliteProfile';
+import { ACADEMY_GOAL } from '../data/roguelite';
+import { academyProgress } from '../systems/academyClub';
 import { eventOpportunities } from '../systems/eventOpportunities';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 
@@ -435,7 +438,8 @@ export function createHud(opts: HudOpts = {}): Hud {
   events.setAttribute('aria-haspopup', 'dialog');
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     eventsNames, eventsDetail);
-  const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, chip, cardChip, events, boardEl);
+  const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
+  const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, chip, cardChip, academy, events, boardEl);
   if (opts.onDecisions || opts.onBoard || opts.onEvents || opts.onCards) mount(chips);
 
   let lastMoney: number | null = null;
@@ -524,10 +528,28 @@ export function createHud(opts: HudOpts = {}): Hud {
       cardN.textContent = String(picks || opening);
       cardCount.textContent = picks ? cardChipLabel(picks) : 'Opening cards';
     }
+    const goal = !s.sacked && !advanceInProgress() && !activeScreen() && s.roguelite && academyGoalPinned() ? academyProgress(s) : null;
+    academy.hidden = !goal;
+    if (goal) {
+      const details: HTMLElement[] = [];
+      if (goal.status === 'tracking') {
+        const finals = goal.finalsQualified === undefined ? `${ordinal(goal.position)} of ${goal.fieldSize} · Top ${goal.finalsCut} qualify`
+          : goal.finalsQualified ? 'Qualified for finals' : 'Missed finals';
+        const count = goal.juniors.filter(player => player.starts >= ACADEMY_GOAL.starts).length;
+        details.push(el('span', { class: 'nrl-home-events-names', text: finals }),
+          el('span', { class: 'nrl-home-events-detail', text: `${count}/${ACADEMY_GOAL.players} juniors at ${ACADEMY_GOAL.starts} starts` }));
+        for (const junior of goal.juniors) details.push(el('span', { class: 'nrl-home-events-detail' },
+          el('bdi', { text: junior.name }), ` · ${junior.starts}/${ACADEMY_GOAL.starts} starts`));
+      } else {
+        details.push(el('span', { class: 'nrl-home-events-detail', text: goal.status === 'outside-local'
+          ? 'Play in Local League to work on this goal.' : 'Progress starts in your next Local season.' }));
+      }
+      academy.replaceChildren(el('span', { class: 'nrl-home-events-title', text: 'Academy Club goal' }), ...details);
+    }
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && cardChip.hidden;
+    chips.hidden = !on && !board && opportunities.length === 0 && cardChip.hidden && academy.hidden;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);

@@ -19,6 +19,7 @@ import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, wr
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
 import { DEFAULT_PLAYER_COLORS, FORFEIT_SCORE, SQUAD_MIN, SEASON_ROUNDS, STAT_MAX, difficultyMultipliers } from '../config';
+import { recordAcademyStart } from './academyClub';
 import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixtures';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
 import { validPlays } from './playbook';
@@ -274,7 +275,9 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     awayScore: sim.awayScore,
   }, youngStarters);
   if (applied === before) return () => {};
-  commitMatchState(applied, {
+  const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
+  commitMatchState(withAcademy, {
+    ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: applyMatchXp(applyMatchStats(getState().squad, sim.events, PLAYER_ID, playedIds, getState().season, participantIds),
       ownSheet, sim, fixture.homeId, fixture.awayId, getState().facilities, getState().training.focus, getState().settings.spendPointsMyself === true),

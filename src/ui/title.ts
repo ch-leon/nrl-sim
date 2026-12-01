@@ -41,6 +41,8 @@ import { HINTS } from './tutorial';
 import { bus } from '../core/events';
 import { ladderStanding } from '../systems/board';
 import { ordinal } from './hud';
+import { academyClubUnlocked, academyGoalPinned, pinAcademyGoal } from '../core/rogueliteProfile';
+import { ACADEMY_REQUIREMENT, type StartingClubId } from '../data/roguelite';
 import { experimentOn } from '../labs/flags';
 
 export type TitleChoice = {
@@ -50,6 +52,7 @@ export type TitleChoice = {
   /** Card week (#846, Labs): only a League career takes it, and only with the Labs switch on. */
   cardWeek?: boolean;
   roguelite?: boolean;
+  startingClub?: StartingClubId;
   difficulty?: Difficulty;
   colors?: [string, string];
   seed?: number;
@@ -313,6 +316,10 @@ ${MOTION_CSS}
   background: ${C.panel}; color: ${C.text}; box-shadow: inset 0 0 0 2px ${C.accent}; }
 .nrl-title-dif-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .nrl-title-dif-name { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-size: 1.25rem; line-height: 1.1; letter-spacing: -0.01em; text-transform: uppercase; }
+.nrl-title-starting-clubs { margin-top: 12px; display: grid; gap: 8px; }
+.nrl-title-starting-clubs[hidden] { display: none; }
+.nrl-title-starting-clubs [aria-pressed="true"] { border-color: ${C.accent}; }
+.nrl-title-starting-clubs p { margin: 0; font-size: .875rem; line-height: 1.4; }
 .nrl-title-dif .nrl-title-difficulty-copy { font-size: 0.75rem; line-height: 1.4; color: ${C.text2}; }
 .nrl-title-tag { padding: 3px 7px; border-radius: 999px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.5625rem; line-height: 1.2;
   letter-spacing: 0.12em; text-transform: uppercase; color: ${C.pos}; background: ${POS_TINT}; border: 1px solid ${POS_RING}; }
@@ -932,10 +939,49 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const rogueliteRow = mk('label', 'nrl-title-veteran');
       rogueliteRow.appendChild(roguelite);
       rogueliteRow.appendChild(mk('span', '', 'Roguelite (test) · Choose a starting club, open a pack and bring cards from your library'));
-      const startingClub = mk('p', 'nrl-title-difficulty-copy', 'Starting club · Local · Standard squad and club setup');
-      startingClub.hidden = true;
+      let startingClub: StartingClubId = 'local';
+      const clubs = mk('div', 'nrl-title-starting-clubs');
+      clubs.setAttribute('role', 'group');
+      clubs.setAttribute('aria-label', 'Starting club');
+      const localClub = mkButton('Local · Standard squad and club setup', 'data-starting-local', 'nrl-title-dif');
+      const academyClub = mkButton('Academy Club', 'data-starting-academy', 'nrl-title-dif');
+      const academyStatus = mk('p', '', ACADEMY_REQUIREMENT);
+      const pin = mkButton('Pin goal', 'data-pin-academy', 'nrl-title-btn-go');
+      const pinStatus = mk('p', '');
+      pinStatus.setAttribute('role', 'status');
+      const refreshClubs = (): void => {
+        const unlocked = academyClubUnlocked();
+        if (!unlocked) startingClub = 'local';
+        clubs.hidden = !roguelite.checked;
+        academyClub.disabled = !unlocked;
+        academyClub.textContent = unlocked ? 'Academy Club' : 'Academy Club · Locked';
+        localClub.setAttribute('aria-pressed', String(startingClub === 'local'));
+        academyClub.setAttribute('aria-pressed', String(startingClub === 'academy'));
+        academyStatus.hidden = unlocked;
+        pin.hidden = unlocked;
+        const pinned = academyGoalPinned();
+        pin.textContent = pinned ? 'Unpin goal' : 'Pin goal';
+        pin.setAttribute('aria-pressed', String(pinned));
+      };
+      localClub.addEventListener('click', () => { startingClub = 'local'; refreshClubs(); });
+      academyClub.addEventListener('click', () => {
+        if (academyClubUnlocked()) startingClub = 'academy';
+        refreshClubs();
+      });
+      pin.addEventListener('click', () => {
+        pinStatus.textContent = pinAcademyGoal(!academyGoalPinned()) ? '' : 'The goal could not be saved. Try again.';
+        refreshClubs();
+      });
+      clubs.appendChild(mk('strong', '', 'Starting club'));
+      clubs.appendChild(localClub);
+      clubs.appendChild(academyClub);
+      clubs.appendChild(mk('p', '', 'An Assistant Coach who brings Training cards, a 19-year-old halfback and a 20-year-old centre. Seventeen players and thin veteran cover.'));
+      clubs.appendChild(academyStatus);
+      clubs.appendChild(pin);
+      clubs.appendChild(pinStatus);
+      startPanel.appendChild(clubs);
       const refreshVeteranLabel = (): void => {
-        startingClub.hidden = !roguelite.checked;
+        refreshClubs();
         veteranLabel.textContent = cardWeek.checked || roguelite.checked
           ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
           : "I've played before: open every building and Office tile now";
@@ -953,7 +999,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
-            foot.insertBefore(startingClub, build);
           }
         } else {
           cardWeek.checked = false;
@@ -961,7 +1006,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (cardWeekRow.parentNode === foot) {
             foot.removeChild(cardWeekRow);
             foot.removeChild(rogueliteRow);
-            foot.removeChild(startingClub);
           }
         }
         refreshVeteranLabel();
@@ -1118,7 +1162,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const home = selected
           ? { town, region: selected.region, country: selected.country, lat: selected.lat, lon: selected.lon }
           : { town };
-        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true } : {}), colors: [primary, secondary],
+        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub } : {}), colors: [primary, secondary],
           home, groundName: groundName.ok ? groundName.name : groundForTown(town || name, selected?.id ?? town) });
       };
       // Start waits for the town list, and says so while it does (#613).

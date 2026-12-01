@@ -11,6 +11,7 @@ import { applySeasonReputation } from './league';
 import { reviewObjectives, sackingReason } from './board';
 import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
+import { academySeasonReview } from './academyClub';
 import { expireSponsorDeal } from './sponsorDeals';
 
 /** Reputation a League title is worth (#833): the full premiership bonus in the
@@ -63,7 +64,9 @@ export function closeLeagueSeason(state: GameState): GameState {
     : undefined;
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
-  const review = buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next);
+  const academy = academySeasonReview(next);
+  const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next),
+    ...(academy ? { academy } : {}) };
   const closed: GameState = {...next,
     ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
     history: next.history.map(h => h.season === state.season ? {...h, league: {

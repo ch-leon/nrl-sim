@@ -7,7 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **Roguelite openings (Labs test).** The opening pack and permanent card library are available in new roguelite League careers.
+- **Roguelite starts (Labs test).** Local and the unlockable Academy Club share an opening pack and card library. A starting club backed by recurring income is a follow-up.
 
 - **Card week (Labs test).** A League career option, off by default, where you keep cards after each League match. The [Card week rules](../specs/846-card-week.md) cover five-card picks with two keeps, weekly fatigue and its previews, recovery cards, cards from staff, facility blueprints, card faces with family, type, tier and play price, Cap boost, player-card fees, Training cards, one-match Boosters and Sponsor deals. The [Slice 1a balance report](https://github.com/ch-leon/nrl-sim/pull/901) covers the game before blueprints. The [player-fee balance report](https://github.com/ch-leon/nrl-sim/pull/917) measures the priced recruits. The full build order is in [the Card week specs](../specs/card-week-specs-draft.md). Parked: the stadium with plots, and gear.
 
