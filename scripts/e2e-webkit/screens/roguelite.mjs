@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
 
@@ -57,12 +58,33 @@ export async function runRoguelite(browser) {
     await page.locator('[data-opening-card]').first().getByRole('button', { name: 'Discard' }).tap();
     assert.equal(await page.locator('[data-opening-card]').count(), 8);
     const beforeFinal = await page.evaluate(() => JSON.stringify(window.__nrlState()));
-    const scenario = spawnSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/e2e-webkit/fixtures/academy.ts'],
-      { input: beforeFinal, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
-    assert.equal(scenario.status, 0, scenario.stderr);
-    await page.evaluate(save => localStorage.setItem('nrl-sim-save-slot-1', save), scenario.stdout);
+    const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
+    let staged;
+    try {
+      const source = join(folder, 'before.json');
+      const destination = join(folder, 'finals.json');
+      writeFileSync(source, beforeFinal);
+      const scenario = spawnSync(process.execPath,
+        ['node_modules/vite-node/vite-node.mjs', '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
+        { encoding: 'utf8' });
+      assert.equal(scenario.status, 0, scenario.stderr);
+      staged = readFileSync(destination, 'utf8');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    await page.addInitScript(save => {
+      const marker = 'e2e-academy-season-staged';
+      if (sessionStorage.getItem(marker)) return;
+      localStorage.setItem('nrl-sim-save-slot-1', save);
+      localStorage.removeItem('nrl-sim-save-meta-1');
+      sessionStorage.setItem(marker, '1');
+    }, staged);
     await page.reload();
-    await page.locator('[data-nrl-continue-1]').tap();
+    const slot = page.locator('[data-nrl-slot-1]');
+    await slot.waitFor();
+    const continueCareer = page.locator('[data-nrl-continue-1]');
+    assert.equal(await continueCareer.count(), 1, await slot.textContent());
+    await continueCareer.tap();
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);

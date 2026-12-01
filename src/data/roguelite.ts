@@ -68,6 +68,6 @@ export function academyJuniorLeaders(fixtures: readonly AcademyStart[]): Academy
       players.set(junior.id, { id: junior.id, name: junior.name, starts: (prior?.starts ?? 0) + 1 });
     }
   }
-  return [...players.values()].sort((a, b) => b.starts - a.starts || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  return [...players.values()].sort((a, b) => b.starts - a.starts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, ACADEMY_GOAL.players);
 }
