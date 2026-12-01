@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Big Mick’s derby offer (Labs).** Two roguelite starts put Finn Marlow in the same derby with different cover. Keep him at half or send him to the Showground and coach the derby without him. Completing camp earns Finn a personal Invitational entry. Winning its title or scoring four regular carry points earns his card for future careers.
+- **Big Mick’s derby offer (Labs).** Two roguelite starts put Finn Marlow in the same derby with different cover. Keep him at half or send him to the Showground and coach the derby without him. Completing camp earns Finn a personal Invitational entry. Winning its title or scoring four regular carry points earns his card for future careers. [PR #960](https://github.com/ch-leon/nrl-sim/pull/960).
 
 - **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
 
