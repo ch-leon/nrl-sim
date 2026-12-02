@@ -150,7 +150,12 @@ the same rules: no double pay, no back-pay, saved with the paid-slot marker.
 The building rates are Stage 1's. The supporters' share is 4 a week for a new club,
 5 at 1,500, 6 at 1,800, 8 at 2,400 and 11 at the top. It reads the count when the
 slot settles. `weeklyClubIncome(state)` is the read model payout and the screens
-share: `weeklyProduction` for the buildings plus the supporters' Snags.
+share: `weeklyProduction` for the buildings plus the supporters' Snags. It returns
+the buildings, the supporters' share and the total, so a screen can show either part.
+
+Built in #986: `SNAGS_PAY` is now `true`, and `payClubLoopSlot` in
+`src/systems/clubLoop.ts` pays `weeklyClubIncome(state).total`. Card Week careers pay
+nothing, as before.
 
 In Stage 2 Snags buy outreach days and nothing else (decision 6). Sponsor
 approaches are Stage 3.
@@ -185,12 +190,21 @@ stage's to decide; `supporterMilestoneReached(state, id)` is what it reads.
   drift land in the same season close, so that check sees the count after both.
 - **Gifts** are paid in the same change that marks the milestone, once.
 
+Built in #986: `settleMilestones(state)` in `src/systems/clubLoop.ts` marks every
+milestone the count has reached, in ladder order, and adds the gifts. The payout runs
+it in the same change as the slot's pay; the final slot runs it again after the season
+closes. The Razzle coach's check is `razzleCoachOpen(state)` in `src/systems/staff.ts`.
+Outreach days mark milestones in `applyOutreach` (#985).
+
 ## Outreach
 
 An outreach day spends Snags and brings supporters in. The catalogue is
 `OUTREACH_DAYS` in `src/data/outreach.ts`; the rules are in
 `src/systems/outreach.ts` and the action that saves a day is
-`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is.
+`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is. Built in
+[#985](https://github.com/ch-leon/nrl-sim/issues/985). A day moves
+`GameState.reputation` by its supporters ÷ 30 (one or two points), capped at 100.
+The waits count calendar slots (`elapsedIntervals`), which carry on across seasons.
 
 | Unlocked by | Outreach day | Cost | Supporters | Also needs |
 | --- | --- | ---: | ---: | --- |

@@ -9,6 +9,8 @@ import { difficultyMultipliers } from '../config';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { weekHeld } from '../core/time';
 import { supporterGateText, supportersText } from './supporters';
+import { clubLoopOn } from './clubLoop';
+import { supporterMilestoneReached } from './supporters';
 export { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 
 export interface StaffDef {
@@ -92,10 +94,16 @@ export function staffTitle(member: Pick<StaffMember, 'role' | 'speciality'>): st
   return STAFF[member.role].title;
 }
 
-/** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs reputation (shown as supporters). */
-export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation'>, speciality: AttackCoachSpeciality): string | null {
+/** The Razzle coach will take the job: in a club loop career once They've Got a Song Now
+ *  is reached (kept if the count falls, #986); otherwise at reputation PLAYS.razzleRep now. */
+export function razzleCoachOpen(state: Pick<GameState, 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>): boolean {
+  return clubLoopOn(state) ? supporterMilestoneReached(state, 'gotASong') : state.reputation >= PLAYS.razzleRep;
+}
+
+/** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs supporters. */
+export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>, speciality: AttackCoachSpeciality): string | null {
   if (attackCoach(state)) return 'You already have an attack coach';
-  if (speciality === 'razzle' && state.reputation < PLAYS.razzleRep) return supporterGateText(PLAYS.razzleRep, state.reputation);
+  if (speciality === 'razzle' && !razzleCoachOpen(state)) return supporterGateText(PLAYS.razzleRep, state.reputation);
   return null;
 }
 
@@ -115,7 +123,7 @@ export function newStaffMember(state: Pick<GameState, 'settings' | 'season'>, hi
 }
 
 /** Why this hire can't be made now, money aside, or null: the role is filled, or the attack coach is refused. */
-export function hireRefusal(state: Pick<GameState, 'staff' | 'reputation'>, hire: StaffHire): string | null {
+export function hireRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>, hire: StaffHire): string | null {
   if (typeof hire !== 'string') return attackCoachRefusal(state, hire.attackCoach);
   return hasStaff(state, hire) ? `You already have ${/^[AEIOU]/.test(STAFF[hire].title) ? 'an' : 'a'} ${STAFF[hire].title}` : null;
 }
