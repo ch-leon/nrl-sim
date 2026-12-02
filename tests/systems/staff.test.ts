@@ -190,7 +190,7 @@ describe('the attack coach (plan §2.2)', () => {
   it('the Razzle coach needs reputation 50; the other three never ask', () => {
     expect(PLAYS.razzleRep).toBe(50);
     setState({ reputation: 49 });
-    expect(attackCoachRefusal(getState(), 'razzle')).toBe('Needs reputation 50');
+    expect(attackCoachRefusal(getState(), 'razzle')).toBe('Needs 1,800 supporters. You have 1,770.');
     expect(hireAttackCoach('razzle')).toBeNull();
     for (const sp of ['direct', 'width', 'kicking'] as const) expect(attackCoachRefusal(getState(), sp)).toBeNull();
     setState({ reputation: 50 });

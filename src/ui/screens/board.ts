@@ -14,6 +14,7 @@ import { financeSummary } from './finance';
 import { ladderPosition } from '../../systems/fixtures';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
 import { el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap } from '../dom';
+import { supportersText } from '../../systems/supporters';
 
 /** How an objective stands (3k): ON TRACK / AT RISK while the season runs, MET / FAILED once reviewed, PENDING before a ball is kicked. */
 export type ObjectiveStatus = 'on-track' | 'at-risk' | 'pending' | 'met' | 'failed' | 'off-track';
@@ -151,10 +152,11 @@ export function attackCoachRow(state: GameState): HTMLElement {
     // A choice button (SuperCOOKED 52): the speciality, then its wage and fee, or why it's locked.
     const b = button('', () => { hireAttackCoach(sp); }, { class: 'nrl-staff-hire' });
     b.append(el('span', { class: 'nrl-staff-hire-name', text: `Hire ${def.short}` }),
-      ...(why ? [el('small', { text: why })]
+      // A supporters gate reads in two short lines (#983): "Needs 1,800 supporters." / "You have 1,590."
+      ...(why ? why.replace(/\. /g, '.\n').split('\n').map(text => el('small', { text }))
         : [el('small', { text: perWeek(attackCoachWage(state, sp)) }), el('small', { text: `${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} once` })]));
     b.setAttribute('data-hire-attack', sp);
-    b.title = why ? `${def.title}: ${why.toLowerCase()} (you have ${state.reputation})` : `${def.title} · ${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} once. ${def.blurb}`;
+    b.title = why ? `${def.title}: ${why}` : `${def.title} · ${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} once. ${def.blurb}`;
     if (why) { b.disabled = true; b.setAttribute('data-locked', ''); }
     return b;
   }));
@@ -212,7 +214,7 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
       tile('Seasons', String(sum.seasons)),
       tile('Titles', String(sum.premierships)),
       tile('Best', sum.bestFinish ? ord(sum.bestFinish) : '—'),
-      tile('Rep', String(sum.reputation))),
+      tile('Supporters', supportersText(sum.reputation))),
     el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` }),
     el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {
       if (typeof location !== 'undefined') location.reload(); // back to the title/slot flow (#34)

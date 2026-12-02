@@ -160,6 +160,6 @@ describe('League career season-one unlocks (#831)', () => {
     expect(unlockReason('videoRoom', s)).toBe('Opens at league round 2, or after your first win once the trials are done');
     expect(unlockReason('scoutOffice', s)).toBe('Opens at league round 5');
     expect(unlockReason('teamGym', s)).toBe('Opens at league round 8');
-    expect(unlockReason('grandstand', s)).toBe('Opens at league round 14, or reputation 40');
+    expect(unlockReason('grandstand', s)).toBe('Opens at league round 14, or 1,500 supporters');
   });
 });

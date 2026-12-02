@@ -76,13 +76,13 @@ describe('wildcard odds', () => {
     const bali = cardById('baliTrip')!.choices[0]!.effects;
     expect(describeChoice(bali)).toEqual({
       sure: 'squad morale +6',
-      risks: ['25% risk: a 2-3 week ban, −$2,500, reputation -2, board patience -1'],
+      risks: ['25% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1'],
     });
-    expect(describeChoice(bali, { welfare: true }).risks).toEqual(['12.5% risk: a 2-3 week ban, −$2,500, reputation -2, board patience -1']);
+    expect(describeChoice(bali, { welfare: true }).risks).toEqual(['12.5% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1']);
     // A choice with no risk is one line, as before.
     expect(describeChoice(cardById('baliTrip')!.choices[1]!.effects)).toEqual({ sure: 'squad morale -8', risks: [] });
     // describeEffects keeps the risk's costs together, never as separate certain costs.
-    expect(describeEffects(bali)).toBe('squad morale +6 · 25% risk: a 2-3 week ban, −$2,500, reputation -2, board patience -1');
+    expect(describeEffects(bali)).toBe('squad morale +6 · 25% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1');
   });
 
   it('after the roll, the outcome says only what happened (#346)', () => {
@@ -101,7 +101,7 @@ describe('wildcard odds', () => {
     expect(calm.money).toEqual([]);
     expect(wild.news[0]!.text).toBe('The boys are off to Bali. The group chat\'s switched to airport photos. (squad morale +6)');
     const incident = wild.news.find((n) => n.kind === 'danger')!;
-    expect(incident.text).toContain(`Out ${wild.banned!.weeks} weeks. Also: −$2,500, reputation -2, board patience -1.`);
+    expect(incident.text).toContain(`Out ${wild.banned!.weeks} weeks. Also: −$2,500, −60 supporters, board patience -1.`);
     expect(wild.money).toEqual([{ amount: -2_500, reason: 'event: Bali with the boys' }]);
   });
 

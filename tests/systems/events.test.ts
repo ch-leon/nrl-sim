@@ -89,7 +89,7 @@ describe('text', () => {
     expect(describeEffects([{ kind: 'modifier', label: 'x', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 3000 }] }]))
       .toBe('+$3,000 a win for 4 weeks');
     expect(describeEffects([{ kind: 'modifier', label: 'x', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] }]))
-      .toBe('reputation +4 if you win next week');
+      .toBe('+120 supporters if you win next week');
     expect(describeEffects([])).toBe('no effect');
   });
 });

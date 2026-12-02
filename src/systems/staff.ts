@@ -8,6 +8,7 @@ import { makeRng } from '../utils/rng';
 import { difficultyMultipliers } from '../config';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { weekHeld } from '../core/time';
+import { supporterGateText, supportersText } from './supporters';
 export { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 
 export interface StaffDef {
@@ -54,7 +55,7 @@ export const ATTACK_COACHES: Record<AttackCoachSpeciality, StaffDef & { short: s
   },
   razzle: {
     title: 'Attack Coach (razzle)', short: 'Razzle', wage: 1250,
-    blurb: 'Risky plays off a tap (and a scrum, when they come). Big when they work; needs reputation 50.',
+    get blurb() { return `Risky plays off a tap (and a scrum, when they come). Big when they work; needs ${supportersText(PLAYS.razzleRep)} supporters.`; },
   },
 };
 
@@ -91,10 +92,10 @@ export function staffTitle(member: Pick<StaffMember, 'role' | 'speciality'>): st
   return STAFF[member.role].title;
 }
 
-/** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs reputation. */
+/** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs reputation (shown as supporters). */
 export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation'>, speciality: AttackCoachSpeciality): string | null {
   if (attackCoach(state)) return 'You already have an attack coach';
-  if (speciality === 'razzle' && state.reputation < PLAYS.razzleRep) return `Needs reputation ${PLAYS.razzleRep}`;
+  if (speciality === 'razzle' && state.reputation < PLAYS.razzleRep) return supporterGateText(PLAYS.razzleRep, state.reputation);
   return null;
 }
 

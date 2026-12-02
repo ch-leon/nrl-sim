@@ -17,6 +17,7 @@ import { staffWages } from './staff';
 import { BOARD_LOAN, BOARD_LOAN_REPAID, warnForWeeks, notifyContractWarning } from './contracts';
 import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } from '../data/financeRules';
 import { expireEndedDeals, reconcileClubProtection } from './cap';
+import { supporterCount } from './supporters';
 import { reconcileMatchEffects, commitMatchState, fixtureMatchBase, matchIncomeTier } from './matchIncome';
 
 /**
@@ -113,7 +114,7 @@ function topEight(state: GameState, clubId: string): boolean {
 export interface GateEstimate {
   /** Seats: ECON.CAPACITY by Grandstand level. */
   capacity: number;
-  /** Fans who would come: reputation, form and the occasion. */
+  /** Fans who would come: the supporter count, form and the occasion. */
   demand: number;
   /** min(capacity, demand). */
   attendance: number;
@@ -124,7 +125,8 @@ export interface GateEstimate {
 
 /**
  * The crowd a home `fixture` would draw at `state`, and what it pays:
- *   demand     = (ATTEND_BASE + reputation × ATTEND_PER_REP) × form × occasion
+ *   demand     = supporterCount(reputation) × form × occasion
+ *   (supporterCount = ATTEND_BASE + reputation × ATTEND_PER_REP, supporters.ts)
  *   attendance = min(groundCapacity, demand)
  * Venue receipts use the fixed FIN v1 base/stand quote, not attendance.
  * Form is 1 ± FORM_SWING × recentForm before the fixture's round; the occasion
@@ -132,7 +134,7 @@ export interface GateEstimate {
  * The Finance screen projects the next home gate with this same function.
  */
 export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
-  const base = ECON.ATTEND_BASE + state.reputation * ECON.ATTEND_PER_REP;
+  const base = supporterCount(state.reputation);
   const view = leagueSeasonView(state);
   const saved = view?.fixtures.find(f => f.instance.id === fixture.competitionId && f.fixture.id === fixture.id);
   const slot = saved?.slot ?? fixture.slot ?? state.week;

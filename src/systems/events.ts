@@ -27,6 +27,7 @@ import { clubReservations } from './playerAvailability';
 import { reviewSuspension, withSuspension } from './suspension';
 import { makeRng, type Rng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
+import { supporterChangeText } from './supporters';
 import { clampMorale } from './morale';
 import { getCurrentFixture, PLAYER_ID } from './fixtures';
 import { elapsedInterval } from '../core/season';
@@ -74,7 +75,7 @@ export function describeEffects(effects: readonly EventEffect[], opts?: { welfar
   return parts.length > 0 ? parts.join(' · ') : 'no effect';
 }
 
-/** A chance as one line: "25% risk: a 2-3 week ban, −$2,500, reputation -2" (#346). */
+/** A chance as one line: "25% risk: a 2-3 week ban, −$2,500, −60 supporters" (#346). */
 function chanceLine(e: Extract<EventEffect, { kind: 'chance' }>, opts?: { welfare?: boolean }): string {
   const p = effectiveChance(e.p, e.risk, opts?.welfare === true);
   const hit = effectParts(e.hit, opts);
@@ -96,7 +97,7 @@ function effectParts(effects: readonly EventEffect[], opts?: { welfare?: boolean
   return effects.flatMap((e): string[] => {
     switch (e.kind) {
       case 'money': return [dollars(e.amount)];
-      case 'reputation': return [`reputation ${signed(e.amount)}`];
+      case 'reputation': return [supporterChangeText(e.amount)];
       case 'squadMorale': return [`squad morale ${signed(e.amount)}`];
       case 'playerMorale': return [`morale ${signed(e.amount)}`];
       case 'playerWage': return [`wage ${signed(Math.round(e.pct * 100))}%`];

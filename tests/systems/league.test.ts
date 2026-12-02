@@ -87,7 +87,7 @@ describe('season rollover integration', () => {
     const b = run();
     expect(a).toEqual(b);
     expect(a.strengths.slice(1)).not.toEqual(RIVAL_CLUBS.map((c) => c.strength));
-    expect(a.toasts.some((t) => t.startsWith('Reputation'))).toBe(true);
+    expect(a.toasts.some((t) => t.startsWith('Supporters'))).toBe(true);
   });
 });
 
