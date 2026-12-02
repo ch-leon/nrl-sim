@@ -22,6 +22,7 @@ import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar
 import { closeLeagueSeason } from '../systems/leagueCareer';
 import { clubLoopSlotDue, payClubLoopSlot } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
+import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { hasExecutableCupRewards, commitMatchState } from '../systems/matchIncome';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
@@ -418,10 +419,12 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const paid = payClubLoopSlot(settled, slot);
   const advanced = final ? closeLeagueSeason(paid) : {...paid, week: week + 1,
     competitions: {...competitions, calendar: {...calendar, elapsedIntervals: calendar.elapsedIntervals + 1}}};
-  // Mission offers lapse and turn up for the same slot, on the week it leads to (#996);
-  // the season's close lapses them all.
-  const offers = due ? settleMissionOffers(advanced, {final, longInjury: longInjuryIn(interval.source, settled)})
-    : {state: advanced, posted: [], lapsed: []};
+  // The mission out counts the slot and, on its last week, comes back with its reward
+  // (#997); then offers lapse and turn up for the same slot, on the week it leads to
+  // (#996), and the season's close lapses them all. All in the slot's own change.
+  const returns = due ? settleMissions(advanced) : {state: advanced, returned: null};
+  const offers = due ? settleMissionOffers(returns.state, {final, longInjury: longInjuryIn(interval.source, settled)})
+    : {state: returns.state, posted: [], lapsed: []};
   const next = expireUnavailableDerbyOffer(interval.source, settleIndividualChallenge(interval.runningCamp ? completeCamp(offers.state) : offers.state));
   if (final && (next === settled || advanced === paid)) {
     failLeagueInterval(interval, 'The settled final interval could not be closed. Reload the saved interval to recover.');
@@ -454,6 +457,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     }
   }
   try {
+    const back = returns.returned;
+    if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
+      balance: getState().money, booked: true, stamp: {season: back.season, week}});
+    for (const notice of missionReturnNotices(back)) if (current()) bus.emitSettled('ui:notify', notice, current);
     for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);

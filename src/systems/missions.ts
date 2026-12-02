@@ -1,9 +1,13 @@
 // src/systems/missions.ts — the club loop's mission rules (#995,
-// docs/specs/club-loop-stage-3a.md: Missions, Who can go, Time away). Pure: no
-// store, no dice, nothing saved and nothing the match engine reads. Offers turn up
-// and lapse in missionOffers.ts (#996); sending and returning (missionCommit.ts) in
-// #997, which confirms the same previewMission the coach was shown.
-import type { GameState, MissionOffer, Player } from '../core/state';
+// docs/specs/club-loop-stage-3a.md: Missions, Who can go, Time away, Send and
+// return). Pure: no store, no dice, nothing saved and nothing the match engine
+// reads. Offers turn up and lapse in missionOffers.ts (#996). Sending, the weekly
+// count and the return are here (#997); missionCommit.ts confirms the same
+// previewMission the coach was shown, and time.ts settles the return with the slot.
+import type { Events } from '../core/events';
+import type { GameState, MissionOffer, MissionOut, MissionReceipt, Player } from '../core/state';
+import { emptyFinance } from '../core/state';
+import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
@@ -239,4 +243,130 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
         : { kind: 'recruit', group: ask!, maxAge: scoutLevel >= BUSH_BUS_YOUNG_LEVEL ? BUSH_BUS_MAX_AGE : null },
     },
   };
+}
+
+// ── Send and return (#997) ───────────────────────────────────────────────────
+
+/** The ledger reason the Roundabout's fee is booked under: `mission: roundabout`. */
+export function missionIncomeReason(missionId: MissionId): string {
+  return `mission: ${missionId}`;
+}
+
+/** The calendar count the career is on: the slots settled so far (as #996 counts an offer). */
+function calendarCount(state: GameState): number {
+  return state.competitions?.calendar?.elapsedIntervals ?? 0;
+}
+
+/**
+ * Send the previewed player: the price comes off, the mission is out from this
+ * calendar count with all its weeks to go, and the offer is used up. One state
+ * change, so missionCommit.ts saves it whole. The lineup keeps his seat.
+ */
+export function applyMission(state: GameState, preview: MissionPreview): GameState {
+  const m = state.clubLoop.missions;
+  const out: MissionOut = { missionId: preview.missionId, playerId: preview.playerId, playerName: preview.playerName,
+    season: state.season, leftAt: calendarCount(state), weeksToGo: MISSIONS[preview.missionId].weeks, ask: preview.ask,
+    smartsPaid: preview.cost.smarts };
+  const balances = Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - preview.cost[c]])) as Record<ClubCurrency, number>;
+  return { ...state, clubLoop: { ...state.clubLoop, ...balances,
+    missions: { ...m, offers: m.offers.filter(o => o.missionId !== preview.missionId), out } } };
+}
+
+/** What a call home would end: the mission out now. */
+export interface CallHomePreview {
+  missionId: MissionId;
+  playerId: string;
+  playerName: string;
+  season: number;
+  leftAt: number;
+  weeksToGo: 1 | 2;
+  /** The Smarts already paid. Not refunded. */
+  smartsPaid: number;
+  /** The week he is back for: this one. */
+  backWeek: number;
+}
+
+/** What calling the mission home ends, or a refusal when nobody is out. */
+export function previewCallHome(state: GameState): { ok: true; preview: CallHomePreview } | { ok: false; reason: 'none'; message: string } {
+  const out = clubLoopOn(state) ? state.clubLoop.missions.out : null;
+  if (!out || out.season !== state.season) return { ok: false, reason: 'none', message: 'Nobody is away on a job.' };
+  return { ok: true, preview: { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
+    leftAt: out.leftAt, weeksToGo: out.weeksToGo, smartsPaid: out.smartsPaid, backWeek: state.week } };
+}
+
+/**
+ * Call the mission off (decision 10): he is back for the next match, brings
+ * nothing, and the Smarts stay spent. The receipt says so (`calledHome`, no reward).
+ */
+export function callMissionHome(state: GameState): GameState {
+  const m = state.clubLoop.missions;
+  const out = m.out;
+  if (!out) return state;
+  const receipt: MissionReceipt = { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
+    leftAt: out.leftAt, backAt: calendarCount(state), calledHome: true, reward: null };
+  return { ...state, clubLoop: { ...state.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } };
+}
+
+export interface MissionReturn {
+  state: GameState;
+  /** The receipt for a mission that came back with this slot, or null. */
+  returned: MissionReceipt | null;
+}
+
+/**
+ * Count one settled League week for the mission that is out (#997). `state` is the
+ * career after the slot, on the next week with the calendar counted, as
+ * settleMissionOffers takes it; time.ts runs this just before the offers, under
+ * the club loop's paid-slot marker, so a slot counts once. On the last week the
+ * reward is paid, the receipt written and the player back, in this one change: a
+ * failed settlement or save leaves him away with nothing paid, and the retry pays
+ * once. Never reads or moves the shared dice.
+ */
+export function settleMissions(state: GameState): MissionReturn {
+  const m = state.clubLoop.missions;
+  const out = m.out;
+  if (!out) return { state, returned: null };
+  if (out.weeksToGo > 1)
+    return { state: { ...state, clubLoop: { ...state.clubLoop, missions: { ...m, out: { ...out, weeksToGo: 1 } } } }, returned: null };
+  const mission = MISSIONS[out.missionId];
+  // The Bush Bus's recruit is #998's; until then the bus can't be sent (missionCommit.ts).
+  if (mission.reward.kind !== 'cash') throw Error(`${mission.name} has no return built yet.`);
+  const amount = mission.reward.amount;
+  const receipt: MissionReceipt = { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
+    leftAt: out.leftAt, backAt: calendarCount(state), calledHome: false, reward: { kind: 'cash', amount } };
+  // Booked once, as income on this season's books (`mission: roundabout` falls on the Other line).
+  const finance = state.finance.some(f => f.season === out.season) ? state.finance : [...state.finance, emptyFinance(out.season)];
+  return {
+    state: { ...state, money: state.money + amount,
+      finance: finance.map(f => f.season === out.season ? { ...f, other: f.other + amount } : f),
+      clubLoop: { ...state.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } },
+    returned: receipt,
+  };
+}
+
+const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) => string>> = {
+  roundabout: (player, reward) => `${player} cut the ribbon, shook the mayor's hand and went round four times looking for the exit. `
+    + `The council paid up: ${reward}.`,
+  // #998 writes the bus's line with its recruit.
+  bushBus: player => `${player} is home from the bush.`,
+};
+const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
+  roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
+  bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`,
+};
+
+/** The News line and toast for a mission that has come back. */
+export function missionReturnText(receipt: MissionReceipt): string {
+  const reward = receipt.reward?.kind === 'cash' ? fmtMoney(receipt.reward.amount) : '';
+  return `${MISSIONS[receipt.missionId].name}: ${RETURN_LINES[receipt.missionId](receipt.playerName, reward)}`;
+}
+
+/** The News line and toast for a mission called home. */
+export function missionCalledHomeText(receipt: Pick<MissionReceipt, 'missionId' | 'playerName'>): string {
+  return `${MISSIONS[receipt.missionId].name}: ${CALLED_HOME_LINES[receipt.missionId](receipt.playerName)}`;
+}
+
+/** One News line and toast for a mission that came back with the slot. */
+export function missionReturnNotices(returned: MissionReceipt | null): Events['ui:notify'][] {
+  return returned ? [{ text: missionReturnText(returned), kind: 'success', from: 'coach' }] : [];
 }
