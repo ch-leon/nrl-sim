@@ -1,0 +1,480 @@
+# Club loop — Stage 3b: named sponsors
+
+The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
+(work item PP-23) with the ten choices listed under Decisions. Nothing here is built
+yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+the missions half is [Stage 3a](club-loop-stage-3a.md).
+
+The coach courts a list of named local businesses. Each one unlocks by a supporter
+milestone or a quest (the first needs only a Sponsor Board), is won over by
+spending Snags on sit-downs that fill a bar, and then gives one perk and, for seven
+of the eight, cash at matches. Scope is League careers with Card Week off. Nothing
+touches the match engine. The numbers are playtest defaults.
+
+Stage 3b ships in nine issues, built in order:
+
+| Issue | Adds | Section |
+| --- | --- | --- |
+| [#1017](https://github.com/ch-leon/nrl-sim/issues/1017) | Saved sponsor data and the sponsor list | Save section, The list |
+| [#1018](https://github.com/ch-leon/nrl-sim/issues/1018) | Quests counted and completed | Quests |
+| [#1019](https://github.com/ch-leon/nrl-sim/issues/1019) | The sit-down: preview, confirm, sign | Approaching a sponsor |
+| [#1020](https://github.com/ch-leon/nrl-sim/issues/1020) | Signed sponsors pay at each match | Match cash |
+| [#1021](https://github.com/ch-leon/nrl-sim/issues/1021) | Perks inside the club loop | Perks |
+| [#1022](https://github.com/ch-leon/nrl-sim/issues/1022) | Bolts & All's building discount | Perks |
+| [#1023](https://github.com/ch-leon/nrl-sim/issues/1023) | The Sponsors screen, News lines, Build and Guide copy | On screen |
+| [#1024](https://github.com/ch-leon/nrl-sim/issues/1024) | Three sponsor offer cards leave the News deck | News cards |
+| [#1025](https://github.com/ch-leon/nrl-sim/issues/1025) | QA coaches court sponsors, and the season table is checked | Season table |
+
+Every issue waits for Stage 2 to be built (#984 to #988), and #1025 also waits
+for Stage 2's QA issue (#989). Stage 3a's
+[#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (The Long Lunch) is already
+filed and waits for [#1019](https://github.com/ch-leon/nrl-sim/issues/1019); this spec gives it its numbers.
+
+## Decisions
+
+Leon's choices on 2 December 2026. A section that depends on one cites its number.
+
+| # | Question | Chosen |
+| --- | --- | --- |
+| 1 | How sponsors sit beside the Sponsor Board | The board is where the signs hang: 3, 5 or 8 sign spaces by level. Its own cash stays as it is |
+| 2 | How much a full list pays | About 15% on top of a season's match income |
+| 3 | How fast a sponsor can be courted | One sit-down a week, across all sponsors |
+| 4 | Do sponsors stay? | Yes, for good |
+| 5 | Which News cards become named sponsors | The car yard, the food truck and the pizza shorts. The jumper deal and the two "sponsor's upset" cards stay |
+| 6 | How a quest works | Always on, shown on the sponsor's row, no deadline and no way to fail |
+| 7 | The sports store before gear exists | Ship it now, paying cash, with its gear line marked as coming |
+| 8 | The list itself | The eight below |
+| 9 | When to start | After Stage 2 is built and Leon has played it |
+| 10 | What The Long Lunch does | Two steps with the sponsor that asked, for the price of one sit-down. Offered once a longer bar is half full |
+
+## The list
+
+`SPONSORS` in `src/data/sponsors.ts`. A sit-down is one approach: it costs Snags
+and fills one step of the sponsor's bar.
+
+| Sponsor | What it is | Unlocked by | Sit-downs | Pays | Perk |
+| --- | --- | --- | --- | --- | --- |
+| Dazza's Discount Utes | Car yard on the hill | Open once a Sponsor Board is placed | 2 × 15 Snags | 2% each match | Dazza lends the ute: Chase the Ute costs 6 Electrolytes, not 8 |
+| The Wandering Dim Sim | Food truck | 1,350 supporters (`regulars`) | 3 × 20 Snags | 4% each home game | +2 Snags a week |
+| Dummy-Half Pizza | Pizza shop | Quest: win the derby | 3 × 20 Snags | 5% each win | A feed after a win: +3 Electrolytes |
+| Sheds FM | Local radio | Quest: run three outreach days | 3 × 25 Snags | No cash | Every outreach day brings 30 more supporters |
+| Crackin' Backs Physio | Physio clinic | Quest: place a Physio Centre | 4 × 25 Snags | 2% each match | Ice baths cost 4 Electrolytes, not 8 |
+| Studs & Duds Sports | Sports store | 1,800 supporters (`gotASong`) | 4 × 30 Snags | 3% each match | A pair of boots for the kit bag (the gear hook, Stage 4) |
+| Bolts & All Hardware | Hardware store | 2,400 supporters (`awayBus`) | 5 × 40 Snags | 3% each match | Buildings and upgrades cost 10% less |
+| Big Reg's Worm Farm | Front of the jumper | 3,000 supporters (`wholeTown`) | 6 × 50 Snags | 6% each match | Reg's accountant does the books: +3 Smarts a week |
+
+- Percentages are of the league's match base ($8,000 Local, $12,000 Championship,
+  $18,000 Premier), the way the Sponsor Board is paid. The screens show dollars:
+  Dazza's is $160 a match in Local.
+- All eight sit-down bars together cost 945 Snags.
+- Ids, in the table's order: `dazzasUtes`, `wanderingDimSim`, `dummyHalfPizza`,
+  `shedsFm`, `crackinBacks`, `studsAndDuds`, `boltsAndAll`, `bigRegs`. They are
+  saved, and Stage 4 reads them, so they do not change once built.
+- Every business is made up. None is a real company or a play on one.
+
+Changes from the first-draft table on the systems catalogue board, and why:
+
+- **Pizza shop.** "Morale lift after a win" became Electrolytes. Morale feeds match
+  strength, and Stage 2 kept it out of the loop for that reason.
+- **Physio clinic.** "Send a player to open the clinic" would need a mission that
+  Stage 3a does not have; the quest is a Physio Centre instead. "Injuries heal faster"
+  became half-price Ice baths, so it does not stack with the Physio Centre and the
+  Medical Bay.
+- **Local radio.** "More supporters from each win" became more from each outreach
+  day. An ordinary league win does not move supporters today, so there was nothing
+  to add to. At nine outreach days a season this is worth up to 270 supporters.
+- **Car yard.** Given a perk, so every sponsor has one.
+- **Front of the jumper.** New, to use the 3,000 milestone Stage 2 left open.
+
+## The Sponsor Board
+
+(Decision 1.) The board is where the signs hang.
+
+| Sponsor Board | Sign spaces | Its own cash (unchanged) |
+| --- | ---: | --- |
+| None | 0. The Sponsors screen says to build one | Nothing |
+| Level 1 ($10,000) | 3 | 3% each match: $240 in Local |
+| Level 2 (+$20,000) | 5 | 9%: $720 |
+| Level 3 (+$30,000) | 8 | 18%: $1,440 |
+
+- A sit-down needs a free sign space for the sponsor it would sign. With the
+  spaces full, courting waits for the next board level.
+- The first sponsors signed, in the order they signed, hold the spaces. If the
+  board is removed, or rebuilt at a lower level, the sponsors past the last space
+  stop paying and their perks stop, until there is space again. Nothing is lost.
+- The board's own match cash, its weekly Snags and its outreach day do not change.
+  `matchCashQuote` is not touched, so Card Week careers and rival clubs are as
+  before.
+
+**Why not retune the board.** On its own cash a board level takes about 42 matches
+to pay for itself in Local at every level (28 in Championship, 19 in Premier), which
+is three seasons. With sign spaces, level 1 and its first three sponsors bring
+about $760 a match in Local once all three are signed, and pay the $10,000 back
+in about 13 matches from then. The fix comes from what the board holds, not from
+a new rate.
+
+## Quests
+
+(Decision 6.) Three sponsors want to see something first. `SPONSOR_QUESTS` in
+`src/data/sponsors.ts`; the counting is in `src/systems/sponsorQuests.ts`.
+
+| Quest | For | Counts | Target |
+| --- | --- | --- | ---: |
+| Win the derby | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 |
+| Get on the radio's good side | Sheds FM | Outreach days run | 3 |
+| Show them a treatment table | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
+
+- **Offered.** A quest is on its sponsor's row from the first time the Sponsors
+  screen opens: what the sponsor wants and how far along it is ("1 of 3 outreach
+  days"). There is nothing to accept.
+- **Tracked.** One saved count for each quest. Counting starts when the career
+  starts, board or no board. A derby win is counted when the fixture's result is
+  committed, an outreach day when it is confirmed, and the Physio Centre when a slot
+  settles.
+- **Completed.** In the same saved change as the thing that completed it. A News
+  line and a toast say so, and the sponsor can be approached. A completed quest is
+  kept: removing the Physio Centre later does not undo it.
+- No deadline, no penalty and no dice. A forfeit or a walkover is not a derby win.
+- **The derby rival comes from the club's own division.** `derbyRival`
+  (`src/systems/derby.ts`) picks the nearest of all the career's clubs, and for
+  most clubs that one is in another division and is never met in the league: a
+  Sydney club in the Local League has a Premier League club as its nearest. The
+  quest runs the same rule over the division's clubs only, the way the board's
+  objectives narrow their field (`generateLeagueObjectives`), so the rival is a
+  club met twice a season. The row names it ("Beat the Scorpions in the league").
+  It can change when the club changes division. What the rest of the game calls a
+  derby is not changed.
+- A club with no rival in its division gets "win three league matches" as the
+  pizza quest. That is any club whose own ground, or every other ground in its
+  division, has no map location, which today is every UK career.
+
+## Approaching a sponsor
+
+`src/systems/sponsors.ts` holds the rules; `src/systems/sponsorCommit.ts` saves a
+sit-down, built the way Stage 1's drill action and Stage 2's outreach action are.
+
+- A sit-down costs the sponsor's price in Snags and fills one step of its bar. The
+  price and the step are fixed. There is no chance of failing and no cash cost.
+- **One sit-down a week** across all sponsors (decision 3): after one, the next
+  can run once another League slot has settled.
+- The last step signs the sponsor. It takes a sign space and pays from the next
+  match that kicks off. Its perk starts at once.
+- Signed sponsors stay signed (decision 4). Nothing renews and nothing expires.
+- A part-filled bar is kept for as long as it takes.
+
+`sponsorOptions` gives every sponsor its state, and the reason it can't be
+approached, or none:
+
+| Reason | When |
+| --- | --- |
+| `no-board` | No Sponsor Board is placed |
+| `locked` | Its milestone isn't reached or its quest isn't done (with what is missing) |
+| `no-space` | Every sign space is taken (with the board level that adds more) |
+| `too-soon` | A sit-down has already run this week |
+| `short` | Too few Snags (with how many more) |
+| `signed` | Already signed |
+| `at-lunch` | The club's player is at lunch with this sponsor (added by #1002) |
+
+### Preview and confirm
+
+`previewSitDown` is the one calculation: the price, the Snags left, the bar before
+and after, and whether this step signs the sponsor (with what it then pays and
+gives). `confirmSitDown` recomputes it against the live career and applies nothing
+if anything changed, returning the new preview. It refuses under the same holds as
+a drill. The Snags, the bar, the signing and the week's marker go into one
+candidate career, saved through the active slot before it is installed. A failed
+save spends nothing and changes nothing.
+
+## The Long Lunch
+
+(Decision 10.) [Stage 3a](club-loop-stage-3a.md) names this mission and
+fixes its shape: the club's highest-rated fit player goes for one week, misses
+that week's match and earns no XP for it; it is priced in Snags, needs a placed
+Sponsor Board, stays on offer for three weeks and then lapses. It left three things
+to this spec. Issue [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) builds
+it once Stage 3b's sit-downs exist.
+
+- **Which sponsor, and how much.** The sponsor the offer is for. The lunch fills
+  **two steps** of its bar when the player returns, in the same save as the settled
+  week (reward kind `sponsorProgress`, with the sponsor's id and the steps on its
+  receipt).
+- **How the offer says which sponsor.** Stage 3a saves why an offer turned up
+  (`random`, or a trigger's name), and nothing else about it. The lunch's reason is
+  a trigger name for each of the four sponsors it can be for: `lunch:crackinBacks`,
+  `lunch:studsAndDuds`, `lunch:boltsAndAll` and `lunch:bigRegs`. #1002 adds the
+  four to the offer reasons Stage 3a's validation knows. Nothing new is saved on
+  the mission: when the lunch is taken the sponsor's id goes on the end of
+  `sponsors.lunched`, and while a Long Lunch is out its sponsor is the last id
+  there. So Stage 3a's saved shape does not change.
+- **The price** is one sit-down with that sponsor: 25 Snags for Crackin' Backs, 30
+  for Studs & Duds, 40 for Bolts & All, 50 for Big Reg. Two steps for the price of
+  one, and the best player misses a match.
+- **What makes it turn up.** When a slot settles, a sponsor is ready for lunch if
+  it is unlocked, not signed, has not had a lunch, a sign space is free, and its
+  bar is at least half full with two or more steps still to go. If one is ready,
+  the offer is posted for the one with the largest share of its bar filled; a tie
+  goes to the one earlier in the list (`postMissionOffer`; Mick: "They want to meet
+  the star"). Stage 3a's rules apply (Weeks 5 to 23, one Long Lunch open or out at
+  a time), and one of this spec's own: not within four weeks of the last Long Lunch
+  offer.
+  - That is the four longer bars only: after the second sit-down with Crackin'
+    Backs or Studs & Duds, and the third with Bolts & All or Big Reg. The three
+    short bars never reach it.
+  - One lunch for each sponsor. An offer that lapses comes back while the sponsor
+    is still ready.
+- **While the offer is open**, sit-downs with that sponsor carry on. The lunch's
+  preview says how many steps it will add: two, or one if only one is left. Steps
+  never run past the end of the bar. If the sponsor signs first, the lunch can't be
+  taken (reason `signed`) and the offer lapses in its own time.
+- **Too few Snags** is the lunch's "can't afford" reason, counted in Snags (Stage
+  3a's other missions count Smarts).
+- **While he is at lunch**, sit-downs with that sponsor are closed (`at-lunch`:
+  "He's at lunch with them now"). Sit-downs with other sponsors run as usual, and
+  the lunch does not use up the week's sit-down.
+- **Coming back.** If the two steps finish the bar, the sponsor signs, as the last
+  sit-down would. If every sign space has been taken in the meantime, the bar
+  stops one step short and waits for space.
+- **Called home early** (Stage 3a's rule): no steps, no refund, and that sponsor's
+  lunch is used up.
+- Taking all four lunches cuts the Snags for the full list from 945 to 800.
+
+`addSponsorSteps(state, id, steps)` is the one rule the return uses. It is built
+with the sit-down (#1019) and nothing calls it until #1002.
+
+The first-draft board also had "send a player to open the clinic" as the physio's
+quest. Stage 3a has no such mission and this spec does not ask for one: the quest
+is a Physio Centre (Quests, above). Staff missions are out of Stage 3a, and nothing
+here leans on one.
+
+## Match cash
+
+- A signed sponsor with a sign space pays at each of the club's played matches:
+  league rounds, finals and Open Cup ties. Trials, byes, forfeits and cancelled
+  matches pay nothing, as for the Sponsor Board.
+- "Each match" pays home, away or neutral. "Each home game" pays at the club's own
+  ground only. "Each win" pays on a win only.
+- The amount is the sponsor's percentage of that match's match base, the same
+  figure the rest of the match's cash uses.
+- **Paid once, with the match's other cash.** The sponsors paying are fixed at
+  kick-off and paid when the result is accepted, in the same saved change as the
+  base, home and Sponsor Board cash. A reload, a held match or a retried save never
+  pays twice.
+- The cash goes to the season books' sponsor line. The match report lists each
+  sponsor's payment by name.
+- Rival clubs have no named sponsors.
+
+This needs one saved addition outside `clubLoop`: each match's kick-off record
+(`GameState.matchIncome`) keeps which sponsors were paying, and its receipt keeps
+what each paid.
+
+## Perks
+
+One read model, `sponsorPerkOn(state, id)`: the sponsor is signed and has a sign
+space. Each perk is read where its rule already lives. `sponsorSigned(state, id)`
+is the plainer question, true from the moment a sponsor signs whatever happens to
+the board; it is the one gear asks.
+
+| Perk | Read by |
+| --- | --- |
+| Chase the Ute costs 6 Electrolytes | The drill price (`previewDrill`) |
+| Ice baths cost 4 Electrolytes | The drill price |
+| +2 Snags a week, +3 Smarts a week | The weekly income read model (Stage 2's `weeklyClubIncome`), as a "Sponsors" line |
+| +3 Electrolytes after a win | Paid with the match's sponsor cash, on the same matches |
+| +30 supporters on every outreach day | The outreach preview. The 3,300 top still holds |
+| Buildings and upgrades cost 10% less | One build-price read model used by the Build screen, the purchase and its undo. Rounded to the nearest $100 |
+| A pair of boots for the kit bag | Nothing in Stage 3b; the row says the boots are on their way. Stage 4 hands the item over when the sponsor signs and asks `sponsorSigned(state, 'studsAndDuds')` ([#1014](https://github.com/ch-leon/nrl-sim/issues/1014)). The club keeps it whatever happens to the board |
+
+- No perk reaches into a match, touches morale or XP, or rolls dice, so adding
+  them reshuffles no seed.
+- Four perks do buy more drills: cheaper Chase the Ute and Ice baths, Electrolytes
+  after a win, and Smarts each week. A squad with those sponsors grows a little
+  faster and gets off the injury list a little sooner, so its later matches change
+  through the squad, not through the engine. For scale, at Stage 1's 8 a session
+  and 1.5 stat points a full session: Big Reg's 75 Smarts a season is about nine
+  sessions (14 points), the pizza shop's 21 Electrolytes under three (4 points),
+  and Dazza's makes Chase the Ute a quarter cheaper. XP alone is 101 points a
+  season in Stage 1's progression table. [#547](https://github.com/ch-leon/nrl-sim/issues/547) owns the tuning of growth and
+  should count these.
+- A perk shows where it applies: the drill's price is struck through with the new
+  one, the build tile shows the discount, the outreach preview shows the extra 30.
+
+## News cards
+
+Six News cards are about a sponsor today (decision 5).
+
+| Card | Today | Stage 3b |
+| --- | --- | --- |
+| Car yard on the hill (`billboardSponsor`) | $5,000 once | Becomes Dazza's Discount Utes. Not drawn in a club loop career |
+| A feed by the gate (`foodTruck`) | $250 a week for 8 weeks | Becomes The Wandering Dim Sim. Not drawn |
+| Pizza on the shorts (`shortsSponsor`) | $2,000 a win for 4 weeks | Becomes Dummy-Half Pizza. Not drawn |
+| Jumpers for sale (`merchDeal`) | $7,000, or $900 a week for 12 weeks | Stays. A one-off rights sale with a real choice in it |
+| The sponsor's on the phone (`sponsorJitters`) | Lunch for $2,000, or lose supporters | Stays as written |
+| The sponsor got the video (`baliHangover`) | Lunch for $3,000, or lose supporters | Stays as written |
+
+- The three cards get a mark of their own, `signedAsSponsor`, read by the same
+  eligibility rule as Stage 2's `bookedAsOutreach` (#988): a marked card is never
+  eligible in a club loop career. Their definitions and ids stay, so a card already
+  waiting in a save
+  is answered as written, a pizza or food truck payment already running finishes
+  its weeks, and Card Week careers draw all three as before.
+- Nothing replaces them. In a club loop career the deck goes from 26 cards (after
+  Stage 2) to 23. The weekly chance of a card is unchanged.
+- The two "sponsor's upset" cards never cost the club a named sponsor. Naming the
+  signed sponsor in their text is left for a later copy pass; until then
+  `sponsorJitters` can say "the jersey sponsor" before Big Reg has signed.
+- The deck has its own dice. Taking cards out changes which News cards a career
+  draws from then on. It does not change any match.
+
+## Card Week sponsor deals
+
+`src/systems/sponsorDeals.ts` is the Card Week version: one deal at a time, taken
+from a card, with a target that can fail (win 3 of 5, win the next Cup tie, start
+two players aged 21 or under for four matches) and a single cash payout.
+
+- **Reused:** where it hooks in. A newly committed fixture already passes through
+  `settleSponsorFixture` (`commitFixtureResult`, `src/systems/competitionCalendar.ts`),
+  which is the one place a result is seen exactly once; the derby quest counts
+  there. Its checks for "our fixture", "a league or finals match" and "played, not
+  forfeited" move to a shared helper both use.
+- **Not reused:** its saved deal (it lives in `cardWeek`, holds one deal and
+  records a pass or fail) and its targets as written, because a quest here cannot
+  fail.
+- **Left alone:** Card Week careers. They keep their deals and never see named
+  sponsors.
+- **For later:** "start two young players for four matches" would make a good
+  quest for a ninth sponsor.
+
+## Save section
+
+Stage 3b adds one part to `GameState.clubLoop`.
+
+| Key | Holds |
+| --- | --- |
+| `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
+| `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
+| `sponsors.lastSitDown` | The calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) of the slot the last sit-down ran in. Absent until one has run |
+| `sponsors.quests` | For each quest: its count so far, from 0 to its target. A quest at its target is done and stays done |
+| `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch. Empty until #1002 is built |
+
+And, outside `clubLoop`, the sponsors paying at each match on its kick-off record
+(Match cash, above).
+
+### Version and migration
+
+The next free save version when the first issue is built. This spec does not pick
+one: other stages are being planned at the same time.
+
+- A new career starts with no sponsor signed, no bar started and every quest at 0.
+- An older save gets the same. A Physio Centre already placed completes its quest
+  at the next settled slot. Outreach days run before the migration are not counted.
+- Save validation refuses an unknown sponsor or quest id, a repeated signed id, a
+  sponsor both signed and part-courted, a step count that is zero, fractional or
+  at or past the sponsor's total, a quest count that is negative, fractional or
+  past its target, and a `lastSitDown` later than the career's calendar. It refuses a
+  `lunched` id that is repeated or is not one of the four lunch sponsors, and a
+  Long Lunch that is out while `lunched` is empty (from #1002). It accepts more
+  signed sponsors than sign spaces, because a board can be removed. Load,
+  import and export use the same checks.
+
+## On screen
+
+- **Office ▸ Sponsors**, in club loop careers. It shows:
+  - the sign spaces used and free, and what the next board level adds;
+  - the Snags balance, and whether a sit-down can run this week;
+  - each sponsor on a row: its name and a one-line gag, what it pays in dollars at
+    the club's league, its perk, and one of: how to unlock it (a milestone with the
+    supporters still to go, or a quest with its count), its bar and the price of
+    the next sit-down, or "Signed";
+  - what the signed sponsors have paid this season.
+  - With no Sponsor Board, the list still shows, greyed, under "Build a Sponsor
+    Board. Nobody signs with a club that has nowhere to hang the sign."
+- **A sit-down.** Pick a sponsor, see the price, the Snags left and the bar before
+  and after, then confirm or cancel. The step that signs shows what the sponsor
+  pays and gives.
+- **News lines and toasts** when a sponsor unlocks (milestone or quest), and when
+  one signs.
+- **Match report.** Each sponsor's payment by name, under the match's cash.
+- **Supporters screen.** A milestone's "what it brings" line names its sponsor.
+- **Build and the facility card.** The Sponsor Board says its sign spaces now and
+  at the next level.
+- **The Guide.** A Sponsors section: the board, sit-downs, quests, what pays when.
+- **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
+  and Supporters screens are checked.
+
+Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
+
+- Dazza's Discount Utes: "Every ute a bargain. Some of them start."
+- The Wandering Dim Sim: "Never parked in the same spot twice. Council's still
+  looking."
+- Dummy-Half Pizza: "Gets it out quick. Not always to the right bloke."
+- Sheds FM: "Three listeners and one of them's the coach's mum."
+- Crackin' Backs Physio: "You'll walk out. Eventually."
+- Studs & Duds Sports: "Half the shop's boots. The other half's regret."
+- Bolts & All Hardware: "If they don't stock it, you didn't need it."
+- Big Reg's Worm Farm: "Nobody asked for worms on the jumper. Reg paid anyway."
+- Mick, first visit: "Sponsors, coach. You don't ask them for money. You turn up
+  with a tray of snags and let them think it was their idea."
+- Signed: "Dazza's sign is up on the hill. He's put the phone number on it twice."
+- No space: "The board's full, coach. Either buy a bigger board or stop being so
+  popular."
+
+## Season table
+
+Arithmetic from the tables above. A season is 14 league rounds, seven at home, with
+seven wins and two trials, at a ground with no Grandstand. Finals and Open Cup ties
+pay more on top and are left out. These are estimates; #1025 replaces them with figures a test checks.
+
+| A season pays | Local | Championship | Premier |
+| --- | ---: | ---: | ---: |
+| Match income (base, home games, wins, trials) | $149,600 | $224,400 | $336,600 |
+| Sponsor Board, level 1 / 2 / 3 | $3,360 / $10,080 / $20,160 | $5,040 / $15,120 / $30,240 | $7,560 / $22,680 / $45,360 |
+| Dazza's Discount Utes | $2,240 | $3,360 | $5,040 |
+| The Wandering Dim Sim | $2,240 | $3,360 | $5,040 |
+| Dummy-Half Pizza | $2,800 | $4,200 | $6,300 |
+| Sheds FM | $0 | $0 | $0 |
+| Crackin' Backs Physio | $2,240 | $3,360 | $5,040 |
+| Studs & Duds Sports | $3,360 | $5,040 | $7,560 |
+| Bolts & All Hardware | $3,360 | $5,040 | $7,560 |
+| Big Reg's Worm Farm | $6,720 | $10,080 | $15,120 |
+| **All eight sponsors** | **$22,960** | **$34,440** | **$51,660** |
+| All eight, against match income | 15% | 15% | 15% |
+| Level-3 board and all eight | $43,120 (29%) | $64,680 (29%) | $97,020 (29%) |
+
+- **With a Grandstand** the home gate is bigger and the sponsors' share is smaller:
+  at level 3, Local match income is $200,000 and all eight sponsors are 11.5% of
+  it (14.5% at level 1, 13.1% at level 2). A club with the full list will likely
+  have one.
+- **The first three.** A level-1 board with Dazza's, the Dim Sim and the pizza
+  shop brings about $10,600 over a full Local season, 7% on top of match income.
+  That is the rate once all three are signed. The Dim Sim needs 1,350 supporters
+  and the pizza shop a derby win, so the first season sees only part of it. The
+  three News cards those replace paid $5,000, $2,000 and up to $8,000 when they
+  turned up, so early on this is close to a swap, made steady.
+- **The full list is a long game.** It needs a level-3 board ($60,000 in all),
+  945 Snags, and 3,000 supporters, which takes more than one title.
+- **Snags.** A new club with a Canteen and a Sponsor Board makes 11 Snags a week
+  and Stage 2's outreach can use about 10 of them, so early on a sit-down is a
+  choice against an outreach day. A built-up club makes about 32 a week and
+  outreach uses about 11, so sponsors soak up Stage 2's spare Snags for a couple
+  of seasons. A rough count puts the whole list at about four seasons (#1025
+  reports the real figure): Snags are the wait early, supporters late. Once it is
+  signed the spare comes back, and the Dim Sim adds 50 a season to it.
+- Bolts & All's 10% is worth $9,000 on a level-3 Grandstand and nothing to a club
+  that has finished building.
+
+## Not in Stage 3b
+
+- Missions themselves (Stage 3a). The Long Lunch is specified here and built by
+  [#1002](https://github.com/ch-leon/nrl-sim/issues/1002), after #1019.
+- Gear (Stage 4, `club-loop-stage-4.md`). Stage 3b only names the hook on Studs &
+  Duds Sports. Stage 4's [#1014](https://github.com/ch-leon/nrl-sim/issues/1014)
+  also has Crackin' Backs Physio hand over an item when it signs, on top of its
+  ice-bath perk; that item and its rules belong to Stage 4. Stage 3b kept "injuries
+  heal faster" off the physio so it would not stack with the Physio Centre and the
+  Medical Bay. Whether Stage 4's strapping tape should is Stage 4's call. Stage 4's
+  boot deal also pays cash outside the season table here.
+- Losing a sponsor, renewals, and sponsors that change with the league.
+- Any change to the Sponsor Board's own cash, or to `matchCashQuote`.
+- New art for signs on the board or the hill. [#824](https://github.com/ch-leon/nrl-sim/issues/824) owns the ground's look.
+- Card Week careers, and the Card Week sponsor deals.
+- The match engine. Nothing here touches it.
