@@ -96,13 +96,13 @@ describe('wildcard odds', () => {
     const runs = Array.from({ length: 40 }, (_, i) => play(i + 1));
     const calm = runs.find((r) => r.rolls?.[0] === false)!;
     const wild = runs.find((r) => r.rolls?.[0] === true && r.banned)!;
-    expect(calm.news[0]!.text).toBe('The squad is off to Bali. No incident: squad morale +6.');
+    expect(calm.news[0]!.text).toBe('The boys are off to Bali. The group chat\'s switched to airport photos. No incident: squad morale +6.');
     expect(calm.news.some((n) => n.text.includes('$2,500') || n.text.includes('ban'))).toBe(false);
     expect(calm.money).toEqual([]);
-    expect(wild.news[0]!.text).toBe('The squad is off to Bali. (squad morale +6)');
+    expect(wild.news[0]!.text).toBe('The boys are off to Bali. The group chat\'s switched to airport photos. (squad morale +6)');
     const incident = wild.news.find((n) => n.kind === 'danger')!;
     expect(incident.text).toContain(`Out ${wild.banned!.weeks} weeks. Also: −$2,500, reputation -2, board patience -1.`);
-    expect(wild.money).toEqual([{ amount: -2_500, reason: 'event: Trip to Bali' }]);
+    expect(wild.money).toEqual([{ amount: -2_500, reason: 'event: Bali with the boys' }]);
   });
 
   it('outcomeTail: sure effects in brackets, a missed risk as "No incident"', () => {
@@ -417,7 +417,7 @@ describe('the deck the soak actually takes', () => {
     for (const c of EVENT_CARDS) {
       if (c.id === 'baliTrip') {
         expect(c.defaultChoice).toBe(1);
-        expect(c.choices[0]!.label).toBe('Let them go');
+        expect(c.choices[0]!.label).toBe('Give them the trip');
         continue;
       }
       expect(c.choices[0]!.effects.some((e) => e.kind === 'suspend' || e.kind === 'chance')).toBe(false);
@@ -455,7 +455,7 @@ describe('wildcard polish', () => {
     const due = eventsTick({ ...s, week: 2 });
     expect(due.money).toEqual([]);
     expect(due.state.eventDeck.pending.some((ev) => ev.id === 'polish')).toBe(false);
-    expect(due.news.some((n) => n.text.includes('No answer') && n.text.includes('rode it out'))).toBe(true);
+    expect(due.news.some((n) => n.text.includes('No answer') && n.text.includes('let the footage run its course'))).toBe(true);
     expect(due.state.reputation).toBe(Math.max(1, s.reputation - 2));
     expect(due.state.boardPatience).toBe(s.boardPatience - 1);
     expect(resolveEvent(s, 'polish', 0, 1)!.money[0]!.amount).toBe(-3_000);
