@@ -25,7 +25,7 @@ import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
 import { clubReservations } from '../../systems/playerAvailability';
-import { nextReservation, reservationText, tripLabel } from '../playerReservations';
+import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { balanceRow, ensureLoopStyles } from '../clubLoop';
 import { openDrillsScreen } from './drills';
+import { openMissionsScreen } from './missions';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
 export type SquadTab = 'squad' | 'lineup' | 'recruit';
@@ -75,7 +76,7 @@ export function squadMore(): HTMLButtonElement {
   const btn = button('⋯', () => (tray ? close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills and training' : 'Plan, plays and training');
+  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions and training' : 'Plan, plays and training');
   btn.setAttribute('data-squad-more', '');
   btn.title = 'Game plan, set plays and training focus';
   const outside = (e: Event): void => {
@@ -127,8 +128,19 @@ export function squadMore(): HTMLButtonElement {
       drills.setAttribute('role', 'menuitem');
       drills.title = 'Spend Electrolytes and Smarts on up to three players at a time';
     }
+    // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
+    const missions = drills ? button('', () => { close(); openMissionsScreen(() => openSquadScreen()); }) : null;
+    if (missions) {
+      const offers = getState().clubLoop.missions.offers.length;
+      missions.classList.add('nrl-squad-drills');
+      missions.append(el('span', { text: 'Missions' }), el('span', { class: 'nrl-squad-missions-note', text: offers ? `${offers} on offer` : 'Away and on offer' }));
+      missions.setAttribute('data-squad-missions', '');
+      missions.setAttribute('aria-haspopup', 'dialog');
+      missions.setAttribute('role', 'menuitem');
+      missions.title = 'Who’s away, the jobs on offer, the camp and the contests';
+    }
     const t = el('div', { class: 'nrl-pop nrl-squad-more-tray', attrs: { role: 'menu' } },
-      plan, plays, ...(drills ? [drills] : []),
+      plan, plays, ...(drills ? [drills] : []), ...(missions ? [missions] : []),
       el('div', { class: 'nrl-squad-more-label', text: `Training: ${focusLabel(focusNow())}`, attrs: { 'data-focus-menu': '' } }),
       focus,
       el('div', { class: 'nrl-pop-note', text: focusLine(focusNow()) }));
@@ -288,10 +300,10 @@ function openSquadList(): void {
         const injured = p.injuredWeeks > 0;
         const absence = reservationText(trips, p.id);
         const trip = nextReservation(trips,p.id);
-        const inSide = trip ? tripLabel(trip) : no ? (no <= 9 ? `#${no}` : 'Bench') : onBench.has(p.id) ? 'Bench' : '—';
+        const inSide = trip ? tripShort(trip) : no ? (no <= 9 ? `#${no}` : 'Bench') : onBench.has(p.id) ? 'Bench' : '—';
         const row = tableRow(p, [
           el('img', { class: 'nrl-squad-face', attrs: { src: portraitDataUrl(p.id, kit), alt: '', width: '28', height: '32' } }),
-          whoCell(p.name, trip ? `${tripLabel(trip)} · Back W${trip.week+1}` : availabilityNote(p), traitChips(p), ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined),
+          whoCell(p.name, trip ? tripLine(trip, { camp: 'label' }) : availabilityNote(p), traitChips(p), ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined),
           el('span', { class: 'nrl-row-pos', text: posShort(p.position), attrs: { title: positionLabel(p.position) } }),
           starsEl(playerStars(p), { size: 12, class: 'nrl-row-ovr' }),
           ...statCells,
@@ -301,7 +313,7 @@ function openSquadList(): void {
           el('span', { class: 'nrl-num nrl-squad-inside', text: inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
         ], () => openPlayerPage(p, { kind: 'squad' }));
         if (absence) {
-          row.setAttribute(trip && tripLabel(trip)==='Contest' ? 'data-challenge-absence' : 'data-camp-absence', p.id);
+          row.setAttribute(trip ? tripAttr(trip) : 'data-camp-absence', p.id);
           row.setAttribute('aria-label', `${p.name}, ${absence}. Open player page.`);
           row.title = absence;
         }

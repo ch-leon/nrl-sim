@@ -106,19 +106,3 @@ export function confirmCallHome(preview: CallHomePreview): CallHomeResult {
   bus.emit('ui:notify', { text: missionCalledHomeText(fresh.preview), kind: 'info', from: 'coach' });
   return { ok: true, state: candidate, preview: fresh.preview };
 }
-
-/**
- * The developer hook (`?e2e` builds expose it as `window.__nrlMissions`): send
- * `playerId` on the open `missionId` offer in one step, or call the mission home.
- * The Missions screen (#999) replaces it with preview, then confirm.
- */
-export const missionDevHook = {
-  send(missionId: MissionId, playerId: string, ask: PositionGroup | null = null): MissionConfirmResult {
-    const preview = captureMissionPreview(missionId, playerId, ask);
-    return preview.ok ? confirmMission(preview.preview) : preview;
-  },
-  callHome(): CallHomeResult {
-    const preview = captureCallHomePreview();
-    return preview.ok ? confirmCallHome(preview.preview) : preview;
-  },
-};

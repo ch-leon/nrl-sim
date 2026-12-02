@@ -68,3 +68,8 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
 export function missionReservationId(season: number, missionId: MissionId): string {
   return `mission:${season}:${missionId}`;
 }
+
+/** Whether a reservation id is a mission's (`missionReservationId`), not the camp's or a contest's. */
+export function isMissionReservationId(id: string): boolean {
+  return id.startsWith('mission:');
+}

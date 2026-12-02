@@ -1,0 +1,486 @@
+// tests/ui/screens/missions.test.ts — the Missions screen (#999) on the stand-in DOM, on
+// a saved week-6 League career: Squad ▸ ⋯ ▸ Missions (and none in a Card Week career);
+// the offers with their terms, or why one can't be taken; the send flow (offer, player,
+// the ask, confirm) reaching confirmMission with the previewed values, Cancel spending
+// nothing, `changed`, `held` and `storage`; him away after a confirm and after a reload;
+// CALL HOME; the receipts; the camp and contest rows opening their existing screens; the
+// Events list's mission rows; Lineup, Squad and the player page naming the mission and
+// the week he is back for; and the Scout Office's and the Guide's lines.
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus, type Events } from '../../../src/core/events';
+import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
+import { getState, loadState, newCardWeek, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
+import { liveMatchKey, slotKey } from '../../../src/core/storageKeys';
+import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
+import { FACILITY_CATALOG } from '../../../src/data/facility';
+import { MISSIONS, type MissionId } from '../../../src/data/missions';
+import { starsForOverall } from '../../../src/data/player';
+import { firstGradeIds, missionBlockText, previewMission } from '../../../src/systems/missions';
+import { clubReservations } from '../../../src/systems/playerAvailability';
+import { closeModal, closeScreen } from '../../../src/ui/dom';
+import { openEvents } from '../../../src/ui/eventOpportunities';
+import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
+import { starsLabel } from '../../../src/ui/parts';
+import { reservationText, tripLabel, tripLine, tripShort } from '../../../src/ui/playerReservations';
+import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
+import { missionEventRows, missionsView, openMissionsScreen, receiptText, rewardText } from '../../../src/ui/screens/missions';
+import { playerPageModel } from '../../../src/ui/screens/player';
+import { openSquadScreen } from '../../../src/ui/screens/squad';
+import { StubNode, stubDocument } from '../stubDom';
+
+const fixture = (path: string) => readFileSync(new URL(`../../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
+const bytes = new Map<string, string>();
+const body = (): StubNode => document.body as unknown as StubNode;
+const screen = (): StubNode | null => body().querySelector('[data-missions-screen]');
+const q = (sel: string): StubNode | null => body().querySelector(sel);
+const smartsIn = (n: StubNode): string | undefined => n.querySelector('[data-currency="smarts"]')?.querySelector('.nrl-num')?.textContent;
+const count = (s: GameState = getState()): number => s.competitions!.calendar!.elapsedIntervals;
+
+/**
+ * A saved week-6 League career with `offers` open (from this week, three weeks), a Scout
+ * Office at `scout` (0: none) and `smarts` in the bank.
+ */
+function install(opts: { offers?: MissionId[]; scout?: 0 | 1 | 2 | 3; smarts?: number; extra?: (s: GameState) => Partial<GameState> } = {}): void {
+  const { offers = ['roundabout', 'bushBus'], scout = 1, smarts = 40 } = opts;
+  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  if (!result.ok) throw Error(result.message);
+  const s = result.state;
+  const now = count(s);
+  const others = s.facilities.filter(f => f.defId !== 'scoutOffice');
+  const saved: GameState = { ...s, facilities: scout ? [...others, { id: 'scouts-office', defId: 'scoutOffice', level: scout, x: 0, y: 0 }] : others,
+    clubLoop: { ...s.clubLoop, smarts, missions: { ...s.clubLoop.missions,
+      offers: offers.map(missionId => ({ missionId, offeredAt: now, lapsesAfter: now + 2, why: 'random' as const })),
+      lastOffered: Object.fromEntries(offers.map(id => [id, { season: s.season, elapsedIntervals: now }])) } } };
+  const next = { ...saved, ...opts.extra?.(saved) };
+  expect(installImportedSave(JSON.stringify(next), 1).ok).toBe(true);
+  reload();
+}
+
+function reload(): void {
+  const loaded = loadSlot(1);
+  if (loaded.status !== 'ok') throw Error('expected the career');
+  loadState(loaded.state);
+}
+
+/** The club's best fit player: always one of the best nine. */
+const ace = (s: GameState = getState()) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
+/** A fit squad player outside the best nine. */
+const reserve = (s: GameState = getState()) => s.squad.find(p => !firstGradeIds(s.squad).has(p.id) && p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0))!;
+
+const open = (): StubNode => openMissionsScreen(() => openSquadScreen()) as unknown as StubNode;
+const offerCard = (id: MissionId): StubNode => q(`[data-mission-offer="${id}"]`)!;
+const send = (id: MissionId): void => offerCard(id).querySelector(`[data-mission-send="${id}"]`)!.click();
+const pick = (playerId: string): void => q('[data-mission-pick]')!.querySelector(`[data-mission-player="${playerId}"]`)!.click();
+const confirm = (): StubNode | null => q('[data-mission-dialog]');
+
+let toasts: Events['ui:notify'][] = [];
+
+beforeEach(() => {
+  stubDocument();
+  vi.stubGlobal('HTMLElement', StubNode);
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  bytes.clear();
+  const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
+  vi.stubGlobal('localStorage', store);
+  __setStorage(store);
+  __unlockSaves();
+  setActiveSlot(1);
+  toasts = [];
+  bus.on('ui:notify', n => { toasts.push(n); });
+});
+
+afterEach(() => {
+  closeModal();
+  closeScreen();
+  clearHeldWeek();
+  clearTickHooks();
+  bus.clear();
+  __setStorage(null);
+  vi.unstubAllGlobals();
+});
+
+describe('Squad ▸ ⋯ ▸ Missions', () => {
+  it('sits beside Drills, opens the screen, and ◂ Squad goes back', () => {
+    install();
+    openSquadScreen('list');
+    q('[data-squad-more]')!.click();
+    const item = q('[data-squad-missions]')!;
+    expect(item.words()).toMatch(/Missions/);
+    expect(item.words()).toMatch(/2 on offer/);
+    item.click();
+    expect(screen()).not.toBeNull();
+    screen()!.querySelector('[data-back]')!.click();
+    expect(screen()).toBeNull();
+  });
+
+  it('a Card Week career has no Missions entry anywhere: not in ⋯, no screen, no Events rows', () => {
+    install();
+    setState({ cardWeek: newCardWeek(5) });
+    openSquadScreen('list');
+    q('[data-squad-more]')!.click();
+    expect(q('[data-squad-missions]')).toBeNull();
+    expect(q('[data-squad-drills]')).toBeNull();
+    expect(openMissionsScreen()).toBeNull();
+    expect(screen()).toBeNull();
+    expect(missionEventRows(getState())).toEqual([]);
+  });
+});
+
+describe('the screen lists', () => {
+  it('each open offer with who goes, the weeks away, the price, what comes back and the weeks left', () => {
+    install({ scout: 3 });
+    open();
+    const r = offerCard('roundabout');
+    expect(r.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(r.querySelector('[data-term-away]')!.words()).toMatch(/1 week/);
+    expect(r.querySelector('[data-term-price]')!.words()).toMatch(/Free/);
+    expect(r.querySelector('[data-term-back]')!.words()).toMatch(/\$3,000/);
+    expect(r.querySelector('[data-term-by]')!.words()).toMatch(/Week 8 · 3 weeks left/);
+    expect(r.words()).toMatch(/The council's built a roundabout and wants a first-grader to open it/);
+    expect(r.querySelector('[data-mission-why]')).toBeNull();
+    const b = offerCard('bushBus');
+    expect(b.querySelector('[data-term-away]')!.words()).toMatch(/2 weeks/);
+    expect(smartsIn(b.querySelector('[data-term-price]')!)).toBe('16');
+    expect(b.querySelector('[data-term-back]')!.words()).toMatch(/A recruit in the position you pick, 21 or under/);
+    expect(b.querySelector('[data-mission-send="bushBus"]')!.disabled).toBe(false);
+  });
+
+  it.each([
+    ['no Scout Office', { scout: 0 as const }, 'Needs a Scout Office.'],
+    ['too little Smarts', { smarts: 10 }, 'Need 6 more Smarts.'],
+  ])('an offer that can’t be taken says why (%s), and its button is off', (_label, opts, why) => {
+    install(opts);
+    open();
+    const b = offerCard('bushBus');
+    expect(b.querySelector('[data-mission-why]')!.textContent).toBe(why);
+    expect(b.querySelector('[data-mission-send="bushBus"]')!.disabled).toBe(true);
+    expect(offerCard('roundabout').querySelector('[data-mission-why]')).toBeNull();
+  });
+
+  it('a week that is settling (a parked match) holds every offer, and says so', () => {
+    install();
+    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    open();
+    expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
+    expect(offerCard('roundabout').querySelector('[data-mission-send="roundabout"]')!.disabled).toBe(true);
+  });
+
+  it('the camp and the two contests as rows that open their existing screens', () => {
+    install();
+    const view = missionsView(getState());
+    expect(view.events.map(e => e.id).sort()).toEqual(['invitational', 'showground', 'skills-camp'].filter(id => view.events.some(e => e.id === id)).sort());
+    expect(view.events.length).toBeGreaterThan(0);
+    open();
+    for (const e of view.events) {
+      const row = q(`[data-missions-event="${e.id}"]`)!;
+      expect(row.words()).toContain(e.name);
+      expect(row.words()).toContain(e.detail);
+      row.querySelector('.nrl-btn')!.click();
+      // The same dialog the Events list opens.
+      expect(q(e.id === 'skills-camp' ? '[data-camp-status]' : '[data-challenge-dialog]') ?? q('[role="dialog"]')).not.toBeNull();
+      closeModal();
+    }
+  });
+
+  it('what else can turn up and how, and what a locked one needs', () => {
+    install({ offers: [], scout: 0 });
+    open();
+    const more = q('[data-missions-more]')!;
+    expect(more.querySelector('[data-missions-more-row="roundabout"]')!.words()).toMatch(/Turns up now and then\. 1 week away · free · \$3,000\./);
+    const bus = more.querySelector('[data-missions-more-row="bushBus"]')!;
+    expect(bus.words()).toMatch(/or when someone’s out for three weeks or more\. 2 weeks away · 16 Smarts · a recruit\./);
+    expect(bus.querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Scout Office.');
+    expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
+  });
+
+  it('the last few receipts, newest first', () => {
+    install({ offers: [], extra: s => {
+      const now = count(s);
+      const p = s.squad[0]!;
+      const log: MissionReceipt[] = [
+        { missionId: 'roundabout', playerId: p.id, playerName: p.name, season: s.season, leftAt: now - 3, backAt: now - 2, calledHome: false, reward: { kind: 'cash', amount: 3000 } },
+        { missionId: 'bushBus', playerId: p.id, playerName: p.name, season: s.season, leftAt: now - 1, backAt: now - 1, calledHome: true, reward: null },
+      ];
+      return { clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, log } } };
+    } });
+    open();
+    const lines = body().querySelectorAll('[data-mission-receipt]').map(n => n.textContent);
+    const name = getState().squad[0]!.name;
+    expect(lines).toEqual([
+      `Two Weeks on the Bush Bus · ${name} · Week 5 · called home, came back with nothing`,
+      `Open the New Roundabout · ${name} · Week 4 · came back with $3,000`,
+    ]);
+    expect(receiptText(getState(), { ...getState().clubLoop.missions.log[0]!, season: 0 })).toMatch(/· Season 0 ·/);
+  });
+});
+
+describe('sending one', () => {
+  it('lists every squad player for the job, each who can’t go with his reason', () => {
+    install();
+    open();
+    send('roundabout');
+    const d = q('[data-mission-pick]')!;
+    const rows = d.querySelectorAll('[data-mission-player]');
+    expect(rows).toHaveLength(getState().squad.length);
+    const cones = d.querySelector(`[data-mission-player="${reserve().id}"]`)!;
+    expect(cones.attrs['data-mission-block']).toBe('not-first-grade');
+    expect(cones.words()).toContain('They asked for a first-grader, not the bloke who carries the cones.');
+    // A blocked row does nothing.
+    cones.click();
+    expect(q('[data-mission-pick]')).not.toBeNull();
+    expect(confirm()).toBeNull();
+  });
+
+  it('the Roundabout: player → confirm with the preview’s matches, back week, price, Smarts left and reward; Cancel spends nothing', () => {
+    install();
+    open();
+    const before = getState();
+    const saved = bytes.get(slotKey(1));
+    const goer = ace();
+    const want = previewMission(before, 'roundabout', goer.id);
+    if (!want.ok) throw Error(want.message);
+    send('roundabout');
+    pick(goer.id);
+    const d = confirm()!;
+    expect(d.words()).toContain(`Send ${goer.name}?`);
+    expect(d.querySelectorAll('[data-confirm-match]').map(n => n.textContent)).toEqual(want.preview.matches.map(m => `Week ${m.week} · ${m.label}`));
+    expect(d.querySelector('[data-confirm-back]')!.words()).toContain(`Week ${want.preview.backWeek}`);
+    expect(d.querySelector('[data-confirm-price]')!.words()).toContain('Free');
+    expect(smartsIn(d.querySelector('[data-confirm-left]')!)).toBe(String(want.preview.balanceAfter.smarts));
+    expect(d.querySelector('[data-confirm-reward]')!.words()).toContain('$3,000');
+    d.querySelector('[data-mission-cancel]')!.click();
+    expect(confirm()).toBeNull();
+    expect(getState()).toBe(before);
+    expect(bytes.get(slotKey(1))).toBe(saved);
+  });
+
+  it('a confirm sends him: away with the week he is back for, the offer gone, and a reload keeps him away', () => {
+    install();
+    open();
+    const goer = ace();
+    send('roundabout');
+    pick(goer.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    expect(confirm()).toBeNull();
+    const out = getState().clubLoop.missions.out!;
+    expect(out).toMatchObject({ missionId: 'roundabout', playerId: goer.id, weeksToGo: 1 });
+    expect(getState().clubLoop.missions.offers.map(o => o.missionId)).toEqual(['bushBus']);
+    const away = q(`[data-mission-away="${goer.id}"]`)!;
+    expect(away.words()).toContain(`Open the New Roundabout · back for Week ${getState().week + 1}`);
+    expect(toasts[toasts.length - 1]).toMatchObject({ text: `${goer.name} is off: Open the New Roundabout. Back for Week ${getState().week + 1}.` });
+    // One out at a time: the bus says why.
+    expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Open the New Roundabout is still out. One at a time, coach.');
+    closeScreen();
+    reload();
+    expect(getState().clubLoop.missions.out).toMatchObject({ playerId: goer.id });
+    open();
+    expect(q(`[data-mission-away="${goer.id}"]`)).not.toBeNull();
+  });
+
+  it('the Bush Bus: the ask has four groups, and the confirm says what comes back in stars, never who', () => {
+    install({ scout: 3, smarts: 20 });
+    open();
+    const goer = ace();
+    send('bushBus');
+    pick(goer.id);
+    const ask = q('[data-mission-ask]')!;
+    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'halves', 'hooker', 'forwards']);
+    // Cancel at the ask spends nothing.
+    ask.querySelector('[data-mission-cancel]')!.click();
+    expect(getState().clubLoop.smarts).toBe(20);
+    send('bushBus');
+    pick(goer.id);
+    q('[data-mission-ask]')!.querySelector('[data-mission-ask-group="halves"]')!.click();
+    const want = previewMission(getState(), 'bushBus', goer.id, 'halves');
+    if (!want.ok || want.preview.reward.kind !== 'recruit') throw Error('expected the bus');
+    const d = confirm()!;
+    const reward = d.querySelector('[data-confirm-reward]')!;
+    expect(reward.words()).toContain('A half, about');
+    expect(reward.querySelector('[data-stars]')!.attrs['data-stars']).toBe(String(starsForOverall(want.preview.reward.rating.target)));
+    expect(reward.words()).toContain('give or take · 21 or under');
+    // Not the rating range, and nobody by name.
+    expect(reward.words()).not.toMatch(/\d+–\d+/);
+    for (const p of getState().freeAgents) expect(d.words()).not.toContain(p.name);
+    expect(rewardText(want.preview)).toBe(`A half, about ${starsLabel(starsForOverall(want.preview.reward.rating.target)).toLowerCase()}, give or take · 21 or under`);
+    expect(smartsIn(d.querySelector('[data-confirm-price]')!)).toBe('16');
+    expect(smartsIn(d.querySelector('[data-confirm-left]')!)).toBe('4');
+    expect(d.querySelectorAll('[data-confirm-match]')).toHaveLength(want.preview.matches.length);
+    d.querySelector('[data-mission-confirm]')!.click();
+    expect(getState().clubLoop.smarts).toBe(4);
+    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'halves', smartsPaid: 16, weeksToGo: 2 });
+  });
+
+  it('when the Smarts moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
+    install({ smarts: 40 });
+    open();
+    const goer = ace();
+    send('bushBus');
+    pick(goer.id);
+    q('[data-mission-ask-group="forwards"]')!.click();
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 30 } });
+    const saved = bytes.get(slotKey(1));
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    expect(getState().clubLoop.smarts).toBe(30);
+    expect(getState().clubLoop.missions.out).toBeNull();
+    expect(bytes.get(slotKey(1))).toBe(saved);
+    const d = confirm()!;
+    expect(d.querySelector('[data-mission-confirm-status]')!.textContent).toMatch(/changed\. Check the new preview/);
+    expect(smartsIn(d.querySelector('[data-confirm-left]')!)).toBe('14');
+    d.querySelector('[data-mission-confirm]')!.click();
+    expect(getState().clubLoop.smarts).toBe(14);
+  });
+
+  it('a held week closes the confirm with its message and spends nothing', () => {
+    install();
+    open();
+    send('roundabout');
+    pick(ace().id);
+    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    const before = getState();
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    expect(confirm()).toBeNull();
+    expect(getState()).toBe(before);
+    expect(q('[data-missions-status]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
+  });
+
+  it('a failed save closes the confirm with its message, and nobody leaves', () => {
+    install();
+    open();
+    send('roundabout');
+    pick(ace().id);
+    const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: () => { throw Error('full'); }, removeItem: (k: string) => { bytes.delete(k); } };
+    vi.stubGlobal('localStorage', store);
+    __setStorage(store);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    expect(confirm()).toBeNull();
+    expect(getState().clubLoop.missions.out).toBeNull();
+    expect(getState().clubLoop.missions.offers).toHaveLength(2);
+    expect(q('[data-missions-status]')!.textContent).toBe('The trip could not be saved. Nothing was spent and nobody left.');
+  });
+});
+
+describe('calling him home', () => {
+  /** Send the bus with `goer` through the screen. */
+  function sendBus(goer: string): void {
+    send('bushBus');
+    pick(goer);
+    q('[data-mission-ask-group="forwards"]')!.click();
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+  }
+
+  it('its own confirm: back for the next match, nothing comes back, the Smarts not refunded; Cancel changes nothing', () => {
+    install({ smarts: 40 });
+    open();
+    const goer = ace();
+    sendBus(goer.id);
+    const before = getState();
+    q('[data-mission-call-home]')!.click();
+    const d = q('[data-mission-call-dialog]')!;
+    expect(d.words()).toContain(`Call ${goer.name} home?`);
+    expect(d.querySelector('[data-call-back]')!.words()).toContain(`Week ${before.week}`);
+    expect(d.querySelector('[data-call-reward]')!.words()).toContain('Nothing');
+    expect(d.querySelector('[data-call-smarts]')!.words()).toContain('paid, not refunded');
+    expect(smartsIn(d.querySelector('[data-call-smarts]')!)).toBe('16');
+    d.querySelector('[data-mission-cancel]')!.click();
+    expect(getState()).toBe(before);
+    q('[data-mission-call-home]')!.click();
+    q('[data-mission-call-confirm]')!.click();
+    expect(q('[data-mission-call-dialog]')).toBeNull();
+    expect(getState().clubLoop.missions.out).toBeNull();
+    expect(getState().clubLoop.smarts).toBe(24);
+    expect(getState().clubLoop.missions.log.at(-1)).toMatchObject({ missionId: 'bushBus', playerId: goer.id, calledHome: true, reward: null });
+    expect(q('[data-mission-away]')).toBeNull();
+    expect(body().querySelectorAll('[data-mission-receipt]')[0]!.textContent).toMatch(/Two Weeks on the Bush Bus · .* · called home, came back with nothing/);
+    expect(toasts.at(-1)!.text).toMatch(/got off the bus early/);
+  });
+});
+
+describe('who is away, elsewhere', () => {
+  it('Lineup, Squad and the player page name the mission and the week he is back for', () => {
+    install();
+    open();
+    const goer = ace();
+    send('roundabout');
+    pick(goer.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    closeScreen();
+    const s = getState();
+    const trip = clubReservations(s).find(r => r.playerId === goer.id)!;
+    const back = s.week + 1;
+    expect(tripLabel(trip)).toBe('Open the New Roundabout');
+    expect(tripShort(trip)).toBe('Away');
+    expect(tripLine(trip)).toBe(`Open the New Roundabout · back Week ${back}`);
+    expect(reservationText(clubReservations(s), goer.id)).toBe(`Open the New Roundabout · Away now · Back Week ${back}`);
+    // Squad's list: the line under his name, and the row marked as a mission.
+    openSquadScreen('list');
+    const row = q(`[data-mission-absence="${goer.id}"]`)!;
+    expect(row.words()).toContain(`Open the New Roundabout · back Week ${back}`);
+    expect(row.words()).not.toContain('Contest');
+    closeScreen();
+    // The player page.
+    expect(playerPageModel(goer, { kind: 'squad' }, s).assignment).toBe(`Open the New Roundabout · Away now · Back Week ${back}`);
+    // The Lineup: his card says where he is and when he is back.
+    openSquadScreen('pitch');
+    const card = body().all().find(n => n.attrs['data-player-open'] === goer.id && (n.attrs['aria-label'] ?? '').includes('away at'));
+    expect(card?.attrs['aria-label']).toContain(`away at Open the New Roundabout, back Week ${back}`);
+  });
+
+  it('a two-week trip is back the week after its second', () => {
+    const trip = { id: 'mission:1:bushBus', playerId: 'p', week: 6, lastWeek: 7, title: MISSIONS.bushBus.name, away: true };
+    expect(tripLine(trip)).toBe('Two Weeks on the Bush Bus · back Week 8');
+    expect(tripLabel({ id: 'skills-camp:s1:player', title: 'Skills Camp' })).toBe('Camp');
+    expect(tripLabel({ id: 'x', title: "Big Mick's Break the Line" })).toBe('Contest');
+  });
+
+  it('the Events list shows the open offers with the weeks left, and whoever is out, and opens Missions', () => {
+    install({ smarts: 0 });
+    openEvents();
+    const rows = body().querySelectorAll('[data-mission-event]');
+    expect(rows.map(r => r.attrs['data-mission-event'])).toEqual(['offer:roundabout', 'offer:bushBus']);
+    expect(rows[0]!.words()).toContain('On offer · take it by Week 8 · 3 weeks left');
+    expect(rows[1]!.words()).toContain('Need 16 more Smarts.');
+    rows[0]!.querySelector('[data-open-missions]')!.click();
+    expect(screen()).not.toBeNull();
+    // Send him, and the Events list names him and his week back.
+    send('roundabout');
+    pick(ace().id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    closeScreen();
+    expect(missionEventRows(getState())[0]).toEqual({ key: 'away:roundabout', name: 'Open the New Roundabout', detail: `${ace().name} is away · back Week ${getState().week + 1}` });
+  });
+});
+
+describe('what the Scout Office and the Guide say about missions', () => {
+  it('the Build tile and the facility card name the Bush Bus beside the scouts', () => {
+    install({ scout: 1 });
+    const def = FACILITY_CATALOG.scoutOffice;
+    expect(facilityBlurb(def, { level: 1, reputation: 30, loop: true })).toMatch(/Sends the scouts from Recruit: 4 new faces from 40 Smarts\. Lets the Bush Bus turn up: a player away 2 weeks for 16 Smarts, home with a recruit/);
+    openBuildScreen(null);
+    expect(body().querySelector('[data-facility="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces · the Bush Bus/);
+    closeScreen();
+    openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
+    expect(body().querySelector('[data-facility-popup]')!.querySelectorAll('[data-facility-loop]')[0]!.words()).toMatch(/Lets the Bush Bus turn up/);
+    closeModal();
+    setState({ cardWeek: newCardWeek(5) });
+    openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
+    expect(body().querySelector('[data-facility-popup]')!.words()).not.toMatch(/Bush Bus/);
+  });
+
+  it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus; Card Week reads as before', () => {
+    install();
+    const page = (id: string, s: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, s);
+    const missions = page('squad', getState()).sections.find(s => s.heading === 'Missions')!;
+    expect(missions.bullets!.join(' ')).toMatch(/Squad ▸ ⋯ ▸ Missions/);
+    expect(missions.bullets!.join(' ')).toMatch(/best nine/);
+    expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
+    expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Smarts, needs a Scout Office/);
+    expect(JSON.stringify(page('grounds', getState()).sections)).toMatch(/sends the scouts \(4 \/ 6 \/ 8 new faces by level\); lets the Bush Bus turn up/);
+    expect(JSON.stringify(page('squad', { ...getState(), cardWeek: newCardWeek(5) }).sections)).not.toMatch(/Missions/);
+  });
+
+  it('the reasons a player can’t go read as the spec has them', () => {
+    expect(missionBlockText({ reason: 'not-first-grade' })).toBe('They asked for a first-grader, not the bloke who carries the cones.');
+  });
+});
