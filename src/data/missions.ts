@@ -50,6 +50,8 @@ export type MissionRewardDef = { kind: 'cash'; amount: number } | { kind: 'recru
 export interface MissionDef {
   id: MissionId;
   name: string;
+  /** What Squad's list calls it, where the full name will not fit beside a name at large text (#999). */
+  short: string;
   /** Weeks away, counting the week he leaves (decision 9). */
   weeks: 1 | 2;
   /** The bus fare. None costs cash. */
@@ -60,11 +62,16 @@ export interface MissionDef {
 }
 
 export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
-  roundabout: { id: 'roundabout', name: 'Open the New Roundabout', weeks: 1, cost: {}, reward: { kind: 'cash', amount: 3000 }, building: null },
-  bushBus: { id: 'bushBus', name: 'Two Weeks on the Bush Bus', weeks: 2, cost: { smarts: 16 }, reward: { kind: 'recruit' }, building: 'scoutOffice' },
+  roundabout: { id: 'roundabout', name: 'Open the New Roundabout', short: 'Roundabout', weeks: 1, cost: {}, reward: { kind: 'cash', amount: 3000 }, building: null },
+  bushBus: { id: 'bushBus', name: 'Two Weeks on the Bush Bus', short: 'Bush Bus', weeks: 2, cost: { smarts: 16 }, reward: { kind: 'recruit' }, building: 'scoutOffice' },
 };
 
 /** The reservation id for a mission that is out (`clubReservations`). */
 export function missionReservationId(season: number, missionId: MissionId): string {
   return `mission:${season}:${missionId}`;
+}
+
+/** Whether a reservation id is a mission's (`missionReservationId`), not the camp's or a contest's. */
+export function isMissionReservationId(id: string): boolean {
+  return id.startsWith('mission:');
 }
