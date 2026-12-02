@@ -8,7 +8,10 @@
 // gone), reloads (still away), and calls him home: Cancel, then confirm (back, nothing paid
 // back). At every step each text block must read whole: inside its card and the screen,
 // not cut, not overlapping its neighbours, not under 10px, not under the dock, and each
-// button tappable. The longest strings are the real ones: the goer is the longest-named
+// button tappable. Each step's dialog is also measured as it opens, nothing scrolled: every
+// confirm line and both buttons inside the dialog and its list's visible box, the player list
+// showing at least three rows with the buttons just under it; and Squad's row for him holds
+// all it has and overlaps neither neighbour. The longest strings are the real ones: the goer is the longest-named
 // first-grader, the player step carries the cones line and a no-cover line with a match
 // name. A Card Week career has no Missions entry: tests/ui/screens/missions.test.ts proves
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
@@ -86,6 +89,8 @@ const SCREEN_TEXT = '.nrl-screen-title, .nrl-back, .nrl-loop-amount, .nrl-missio
 const SCREEN_BOX = '.nrl-missions-term, .nrl-missions-card, .nrl-missions-row, .nrl-missions-section, .nrl-screen-head';
 const PICK_TEXT = 'h2, .nrl-scouts-line, .nrl-drills-pname, .nrl-drills-pos, .nrl-drills-why, .nrl-missions-pick, .nrl-drills-actions .nrl-btn';
 const PICK_BOX = '.nrl-drills-player, .nrl-drills-dialog';
+/** As it opens, the head and the buttons in sight (the rows scroll), and at least three rows showing. */
+const PICK_OPEN = { texts: 'h2, .nrl-scouts-line', list: true };
 const DIALOG_TEXT = 'h2, .nrl-scouts-line, .nrl-drills-sumlabel, .nrl-missions-cvalue, .nrl-missions-match, .nrl-drills-status, .nrl-missions-asks .nrl-btn, .nrl-drills-actions .nrl-btn';
 const DIALOG_BOX = '.nrl-missions-cline, .nrl-drills-dialog';
 
@@ -111,13 +116,97 @@ function tapProblems(page, buttons) {
   }, buttons);
 }
 
+/**
+ * A step's dialog as it opens, nothing scrolled: every text block and each button sits inside
+ * the dialog's box and inside the visible box of every scroller it is in (its client rect, not
+ * after scrollIntoView), so the whole confirm reads before Send. With `list`, the who-goes
+ * numbers too: how many player rows the list shows and the gaps under it. Returns the problems
+ * and the numbers.
+ */
+function openProblems(page, root, texts, buttons, list = false) {
+  return page.evaluate(([root, texts, buttons, list]) => {
+    const out = [];
+    const r0 = document.querySelector(root);
+    if (!r0) return { out: [`${root} not shown`], nums: {} };
+    const modal = r0.closest('.nrl-modal') ?? r0;
+    for (const n of [modal, ...modal.querySelectorAll('*')]) if (n.scrollTop) n.scrollTop = 0;
+    const r1 = (n) => Math.round(n);
+    const label = (n) => `${String(n.className || n.tagName).split(' ')[0]} "${n.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+    const clip = (n) => { const b = n.getBoundingClientRect(); return { left: b.left + n.clientLeft, top: b.top + n.clientTop, right: b.left + n.clientLeft + n.clientWidth, bottom: b.top + n.clientTop + n.clientHeight }; };
+    const nodes = [...r0.querySelectorAll(texts), ...buttons.map((s) => document.querySelector(s)).filter(Boolean)].filter((n) => n.getClientRects().length);
+    for (const n of nodes) {
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const boxes = [['dialog', clip(modal)]];
+      for (let a = n.parentElement; a && a !== modal.parentElement; a = a.parentElement) {
+        const oy = getComputedStyle(a).overflowY;
+        if (oy !== 'visible') boxes.push([String(a.className).split(' ').slice(0, 2).join('.'), clip(a)]);
+      }
+      for (const [name, b] of boxes) {
+        if (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1) {
+          out.push(`${label(n)} is out of sight of ${name} (${r1(r.top)}–${r1(r.bottom)} in ${r1(b.top)}–${r1(b.bottom)})`);
+          break;
+        }
+      }
+    }
+    const nums = {};
+    const m = modal.getBoundingClientRect();
+    const acts = r0.querySelector('.nrl-drills-actions')?.getBoundingClientRect();
+    if (acts) nums.under = r1(m.bottom - parseFloat(getComputedStyle(modal).paddingBottom) - acts.bottom);
+    if (list) {
+      const l = r0.querySelector('.nrl-drills-dlist');
+      const rows = [...l.querySelectorAll('.nrl-drills-player')];
+      const pitch = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : rows[0]?.getBoundingClientRect().height ?? 0;
+      nums.listH = r1(l.clientHeight);
+      nums.rowPitch = r1(pitch);
+      nums.rowsShown = pitch ? Math.round((l.clientHeight / pitch) * 10) / 10 : 0;
+      nums.gap = acts ? r1(acts.top - l.getBoundingClientRect().bottom) : null;
+      if (rows.length >= 3 && nums.rowsShown < 3) out.push(`the list shows ${nums.rowsShown} rows (${nums.listH}px, a row every ${nums.rowPitch}px)`);
+      if (nums.gap !== null && nums.gap > 16) out.push(`${nums.gap}px between the list and the buttons`);
+    }
+    // The dialog fills its room: no blank band under the buttons while the list is cut short.
+    const l = r0.querySelector('.nrl-drills-dlist');
+    if (l && l.scrollHeight > l.clientHeight + 1 && nums.under > 12) out.push(`the list scrolls with ${nums.under}px blank under the buttons`);
+    return { out, nums };
+  }, [root, texts, buttons, list]);
+}
+
+/**
+ * Squad's row for him: everything in it sits inside the row's box, and the row does not
+ * overlap the rows either side of it. Returns the problems and the row's height.
+ */
+function rowProblems(page, row) {
+  return page.evaluate((row) => {
+    const out = [];
+    const r0 = document.querySelector(row);
+    if (!r0) return { out: [`${row} missing`], h: 0 };
+    const b = r0.getBoundingClientRect();
+    const r1 = (n) => Math.round(n);
+    for (const n of r0.querySelectorAll('*')) {
+      if (!n.getClientRects().length) continue;
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1)
+        out.push(`${String(n.className || n.tagName).split(' ')[0]} "${n.textContent.trim().slice(0, 30)}" runs out of the row (${r1(r.top)}–${r1(r.bottom)} in ${r1(b.top)}–${r1(b.bottom)})`);
+    }
+    for (const [side, o] of [['before', r0.previousElementSibling], ['after', r0.nextElementSibling]]) {
+      if (!o) continue;
+      const r = o.getBoundingClientRect();
+      const h = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+      if (h > 0.5) out.push(`the row overlaps the one ${side} by ${r1(h)}px`);
+    }
+    return { out, h: r1(b.height) };
+  }, row);
+}
+
 /** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
 const toasts = (page, show) => page.evaluate((show) => {
   document.getElementById('e2e-no-toasts')?.remove();
   if (show) return;
   const style = document.createElement('style');
   style.id = 'e2e-no-toasts';
-  style.textContent = '.nrl-toast-lane { visibility: hidden !important; }';
+  // The room a list keeps under a toast (toasts.ts listReserve) goes with it: the step is measured as it is with no toast up.
+  style.textContent = '.nrl-toast-lane { visibility: hidden !important; } .nrl-toast-reserve::after { height: 0 !important; }';
   document.head.append(style);
 }, show);
 
@@ -125,9 +214,15 @@ const toasts = (page, show) => page.evaluate((show) => {
  * Check `root` reads whole and its buttons are tappable, note how many blocks were measured,
  * and take the shot from the top of each scroller (or with `view` scrolled into sight).
  */
-async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view = null) {
+async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view = null, open = null) {
   await page.waitForTimeout(350); // a dialog's entrance
   await toasts(page, false);
+  // A dialog first as it opens, before anything is scrolled into view.
+  if (open) {
+    const { out, nums } = await openProblems(page, root, open.texts ?? texts, buttons, open.list === true);
+    rec.problems.push(...out.map((p) => `${tag} as it opens: ${p}`));
+    rec.notes.push(`${tag} ${Object.entries(nums).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  }
   const { out, n } = await fitProblems(page, root, texts, boxes);
   rec.problems.push(...out.map((p) => `${tag}: ${p}`));
   rec.problems.push(...(await tapProblems(page, buttons)).map((p) => `${tag}: ${p}`));
@@ -175,7 +270,7 @@ async function sendFlow(page, rec, shot, tag) {
   const blocked = await page.locator(`${PICK} [data-mission-block]`).count();
   if (!blocked) rec.problems.push(`${tag}: no player is shown blocked`);
   if (!(await page.locator(`${PICK} [data-mission-block="not-first-grade"]`).count())) rec.problems.push(`${tag}: the cones line is not shown`);
-  await look(page, rec, shot, `${tag}-player`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`]);
+  await look(page, rec, shot, `${tag}-player`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`], null, PICK_OPEN);
   const goer = await page.locator(`${PICK} [data-mission-player]:not([data-mission-block])`).evaluateAll((rows) =>
     rows.map((r) => ({ id: r.getAttribute('data-mission-player'), name: r.querySelector('.nrl-drills-pname').textContent })).sort((a, b) => b.name.length - a.name.length)[0]);
   if (!goer) throw new Error(`${tag}: nobody can go`);
@@ -183,7 +278,7 @@ async function sendFlow(page, rec, shot, tag) {
   await page.locator(ASK).waitFor();
   const groups = await page.locator(`${ASK} [data-mission-ask-group]`).count();
   if (groups !== 4) rec.problems.push(`${tag}: the ask has ${groups} groups`);
-  await look(page, rec, shot, `${tag}-ask`, ASK, DIALOG_TEXT, DIALOG_BOX, [`${ASK} [data-mission-ask-group="outside-backs"]`, `${ASK} [data-mission-cancel]`]);
+  await look(page, rec, shot, `${tag}-ask`, ASK, DIALOG_TEXT, DIALOG_BOX, [`${ASK} [data-mission-ask-group="outside-backs"]`, `${ASK} [data-mission-cancel]`], null, {});
   await page.locator(`${ASK} [data-mission-ask-group="outside-backs"]`).tap();
   await page.locator(CONFIRM).waitFor();
   const read = await page.evaluate((d) => {
@@ -200,7 +295,7 @@ async function sendFlow(page, rec, shot, tag) {
   const named = await page.evaluate((d) => window.__nrlState().freeAgents.map((p) => p.name).filter((n) => document.querySelector(d).textContent.includes(n)), CONFIRM);
   if (named.length) rec.problems.push(`${tag}: the confirm names ${named.join(', ')}`);
   rec.notes.push(`${tag} confirm: ${goer.name}; ${read.matches.join(' / ')}; ${read.back.replace('Back for', 'back ')}`);
-  await look(page, rec, shot, `${tag}-confirm`, CONFIRM, DIALOG_TEXT, DIALOG_BOX, [`${CONFIRM} [data-mission-confirm]`, `${CONFIRM} [data-mission-cancel]`]);
+  await look(page, rec, shot, `${tag}-confirm`, CONFIRM, DIALOG_TEXT, DIALOG_BOX, [`${CONFIRM} [data-mission-confirm]`, `${CONFIRM} [data-mission-cancel]`], null, {});
   await page.locator(`${CONFIRM} [data-mission-cancel]`).tap();
   await page.locator(CONFIRM).waitFor({ state: 'detached' });
   const after = await missions(page);
@@ -224,7 +319,7 @@ async function noCover(page, rec, shot, tag) {
   const why = await page.locator(`${PICK} [data-mission-block="no-cover"] [data-mission-player-why]`).first().textContent().catch(() => null);
   if (!why || !/^Leaves you one short for .+ v .+\.$/.test(why)) rec.problems.push(`${tag}: the no-cover reason reads "${why}"`);
   else rec.notes.push(`${tag}: "${why}"`);
-  await look(page, rec, shot, `${tag}-player-nocover`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`]);
+  await look(page, rec, shot, `${tag}-player-nocover`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`], null, PICK_OPEN);
   await page.locator(`${PICK} [data-mission-cancel]`).tap();
   await page.evaluate((was) => { const s = window.__nrlState(); for (const [id, w] of was) s.squad.find((p) => p.id === id).injuredWeeks = w; }, saved);
 }
@@ -319,11 +414,11 @@ export async function runMissions(browser) {
     if (!(await page.locator(`${SCREEN} [data-mission-away="${goer.id}"]`).count())) rec.problems.push('the screen does not show him away');
     const roundabout = (await page.locator(`${SCREEN} [data-mission-offer="roundabout"] [data-mission-why]`).textContent())?.trim();
     if (roundabout !== 'Two Weeks on the Bush Bus is still out. One at a time, coach.') rec.problems.push(`the Roundabout says "${roundabout}"`);
-    // Squad's list names the trip and the week he is back for.
+    // Squad's list names the trip (its short name: the full one has no room beside a name at large text) and the week he is back for.
     await openNav(page, 'club');
     await openNav(page, 'squad');
     const line = await page.locator(`[data-mission-absence="${goer.id}"] .nrl-row-note`).textContent().catch(() => null);
-    if (!/^Two Weeks on the Bush Bus · back Week 7$/.test(line ?? '')) rec.problems.push(`Squad's line for him reads "${line}"`);
+    if (!/^Bush Bus · back Wk 7$/.test(line ?? '')) rec.problems.push(`Squad's line for him reads "${line}"`);
     rec.notes.push(`squad line: "${line}"`);
     // His name and the line under it read whole in the row, at each size.
     await everySize(async (size) => {
@@ -334,6 +429,9 @@ export async function runMissions(browser) {
       await page.locator(row).scrollIntoViewIfNeeded();
       const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who');
       rec.problems.push(...out.map((p) => `${at} ${size} squad row: ${p}`));
+      const boxed = await rowProblems(page, row);
+      rec.problems.push(...boxed.out.map((p) => `${at} ${size} squad row: ${p}`));
+      rec.notes.push(`${at} ${size} squad row ${boxed.h}px`);
       await shot(`${size}-squad-away`);
       await toasts(page, true);
     });
@@ -352,7 +450,7 @@ export async function runMissions(browser) {
       await look(page, rec, shot, `${size}-away`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-call-home]`]);
       await page.locator(`${SCREEN} [data-mission-call-home]`).tap();
       await page.locator(CALL).waitFor();
-      await look(page, rec, shot, `${size}-callhome`, CALL, DIALOG_TEXT, DIALOG_BOX, [`${CALL} [data-mission-call-confirm]`, `${CALL} [data-mission-cancel]`]);
+      await look(page, rec, shot, `${size}-callhome`, CALL, DIALOG_TEXT, DIALOG_BOX, [`${CALL} [data-mission-call-confirm]`, `${CALL} [data-mission-cancel]`], null, {});
       await page.locator(`${CALL} [data-mission-cancel]`).tap();
       await page.locator(CALL).waitFor({ state: 'detached' });
       const still = await missions(page);

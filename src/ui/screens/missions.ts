@@ -276,8 +276,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
       return b;
     };
     openModal(dialog(`Who goes on ${mission.name}`, 'data-mission-pick',
-      el('h2', { text: 'Who goes?' }),
-      el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. Only your best nine will do.` }),
+      // The heading and its line side by side, so the list keeps three rows on a short phone at large text.
+      el('div', { class: 'nrl-missions-dhead' }, el('h2', { text: 'Who goes?' }),
+        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. Only your best nine will do.` })),
       el('div', { class: 'nrl-drills-dlist' },
         ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can go right now.' })]),
         ...[...free, ...candidates.filter(c => c.block)].map(c => row(c.player, c.block))),
@@ -442,6 +443,11 @@ export const MISSIONS_CSS = `
 .nrl-missions-cvalue { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; overflow-wrap: anywhere; }
 .nrl-missions-cline[data-confirm-matches] .nrl-missions-cvalue { flex-direction: column; align-items: flex-start; }
 .nrl-missions-dialog .nrl-scouts-line { flex: 0 0 auto; }
+/* Who goes: the heading and its line share a row, so three players show on a short phone at large text. */
+.nrl-missions-dhead { display: flex; align-items: baseline; gap: 4px 12px; flex: 0 0 auto; min-width: 0; }
+.nrl-missions-dhead > h2 { white-space: nowrap; }
+.nrl-missions-dhead > .nrl-scouts-line { margin: 0; min-width: 0; flex: 1 1 auto; }
+@media (max-width: 600px) { .nrl-missions-dhead { flex-wrap: wrap; } }
 @media (max-height: 340px) {
   .nrl-missions .nrl-screen-head { margin-bottom: 4px; }
   .nrl-missions-card, .nrl-missions-row { padding: 4px 8px; }

@@ -414,10 +414,11 @@ describe('who is away, elsewhere', () => {
     expect(tripShort(trip)).toBe('Away');
     expect(tripLine(trip)).toBe(`Open the New Roundabout · back Week ${back}`);
     expect(reservationText(clubReservations(s), goer.id)).toBe(`Open the New Roundabout · Away now · Back Week ${back}`);
-    // Squad's list: the line under his name, and the row marked as a mission.
+    // Squad's list: the short line under his name (the full name has no room there at large text), and the row marked as a mission.
     openSquadScreen('list');
     const row = q(`[data-mission-absence="${goer.id}"]`)!;
-    expect(row.words()).toContain(`Open the New Roundabout · back Week ${back}`);
+    expect(row.words()).toContain(`Roundabout · back Wk ${back}`);
+    expect(row.attrs['aria-label']).toContain(`Open the New Roundabout · Away now · Back Week ${back}`);
     expect(row.words()).not.toContain('Contest');
     closeScreen();
     // The player page.
@@ -431,6 +432,7 @@ describe('who is away, elsewhere', () => {
   it('a two-week trip is back the week after its second', () => {
     const trip = { id: 'mission:1:bushBus', playerId: 'p', week: 6, lastWeek: 7, title: MISSIONS.bushBus.name, away: true };
     expect(tripLine(trip)).toBe('Two Weeks on the Bush Bus · back Week 8');
+    expect(tripLine(trip, { short: true })).toBe('Bush Bus · back Wk 8');
     expect(tripLabel({ id: 'skills-camp:s1:player', title: 'Skills Camp' })).toBe('Camp');
     expect(tripLabel({ id: 'x', title: "Big Mick's Break the Line" })).toBe('Contest');
   });

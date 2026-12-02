@@ -1,6 +1,6 @@
 // How Lineup, Squad and the player page name a player's trip: the camp, a contest or
 // a mission (#999 names the mission and the week he is back for).
-import { isMissionReservationId } from '../data/missions';
+import { MISSIONS, isMissionReservationId } from '../data/missions';
 import { CAMP_RULES } from '../data/playerAssignments';
 import type { PlayerReservation } from '../systems/playerAvailability';
 
@@ -29,9 +29,14 @@ export function tripShort(trip: Pick<PlayerReservation, 'id' | 'title'>): string
 /**
  * The line under a name: "Open the New Roundabout · back Week 6" for a mission (the
  * week after his last week away); the camp and contests keep "Skills Camp · Back W6".
+ * `short` is Squad's list, where a long name has no room for it: "Roundabout · back Wk 6".
  */
-export function tripLine(trip: PlayerReservation, opts: { camp?: 'label' | 'title' } = {}): string {
-  if (tripKind(trip) === 'mission') return `${trip.title} · back Week ${trip.lastWeek + 1}`;
+export function tripLine(trip: PlayerReservation, opts: { camp?: 'label' | 'title'; short?: boolean } = {}): string {
+  if (tripKind(trip) === 'mission') {
+    if (!opts.short) return `${trip.title} · back Week ${trip.lastWeek + 1}`;
+    const short = Object.values(MISSIONS).find(m => m.name === trip.title)?.short ?? trip.title;
+    return `${short} · back Wk ${trip.lastWeek + 1}`;
+  }
   return `${opts.camp === 'label' ? tripLabel(trip) : trip.title} · Back W${trip.lastWeek + 1}`;
 }
 /** The attribute that marks a row away on a trip, for the checks that find it. */

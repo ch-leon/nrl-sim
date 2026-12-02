@@ -610,8 +610,10 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
   with $3,000" (or "with a recruit, {name}", or "called home, came back with nothing").
   A receipt from an earlier season says the season instead of the week.
 - **Labels.** Lineup, Squad and the player page name a mission and the week he is back
-  for: Squad's line under his name (on a line of its own, wrapping, so his name keeps
-  its room) and the Lineup's swap list read "Open the New Roundabout · back Week 6"; the player page reads "… · Away now · Back Week 6"; the
+  for. The Lineup's swap list reads "Open the New Roundabout · back Week 6"; Squad's list,
+  where the full name has no room beside a long name at large text, uses the mission's
+  short name under his name ("Roundabout · back Wk 6", "Bush Bus · back Wk 7"; the row
+  grows to hold it, and its tooltip and aria label keep the full name); the player page reads "… · Away now · Back Week 6"; the
   narrow In side cell and the swap list's pill say "Away". Rows away on a mission are
   marked `data-mission-absence`. As before, a player away on a mission spends his level
   points when he is back, as a contest player does.
