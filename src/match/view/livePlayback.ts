@@ -36,7 +36,8 @@ import { impactTier, playImpact, reducedMotion } from './impact';
 import { SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
-import { Commentator, type PlayHit } from './commentary';
+import type { VoiceCommentary } from '../../fx/voiceCommentary';
+import { Commentator, lineKey, type PlayHit } from './commentary';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
@@ -275,6 +276,8 @@ export interface LivePlaybackOptions {
   goldenPoint?: boolean;
   /** The speed the player last picked. Absent: ×4. */
   speed?: PlaybackSpeed;
+  /** Spoken ticker cues for this watched match. */
+  voice?: VoiceCommentary;
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
   /** A call was judged, paid or not (#366): every side's, as it happens on screen. */
@@ -376,6 +379,7 @@ export class LivePlayback {
     this.contest = new ContestLayer(scene, DEPTH_POPUP - 3);
     this.duelLayer = new DuelLayer(scene, DEPTH_POPUP - 3);
     this.speed = playbackSpeedOf(opts.speed);
+    opts.voice?.setSpeed(this.speed);
     this.runner = new Runner(this.factory, opts.seed);
     this.runner.onEvents = (events) => this.onSimEvents(events);
     this.runner.onStep = () => {
@@ -453,6 +457,7 @@ export class LivePlayback {
     const half = this.runner.cur.clock?.half;
     const start = this.runner.tick;
     this.keyMoments.clear();
+    this.opts.voice?.stop();
     this.skipping = true;
     try {
       do {
@@ -576,6 +581,7 @@ export class LivePlayback {
   hold(card = false): void {
     this.holds++;
     if (card) this.cardHolds++;
+    else this.opts.voice?.stop();
     this.runner.pause();
   }
   release(card = false): void {
@@ -641,6 +647,7 @@ export class LivePlayback {
     this.keyMoments.waive(this.runner.cur.clock, NINES.halfMinutes);
     this.keySpeed = null;
     this.speed = speed;
+    this.opts.voice?.setSpeed(speed);
     this.runner.setSpeed(speed * this.pace);
   }
 
@@ -730,6 +737,7 @@ export class LivePlayback {
   skip(): void {
     if (this.finishEmitted || this.awaitingSkip) return;
     this.abortReplay();
+    this.opts.voice?.stop();
     this.keyMoments.clear();
     // A kill while Skip is away resumes here, not from the previous interval.
     this.persistProgress();
@@ -816,6 +824,7 @@ export class LivePlayback {
     const r = this.runner;
     this.applyPace(deltaMs);
     r.update(deltaMs);
+    this.opts.voice?.flush();
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
@@ -879,6 +888,7 @@ export class LivePlayback {
   }
 
   destroy(): void {
+    this.opts.voice?.destroy();
     this.abortReplay();
     this.runner.onEvents = null;
     this.popups.destroy();
@@ -966,6 +976,8 @@ export class LivePlayback {
       }
       const line = said[0]?.text ?? '';
       if (!this.skipping) {
+        // The spoken set only uses event and score keys, so the kick-in-air flag is irrelevant.
+        if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
         if (pairedDuel) this.opts.overlay?.commentRun(said.map((s) => s.text));
         said.forEach((s, i) => {
           if (!pairedDuel) this.opts.overlay?.comment(s.text, s.important ? 'important' : 'routine', i > 0);
@@ -1010,6 +1022,7 @@ export class LivePlayback {
     if (this.replayGate !== 'off' || this.awaitingSkip) return;
     const gen = ++this.replayGen;
     this.replayGate = 'loading';
+    this.opts.voice?.stop();
     this.runner.pause();
     const from = replayFrom(tryTick);
     const req = { home: this.opts.home, away: this.opts.away, opts: this.simOpts, seed: this.opts.seed, from, to: tryTick };

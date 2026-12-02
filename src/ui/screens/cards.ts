@@ -6,7 +6,7 @@ import { PLAYS_BY_ID } from '../../data/plays';
 import { fmtMoney } from '../../utils/money';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { activeCard, cardFaceDetails, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, type CardFaceView } from '../../systems/cardWeek';
+import { activeCard, cardFaceDetails, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, openingCardAction, openingCardView, useOpeningCard, type CardFaceView } from '../../systems/cardWeek';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
@@ -75,13 +75,13 @@ export function openCardsScreen(): HTMLElement | null {
   if (!getState().cardWeek) return null;
   ensureCardStyles();
   const content = el('div', { class: 'nrl-cards-content', attrs: { 'data-cards-screen': '' } });
-  let target: CardFaceView | undefined;
+  let target: { face: CardFaceView; opening?: string } | undefined;
   let historyOpen = false;
   let problem = '';
 
-  const play = (face: CardFaceView, id?: string): void => {
+  const play = (face: CardFaceView, id?: string, openingId?: string): void => {
     target = undefined;
-    const result = playChosenCard('hand', face.index, id);
+    const result = openingId ? useOpeningCard(openingId, 'play', id) : playChosenCard('hand', face.index, id);
     problem = result.ok ? '' : result.reason;
     render();
   };
@@ -94,7 +94,8 @@ export function openCardsScreen(): HTMLElement | null {
     content.replaceChildren(el('h2', { text: 'Cards' }));
     if (problem) content.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
     if (target) {
-      content.append(cardTargets(state, target, (id) => play(target!, id), () => { target = undefined; render(); }));
+      const { face, opening } = target;
+      content.append(cardTargets(state, face, (id) => play(face, id, opening), () => { target = undefined; render(); }));
       return;
     }
 
@@ -128,6 +129,33 @@ export function openCardsScreen(): HTMLElement | null {
     content.append(waiting);
     if (count && blocked) content.append(cardProblem(blocked));
 
+    const opening = state.roguelite?.opening;
+    if (opening?.confirmed && opening.remaining.length) {
+      const cards = [...opening.pack, ...opening.library].filter(card => opening.remaining.includes(card.cardId));
+      const grid = el('div', { class: 'nrl-cards-hand' });
+      for (const [index, card] of cards.entries()) {
+        const face = openingCardView(state, card, index);
+        const box = cardFacts(face);
+        box.setAttribute('data-opening-card', card.cardId);
+        const act = (action: 'take' | 'discard'): void => {
+          const result = useOpeningCard(card.cardId, action);
+          problem = result.ok ? '' : result.reason;
+          render();
+        };
+        const take = blocked ?? openingCardAction(state, card.cardId, 'take');
+        if (face.refusal) box.append(cardProblem(face.refusal));
+        box.append(el('div', { class: 'nrl-card-buttons' },
+          cardAction('Play', () => {
+            if (face.targets) { target = { face, opening: card.cardId }; render(); }
+            else play(face, undefined, card.cardId);
+          }, blocked ?? face.refusal, true),
+          cardAction('Move to hand', () => act('take'), typeof take === 'string' ? take : null),
+          cardAction('Discard', () => act('discard'), blocked)));
+        grid.append(box);
+      }
+      content.append(el('section', {}, el('h3', { text: 'Opening cards' }), grid));
+    }
+
     const hand = cardHandView(state);
     const grid = el('div', { class: 'nrl-cards-hand' });
     for (const face of hand) {
@@ -136,7 +164,7 @@ export function openCardsScreen(): HTMLElement | null {
       box.append(el('span', { class: 'nrl-card-hint', text: face.hint }));
       if (face.refusal) box.append(cardProblem(face.refusal));
       const use = cardAction('Play', () => {
-        if (face.targets) { target = face; render(); }
+        if (face.targets) { target = { face }; render(); }
         else play(face);
       }, face.refusal, true);
       use.setAttribute('data-hand-play', String(face.index));

@@ -32,6 +32,8 @@ export interface IndividualChallengeRecord {
   revision: number;
   bookingRevision: number;
   status: 'booked' | 'coaching' | 'ready-for-interval' | 'completed' | 'cancelled' | 'interrupted';
+  /** A personal invitation earned through the preset's completed camp. */
+  campInvitation?: true;
   participantId: string;
   participantName: string;
   bookedWeek: number;

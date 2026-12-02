@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
 import { type CompetitionFixture, type CompetitionResult } from '../../src/data/competition';
@@ -25,6 +25,7 @@ import { chooseOpenCupEntry, previewOpenCupEntry, requestOpenCupWithdrawal } fro
 import { settleSponsorFixture, sponsorDealRefusal, sponsorProgressLine } from '../../src/systems/sponsorDeals';
 import { weekSummary, weekSnapshot } from '../../src/ui/weekSummary';
 import { stubLocalStorage } from '../commercial/memStorage';
+import { asCurrent } from '../helpers/clubLoop';
 
 const BASE = FINANCE_TIERS.local.matchBase;
 
@@ -347,7 +348,7 @@ describe('sponsor deals', () => {
     localStorage.setItem(slotKey(1), raw);
     const old = loadSlot(1);
     if (old.status !== 'ok') throw Error(JSON.stringify(old));
-    expect(old.state).toEqual({ ...previous, version: SAVE_VERSION });
+    expect(old.state).toEqual(asCurrent(previous));
 
     const running = play(old.state, 'winningRun');
     loadState(running);

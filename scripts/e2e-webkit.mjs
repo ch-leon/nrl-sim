@@ -1,3 +1,4 @@
+import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
@@ -8,6 +9,7 @@ import { runCounterText } from './e2e-webkit/match/counterText.mjs';
 import { runTrials } from './e2e-webkit/screens/trials.mjs';
 import { runPlayerSales } from './e2e-webkit/screens/playerSales.mjs';
 import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
+import { runDrills } from './e2e-webkit/screens/drills.mjs';
 // scripts/e2e-webkit.mjs — Safari-shaped checks: long DOM panels (#206, #203) and
 // a phone that opens already upright (#315).
 // Builds the game, serves it with `vite preview`, and in Playwright's WebKit as an
@@ -60,6 +62,7 @@ import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 //   npm run e2e:webkit
 //   npm run e2e:webkit -- --open-cup-entry-only    (public cup entry, draw, rewards and trophies)
 //   npm run e2e:webkit -- --league-selection-only   (#574 production entry, reload and annual choices)
+//   npm run e2e:webkit -- --drills-only            (#965 the club loop: a Paddock, two slots, a drill, reload)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
@@ -106,6 +109,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 // under e2e-output/webkit, so a section plays the same alone as after the others.
 const SECTIONS = [
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runRoguelite', (b) => runRoguelite(b)],
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
   ['runPlayerAssignments', (b) => runPlayerAssignments(b)],
@@ -115,6 +119,7 @@ const SECTIONS = [
   ['runTrials', (b) => runTrials(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
+  ['runDrills', (b) => runDrills(b)],
   ['runDerby', (b) => runDerby(b)],
   ['runUnlocks', (b) => runUnlocks(b)],
   ['runSize', async (b) => { let f = 0; for (const [W, H] of SIZES) f += await runSize(b, W, H); return f; }],
@@ -150,7 +155,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardWeek', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -175,6 +180,7 @@ const GROUPS = {
   }
 }
 
+const ROGUELITE_ONLY = argv.includes('--roguelite-only');
 const CARDS_ONLY = argv.includes('--cards-only');
 const EVENTS_ONLY = argv.includes('--event-opportunities-only');
 const CHALLENGES_ONLY = argv.includes('--individual-challenges-only');
@@ -182,6 +188,7 @@ const ASSIGNMENTS_ONLY = argv.includes('--player-assignments-only');
 const OPEN_CUP_ONLY = argv.includes('--open-cup-entry-only');
 const LEAGUE_ONLY = argv.includes('--league-selection-only');
 const SALES_ONLY = argv.includes('--player-sales-only');
+const DRILLS_ONLY = argv.includes('--drills-only');
 const SCREENS_ONLY = argv.includes('--screens-only');
 const CONTROLS_ONLY = argv.includes('--controls-only');
 const CALLS_ONLY = argv.includes('--coach-calls-only');
@@ -193,12 +200,14 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || DEV_ONLY)) {
+if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || DEV_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
 /** [name, run] pairs this invocation plays, in the full run's order. */
-const plan = CARDS_ONLY
+const plan = ROGUELITE_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runRoguelite')
+  : CARDS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runCardWeek')
   : EVENTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runEventOpportunities')
@@ -212,6 +221,8 @@ const plan = CARDS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runLeagueSelection')
   : SALES_ONLY
   ? SECTIONS.filter(([n]) => n === 'runPlayerSales')
+  : DRILLS_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runDrills')
   : CALLS_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
   : DEV_ONLY

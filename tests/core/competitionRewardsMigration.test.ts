@@ -18,6 +18,7 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld,
 import { registerAllSystems } from '../../src/qa/soak';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawOpenCup } from '../../src/systems/openCup';
+import { asCurrent, migratedClubLoop } from '../helpers/clubLoop';
 
 function store() {
   const bytes = new Map<string, string>();
@@ -58,7 +59,8 @@ describe('released v32 cup entry migration', () => {
         if (!result.ok) throw Error(result.message);
         expect(result.state.version).toBe(SAVE_VERSION);
         expect(result.state.competitionRewards).toEqual([]);
-        const { competitionRewards: _rewards, ...preserved } = structuredClone(result.state);
+        expect(result.state.clubLoop).toEqual(migratedClubLoop(old));
+        const { competitionRewards: _rewards, clubLoop: _clubLoop, ...preserved } = structuredClone(result.state);
         delete preserved.competitions!.openCupEntry;
         if (point === 'next-season-choice') {
           expect(preserved.competitions!.leagueCareer!.titlePrizeStartSeason).toBe(old.season + 1);
@@ -83,7 +85,7 @@ describe('released v32 cup entry migration', () => {
   it('keeps the old developer cup inert', () => {
     const old = capture('dev-open-cup');
     const r = migrateState(old);
-    expect(r.ok && r.state).toEqual({ ...old, version: SAVE_VERSION, competitionRewards: [] });
+    expect(r.ok && r.state).toEqual({ ...asCurrent(old), competitionRewards: [] });
   });
   it('rejects new fields in an old format by presence', () => {
     for (const mutate of [

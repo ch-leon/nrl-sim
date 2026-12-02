@@ -52,10 +52,8 @@ export function clubWageFactor(club: RenewalClub): number {
 /**
  * Base weekly wage a player asks for to renew: market wage for their overall,
  * moved ±RENEW_MORALE_SWING by morale (neutral morale = market, unhappy = dearer),
- * times the club's clubWageFactor. This is the stored (un-scaled) wage; the
- * difficulty multiplier applies on top wherever wages are paid or shown, exactly
- * as in economy.weeklyWages. The economy's automatic renewal at contract end asks
- * the same.
+ * times the club's clubWageFactor. This is the legacy unscaled wage quote.
+ * League renewals use renewalAsk from cap.ts.
  */
 export function renewalWage(p: Player, club: RenewalClub): number {
   const t = Math.max(-1, Math.min(1, (MORALE.NEUTRAL - p.morale) / MORALE.NEUTRAL));

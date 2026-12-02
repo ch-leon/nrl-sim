@@ -1,0 +1,255 @@
+// tests/ui/screens/drills.test.ts — the Drills screen (#965) on the stand-in DOM: opened
+// from Squad's ⋯ with the bank, locked and unaffordable drills that say why, players who
+// can't be picked and why, before and after to one decimal, Cancel and Confirm, the gains
+// applied and saved. And the Build copy that replaces the XP bonus in the club loop.
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus } from '../../../src/core/events';
+import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
+import { getState, loadState, newCardWeek, setState, type GameState } from '../../../src/core/state';
+import { slotKey } from '../../../src/core/storageKeys';
+import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
+import { FACILITY_CATALOG } from '../../../src/data/facility';
+import { closeModal, closeScreen } from '../../../src/ui/dom';
+import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
+import { openDrillsScreen } from '../../../src/ui/screens/drills';
+import { openSquadScreen } from '../../../src/ui/screens/squad';
+import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
+import { StubNode, stubDocument } from '../stubDom';
+
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const bytes = new Map<string, string>();
+const body = (): StubNode => document.body as unknown as StubNode;
+const amount = (n: StubNode, currency: string): string | undefined =>
+  n.querySelector(`[data-currency="${currency}"]`)?.querySelector('.nrl-num')?.textContent;
+
+/** A saved week-6 League career with one Paddock and the bank given. */
+function install(bank: { electrolytes: number; smarts: number }, extra: Partial<GameState> = {}): void {
+  const result = installImportedSave(fixture, 1);
+  if (!result.ok) throw Error(result.message);
+  const s = result.state;
+  const saved: GameState = { ...s, facilities: [{ id: 'drill-paddock', defId: 'trainingPaddock', level: 1, x: 0, y: 0 }],
+    clubLoop: { ...s.clubLoop, ...bank }, ...extra };
+  expect(installImportedSave(JSON.stringify(saved), 1).ok).toBe(true);
+  const loaded = loadSlot(1);
+  if (loaded.status !== 'ok') throw Error('expected the career');
+  loadState(loaded.state);
+}
+
+function openDrills(): StubNode {
+  return openDrillsScreen(() => openSquadScreen()) as unknown as StubNode;
+}
+
+beforeEach(() => {
+  stubDocument();
+  vi.stubGlobal('HTMLElement', StubNode);
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  bytes.clear();
+  const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
+  vi.stubGlobal('localStorage', store);
+  __setStorage(store);
+  __unlockSaves();
+  setActiveSlot(1);
+});
+
+afterEach(() => {
+  closeModal();
+  closeScreen();
+  clearHeldWeek();
+  clearTickHooks();
+  bus.clear();
+  __setStorage(null);
+  vi.unstubAllGlobals();
+});
+
+describe('Squad opens Drills', () => {
+  it('the ⋯ menu has Drills with both balances, and no Snags', () => {
+    install({ electrolytes: 12, smarts: 5 });
+    openSquadScreen('list');
+    body().querySelector('[data-squad-more]')!.click();
+    const drills = body().querySelector('[data-squad-drills]')!;
+    expect(amount(drills, 'electrolytes')).toBe('12');
+    expect(amount(drills, 'smarts')).toBe('5');
+    expect(drills.querySelector('[data-currency="snags"]')).toBeNull();
+    drills.click();
+    expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
+    // ◂ Squad goes back.
+    body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!.click();
+    expect(body().querySelector('[data-drills-screen]')).toBeNull();
+  });
+
+  it('a Card Week career has no Drills', () => {
+    install({ electrolytes: 12, smarts: 5 });
+    setState({ cardWeek: newCardWeek(5) });
+    openSquadScreen('list');
+    body().querySelector('[data-squad-more]')!.click();
+    expect(body().querySelector('[data-squad-drills]')).toBeNull();
+    expect(openDrillsScreen()).toBeNull();
+  });
+});
+
+describe('the Drills screen', () => {
+  it('shows each drill’s cost, and why a locked or unaffordable one can’t run', () => {
+    install({ electrolytes: 20, smarts: 0 });
+    const screen = openDrills();
+    expect(amount(screen.querySelector('[data-loop-balance]')!, 'electrolytes')).toBe('20');
+    const tile = (id: string) => screen.querySelector(`[data-drill="${id}"]`)!;
+    expect(amount(tile('chaseTheUte'), 'electrolytes')).toBe('8');
+    expect(amount(tile('hotPotato'), 'smarts')).toBe('4');
+    expect(tile('chaseTheUte').querySelector('[data-drill-why]')).toBeNull();
+    expect(tile('milkCrateMaxOut').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Weights Room');
+    expect(tile('iceBaths').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Physio Centre');
+    expect(tile('hotPotato').querySelector('[data-drill-why]')!.textContent).toBe('Need 4 more Smarts');
+    // A locked drill can't be picked; it says what to build.
+    tile('milkCrateMaxOut').click();
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/build a Weights Room/);
+    expect(screen.querySelector('[data-drill-player]')).toBeNull();
+    // An unaffordable one shows its players, but RUN DRILL stays off and says why.
+    tile('hotPotato').click();
+    expect(screen.querySelector('[data-drill-player]')).not.toBeNull();
+    screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!.click();
+    expect((screen.querySelector('[data-drills-run]') as unknown as { disabled: boolean }).disabled).toBe(true);
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('Need 4 more Smarts');
+  });
+
+  it('says why a player can’t be picked, at his ceiling included', () => {
+    install({ electrolytes: 20, smarts: 0 });
+    const s = getState();
+    const fit = s.squad.filter(p => p.injuredWeeks === 0 && p.ceilings.speed !== undefined);
+    const capped = fit[0]!; const hurt = fit[1]!;
+    setState({ squad: s.squad.map(p => p.id === capped.id ? { ...p, stats: { ...p.stats, speed: p.ceilings.speed! } }
+      : p.id === hurt.id ? { ...p, injuredWeeks: 2 } : p) });
+    const screen = openDrills();
+    screen.querySelector('[data-drill="chaseTheUte"]')!.click();
+    const row = (id: string) => screen.querySelector(`[data-drill-player="${id}"]`)!;
+    expect(row(capped.id).attrs['data-drill-block']).toBe('at-ceiling');
+    expect(row(capped.id).words()).toMatch(/At his Speed ceiling/);
+    expect(row(hurt.id).attrs['data-drill-block']).toBe('injured');
+    expect(row(hurt.id).words()).toMatch(/Injured/);
+    row(capped.id).click();
+    expect(row(capped.id).attrs['aria-checked']).toBe('false');
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(new RegExp(`${capped.name}: At his Speed ceiling`));
+  });
+
+  it('three players: before and after to one decimal, Cancel spends nothing, Confirm applies, shows the gains and saves', () => {
+    install({ electrolytes: 20, smarts: 0 });
+    const before = getState();
+    const screen = openDrills();
+    screen.querySelector('[data-drill="chaseTheUte"]')!.click();
+    const four = screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs)).slice(0, 4).map(n => n.attrs['data-drill-player']!);
+    const ids = four.slice(0, 3);
+    // Each tap redraws the list: tap the row as it is now.
+    for (const id of four) screen.querySelector(`[data-drill-player="${id}"]`)!.click();
+    // A fourth is refused: a session takes three.
+    expect(screen.querySelector(`[data-drill-player="${four[3]}"]`)!.attrs['aria-checked']).toBe('false');
+    expect(screen.querySelectorAll('[data-drill-player]').filter(n => n.attrs['aria-checked'] === 'true')).toHaveLength(3);
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/3 is the most a session takes/);
+    for (const id of ids) {
+      const p = before.squad.find(x => x.id === id)!;
+      expect(screen.querySelector(`[data-drill-player="${id}"]`)!.querySelector('[data-drill-change]')!.textContent)
+        .toMatch(new RegExp(`^${(Math.round(p.stats.speed * 10) / 10).toFixed(1)} → \\d+\\.\\d \\+0\\.\\d+`));
+    }
+    expect(amount(screen.querySelector('[data-drills-left]')!, 'electrolytes')).toBe('12');
+    // Cancel: nothing spent, nothing saved.
+    const savedBytes = bytes.get(slotKey(1));
+    screen.querySelector('[data-drills-run]')!.click();
+    const dialog = body().querySelector('[data-drills-dialog]')!;
+    expect(dialog.querySelectorAll('[data-drill-preview]')).toHaveLength(3);
+    dialog.querySelector('[data-drills-cancel]')!.click();
+    expect(body().querySelector('[data-drills-dialog]')).toBeNull();
+    expect(getState().clubLoop.electrolytes).toBe(20);
+    expect(bytes.get(slotKey(1))).toBe(savedBytes);
+    // Confirm: the gains applied, shown, and saved.
+    screen.querySelector('[data-drills-run]')!.click();
+    body().querySelector('[data-drills-confirm]')!.click();
+    const applied = body().querySelector('[data-drills-applied]')!;
+    expect(applied.querySelectorAll('[data-drill-applied]').map(n => n.attrs['data-drill-applied'])).toEqual(ids);
+    expect(applied.words()).toMatch(/Speed \d+\.\d → \d+\.\d\s+\+0\.\d+/);
+    const after = getState();
+    expect(after.clubLoop.electrolytes).toBe(12);
+    for (const id of ids) expect(after.squad.find(p => p.id === id)!.stats.speed).toBeGreaterThan(before.squad.find(p => p.id === id)!.stats.speed);
+    const reloaded = loadSlot(1);
+    if (reloaded.status !== 'ok') throw Error('expected the saved career');
+    expect(reloaded.state.clubLoop.electrolytes).toBe(12);
+    expect(reloaded.state.squad).toEqual(after.squad);
+    // The screen shows the new bank, and the picks are cleared.
+    expect(amount(screen.querySelector('[data-loop-balance]')!, 'electrolytes')).toBe('12');
+    expect(screen.querySelectorAll('[data-drill-player]').filter(n => n.attrs['aria-checked'] === 'true')).toHaveLength(0);
+  });
+});
+
+describe('Build and the facility card in the club loop', () => {
+  it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const def = FACILITY_CATALOG.trainingPaddock;
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 6 Electrolytes a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
+    expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Injured players recover/);
+    expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).not.toMatch(/Snags/);
+    expect(facilityBlurb(def, { level: 1, reputation: 30 })).toMatch(/^\+10% XP/);
+
+    openBuildScreen(null);
+    const tile = body().querySelector('[data-facility="trainingPaddock"]')!;
+    expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
+    expect(tile.words()).not.toMatch(/XP/);
+    closeScreen();
+
+    openFacilityPopup(getState().facilities[0]!);
+    const card = body().querySelector('[data-facility-popup]')!;
+    const [now, next] = card.querySelectorAll('[data-facility-loop]');
+    expect(amount(now!, 'electrolytes')).toBe('4');
+    expect(amount(next!, 'electrolytes')).toBe('6');
+    expect(now!.words()).toMatch(/Unlocks Chase the Ute \(Speed\) and Hot Potato \(Handling\)/);
+    expect(card.words()).not.toMatch(/XP/);
+    closeModal();
+
+    setState({ cardWeek: newCardWeek(5) });
+    openFacilityPopup(getState().facilities[0]!);
+    expect(body().querySelector('[data-facility-popup]')!.querySelector('.nrl-facility-box-big')!.textContent).toBe('+10% XP');
+  });
+});
+
+describe('the Guide in the club loop', () => {
+  it('describes drills and production instead of the buildings’ XP; a Card Week career reads as before', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const page = (id: string, state: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
+    const words = (id: string, state: GameState) => JSON.stringify(page(id, state).sections);
+    const loop = getState();
+    expect(words('squad', loop)).toMatch(/Buildings add no XP in this career; drills/);
+    expect(words('squad', loop)).not.toMatch(/Each facility trains particular stats/);
+    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato/);
+    expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
+    expect(words('grounds', loop)).not.toMatch(/Snags|trains 25% harder|speed and stamina/);
+    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
+    expect(words('squad', cardWeek)).toMatch(/Each facility trains particular stats/);
+    expect(words('grounds', cardWeek)).not.toMatch(/Electrolytes/);
+  });
+
+  it('no Guide page claims a building trains stats or adds XP in a club loop career; Card Week keeps every line', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const loop = getState();
+    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
+    const iq = 'footy IQ|IQ';
+    // A building named with its price, then a stat it trains; the old XP bonus and its pairing.
+    const trains = new RegExp(`\\(\\$[\\d,]+(?:, one only)?\\): (?:speed|strength|stamina|handling|kicking|${iq})\\b`, 'i');
+    const claims = [trains, /\+\d+% XP/, /trains? (?:particular stats|25% harder)/, /Training boost/, /total cap \d+%/];
+    for (const page of CLUB_PAGES) {
+      const text = JSON.stringify(guidePageForCareer(page, loop).sections);
+      for (const claim of claims) expect(text, `${page.id}: ${claim}`).not.toMatch(claim);
+    }
+    // What the buildings still do stays.
+    const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
+    expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. Medical Bay/);
+    expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
+    expect(grounds).toMatch(/Coach’s Office \(\$30,000\): morale, and it unlocks coach calls/);
+    expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
+    expect(grounds).toMatch(/Grandstand \(one only\)/);
+    // A Card Week career reads exactly as before: the building lines and the training line as authored.
+    const section = (id: string, heading: string, state: GameState | null) =>
+      (state ? guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state) : CLUB_PAGES.find(p => p.id === id)!).sections.find(x => x.heading === heading)!;
+    expect(section('grounds', 'What each one does', cardWeek).bullets).toEqual(section('grounds', 'What each one does', null).bullets);
+    expect(section('squad', 'Training and age', cardWeek).bullets).toEqual(section('squad', 'Training and age', null).bullets);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): stamina/);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/IQ, handling and kicking, and morale/);
+  });
+});

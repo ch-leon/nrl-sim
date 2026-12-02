@@ -1,13 +1,16 @@
 // #541: fixed-workload player development measurement, with no career/store writes.
+// #964 adds the club loop's drill setups: the matchday 13's growth from XP and drills.
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
 import type { PlacedFacility, Player } from '../core/state';
-import { FACILITY_CATALOG, type FacilityDefId } from '../data/facility';
+import { DRILLS } from '../data/drills';
+import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { generatePlayerAround, overallRating, shownStats } from '../data/player';
 import { runMatch } from '../match/league/match';
 import { STANDARD_POSITIONS, teamSheetFromSquad } from '../match/league/sheets';
 import type { MatchResult, TeamSheet } from '../sim/events';
 import { agePlayer } from '../systems/aging';
+import { applyDrill, canAfford, drillBlock, drillGain, drillUnlocked, previewDrill, type DrillClub, type DrillPreview } from '../systems/drills';
 import { createCeilings, potentialStars } from '../systems/potential';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { applyMatchXp, facilityXpMultiplier, spendByFocus, trainWeek } from '../systems/training';
@@ -19,10 +22,13 @@ const AGE_GROUPS = [{ label: 'young', age: 19 }, { label: 'peak', age: 25 }, { l
 const POTENTIAL_GROUPS = [{ label: 'low', fraction: 1 / 8 }, { label: 'mid', fraction: 1 / 2 }, { label: 'high', fraction: 7 / 8 }] as const;
 const HEADROOM_SAMPLE = 64;
 const FOCAL_NAME = 'Progression Prospect';
+/** The four interchange players that make the starting nine a matchday 13 for the drill setups. */
+const BENCH_POSITIONS = ['prop', 'second-row', 'lock', 'centre'] as const satisfies readonly Player['position'][];
 
 type Setup = 'none' | 'good' | 'maxed';
 type Age = typeof AGE_GROUPS[number]['label'];
 type Potential = typeof POTENTIAL_GROUPS[number]['label'];
+type DrillSetup = 'none' | 'paddock' | 'level 1' | 'level 3';
 
 function place(defIds: readonly FacilityDefId[], level: PlacedFacility['level']): PlacedFacility[] {
   return defIds.map((defId, i) => ({ defId, level, id: `qa-${defId}`, x: i % 3 * 3, y: Math.floor(i / 3) * 3 }));
@@ -33,6 +39,35 @@ const facilitiesBySetup = () => [
   { setup: 'good', facilities: place(['trainingPaddock', 'weightsRoom'], 2) },
   { setup: 'maxed', facilities: place(Object.values(FACILITY_CATALOG).filter(def => def.training).map(def => def.id), 3) },
 ] satisfies { setup: Setup; facilities: PlacedFacility[] }[];
+
+// Every building that makes a currency. Snags pay nothing in Stage 1, so the
+// Canteen, Grandstand and Sponsor Board add nothing here yet.
+const PRODUCING = Object.values(FACILITY_CATALOG).filter(def => def.production).map(def => def.id);
+
+const drillSetups = () => [
+  { setup: 'none', facilities: [] },
+  { setup: 'paddock', facilities: place(['trainingPaddock'], 1) },
+  { setup: 'level 1', facilities: place(PRODUCING, 1) },
+  { setup: 'level 3', facilities: place(PRODUCING, 3) },
+] satisfies { setup: DrillSetup; facilities: PlacedFacility[] }[];
+
+interface DrillSeason {
+  season: number;
+  made: Record<ClubCurrency, number>;
+  sessions: number;
+  /** Shown-stat points the 13 gained from XP and from drills this season. */
+  xpPoints: number;
+  drillPoints: number;
+  /** What the sessions would give at the full +0.50 for three 25-year-olds with room. */
+  fullRatePoints: number;
+}
+
+interface DrillRow {
+  setup: DrillSetup;
+  buildings: { defId: FacilityDefId; level: PlacedFacility['level'] }[];
+  weekly: Record<ClubCurrency, number>;
+  seasons: DrillSeason[];
+}
 
 interface MatchReceipt {
   slot: number;
@@ -77,7 +112,7 @@ interface ProgressionRow {
 }
 
 export interface ProgressionReport {
-  schema: 1;
+  schema: 2;
   seed: number;
   profile: string;
   position: Player['position'];
@@ -87,6 +122,8 @@ export interface ProgressionReport {
   facilities: { setup: Setup; training: { defId: FacilityDefId; level: PlacedFacility['level'] }[]; xpMultiplier: number }[];
   workload: { season: number; matches: MatchReceipt[] }[];
   rows: ProgressionRow[];
+  /** #964: the matchday 13 over the same three seasons, XP without the building bonus plus drills. */
+  drills: DrillRow[];
 }
 
 const ceilingOverall = (p: Player): number => shownStats(p.position).reduce((sum, stat) => sum + p.ceilings[stat]!, 0) / 4;
@@ -115,7 +152,7 @@ function checkCeilings(p: Player, initial: Player): void {
 }
 
 function commonWorkload(seed: number, base: Player): {
-  home: TeamSheet; away: TeamSheet;
+  home: TeamSheet; away: TeamSheet; homeSquad: Player[];
   schedule: typeof AU_CAREER_PROFILE.calendarSlots;
   seasons: Map<number, PlayedMatch>[];
   trials: number;
@@ -127,7 +164,8 @@ function commonWorkload(seed: number, base: Player): {
       ...generatePlayerAround(rng, 55, { age: 25, position }),
       name: `${prefix} ${i + 1}`,
     });
-  const home = teamSheetFromSquad(squad('QA Home', base), 'qa-progression-home', 'QA Home', ['#285157', '#eee']);
+  const homeSquad = squad('QA Home', base);
+  const home = teamSheetFromSquad(homeSquad, 'qa-progression-home', 'QA Home', ['#285157', '#eee']);
   const away = teamSheetFromSquad(squad('QA Away'), 'qa-progression-away', 'QA Away', ['#903136', '#eee']);
   if (home.roster?.filter(p => p.id === base.id).length !== 1) throw new Error('Fixed workload player did not start');
   const profile = AU_CAREER_PROFILE;
@@ -156,7 +194,78 @@ function commonWorkload(seed: number, base: Player): {
     }
     return played;
   });
-  return { home, away, schedule: profile.calendarSlots, seasons, trials: trialSlots.size, regular: regularSlots.size };
+  return { home, away, homeSquad, schedule: profile.calendarSlots, seasons, trials: trialSlots.size, regular: regularSlots.size };
+}
+
+const shownTotal = (squad: readonly Player[]): number =>
+  squad.reduce((sum, p) => sum + shownStats(p.position).reduce((a, k) => a + p.stats[k], 0), 0);
+
+/**
+ * The session a coach would pick: of the drills he can unlock and afford, the
+ * one whose three best-placed players gain most (ties to catalogue order).
+ * Null once no affordable drill adds anything. Uses the game's own preview.
+ */
+function bestSession(club: DrillClub): DrillPreview | null {
+  let best: DrillPreview | null = null;
+  let bestGain = 0;
+  for (const drill of DRILLS) {
+    if (drill.effect.kind !== 'stat' || !drillUnlocked(club.facilities, drill) || !canAfford(club.balance, drill)) continue;
+    const stat = drill.effect.stat, base = drill.effect.gain;
+    const picks = club.squad.filter(p => drillBlock(club, drill, p) === null)
+      .map((p, i) => ({ id: p.id, gain: drillGain(p, stat, base), i }))
+      .sort((a, b) => b.gain - a.gain || a.i - b.i).slice(0, 3);
+    if (!picks.length) continue;
+    const result = previewDrill(club, drill.id, picks.map(p => p.id));
+    if (!result.ok) throw new Error(`Drill setup refused ${drill.id}: ${result.message}`);
+    const gain = result.preview.players.reduce((sum, p) => sum + p.gain, 0);
+    if (gain > bestGain) { best = result.preview; bestGain = gain; }
+  }
+  return best;
+}
+
+/**
+ * #964: the matchday 13 (all 25 at the start) over the shared tape, per drill
+ * setup: the nine who started every match and four interchange players, who
+ * take bench XP (the replayed results were played without them). XP as #965
+ * leaves it for League careers (no building bonus), the balance paid at each
+ * slot, then sessions until nothing affordable helps.
+ */
+function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: number): DrillRow[] {
+  const rng = makeRng(benchSeed);
+  const bench = BENCH_POSITIONS.map((position, i) => ({ ...generatePlayerAround(rng, 55, { age: 25, position }), name: `QA Bench ${i + 1}` }));
+  const matchday = [...fixture.homeSquad, ...bench];
+  const sheet: TeamSheet = { ...fixture.home, bench: bench.map(({ id, name, position }) => ({ id, name, position })) };
+  return drillSetups().map(({ setup, facilities }) => {
+    const weekly = weeklyProduction(facilities);
+    let career = { squad: matchday, clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } } };
+    const seasons = fixture.seasons.map((matches, index): DrillSeason => {
+      if (index > 0) career = { ...career, squad: career.squad.map(agePlayer) };
+      let xpPoints = 0, drillPoints = 0, sessions = 0;
+      for (const { id: slot } of fixture.schedule) {
+        const before = shownTotal(career.squad);
+        let squad = career.squad.map(p => spendByFocus(trainWeek(p, [], 'balanced', true)));
+        const played = matches.get(slot);
+        if (played) squad = applyMatchXp(squad, sheet, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
+        xpPoints += shownTotal(squad) - before;
+        const { electrolytes, smarts, snags } = career.clubLoop;
+        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
+        for (let session = bestSession(drillClubOf(career, facilities)); session; session = bestSession(drillClubOf(career, facilities))) {
+          career = applyDrill(career, session);
+          drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
+          sessions++;
+        }
+        for (const p of career.squad) checkCeilings(p, matchday.find(q => q.id === p.id)!);
+      }
+      const made = { electrolytes: weekly.electrolytes * fixture.schedule.length, smarts: weekly.smarts * fixture.schedule.length, snags: weekly.snags * fixture.schedule.length };
+      return { season: index + 1, made, sessions, xpPoints, drillPoints, fullRatePoints: sessions * 3 * 0.5 };
+    });
+    return { setup, buildings: facilities.map(({ defId, level }) => ({ defId, level })), weekly, seasons };
+  });
+}
+
+function drillClubOf(career: { squad: Player[]; clubLoop: Record<ClubCurrency, number> }, facilities: readonly PlacedFacility[]): DrillClub {
+  const { electrolytes, smarts, snags } = career.clubLoop;
+  return { squad: career.squad, facilities, balance: { electrolytes, smarts, snags }, away: new Set() };
 }
 
 /** The default full run measures 3 age bands × 3 potential tiers × 3 XP setups. */
@@ -166,6 +275,8 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
   const base = { ...generatePlayerAround(rng, 55, { age: 25, position: 'prop' }), traits: [], name: FOCAL_NAME };
   const ids = Array.from({ length: HEADROOM_SAMPLE }, (_, i) => `qa-progression-${rng.int(0, 0xffffffff)}-${i}`);
   const fixture = commonWorkload(rng.int(0, 0xffffffff), base);
+  // Drawn after every #541 draw, so the matrix above is unchanged.
+  const benchSeed = rng.int(0, 0xffffffff);
   const setups = facilitiesBySetup();
   const initialOverall = overallRating(base);
   const rows: ProgressionRow[] = [];
@@ -212,13 +323,14 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
     }
   }
   return {
-    schema: 1, seed, profile: AU_CAREER_PROFILE.id, position: base.position,
+    schema: 2, seed, profile: AU_CAREER_PROFILE.id, position: base.position,
     weeksPerSeason: fixture.schedule.length, trialStartsPerSeason: fixture.trials, regularStartsPerSeason: fixture.regular,
     facilities: setups.map(({ setup, facilities }) => ({
       setup, training: facilities.map(({ defId, level }) => ({ defId, level })), xpMultiplier: facilityXpMultiplier(facilities),
     })),
     workload: fixture.seasons.map((matches, i) => ({ season: i + 1, matches: [...matches.values()].map(m => m.receipt) })),
     rows,
+    drills: runDrillSetups(fixture, benchSeed),
   };
 }
 
@@ -236,6 +348,15 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '| Age | Potential | Facilities | Starting overall | Overall ceiling (stars) | Weeks to first level | Season 1 | Season 2 | Season 3 | Overall change |',
     '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.rows.map(r => `| ${r.ageGroup} (${r.initialAge}) | ${r.potential} | ${r.setup} | ${r.initialOverall.toFixed(2)} | ${r.ceilingOverall.toFixed(2)} (${r.potentialStars}★) | ${r.weeksToFirstLevel ?? 'not reached'} | ${r.years.map(y => `L${y.level} (+${y.gained}) / ${signed(y.overallChange)}`).join(' | ')} | ${signed(r.overallChange)} |`),
+    '',
+    '## Drill setups (#964)',
+    '',
+    'The matchday 13 of the same side (the nine starters and four interchange players on bench XP), all 25 at the start, over the same three seasons. XP has no building bonus (as #965 leaves League careers). Each slot pays its currency, then the coach runs sessions until no affordable drill adds anything, each time picking the drill whose three best-placed players gain most.',
+    'Stat points are summed over each player\'s four shown stats. Full rate is sessions × three players × 0.50, the gain for 25-year-olds with eight or more points of room.',
+    '',
+    '| Drill setup | Weekly Electrolytes / Smarts | Season | Sessions | Drill points (full rate) | XP points | Total |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ...report.drills.flatMap(d => d.seasons.map(y => `| ${d.setup} | ${d.weekly.electrolytes} / ${d.weekly.smarts} | ${y.season} | ${y.sessions} | ${signed(y.drillPoints)} (${signed(y.fullRatePoints)}) | ${signed(y.xpPoints)} | ${signed(y.drillPoints + y.xpPoints)} |`)),
     '',
   ].join('\n');
 }

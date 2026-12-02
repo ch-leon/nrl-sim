@@ -6,11 +6,11 @@ import type { BallFlightSnap, ContactSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, dot, norm, scale, sub, type Vec } from '../../core/vec';
 import { speedOf } from '../../core/body';
 import { BASE, RACE, compressedContact, edgeRace, interceptChance, resolveContest, type ContestMods } from '../contest';
-import { FULLBACK, PLAYERS, ROLES } from '../roles';
+import { FULLBACK, PLAYERS, PROP, ROLES } from '../roles';
 import { CORNER_COVER, cornerCoverChance } from '../cornerCover';
 import { MAX_LAT_M, pickReceiver } from '../tactics';
 import { EDGE_COST, FINISHER_M, announce, contestTraits, interceptTraits } from '../traits';
-import { traitBoost } from '../../../data/traits';
+import { traitBoost, traitLevel } from '../../../data/traits';
 import { FATIGUE } from '../fatigue';
 import { HELD_UP, WRESTLE, driveSpeed, fightOf, gripOf, heldUpChance, heldUpContest, holdOf, wrestleTick, type WrestleState } from '../wrestle';
 import { POSTS_CHARGE } from '../plays';
@@ -221,6 +221,28 @@ export abstract class LiveContact extends LivePenalties {
     return true;
   }
 
+  /** Look up the current occupants again at release; an interchange reuses the slot. */
+  protected calledOffloadSupport(carrier: Player): Player | null {
+    if (!this.cardWeekPairings[carrier.side] || carrier.slot !== PROP || this.playCall() !== 'offload'
+      || !this.onField(carrier) || carrier.subFor !== null || !traitLevel(carrier.traits, 'offloadKing')) return null;
+    const fullback = this.at(carrier.side, FULLBACK);
+    return this.onField(fullback) && fullback.subFor === null && !this.locked(fullback)
+      && this.tick >= fullback.busyUntil && traitLevel(fullback.traits, 'jets') ? fullback : null;
+  }
+
+  protected offloadTarget(carrier: Player): { receiver: number | null; preferred: boolean } {
+    const nearby = this.candidates(carrier).filter(c => dist(this.players[c.idx]!.body.pos, carrier.body.pos) < LIVE.offloadM + 2);
+    const fullback = this.calledOffloadSupport(carrier);
+    if (fullback) {
+      const candidate = nearby.find(c => c.idx === this.indexOf(fullback));
+      if (candidate && pickReceiver(carrier.body.pos, this.dir, [candidate]) !== null) {
+        return { receiver: candidate.idx, preferred: true };
+      }
+    }
+    const receiver = pickReceiver(carrier.body.pos, this.dir, nearby) ?? nearby.find(c => !c.busy)?.idx ?? null;
+    return { receiver, preferred: false };
+  }
+
   protected contest(c: Player, t: Player, committed: readonly Player[]): void {
     this.visualContact = null;
     // A botched set play's caller caught with it before his pass (#326): it has broken down, and he has tucked it.
@@ -302,14 +324,14 @@ export abstract class LiveContact extends LivePenalties {
         c.immuneUntil = this.tick + LIVE.immuneTicks;
         return;
       case 'offload': {
-        const cands = this.candidates(c).filter((k) => dist(this.players[k.idx]!.body.pos, c.body.pos) < LIVE.offloadM + 2);
-        const r = pickReceiver(c.body.pos, this.dir, cands) ?? cands.find((k) => !k.busy)?.idx ?? null;
+        const { receiver: r, preferred } = this.offloadTarget(c);
         if (r !== null) {
           this.emit('offload', `${c.name} gets the offload away to ${this.players[r]!.name}`, c, credit);
           const event = this.events[this.events.length - 1]!;
           // A Razzle Dazzle offload is the miracle ball — and the one that gets spilled; so is one the coach called for (#396).
           this.pass(c, this.players[r]!, (tr.credit.offload?.id === 'razzleDazzle' ? EDGE_COST.razzleDazzle : 0) + (this.playCall() === 'offload' ? CALLS.offload.spill : 0)
             + this.rushOffloadSpill(c.side));
+          this.recordOffloadRelease(c, this.players[r]!, preferred);
           this.offloadReceiver = r;
           const defending = other(c.side);
           this.offloadUntil = this.tick + allOutRecoveryTicks(LIVE.beatenCooldown,

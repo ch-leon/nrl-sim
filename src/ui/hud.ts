@@ -517,15 +517,17 @@ export function createHud(opts: HudOpts = {}): Hud {
       boardEl.title = label;
     }
     const picks = opts.onCards && !advanceInProgress() && !s.sacked ? opts.cards?.(s) ?? 0 : 0;
-    cardChip.hidden = picks === 0;
-    if (picks > 0) {
-      cardN.textContent = String(picks);
-      cardCount.textContent = cardChipLabel(picks);
+    const opening = !advanceInProgress() && !activeScreen() && !s.sacked && s.roguelite?.opening.confirmed
+      ? s.roguelite.opening.remaining.length : 0;
+    cardChip.hidden = picks === 0 && opening === 0;
+    if (picks || opening) {
+      cardN.textContent = String(picks || opening);
+      cardCount.textContent = picks ? cardChipLabel(picks) : 'Opening cards';
     }
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && picks === 0;
+    chips.hidden = !on && !board && opportunities.length === 0 && cardChip.hidden;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);

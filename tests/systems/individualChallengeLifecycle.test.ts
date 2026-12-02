@@ -1,3 +1,4 @@
+import { startMickTestCareer } from '../data/mickDerbyFixture';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preparePack } from '../../src/content';
@@ -18,13 +19,13 @@ import { advanceChallengeProgress, challengeCheckpoint, challengeClashRoll, init
 import { validateIndividualChallenges } from '../../src/systems/individualChallengeEvidence';
 import { createChallengePolicy } from '../../src/systems/individualChallengePolicy';
 import { challengeEngines } from '../../src/data/individualChallenges';
-import { registerAllSystems } from '../../src/qa/soak';
+import { registerAllSystems, advanceWeekAsTapped } from '../../src/qa/soak';
 import { confirmPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { signPlayer } from '../../src/systems/freeagency';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { acknowledgeChallengeOutcome, captureChallengeAction, challengeAdvanceProblem,
   challengeOutcomeVisible, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { changeChallenge, challengeHonours, challengeQualified, currentIndividualChallenge,
+import { closedDerbyCamp, expireUnavailableDerbyOffer, changeChallenge, challengeHonours, challengeQualified, currentIndividualChallenge,
   dueIndividualChallenge, settleIndividualChallenge, type ChallengeAction } from '../../src/systems/individualChallenges';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -35,6 +36,7 @@ import { registerCardWeekSystem, startCardWeek } from '../../src/systems/cardWee
 import { hireStaff } from '../../src/systems/staff';
 import { registerTrainingSystem, spendSquadPoint } from '../../src/systems/training';
 import { MATCH_ENGINE_REVISION, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
+import { asCurrent } from '../helpers/clubLoop';
 
 /** The match-engine revision a captured sidecar was saved under ("nrl-live-6-…" → 6). */
 const recordedRevision = (engineId: string) => Number(/^nrl-live-(\d+)-/.exec(engineId)![1]);
@@ -46,12 +48,12 @@ describe('individual challenge career format', () => {
   for (const pack of ['au','uk']) for (const week of [5,6,13,14]) it(`upgrades the genuine ${pack} week ${week} without invented contests`, () => {
     const raw = fixture(week, pack);
     const loaded = migrateState(raw);
-    expect(loaded.ok && loaded.state).toEqual({ ...raw, version:SAVE_VERSION });
+    expect(loaded.ok && loaded.state).toEqual(asCurrent(raw));
   });
   it('retains the original v34 award on the camp-completed Week 6 save', () => {
     const raw = fixture(6,'au','-camp-completed');
     const loaded = migrateState(raw);
-    expect(loaded.ok && loaded.state).toEqual({...raw,version:SAVE_VERSION});
+    expect(loaded.ok && loaded.state).toEqual(asCurrent(raw));
   });
   it('rejects legacy format claims carrying challenge fields before League migration', () => {
     const raw = fixture(5);
@@ -63,12 +65,12 @@ describe('individual challenge career format', () => {
 });
 
 it('books, starts, freezes the participant and completes the same six or seven clashes without advancing club time', async () => {
-  const initial = {...fixture(5),version:SAVE_VERSION as typeof SAVE_VERSION};
+  const initial = asCurrent(fixture(5));
   const participantId = initial.squad.find(p=>p.injuredWeeks===0 && !p.suspendedWeeks)!.id;
   const book = changeChallenge(initial, 'showground', {kind:'book',participantId});
   expect(book.ok).toBe(true);
   if (!book.ok) throw Error(book.message);
-  const week6 = {...fixture(6), version:SAVE_VERSION as typeof SAVE_VERSION};
+  const week6 = asCurrent(fixture(6));
   const due = {...week6, competitions:{...week6.competitions!,individualChallenges:book.state.competitions!.individualChallenges!}};
   const start = changeChallenge(due, 'showground',{kind:'start'});
   if (!start.ok) throw Error(start.message);
@@ -91,8 +93,8 @@ function checked(r:ReturnType<typeof changeChallenge>) {
   return r.state;
 }
 function dueBooking() {
-  const week5 = {...fixture(5),version:SAVE_VERSION as typeof SAVE_VERSION};
-  const week6 = {...fixture(6),version:SAVE_VERSION as typeof SAVE_VERSION};
+  const week5 = asCurrent(fixture(5));
+  const week6 = asCurrent(fixture(6));
   const p = week5.squad.find(p=>!p.injuredWeeks && !p.suspendedWeeks && week6.squad.some(q=>q.id===p.id && !q.injuredWeeks && !q.suspendedWeeks))!;
   const booked = checked(changeChallenge(week5,'showground',{kind:'book',participantId:p.id}));
   return {...week6,competitions:{...week6.competitions!,individualChallenges:booked.competitions!.individualChallenges!}};
@@ -139,7 +141,7 @@ afterEach(()=>{
 it('refuses both imported and on-device parked due decisions, preserving the exact bytes', () => {
   const {bytes}=storage();
   const booked = dueBooking();
-  const initial = {...fixture(5),version:SAVE_VERSION};
+  const initial = asCurrent(fixture(5));
   expect(installImportedSave(JSON.stringify(initial),1).ok).toBe(true);
   const raw = bytes.get(slotKey(1));
   expect(installImportedSave(JSON.stringify({...booked,nrlLiveMatch:sidecar()}),1).ok).toBe(false);
@@ -329,7 +331,7 @@ it('explicitly cancels failed departure eligibility and lets a coach cancel and 
   const cancelled=checked(changeChallenge(injured,'showground',{kind:'start'}));
   expect(currentIndividualChallenge(cancelled,'showground')).toMatchObject({status:'cancelled',award:null,contest:null,reason:expect.stringMatching(/injured/i)});
   expect(challengeAdvanceProblem(cancelled)).toBeNull();
-  const original={...fixture(5),version:SAVE_VERSION as typeof SAVE_VERSION};
+  const original=asCurrent(fixture(5));
   const first=checked(changeChallenge(original,'showground',{kind:'book',participantId:r.participantId}));
   const removed=checked(changeChallenge(first,'showground',{kind:'cancel'}));
   const retry=checked(changeChallenge(removed,'showground',{kind:'book',participantId:r.participantId}));
@@ -400,7 +402,7 @@ it.each([['au',6],['au',14],['uk',6],['uk',14]] as const)(
     const imported = installImportedSave(JSON.stringify({...raw,nrlLiveMatch:live}),1);
     if (!imported.ok) throw Error(imported.message);
     expect(imported.repairs).toEqual([]);
-    expect(imported.state).toEqual({...raw,version:SAVE_VERSION});
+    expect(imported.state).toEqual(asCurrent(raw));
     loadState(imported.state);
     registerAllSystems();
     const kickoffs: Events['match:started'][] = [];
@@ -530,7 +532,7 @@ it('rejects invalid completed actor snapshots even when every roll, policy choic
 
 it('pays repeat annual titles once and accepts a different Invitational entrant after the original champion leaves',async()=>{
   storage();
-  install({...fixture(5),version:SAVE_VERSION});
+  install(asCurrent(fixture(5)));
   registerFixturesSystem();
   // This is a controlled career to exercise repeat rewards and history, not a balance sample.
   async function playTitle(edition:ChallengeEditionId,exclude?:string) {
@@ -609,4 +611,50 @@ it('reproduces a confirmed finish with manual or one-at-a-time auto coaching acr
     expect(record().status).toBe('ready-for-interval');
     expect(record().award).toBeNull();
   }
+});
+
+describe('Mick’s one-off derby camp', () => {
+  it('forfeits the invitation after withdrawal, and refuses a stale preview after a new injury', async () => {
+    storage();
+    const state = await startMickTestCareer('thin');
+    install(state);
+    const id = state.roguelite!.mick!.participantId;
+    const preview = captureChallengeAction('showground',{kind:'book',participantId:id});
+    if (!preview.ok) throw Error(preview.message);
+    setState({squad:state.squad.map(p=>p.id===id ? {...p,injuredWeeks:2} : p)});
+    expect(await confirmChallengeAction(preview.selection)).toMatchObject({ok:false,reason:'stale'});
+    const book = checked(changeChallenge(state,'showground',{kind:'book',participantId:id}));
+    const cancelled = checked(changeChallenge(book,'showground',{kind:'cancel'}));
+    expect(challengeQualified(cancelled)).toBe(false);
+    expect(changeChallenge(cancelled,'showground',{kind:'book',participantId:id}).ok).toBe(false);
+    const due = {...book,week:6,squad:getState().squad};
+    const refusedDeparture = checked(changeChallenge(due,'showground',{kind:'start'}));
+    expect(currentIndividualChallenge(refusedDeparture,'showground')).toMatchObject({status:'cancelled',award:null,reason:expect.stringMatching(/injured/)});
+    expect(closedDerbyCamp(refusedDeparture)).toMatch(/no personal Invitational/);
+  });
+
+  it('passes an unavailable derby decision at the deadline and returns to the league with the reason saved', async () => {
+    storage();
+    const state = await startMickTestCareer('ready');
+    install(state);
+    registerAllSystems();
+    while (getState().week < 5) {
+      const before = getState().week;
+      advanceWeekAsTapped();
+      expect(getState().week).toBe(before+1);
+    }
+    const deadline = getState();
+    const id = deadline.roguelite!.mick!.participantId;
+    for (const squad of [deadline.squad.filter(p=>p.id!==id), deadline.squad.map(p=>p.id===id ? {...p,suspendedWeeks:2} : p)]) {
+      const unavailable = {...deadline,squad};
+      expect(challengeAdvanceProblem(unavailable)).toBeNull();
+      expect(expireUnavailableDerbyOffer(unavailable,{...unavailable,week:6}).roguelite?.mick).toMatchObject({decision:'expired',expiredReason:expect.stringMatching(/left the club|suspended/)});
+    }
+    setState({squad:deadline.squad.map(p=>p.id===id ? {...p,injuredWeeks:2} : p)});
+    advanceWeekAsTapped();
+    expect(getState().week).toBe(6);
+    expect(getState().roguelite!.mick).toMatchObject({decision:'expired',expiredReason:expect.stringMatching(/injured/)});
+    expect(migrateState(JSON.parse(JSON.stringify(getState()))).ok).toBe(true);
+    expect(challengeQualified(getState())).toBe(false);
+  },45000);
 });
