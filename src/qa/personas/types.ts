@@ -35,6 +35,10 @@ export interface WeekLog {
   tactics: string;
   setPlays: string[];
   calling: 'ai' | 'none';
+  /** The outreach day booked this week in a club loop career (#989). */
+  outreach?: string;
+  /** A day the rules said could run but the preview or confirm refused (#989): a League run problem. */
+  outreachRefused?: string;
 }
 export function emptyWeekLog(): WeekLog {
   return { focus: '', signings: [], releases: [], facilities: [], staff: [], events: [], tactics: '', setPlays: [], calling: 'none' };
