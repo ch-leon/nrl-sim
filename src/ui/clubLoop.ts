@@ -3,6 +3,7 @@
 // price. Drills spend Electrolytes and Smarts, so the bank beside them shows those
 // two; Stage 2's Supporters screen shows Snags (#987). The icons are drawn in code
 // like the rest of the art: an energy drink can, a light bulb and a sausage in bread.
+import { GEAR_IDS, gearDef, type GearId } from '../data/gear';
 import type { ClubCurrency } from '../data/facility';
 import { CURRENCY_LABEL } from '../systems/drills';
 import { el } from './dom';
@@ -60,10 +61,67 @@ const ICON_FILL: Readonly<Record<ClubCurrency, Readonly<Record<string, string>>>
   snags: { o: '#0b1220', b: '#f1d9a8', h: '#fff4dc', s: '#b5532f', m: '#ffd23f' },
 };
 
+function pixelIcon(grid: readonly string[], fill: Readonly<Record<string, string>>): string {
+  return `<svg viewBox="0 0 ${grid[0]!.length} ${grid.length}" shape-rendering="crispEdges" aria-hidden="true">${grid.flatMap((row, y) => [...row].flatMap((cell, x) =>
+    fill[cell] ? [`<rect x="${x}" y="${y}" width="1" height="1" fill="${fill[cell]}"/>`] : [])).join('')}</svg>`;
+}
+
 /** The currency's pixel icon as inline SVG markup, built once from its grid. */
-const ICON_SVG: Readonly<Record<ClubCurrency, string>> = Object.fromEntries(LOOP_CURRENCIES.map(c => [c,
-  `<svg viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true">${ICON_GRID[c].flatMap((row, y) => [...row].flatMap((cell, x) =>
-    ICON_FILL[c][cell] ? [`<rect x="${x}" y="${y}" width="1" height="1" fill="${ICON_FILL[c][cell]}"/>`] : [])).join('')}</svg>`])) as Record<ClubCurrency, string>;
+const ICON_SVG: Readonly<Record<ClubCurrency, string>> = Object.fromEntries(LOOP_CURRENCIES.map(c => [c, pixelIcon(ICON_GRID[c], ICON_FILL[c])])) as Record<ClubCurrency, string>;
+
+// The eight items use the same pixel grid as the currencies. The locked shelf
+// keeps only the outline pixels, so each item still has its own silhouette.
+const GEAR_ART: Record<GearId, { grid: string[]; body: string; light: string }> = {
+  nogginBucket: { body: '#e47b2e', light: '#ffcb70', grid: [
+    '..oooo..', '.ohbhbo.', 'obbhbbbo', 'obobbobo', 'obhbbhbo',
+    'obboobbo', 'obobbobo', '.obbbbo.', '..oooo..', '........',
+  ] },
+  quietMouthguard: { body: '#e87d9b', light: '#ffd1d9', grid: [
+    '........', '........', '........', '.oo..oo.', 'ohooooho',
+    'obboobbo', '.obhhbo.', '..oooo..', '........', '........',
+  ] },
+  whiteBoots: { body: '#e9edf4', light: '#ffffff', grid: [
+    '........', '........', '.....oo.', '...oohbo', '..obohbo',
+    '.obhbbbo', 'obbbbbbo', 'oooooooo', '.o.o..o.', '........',
+  ] },
+  moonBoot: { body: '#8896b0', light: '#d7edf6', grid: [
+    '...oooo.', '...ohbo.', '...obbo.', '...ohbo.', '...obbo.',
+    '..oohbo.', '.oobbbo.', 'obbbbbo.', 'ooooooo.', '........',
+  ] },
+  scrumCap: { body: '#4c80d4', light: '#add6ff', grid: [
+    '...ooo..', '..ohhbo.', '.obobboo', 'obobobbo', 'obbbbooo',
+    'obbbbo..', '.obobo..', '..oboo..', '...oo...', '........',
+  ] },
+  sportsStoreSpecials: { body: '#36aa80', light: '#d1f28b', grid: [
+    '........', '........', '....ooo.', '...obbo.', '...ohboo',
+    '..ohbobo', '.ohbbbbo', 'obbbbbbo', 'oooooooo', 'o..o..o.',
+  ] },
+  strappingTape: { body: '#caa681', light: '#ffdfba', grid: [
+    '........', '...ooo..', '..ohhbo.', '.oh..bbo', '.ob..bbo',
+    '.obhhbbo', '.obbbbo.', '..oooo..', '.ohoo...', '.ooo....',
+  ] },
+  nansScarf: { body: '#ad68c3', light: '#ffac88', grid: [
+    '...oooo.', '..ohbbho', '..o.ohbo', '...ohbo.', '..ohbo..',
+    '.ohbhoo.', '.obohbo.', 'oo.ohbo.', '...obbo.', '...o.o..',
+  ] },
+};
+const GEAR_SVG = Object.fromEntries(GEAR_IDS.map(id => {
+  const { grid, body, light } = GEAR_ART[id];
+  return [id, {
+    colour: pixelIcon(grid, { o: '#3b4860', b: body, h: light }),
+    outline: pixelIcon(grid, { o: '#8792a6' }),
+  }];
+})) as Record<GearId, { colour: string; outline: string }>;
+
+export function gearIcon(id: GearId, opts: { locked?: boolean; label?: boolean } = {}): HTMLElement {
+  ensureLoopStyles();
+  const name = gearDef(id).name;
+  return el('span', {
+    class: 'nrl-loop-icon nrl-gear-icon',
+    html: opts.locked ? GEAR_SVG[id].outline : GEAR_SVG[id].colour,
+    attrs: opts.label ? { role: 'img', 'aria-label': `Wearing ${name}`, title: name, 'data-worn-gear': id } : { 'aria-hidden': 'true' },
+  });
+}
 
 /** The currency's pixel icon, decorative (its label always sits beside it). */
 export function currencyIcon(currency: ClubCurrency): HTMLElement {
@@ -95,10 +153,13 @@ export function ensureLoopStyles(): void {
 
 export const LOOP_CSS = `
 .nrl-loop-icon { display: inline-flex; width: 0.8em; height: 1em; flex: 0 0 auto; vertical-align: -0.15em; }
+.nrl-gear-icon { width: 1.15em; height: 1.3em; }
+.nrl-pcard-name .nrl-gear-icon, .nrl-lineup-row-name .nrl-gear-icon { margin-inline-end: 0.25em; }
 .nrl-loop-icon svg { width: 100%; height: 100%; display: block; }
 .nrl-loop-amount { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nrl-loop-balance { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 /* Squad's ⋯: Drills across the tray, the bank beside it. */
 .nrl-squad-more-tray > .nrl-btn.nrl-squad-drills { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: normal; }
+.nrl-squad-more-tray > [data-squad-kit-bag] { grid-column: 1 / -1; }
 .nrl-squad-drills .nrl-loop-balance, .nrl-squad-drills .nrl-squad-missions-note { font-family: var(--nrl-f-body); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); }
 `;
