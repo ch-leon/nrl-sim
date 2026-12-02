@@ -4,7 +4,8 @@ Stage 3a of the club loop, approved by Leon on 2 December 2026 with the choices
 listed under Decisions. Work item PP-23 (Stage 3: missions and sponsors) covers this
 and the sponsors spec (Stage 3b), which is written separately. Built so far: the save
 ([#992](https://github.com/ch-leon/nrl-sim/issues/992)), the scouts' rules
-([#993](https://github.com/ch-leon/nrl-sim/issues/993)), the mission rules
+([#993](https://github.com/ch-leon/nrl-sim/issues/993)), the Send the Scouts button
+([#994](https://github.com/ch-leon/nrl-sim/issues/994)), the mission rules
 ([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
 ([#996](https://github.com/ch-leon/nrl-sim/issues/996)) and send and return
 ([#997](https://github.com/ch-leon/nrl-sim/issues/997)).
@@ -506,9 +507,24 @@ that open their existing booking screens.
 - **Recruit.** SEND THE SCOUTS sits in the Recruit header beside Sort, with its
   price. The line under the header says how many times they have gone this season.
   A Bush Bus recruit is marked "Found by" the player.
+  Built in [#994](https://github.com/ch-leon/nrl-sim/issues/994): the button's second
+  line is the price, or why it can't go ("Needs a Scout Office", "Need 12 more
+  Smarts", "Finish the week first" while a week is settling or a match is parked,
+  "Last week not saved" when the last week's save failed). The confirm is the
+  Drills dialog: the price, the Smarts left and how many new faces, never who. A
+  `changed` result shows the new preview and asks again; a hold or a failed save
+  closes it with its message and spends nothing. After a confirm the Recruit list
+  shows everyone, the new faces first and marked New until the screen closes, and a
+  toast says they're back. The count ends the line under the header ("scouts sent
+  2"), after the bank, so the cap room and the bank keep their place on a phone;
+  its tooltip says it in full. The Sort button shows only once the whole list does, so
+  on the shortlist SEND THE SCOUTS sits at the header's right on its own.
 - **Build, the facility card and the Guide.** The Scout Office says the Bush Bus can
   turn up and that it sends the scouts, as buildings do for drills. The Guide gains
-  missions on its Squad page and the scouts on its Recruit page.
+  missions on its Squad page and the scouts in that page's Recruiting section (the
+  Guide has no Recruit page of its own). [#994](https://github.com/ch-leon/nrl-sim/issues/994)
+  adds the scouts' lines (the Build tile, the facility card, Recruiting and the
+  Grounds page's Scout Office line); the Bush Bus line comes with the missions.
 - **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
   screen is checked.
 

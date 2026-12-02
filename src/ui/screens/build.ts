@@ -42,6 +42,7 @@ import { openCoachCallsScreen } from './coachCalls';
 import { drillsFor } from '../../data/drills';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { CURRENCY_LABEL } from '../../systems/drills';
+import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles, type ShownCurrency } from '../clubLoop';
 import {
@@ -92,6 +93,14 @@ export function drillUnlockCopy(def: FacilityDef): string | null {
 }
 
 /**
+ * The Scout Office in the club loop (#994): "Sends the scouts from Recruit: 4 new faces
+ * from 40 Smarts", the faces at that level; null for any other building.
+ */
+export function scoutsCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3): string | null {
+  return def.id === 'scoutOffice' ? `Sends the scouts from Recruit: ${refreshNewFaces(level)} new faces from ${REFRESH_PRICE_STEP} Smarts` : null;
+}
+
+/**
  * The Coach's Office's line (N9.6): morale, and the coach calls it unlocks, with
  * what the club's next level unlocks ("Level 2 unlocks Kick early, Run it, …"), or
  * that every call is unlocked. The calls come from CALLS.unlocks.
@@ -116,12 +125,13 @@ function sponsorCopy({ level, reputation, tier = 'premier' }: BlurbContext): str
 export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, reputation: REP_BASELINE }): string {
   const parts: string[] = [];
   if (ctx.loop && ctx.tile) {
-    // "4 Electrolytes a week · Chase the Ute, Hot Potato": the facility card has the long form.
+    // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces"): the facility card has the long form.
     const made = def.production && def.production.currency !== 'snags' ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
-    const loopLine = [made, drills || null].filter(Boolean).join(' · ');
+    const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
+    const loopLine = [made, drills || null, scouts].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
-  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def)].filter((p): p is string => !!p));
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
