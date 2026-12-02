@@ -95,10 +95,10 @@ export async function runSupporters(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
-      // Build a Canteen: 4 Snags a week, and it opens Sausage Sizzle Open Day.
+      // Build a Canteen: its tile says 4 Snags a week (the facility card names the day it opens).
       await openNav(page, 'build');
       const canteen = page.locator('[data-screen-key="build"] [data-facility="canteen"]');
-      if (!/4 Snags a week · Sausage Sizzle Open Day/.test(await canteen.textContent())) rec.problems.push('the Canteen tile does not say what it makes and opens');
+      if (!/4 Snags a week/.test(await canteen.textContent())) rec.problems.push('the Canteen tile does not say what it makes');
       await canteen.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
       await page.locator('.nrl-placebar [data-place-go]').tap();
