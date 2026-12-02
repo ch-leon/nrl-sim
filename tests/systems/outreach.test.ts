@@ -14,6 +14,7 @@ import { OUTREACH_DAY_IDS, OUTREACH_DAYS, type OutreachDayId } from '../../src/d
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { homeGameThisWeek, outreachBlockText, outreachOptions, outreachRestWeeks, outreachWaitWeeks, previewOutreach, type OutreachPreview } from '../../src/systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outreachCommit';
+import { bookCheapestOutreach } from '../../src/qa/personas/policy';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { supporterCount } from '../../src/systems/supporters';
 
@@ -290,6 +291,23 @@ describe('confirming', () => {
     expect(bytes.get(slotKey(1))).toBe(original);
     expect(getState().clubLoop).toEqual(live.clubLoop);
     expect(getState().reputation).toBe(live.reputation);
+  });
+
+  it('the QA coaches book the cheapest day through the same confirm, and report a refused save (#989)', () => {
+    const { bytes, store } = setup(40);
+    const original = bytes.get(slotKey(1))!;
+    store.setItem.mockImplementation((k, v) => {
+      if (k === slotKey(1) && v !== original) throw Error('quota');
+      bytes.set(k, v);
+    });
+    expect(bookCheapestOutreach()).toEqual({ refused: expect.stringMatching(/^chaosHour confirm: /) });
+    expect(getState().clubLoop.snags).toBe(40);
+    store.setItem.mockImplementation((k, v) => { bytes.set(k, v); });
+    const before = supporterCount(getState().reputation);
+    expect(bookCheapestOutreach()).toEqual({ booked: 'chaosHour' });
+    expect(getState().clubLoop.snags).toBe(4);
+    expect(supporterCount(getState().reputation)).toBe(before + 30);
+    expect(bookCheapestOutreach()).toBeNull();
   });
 
   it('refuses confirm while a slot is settling', () => {

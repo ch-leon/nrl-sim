@@ -26,6 +26,10 @@ import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
 import { playFit, playOdds, PLAYS } from '../../match/league/plays';
 import { emptyWeekLog, type PersonaConfig, type SigningTally, type WeekLog } from './types';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { cheapestOutreach } from '../../systems/outreach';
+import { captureOutreachPreview, confirmOutreach } from '../../systems/outreachCommit';
+import type { OutreachDayId } from '../../data/outreach';
 
 export interface SoakOperations {
   buildFirstFree(id: FacilityDefId): boolean;
@@ -105,6 +109,23 @@ function spendRandom(player: Player, hold: number, rng: { next: () => number; in
     points--;
   }
   return { ...player, stats, unspentPoints: points };
+}
+
+/**
+ * Book the cheapest outreach day that can run now, in a club loop career (#989).
+ * The day booked, null when none can run (or not a club loop career), or a refusal
+ * when the preview or confirm turned down a day the rules said could run: the
+ * League run reports that as a problem.
+ */
+export function bookCheapestOutreach(): { booked: OutreachDayId } | { refused: string } | null {
+  const s = getState();
+  if (!clubLoopOn(s)) return null;
+  const day = cheapestOutreach(s);
+  if (!day) return null;
+  const captured = captureOutreachPreview(day.id);
+  if (!captured.ok) return { refused: `${day.id} preview: ${captured.message}` };
+  const done = confirmOutreach(captured.preview);
+  return done.ok ? { booked: day.id } : { refused: `${day.id} confirm: ${done.message}` };
 }
 
 /** A private decision RNG. Never consumes or replaces the game's random stream. */
@@ -229,6 +250,11 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       if ((s.season > 1 || s.week >= config.staff.fromWeek) && !hasStaff(s, role)
         && s.money - staffWage(s, role) * WEEKS_PER_SEASON >= config.staff.reserve && hireStaff(role)) log.staff.push(role);
     }
+    // Club loop careers (#989): book the cheapest outreach day that can run. No dice, so
+    // every other decision's rolls are untouched.
+    const outreach = bookCheapestOutreach();
+    if (outreach && 'booked' in outreach) log.outreach = outreach.booked;
+    if (outreach && 'refused' in outreach) log.outreachRefused = outreach.refused;
     return out;
   }
   function prepareMatch(): void {
