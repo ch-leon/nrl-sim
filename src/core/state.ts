@@ -9,9 +9,10 @@ import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import { bus } from './events';
-import { GEAR_SAVE_VERSION } from './saveVersions';
+import { SPONSORS_SAVE_VERSION } from './saveVersions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
+import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
@@ -137,11 +138,30 @@ export interface GearState {
   season: { season: number; whiteBootsPaid: number };
 }
 
+/** Stage 3b's named sponsors (docs/specs/club-loop-stage-3b-sponsors.md, Save section). */
+export interface SponsorsState {
+  /** Signed sponsors, in the order they signed. The order decides who holds a sign space. */
+  signed: SponsorId[];
+  /** For each sponsor being courted: the steps of its bar filled, 1 to one short of its total. */
+  steps: Partial<Record<SponsorId, number>>;
+  /** The slot the last sit-down ran in. Absent until one has run. */
+  lastSitDown?: CalendarSlot;
+  /** For each quest: its count so far, 0 to its target. */
+  quests: Record<SponsorQuestId, number>;
+  /** Sponsors whose Long Lunch has been taken, in the order taken. Empty until #1002. */
+  lunched: SponsorId[];
+}
+
+/** Nothing signed, no bar started, every quest at 0. */
+export function openSponsors(): SponsorsState {
+  return { signed: [], steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
+}
+
 /**
  * The club loop (#963, docs/specs/club-loop-stage-1.md): the whole-number
  * currencies the buildings make each League slot, owned by the career. Stage 1
- * keeps the balances; Stage 3a (#992) adds missions and the scouts' count, and
- * Stage 4 (#1006) the kit bag.
+ * keeps the balances; Stage 3a (#992) adds missions and the scouts' count,
+ * Stage 4 (#1006) the kit bag and Stage 3b (#1017) the sponsors.
  */
 export type ClubLoopState = Record<ClubCurrency, number> & {
   /** The last League slot already paid. A new or migrated career marks its current one. */
@@ -150,6 +170,7 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   /** How many times the scouts have gone out in `season`. */
   recruitRefresh: { season: number; used: number };
   gear: GearState;
+  sponsors: SponsorsState;
 };
 
 /** No offers, nothing out and an empty log. */
@@ -163,10 +184,10 @@ export function openGear(season: number): GearState {
 }
 
 /** Nothing banked, the slot the career is on marked as paid so it is never paid
- *  twice, no missions, no refreshes used this season and an empty kit bag. */
+ *  twice, no missions, no refreshes used this season, an empty kit bag and no sponsors. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
   return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
-    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season) };
+    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors() };
 }
 
 export interface LadderRow {
@@ -215,8 +236,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = GEAR_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006) and v58 the club loop's named sponsors (#1017). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = SPONSORS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
