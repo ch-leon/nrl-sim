@@ -1005,10 +1005,17 @@ async function play() {
     await page.waitForSelector('.nrl-mo-replay-tag', { timeout: 5000 });
     const tapped = await page.evaluate(() => window.__replayTap);
     if (!tapped) throw new Error('the click on Replay was not seen');
-    await page.waitForFunction((was) => {
-      const t = document.querySelector('.nrl-mo-clock')?.textContent?.trim();
-      return !!t && t !== was;
-    }, tapped, { timeout: 4000 });
+    // The eight-second footage can play over a stopped match clock. Require
+    // an actual replay frame advance, while the visible tag is still showing.
+    const played = await page.waitForFunction(() => {
+      const replay = window.__nrlGame?.scene.getScene('Match')?.playback?.replay;
+      if (!document.querySelector('.nrl-mo-replay-tag') || !replay || replay.index < 1) return null;
+      const first = replay.snaps[0]?.tick;
+      const current = replay.snaps[replay.index]?.tick;
+      return Number.isInteger(first) && Number.isInteger(current) && current > first
+        ? { first, current } : null;
+    }, null, { timeout: 4000 }).then((handle) => handle.jsonValue());
+    rec.notes.push(`Replay frame ticks ${played.first}→${played.current}`);
     // Back where the live match left it: the tapped second, or the next (the pause lands on a tick boundary).
     await page.waitForFunction(() => window.__replayEnd !== null, null, { timeout: 14000 });
     const after = await page.evaluate(() => window.__replayEnd);
