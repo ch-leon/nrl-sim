@@ -51,7 +51,7 @@ import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { appendFatigueBar, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText } from '../weeklyFatigue';
-import { nextReservation, reservationText, tripLabel } from '../playerReservations';
+import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
 const STYLE_ID = 'nrl-lineup-styles';
 
@@ -389,7 +389,7 @@ export function openLineupScreen(): void {
     const banned = (p.suspendedWeeks ?? 0) > 0;
     const pct = fitnessPct(p);
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
-    const word = away ? `away at ${away.title}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
+    const word = away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
     const c = playerCard({
       portrait: portraitDataUrl(p.id, kit()),
       name: tileName ?? shortName(p.name),
@@ -414,7 +414,7 @@ export function openLineupScreen(): void {
     if (swapping && spot && sameSpot(swapping, spot)) c.setAttribute('data-selected', '');
     if (swapping && !(spot && sameSpot(swapping, spot))) c.setAttribute('data-dim', '');
     const fit = slotPos ? positionFit(p.position, slotPos) : 1;
-    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · Away at ${away.title}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
+    c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · Away at ${away.title} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
     // A tap opens his page; while choosing or swapping, it picks the card for the swap.
     let pressed = 0;
     let held = false;
@@ -529,17 +529,17 @@ export function openLineupScreen(): void {
           el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p.id, kit()), alt: '', width: '28', height: '32' } }),
           el('span', { class: 'nrl-lineup-row-id' },
             el('span', { class: 'nrl-lineup-row-name', text: shortName(p.name) }),
-            trip ? el('span', { class: 'nrl-lineup-row-meta', text: `${trip.title} · Back W${trip.week+1}` })
+            trip ? el('span', { class: 'nrl-lineup-row-meta', text: tripLine(trip) })
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },
-            isAway && trip ? statusPill(tripLabel(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
+            isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
                 : statusPill(POSITION_SHORT[p.position], 'muted'),
             el('span', { class: 'nrl-lineup-where', text: swapFrom(where), attrs: isAway ? { 'data-away': '' } : {} })));
         if (isAway) row.setAttribute('data-away', '');
         else if (injured) row.setAttribute('data-injured', '');
         else if (banned) row.setAttribute('data-banned', '');
-        if (trip) row.setAttribute(tripLabel(trip)==='Contest' ? 'data-challenge-absence' : 'data-camp-absence', p.id);
+        if (trip) row.setAttribute(tripAttr(trip), p.id);
         row.title = reservationText(trips,p.id) ?? (slotPos ? `Rating at ${positionLabel(slotPos)}: ${effectiveRating(p, slotPos)} (overall ${Math.round(overallRating(p))})` : `Overall ${Math.round(overallRating(p))}`);
         if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
         return row;

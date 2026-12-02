@@ -17,7 +17,7 @@ import { freeAgentRange, overallRating, POSITION_GROUPS, type PositionGroup } fr
 import { poolTarget, signPlayer } from '../../src/systems/freeagency';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { missionDevHook } from '../../src/systems/missionCommit';
+import { missionNow } from '../helpers/missionSend';
 import { firstGradeIds, missionReturnText, settleMissions, MISSION_ASKS } from '../../src/systems/missions';
 import { awayPlayerIds } from '../../src/systems/playerAvailability';
 import { discoveredFreeAgents, missionFinds } from '../../src/systems/playerCareer';
@@ -111,7 +111,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     offerBus();
     const goer = ace();
     const pool = getState().freeAgents.length;
-    const sent = missionDevHook.send('bushBus', goer.id, 'halves');
+    const sent = missionNow.send('bushBus', goer.id, 'halves');
     if (!sent.ok) throw Error(sent.message);
     expect(sent.preview).toMatchObject({ weeks: [6, 7], backWeek: 8, cost: { smarts: 16 }, balanceAfter: { smarts: 0 },
       reward: { kind: 'recruit', group: 'halves', maxAge: null } });
@@ -168,7 +168,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
       club(level, smarts);
       offerBus();
       const slot = bytes.get(slotKey(1));
-      expect(missionDevHook.send('bushBus', ace().id, 'forwards')).toMatchObject({ ok: false, reason });
+      expect(missionNow.send('bushBus', ace().id, 'forwards')).toMatchObject({ ok: false, reason });
       expect(getState().clubLoop.smarts).toBe(smarts);
       expect(missions().out).toBeNull();
       expect(missions().offers.map(o => o.missionId)).toContain('bushBus');
@@ -181,14 +181,14 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionDevHook.send('bushBus', goer.id, 'forwards').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'forwards').ok).toBe(true);
     playWeek();
     const pool = clone(getState().freeAgents);
     const ordinal = getState().playerPopulation.nextPlayerOrdinal;
     const smarts = getState().clubLoop.smarts;
     const toasts: string[] = [];
     const off = bus.on('ui:notify', n => { toasts.push(n.text); });
-    expect(missionDevHook.callHome().ok).toBe(true);
+    expect(missionNow.callHome().ok).toBe(true);
     off();
     expect(missions()).toMatchObject({ out: null, log: [{ missionId: 'bushBus', playerId: goer.id, calledHome: true, reward: null }] });
     expect(getState().clubLoop.smarts).toBe(smarts);
@@ -217,7 +217,7 @@ describe('the same save, the same recruit', () => {
     const nobody = results();
     const trip = (): Player => {
       loadState(clone(start));
-      expect(missionDevHook.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+      expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
       expect(getState().rngSeed).toBe(start.rngSeed);
       playWeek(); playWeek();
       expect(results()).toEqual(nobody);
@@ -227,7 +227,7 @@ describe('the same save, the same recruit', () => {
     expect(trip()).toEqual(first);
     // A reload in the middle of the trip finds him too.
     loadState(clone(start));
-    expect(missionDevHook.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+    expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
     playWeek();
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the career');
@@ -244,7 +244,7 @@ describe('the same save, the same recruit', () => {
       await careerAt(6, seed);
       club(1, 16);
       offerBus();
-      expect(missionDevHook.send('bushBus', ace().id, 'forwards').ok).toBe(true);
+      expect(missionNow.send('bushBus', ace().id, 'forwards').ok).toBe(true);
       playWeek(); playWeek();
       careers.push({ scheduleSeed: getState().competitions!.leagueCareer!.scheduleSeed, recruit: recruitOf() });
     });
@@ -306,7 +306,7 @@ describe('pinned until the next yearly list', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionDevHook.send('bushBus', goer.id, 'hooker').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'hooker').ok).toBe(true);
     playWeek(); playWeek();
     const recruit = recruitOf();
     // Nobody signs him: he stays on the list, off the shortlist, all season, and a
@@ -345,7 +345,7 @@ describe('a failed save at the return', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionDevHook.send('bushBus', goer.id, 'forwards').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'forwards').ok).toBe(true);
     playWeek();
     const key = slotKey(1);
     const before = bytes.get(key)!;

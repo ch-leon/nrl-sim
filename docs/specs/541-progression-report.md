@@ -64,3 +64,9 @@ at level 3. It plays the matchday 13 over the same match tape, with XP and no
 building bonus, and adds sessions with the game's drill rules. Its bench players
 are drawn after every draw above, so the matrix is unchanged. The setup and the
 seed-541 figures are in `docs/specs/club-loop-stage-1.md` (Progression report).
+
+Since [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) the report is JSON `schema`
+3 and adds a Missions section: the same drill setups for a squad of 17, without and with
+missions. Its reserves and offer seed are drawn after the bench, so every table above is
+unchanged. The setup and figures are in `docs/specs/club-loop-stage-3a.md` (Built in
+#1000).

@@ -8,8 +8,10 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#994](https://github.com/ch-leon/nrl-sim/issues/994)), the mission rules
 ([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
 ([#996](https://github.com/ch-leon/nrl-sim/issues/996)), send and return
-([#997](https://github.com/ch-leon/nrl-sim/issues/997)) and the Bush Bus with its
-recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)).
+([#997](https://github.com/ch-leon/nrl-sim/issues/997)), the Bush Bus with its
+recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)), the Missions screen
+([#999](https://github.com/ch-leon/nrl-sim/issues/999)) and the QA coaches' missions with
+the checked season table ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -167,15 +169,17 @@ Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/mis
   an offer blocked by a mission already out, or by too little Smarts, is not named).
   Its key names the offer, so acknowledging it once covers that offer only. A
   fast-forward stops with "Open the New Roundabout: the offer lapses this week." The
-  reminder's Review button opens the Events list, which does not list offers until
-  the Missions screen ([#999](https://github.com/ch-leon/nrl-sim/issues/999)).
+  reminder's Review button opens the Events list, which lists the open offers and
+  whoever is out, each with a button to the Missions screen (since
+  [#999](https://github.com/ch-leon/nrl-sim/issues/999)).
 - **News and toasts.** Each offer that turns up posts one line from Mick, naming the
   mission, what it is and the last week to take it ("Take it by Week 9."). Each lapse
   posts one line ("Open the New Roundabout has lapsed. The roundabout opened itself.
   Nobody noticed."). They are posted after the slot is saved.
 
-For scale: the Roundabout turns up about twice a season, and the Bush Bus about
-twice for a club with a Scout Office, more in a season with long injuries.
+For scale, as measured in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000)
+(Season table): the Roundabout turns up about 2.8 times a season, and the Bush Bus
+about 1.5 times for a club with a Scout Office, a few of those after a long injury.
 
 ### Who can go
 
@@ -331,8 +335,9 @@ Built in [#997](https://github.com/ch-leon/nrl-sim/issues/997) (`applyMission`,
   for the camp and contests, one or two for a mission), whether or not that week has a
   match.
 - **No screen.** Until [#999](https://github.com/ch-leon/nrl-sim/issues/999), the
-  `?e2e` build exposes `window.__nrlMissions` (`send(missionId, playerId, ask)` and
-  `callHome()`), which run the same preview and confirm in one step.
+  `?e2e` build exposed `window.__nrlMissions` (`missionDevHook`), which ran the same
+  preview and confirm in one step. #999 removed it: the Missions screen sends and
+  calls home, and the tests use a helper of their own (`tests/helpers/missionSend.ts`).
 
 Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`,
 `bushBusSeed` and `bushBusMaxAge` in `src/systems/missions.ts`; `missionFinds` in
@@ -566,6 +571,65 @@ that open their existing booking screens.
 - **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
   screen is checked.
 
+Built in [#999](https://github.com/ch-leon/nrl-sim/issues/999) (`src/ui/screens/missions.ts`;
+the trip labels in `src/ui/playerReservations.ts`; the Events rows in
+`src/ui/eventOpportunities.ts`):
+
+- **Where.** Squad ▸ ⋯ ▸ Missions, under Drills, with how many offers are open ("2 on
+  offer"). Only when `clubLoopOn`: a Card Week career has no entry, no screen and no
+  mission rows in the Events list. ◂ Squad goes back.
+- **Layout.** Two columns on a phone on its side: away and the offers on the left; the
+  camp and contests, what else can turn up and the receipts on the right. The body
+  scrolls; the header (the bank) holds still. Every term wraps rather than cuts.
+- **An offer** shows Mick's line from its News line (`missionOfferLine`), then Who (one
+  of your best nine), Away, Price, Brings back (the Roundabout's fee; for the Bush Bus
+  "A recruit in the position you pick", and ", 21 or under" with a level-3 Scout Office)
+  and Take it by ("Week 8 · 3 weeks left", or "This week · last chance"). An offer that
+  can't be taken says why in red (`missionBlockText`), or the hold's message while a
+  week is settling or a match is parked, and SEND SOMEONE is off.
+- **Sending** is three dialogs on the Drills dialog: who goes (every squad player, those
+  who can go first; each who can't shows his reason and does nothing when tapped), the
+  ask (four buttons: outside backs, halves, hooker, forwards; the Bush Bus only), and
+  the confirm, which is the preview `captureMissionPreview` took: the job, each match
+  missed ("Week 5 · Round 1 v …"), the week he is back for, the price, the Smarts left,
+  and what comes back. The Bush Bus recruit is "An outside back, about ★★★½, give or
+  take", plus "21 or under" with the age cap: the stars are `starsForOverall` of the
+  preview's `rating.target`, as the Recruit list draws them. The range (`low`–`high`,
+  target ±22) is not shown. `changed` shows the new preview with its message and asks
+  again; a hold, a failed save or a refusal closes the dialog and puts its message
+  under the header. Nothing is spent until Confirm saves.
+- **Away.** The player's name with CALL HOME, then the mission and "Back for Week N".
+  CALL HOME opens its own confirm from `captureCallHomePreview`: back for Week N (this
+  one), brings back nothing, and the Smarts paid "not refunded".
+- **The camp and contests** are the Events list's own rows (`eventOpportunities`) for
+  the Skills Camp and the two contests, each with its state, and OPEN calls the same
+  `openSkillsCamp` / `openIndividualChallenge` the Events list calls.
+- **Could turn up** lists each mission not on offer and not out: "Turns up now and
+  then." (the Roundabout), "Turns up now and then, or when someone's out for three
+  weeks or more." (the Bush Bus), its terms, and "Needs a Scout Office." in red while
+  none is placed.
+- **Receipts.** The last five, newest first: "{mission} · {player} · Week N · came back
+  with $3,000" (or "with a recruit, {name}", or "called home, came back with nothing").
+  A receipt from an earlier season says the season instead of the week.
+- **Labels.** Lineup, Squad and the player page name a mission and the week he is back
+  for. The Lineup's swap list reads "Open the New Roundabout · back Week 6"; Squad's list,
+  where the full name has no room beside a long name at large text, uses the mission's
+  short name under his name ("Roundabout · back Wk 6", "Bush Bus · back Wk 7"; the row
+  grows to hold it, and its tooltip and aria label keep the full name); the player page reads "… · Away now · Back Week 6"; the
+  narrow In side cell and the swap list's pill say "Away". Rows away on a mission are
+  marked `data-mission-absence`. As before, a player away on a mission spends his level
+  points when he is back, as a contest player does.
+- **Events list.** Below the events, one row per open offer ("On offer · take it by
+  Week 8 · 3 weeks left", and its reason when it can't be taken) and one for whoever is
+  out ("{player} is away · back Week 7"), each with a MISSIONS button.
+- **Build and Guide.** The Scout Office's tile ends "· the Bush Bus"; its card adds
+  "Lets the Bush Bus turn up: a player away 2 weeks for 16 Smarts, home with a
+  recruit"; the Grounds page's Scout Office line adds "lets the Bush Bus turn up"; the
+  Squad page gains a Missions section.
+- **The developer hook** (`missionDevHook`, `window.__nrlMissions`) is gone. The webkit
+  check (`npm run e2e:webkit -- --missions-only`, in the `screens` shard) puts offers
+  on the live career and drives the screen itself.
+
 Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 - Mick, first offer: "Job's come up for one of the boys, coach. He'll be gone a
@@ -585,20 +649,83 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 ## Season table
 
-Arithmetic from the tables above and Stage 1's production table. These are
-estimates; [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) replaces them with figures a test checks.
+Measured, not estimated ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)). The
+figures come from the test "measures the season table" in `tests/qa/soak.test.ts`
+(the CI part for slow QA tests), which prints this table: one season each of eight
+League careers per club (AU, Normal, the casual-weekly QA coach, each club its own
+eight seeds), with the buildings placed free before Week 1 and the coach taking every
+offer it can and sending the scouts as `src/qa/personas/missions.ts` says (the Bush
+Bus first when both are open; the scouts only while the bus fare is left over, until
+Week 22; never a drill, never a call home). Every figure is a mean per season. A change
+that reshuffles the careers moves a figure a little (this is the run on main after
+[#988](https://github.com/ch-leon/nrl-sim/issues/988)); the test checks the ranges below.
 
-| Club | Smarts a week | Smarts a season | What that buys |
-| --- | ---: | ---: | --- |
-| A level-1 Scout Office only | 3 | 75 | One refresh (40) and two Bush Buses (32) |
-| All four Smarts buildings, level 1 | 16 | 400 | Two refreshes (120), two Bush Buses (32), and 31 Smarts drills |
-| All four, level 3 | 32 | 800 | Three refreshes (240), two Bush Buses, and 66 Smarts drills |
+| Club | Smarts a week | Smarts a season | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Smarts on the bus | Scouts sent | Smarts on the scouts | Smarts left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A level-1 Scout Office only | 3 | 75 | 2.8 / 2.8 | $8,250 | 1.4 (0.3) / 1.4 | 22 | 1.0 | 40 | 13 |
+| All four Smarts buildings, level 1 | 16 | 400 | 2.9 / 2.9 | $8,625 | 1.6 (0.1) / 1.6 | 26 | 3.0 | 240 | 134 |
+| All four, level 3 | 32 | 800 | 2.8 / 2.6 | $7,875 | 1.3 (0.3) / 1.3 | 20 | 5.0 | 600 | 180 |
 
-- A refresh costs what five Smarts drills cost, then ten, then fifteen. The third
-  in a season is a real choice even for a built-up club.
-- The Roundabout twice a season is $6,000, half a home game in Local.
-- A mission taken in a league week costs the club a first-grader for that match and
-  about 50 base XP for him.
+- The test checks every career against the rules (Smarts made are 25 paid slots of
+  the buildings' rate; $3,000 for each Roundabout, 16 Smarts for each bus, 40, 80,
+  120 … for the scouts; nobody away at the end) and the means against ranges: the
+  Roundabout 2.2 to 3.3 offers a season and the Bush Bus 1.1 to 1.9 over all 24
+  seasons, each taken at least nine times in ten; the scouts 0.75 to 1 times with the
+  Scout Office alone, and exactly 3 and 5 times for the built-up clubs. The ranges are
+  about three standard errors around 40-seed runs (2.8 and 1.5 a season), so a new
+  seed set stays inside while halving or doubling a chance or a gap moves outside.
+- The Roundabout turns up nearly three times a season, not twice: $7,900 to $8,600.
+  The Bush Bus turns up about one and a half times, a long injury adding about one in
+  seven of those, and with a Scout Office alone its fare is always found in time.
+- With every Smart spent on the scouts and the bus, a club with all four level-1
+  buildings sends the scouts three times (240) and keeps about 134 for drills; at level
+  3, five times (600) and about 180. A Scout Office alone pays for one refresh and the
+  bus.
+- A mission taken in a league week costs the club a first-grader for that match.
+  `npm run qa:progression` measures the growth that costs (Built in #1000, below).
+
+Built in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) (`src/qa/personas/missions.ts`;
+`missions` and `buildings` on the League persona soak, `src/qa/personas/league.ts`; the
+Missions section of `src/qa/progressionReport.ts`):
+
+- **The QA coaches** take offers and send the scouts through the screens' own preview
+  and confirm (`captureMissionPreview` → `confirmMission`, `captureRefreshPreview` →
+  `confirmRefresh`), only in a League persona run with `--missions` (`npm run soak --
+  --personas all --career-mode league --missions`) and only while `clubLoopOn`. Each
+  week, before the lineup: the Bush Bus if it is open and anyone can go, else the
+  Roundabout. Who goes follows the persona's style: the min-maxer sends the
+  lowest-rated first-grader who can go, the casual and newcomer coaches the first one
+  listed, the careless coach any of them (from a stream of its own, never `rngSeed`).
+  The bus asks for the position group the squad is thinnest in (the careless coach
+  asks for any). The scouts go once a week at most, when the Smarts cover the price
+  and leave the 16-Smart bus fare while a bus could still leave (to Week 22). Nobody is
+  called home. Without `--missions` every coach plays exactly the careers it did.
+- **The report.** The persona soak adds a Missions table (offers turned up, taken and
+  lapsed, cash, recruits found and signed, the scouts, Smarts made, spent and left).
+  `--buildings scoutOffice:1,videoRoom:3` places a club's buildings free before season
+  1, for a fixed setup.
+- **Nobody away at a season's end.** The League persona soak records a problem if
+  anyone is still away when a season ends; the save is validated and reloaded at every
+  season's end as before. `tests/qa/soak.test.ts` plays three seasons of the min-maxer
+  with missions in play (Roundabouts every season, the bus and the scouts once its
+  Scout Office is up).
+- **Growth.** `npm run qa:progression` adds a Missions section: the four drill setups
+  and the same tape for a squad of 17 (the matchday 13 and four reserves), without and
+  with missions. Offers come from the game's own `settleMissionOffers` and
+  `missionOptionBlock` on a club holding just what they read (the tape has no injuries,
+  so the bus turns up only at random). The coach takes each offer the week it turns
+  up, the bus first and paid before the drills, sending the lowest-rated of the nine
+  starters; the man away trains no XP, plays no match and can't be drilled, and a
+  reserve of his group stands in on the sheet and takes that place's XP. Seed 541,
+  shown-stat points over three seasons: none 345.0 without, 344.0 with (−1.0);
+  paddock 400.5 / 399.5 (−1.0); level 1 715.2 / 705.5 (−9.7); level 3 906.7 / 901.6
+  (−5.1). Single seasons move by −6.7 to +1.2 (a man away can't be drilled, so the
+  sessions go to players with more room). The test checks the three-season totals are
+  no higher with missions.
+- **What it found.** The stand-in takes the match XP, so a week away costs the squad
+  mainly the away man's training XP; the Bush Bus also costs two Smarts drills.
+  Missions take a little growth away, as Growth above says. Nothing was tuned
+  ([#547](https://github.com/ch-leon/nrl-sim/issues/547) has the figures).
 
 ## Not in Stage 3a
 

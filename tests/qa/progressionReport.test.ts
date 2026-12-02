@@ -3,7 +3,8 @@ import { PROGRESSION } from '../../src/config';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { FACILITY_CATALOG, weeklyProduction } from '../../src/data/facility';
 import { overallRating, shownStats } from '../../src/data/player';
-import { progressionReportMarkdown, runProgressionReport, type ProgressionReport } from '../../src/qa/progressionReport';
+import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS } from '../../src/data/missions';
+import { missionGrowth, progressionReportMarkdown, runProgressionReport, type ProgressionReport } from '../../src/qa/progressionReport';
 import { ageMod, levelPointSpendMode, setSpendMode } from '../../src/systems/training';
 
 // The report is deterministic for a seed, so the tests that only read seed 541's
@@ -53,7 +54,7 @@ describe('three-season progression report (#541)', () => {
     expect(auto.rows.find(r => r.ageGroup === 'veteran')!.overallChange).toBeLessThan(0);
     expect(progressionReportMarkdown(auto)).toContain('Weeks to first level');
     expect(progressionReportMarkdown(auto)).toContain('Season 1 | Season 2 | Season 3 | Overall change');
-  }, 30_000);
+  }, 60_000);
 
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
     const report = report541();
@@ -95,12 +96,12 @@ describe('three-season progression report (#541)', () => {
       }
       expect(row.weeksToFirstLevel).toBe(first);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
     const report = report541();
     const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
-    expect(report.schema).toBe(2);
+    expect(report.schema).toBe(3);
     expect(report.drills.map(d => d.setup)).toEqual(['none', 'paddock', 'level 1', 'level 3']);
     expect(report.drills[0]!.buildings).toEqual([]);
     expect(report.drills[1]!.buildings).toEqual([{ defId: 'trainingPaddock', level: 1 }]);
@@ -134,5 +135,41 @@ describe('three-season progression report (#541)', () => {
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Drill setups (#964)');
     expect(markdown).toContain('| level 3 | 25 / 32 | 1 | 178 |');
-  }, 30_000);
+  }, 60_000);
+
+  it('measures the growth missions cost: the same setups and tape with and without them (#1000)', () => {
+    const report = report541();
+    expect(report.missions.map(m => `${m.setup}/${m.arm}`)).toEqual(
+      ['none', 'paddock', 'level 1', 'level 3'].flatMap(s => [`${s}/without`, `${s}/with`]));
+    for (const m of report.missions) {
+      for (const y of m.seasons) {
+        if (m.arm === 'without') {
+          expect(y.trips).toEqual([]);
+          expect(y.awayWeeks).toBe(0);
+          continue;
+        }
+        // Offers follow the game's windows: from Week 5, back before the finals; the
+        // Bush Bus needs the Scout Office (level 1 and level 3 only) and its fare.
+        for (const t of y.trips) {
+          expect(t.week).toBeGreaterThanOrEqual(MISSION_FIRST_WEEK);
+          expect(t.week + MISSIONS[t.missionId].weeks - 1).toBeLessThanOrEqual(MISSION_LAST_AWAY_WEEK);
+        }
+        const bus = y.trips.filter(t => t.missionId === 'bushBus').length;
+        if (m.setup === 'none' || m.setup === 'paddock') expect(bus).toBe(0);
+        expect(y.smartsOnBus).toBe(16 * bus);
+        expect(y.awayWeeks).toBe(y.trips.reduce((n, t) => n + MISSIONS[t.missionId].weeks, 0));
+        expect(y.trips.length).toBeGreaterThan(0);
+      }
+    }
+    // The same trips in every setup with a Scout Office, since the dice are the career's
+    // (who goes can differ, as the drills grow the squad differently).
+    const trips = (setup: string) => report.missions.find(m => m.setup === setup && m.arm === 'with')!.seasons
+      .map(y => y.trips.map(t => `${t.missionId}@${t.week}`));
+    expect(trips('level 1')).toEqual(trips('level 3'));
+    // The issue's claim: over three seasons a squad grows no more with missions than without.
+    for (const g of missionGrowth(report)) expect(g.with, g.setup).toBeLessThanOrEqual(g.without);
+    const markdown = progressionReportMarkdown(report);
+    expect(markdown).toContain('## Missions (#1000)');
+    expect(markdown).toContain('| Drill setup | Without missions | With missions | Change |');
+  }, 60_000);
 });

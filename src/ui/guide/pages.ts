@@ -36,6 +36,7 @@ import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '.
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
+import { MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -389,8 +390,9 @@ function loopBuildingLine(id: FacilityDefId): string {
     ? `${def.production.weekly.join(' / ')} ${CURRENCY_LABEL[def.production.currency]} a week by level` : null;
   const drills = drillsFor(id).map(d => d.name);
   const scouts = id === 'scoutOffice' ? `sends the scouts (${REFRESH_NEW_FACES.join(' / ')} new faces by level)` : null;
+  const bushBus = id === MISSIONS.bushBus.building ? 'lets the Bush Bus turn up' : null;
   const outreach = OUTREACH_DAY_IDS.map(d => OUTREACH_DAYS[d]).filter(d => d.unlock.kind === 'building' && d.unlock.building === id).map(d => d.name);
-  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null, scouts,
+  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null, scouts, bushBus,
     outreach.length ? `opens ${outreach.join(' and ')}` : null].filter(Boolean).join('; ')}`;
 }
 
@@ -398,6 +400,18 @@ function loopBuildingLine(id: FacilityDefId): string {
 export const CLUB_LOOP_GUIDE = {
   /** The squad page's Recruiting (#994): what sending the scouts does. */
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
+  /** The squad page's Missions (#999): what a mission is and where they live. */
+  get missions(): GuideSection {
+    const r = MISSIONS.roundabout, b = MISSIONS.bushBus;
+    return {
+      heading: 'Missions',
+      bullets: [
+        'Now and then a job turns up for one of your players. Squad ▸ ⋯ ▸ Missions lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
+        `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Smarts, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
+        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and the Smarts stay spent.',
+      ],
+    };
+  },
   training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
@@ -432,7 +446,7 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   if (!state || !clubLoopOn(state)) return career;
   if (career.id === 'squad') return { ...career, sections: career.sections.map(section => section.heading === 'Training and age'
     ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
-    : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section) };
+    : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section).concat(CLUB_LOOP_GUIDE.missions) };
   if (career.id === 'ladder') {
     const at = Math.max(0, career.sections.length - 1);
     return { ...career, sections: [...career.sections.slice(0, at), CLUB_LOOP_GUIDE.supporters, ...career.sections.slice(at)] };

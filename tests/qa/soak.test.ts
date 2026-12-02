@@ -15,6 +15,10 @@ import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { migrateState } from '../../src/core/save';
 import { advanceWeek, weekHeld, withFastForward } from '../../src/core/time';
 import { applyTuning } from '../../src/match/league/tuning';
+import { weeklyProduction } from '../../src/data/facility';
+import { runLeaguePersona } from '../../src/qa/personas/league';
+import { missionSeasonMarkdown, missionSeasonRow, type MissionSeasonRow, type MissionSeasonStats } from '../../src/qa/personas/missions';
+import type { SoakOptions } from '../../src/qa/soak';
 
 describe('soak checks', () => {
   it('spots NaN, Infinity and players in two places', () => {
@@ -483,3 +487,81 @@ it('plays and reloads a full UK season and rolls into another with the UK shape 
     expect(getState().pack).toBe('uk');
   } finally { selectPack('au'); }
 }, 180_000);
+
+// #1000: missions in the League soak. The season table in
+// docs/specs/club-loop-stage-3a.md comes from the first test: one season for each of
+// eight careers per club setup (casual-weekly, AU Normal, its own seeds per setup),
+// the coach taking every offer it can and sending the scouts (src/qa/personas/missions.ts).
+describe('missions in the League soak (#1000)', () => {
+  const SETUPS = [
+    { setup: 'A level-1 Scout Office only', buildings: [{ defId: 'scoutOffice', level: 1 }] },
+    { setup: 'All four Smarts buildings, level 1', buildings: (['scoutOffice', 'videoRoom', 'coachsOffice', 'academy'] as const).map(defId => ({ defId, level: 1 as const })) },
+    { setup: 'All four, level 3', buildings: (['scoutOffice', 'videoRoom', 'coachsOffice', 'academy'] as const).map(defId => ({ defId, level: 3 as const })) },
+  ] satisfies readonly { setup: string; buildings: NonNullable<SoakOptions['buildings']> }[];
+  const CAREERS = 8;
+
+  it('measures the season table: offers, missions taken, Smarts on the scouts and the bus, Roundabout cash', async () => {
+    const rows: MissionSeasonRow[] = [];
+    const all: MissionSeasonStats[] = [];
+    for (const [i, { setup, buildings }] of SETUPS.entries()) {
+      const seasons: MissionSeasonStats[] = [];
+      for (let k = 1; k <= CAREERS; k++) {
+        const r = await runLeaguePersona({ seed: (i * CAREERS + k) * 7919, seasons: 1, mode: 'persona', persona: 'casual-weekly',
+          difficulty: 'normal', pack: 'au', careerMode: 'league', missions: true, buildings: [...buildings] });
+        expect(r.problems, setup).toEqual([]);
+        expect(r.seasons[0]!.status).toBe('complete');
+        const m = r.seasons[0]!.missions!;
+        // The rules, career by career: every slot pays, the Roundabout pays $3,000, the
+        // bus fare is 16 Smarts, the scouts cost 40, 80, 120 … and nobody is left away.
+        expect(m.smartsMade).toBe(weeklyProduction(buildings).smarts * 25);
+        expect(m.roundaboutCash).toBe(3000 * m.taken.roundabout);
+        expect(m.smartsOnBus).toBe(16 * m.taken.bushBus);
+        expect(m.smartsOnScouts).toBe(40 * m.scoutsSent * (m.scoutsSent + 1) / 2);
+        expect(m.outAtEnd).toBe(false);
+        for (const id of ['roundabout', 'bushBus'] as const) {
+          expect(m.taken[id] + m.lapsed[id]).toBe(m.offered[id].random + m.offered[id].longInjury);
+        }
+        seasons.push(m);
+      }
+      rows.push(missionSeasonRow(setup, seasons));
+      all.push(...seasons);
+    }
+    console.info(`Season table (#1000):\n${missionSeasonMarkdown(rows)}`);
+    // Ranges: about three standard errors either side of what the rules give (the
+    // Roundabout about 2.8 a season and the Bush Bus about 1.5, measured over 40
+    // seeds a setup), so a new seed set stays inside, while halving or doubling a
+    // chance or a gap moves the mean outside (1-in-8 Roundabouts give about 1.6).
+    const pooled = missionSeasonRow('all', all);
+    expect(pooled.roundabout.offered).toBeGreaterThanOrEqual(2.2);
+    expect(pooled.roundabout.offered).toBeLessThanOrEqual(3.3);
+    expect(pooled.roundabout.taken).toBeGreaterThanOrEqual(0.9 * pooled.roundabout.offered);
+    expect(pooled.bushBus.offered).toBeGreaterThanOrEqual(1.1);
+    expect(pooled.bushBus.offered).toBeLessThanOrEqual(1.9);
+    expect(pooled.bushBus.taken).toBeGreaterThanOrEqual(0.9 * pooled.bushBus.offered);
+    const [office, level1, level3] = rows;
+    // The scouts, with the bus fare kept back: about once with a Scout Office alone
+    // (75 Smarts a season), and every season three times at level 1 and five at level 3.
+    expect(office!.scouts.sent).toBeGreaterThanOrEqual(0.75);
+    expect(office!.scouts.sent).toBeLessThanOrEqual(1);
+    expect(level1!.scouts.sent).toBe(3);
+    expect(level3!.scouts.sent).toBe(5);
+    for (const row of rows) expect(row.bushBus.taken).toBeGreaterThan(0.5);
+  }, 900_000);
+
+  it('plays three seasons with missions in play and nobody away at a season\'s end', async () => {
+    const r = await runLeaguePersona({ seed: 7919, seasons: 3, mode: 'persona', persona: 'min-maxer',
+      difficulty: 'normal', pack: 'au', careerMode: 'league', missions: true });
+    // runLeaguePersona records a problem if anyone is away as a season ends, or if a
+    // save fails to validate and reload unchanged (its round trip at every season's end).
+    expect(r.problems).toEqual([]);
+    expect(r.seasons.map(s => s.status)).toEqual(['complete', 'complete', 'complete']);
+    expect(r.saves).toEqual(expect.arrayContaining(['season-1-complete', 'season-2-complete', 'season-3-complete']));
+    for (const s of r.seasons) {
+      expect(s.missions!.outAtEnd).toBe(false);
+      expect(s.missions!.taken.roundabout).toBeGreaterThan(0);
+    }
+    // The min-maxer builds a Scout Office, then sends the bus and the scouts.
+    expect(r.seasons.reduce((n, s) => n + s.missions!.taken.bushBus, 0)).toBeGreaterThan(0);
+    expect(r.seasons.reduce((n, s) => n + s.missions!.scoutsSent, 0)).toBeGreaterThan(0);
+  }, 300_000);
+});
