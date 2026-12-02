@@ -28,6 +28,7 @@ import { reviewSuspension, withSuspension } from './suspension';
 import { makeRng, type Rng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
 import { supporterChangeText } from './supporters';
+import { clubLoopOn } from './clubLoop';
 import { clampMorale } from './morale';
 import { getCurrentFixture, PLAYER_ID } from './fixtures';
 import { elapsedInterval } from '../core/season';
@@ -275,6 +276,8 @@ function nextMatchFixture(state: GameState): { homeId: string; awayId: string; s
  *  so a trip card is never drawn mid-season. */
 export function isEligible(card: EventCardDef, state: GameState, now: number, opts?: { rollover?: boolean }): boolean {
   const deck = state.eventDeck;
+  // Booked as an outreach day in the club loop instead (#988): never drawn there.
+  if (card.bookedAsOutreach && clubLoopOn(state)) return false;
   if ((card.when?.offer === 'rollover') !== (opts?.rollover === true)) return false;
   if ((deck.cooldowns[card.id] ?? 0) > now) return false;
   if (deck.pending.some((p) => p.cardId === card.id)) return false;
