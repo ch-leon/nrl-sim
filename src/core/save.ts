@@ -31,9 +31,11 @@ import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, G
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
 import { isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
-import { hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMissions, openSponsors, SAVE_VERSION, setState, stateInstallation } from './state';
+import { milestonesPassed } from '../data/supporters';
+import { savedSupporterCount } from '../systems/supporters';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -540,6 +542,14 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
     return { ...old, clubLoop: { ...loop, sponsors: openSponsors() } };
   } },
+  // Every milestone the count already passes is marked reached, with no gift paid;
+  // the season started at the count now; no outreach has run. Snags stay as saved.
+  { from: SPONSORS_SAVE_VERSION, to: SUPPORTERS_SAVE_VERSION, run(old) {
+    const loop = old.clubLoop;
+    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
+    const count = savedSupporterCount(typeof old.reputation === 'number' ? old.reputation : 30);
+    return { ...old, clubLoop: { ...loop, supporters: { ...openSupporters(count), reached: milestonesPassed(count) }, outreach: openOutreach() } };
+  } },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -608,6 +618,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a kit bag from a later format.'};
   if (version < SPONSORS_SAVE_VERSION && hasSponsorFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains named sponsors from a later format.'};
+  if (version < SUPPORTERS_SAVE_VERSION && hasSupporterFields(cur))
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains supporter milestones or outreach days from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};

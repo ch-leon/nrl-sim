@@ -15,6 +15,7 @@ import { createOpenCupOffer } from './openCupEntry';
 import { annualLeagueEntry } from './leagueAnnualEntry';
 import { generateLeagueObjectives } from './board';
 import { activePack } from '../content';
+import { savedSupporterCount } from './supporters';
 
 export interface LeagueEntrySelection { leagueId: string; previewKey: string; }
 export interface LeagueEntryPreview extends LeagueEntrySelection {
@@ -116,7 +117,10 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
     const entry = p.phase === 'initial-choice'
       ? { state: { ...source, competitions: { ...c, leagueCareer: { ...progress, phase: 'active' as const, accepted } } }, notices: [] }
       : annualLeagueEntry(source, fields, accepted);
-    const candidate = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
+    const opened = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
+    // The season starts here: the Supporters screen counts "up 180 this season" from now (#984).
+    const candidate = { ...opened, clubLoop: { ...opened.clubLoop,
+      supporters: { ...opened.clubLoop.supporters, seasonStart: savedSupporterCount(opened.reputation) } } };
     const problem = leagueCareerStateProblem(candidate);
     if (problem) return refusal(problem.reason, problem.message);
     return { ok: true, state: candidate, notices: entry.notices };

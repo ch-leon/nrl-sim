@@ -22,7 +22,7 @@ type Loose = Record<string, unknown>;
 
 /** A career written as v55: the club loop as Stage 1 left it. */
 function asV55(s: GameState): Loose {
-  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, ...loop } = s.clubLoop;
+  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, supporters: _supporters, outreach: _outreach, ...loop } = s.clubLoop;
   return { ...clone(s), version: ACADEMY_CLUB_SAVE_VERSION, clubLoop: loop };
 }
 

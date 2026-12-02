@@ -109,8 +109,18 @@ Stage 2 adds two parts to `GameState.clubLoop`. The Snags balance and
 
 ### Version and migration
 
-The next free save version when #984 is built. This spec does not pick one:
-other stages are being planned at the same time.
+Save v59 (`SUPPORTERS_SAVE_VERSION`), the next free version when
+[#984](https://github.com/ch-leon/nrl-sim/issues/984) was built. It migrates from v58
+(Stage 3b's sponsors). Built there: `SupportersState`, `OutreachState`,
+`openSupporters` and `openOutreach` in `src/core/state.ts`; the ladder
+(`SUPPORTER_MILESTONES`, `milestonesPassed`) in `src/data/supporters.ts`; the
+outreach day ids (`chaosHour`, `sausageSizzle`, `autographs`, `nanDay`, `karaoke`)
+in `src/data/outreach.ts`; and `supporterMilestoneReached` and
+`savedSupporterCount` in `src/systems/supporters.ts`. `seasonStart` is set when the
+coach confirms a league: the first season's choice and each next season's. Nothing in
+play reads them yet. The calendar count carries on across seasons
+([Stage 1](club-loop-stage-1.md)), so #985's three- and six-slot waits are a plain
+subtraction, across a season change too.
 
 - A new career starts with no milestones reached, `seasonStart` at 1,200 and no
   outreach run.
@@ -180,7 +190,10 @@ stage's to decide; `supporterMilestoneReached(state, id)` is what it reads.
 An outreach day spends Snags and brings supporters in. The catalogue is
 `OUTREACH_DAYS` in `src/data/outreach.ts`; the rules are in
 `src/systems/outreach.ts` and the action that saves a day is
-`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is.
+`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is. Built in
+[#985](https://github.com/ch-leon/nrl-sim/issues/985). A day moves
+`GameState.reputation` by its supporters ÷ 30 (one or two points), capped at 100.
+The waits count calendar slots (`elapsedIntervals`), which carry on across seasons.
 
 | Unlocked by | Outreach day | Cost | Supporters | Also needs |
 | --- | --- | ---: | ---: | --- |
