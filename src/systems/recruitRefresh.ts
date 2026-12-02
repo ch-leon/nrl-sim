@@ -1,6 +1,6 @@
 // src/systems/recruitRefresh.ts — sending the scouts out for a new Recruit list
 // mid-season (#993, docs/specs/club-loop-stage-3a.md, Send the scouts). Pure: the
-// new faces come from a stream of their own (club, season, refreshes so far), never
+// new faces come from a stream of their own (career, season, refreshes so far), never
 // the shared dice, so no match changes. Preview and confirm share previewRefresh,
 // so a confirmed refresh admits exactly the players previewed.
 // recruitRefreshCommit.ts saves a refresh through the active slot.
@@ -54,10 +54,14 @@ export function refreshPrice(state: Pick<GameState, 'season' | 'clubLoop'>): num
   return REFRESH_PRICE_STEP * (refreshesUsed(state) + 1);
 }
 
-/** The scouts' own stream: the club, the season and the refreshes so far. */
-export function refreshSeed(state: Pick<GameState, 'clubId' | 'season'>, used: number): number {
+/**
+ * The scouts' own stream: the career's schedule seed (set once when the League
+ * career starts, saved, and the same every season), the season and the refreshes
+ * so far. `clubId` is 'player' in every career, so it can't tell careers apart.
+ */
+export function refreshSeed(state: Pick<GameState, 'competitions' | 'season'>, used: number): number {
   let hash = 2166136261;
-  for (const char of `scouts:${state.clubId}:${state.season}:${used}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  for (const char of `scouts:${state.competitions?.leagueCareer?.scheduleSeed ?? 0}:${state.season}:${used}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return hash >>> 0;
 }
 

@@ -14,7 +14,7 @@ const office = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'scout-office', defI
 function league(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> = {}): GameState {
   const s = createNewGame('Scouts FC', 993);
   return { ...s, facilities: level ? [office(level)] : [],
-    competitions: { leagueCareer: { phase: 'active' } } as unknown as NonNullable<GameState['competitions']>,
+    competitions: { leagueCareer: { phase: 'active', scheduleSeed: 4242 } } as unknown as NonNullable<GameState['competitions']>,
     clubLoop: { electrolytes: 0, smarts, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 },
       missions: openMissions(), recruitRefresh: { season: 1, used: 0 } }, ...extra };
 }
@@ -113,6 +113,19 @@ describe('the scouts\' dice (#993)', () => {
     expect(preview(structuredClone(s))).toEqual(a);
     const second = preview(applyRefresh(s, a));
     expect(second.players.map(p => p.stats)).not.toEqual(a.players.map(p => p.stats));
+  });
+
+  it('two careers that differ only in their schedule seed get different new faces; each gets its own twice', () => {
+    const career = (scheduleSeed: number): GameState => {
+      const s = league(3, 400);
+      return { ...s, competitions: { ...s.competitions!, leagueCareer: { ...s.competitions!.leagueCareer!, scheduleSeed } } };
+    };
+    const a = preview(career(1));
+    const b = preview(career(2));
+    expect(b.players.map(p => p.stats)).not.toEqual(a.players.map(p => p.stats));
+    expect(b.players.map(p => p.name)).not.toEqual(a.players.map(p => p.name));
+    expect(preview(career(1))).toEqual(a);
+    expect(preview(career(2))).toEqual(b);
   });
 
   it('never reads or moves the shared dice', () => {
