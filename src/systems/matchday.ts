@@ -14,7 +14,7 @@ import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
-import { registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
+import { recordLeagueMatchGear, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
@@ -34,6 +34,7 @@ import { playerRivalContext, rivalSheet } from './rivalRound';
 import { wornGear } from './gear';
 import { awayPlayerIds } from './playerAssignments';
 import { autoPick, describeFills, resolveLineup } from './lineup';
+import { readLeagueMatchGear } from './gear';
 import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
@@ -241,6 +242,10 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     awayScore: sim.awayScore,
   }, youngStarters);
   if (applied === before) return () => {};
+  if (context?.instance.definition.format.kind === 'league') {
+    const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
+    if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
+  }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
   commitMatchState(withAcademy, {
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
