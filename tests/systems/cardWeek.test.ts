@@ -1088,7 +1088,8 @@ describe('a League week with the card week on', () => {
   }, 30000);
 
   it.each([
-    [577, 'f260e5984b665aff665ed2fdf33e0f7393ccafd124470e1cfcc6f3e9bea597d7'],
+    // #988: a club loop career no longer draws the fan day or the junior clinics, so seed 577's News, and its matches, moved.
+    [577, '9cc50d9ae7c5bb4054a689006f70b8622414b9e044cc661c18fbaba8dc9dc6ef'],
     [911, 'a5383b08e9b855360c7eb58fe31844d118688c2f20423ded70c1e354af2960bc'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
