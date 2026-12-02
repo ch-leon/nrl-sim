@@ -10,11 +10,11 @@
 // other three record their range and return, so a worker stays free. The lead
 // fails if a range never arrives, which is what a shard split would look like.
 //
-// The filenames are part of that. Vitest shards by the sha1 of the path, and
-// these four (`edgeRace.part.1-100.test.ts` and the three ranges after it)
-// currently all land in unit shard 2/2, while `edgeRace.test.ts` stays in 1/2.
-// Renaming them can put the 400-seed work back on the shard that was hitting
-// the 15-minute limit.
+// CI runs the four part files as their own job (`check (unit edge race)` in
+// .github/workflows/ci.yml) and keeps them out of the --shard parts, so they
+// always share a run whatever the shard count. Before that they relied on the
+// sha1 of their paths landing all four in one shard; going from two shards to
+// three split them and the lead waited out its eleven minutes.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
