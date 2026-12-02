@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Club loop gear: the boot deal and White Boots.** Worn-in Sports Store Specials bring in 2.5% of the League match base when the wearer starts ($200 in Local), listed as Boot deal in the match report. Worn-in White Boots bring in 30 supporters when the wearer scores a try at home in the League, up to twice a season and up to 3,300 supporters. Both pay when the slot settles. Gear rewards arrive in a later Stage 4 update. [Stage 4 gear spec](../specs/club-loop-stage-4.md#what-gear-does)
+- **Club loop gear: the boot deal and White Boots.** Worn-in Sports Store Specials bring in 2.5% of the League match base when the wearer starts ($200 in Local), listed as Boot deal in the match report. Worn-in White Boots bring in 30 supporters when the wearer scores a try at home in the League, up to twice a season and up to 3,300 supporters. Both pay when the slot settles. Gear rewards arrive in a later Stage 4 update. [PR](https://github.com/ch-leon/nrl-sim/pull/1048)
 
 - **Club loop: wear, swap and take off gear.** The kit bag now tracks who wears each item. A signed squad player can wear one item at a time, with free changes between matches while he's at the club. Gear wears in after the next League slot settles. When a player is sold, released, out of contract or retired, his gear returns to the bag with a News line. Effects and the Kit bag screen come in later Stage 4 issues. [#1007](https://github.com/ch-leon/nrl-sim/issues/1007)
 
