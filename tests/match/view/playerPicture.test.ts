@@ -12,6 +12,12 @@ import { toFieldPt } from '../../../src/match/core/field';
 import { DUMMY_PASS_PHASES } from '../../../src/art/prototype/player';
 // Toward the home try line and the near touchline: up and to the right of the screen.
 const p: PlayerSnap = { side: 'home', slot: 0, who: 'captain', x: 40, y: 20, pose: 'run', headX: -.6, headY: -.8, speed: 6, caughtTick: 100 };
+it('keeps the forwards bound while the hooker strikes for the ball', () => {
+  for (const pose of ['scrumBind', 'scrumHook']) {
+    const forward = { ...p, speed: 0, pose, poseUntil: 122 };
+    expect(playerPicture(forward, forward, 112, null, 1).action).toBe(pose);
+  }
+});
 describe('dummy-pass pictures', () => {
   it('shows the ball immediately when the fake has only a tick', () => {
     const carrier = { side: p.side, slot: p.slot, who: p.who! };
@@ -57,9 +63,9 @@ describe('dummy-pass pictures', () => {
     const { picture, ordinary } = current(1);
     expect(picture).toEqual(ordinary);
   };
-  it.each([[2, 2607, 2613], [1, 6223, 6228]])('shows, retracts and clears on time in seed %i', showsDummy);
-  it('with only the shift off, seed 6 still shows, retracts and clears on time', () => {
-    const restore = applyTuning({ 'shapes.openSide.on': 0 });
+  it.each([[2, 2041, 2047], [1, 2111, 2117]])('shows, retracts and clears on time in seed %i', showsDummy);
+  it('replays the original seed 6 with the shift and scrums off and still shows, retracts and clears on time', () => {
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { showsDummy(6, 4050, 4055); } finally { restore(); }
   });
 });

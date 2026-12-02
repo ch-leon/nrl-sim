@@ -434,8 +434,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
 
   interface Kickoff { home: TeamSheet; away: TeamSheet; live: LiveMatchData; rival: 'home' | 'away' }
   /** Round 1 on a difficulty, as matchday hands it to the Match scene (`prep` runs on the new league first). */
-  function kickoff(difficulty: Difficulty, prep?: () => void): Kickoff {
-    createNewGame('Edge FC', 41, { difficulty });
+  function kickoff(difficulty: Difficulty, prep?: () => void, seed = 41): Kickoff {
+    createNewGame('Edge FC', seed, { difficulty });
     initLeague(getState());
     prep?.();
     registerPlayerMatchSystem();
@@ -479,7 +479,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
       const theirs = pick(k, [k.home, k.away], 'rival');
       const club = getState().league.clubs.find((c) => c.id === theirs.clubId)!;
       const fit = club.squad!.filter((p) => p.injuredWeeks <= 0);
-      expect(theirs).toEqual(withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] }));
+      const expected = withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
+      expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
       const spread = spreadSheets(k.home, k.away);
       const played = edgeSheets(...spread, k.live.difficultyEdge);
       const before = men(pick(k, spread, 'rival'));
@@ -501,7 +502,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    const k = kickoff('hard');
+    const seed = 42;
+    const k = kickoff('hard', undefined, seed);
     const watched = runMatch(k.home, k.away, {
       seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,
       ...(k.live.aiCoach?.length ? { aiCoach: k.live.aiCoach } : {}),
@@ -512,7 +514,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     expect([watched.homeScore, watched.awayScore]).not.toEqual([flat.homeScore, flat.awayScore]); // this seed's score feels the edge
     // The same new game and week again, fast-forwarded.
     clearTickHooks();
-    createNewGame('Edge FC', 41, { difficulty: 'hard' });
+    createNewGame('Edge FC', seed, { difficulty: 'hard' });
     initLeague(getState());
     registerPlayerMatchSystem();
     advanceWeeks(1);
@@ -527,7 +529,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     });
     const theirs = pick(k, [k.home, k.away], 'rival');
     expect(theirs.roster!.every((r) => r.id === undefined)).toBe(true);
-    expect(theirs).toEqual(teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] }));
+    const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
+    expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
     expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY.hard.rivalEdge });
   });
 });

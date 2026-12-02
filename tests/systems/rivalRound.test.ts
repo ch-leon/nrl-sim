@@ -78,14 +78,19 @@ describe('rival rounds on the live sim (N9.2)', () => {
 
   it('the scoring rate sits on the cheap sim’s scale: about 30 per fourteen minutes', () => {
     newGame(true);
-    advanceWeek();
-    const fs = rivalFixtures(getState().week);
-    const pts = fs.reduce((a, f) => a + f.result!.homeScore + f.result!.awayScore, 0) / fs.length;
+    // Three full rounds of short Nines fixtures give this rate more than twenty matches.
+    let points = 0, games = 0;
+    for (let week = 0; week < 3; week++) {
+      advanceWeek();
+      const fixtures = rivalFixtures(getState().week);
+      points += fixtures.reduce((sum, f) => sum + f.result!.homeScore + f.result!.awayScore, 0);
+      games += fixtures.length;
+      resumeWeek();
+    }
     // Preserve the historical scoring-rate band while the real default match is five minutes.
-    const ptsPer14Minutes = pts * 7 / NINES.halfMinutes;
+    const ptsPer14Minutes = points / games * 7 / NINES.halfMinutes;
     expect(ptsPer14Minutes).toBeGreaterThan(12);
     expect(ptsPer14Minutes).toBeLessThan(55);
-    resumeWeek();
   }, 60_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {

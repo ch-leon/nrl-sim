@@ -1,5 +1,6 @@
 import { DEFAULT_INJURY_RISK } from '../weather';
 import type { TapOrigin } from '../touch';
+import type { ScrumCause, ScrumPack } from '../scrum';
 import type { ControlInput } from '../controls';
 import type { RosterEntry, TeamSheet } from '../../../sim/events';
 import type { Position } from '../../../core/state';
@@ -139,6 +140,7 @@ export interface RuckDecision {
 }
 
 export type Phase =
+  | { kind: 'scrum'; t0: number; side: Side; spot: Vec; cause: ScrumCause; stage: 'form' | 'bound' | 'fed'; boundAt: number; packs: Record<Side, ScrumPack>; winner: Side | null }
   | { kind: 'restart'; t0: number; kicking: Side; from?: 'goal-line' }
   | { kind: 'set-piece'; t0: number; side: Side; spot: Vec; how: 'ptb' | 'tap'; player: number; tapOrigin?: TapOrigin }
   | { kind: 'play'; shape?: AttackingShape | null; secondKicker?: ContactPlayer & { catchTick: number } }

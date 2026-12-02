@@ -1,7 +1,7 @@
 // src/match/league/live/setPlays.ts — set plays in the live sim (#326, plan §3.2–3.3).
 // The rules are pure (../plays.ts) and the catalogue is data (src/data/plays.ts);
 // this layer is the sim's side: what a coach may call and when, the launch at a
-// play-the-ball or a tap with its one roll, and the end of a set. The scripted
+// play-the-ball, a tap or a retained feed with its one roll, and the end of a set. The scripted
 // pass and the kick are live/play.ts's (scriptedTurn), the decoy lines
 // live/positioning.ts's, the bonus at contact live/contact.ts's.
 //
@@ -11,12 +11,15 @@ import { SET_TACKLES } from '../../../config';
 import { FIELD_WIDTH, MID_Y } from '../../core/field';
 import type { Side } from '../../core/snapshot';
 import { dist } from '../../core/vec';
-import { PLAYS_BY_ID, type Play, type PlayFrom, type PlayId } from '../../../data/plays';
+import { PLAYS_BY_ID, type Play, type PlayFrom, type PlayId, type RoleRef } from '../../../data/plays';
 import { traitLevel } from '../../../data/traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
-import { PROP, ROLES } from '../roles';
-import { other, type Player, type ScriptedPlay } from './types';
+import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
+import { inPack, scrumWing } from '../scrum';
+import { other, type Phase, type Player, type ScriptedPlay } from './types';
 import { LivePairingRecords } from './pairingRecords';
+
+type Scrum = Extract<Phase, { kind: 'scrum' }>;
 
 export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
@@ -31,21 +34,74 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return this.pendingPlay[side];
   }
 
+  /** The bound feed's choice. Its tick remains stable while the coach reads it. */
+  get scrumOffer(): { side: Side; tick: number; plays: readonly PlayId[] } | null {
+    const ph = this.phase;
+    if (ph.kind !== 'scrum' || ph.stage !== 'bound' || this.pendingPlay[ph.side]) return null;
+    const plays = this.scrumPlays[ph.side].filter(id => this.setPlayRefusal(ph.side, id) === null);
+    return plays.length ? { side: ph.side, tick: ph.boundAt, plays } : null;
+  }
+
+  /** The shirt doing each job in this scrum, including the half, released forwards and far winger. */
+  private scrumSlots(ph: Scrum, play: Play): Map<RoleRef, number> | null {
+    const pack = ph.packs[ph.side];
+    const edge = ph.spot.y < MID_Y ? 'right' : 'left';
+    const available = (slot: number) => {
+      const p = this.at(ph.side, slot);
+      return this.onField(p) && p.subFor === null && (!this.locked(p) || (ph.stage === 'bound' && inPack(pack, slot)));
+    };
+    const wing = scrumWing(pack, edge === 'right' ? 2 : 1, available);
+    const slots = new Map<RoleRef, number>();
+    const used = new Set<number>();
+    for (const { who } of play.roles) {
+      let slot: number | undefined;
+      switch (who) {
+        case KICKER: slot = pack.half; break;
+        case HOOKER: slot = pack.hooker; break;
+        case PROP: slot = pack.prop; break;
+        case 8: slot = pack.secondRow; break;
+        case 'wing': slot = wing; break;
+        default: {
+          // A centre who covered in the pack cannot run the outside decoy too.
+          const backs = [roleSlot(who, edge), FIVE_EIGHTH, FULLBACK, 3, 1, 2];
+          slot = backs.find(s => s !== pack.half && s !== wing && !inPack(pack, s) && !used.has(s) && available(s));
+        }
+      }
+      if (slot === undefined || used.has(slot) || !available(slot)) return null;
+      slots.set(who, slot);
+      used.add(slot);
+    }
+    return slots;
+  }
+
   /**
    * `side`'s men against `play`'s IQ needs (the tray's caption, #326): the nine on
    * the field now, by slot, with their footy IQ after the spread. The edge the play
    * would leave further short. A read: no roll, nothing changed.
    */
   playFitOf(side: Side, play: PlayId): PlayFit {
+    const ph = this.phase, move = PLAYS_BY_ID[play];
+    if (ph.kind === 'scrum' && ph.side === side && move.from.includes('scrum')) {
+      const slots = this.scrumSlots(ph, move);
+      if (slots) return this.fitFor(side, move, ph.spot.y < MID_Y ? 'right' : 'left', slots);
+    }
+    return this.fitFor(side, move);
+  }
+
+  private fitFor(side: Side, play: Play<LivePlayId>, edge?: Edge, slots?: ReadonlyMap<RoleRef, number>): PlayFit {
     const nine = ROLES.map((_, slot) => {
       const p = this.at(side, slot);
       return { name: p.name, footyIQ: p.stats.footyIQ };
     });
-    return playFit(PLAYS_BY_ID[play], nine);
+    return playFit(play, nine, edge, slots);
   }
 
   /** Where the ball is, for a play from `from`: `ahead` 1 while the ball is still being carried (the play lands at the next play-the-ball). */
   protected playFacts(side: Side, from: PlayFrom, ahead: 0 | 1): PlayFacts {
+    if (from === 'scrum' && this.phase.kind === 'scrum') {
+      const mark = this.phase.spot;
+      return { from, tackle: 1, toLine: this.toLineFor(side, mark), touchM: Math.min(mark.y, FIELD_WIDTH - mark.y), last: false, kickAway: false };
+    }
     const b = this.ballPos();
     const done = Math.min(SET_TACKLES - 1, this.tackles + ahead);
     return { from, tackle: done + 1, toLine: this.toLineFor(side, b), touchM: Math.min(b.y, FIELD_WIDTH - b.y), last: from === 'ptb' && done === SET_TACKLES - 1, kickAway: this.pendingKick !== null };
@@ -62,11 +118,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   /** Why `side` can't call `play` now (plan §3.2), or null when it can. */
   protected setPlayRefusal(side: Side, play: PlayId | undefined): string | null {
     const ph = this.phase;
-    if (this.finished || (ph.kind !== 'play' && ph.kind !== 'tackle' && ph.kind !== 'ruck' && ph.kind !== 'set-piece')) return 'at the breaks';
+    const scrum = ph.kind === 'scrum' && ph.stage === 'bound' ? ph : null;
+    if (this.finished || (!scrum && ph.kind !== 'play' && ph.kind !== 'tackle' && ph.kind !== 'ruck' && ph.kind !== 'set-piece')) return 'at the breaks';
     if (this.attacking !== side) return 'not your ball';
-    if (!play || !this.sheetPlays[side].includes(play)) return 'not in your three';
+    if (!play || !(scrum ? this.scrumPlays[side] : this.sheetPlays[side]).includes(play)) return 'not in your three';
     if (this.playUsed[side]) return 'one play a set';
-    const from: PlayFrom = ph.kind === 'set-piece' && ph.how === 'tap' ? 'tap' : 'ptb';
+    if (scrum) return playWhen(PLAYS_BY_ID[play], this.playFacts(side, 'scrum', 0))
+      ?? (this.scrumSlots(scrum, PLAYS_BY_ID[play]) ? null : 'no available runner');
+    const from = ph.kind === 'set-piece' && ph.how === 'tap' ? 'tap' : 'ptb';
     return playWhen(PLAYS_BY_ID[play], this.playFacts(side, from, ph.kind === 'play' || ph.kind === 'tackle' ? 1 : 0));
   }
 
@@ -74,7 +133,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   protected callSetPlay(side: Side, play: PlayId): void {
     this.pendingPlay[side] = play;
     this.playUsed[side] = true;
-    const h = this.holder();
+    const h = this.phase.kind === 'scrum' ? this.at(side, this.phase.packs[side].half) : this.holder();
     this.emit('coach-call', `${this.names[side]} coach calls ${playTitle(PLAYS_BY_ID[play])}`, h && h.side === side ? h : this.kicker(side));
     this.events[this.events.length - 1]!.detail = `set-play:${play}`;
   }
@@ -110,19 +169,22 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   /** Read the same play and available runners as launch does, without a roll or a change of state. */
   protected playAtLaunch(from: PlayFrom, launcher: Player, ahead: 0 | 1 = 0) {
     const side = this.attacking;
-    const list = this.sheetPlays[side];
+    const scrum = from === 'scrum' && this.phase.kind === 'scrum' ? this.phase : null;
+    if (from === 'scrum' && (!scrum || scrum.stage !== 'fed' || scrum.winner !== side
+      || scrum.side !== side || launcher !== this.at(side, scrum.packs[side].half))) return null;
+    const list = scrum ? this.scrumPlays[side].filter(id => this.scrumSlots(scrum, PLAYS_BY_ID[id])) : this.sheetPlays[side];
     if (list.length === 0) return null;
     const facts = this.playFacts(side, from, ahead);
     const pending = this.pendingPlay[side];
     let id: PlayId | null = null;
-    if (pending) id = playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
+    if (pending) id = list.includes(pending) && playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
     else if (!this.playUsed[side]) {
       const used = this.autoUsed[side];
       id = pickAutoPlay(list, facts, used.half === this.half ? used : { ...used, launched: 0 }, this.sets[side]);
     }
     if (!id) return null;
     const play = PLAYS_BY_ID[id];
-    const b = this.ballPos();
+    const b = scrum?.spot ?? this.ballPos();
     // Which edge: the short (near) side, the open side, or the overlap.
     const near: 1 | -1 = b.y < MID_Y ? -1 : 1;
     let ySign: 1 | -1 = play.when.side === 'short' || play.when.side === 'near' ? near : (-near as 1 | -1);
@@ -131,15 +193,18 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       if (o !== 0) ySign = o;
     }
     const edge: Edge = ySign < 0 ? 'left' : 'right';
-    const men = play.script.map((s) => this.at(side, roleSlot(s.to, edge)));
+    const slots = scrum ? this.scrumSlots(scrum, play)! : undefined;
+    const runner = (who: RoleRef) => this.at(side, slots?.get(who) ?? roleSlot(who, edge));
+    const men = play.script.map(s => runner(s.to));
     // A man of the play off the field (the bin) or still down: not this time.
     if (men.some((p) => !this.onField(p) || (p !== launcher && this.locked(p)))) return null;
-    return { id, play, pending, b, edge, ySign, men };
+    const decoys = play.decoys.map(d => ({ idx: this.indexOf(runner(d.to)), latM: d.latM }));
+    return { id, play, pending, b, edge, ySign, men, slots, decoys };
   }
 
   /**
    * The launch (plan §3.3): at the dummy-half (`from` 'ptb', `launcher` the
-   * dummy-half with the ball) or a tap (`launcher` the man tapping). The
+   * dummy-half with the ball), a tap or a retained scrum (`launcher` the half). The
    * coach's waiting call if it can be run from here, else, if the side has not
    * had its play this set, the half's own pick. The play's men are found for
    * the edge it runs to, the odds set by their IQ, the side's style and the
@@ -149,16 +214,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
    */
   protected launchPlay(from: PlayFrom, launcher: Player): boolean {
     const side = this.attacking;
-    if (this.sheetPlays[side].length === 0) return false;
+    if ((from === 'scrum' ? this.scrumPlays[side] : this.sheetPlays[side]).length === 0) return false;
     this.refreshAutoHalf(side);
     const next = this.playAtLaunch(from, launcher);
     if (!next) return false;
-    const { id, play, pending, b, edge, ySign, men } = next;
-    const nine = ROLES.map((_, slot) => {
-      const p = this.at(side, slot);
-      return { name: p.name, footyIQ: p.stats.footyIQ };
-    });
-    const fit = playFit(play, nine, edge);
+    const { id, play, pending, b, edge, ySign, men, slots, decoys } = next;
+    const fit = this.fitFor(side, play, edge, slots);
     const odds = playOdds(play, fit.shortfall, this.tactics[side].attack, this.defencePreset(other(side)));
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;
@@ -181,7 +242,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       ySign,
       men: men.map((p) => this.indexOf(p)),
       step: 1,
-      decoys: play.decoys.map((d) => ({ idx: this.indexOf(this.at(side, roleSlot(d.to, edge))), latM: d.latM })),
+      decoys,
       outcome,
       bonus: playBonus(play, this.tactics[side].attack, this.planFit[side].attack),
       bonusFor: -1,
@@ -221,11 +282,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   private beginScript(launcher: Player, play: Play<LivePlayId>, by: ScriptedPlay['by'], ySign: 1 | -1, men: Player[]): void {
     const side = this.attacking;
     const edge: Edge = ySign < 0 ? 'left' : 'right';
-    const nine = ROLES.map((_, slot) => {
-      const p = this.at(side, slot);
-      return { name: p.name, footyIQ: p.stats.footyIQ };
-    });
-    const fit = playFit(play, nine, edge);
+    const fit = this.fitFor(side, play, edge);
     const odds = playOdds(play, fit.shortfall, this.tactics[side].attack, this.defencePreset(other(side)));
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;

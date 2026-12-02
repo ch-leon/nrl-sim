@@ -127,8 +127,8 @@ describe('ordinary open-side movement', () => {
   // six named sides. First play of each wing that stays in play from the first pass to the
   // winger's catch, four or more linked passes, all of them backwards and toward that wing.
   it.each([
-    { seed: 1, home: 'rival-mariners', away: 'rival-brumbies', release: 6641, end: 6722, dir: 1, wing: 1 },
-    { seed: 1, home: 'rival-mariners', away: 'rival-swagmen', release: 4535, end: 4602, dir: 1, wing: 2 },
+    { seed: 6, home: 'rival-mariners', away: 'rival-brumbies', release: 1796, end: 1871, dir: 1, wing: 1 },
+    { seed: 13, home: 'rival-mariners', away: 'rival-swagmen', release: 439, end: 506, dir: 1, wing: 2 },
   ])('moves through real hands to winger $wing in balanced seed $seed toward x direction $dir', ({ seed, home, away, release, end, dir, wing }) => {
     const sheet = (id: string) => ({ ...labSheet(id, 'gen', { attack: 'balanced', defence: 'slide' }), rotation: DEFAULT_ROTATION });
     const sim = new LiveSim(sheet(home), sheet(away), seed, { energy: 1, weather: 'clear', calls: [] });

@@ -34,9 +34,8 @@ function surface() {
 }
 
 /** A decided full-time match after golden point, using the lab's default sides and seven-minute halves.
- * Impact interchanges stay off. Seeds 1–160: the first decided golden-point match is seed 29
- * (26–31). With the shift off, seed 103 is still the decided 14–15. The open-play dummy moves
- * seed 20 off golden point; with the dummy off as well, seed 20 is still the decided 13–12.
+ * With impact interchanges off, seed 33 wins 5–4 in golden point. Pre-scrum replay settings
+ * retain the 14–15 result with the shift off and the 13–12 result with the dummy off as well.
  * A draw at the end has no winner, so the pose check needs a decided score.
  */
 function goldenSnaps(seed: number): Snapshot[] {
@@ -55,9 +54,9 @@ function decidedGolden(snaps: Snapshot[]): boolean {
 function play(): Snapshot[] {
   const restore = applyTuning({ 'bench.impact.on': 0 });
   try {
-    const snaps = goldenSnaps(29);
-    if (!decidedGolden(snaps)) throw new Error('seed 29 is not a decided golden-point match');
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const snaps = goldenSnaps(33);
+    if (!decidedGolden(snaps)) throw new Error('seed 33 is not a decided golden-point match');
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       if (!decidedGolden(goldenSnaps(103))) throw new Error('seed 103 is not a decided golden-point match with the shift off');
       const old = applyTuning({ 'live.dummyChance': 0 });
@@ -75,6 +74,11 @@ describe('the whistle (#675)', () => {
   const ht = at((s) => s.phase?.kind === 'half-time' && !s.phase.golden);
   const gp = at((s) => s.phase?.kind === 'half-time' && !!s.phase.golden);
   const ft = snaps.length - 1;
+
+  it('reaches 4–4 at the end of regulation and decides seed 33 at 5–4 in golden point', () => {
+    expect(snaps[gp]?.score).toEqual({ home: 4, away: 4 });
+    expect(snaps[ft]?.score).toEqual({ home: 5, away: 4 });
+  });
 
   it('reports the phase and the tick it began, the same on every read', () => {
     expect(ht).toBeGreaterThan(0); expect(gp).toBeGreaterThan(ht);

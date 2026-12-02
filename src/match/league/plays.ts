@@ -27,7 +27,8 @@ export function playWhenLine(play: Play, includePlayTheBall = false): string {
   const w = play.when;
   const parts: string[] = [];
   const tap = play.from.includes('tap');
-  if (tap && !play.from.includes('ptb')) parts.push('Off a tap');
+  if (play.from.includes('scrum')) parts.push(play.from.includes('ptb') ? 'Off a tap, scrum or play-the-ball' : 'Off a tap or scrum');
+  else if (tap && !play.from.includes('ptb')) parts.push('Off a tap');
   else if (tap) parts.push('Off a tap or the play-the-ball');
   else if (includePlayTheBall && play.from.includes('ptb')) parts.push('From a play-the-ball');
   if (w.tackles) parts.push(w.tackles[0] === w.tackles[1] ? `tackle ${w.tackles[0]}` : `tackles ${w.tackles[0]}–${w.tackles[1]}`);
@@ -155,14 +156,14 @@ export interface PlayFit {
  * worse one). Used by the engine, and later the Playbook and the tray caption,
  * so every "needs IQ" reads the same.
  */
-export function playFit(play: Play<LivePlayId>, nine: readonly PlayMan[], edge?: Edge): PlayFit {
+export function playFit(play: Play<LivePlayId>, nine: readonly PlayMan[], edge?: Edge, assigned?: ReadonlyMap<RoleRef, number>): PlayFit {
   if (edge === undefined) {
-    const l = playFit(play, nine, 'left');
-    const r = playFit(play, nine, 'right');
+    const l = playFit(play, nine, 'left', assigned);
+    const r = playFit(play, nine, 'right', assigned);
     return r.shortfall > l.shortfall ? r : l;
   }
   const roles = play.roles.map((role) => {
-    const slot = roleSlot(role.who, edge);
+    const slot = assigned?.get(role.who) ?? roleSlot(role.who, edge);
     const man = nine[slot];
     const iq = man?.footyIQ ?? 50;
     return { slot, job: role.job, name: man?.name ?? `#${slot + 1}`, iq, need: role.iq, short: Math.max(0, role.iq - iq) };

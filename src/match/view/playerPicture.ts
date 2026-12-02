@@ -3,6 +3,7 @@ import { DUMMY_PASS_PHASES, type Facing, type Movement } from '../../art/prototy
 import { PLAYER_ANIMS, type PlayerAnim } from '../../art/match/players';
 import { LIVE } from '../league/live/knobs';
 import type { LivePlayerAction, Reaction } from '../../art/match/livePlayer';
+import { SCRUM } from '../league/scrum';
 import { hashString } from '../../art/match/kit';
 import { MOMENT_ACTIONS, TRAVEL_ENDINGS, momentLift, type MomentAction } from '../../art/match/moments';
 import { screenFacing, screenHeading, screenPlayerFacing } from './screenFacing';
@@ -149,6 +150,7 @@ export function pictureContext(s: Snapshot, prev?: Snapshot): PictureContext {
 export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number, holder: Snapshot['ball']['holder'], screenDir: number, ctx: PictureContext = {}): PlayerPicture {
   const possession = holder?.side === p.side && holder.slot === p.slot;
   let action: LivePlayerAction = p.pose in PLAYER_ANIMS ? p.pose as PlayerAnim : 'idle';
+  if (p.pose === 'scrumBind' || p.pose === 'scrumHook') action = p.pose;
   if ((action === 'run' || action === 'idle') && possession) {
     action = p.caughtTick !== undefined && p.caughtTick > 0 && tick - p.caughtTick >= 0 && tick - p.caughtTick < 4 ? 'catch' : 'carry';
   }
@@ -159,6 +161,7 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
   let frame = looping ? Math.floor(tick * (p.speed > .1 ? .6 : .15) + p.slot) % 6 : Math.max(0, Math.min(5, Math.floor(6 - remaining * .6)));
   // Run and carry pixels follow the stride alone; idle breathes over two frames. Fewer distinct frames to cache.
   if (action === 'run' || action === 'carry') frame = Math.max(0, stride) % 6;
+  if (action === 'scrumBind') frame = Math.floor(tick / 5) % 2;
   if (action === 'idle') frame = Math.floor((tick + p.slot * 5) / BREATH_TICKS) % 2;
   // The defensive line sets for the play-the-ball: standing men only, not the markers over the ball.
   const ruck = ctx.ruck;
@@ -191,6 +194,7 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     }
   }
   const clampFrame = (n: number) => Math.max(0, Math.min(5, Math.floor(n)));
+  if (action === 'scrumHook') frame = clampFrame(5 - remaining * 5 / Math.max(1, SCRUM.heelTicks));
   const catchAge = tick - (p.caughtTick ?? tick);
   if (action === 'catch') frame = clampFrame(catchAge * 5 / 3);
   // poseUntil is the actual simulation deadline (including tuning overrides).

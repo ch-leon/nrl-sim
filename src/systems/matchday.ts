@@ -81,6 +81,13 @@ function explainRestart(): void {
   bus.emit('ui:notify', { text: MATCH_RESTARTED_TEXT, kind: 'info', match: true, ms: 16000 });
 }
 
+function restorePlaybackSpeed(record: LiveMatchRecord): void {
+  const { settings } = getState();
+  if (record.playbackSpeed !== undefined && settings.playbackSpeed !== record.playbackSpeed) {
+    setState({ settings: { ...settings, playbackSpeed: record.playbackSpeed } });
+  }
+}
+
 /**
  * Back at the club with the match still on: start the Match scene again from
  * the record. The week stays held (one hold, from kick-off), so the result
@@ -111,6 +118,7 @@ export function resumePlayerMatch(): boolean {
       if (!parked.restartExplained) explainRestart();
       parked.restartExplained = true;
     } else {
+      restorePlaybackSpeed(rec);
       live.calls = [...rec.calls];
       live.plans = rec.plans ? [...rec.plans] : [];
       if (rec.controls?.length) live.controls = [...rec.controls];
@@ -365,6 +373,9 @@ export function registerPlayerMatchSystem(): void {
     if (!ctx.fastForward && ctx.hold) {
       const release = ctx.hold();
       const record: LiveMatchRecord = { season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed, calls: resumed ? [...resumed.calls] : [], ...(resumed?.controls?.length ? { controls: [...resumed.controls] } : {}), plans: resumed?.plans ? [...resumed.plans] : [], tick: resumed?.tick ?? 0, halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek) };
+      const speed = resumed?.playbackSpeed ?? state.settings.playbackSpeed;
+      if (speed !== undefined) record.playbackSpeed = speed;
+      restorePlaybackSpeed(record);
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
       if (release.fail) {
@@ -411,6 +422,8 @@ export function registerPlayerMatchSystem(): void {
       live.onProgress = (calls, tick, plans, controls = []) => {
         if (!release.current()) return false;
         const progress = { ...record, calls: [...calls], plans: [...plans], tick };
+        const speed = getState().settings.playbackSpeed;
+        if (speed !== undefined) progress.playbackSpeed = speed;
         if (controls.length) {
           progress.controls = [...controls];
           live.controls = progress.controls; // Keep parked inputs even if storage becomes unavailable.

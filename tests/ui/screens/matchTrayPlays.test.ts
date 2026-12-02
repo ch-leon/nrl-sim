@@ -13,6 +13,7 @@ import {
   coachBadge,
   playCaption,
   renderCoachBadge,
+  scrumChoiceTray,
   trayHidden,
   calledBanner,
   pressPlayTile,
@@ -109,6 +110,20 @@ describe('the tray’s Plays section (#326)', () => {
 
   it('the called banner names the play over the next play-the-ball (#825)', () => {
     expect(calledBanner('Block play')).toEqual({ head: 'CALLED', who: 'Block play', sub: 'Next play-the-ball', tone: 'score' });
+  });
+
+  it('offers the scrum moves and a separate halfback decision', () => {
+    const decide = vi.fn();
+    const tray = scrumChoiceTray([tile('long-ball'), tile('tap-rambo')], decide) as unknown as StubNode;
+    expect(tray.getAttribute('role')).toBe('dialog');
+    expect(tray.getAttribute('aria-label')).toBe('Your scrum feed');
+    const choices = tray.all().filter(n => n.tagName === 'BUTTON');
+    expect(choices.map(n => n.getAttribute('data-play'))).toEqual(['long-ball', 'tap-rambo', null]);
+    expect(choices[2]!.textContent).toBe('Leave to halfback');
+    choices[0]!.click();
+    choices[2]!.click();
+    expect(decide.mock.calls).toEqual([['long-ball'], [null]]);
+    expect(calledBanner('Long ball', 'scrum').sub).toBe('From the scrum');
   });
 
   it('keys the section on what each tile says, so a tile is not rebuilt under the finger', () => {

@@ -27,7 +27,7 @@ import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
 import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
 import { GOAL_LINE_STAND, STAND_SETS, type StandOutcome } from '../goalLineStand';
-import type { PlayId } from '../../../data/plays';
+import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
 import { LIVE } from './knobs';
 import { other, STAND_INS, captainOf, benchOf, statsOf, type Player, type BenchMan, type Phase, type PendingKick, type LiveOptions, type PlanInput, type ScriptedPlay } from './types';
@@ -220,6 +220,7 @@ export abstract class LiveBase {
    * broke down; what the half remembers of his own calls; and the plays run.
    */
   protected readonly sheetPlays: Record<Side, PlayId[]>;
+  protected readonly scrumPlays: Record<Side, PlayId[]>;
   protected readonly cardWeekPairings: Record<Side, boolean>;
   protected readonly pendingPlay: Record<Side, PlayId | null> = { home: null, away: null };
   protected readonly playUsed: Record<Side, boolean> = { home: false, away: false };
@@ -245,7 +246,7 @@ export abstract class LiveBase {
   /** Metres each side has gained with its kicks in play (kick spot to where the other side's set starts), and how many kicks that is. */
   readonly kickMetres: Record<Side, number> = { home: 0, away: 0 };
   readonly kicksMeasured: Record<Side, number> = { home: 0, away: 0 };
-  /** A loose ball only this side may take (after a knock-on); null = anyone's. */
+  /** Exclusive pickup for an uncontested in-goal kick or the pre-scrum knock-on ruling. */
   protected looseFor: Side | null = null;
   /**
    * A scramble (#99): a loose ball both sides are near, said as it goes loose
@@ -324,6 +325,9 @@ export abstract class LiveBase {
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
+    const scrumPlays = (side: Side, sheet: TeamSheet) =>
+      sheetPlays([...this.sheetPlays[side], ...(sheet.scrumPlays ?? [])].filter(isScrumPlayId));
+    this.scrumPlays = { home: scrumPlays('home', home), away: scrumPlays('away', away) };
     this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
@@ -676,6 +680,7 @@ export abstract class LiveBase {
   protected abstract groundInGoal(p: Player, raced?: boolean): boolean;
   protected abstract startSetPiece(side: Side, spot: Vec, how: 'ptb' | 'tap', prefer?: number, tackles?: number, tapOrigin?: TapOrigin): void;
   protected abstract startDropOut(side: Side): void;
+  protected abstract startScrum(side: Side, mark: Vec, cause: import('../scrum').ScrumCause): void;
   protected abstract penalize(spot: Vec, why: string, culprit: Player, kind: 'offside' | 'high' | 'kickoff', trait?: string): boolean;
   protected abstract recallAdvantage(): boolean;
   protected abstract settleTackleAdvantage(carrier: Player): boolean;

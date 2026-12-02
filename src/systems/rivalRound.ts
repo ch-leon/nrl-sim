@@ -10,6 +10,7 @@ import type { GameState, RivalClub } from '../core/state';
 import type { MatchResult, TeamSheet, WeatherKind } from '../sim/events';
 import type { Rng } from '../utils/rng';
 import { DEFAULT_PLAYER_COLORS, ON_FIELD, SEASON_ROUNDS } from '../config';
+import { SCRUM_PLAY_IDS } from '../data/plays';
 import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from './matchJobs';
 import { aiCoachSides } from '../match/league/calls';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
@@ -48,8 +49,10 @@ export interface RivalJob {
  */
 export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamSheet {
   const fit = (club.squad ?? []).filter(isFieldable);
-  if (fit.length >= ON_FIELD) return withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context);
-  return teamSheetFromRival(club, context);
+  const sheet = fit.length >= ON_FIELD
+    ? withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, context)
+    : teamSheetFromRival(club, context);
+  return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */

@@ -191,7 +191,8 @@ describe('legs and the wrestle in the live sim', () => {
       // 1–32 read 0.76 for the Stamina-40 side, the Stamina-80 side 0.13 ahead.
       for (let s = 1; s <= 32; s++) {
         const sim = new LiveSim(sheet('H', { stamina: 40 }), sheet('A', { stamina: 80 }), s, { length: { halves: 2, halfMinutes: 7 } });
-        play(sim, 600);
+        // Match time excludes the walk and bind at scrums.
+        while (!sim.finished && sim.matchSeconds < 600) sim.step();
         home += sim.energyOf('home') / 32;
         away += sim.energyOf('away') / 32;
       }

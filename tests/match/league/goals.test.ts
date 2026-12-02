@@ -149,24 +149,61 @@ describe('bonus-zone tries (Nines)', () => {
   });
 
   it('a carrier clear over the line goes round under the posts: a five-point try, grounded in the zone', () => {
+    class InGoalSim extends LiveSim {
+      breakClear() {
+        this.attacking = 'home';
+        this.dir = this.dirOf('home');
+        this.phase = { kind: 'play' };
+        for (const p of this.players) {
+          p.body.pos = { x: p.side === 'home' ? 75 : 63, y: 22 + p.slot * 2 };
+          p.body.vel = { x: 0, y: 0 };
+          p.lockUntil = 0;
+        }
+        const carrier = this.at('home', 2);
+        carrier.body.pos = { x: 100.1, y: 39 };
+        carrier.body.vel = { x: 3, y: 0 };
+        carrier.body.heading = { x: 1, y: 0 };
+        this.ball = { kind: 'held', by: this.indexOf(carrier) };
+      }
+    }
+    const sim = new InGoalSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 11);
+    while (!sim.tickEvents.some(e => e.kind === 'set-start')) sim.step();
+    sim.breakClear();
+    const crossing = sim.snapshot();
+    expect(inBonusZone(crossing.ball, posts, 1)).toBe(false);
+    sim.step();
+    expect(sim.points.home).toBe(0);
+    expect(sim.snapshot().ball.holder).toEqual({ side: 'home', slot: 2 });
+    while (!sim.tickEvents.some(e => e.kind === 'try') && sim.tick - crossing.tick <= GOALS.bonusMaxTicks) sim.step();
+    const grounded = sim.snapshot();
+    expect(grounded.events).toContainEqual(expect.objectContaining({ kind: 'try', detail: 'bonus', side: 'home', slot: 2 }));
+    expect(grounded.tick - crossing.tick).toBeGreaterThan(1);
+    expect(grounded.ball.y).toBeLessThan(crossing.ball.y);
+    expect(inBonusZone(grounded.ball, posts, 1)).toBe(true);
+    expect(sim.points.home).toBe(NINES.bonusTryPoints);
+  });
+
+  it.each([
+    { rules: 'physical scrums', seeds: [29, 38] },
+    { rules: 'historical restarts', seeds: [15] },
+  ])('scores four- and five-point tries at their actual grounding spots in ordinary matches ($rules)', ({ rules, seeds }) => {
     let bonus = 0;
     let plain = 0;
-    // Up to 20 seeds (10 until held up at the line, #652, and the last-tackle call, #650, together left 1–10 short).
-    for (let seed = 1; seed <= 20 && (bonus < 2 || plain < 2); seed++) {
-      const { events } = play(seed);
+    const restore = applyTuning(rules === 'historical restarts' ? { 'scrum.on': 0 } : {});
+    try {
+      const events = seeds.flatMap(seed => play(seed).events);
       for (const t of events.filter((x) => x.e.kind === 'try')) {
         const scorer = t.snap.players.find((p) => p.side === t.e.side && p.slot === t.e.slot)!;
         const dir = scorer.x > 50 ? 1 : -1;
+        expect(inBonusZone(scorer, postsFor(dir, 100, 34), dir)).toBe(t.e.detail === 'bonus');
         if (t.e.detail === 'bonus') {
           bonus++;
           expect(t.e.text).toMatch(/under the posts/);
           expect(Math.abs(scorer.y - 34)).toBeLessThanOrEqual(GOALS.halfPosts + 0.01);
-          expect(inBonusZone({ x: scorer.x, y: scorer.y }, postsFor(dir, 100, 34), dir)).toBe(true);
         } else plain++;
       }
-    }
-    // Some tries are scored with a man on the carrier (four), and some clear (five).
-    expect(bonus).toBeGreaterThan(0);
-    expect(plain).toBeGreaterThan(0);
-  }, 30_000);
+    } finally { restore(); }
+    expect(bonus).toBeGreaterThanOrEqual(seeds.length);
+    expect(plain).toBeGreaterThanOrEqual(seeds.length);
+  });
 });

@@ -344,12 +344,19 @@ then he tucks it as he rises into his standing or running carry. A tackle, pass,
 try or whistle takes over at its usual tick.
 
 **Touch and dead ball** (BAK-207 2d): the side that touched the ball last loses it. Into
-touch → TOUCH, a play-the-ball 10 m in from touch for the other side (no scrums); a carrier
+ordinary touch → TOUCH, a play-the-ball 10 m in from touch for the other side; a carrier
 held on the touchline can be bundled out (INTO TOUCH!). Dead in-goal or over the dead-ball
 line off the attack (a grubber can run on up to 6 m) → DEAD BALL, a 20 m tap restart for
 the defence; a defender who gathers a kick in his own in-goal grounds it for the same when
 pressed or deep, else runs it out; held in his own in-goal, or the ball dead off him →
 DROP-OUT from the middle of his try line (tuning reference §16).
+
+**Error scrums in Nines** (#327). A knock-on or a pass thrown forward at release gives the other side advantage. A hurried throw or a nearly level receiver can produce a forward pass. A backwards release can drift upfield legally. Clean possession and an immediate tackle gives tackle zero and all five tackles. A useful gain or a completed pass lets play continue. Failed advantage, including on the fifth play or when the ball goes straight into touch, returns to the error. Move the mark just far enough to leave 10 m to either try line and touch.
+
+The non-offending halfback feeds. Each team binds its prop, hooker and second-rower, leaving six players outside at full strength. A binned forward is covered by the best shove among the active centre, wingers and fullback. A binned hooker moves the prop to hooker and the selected back to prop. The five-eighth replaces a binned halfback and uses their own Footy IQ. Strength and remaining energy determine each pack's shove. The acting hooker's Footy IQ contributes to the strike. Even, fresh packs steal about one feed in eight.
+
+Formation and coach selection stop the match clock. The feed starts it, and play continues through the siren until the ball goes dead. At 2×, binding to ball out takes two seconds, plus the walk and any time spent choosing. The feeding coach can call an eligible equipped move or delegate. Turning Coach calls off delegates immediately. On a retained feed the half can run The Rambo, throw The long ball, run or pass as the position allows. A bound open-side winger switches duties with the opposite winger before the feed. A steal cancels the call and sends the winning half straight into a run or pass. Every difficulty supplies career rivals with eligible scrum moves.
+
 **Quick taps** (#658): at a direct penalty tap or a 20 m restart, the captain can send the
 taker once he reaches the mark while at least two nearby defenders are visibly short.
 Footy IQ and Hothead lower the amount of ground he needs to see them still retreating.

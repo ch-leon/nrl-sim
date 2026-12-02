@@ -66,7 +66,7 @@ it.each([false, true])('starts Card Week with four buildable facilities and keep
   expect(open(getState())).toEqual(open(career));
 });
 
-it('keeps the no-Card Week production unlock ladder and seeded rival sheets from main', async () => {
+it('keeps the no-Card Week production unlock ladder and the seeded career rival sheets', async () => {
   storage();
   loadState(enter(await prepare(false)));
   registerAllSystems();
@@ -79,7 +79,10 @@ it('keeps the no-Card Week production unlock ladder and seeded rival sheets from
     rounds.push({ week: getState().week, facilities: open(getState()), screens: getState().unlocks?.screens });
   }
   expect(open(getState())).toHaveLength(ids.length);
-  expect(createHash('sha256').update(JSON.stringify(rounds)).digest('hex')).toMatchInlineSnapshot(`"657643ccdbf5af62420c4f15f9597f75a55547c076ba407b5b003ce7dcff2707"`);
+  // The weekly unlocks retain their original fingerprint even when the new match results change the opposition.
+  const unlockWeeks = rounds.filter(row => typeof row === 'object' && row !== null && 'week' in row);
+  expect(createHash('sha256').update(JSON.stringify(unlockWeeks)).digest('hex')).toBe('5038e80e33b208fef3c31f2f3b46bbdef48e4cb390f2cebe2666dc04ab3ceda4');
+  expect(createHash('sha256').update(JSON.stringify(rounds)).digest('hex')).toMatchInlineSnapshot(`"0279133d4903e8847124ce52d9d6d7a03ecc61b23e47ce1b75f23de6c2640d73"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {

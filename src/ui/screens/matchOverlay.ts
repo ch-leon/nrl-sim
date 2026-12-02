@@ -885,9 +885,22 @@ export function trayPlayEls(plays: readonly TrayPlay[], onPlay: (play: PlayId) =
   });
 }
 
-/** The banner the moment a set play is tapped (#825): over the action, before the play-the-ball. */
-export function calledBanner(label: string): BannerText {
-  return { head: 'CALLED', who: label, sub: 'Next play-the-ball', tone: 'score' };
+/** The bound pack stays in view and the ordinary pause and Skip controls remain reachable. */
+export function scrumChoiceTray(plays: readonly TrayPlay[], choose: (play: PlayId | null) => void): HTMLDivElement {
+  const delegate = button('Leave to halfback', () => choose(null), { class: 'nrl-mo-tray-call nrl-mo-scrum-delegate' });
+  delegate.setAttribute('data-scrum-delegate', '');
+  return el('div', { class: 'nrl-mo-tray nrl-mo-scrum', attrs: {
+    id: 'nrl-mo-scrum', role: 'dialog', 'aria-label': 'Your scrum feed', 'aria-describedby': 'nrl-mo-scrum-note', tabindex: '-1',
+  } },
+  el('div', { class: 'nrl-mo-tray-head' },
+    el('span', { class: 'nrl-mo-tray-who', text: 'Your scrum feed' }),
+    el('span', { class: 'nrl-mo-tray-note', text: 'Feed paused · choose the first play', attrs: { id: 'nrl-mo-scrum-note' } })),
+  el('div', { class: 'nrl-mo-scrum-choices' }, ...trayPlayEls(plays, choose), delegate));
+}
+
+/** The banner names the restart the coach just called the play for. */
+export function calledBanner(label: string, from: 'ptb' | 'scrum' = 'ptb'): BannerText {
+  return { head: 'CALLED', who: label, sub: from === 'scrum' ? 'From the scrum' : 'Next play-the-ball', tone: 'score' };
 }
 
 /** The tray's key for its Plays section: rebuilt only when a tile's text or state changes. */
@@ -1162,10 +1175,12 @@ export function tackleLabel(count: number): string {
 export interface BallWords {
   label: string;
   mine: boolean;
+  scrum?: boolean;
 }
 
 /** The chip's words with whose ball: "YOUR BALL · TACKLE 2/5". */
 export function ballLabel(count: number, ball: BallWords | null | undefined): string {
+  if (ball?.scrum) return `${ball.label} · SCRUM`;
   return ball ? `${ball.label} · ${tackleLabel(count)}` : tackleLabel(count);
 }
 
@@ -1194,7 +1209,7 @@ export class TackleChip {
     const hidden = count === null || this.over;
     if (!hidden) {
       const text = ballLabel(count!, ball);
-      const last = count === SET_TACKLES - 1;
+      const last = !ball?.scrum && count === SET_TACKLES - 1;
       if (text !== this.text) this.el.textContent = this.text = text;
       if (last !== this.last) this.el.classList.toggle('nrl-mo-tackle-last', (this.last = last));
       const theirs = ball ? !ball.mine : null;
@@ -1236,7 +1251,7 @@ export interface MatchOverlayHandle {
   /** Remove the overlay and unsubscribe all bus handlers. Idempotent. */
   destroy(): void;
   /** Completed tackles before this play, or null while there is no meaningful count; `side`, whose set it is. */
-  setTackle?(count: number | null, side?: 'home' | 'away'): void;
+  setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
   setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void;
   /**
@@ -1265,7 +1280,7 @@ export interface MatchOverlayHandle {
   /** The coach's call just went in (its name, for the log if the commentary has no line for it). */
   noteCall?(label: string): void;
   /** A set play was just tapped (#825): "CALLED" over the action. A try or sin-bin banner stays. */
-  flashCalled?(label: string): void;
+  flashCalled?(label: string, from?: 'ptb' | 'scrum'): void;
   /** The coach tray is open: the Replay chip and the call tag step out from over it. */
   setTrayOpen?(on: boolean): void;
   /** Possession so far [home, away] in percent (the half-time sheet's summary). */
@@ -1359,9 +1374,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   // The ball chip (SuperCOOKED 40): under the score bar, whose ball and the tackle count.
   const tackleEl = el('div', { class: 'nrl-mo-tackle', attrs: { role: 'status' } });
   const tackle = new TackleChip(tackleEl);
-  const ballWords = (side: 'home' | 'away'): BallWords => (opts.mine
-    ? { label: side === opts.mine ? 'Your ball' : 'Their ball', mine: side === opts.mine }
-    : { label: `${codes[side === 'home' ? 0 : 1]} ball`, mine: side === 'home' });
+  const ballWords = (side: 'home' | 'away', scrum: boolean): BallWords => {
+    const mine = side === (opts.mine ?? 'home');
+    const who = opts.mine ? (mine ? 'Your' : 'Their') : codes[side === 'home' ? 0 : 1];
+    return { label: `${who} ${scrum ? 'feed' : 'ball'}`, mine, scrum };
+  };
   const halfEl = el('span', { class: 'nrl-mo-half', text: '1H' });
   // The score in words, for a screen reader (and the e2e's read of it).
   const scoreEl = el('span', { class: 'nrl-mo-score nrl-mo-sr', text: '0 – 0' });
@@ -1854,9 +1871,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       calls = { made: { ...made }, paid: { ...paid } };
       if (statsOpen) renderStats();
     },
-    setTackle(count: number | null, side?: 'home' | 'away'): void {
+    setTackle(count: number | null, side?: 'home' | 'away', scrum = false): void {
       const wasHidden = tackleEl.hidden;
-      tackle.show(finalClock === null ? count : null, side ? ballWords(side) : null);
+      tackle.show(finalClock === null ? count : null, side ? ballWords(side, scrum) : null);
       // The chip came or went: what hangs under it moves with it.
       if (tackleEl.hidden !== wasHidden) scheduleBoard();
     },
@@ -1932,9 +1949,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     noteCall(label: string): void {
       pendingCall = label;
     },
-    flashCalled(label: string): void {
+    flashCalled(label: string, from?: 'ptb' | 'scrum'): void {
       if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
-      showMoment(calledBanner(label));
+      showMoment(calledBanner(label, from));
       holdBanner(1100);
     },
     setTrayOpen(on: boolean): void {
@@ -2301,6 +2318,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-tray-plays[hidden] { display: none; }
 .nrl-mo-tray-plays-label { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-mo-tray-plays-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.nrl-mo-scrum-choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.nrl-btn.nrl-mo-scrum-delegate { min-height: 44px; padding: 2px 8px; font: 700 0.875rem/1.1 var(--nrl-f-label); white-space: normal; }
 /* A set play (41): an orange edge, so it reads as the playbook's, in line with the calls. */
 .nrl-btn.nrl-mo-tray-call.nrl-mo-tray-play { padding: 0 8px; box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 /* The finger is down (#825): the play's orange, the same frame, before the click lands. Text stays in rem. */
