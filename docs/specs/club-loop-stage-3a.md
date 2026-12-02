@@ -9,8 +9,9 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
 ([#996](https://github.com/ch-leon/nrl-sim/issues/996)), send and return
 ([#997](https://github.com/ch-leon/nrl-sim/issues/997)), the Bush Bus with its
-recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)) and the Missions screen
-([#999](https://github.com/ch-leon/nrl-sim/issues/999)).
+recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)), the Missions screen
+([#999](https://github.com/ch-leon/nrl-sim/issues/999)) and the QA coaches' missions with
+the checked season table ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -176,8 +177,9 @@ Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/mis
   posts one line ("Open the New Roundabout has lapsed. The roundabout opened itself.
   Nobody noticed."). They are posted after the slot is saved.
 
-For scale: the Roundabout turns up about twice a season, and the Bush Bus about
-twice for a club with a Scout Office, more in a season with long injuries.
+For scale, as measured in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000)
+(Season table): the Roundabout turns up about 2.8 times a season, and the Bush Bus
+about 1.5 times for a club with a Scout Office, a tenth of those after a long injury.
 
 ### Who can go
 
@@ -647,20 +649,81 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 ## Season table
 
-Arithmetic from the tables above and Stage 1's production table. These are
-estimates; [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) replaces them with figures a test checks.
+Measured, not estimated ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)). The
+figures come from the test "measures the season table" in `tests/qa/soak.test.ts`
+(the CI part for slow QA tests), which prints this table: one season each of eight
+League careers per club (AU, Normal, the casual-weekly QA coach, each club its own
+eight seeds), with the buildings placed free before Week 1 and the coach taking every
+offer it can and sending the scouts as `src/qa/personas/missions.ts` says (the Bush
+Bus first when both are open; the scouts only while the bus fare is left over, until
+Week 22; never a drill, never a call home). Every figure is a mean per season.
 
-| Club | Smarts a week | Smarts a season | What that buys |
-| --- | ---: | ---: | --- |
-| A level-1 Scout Office only | 3 | 75 | One refresh (40) and two Bush Buses (32) |
-| All four Smarts buildings, level 1 | 16 | 400 | Two refreshes (120), two Bush Buses (32), and 31 Smarts drills |
-| All four, level 3 | 32 | 800 | Three refreshes (240), two Bush Buses, and 66 Smarts drills |
+| Club | Smarts a week | Smarts a season | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Smarts on the bus | Scouts sent | Smarts on the scouts | Smarts left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A level-1 Scout Office only | 3 | 75 | 2.8 / 2.8 | $8,250 | 1.3 (0.1) / 1.3 | 20 | 1.0 | 40 | 15 |
+| All four Smarts buildings, level 1 | 16 | 400 | 2.9 / 2.9 | $8,625 | 1.6 (0.1) / 1.6 | 26 | 3.0 | 240 | 134 |
+| All four, level 3 | 32 | 800 | 2.8 / 2.6 | $7,875 | 1.3 (0.3) / 1.3 | 20 | 5.0 | 600 | 180 |
 
-- A refresh costs what five Smarts drills cost, then ten, then fifteen. The third
-  in a season is a real choice even for a built-up club.
-- The Roundabout twice a season is $6,000, half a home game in Local.
-- A mission taken in a league week costs the club a first-grader for that match and
-  about 50 base XP for him.
+- The test checks every career against the rules (Smarts made are 25 paid slots of
+  the buildings' rate; $3,000 for each Roundabout, 16 Smarts for each bus, 40, 80,
+  120 … for the scouts; nobody away at the end) and the means against ranges: the
+  Roundabout 2.2 to 3.3 offers a season and the Bush Bus 1.1 to 1.9 over all 24
+  seasons, each taken at least nine times in ten; the scouts 0.75 to 1 times with the
+  Scout Office alone, and exactly 3 and 5 times for the built-up clubs. The ranges are
+  about three standard errors around 40-seed runs (2.8 and 1.5 a season), so a new
+  seed set stays inside while halving or doubling a chance or a gap moves outside.
+- The Roundabout turns up nearly three times a season, not twice: $7,900 to $8,600.
+  The Bush Bus turns up about one and a half times, a long injury adding about one in
+  ten of those, and with a Scout Office alone its fare is always found in time.
+- With every Smart spent on the scouts and the bus, a club with all four level-1
+  buildings sends the scouts three times (240) and keeps about 134 for drills; at level
+  3, five times (600) and about 180. A Scout Office alone pays for one refresh and the
+  bus.
+- A mission taken in a league week costs the club a first-grader for that match.
+  `npm run qa:progression` measures the growth that costs (Built in #1000, below).
+
+Built in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) (`src/qa/personas/missions.ts`;
+`missions` and `buildings` on the League persona soak, `src/qa/personas/league.ts`; the
+Missions section of `src/qa/progressionReport.ts`):
+
+- **The QA coaches** take offers and send the scouts through the screens' own preview
+  and confirm (`captureMissionPreview` → `confirmMission`, `captureRefreshPreview` →
+  `confirmRefresh`), only in a League persona run with `--missions` (`npm run soak --
+  --personas all --career-mode league --missions`) and only while `clubLoopOn`. Each
+  week, before the lineup: the Bush Bus if it is open and anyone can go, else the
+  Roundabout. Who goes follows the persona's style: the min-maxer sends the
+  lowest-rated first-grader who can go, the casual and newcomer coaches the first one
+  listed, the careless coach any of them (from a stream of its own, never `rngSeed`).
+  The bus asks for the position group the squad is thinnest in (the careless coach
+  asks for any). The scouts go once a week at most, when the Smarts cover the price
+  and leave the 16-Smart bus fare while a bus could still leave (to Week 22). Nobody is
+  called home. Without `--missions` every coach plays exactly the careers it did.
+- **The report.** The persona soak adds a Missions table (offers turned up, taken and
+  lapsed, cash, recruits found and signed, the scouts, Smarts made, spent and left).
+  `--buildings scoutOffice:1,videoRoom:3` places a club's buildings free before season
+  1, for a fixed setup.
+- **Nobody away at a season's end.** The League persona soak records a problem if
+  anyone is still away when a season ends; the save is validated and reloaded at every
+  season's end as before. `tests/qa/soak.test.ts` plays three seasons of the min-maxer
+  with missions in play (Roundabouts every season, the bus and the scouts once its
+  Scout Office is up).
+- **Growth.** `npm run qa:progression` adds a Missions section: the four drill setups
+  and the same tape for a squad of 17 (the matchday 13 and four reserves), without and
+  with missions. Offers come from the game's own `settleMissionOffers` and
+  `missionOptionBlock` on a club holding just what they read (the tape has no injuries,
+  so the bus turns up only at random). The coach takes each offer the week it turns
+  up, the bus first and paid before the drills, sending the lowest-rated of the nine
+  starters; the man away trains no XP, plays no match and can't be drilled, and a
+  reserve of his group stands in on the sheet and takes that place's XP. Seed 541,
+  shown-stat points over three seasons: none 345.0 without, 344.0 with (−1.0);
+  paddock 400.5 / 399.5 (−1.0); level 1 715.2 / 705.5 (−9.7); level 3 906.7 / 901.6
+  (−5.1). Single seasons move by −6.7 to +1.2 (a man away can't be drilled, so the
+  sessions go to players with more room). The test checks the three-season totals are
+  no higher with missions.
+- **What it found.** The stand-in takes the match XP, so a week away costs the squad
+  mainly the away man's training XP; the Bush Bus also costs two Smarts drills.
+  Missions take a little growth away, as Growth above says. Nothing was tuned
+  ([#547](https://github.com/ch-leon/nrl-sim/issues/547) has the figures).
 
 ## Not in Stage 3a
 
