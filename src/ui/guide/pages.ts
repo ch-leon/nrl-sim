@@ -29,7 +29,10 @@ import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { drillsFor } from '../../data/drills';
-import { clubLoopOn } from '../../systems/clubLoop';
+import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
+import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
+import { SUPPORTER_MILESTONES } from '../../data/supporters';
+import { outreachLockText } from '../../systems/outreach';
 import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
@@ -384,11 +387,13 @@ export const CLUB_PAGES: readonly GuidePage[] = [
 /** What a building costs, makes and unlocks: "Training Paddock ($8,000): 4 / 6 / 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato". */
 function loopBuildingLine(id: FacilityDefId): string {
   const def = FACILITY_CATALOG[id];
-  const made = def.production && def.production.currency !== 'snags'
+  const made = def.production
     ? `${def.production.weekly.join(' / ')} ${CURRENCY_LABEL[def.production.currency]} a week by level` : null;
   const drills = drillsFor(id).map(d => d.name);
   const scouts = id === 'scoutOffice' ? `sends the scouts (${REFRESH_NEW_FACES.join(' / ')} new faces by level)` : null;
-  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null, scouts].filter(Boolean).join('; ')}`;
+  const outreach = OUTREACH_DAY_IDS.map(d => OUTREACH_DAYS[d]).filter(d => d.unlock.kind === 'building' && d.unlock.building === id).map(d => d.name);
+  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null, scouts,
+    outreach.length ? `opens ${outreach.join(' and ')}` : null].filter(Boolean).join('; ')}`;
 }
 
 /** The club loop's Guide copy (#965): League careers with Card Week off, where drills replace the buildings' XP bonus. */
@@ -402,13 +407,27 @@ export const CLUB_LOOP_GUIDE = {
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
   training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
   get grounds(): GuideSection {
-    const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => (FACILITY_CATALOG[id].production && FACILITY_CATALOG[id].production!.currency !== 'snags') || drillsFor(id).length);
+    const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
     return {
-      heading: 'Electrolytes, Smarts and drills',
+      heading: 'Electrolytes, Smarts, Snags and drills',
       bullets: [
         'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
         ...makers.map(loopBuildingLine),
-        'Spend them from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+        'Spend Electrolytes and Smarts from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+        `Snags buy outreach days on Office ▸ Supporters. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
+      ],
+    };
+  },
+  /** The ladder page's "Supporters and the board" in the club loop (#987): Snags, outreach days and milestones. */
+  get supporters(): GuideSection {
+    const days = OUTREACH_DAY_IDS.map(id => OUTREACH_DAYS[id]);
+    return {
+      heading: 'Supporters and the board',
+      bullets: [
+        `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
+        `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
+        `Outreach days (Office ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
+        `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now brings the Razzle coach round and opens the Karaoke Night.`,
       ],
     };
   },
@@ -421,6 +440,10 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   if (career.id === 'squad') return { ...career, sections: [...career.sections.map(section => section.heading === 'Training and age'
     ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
     : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section), CLUB_LOOP_GUIDE.gear] };
+  if (career.id === 'ladder') {
+    const at = Math.max(0, career.sections.length - 1);
+    return { ...career, sections: [...career.sections.slice(0, at), CLUB_LOOP_GUIDE.supporters, ...career.sections.slice(at)] };
+  }
   if (career.id === 'grounds') return { ...career, sections: [
     { text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3). ${facilityFees}` },
     CLUB_LOOP_GUIDE.grounds,

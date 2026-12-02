@@ -6,7 +6,8 @@
 import type { ClubLoopState, GameState } from '../core/state';
 import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
-import { supporterCount } from './supporters';
+import { fmtSupporters, supporterCount } from './supporters';
+import type { Events } from '../core/events';
 
 /** The club loop runs in League careers with Card Week off. Card Week careers keep the old XP bonus instead. */
 export function clubLoopOn(state: Pick<GameState, 'competitions' | 'cardWeek'>): boolean {
@@ -90,4 +91,20 @@ export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
     snags: state.clubLoop.snags + made.snags,
     lastPaidSlot: { season: slot.season, elapsedIntervals: slot.elapsedIntervals },
   } });
+}
+
+/** Milestones `after` has marked that `before` had not, in ladder order (#987). */
+export function milestonesNewlyReached(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop'>): SupporterMilestone[] {
+  const had = before.clubLoop.supporters.reached;
+  return SUPPORTER_MILESTONES.filter(m => after.clubLoop.supporters.reached.includes(m.id) && !had.includes(m.id));
+}
+
+/** A milestone as News and the toast write it: "1,350 supporters. The Hill Has Regulars. The supporters' club passed the hat: 20 Snags." */
+export function milestoneNoticeText(m: SupporterMilestone): string {
+  return `${fmtSupporters(m.supporters)} supporters. ${m.name}. The supporters' club passed the hat: ${m.giftSnags} Snags.`;
+}
+
+/** The News line and toast for each milestone reached between two states (#987). */
+export function milestoneNotices(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop'>): Events['ui:notify'][] {
+  return milestonesNewlyReached(before, after).map(m => ({ text: milestoneNoticeText(m), kind: 'success' as const }));
 }

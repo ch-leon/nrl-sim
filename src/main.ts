@@ -54,6 +54,8 @@ import { setMatchSettingsOpener } from './ui/screens/matchOverlay';
 import { openBuildScreen } from './ui/screens/build';
 import { COACH_CALLS_TITLE, coachCallsStatus, openCoachCallsScreen } from './ui/screens/coachCalls';
 import { PLAYBOOK_TITLE, openPlaybookScreen, playbookStatus } from './ui/screens/playbook';
+import { clubLoopOn } from './systems/clubLoop';
+import { SUPPORTERS_TITLE, openSupportersScreen, supportersStatus } from './ui/screens/supporters';
 import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
@@ -437,6 +439,12 @@ async function boot(): Promise<void> {
   nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), {
     more: true,
     status: () => ({ text: playbookStatus(getState()) }),
+  });
+  // Office ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
+  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: supportersStatus(getState()) }),
   });
   nav.registerScreen('news', 'News', () => openInboxScreen(), {
     more: true,

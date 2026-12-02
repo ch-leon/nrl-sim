@@ -2,10 +2,12 @@
 // drill session is run (drillCommit.ts). The Snags, the supporters, any milestone
 // and its gift, and the day's marker save together through the active slot before
 // they are installed, so a refused or failed save spends nothing and changes nothing.
+import { bus } from '../core/events';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { getState, loadState, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import type { OutreachDayId } from '../data/outreach';
+import { milestoneNotices } from './clubLoop';
 import { drillHeldProblem } from './drillCommit';
 import { applyOutreach, previewOutreach, sameOutreachPreview, type OutreachPreview, type OutreachRefusal } from './outreach';
 
@@ -55,5 +57,7 @@ export function confirmOutreach(preview: OutreachPreview): OutreachConfirmResult
     return { ok: false, reason: 'storage', message: 'The outreach day could not be saved. Nothing was spent.' };
   owners.delete(preview);
   loadState(candidate);
+  // A milestone the day reached: a News line and a toast, as the weekly payout posts (#987).
+  for (const notice of milestoneNotices(source, candidate)) bus.emit('ui:notify', notice);
   return { ok: true, state: candidate, preview: fresh.preview };
 }

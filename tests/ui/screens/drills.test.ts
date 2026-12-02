@@ -185,7 +185,8 @@ describe('Build and the facility card in the club loop', () => {
     const def = FACILITY_CATALOG.trainingPaddock;
     expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 6 Electrolytes a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
     expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Injured players recover/);
-    expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).not.toMatch(/Snags/);
+    // Snags since Stage 2 (#987): the Canteen says what it makes and the outreach day it opens.
+    expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).toMatch(/^Makes 4 Snags a week\. Opens Sausage Sizzle Open Day/);
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).toMatch(/^\+10% XP/);
 
     openBuildScreen(null);
@@ -219,7 +220,8 @@ describe('the Guide in the club loop', () => {
     expect(words('squad', loop)).not.toMatch(/Each facility trains particular stats/);
     expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
-    expect(words('grounds', loop)).not.toMatch(/Snags|trains 25% harder|speed and stamina/);
+    expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 6 \/ 8 Snags a week by level; opens Sausage Sizzle Open Day/);
+    expect(words('grounds', loop)).not.toMatch(/trains 25% harder|speed and stamina/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).toMatch(/Each facility trains particular stats/);
     expect(words('grounds', cardWeek)).not.toMatch(/Electrolytes/);

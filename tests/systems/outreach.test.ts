@@ -117,7 +117,7 @@ describe('what can run', () => {
     expect(blockOf('sausageSizzle')).toEqual({ reason: 'resting', weeks: 2 });
   });
 
-  it('counts the wait across a season change, because the calendar count carries on', () => {
+  it('counts the wait on the calendar count, which carries on across a season\'s end', () => {
     setup(200, s => ({ facilities: [...s.facilities, building('canteen')] }));
     // A day run on the old season's last slots still counts on the new season's count.
     const s = getState(); const c = s.competitions!;
