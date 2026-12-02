@@ -7,6 +7,9 @@ import { cardDefById } from '../data/cards';
 import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
+import { clubLoopOn } from './clubLoop';
+import { isCashSponsorId, payingSponsors, sponsorPayments, type SponsorPayment } from './sponsors';
+import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
 
 export function hasExecutableCupRewards(state: GameState): boolean {
@@ -24,18 +27,39 @@ export interface MatchIncomeRecord {
   homeSponsor: FinanceLevel;
   awaySponsor: FinanceLevel;
   homeStand: FinanceLevel;
-  /** Present together with the cash credit. Reports never create receipts. */
-  receipt?: { home: MatchCashQuote; away: MatchCashQuote };
+  /** Club loop (#1020): the named sponsors paying at this kick-off, in signing order. Absent when none were. */
+  sponsors?: SponsorId[];
+  /** Present together with the cash credit. Reports never create receipts. `sponsors` is what each
+   *  named sponsor paid the player's club on top of `home` / `away`; absent when none paid. */
+  receipt?: { home: MatchCashQuote; away: MatchCashQuote; sponsors?: SponsorPayment[] };
 }
 
-function incomeReceipt(record: MatchIncomeRecord, result: {homeScore: number; awayScore: number} | undefined,
-  winner: string | undefined, unplayed: boolean): NonNullable<MatchIncomeRecord['receipt']> {
+type MatchResultView = { homeScore: number; awayScore: number } | undefined;
+
+/** How the match went for one side. A saved tie winner settles a level score. */
+function sideResult(fixture: Fixture, result: MatchResultView, winner: string | undefined, home: boolean): 'win' | 'draw' | 'loss' {
+  return winner ? winner === (home ? fixture.homeId : fixture.awayId) ? 'win' : 'loss'
+    : !result || result.homeScore === result.awayScore ? 'draw' : (result.homeScore > result.awayScore) === home ? 'win' : 'loss';
+}
+
+/** What the named sponsors paid `clubId` for this match. Nothing for a trial, forfeit or cancelled match, or a club outside it. */
+function receiptSponsors(record: MatchIncomeRecord, result: MatchResultView, winner: string | undefined,
+  unplayed: boolean, clubId: string): SponsorPayment[] {
+  const fixture = record.fixture;
+  if (unplayed || record.kind !== 'played' || !record.sponsors?.length) return [];
+  if (clubId !== fixture.homeId && clubId !== fixture.awayId) return [];
+  const home = clubId === fixture.homeId;
+  return sponsorPayments(record.sponsors, record.matchBase, record.neutral ? 'neutral' : home ? 'home' : 'away',
+    sideResult(fixture, result, winner, home));
+}
+
+function incomeReceipt(record: MatchIncomeRecord, result: MatchResultView,
+  winner: string | undefined, unplayed: boolean): { home: MatchCashQuote; away: MatchCashQuote } {
   const fixture = record.fixture;
   const quote = (home: boolean): MatchCashQuote => matchCashQuote({
     matchBase: record.matchBase, kind: unplayed ? 'unplayed' : record.kind,
     venue: record.neutral ? 'neutral' : home ? 'home' : 'away',
-    result: winner ? winner === (home ? fixture.homeId : fixture.awayId) ? 'win' : 'loss'
-      : !result || result.homeScore === result.awayScore ? 'draw' : (result.homeScore > result.awayScore) === home ? 'win' : 'loss',
+    result: sideResult(fixture, result, winner, home),
     sponsorLevel: home ? record.homeSponsor : record.awaySponsor, grandstandLevel: home ? record.homeStand : 0,
   });
   return {home: quote(true), away: quote(false)};
@@ -74,10 +98,15 @@ export function freezeMatchIncome(state: GameState, fixture: Fixture): GameState
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   if (context && (!actual || actual.status !== 'scheduled')) return state;
   const neutral = actual?.neutral ?? false;
+  const kind = context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' as const : 'played' as const;
+  // Club loop: the named sponsors paying are fixed here, like the Sponsor Board's level. One signed
+  // later, or a board changed later, changes the next match, not this one.
+  const sponsors = kind === 'played' && clubLoopOn(state) && (fixture.homeId === state.clubId || fixture.awayId === state.clubId)
+    ? payingSponsors(state) : [];
   const record: MatchIncomeRecord = {
     id, season: state.season, fixture: { ...fixture },
     matchBase: fixtureMatchBase(state, fixture, neutral),
-    kind: context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' : 'played', neutral,
+    kind, neutral, ...(sponsors.length ? { sponsors } : {}),
     homeSponsor: level(state, fixture.homeId, 'sponsorBoard'), awaySponsor: level(state, fixture.awayId, 'sponsorBoard'),
     homeStand: level(state, fixture.homeId, 'grandstand'),
   };
@@ -105,9 +134,12 @@ export function reconcileMatchIncome(state: GameState): GameState {
     if (!cancelled && (!result || (context && actual?.status !== 'completed'))) continue;
     const unplayed = cancelled || (context ? actual?.result?.decider === 'forfeit' : legacy?.unplayed === true);
     const winner = context ? actual?.result?.winnerId : result?.homeScore === result?.awayScore && fixture.round > SEASON_ROUNDS ? fixture.homeId : undefined;
-    const receipt = incomeReceipt(record, result, winner, unplayed);
+    const quotes = incomeReceipt(record, result, winner, unplayed);
+    const named = receiptSponsors(record, result, winner, unplayed, state.clubId);
+    const receipt = { ...quotes, ...(named.length ? { sponsors: named } : {}) };
+    const namedTotal = named.reduce((sum, p) => sum + p.amount, 0);
     const playerQuote = fixture.homeId === state.clubId ? receipt.home : fixture.awayId === state.clubId ? receipt.away : undefined;
-    const money = next.money + (playerQuote?.total ?? 0);
+    const money = next.money + (playerQuote?.total ?? 0) + namedTotal;
     const clubs = next.league.clubs.map(club => {
       if (cancelled) return club;
       if (club.id === state.clubId || (club.id !== fixture.homeId && club.id !== fixture.awayId)) return club;
@@ -120,7 +152,7 @@ export function reconcileMatchIncome(state: GameState): GameState {
     const finance = playerQuote && !cancelled ? books.map(book => {
       if (book.season !== record.season) return book;
       const lines = { grant: book.grant + playerQuote.base, gate: book.gate + playerQuote.home,
-        sponsor: book.sponsor + playerQuote.sponsor, other: book.other + playerQuote.performance };
+        sponsor: book.sponsor + playerQuote.sponsor + namedTotal, other: book.other + playerQuote.performance };
       if (!Object.values(lines).every(Number.isSafeInteger)) throw new Error('Match income exceeds safe season book total');
       return { ...book, ...lines };
     }) : next.finance;
@@ -158,7 +190,7 @@ export function matchIncomePatch(state: GameState): Pick<GameState, 'money' | 'f
 }
 
 /** Bounded, plain-data persistence validation; malformed receipts cannot mint cash. */
-export function validMatchIncome(value: unknown, state?: { season: number; league: GameState['league']; competitions?: GameState['competitions'] }): boolean {
+export function validMatchIncome(value: unknown, state?: { season: number; league: GameState['league']; competitions?: GameState['competitions']; clubId?: string; cardWeek?: unknown }): boolean {
   if (!Array.isArray(value)) return false;
   const ids = new Set<string>();
   const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -170,6 +202,13 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
       || !['played', 'trial', 'unplayed'].includes(String(r.kind)) || typeof r.neutral !== 'boolean'
       || !['homeSponsor', 'awaySponsor', 'homeStand'].every(k => integer(r[k], 0, 3))) return false;
     if (state && r.season > state.season) return false;
+    // Club loop (#1020): the named sponsors paying at kick-off. Only a League career with Card Week off has them,
+    // and only for a match the player's club is in. Older saves simply lack the field.
+    if (r.sponsors !== undefined && (!Array.isArray(r.sponsors) || r.sponsors.length < 1 || r.sponsors.length > SPONSOR_IDS.length
+      || !r.sponsors.every(isCashSponsorId) || new Set(r.sponsors).size !== r.sponsors.length
+      || r.kind !== 'played'
+      || (state && (!state.competitions?.leagueCareer || state.cardWeek
+        || (state.clubId !== undefined && r.fixture.homeId !== state.clubId && r.fixture.awayId !== state.clubId))))) return false;
     const f = r.fixture;
     if ((!f.competitionId && (f.id !== undefined || f.stageId !== undefined || f.slot !== undefined))
       || (f.competitionId && (typeof f.id !== 'string' || typeof f.stageId !== 'string' || !integer(f.slot, 1)))) return false;
@@ -181,7 +220,11 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
     }
     if (r.id !== JSON.stringify(['ordinary', r.season, f.competitionId ?? 'league', f.id ?? '', f.round, f.homeId, f.awayId])) return false;
     if (r.receipt !== undefined) {
-      if (!object(r.receipt)) return false;
+      if (!object(r.receipt) || Object.keys(r.receipt).some(k => !['home', 'away', 'sponsors'].includes(k))) return false;
+      const named = r.receipt.sponsors;
+      if (named !== undefined && (!Array.isArray(named) || named.length < 1 || !Array.isArray(r.sponsors)
+        || !named.every(p => object(p) && Object.keys(p).length === 2 && (r.sponsors as unknown[]).includes(p.id) && integer(p.amount, 1))
+        || new Set(named.map(p => (p as Record<string, unknown>).id)).size !== named.length)) return false;
       for (const side of ['home', 'away']) {
         const q = r.receipt[side];
         if (!object(q) || !['base', 'home', 'performance', 'sponsor', 'total'].every(k => integer(q[k]))
@@ -205,6 +248,12 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
           if (Object.keys(q).some(k => !['base', 'home', 'performance', 'sponsor', 'total'].includes(k))
             || Object.entries(expected[side]).some(([key, n]) => q[key] !== n)) return false;
         }
+        // What each named sponsor paid must be what its rule says for this result, and nothing paid must be missing.
+        if (state.clubId !== undefined) {
+          const unplayed = actual.status === 'cancelled' || actual.result?.decider === 'forfeit';
+          const owed = receiptSponsors(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId, unplayed, state.clubId);
+          if (JSON.stringify(owed) !== JSON.stringify((r.receipt as Record<string, unknown>).sponsors ?? [])) return false;
+        }
       }
     }
     ids.add(r.id);
@@ -227,7 +276,9 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     if (!r.receipt || delivered.has(r.id)) continue;
     const q = r.fixture.homeId === next.clubId ? r.receipt.home : r.fixture.awayId === next.clubId ? r.receipt.away : undefined;
     if (!q) continue;
-    for (const [reason, delta] of [['grant', q.base], ['gate', q.home], ['sponsor', q.sponsor], ['match performance', q.performance]] as const) {
+    // Named sponsors (club loop) land in the ledger's sponsor line with the Sponsor Board's cash.
+    const named = (r.receipt.sponsors ?? []).reduce((sum, p) => sum + p.amount, 0);
+    for (const [reason, delta] of [['grant', q.base], ['gate', q.home], ['sponsor', q.sponsor + named], ['match performance', q.performance]] as const) {
       if (delta) bus.emit('money:changed', { reason, delta, balance: getState().money, booked: true, stamp: { season: r.season, week: r.fixture.slot ?? r.fixture.round } });
     }
   }

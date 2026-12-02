@@ -350,3 +350,41 @@ describe('settled match payments', () => {
     expect(readMatchReportIncome({ ...state, matchIncome: [{ ...state.matchIncome[0]!, fixture: different }] }, saved)?.ordinary).toBeUndefined();
   });
 });
+
+describe('named sponsors on the match report (#1020)', () => {
+  it('lists each sponsor\'s payment by name, from the receipt, and counts them in the total', () => {
+    const state = buildNewGameState('Live Test FC', 11);
+    const definition = cupDefinition('au');
+    definition.id = 'au:open-cup';
+    definition.stages[0]!.slotIds = [7, 19];
+    const { instance } = drawOpenCup({ definition, season: 1, seed: 4, clubIds: ['player', 'rival-gulls'], currentSlot: 1 });
+    const actual = instance.fixtures[0]!;
+    actual.status = 'completed'; actual.homeId = 'player'; actual.awayId = 'rival-gulls';
+    actual.result = { homeScore: 20, awayScore: 4, winnerId: 'player', decider: 'score' };
+    const accepted = fixtureBridge({ instance, fixture: actual });
+    const quote = matchCashQuote({ matchBase: 8_000, kind: 'played', venue: 'home', result: 'win' });
+    const other = matchCashQuote({ matchBase: 8_000, kind: 'played', venue: 'home', result: 'loss' });
+    const record = { id: 'ordinary', season: 1, fixture: accepted, matchBase: 8_000, kind: 'played' as const, neutral: false,
+      homeSponsor: 0, awaySponsor: 0, homeStand: 0 };
+    const sponsors = [{ id: 'dazzasUtes' as const, amount: 160 }, { id: 'wanderingDimSim' as const, amount: 320 }];
+    state.matchIncome = [{ ...record, sponsors: ['dazzasUtes', 'wanderingDimSim'], receipt: { home: quote, away: other, sponsors } }];
+    const saved = leagueFixtureView(instance, actual);
+    const income = readMatchReportIncome(state, saved);
+    expect(income?.sponsors).toEqual(sponsors);
+    const result = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    stubDocument();
+    try {
+      const modal = openMatchReport(buildMatchReport(result, accepted, names, null, [], saved, income)) as unknown as StubNode;
+      const text = modal.querySelector('[data-match-payment="ordinary"]')!.words();
+      expect(text).toContain('Dazza\'s Discount Utes');
+      expect(text).toContain('$160');
+      expect(text).toContain('The Wandering Dim Sim');
+      expect(text).toContain('$320');
+      expect(text).toContain('$' + (quote.total + 480).toLocaleString('en-US'));
+    } finally { closeModal(); vi.unstubAllGlobals(); }
+    // A receipt without sponsors, as every older save has, shows none.
+    state.matchIncome = [{ ...record, receipt: { home: quote, away: other } }];
+    expect(readMatchReportIncome(state, saved)?.sponsors).toBeUndefined();
+  });
+});
+

@@ -702,7 +702,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
         && (oneOf(s.role, ['welfare', 'attackCoach']) || (version >= TRAINING_CARD_SAVE_VERSION && s.role === 'assistantCoach')
           || (version >= BOOSTER_CARD_SAVE_VERSION && s.role === 'analyst'))
         && integer(s.cardSupplyMatches, 0, CARD_WEEK.STAFF_SUPPLY_MATCHES)))) || !unique(v.staff.map(s => s.role)))) return fail('staff');
-  if (version >= 29 && !validMatchIncome(v.matchIncome, { season: v.season as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'] })) return fail('match income');
+  if (version >= 29 && !validMatchIncome(v.matchIncome, { season: v.season as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'], clubId: v.clubId as string, cardWeek: v.cardWeek })) return fail('match income');
   if (version >= 33) {
     const state = v as unknown as GameState;
     const problem = competitionRewardsProblem(v.competitionRewards, state);
