@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { FIELD_LENGTH, FIELD_WIDTH } from '../../../src/match/core/field';
 import { TICK_S } from '../../../src/match/core/engine';
-import { makeRng } from '../../../src/utils/rng';
 import { scrumStealChance } from '../../../src/match/league/scrum';
 import type { Vec } from '../../../src/match/core/vec';
 import type { Side } from '../../../src/match/core/snapshot';
@@ -26,6 +25,10 @@ class ScrumMatch extends LiveSim {
     return this.phase;
   }
   get matchTicks() { return this.clockTicks; }
+  tenTicksToSiren(): void { this.clockTicks = Math.round(this.length.halfMinutes * 60 / TICK_S) - 10; }
+  formOnMark(): void {
+    for (const p of this.players) p.body.pos = { ...p.target };
+  }
 }
 
 const match = (seed = 2) => new ScrumMatch(sheet('Home'), sheet('Away'), seed);
@@ -75,17 +78,65 @@ describe('the scrum', () => {
     expect(snap.ball.holder?.slot ?? snap.ball.flight?.source?.player.slot).toBe(5);
   });
 
-  it('gives fresh equal packs a 10–15% long-run steal rate and reads shove and the acting hooker separately', () => {
+  it.each([7, 8])('a binned forward in slot %i leaves three bound players and five outside', slot => {
+    const sim = match();
+    sim.bin('home', slot);
+    sim.player('home', 3).stats.strength = 99;
+    sim.award();
+    sim.formOnMark();
+    sim.step();
+    const home = sim.snapshot().players.filter(p => p.side === 'home' && !p.binned);
+    const bound = home.filter(p => p.pose === 'scrumBind');
+    expect(bound.map(p => p.slot)).toContain(3);
+    expect(bound).toHaveLength(3);
+    expect(home).toHaveLength(8);
+    expect(sim.scrum.packs.home.hooker).toBe(6);
+  });
+
+  it('plays on when the siren sounds during the shove and ends the half at the next dead ball', () => {
+    const sim = match();
+    sim.award();
+    sim.formOnMark();
+    sim.tenTicksToSiren();
+    let siren = -1, out = -1, half = -1;
+    while (sim.tick < 1500 && half < 0) {
+      sim.step();
+      for (const event of sim.tickEvents) {
+        if (event.kind === 'siren') {
+          expect(sim.scrum.stage).toBe('fed');
+          siren = event.tick;
+        }
+        if (event.kind === 'scrum-win') out = event.tick;
+        if (event.kind === 'half-time') half = event.tick;
+      }
+    }
+    expect(siren).toBeGreaterThan(0);
+    expect(out).toBeGreaterThan(siren);
+    expect(half).toBeGreaterThan(out);
+  });
+
+  it('uses the contest odds on actual feeds by two fresh equal packs', () => {
+    let steals = 0;
+    for (let seed = 1; seed <= 1200; seed++) {
+      const sim = match(seed);
+      sim.award();
+      sim.formOnMark();
+      while (sim.phaseKind === 'scrum' && sim.tick < 200) sim.step();
+      const win = sim.tickEvents.find(e => e.kind === 'scrum-win');
+      expect(win).toBeDefined();
+      if (win!.detail === 'steal') steals++;
+    }
+    expect(steals / 1200).toBeGreaterThanOrEqual(0.1);
+    expect(steals / 1200).toBeLessThanOrEqual(0.15);
+  }, 15_000);
+
+  it('reads each player’s shove and the acting hooker’s IQ separately', () => {
     const sim = match();
     sim.award();
     const { home, away } = sim.scrum.packs;
     const chance = () => scrumStealChance(home, away, slot => sim.player('home', slot), slot => sim.player('away', slot));
     const equal = chance();
-    const rng = makeRng(327);
-    let stolen = 0;
-    for (let i = 0; i < 4000; i++) if (rng.next() < equal) stolen++;
-    expect(stolen / 4000).toBeGreaterThan(0.10);
-    expect(stolen / 4000).toBeLessThan(0.15);
+    expect(equal).toBe(0.125);
     for (const slot of [away.prop, away.hooker, away.secondRow]) {
       const player = sim.player('away', slot);
       player.stats.strength += 10;

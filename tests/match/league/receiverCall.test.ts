@@ -89,13 +89,16 @@ describe('committed ordinary dummy-half choice (#672)', () => {
     const fresh = new RuckSim(); fresh.markerLegs(1, 1);
     const mixed = new RuckSim(); mixed.markerLegs(.38, 1);
     const tired = new RuckSim(); tired.markerLegs(.38, .38);
-    for (const sim of [fresh, mixed]) {
-      expect(sim.advance(102).passCall).toBeDefined();
-      expect(sim.advance(106).ball.flight?.via).toBe('pass');
-    }
+    for (const sim of [fresh, mixed]) expect(sim.advance(102).passCall).toBeDefined();
     expect(tired.advance(102).passCall).toBeUndefined();
+    // One receiver draw and one dart draw for all three at the decision tick.
+    for (const sim of [fresh, mixed, tired]) expect(sim.draws).toBe(2);
+    for (const sim of [fresh, mixed]) {
+      expect(sim.advance(106).ball.flight?.via).toBe('pass');
+      expect(sim.draws).toBe(3); // a marker pressures the actual release
+    }
     expect(tired.advance(106).events).toContainEqual(expect.objectContaining({ kind: 'dart', detail: 'tired-marker' }));
-    expect(tired.draws).toBe(fresh.draws);
+    expect(tired.draws).toBe(2);
     const base = new RuckSim(); base.markerLegs(.38, .38, .04);
     base.advance(102);
     const dart = base.advance(106).events.find(e => e.kind === 'dart');

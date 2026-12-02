@@ -899,7 +899,7 @@ export class LivePlayback {
     const picture = this.runner.cur;
     // The sim's own count and possession, Labs or not: held through kicks in the air and dead time.
     this.shownTackle = holdTackle(this.shownTackle, this.controlPhase, this.controlAttacking, this.controlTackle, !!picture.ball.holder);
-    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : this.shownTackle.count, this.shownTackle.side);
+    this.opts.overlay?.setTackle?.(this.finished || this.replay ? null : this.shownTackle.count, this.shownTackle.side, this.controlPhase === 'scrum');
     this.showClockFrom(picture.clock);
   }
 

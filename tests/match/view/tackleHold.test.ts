@@ -75,6 +75,17 @@ describe('tackleLabel and holdTackle', () => {
 });
 
 describe('TackleChip', () => {
+  it('names the scrum feed until the winner takes possession', () => {
+    const { el } = spyEl();
+    const chip = new TackleChip(el);
+    chip.show(0, { label: 'Your feed', mine: true, scrum: true });
+    expect(el.textContent).toBe('Your feed · SCRUM');
+    chip.show(0, { label: 'Their feed', mine: false, scrum: true });
+    expect(el.textContent).toBe('Their feed · SCRUM');
+    chip.show(0, { label: 'Your ball', mine: true });
+    expect(el.textContent).toBe('Your ball · ' + FIRST);
+  });
+
   it('writes only on a change: the same count twice touches nothing', () => {
     const { el, writes } = spyEl();
     const chip = new TackleChip(el);

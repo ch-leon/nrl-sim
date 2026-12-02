@@ -223,6 +223,23 @@ describe('the watched scrum feed (#327)', () => {
     }
   });
 
+  it('holds an away coach’s own feed at every playback speed', () => {
+    const o = fixture();
+    const offer = firstOffer(o, 'away');
+    for (const speed of [1, 2, 4, 8] as const) {
+      const calls: CallInput[] = [];
+      const pb = new LivePlayback(fakeScene(), { ...o, coachSide: 'away', speed, calls, resumeAt: offer.tick - 1 });
+      pb.update(250);
+      pb.update(600_000);
+      expect(pb.tick).toBe(offer.tick);
+      expect(pb.scrumDecision).toEqual(offer);
+      expect(pb.leaveScrumToHalfback()).toBe(true);
+      expect(calls).toEqual([{ side: 'away', tick: offer.tick + 1, call: 'scrum-delegate' }]);
+      expect(pb.getSpeed()).toBe(speed);
+      pb.destroy();
+    }
+  });
+
   it('plays an own scrum automatically when none of the equipped plays fits', () => {
     const o = fixture();
     o.home.plays = ['second-man'];

@@ -41,6 +41,7 @@ export class LabPanel {
   private readonly speedBtns: HTMLButtonElement[];
   private readonly callBtns: HTMLButtonElement[];
   private readonly callSide: () => 'home' | 'away';
+  private readonly cornerMatchup: string | undefined;
   private scrubbing = false;
   private lastLogged: SimEvent | undefined;
   private lastStatsTick = -1;
@@ -66,6 +67,8 @@ export class LabPanel {
     };
     const home = select(p.home, 'Home team');
     const away = select(p.away, 'Away team');
+    const corner = p.scrum === 'corner';
+    this.cornerMatchup = corner ? `${home.selectedOptions[0]?.text ?? p.home} v ${away.selectedOptions[0]?.text ?? p.away}` : undefined;
     const seed = el('input', { class: 'nrl-lab-seed', attrs: { type: 'number', min: '1', step: '1', value: String(p.seed), title: 'Seed' } });
     // Trait sandbox: watch a mechanic with the skills as rolled, with none, or with everyone a star.
     const traits = el('select', { class: 'nrl-lab-select nrl-lab-traits', attrs: { title: 'Special skills: as rolled / none / everyone a superstar' } });
@@ -198,16 +201,20 @@ export class LabPanel {
     const collapse = button('–', () => {
       const on = this.root.toggleAttribute('data-collapsed');
       collapse.textContent = on ? '+' : '–';
+      collapse.setAttribute('aria-expanded', String(!on));
     }, { class: 'nrl-lab-mini nrl-lab-collapse' });
+    collapse.setAttribute('aria-label', 'Lab tools');
+    const title = corner ? 'Corner scrum' : MATCH_PREVIEW ? `${MATCH_PREVIEW.fieldLength}m playtest · 2:30 halves` : 'Match Lab · live match';
+    const cornerButtons = corner ? [this.playBtn, button('Restart', () => hooks.restart({ ...p, tick: 0, note: '' }), { class: 'nrl-lab-mini' })] : [];
     this.root = panel(
       { class: 'nrl-lab' },
-      el('div', { class: 'nrl-lab-row nrl-lab-head' }, el('div', { class: 'nrl-lab-title', text: MATCH_PREVIEW ? `${MATCH_PREVIEW.fieldLength}m playtest · 2:30 halves` : 'Match Lab · live match' }),
+      el('div', { class: 'nrl-lab-row nrl-lab-head' }, el('div', { class: 'nrl-lab-title', text: title }), ...cornerButtons,
         ...(MATCH_PREVIEW ? [el('a', { text: 'Fields', attrs: { href: '../', 'aria-label': 'Compare field lengths' } })] : []), collapse),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, home, el('span', { text: 'v' }), away, seed, go, shuffle),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'Skills' }), traits, el('span', { text: 'Legs' }), legs, el('span', { text: 'Bench' }), bench, el('span', { text: 'Wx' }), wx),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, el('span', { text: 'A' }), aAtk, aDef),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
-      el('div', { class: 'nrl-lab-row' }, this.playBtn, step, whistle, ...this.speedBtns, this.readout),
+      el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
       ...callsRow,
       this.scrub,
       this.label,
@@ -219,7 +226,12 @@ export class LabPanel {
         : `Nines match: two halves of ${NINES.halfMinutes} minutes, the clock in the label, ⏩ skips to the next break. ⚑ Flag anything that looks wrong.` }),
     );
     this.log.classList.add('nrl-lab-more');
-    if (MATCH_PREVIEW) {
+    if (corner) {
+      this.root.setAttribute('data-corner', '');
+      this.label.setAttribute('role', 'status');
+      this.label.textContent = this.cornerMatchup ?? '';
+      for (const advanced of [this.scrub, this.stats, ...callsRow]) advanced.classList.add('nrl-lab-more');
+    } else if (MATCH_PREVIEW) {
       this.root.setAttribute('data-preview', '');
       for (const advanced of [step, whistle, this.scrub, this.stats, ...this.speedBtns.filter(b => b.textContent !== speedLabel(1))]) advanced.classList.add('nrl-lab-more');
       const restart = button('Restart', () => { ctrl.restart(); this.sync(); }, { class: 'nrl-lab-mini' });
@@ -227,10 +239,11 @@ export class LabPanel {
       this.playBtn.setAttribute('aria-label', 'Play or pause match');
     }
     // A short screen (a phone on its side) starts with just the play controls; + opens the rest.
-    if (MATCH_PREVIEW || window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px)`).matches) {
+    if (corner || MATCH_PREVIEW || window.matchMedia?.(`(max-height: ${SHORT_SCREEN_PX}px)`).matches) {
       this.root.setAttribute('data-collapsed', '');
       collapse.textContent = '+';
     }
+    collapse.setAttribute('aria-expanded', String(!this.root.hasAttribute('data-collapsed')));
     mount(this.root);
     this.sync();
   }
@@ -243,14 +256,14 @@ export class LabPanel {
       b.disabled = why !== null;
       b.title = why ?? 'Make the call';
     }
-    this.playBtn.textContent = r.playing ? '❚❚' : '▶';
+    this.playBtn.textContent = this.cornerMatchup ? (r.playing ? 'Pause' : 'Play') : (r.playing ? '❚❚' : '▶');
     for (const b of this.speedBtns) b.toggleAttribute('data-active', b.textContent === speedLabel(r.speed));
     const watched = this.ctrl.watchClock;
     const time = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
     this.readout.textContent = MATCH_PREVIEW && watched
       ? `${MATCH_PREVIEW.fieldLength}m · watched ${time(watched.milliseconds[0]!)} + ${time(watched.milliseconds[1]!)}${watched.clean ? ' at 1×' : ' · restart timer'}`
       : `t ${r.tick} · ${(r.tick / 20).toFixed(1)}s`;
-    this.label.textContent = r.cur.label;
+    if (!this.cornerMatchup) this.label.textContent = r.cur.label;
     if (!this.scrubbing) {
       this.scrub.max = String(Math.max(1, r.maxTick));
       this.scrub.value = String(r.tick);
@@ -258,6 +271,14 @@ export class LabPanel {
     const lastEvent = r.history[r.history.length - 1];
     if (lastEvent !== this.lastLogged) {
       this.lastLogged = lastEvent;
+      if (this.cornerMatchup) {
+        const win = r.history.find(e => e.kind === 'scrum-win');
+        const incident = win ?? r.history.find(e => e.kind === 'scrum') ?? r.history.find(e => e.kind === 'error');
+        const move = win?.detail === 'retained' && r.history.find(e => e.tick === win.tick && e.kind === 'set-play');
+        const text = incident?.text ?? this.cornerMatchup;
+        const caption = move ? `${text} · ${move.text}` : text;
+        if (this.label.textContent !== caption) this.label.textContent = caption;
+      }
       this.ctrl.duels.sync(r.history);
       this.log.replaceChildren(
         ...r.history.slice(-8).reverse().map((e) =>
@@ -334,6 +355,11 @@ function ensureLabStyles(): void {
 .nrl-lab[data-preview] .nrl-lab-title { font-size: 13px; }
 .nrl-lab[data-preview] .nrl-btn { font-size: 13px; }
 .nrl-lab[data-preview] .nrl-lab-label { color: #c9d1ea; }
+.nrl-lab[data-corner][data-collapsed] { width: min(17rem, calc(100vw - 1rem)); }
+.nrl-lab[data-corner] .nrl-lab-head { flex-wrap: nowrap; }
+.nrl-lab[data-corner] .nrl-lab-head .nrl-btn { min-width: 44px; min-height: 44px; font-size: 0.8rem; }
+.nrl-lab[data-corner] .nrl-lab-title { font-size: 0.85rem; }
+.nrl-lab[data-corner] .nrl-lab-label { max-width: 19rem; color: #e0e6f6; font-size: 0.8rem; }
 .nrl-lab-readout { margin-left: auto; font-family: var(--nrl-f-num); font-variant-numeric: tabular-nums; }
 .nrl-lab-scrub { width: 100%; margin: 0; accent-color: #f4d03f; }
 .nrl-lab-label { color: #9aa6c7; }

@@ -953,7 +953,9 @@ describe('a League week with the card week on', () => {
     registerFixturesSystem(); registerPlayerMatchSystem(); registerCardWeekSystem();
     advanceWeeks(leagueSlot(getState()) - 1);
     const before = getState();
-    setState({ cardWeek: { ...before.cardWeek!, weeklyFatigue: Object.fromEntries(before.squad.map((p, i) => [p.id, i === 0 ? 70 : 100])) } });
+    // Exercise a real bench appearance in the short match, even when few tries are scored.
+    setState({ lineup: { ...before.lineup, rotation: 'heavy' },
+      cardWeek: { ...before.cardWeek!, weeklyFatigue: Object.fromEntries(before.squad.map((p, i) => [p.id, i === 0 ? 70 : 100])) } });
     expect(saveIfChanged(getState())).toBe(true);
     let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
     bus.on('match:started', match => { started = match; });

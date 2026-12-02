@@ -78,6 +78,7 @@ export async function runScrums(browser) {
     const held = await matchState(page);
     assert.equal(held.held.tick, held.tick);
     assert.equal(held.speed, 8);
+    assert.equal(await page.locator('.nrl-mo-tackle').textContent(), 'Your feed · SCRUM');
     assert.deepEqual(await page.locator(tray + ' [data-play]').evaluateAll(tiles => tiles.map(t => t.dataset.play)), held.held.plays);
     assert.ok(!held.held.plays.includes('second-man'));
     await page.waitForTimeout(1000);
@@ -139,6 +140,7 @@ export async function runScrums(browser) {
     assert.deepEqual(delegated.calls.at(-1), { tick: held.tick + 1, side: held.held.side, call: 'scrum-delegate' });
     for (const part of ['feed', 'heel']) {
       await reopened.waitForFunction(p => window.scrumPhoto === p, part);
+      assert.equal(await reopened.locator('.nrl-mo-tackle').textContent(), 'Your feed · SCRUM');
       await reopened.screenshot({ path: join(out, `${part}-844x390.png`) });
       if (part === 'feed') await holdForPhoto(reopened, 'heel');
       await reopened.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.release());

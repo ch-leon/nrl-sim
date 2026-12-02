@@ -27,35 +27,33 @@ it('uses player identity across slots, counts distinct wins, and keeps the rever
 });
 
 it('finds the first step-then-bust repeat and hears the first win when resumed from a Lab seek', () => {
-  // Reapers v Crocs, seeds 1–60, a fresh sheet each seed. The first pair whose
-  // opening win is a step and whose second is a clean bust is seed 3.
+  // Reapers v Crocs, seed 1: Quartermaine steps Binnington then beats him again with a clean bust.
   const home = labSheet('rival-reapers');
   const away = labSheet('rival-crocs');
-  const live = new Runner(seed => new LiveSim(home, away, seed), 3);
+  const live = new Runner(seed => new LiveSim(home, away, seed), 1);
   const memory = new DuelTimeline();
   const next = (kind: string): SimEvent => live.cur.events.find(e => e.kind === kind)!;
 
-  live.seek(3418);
+  live.seek(773);
   live.step();
   const step = next('step');
   memory.sync(live.history);
-  expect(step.text).toBe('Cruz Goalby steps Rhys Iliffe!');
-  expect(memory.result(step)?.text).toBe('Cruz Goalby steps Rhys Iliffe.');
+  expect(step.text).toBe('Taj Quartermaine steps Angus Binnington!');
+  expect(memory.result(step)?.text).toBe('Taj Quartermaine steps Angus Binnington.');
 
-  live.seek(5423);
+  live.seek(812);
   live.step();
   const bust = next('break-tackle');
   memory.sync(live.history);
   expect(memory.result(step)).toBeUndefined(); // The old timeline was rebuilt.
-  expect(bust.text).toBe('Cruz Goalby busts through Rhys Iliffe');
-  expect(memory.result(bust)?.text).toBe('Cruz Goalby busts through Rhys Iliffe again!');
+  expect(bust.text).toBe('Taj Quartermaine busts through Angus Binnington');
+  expect(memory.result(bust)?.text).toBe('Taj Quartermaine busts through Angus Binnington again!');
 
-  live.reseed(1);
+  live.reseed(2);
   memory.sync(live.history);
   expect(memory.result(bust)).toBeUndefined();
 
-  // Seeds 1–60 still find seed 3 first with the shift on. With it off, the same
-  // seeks are the same two wins: the shift does not move this pair.
+  // The recorded pre-scrum, pre-shift replay still gives Goalby's original two wins.
   const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
   try {
     const again = new Runner(seed => new LiveSim(home, away, seed), 3);

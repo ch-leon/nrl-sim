@@ -83,6 +83,15 @@ class RefereeMatch extends LiveSim {
     this.pass(from, to, 0, options.lane ? undefined : 0);
   }
 
+  landPass(receiver: 'beyond-release' | 'absent') {
+    if (this.ball.kind !== 'flight' || this.ball.receiver === null) throw Error('Expected a pass to a runner');
+    const r = this.players[this.ball.receiver]!;
+    if (receiver === 'beyond-release') r.body.pos = { x: this.ball.from.x + this.dir * .2, y: this.ball.to.y };
+    else this.park(r.side, r.slot);
+    this.rolls(.99);
+    this.arrive();
+  }
+
   leaveBallFor(side: Side | null, tackled = false) {
     if (this.ball.kind !== 'flight') throw Error('Expected a loose bounce');
     const at = { ...this.ball.to };
@@ -237,6 +246,28 @@ describe('the referee plays advantage from handling errors', () => {
     m.advanceCarrier(9); m.step();
     expect(m.kinds).toContain('advantage-over');
     expect(m.restart.phase).toBe('play');
+  });
+
+  it('allows a legal backward release caught by a runner who has drifted ahead of the release point', () => {
+    const m = new RefereeMatch();
+    m.release(2.5, { drift: true });
+    m.landPass('beyond-release');
+    expect(m.h).toBe('home');
+    expect(m.snapshot().ball.x).toBeGreaterThan(centre.x);
+    expect(m.kinds).not.toContain('error');
+    expect(m.kinds).not.toContain('advantage');
+  });
+
+  it('lets either side recover an untouched backward pass that has gone to ground', () => {
+    for (const side of ['home', 'away'] as const) {
+      const m = new RefereeMatch();
+      m.release(6); m.landPass('absent');
+      expect(m.kinds).toContain('loose');
+      expect(m.kinds).not.toContain('advantage');
+      m.leaveBallFor(side);
+      expect(m.until(() => m.h === side)).toBe(true);
+      expect(m.restart.phase).toBe('play');
+    }
   });
 
   it('returns to the release mark if a defender reads the forward pass but fumbles the intercept', () => {

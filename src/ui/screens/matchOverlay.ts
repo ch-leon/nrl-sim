@@ -1175,10 +1175,12 @@ export function tackleLabel(count: number): string {
 export interface BallWords {
   label: string;
   mine: boolean;
+  scrum?: boolean;
 }
 
 /** The chip's words with whose ball: "YOUR BALL · TACKLE 2/5". */
 export function ballLabel(count: number, ball: BallWords | null | undefined): string {
+  if (ball?.scrum) return `${ball.label} · SCRUM`;
   return ball ? `${ball.label} · ${tackleLabel(count)}` : tackleLabel(count);
 }
 
@@ -1207,7 +1209,7 @@ export class TackleChip {
     const hidden = count === null || this.over;
     if (!hidden) {
       const text = ballLabel(count!, ball);
-      const last = count === SET_TACKLES - 1;
+      const last = !ball?.scrum && count === SET_TACKLES - 1;
       if (text !== this.text) this.el.textContent = this.text = text;
       if (last !== this.last) this.el.classList.toggle('nrl-mo-tackle-last', (this.last = last));
       const theirs = ball ? !ball.mine : null;
@@ -1249,7 +1251,7 @@ export interface MatchOverlayHandle {
   /** Remove the overlay and unsubscribe all bus handlers. Idempotent. */
   destroy(): void;
   /** Completed tackles before this play, or null while there is no meaningful count; `side`, whose set it is. */
-  setTackle?(count: number | null, side?: 'home' | 'away'): void;
+  setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
   setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void;
   /**
@@ -1372,9 +1374,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   // The ball chip (SuperCOOKED 40): under the score bar, whose ball and the tackle count.
   const tackleEl = el('div', { class: 'nrl-mo-tackle', attrs: { role: 'status' } });
   const tackle = new TackleChip(tackleEl);
-  const ballWords = (side: 'home' | 'away'): BallWords => (opts.mine
-    ? { label: side === opts.mine ? 'Your ball' : 'Their ball', mine: side === opts.mine }
-    : { label: `${codes[side === 'home' ? 0 : 1]} ball`, mine: side === 'home' });
+  const ballWords = (side: 'home' | 'away', scrum: boolean): BallWords => {
+    const mine = side === (opts.mine ?? 'home');
+    const who = opts.mine ? (mine ? 'Your' : 'Their') : codes[side === 'home' ? 0 : 1];
+    return { label: `${who} ${scrum ? 'feed' : 'ball'}`, mine, scrum };
+  };
   const halfEl = el('span', { class: 'nrl-mo-half', text: '1H' });
   // The score in words, for a screen reader (and the e2e's read of it).
   const scoreEl = el('span', { class: 'nrl-mo-score nrl-mo-sr', text: '0 – 0' });
@@ -1867,9 +1871,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       calls = { made: { ...made }, paid: { ...paid } };
       if (statsOpen) renderStats();
     },
-    setTackle(count: number | null, side?: 'home' | 'away'): void {
+    setTackle(count: number | null, side?: 'home' | 'away', scrum = false): void {
       const wasHidden = tackleEl.hidden;
-      tackle.show(finalClock === null ? count : null, side ? ballWords(side) : null);
+      tackle.show(finalClock === null ? count : null, side ? ballWords(side, scrum) : null);
       // The chip came or went: what hangs under it moves with it.
       if (tackleEl.hidden !== wasHidden) scheduleBoard();
     },

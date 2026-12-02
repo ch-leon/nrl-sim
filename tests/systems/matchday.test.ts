@@ -434,8 +434,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
 
   interface Kickoff { home: TeamSheet; away: TeamSheet; live: LiveMatchData; rival: 'home' | 'away' }
   /** Round 1 on a difficulty, as matchday hands it to the Match scene (`prep` runs on the new league first). */
-  function kickoff(difficulty: Difficulty, prep?: () => void): Kickoff {
-    createNewGame('Edge FC', 41, { difficulty });
+  function kickoff(difficulty: Difficulty, prep?: () => void, seed = 41): Kickoff {
+    createNewGame('Edge FC', seed, { difficulty });
     initLeague(getState());
     prep?.();
     registerPlayerMatchSystem();
@@ -502,7 +502,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    const k = kickoff('hard');
+    const seed = 42;
+    const k = kickoff('hard', undefined, seed);
     const watched = runMatch(k.home, k.away, {
       seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,
       ...(k.live.aiCoach?.length ? { aiCoach: k.live.aiCoach } : {}),
@@ -513,7 +514,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     expect([watched.homeScore, watched.awayScore]).not.toEqual([flat.homeScore, flat.awayScore]); // this seed's score feels the edge
     // The same new game and week again, fast-forwarded.
     clearTickHooks();
-    createNewGame('Edge FC', 41, { difficulty: 'hard' });
+    createNewGame('Edge FC', seed, { difficulty: 'hard' });
     initLeague(getState());
     registerPlayerMatchSystem();
     advanceWeeks(1);
