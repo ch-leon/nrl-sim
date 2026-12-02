@@ -115,6 +115,10 @@ describe('v58 migration', () => {
     expect(migrateState({ ...forged, version: GEAR_SAVE_VERSION }))
       .toMatchObject({ message: expect.stringMatching(/named sponsors from a later format/) });
     expect(validateInput({ ...forged, version: GEAR_SAVE_VERSION }, GEAR_SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    // A v56 save with sponsors and no kit bag is refused for the sponsors themselves.
+    const v56 = { ...asV56(s), clubLoop: { ...(asV56(s).clubLoop as Loose), sponsors: openSponsors() } };
+    expect(migrateState(v56)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/named sponsors from a later format/) });
+    expect(validateInput(v56, MISSIONS_SAVE_VERSION)).toBe('Invalid save data: club loop.');
   });
 });
 

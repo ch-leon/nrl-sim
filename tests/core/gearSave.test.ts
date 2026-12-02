@@ -138,9 +138,10 @@ describe('save validation', () => {
     expect(validateInput(withGear(s, { owned: [item({ source: 'leagueTitle' })] }), SAVE_VERSION)).toBeNull();
   });
 
-  it('needs the kit bag at v57', async () => {
+  it('needs the kit bag from v57', async () => {
     const s = await career();
-    expect(validateInput(withStage3aClubLoop(s), SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    const { gear: _gear, ...noGear } = s.clubLoop;
+    expect(validateInput({ ...s, clubLoop: noGear }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
   });
 
   it('accepts last season\'s counts later than this season\'s calendar, and last season\'s White Boots count', () => {
