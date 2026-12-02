@@ -5,6 +5,7 @@
 // unit-tested. No Phaser.
 import { FACILITY_CATALOG, type FacilityDefId } from '../data/facility';
 import { getState } from '../core/state';
+import { buildPrice } from '../systems/buildPrice';
 import { fmtMoney } from '../utils/money';
 import { activeGroundsScene, onPlacementAim, onPlacementMode, type PlacementAim, type PlacementMode } from '../world/placement';
 import { button, el, mount } from './dom';
@@ -47,7 +48,7 @@ function whyNot(aim: PlacementAim, cost: number, cash: number): string {
 /** The bar for a placement mode and the ghost's aim (null before the first aim). */
 export function placementBarModel(mode: PlacementMode, aim: PlacementAim | null, cash: number): PlacementBarModel {
   const def = FACILITY_CATALOG[mode.defId];
-  const cost = mode.kind === 'move' ? mode.fee : def.cost;
+  const cost = mode.kind === 'move' ? mode.fee : buildPrice(getState(), def, 1);
   const text = placementBarText(mode);
   const action =
     mode.kind === 'move' ? (aim?.home ? 'Keep it here' : `Move here · ${fmtMoney(cost)}`) : `Build here · ${fmtMoney(cost)}`;
