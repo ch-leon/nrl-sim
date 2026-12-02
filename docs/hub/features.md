@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-11-26
+Last updated: 2026-12-02
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Club loop: Drills and weekly pay.** In a League career (Card Week off) every settled week, trials, rests and byes included, pays each building's Electrolytes or Smarts once. Squad ▸ ⋯ ▸ Drills spends them: pick a drill and up to three players, see each stat before and after, confirm, and see the gains. Build and the facility card show what each building makes and the drills it unlocks. Buildings no longer add an XP bonus in these careers; Card Week careers keep it. Spec: `docs/specs/club-loop-stage-1.md`. [#965](https://github.com/ch-leon/nrl-sim/issues/965)
 
 - **Club loop drill rules.** The rules for the seven building drills are in: a session spends Electrolytes or Smarts to lift one stat for up to three players (or take a week off injuries with Ice baths), scaled by age and room under the ceiling. Nothing pays out or shows on screen yet; the Drills screen and payout follow in [#965](https://github.com/ch-leon/nrl-sim/issues/965). `npm run qa:progression` now measures four drill setups. Spec: `docs/specs/club-loop-stage-1.md`. [#964](https://github.com/ch-leon/nrl-sim/issues/964)
 

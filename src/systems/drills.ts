@@ -132,24 +132,27 @@ export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: reado
     .map(p => `${p.name}: ${drillBlockText(blocked.find(b => b.playerId === p.id)!.block, drill)}.`).join(' '), blocked);
   const cost = drillCost(drill);
   if (!canAfford(club.balance, drill)) return refuse('funds', `${drill.name} costs ${costText(cost)}.`);
-  const effect = drill.effect;
   return {
     ok: true,
     preview: {
       drillId,
-      players: players.map((p): DrillPlayerPreview => {
-        if (effect.kind === 'recovery') {
-          const after = Math.max(0, p.injuredWeeks - effect.weeks);
-          return { playerId: p.id, name: p.name, stat: null, before: p.injuredWeeks, after, gain: p.injuredWeeks - after };
-        }
-        const before = p.stats[effect.stat];
-        const gain = drillGain(p, effect.stat, effect.gain);
-        return { playerId: p.id, name: p.name, stat: effect.stat, before, after: Math.min(p.ceilings[effect.stat]!, before + gain), gain };
-      }),
+      players: players.map(p => drillPlayerPreview(drill, p)),
       cost,
       balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, club.balance[c] - cost[c]])) as Record<ClubCurrency, number>,
     },
   };
+}
+
+/** One player's change from a drill: his stat (or injury weeks) before and after. The Drills screen shows it per player. */
+export function drillPlayerPreview(drill: DrillDef, p: Player): DrillPlayerPreview {
+  const effect = drill.effect;
+  if (effect.kind === 'recovery') {
+    const after = Math.max(0, p.injuredWeeks - effect.weeks);
+    return { playerId: p.id, name: p.name, stat: null, before: p.injuredWeeks, after, gain: p.injuredWeeks - after };
+  }
+  const before = p.stats[effect.stat];
+  const gain = drillGain(p, effect.stat, effect.gain);
+  return { playerId: p.id, name: p.name, stat: effect.stat, before, after: Math.min(p.ceilings[effect.stat]!, before + gain), gain };
 }
 
 export function costText(cost: Readonly<Record<ClubCurrency, number>>): string {

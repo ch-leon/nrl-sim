@@ -7,11 +7,11 @@ import { leagueClubResults, leagueSeasonView, type LeagueReadState } from './lea
 
 export const SCREEN_UNLOCK_LADDER = [
   { id: 'finance', round: null, reason: 'Opens after your first home game',
-    line: "Finance is open. First gate's in; have a look at where the money goes." },
+    line: "Finance is open. First gate's in. Go see where the money actually goes." },
   { id: 'staff', round: 4, reason: 'Opens at round 4',
-    line: "Staff & Board is open. You've had the board's first read. Time to meet the people behind the club." },
+    line: "Staff & Board is open. You've heard what the board reckons. Go meet the crew behind the club." },
   { id: 'contracts', round: 12, reason: 'Opens at round 12',
-    line: "Contracts is open. Get a look at who needs a new deal before the warnings start." },
+    line: "Contracts is open. See who's due a new deal before the reminders start piling up." },
 ] as const;
 
 /**

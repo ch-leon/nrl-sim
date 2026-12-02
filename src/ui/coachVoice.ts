@@ -7,12 +7,12 @@ export const COACH_NAME = 'Mick Dorney';
 export const COACH_ROLE = 'Football manager';
 
 export const SUMMARY_REMARKS = {
-  loss: 'That is a heavy week on the books; check the costs before spending again.',
-  injury: 'We have men on the sidelines; check the lineup before the next match.',
-  worried: 'The board needs progress; start with the objective furthest off track.',
-  watching: 'The board is watching; keep the season goals in view.',
-  good: 'The books are ahead this week; keep some aside for the lean ones.',
-  quiet: 'A quiet week; keep the training going and the bills covered.',
+  loss: 'The books copped a hiding. Check the costs before you spend again.',
+  injury: "We've got injuries. Check the lineup before the boys run out again.",
+  worried: "The board wants to see progress. Start with the goal that's furthest off the mark.",
+  watching: "The board's got an eye on us. Keep those season goals handy.",
+  good: "We're ahead on the books. Don't shout the bar with it. Lean weeks are coming.",
+  quiet: 'Quiet week. Keep the paddock honest and the bills paid.',
 } as const;
 
 /** A heavy loss costs at least as much as all the week's income (minimum $5k). */
