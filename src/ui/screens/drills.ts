@@ -240,7 +240,8 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
 }
 
 const DRILLS_STYLE_ID = 'nrl-drills-styles';
-function ensureDrillStyles(): void {
+/** The Drills screen's stylesheet; the scouts' confirm on Recruit borrows its dialog (#994). */
+export function ensureDrillStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(DRILLS_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = DRILLS_STYLE_ID;

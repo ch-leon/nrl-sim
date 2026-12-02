@@ -7,8 +7,8 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // pieces the squad screens share: their stylesheet, the trait chips, the fitness
 // bar and the ▾ menu button.
 
-import { el, button, ensureStyles, guardDoubleTap, hintScroll, openScreen, screenHead, segmented } from '../dom';
-import { getState, type Player, type TraitInstance } from '../../core/state';
+import { el, button, closeModal, ensureStyles, guardDoubleTap, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
+import { getState, type GameState, type Player, type TraitInstance } from '../../core/state';
 import { TRAITS, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
 import { POSITION_GROUPS, overallRating, playerStars, type PositionGroup } from '../../data/player';
@@ -28,6 +28,11 @@ import { squadTabs } from './squad';
 import { recruitShortlist } from '../recruitShortlist';
 import { weeklyIncome } from '../../systems/economy';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { REFRESH_PRICE_STEP, refreshesUsed, refreshNewFaces, refreshPrice, scoutOfficeLevel, type RefreshPreview } from '../../systems/recruitRefresh';
+import { captureRefreshPreview, confirmRefresh, refreshHeldProblem } from '../../systems/recruitRefreshCommit';
+import { currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { ensureDrillStyles } from './drills';
 
 // ── Shared screen styling ───────────────────────────────────────────────────
 // Injected once alongside the base kit CSS (which holds the sheet, the
@@ -168,6 +173,13 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-groups > .nrl-btn { padding: 0 11px; font-size: 0.875rem; white-space: nowrap; }
 @media (max-width: 760px) { .nrl-recruit-groups > .nrl-btn { padding: 0 8px; font-size: 0.8125rem; } }
 .nrl-recruit-more { padding: 8px 0; }
+/* SEND THE SCOUTS (#994), beside Sort: its label, then the price, or why it can't go (.nrl-btn-why). */
+.nrl-sq .nrl-screen-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
+.nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.nrl-recruit-scouts-price[hidden] { display: none; }
+/* A face the scouts just brought: marked until the screen closes. */
+.nrl-chip-new { color: var(--nrl-pos); }
+.nrl-scouts-line { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-text-2); flex: 0 0 auto; }
 /* 956×330: the column heads (decorative; each cell says what it is) give their line to a fourth row. */
 @media (max-height: 340px) {
   .nrl-recruit .nrl-grid-head { display: none; }
@@ -449,6 +461,41 @@ export function growsToText(p: Player): string | null {
   return `Grows to ${'★'.repeat(Math.floor(to))}${Number.isInteger(to) ? '' : '½'}`;
 }
 
+// ── Send the scouts (#994) ──────────────────────────────────────────────────
+
+/** "Six" for a count of new faces; the figure past ten. */
+const COUNT_WORD = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const countWord = (n: number): string => COUNT_WORD[n] ?? String(n);
+
+/**
+ * SEND THE SCOUTS in the Recruit header (#994, docs/specs/club-loop-stage-3a.md, Send the
+ * scouts): the next refresh's price and how many new faces it brings, or why it can't go
+ * now ("Needs a Scout Office", "Need 12 more Smarts", a week still settling), with the
+ * longer reason for its title. Null outside the club loop: no button.
+ */
+export function scoutsButtonState(state: GameState): { price: number; faces: number; why: string | null; title: string } | null {
+  if (!clubLoopOn(state)) return null;
+  const price = refreshPrice(state);
+  const faces = refreshNewFaces(scoutOfficeLevel(state));
+  const short = price - state.clubLoop.smarts;
+  const held = refreshHeldProblem(state);
+  const [why, title] = faces < 1 ? ['Needs a Scout Office', 'Build a Scout Office to send the scouts.']
+    : short > 0 ? [`Need ${short} more Smarts`, `Sending the scouts costs ${price} Smarts.`]
+    : held ? [held.reason === 'held' ? 'Finish the week first' : 'Last week not saved', held.message]
+    : [null, `${price} Smarts for ${faces} new faces on the Recruit list.`];
+  return { price, faces, why, title };
+}
+
+/** The end of the line under the header: "scouts sent 2" this season (the tooltip says it in full). */
+export function scoutsCountText(used: number): string {
+  return `scouts sent ${used}`;
+}
+
+/** The toast when they're back: "Six new names, coach. One of them can apparently catch." */
+export function scoutsBackText(faces: number): string {
+  return `${countWord(faces)} new names, coach. One of them can apparently catch.`;
+}
+
 /** Teardown run by the shared screen slot whenever this screen closes. */
 function onRecruitClosed(): void {
   if (unsub) { unsub(); unsub = null; }
@@ -462,7 +509,9 @@ function onRecruitClosed(): void {
  * SQUAD_CAP); on a failed sign the reason is a 'ui:notify' toast. Sorted by
  * rating, fee or age; a row opens the player page. Re-renders on every
  * 'state:changed' so signings drop out of the list live. Idempotent —
- * reopening replaces the existing instance.
+ * reopening replaces the existing instance. In the club loop SEND THE SCOUTS sits
+ * beside Sort (#994): a confirm with the price, the Smarts left and how many new
+ * faces, then the whole list with the new faces first, marked New until it closes.
  */
 export function openRecruitScreen(): void {
   ensureScreenStyles();
@@ -492,10 +541,75 @@ export function openRecruitScreen(): void {
     title: 'Sort the free agents',
   });
   sort.button.setAttribute('data-sort-menu', '');
+  // SEND THE SCOUTS (#994): the price under the label, or why it can't go. Club loop only.
+  ensureLoopStyles();
+  ensureDrillStyles(); // its confirm is the Drills dialog
+  let fresh = new Set<string>(); // the faces a refresh on this screen brought: marked New until it closes
+  const scoutsPrice = el('span', { class: 'nrl-recruit-scouts-price', attrs: { 'data-scouts-price': '' } });
+  const scoutsWhy = el('span', { class: 'nrl-btn-why', attrs: { 'data-scouts-why': '' } });
+  const scouts = button('', () => sendScouts(), { class: 'nrl-btn-primary nrl-recruit-scouts' });
+  scouts.append(el('span', { text: 'Send the scouts' }), scoutsPrice, scoutsWhy);
+  scouts.setAttribute('data-recruit-scouts', '');
+
+  /** Preview the refresh, then ask (as RUN DRILL does). */
+  const sendScouts = (): void => {
+    const captured = captureRefreshPreview();
+    if (!captured.ok) { bus.emit('ui:notify', { text: captured.message, kind: 'info' }); render(); return; }
+    openScoutsConfirm(captured.preview);
+  };
+
+  /** The confirm: the price, the Smarts left and how many new faces. Never who: he's not paid for yet. */
+  const openScoutsConfirm = (preview: RefreshPreview, notice = ''): void => {
+    const faces = preview.players.length;
+    const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-scouts-confirm-status': '' } });
+    const go = button('Send them', () => {
+      const result = confirmRefresh(preview);
+      if (result.ok) {
+        fresh = new Set(result.preview.players.map((p) => p.id));
+        // The whole list, the new faces first, whichever position was picked.
+        showAll = true;
+        group = 'all';
+        closeModal();
+        render();
+        bus.emit('ui:notify', { text: scoutsBackText(fresh.size), kind: 'success' });
+        return;
+      }
+      // Something moved since the preview: nothing was spent; confirm the new one or cancel.
+      if (result.reason === 'changed') { openScoutsConfirm(result.preview, result.message); return; }
+      closeModal();
+      render();
+      bus.emit('ui:notify', { text: result.message, kind: 'info' });
+    }, { class: 'nrl-btn-primary' });
+    go.setAttribute('data-scouts-confirm', '');
+    const cancel = button('Cancel', () => closeModal(), { class: 'nrl-btn-outline' });
+    cancel.setAttribute('data-scouts-cancel', '');
+    const line = (label: string, attr: string, value: HTMLElement): HTMLElement =>
+      el('span', { class: 'nrl-drills-sumline', attrs: { [attr]: '' } }, el('span', { class: 'nrl-drills-sumlabel', text: `${label} ` }), value);
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Send the scouts', 'data-scouts-dialog': '' } },
+      el('h2', { text: 'Send the scouts?' }),
+      el('p', { class: 'nrl-scouts-line', text: `${countWord(faces)} new faces for the Recruit list. You meet them when they’re back.` }),
+      el('div', { class: 'nrl-drills-summary' },
+        line('Price', 'data-scouts-cost', currencyAmount('smarts', preview.price)),
+        line('Left after', 'data-scouts-left', currencyAmount('smarts', preview.smartsAfter)),
+        line('New faces', 'data-scouts-faces', el('span', { class: 'nrl-num', text: String(faces) }))),
+      note,
+      el('div', { class: 'nrl-drills-actions' }, cancel, go)), { region: true, class: 'nrl-drills-modal' });
+    go.focus();
+  };
 
   const render = (): void => {
     list.replaceChildren();
     const s = getState();
+    const scouting = scoutsButtonState(s);
+    scouts.style.display = scouting ? '' : 'none';
+    if (scouting) {
+      scoutsPrice.replaceChildren(currencyAmount('smarts', scouting.price));
+      scoutsPrice.hidden = !!scouting.why;
+      scoutsWhy.textContent = scouting.why ?? '';
+      scoutsWhy.hidden = !scouting.why;
+      scouts.disabled = !!scouting.why;
+      scouts.title = scouting.title;
+    }
     const pool = discoveredFreeAgents(s);
     const shortlist = recruitShortlist(s);
     // Each group's count is of everyone scouted, whichever is picked.
@@ -527,16 +641,22 @@ export function openRecruitScreen(): void {
     // The bank as the dock writes it (#600): in debt it is "-$84,448", the sign before the dollar.
     const bank = fmtMoney(s.money);
     const room = fmtMoney(Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, season)));
-    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} scouted · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}`;
+    // The club loop (#994): how often the scouts have gone this season, last, so the cap room and the bank keep their place.
+    const used = scouting ? refreshesUsed(s) : 0;
+    const scoutsCount = scouting ? ` · ${scoutsCountText(used)}` : '';
+    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} scouted · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}${scoutsCount}`;
     const discoveryTip = structural ? `. ${discoveryDetail}` : `; ${discoveryDetail.toLowerCase()}`;
-    sub.title = `${pool.length} scouted players${discoveryTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
+    const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Smarts again next season.` : '';
+    sub.title = `${pool.length} scouted players${discoveryTip}${scoutsTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
     if (pool.length === 0) {
       list.appendChild(el('div', { class: 'nrl-screen-empty', text: `No scouted free agents available. ${discoveryDetail}` }));
       return;
     }
     const full = s.squad.length >= SQUAD_CAP;
     const agents = discovered.map((p) => ({ p, fee: signingFee(s, p), ovr: overallRating(p) }));
-    agents.sort((a, b) => (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : b.ovr - a.ovr) || b.ovr - a.ovr);
+    // The scouts' new faces first (#994), then the sort picked.
+    agents.sort((a, b) => Number(fresh.has(b.p.id)) - Number(fresh.has(a.p.id))
+      || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : b.ovr - a.ovr) || b.ovr - a.ovr);
     const visible = fullView ? agents : shortlist.ids.map((id) => agents.find(({ p }) => p.id === id)!);
     if (visible.length === 0) list.append(el('div', { class: 'nrl-screen-empty', text: group !== 'all'
       ? `No scouted ${RECRUIT_GROUPS.find((g) => g.id === group)!.label.toLowerCase()} today.`
@@ -566,6 +686,7 @@ export function openRecruitScreen(): void {
       const chips = traitChips(agent);
       // The badges ride on his name's line, where they never fold away.
       const badges: HTMLElement[] = [];
+      if (fresh.has(agent.id)) badges.push(el('span', { class: 'nrl-chip nrl-chip-new', text: 'New', attrs: { 'data-recruit-new': '', title: 'Just in from the scouts' } }));
       if (agent.id === shortlist.pickId) badges.push(el('span', {
         class: 'nrl-chip', text: "Coach's pick",
         attrs: { 'data-coach-pick': '', title: 'The biggest affordable improvement at his position in the starting side.' },
@@ -614,7 +735,7 @@ export function openRecruitScreen(): void {
   const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
   sort.button.classList.add('nrl-btn-outline');
-  const head = screenHead('', { lead: [squadTabs('recruit'), groups.el], controls: [sort.button] });
+  const head = screenHead('', { lead: [squadTabs('recruit'), groups.el], controls: [scouts, sort.button] });
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' }, head, sub,
     gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']), list);
   // openScreen closes any other open screen (running its teardown) first.
