@@ -1,3 +1,5 @@
+import { ACADEMY_CLUB_SAVE_VERSION } from '../core/saveVersions';
+import { ACADEMY_GOAL, academyJuniorLeaders } from './roguelite';
 // Durable League selection/close facts. Normal admission remains separately gated.
 import { completedCompetition, standingsOrder, type CompetitionCareerState, type CompetitionInstance, type CompetitionResult } from './competition';
 import { allocateLeagueFields } from './leagueAllocation';
@@ -273,7 +275,7 @@ const finite = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): v is number
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 /** New-format history owns its shape rather than inheriting legacy record[] permissiveness. */
 function validLeagueReview(v: unknown): boolean {
-  if (!record(v) || !keys(v, ['potm', 'board', 'money', 'retired', 'juniors', 'movers', 'reputation', 'finals'])
+  if (!record(v) || !keys(v, ['potm', 'board', 'money', 'retired', 'juniors', 'movers', 'reputation', 'finals', 'academy'])
     || !record(v.reputation) || !keys(v.reputation, ['from', 'to']) || !finite(v.reputation.from, 0, 100) || !finite(v.reputation.to, 0, 100)) return false;
   if (v.money !== undefined && (!record(v.money) || !keys(v.money, ['in', 'out']) || !integer(v.money.in, 0) || !integer(v.money.out, 0))) return false;
   if (v.finals !== undefined && (!record(v.finals) || !keys(v.finals, ['round', 'won']) || !integer(v.finals.round) || typeof v.finals.won !== 'boolean')) return false;
@@ -340,6 +342,27 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       || !integer(h.regularRounds) || !integer(h.finalsSize, 0) || h.finalsSize > h.fieldSize || row.ladderPosition > h.fieldSize
       || !validLeagueReview(row.review)) return 'league career history facts';
     if (row.review!.finals !== undefined) return 'league career legacy finals review';
+    const academy = row.review!.academy;
+    const wantsAcademy = format >= ACADEMY_CLUB_SAVE_VERSION && state.roguelite?.startingClub === 'local'
+      && row.season >= (state.roguelite.academyStartsFromSeason ?? Infinity)
+      && h.leagueId === c.world.profile.startingDivisionId && h.finalsSize > 0 && h.minorPremierId !== undefined;
+    if ((academy !== undefined) !== wantsAcademy) return 'academy season review';
+    if (academy !== undefined) {
+      if (!record(academy) || !keys(academy, ['finalsQualified', 'startsRequired', 'juniors', 'met'])
+        || academy.finalsQualified !== (row.ladderPosition <= h.finalsSize) || !integer(academy.startsRequired)
+        || !Array.isArray(academy.juniors) || academy.juniors.length > ACADEMY_GOAL.players) return 'academy season review';
+      const ids = new Set<string>();
+      for (const junior of academy.juniors) {
+        if (!record(junior) || !keys(junior, ['id', 'name', 'starts']) || !text(junior.id) || !text(junior.name)
+          || !integer(junior.starts) || junior.starts > h.regularRounds || ids.has(junior.id)) return 'academy junior review';
+        ids.add(junior.id);
+      }
+      const met = academy.finalsQualified && academy.juniors.length === ACADEMY_GOAL.players
+        && academy.juniors.every(junior => junior.starts >= academy.startsRequired);
+      if (academy.met !== met) return 'academy season goal';
+      if (row.season === state.season && !equal(academy.juniors, academyJuniorLeaders(state.roguelite?.academyStarts ?? [])))
+        return 'academy season evidence';
+    }
     for (const key of ['wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst'] as const) if (!integer(row[key], 0)) return 'league career history record';
     if (row.topScorer !== undefined && (!record(row.topScorer) || !keys(row.topScorer, ['name', 'tries']) || !text(row.topScorer.name) || !integer(row.topScorer.tries))) return 'league career history scorer';
     if ((h.championId !== undefined && !state.league.clubs.some(club => club.id === h.championId))

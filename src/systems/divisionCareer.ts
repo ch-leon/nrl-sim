@@ -73,6 +73,17 @@ export function setupStructuralDivisionCareer(profile: RegionalCareerProfile, se
   return getState();
 }
 
+/** The actual finals cut, once the complete regular draw is settled. */
+export function divisionFinalsSeeds(instance: CompetitionInstance): string[] | undefined {
+  const format = instance.definition.format;
+  const regularStage = instance.definition.stages.find(stage => stage.kind === 'league');
+  if (format.kind !== 'league' || !regularStage || !format.finalsSize) return undefined;
+  const regular = instance.fixtures.filter(fixture => fixture.stageId === regularStage.id);
+  if (regular.length !== instance.entrantIds.length / 2 * regularStage.rounds
+    || regular.some(fixture => fixture.status !== 'completed')) return undefined;
+  return competitionLadder(instance).slice(0, format.finalsSize).map(row => row.clubId);
+}
+
 /** Prepare future finals only after their actual predecessor results exist.
  * Called through existing fixture hooks after held match results are committed. */
 export function prepareDivisionFinals(state: GameState): GameState {
@@ -82,12 +93,10 @@ export function prepareDivisionFinals(state: GameState): GameState {
   const instances = competitions.instances.map(instance => {
     if (!competitions.world!.divisions.some(d => d.instanceId === instance.id) || instance.status === 'completed') return instance;
     const format = instance.definition.format;
-    const regularStage = instance.definition.stages.find(s => s.kind === 'league')!;
     const finalStage = instance.definition.stages.find(s => s.kind === 'knockout');
     if (format.kind !== 'league' || !format.finalsSize || !finalStage?.slotIds) return instance;
-    const regular = instance.fixtures.filter(f => f.stageId === regularStage.id);
-    if (regular.length !== instance.entrantIds.length / 2 * regularStage.rounds || regular.some(f => f.status !== 'completed')) return instance;
-    const ranked = competitionLadder(instance).slice(0, format.finalsSize).map(r => r.clubId);
+    const ranked = divisionFinalsSeeds(instance);
+    if (!ranked) return instance;
     const finals = instance.fixtures.filter(f => f.stageId === finalStage.id);
     const round = finals.length ? Math.max(...finals.map(f => f.round)) + 1 : 1;
     if (round > finalStage.rounds) return instance;

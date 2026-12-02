@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { BASE, IPHONE_UA, confirmStartingLeague, setupStep } from '../common.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
 
@@ -23,6 +27,12 @@ export async function runRoguelite(browser) {
     await page.goto(BASE);
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
+    const academy = page.locator('[data-starting-academy]');
+    assert.equal(await academy.isDisabled(), true);
+    assert.match(await academy.locator('..').textContent(), /aged 21 or under who each start 6 regular-season matches/i);
+    const pin = page.locator('[data-pin-academy]');
+    await pin.tap();
+    assert.equal(await pin.getAttribute('aria-pressed'), 'true');
     await page.locator('[data-nrl-start]').tap();
     await page.locator(PACK).first().waitFor();
     assert.equal(await page.locator(PACK).count(), 8);
@@ -47,6 +57,63 @@ export async function runRoguelite(browser) {
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
     await page.locator('[data-opening-card]').first().getByRole('button', { name: 'Discard' }).tap();
     assert.equal(await page.locator('[data-opening-card]').count(), 8);
+    const beforeFinal = await page.evaluate(() => JSON.stringify(window.__nrlState()));
+    const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
+    let staged;
+    try {
+      const source = join(folder, 'before.json');
+      const destination = join(folder, 'finals.json');
+      writeFileSync(source, beforeFinal);
+      const scenario = spawnSync(process.execPath,
+        ['node_modules/vite-node/vite-node.mjs', '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
+        { encoding: 'utf8' });
+      assert.equal(scenario.status, 0, scenario.stderr);
+      staged = readFileSync(destination, 'utf8');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    await page.addInitScript(save => {
+      const marker = 'e2e-academy-season-staged';
+      if (sessionStorage.getItem(marker)) return;
+      localStorage.setItem('nrl-sim-save-slot-1', save);
+      localStorage.removeItem('nrl-sim-save-meta-1');
+      sessionStorage.setItem(marker, '1');
+    }, staged);
+    await page.reload();
+    const slot = page.locator('[data-nrl-slot-1]');
+    await slot.waitFor();
+    const continueCareer = page.locator('[data-nrl-continue-1]');
+    assert.equal(await continueCareer.count(), 1, await slot.textContent());
+    await continueCareer.tap();
+    const tracker = page.locator('[data-academy-progress]');
+    await tracker.waitFor();
+    assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
+    await page.locator('[data-hud="advance"]').tap();
+    const award = page.locator('[data-academy-review]');
+    await award.waitFor();
+    assert.match(await award.textContent(), /Academy Club unlocked for new roguelite careers/);
+    assert.equal(await page.evaluate(ids => ids.every(id => localStorage.getItem('nrl-sim-roguelite-card:' + id) === '1'), pack), true);
+    const out = join(OUT_ROOT, 'webkit', 'roguelite');
+    mkdirSync(out, { recursive: true });
+    await award.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(out, 'academy-unlocked.png'), animations: 'disabled' });
+
+    await page.reload();
+    await page.locator('[data-nrl-new-2]').tap();
+    await setupStep(page);
+    await page.locator('[data-nrl-roguelite]').check();
+    assert.equal(await academy.isEnabled(), true);
+    await academy.tap();
+    assert.equal(await academy.getAttribute('aria-pressed'), 'true');
+    const silverCity = page.locator('[data-nrl-mick-preset]');
+    assert.equal(await silverCity.isDisabled(), true);
+    assert.equal(await silverCity.inputValue(), 'local');
+    await page.locator('[data-nrl-start]').tap();
+    await page.locator(PACK).first().waitFor();
+    assert.deepEqual(await page.evaluate(() => {
+      const state = window.__nrlState();
+      return [state.roguelite.startingClub, state.squad.length, state.staff[0].role];
+    }), ['academy', 17, 'assistantCoach']);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();

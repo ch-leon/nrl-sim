@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { CLUB_LOOP_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, openClubLoop, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
@@ -20,7 +20,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('a new career', () => {
   it('starts with nothing banked and its opening slot marked as paid', () => {
-    expect(SAVE_VERSION).toBe(MICK_DERBY_SAVE_VERSION);
+    expect(SAVE_VERSION).toBe(ACADEMY_CLUB_SAVE_VERSION);
     expect(CLUB_LOOP_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
     expect(createNewGame('Loop FC', 7).clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
   });

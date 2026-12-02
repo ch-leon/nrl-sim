@@ -6,15 +6,18 @@ import { makeRng } from '../utils/rng';
 import { activePack, packForCountry, preparePack, selectPack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
-import { openingLibrary } from '../core/rogueliteProfile';
+import { academyClubUnlocked, openingLibrary } from '../core/rogueliteProfile';
 import { drawRogueliteOpening, startCardWeek } from './cardWeek';
 import { careerNamespace } from '../core/storage/local';
-import { createDivisionWorld } from '../data/divisions';
+import { createDivisionWorld, generateOpeningSquad } from '../data/divisions';
 import { freshCapAccount, tierForRank } from './cap';
 import { competitionLadder } from './competitionCalendar';
 import { buildDivisionTrials, scheduleDivisionLeagues } from './divisionCareer';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
-import { autoPick } from './lineup';
+import { autoPick, LINEUP_SLOTS, resolveLineup } from './lineup';
+import { newStaffMember } from './staff';
+import { ACADEMY_SQUAD } from '../data/roguelite';
+import { randomName } from '../data/names';
 import { clearLiveMatch } from './liveMatchRecord';
 import { admitGeneratedPeople, initialPlayerPopulation } from './playerCareer';
 import { hashString, squadStrength } from './rivals';
@@ -41,8 +44,10 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     selectPack(id);
     const { seed, clubName } = options;
     const base = buildNewGameState(clubName, seed, options);
+    // A Silver City preset is a Local club; it never takes the Academy squad.
+    const startingClub = options.roguelite && !preset ? options.startingClub ?? 'local' : 'local';
     const world = createDivisionWorld(profile, activePack(), seed, {
-      name: clubName, colors: options.colors ?? DEFAULT_PLAYER_COLORS, difficulty: base.settings.difficulty,
+      name: clubName, colors: options.colors ?? DEFAULT_PLAYER_COLORS, difficulty: base.settings.difficulty, startingClub,
     });
     const standardSquad = world.squad;
     let participantId: string | undefined;
@@ -66,10 +71,22 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     const start = world.divisions.find(d => d.id === profile.startingDivisionId)!;
     const league = { clubs: world.clubs, fixtures: [], ladder: competitionLadder(local) };
     // Keep the same starting nine and a nominated cover place on both benches.
-    const lineup = autoPick(world.squad.filter(p => p.id !== reserveId));
-    if (reserveId) lineup.bench = [reserveId, ...lineup.bench.slice(0,-1)];
+    const openingLineup = autoPick(world.squad.filter(p => p.id !== reserveId));
+    if (reserveId) openingLineup.bench = [reserveId, ...openingLineup.bench.slice(0,-1)];
+    if (startingClub === 'academy') {
+      for (const junior of ACADEMY_SQUAD.juniors) {
+        const slot = LINEUP_SLOTS.indexOf(junior.position);
+        const player = world.squad.find(p => p.position === junior.position && p.age === junior.age)!;
+        const priorSlot = openingLineup.starters.indexOf(player.id);
+        if (priorSlot >= 0) openingLineup.starters[priorSlot] = openingLineup.starters[slot]!;
+        openingLineup.starters[slot] = player.id;
+      }
+    }
     const candidate: GameState = {
-      ...base, squad: world.squad, lineup, league, freeAgents: [],
+      ...base, squad: world.squad, lineup: startingClub === 'academy' ? resolveLineup(openingLineup, world.squad).lineup : openingLineup, league, freeAgents: [],
+      ...(startingClub === 'academy' ? {
+        staff: [newStaffMember(base, 'assistantCoach', randomName(makeRng((seed ^ 0x421acd12) >>> 0)))],
+      } : {}),
       playerPopulation: initialPlayerPopulation({season: 1, squad: world.squad, freeAgents: [], league}),
       capAccount: freshCapAccount(tierForRank(start.rank)), preseason: 0,
       rngSeed: (seed ^ hashString(profile.id + ':calendar')) >>> 0,
@@ -90,8 +107,15 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     // Card week (#846, Labs): the career remembers it, with three picks owed and the first on show.
     if ((options.cardWeek || options.roguelite) && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
     const cardWeek = options.cardWeek || options.roguelite ? newCardWeek(seed) : undefined;
+    let reference: GameState = {...candidate, squad: standardSquad};
+    if (startingClub === 'academy') {
+      const squad = generateOpeningSquad(profile, seed, base.settings.difficulty);
+      reference = { ...candidate, squad, lineup: autoPick(squad), staff: base.staff };
+    }
     const career = options.roguelite
-      ? { ...candidate, roguelite: { opening: drawRogueliteOpening({...candidate, squad:standardSquad}, seed, openingLibrary(), candidate, participantId),
+      ? { ...candidate, roguelite: { startingClub,
+          opening: drawRogueliteOpening(reference, seed, openingLibrary(), candidate, participantId),
+          ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
           ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}) },
         cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } }
       : options.cardWeek ? startCardWeek(candidate, cardWeek!) : candidate;
@@ -111,6 +135,9 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
     && (!source || getState() === source) && slot === getActiveSlot() && careerNamespace() === null;
   const changed = { ok: false as const, message: 'The career or save slot changed. Choose the slot again.' };
   if (!ownsDestination()) return changed;
+  if (options.roguelite && options.startingClub === 'academy' && !academyClubUnlocked()) {
+    return { ok: false, message: 'Earn the Academy Club goal in a Local roguelite career to start here.' };
+  }
   let state: GameState;
   try { state = await prepareLeagueCareer(options); }
   catch (error) { return {ok: false, message: error instanceof Error ? error.message : 'The League career could not be prepared.'}; }

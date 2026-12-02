@@ -10,6 +10,8 @@ import { createCompetitionInstance, competitionFixtureId, type CompetitionDefini
 import { generateRivalSquad, hashString, rivalSquadSeed, squadStrength } from '../systems/rivals';
 import { admitOpeningSquad, AI_OPENING_CASH, freshCapAccount, publishedCap, tierCap, tierForRank, type CapAccount } from '../systems/cap';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from '../content/career/bigThree';
+import { LINEUP_SLOTS } from '../systems/lineup';
+import { ACADEMY_SQUAD, type StartingClubId } from './roguelite';
 import { makeRng } from '../utils/rng';
 import type { DivisionMetadata } from './competitionDivisions';
 import type { CompetitionCalendarSlot } from './competitionCalendar';
@@ -164,6 +166,27 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   return generated;
 }
 
+export function generateOpeningSquad(profile: RegionalCareerProfile, seed: number, difficulty: Difficulty,
+  preset: StartingClubId = 'local'): Player[] {
+  const rng = makeRng(streamSeed(seed, profile.id, 'academy-squad'));
+  const adjustment = difficultyMultipliers(difficulty).startRating;
+  const academyPlayer = (position: Position, isReserve: boolean): Player => {
+    const junior = isReserve ? undefined : ACADEMY_SQUAD.juniors.find(prospect => prospect.position === position);
+    const source = isReserve ? ACADEMY_SQUAD.reserves : ACADEMY_SQUAD.starters;
+    const age = junior?.age ?? rng.int(source.ages[0], source.ages[1]);
+    const target = (junior?.target ?? source.target) + adjustment;
+    const player = generatePlayerAround(rng, target, { position, age });
+    return { ...player, career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1 };
+  };
+  const raw = preset === 'local' ? startingSquad(profile, seed, difficulty)
+    : [...LINEUP_SLOTS.map(position => academyPlayer(position, false)),
+      ...ACADEMY_SQUAD.reserves.positions.map(position => academyPlayer(position, true))];
+  const rank = profile.divisions.find(d => d.id === profile.startingDivisionId)!.rank;
+  const squad = admitOpeningSquad(raw.map(p => installPlayerHistory(p, 'player', { season: 1, week: 1 })), tierCap(tierForRank(rank)), 1);
+  if (!squad) throw new Error('Opening squad does not fit the salary cap');
+  return squad;
+}
+
 /** Construct only a new, dormant prototype world. The caller prepares/selects
  * the region first because existing player generators use its names and rules.
  * This function neither changes that selection nor writes to the career store.
@@ -172,15 +195,12 @@ export function createDivisionWorld(
   profile: RegionalCareerProfile,
   pack: ContentPack,
   seed: number,
-  player: { name: string; colors: [string, string]; difficulty?: Difficulty },
+  player: { name: string; colors: [string, string]; difficulty?: Difficulty; startingClub?: StartingClubId },
 ): DivisionWorld {
   const problems = validateRegionalCareerProfile(profile, pack);
   if (problems.length || activePack() !== pack || !integer(seed, 0, 0xffffffff) || !present(player.name)
     || player.colors.length !== 2 || !player.colors.every(c => hex.test(c))) throw new Error(`Invalid regional career: ${problems.join(', ') || 'active pack, seed or player'}`);
-  const startRank = profile.divisions.find(d => d.id === profile.startingDivisionId)!.rank;
-  const generatedSquad = startingSquad(profile, seed, player.difficulty ?? 'normal');
-  const squad = admitOpeningSquad(generatedSquad.map(p => installPlayerHistory(p, 'player', { season: 1, week: 1 })), tierCap(tierForRank(startRank)), 1);
-  if (!squad) throw new Error('Opening squad does not fit the salary cap');
+  const squad = generateOpeningSquad(profile, seed, player.difficulty ?? 'normal', player.startingClub);
   const targets = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, e.strength] as const)));
   const tierOf = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, tierForRank(d.rank)] as const)));
   const clubs: RivalClub[] = [{ id: 'player', name: player.name, colors: [...player.colors], strength: squadStrength(squad) }];

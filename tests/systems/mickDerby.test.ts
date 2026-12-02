@@ -82,7 +82,7 @@ it('starts both clubs with identical offers and different legal derby cover', as
   expect(importSave(JSON.stringify({...prior,version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:true,state:prior});
   expect(prior.roguelite?.mick).toBeUndefined();
   expect(importSave(JSON.stringify({...thin,version:CLUB_LOOP_SAVE_VERSION})).ok).toBe(false);
-  // A v51 roguelite save migrates through the club loop (53) and then the derby camp (54).
+  // A v51 roguelite save migrates through the club loop (53), the derby camp (54) and the Academy starts (55).
   const v51 = {...withoutClubLoop(prior),version:ROGUELITE_OPENING_SAVE_VERSION};
   expect(importSave(JSON.stringify(v51))).toMatchObject({ok:true,state:asCurrent(v51)});
   expect(asCurrent(v51)).toEqual(prior);

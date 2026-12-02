@@ -11,6 +11,8 @@
 // builders are pure and unit-tested; the DOM renders them. No Phaser.
 
 import { EXPANSION_COPY } from '../expansionCopy';
+import { academyClubUnlocked } from '../../core/rogueliteProfile';
+import { retryRogueliteProfile, saveIfChanged } from '../../core/save';
 import { bus } from '../../core/events';
 import {
   getState, stateInstallation, type GameState, type SeasonRecord, type SeasonReview,
@@ -163,6 +165,30 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
     const prize = entry.league.titlePrize;
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
+  }
+  if (r.academy) {
+    const academy = r.academy;
+    const verdict = el('span', { attrs: { 'data-academy-review-verdict': '', role: 'status' } });
+    const retry = button('Retry unlock', () => {
+      if (stateInstallation() !== installation) return;
+      saveIfChanged(getState(), true);
+      retryRogueliteProfile();
+      showAcademyAward();
+    }, { class: 'nrl-btn-outline' });
+    const showAcademyAward = (): void => {
+      const unlocked = academyClubUnlocked();
+      verdict.textContent = academy.met ? unlocked ? 'Academy Club unlocked for new roguelite careers.'
+        : 'Goal met. Save the unlock to make Academy Club available.' : 'Academy Club goal missed this season.';
+      retry.hidden = !academy.met || unlocked;
+    };
+    showAcademyAward();
+    const juniors = academy.juniors.map(junior => el('li', {}, el('bdi', { text: junior.name }),
+      ` · ${junior.starts}/${academy.startsRequired} regular-season starts`));
+    season.append(el('section', { attrs: { 'data-academy-review': '' } },
+      line('Academy Club goal', academy.finalsQualified ? 'Qualified for finals' : 'Missed finals'),
+      juniors.length ? el('ul', { class: 'nrl-review-objectives' }, ...juniors)
+        : el('p', { text: 'No qualifying junior starts.' }),
+      line('Starting club', [verdict]), retry));
   }
   if (entry.topScorer) season.append(line('Top try-scorer', nameCount(entry.topScorer.name, entry.topScorer.tries)));
   if (r.potm) {

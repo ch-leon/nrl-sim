@@ -38,6 +38,8 @@ export function liveMatchKey(slot: number): string {
 /** Local experiments, never part of a career (Labs: match controls (Leon, 30 Oct)). */
 export const LABS_KEY = 'nrl-sim-labs';
 export const ROGUELITE_CARD_PREFIX = 'nrl-sim-roguelite-card:';
+export const ACADEMY_CLUB_KEY = 'nrl-sim-roguelite-club:academy';
+export const ACADEMY_PIN_KEY = 'nrl-sim-roguelite-pin:academy';
 
 /**
  * Developer settings' playtest career (#519). Its whole career (slots, meta, live

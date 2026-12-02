@@ -9,7 +9,7 @@ import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import { bus } from './events';
-import { MICK_DERBY_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS } from '../data/player';
@@ -148,8 +148,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963) and v54 the personal derby camp (#941). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = MICK_DERBY_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = ACADEMY_CLUB_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -219,6 +219,7 @@ export function emptyFinance(season: number): SeasonFinance {
  * nothing to say.
  */
 export interface SeasonReview {
+  academy?: import('../data/roguelite').AcademyReview;
   /** Player-of-the-match awards to the club this season, and who took most. */
   potm?: { total: number; best?: { name: string; count: number } };
   /** The board's verdict as it stood before the new season's objectives were set. */
@@ -555,6 +556,7 @@ export interface NewGameOptions {
   /** Card week (#846, Labs). Only a League career reads it (leagueCareerSetup.ts). */
   cardWeek?: boolean | undefined;
   roguelite?: boolean | undefined;
+  startingClub?: import('../data/roguelite').StartingClubId | undefined;
   mickPreset?: import('../data/mickDerby').MickPreset | undefined;
   home?: GameState['home'];
   groundName?: string | undefined;

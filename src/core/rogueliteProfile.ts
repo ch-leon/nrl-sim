@@ -2,7 +2,8 @@ import { MICK_CARD, mickCardEarned } from '../data/mickDerby';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { OPENING_CARD_DEFS, isOpeningCardId, type RogueliteCareer } from '../data/roguelite';
 import { browserStorage, careerNamespace, type StorageLike } from './storage/local';
-import { ROGUELITE_CARD_PREFIX } from './storageKeys';
+import type { GameState } from './state';
+import { ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX } from './storageKeys';
 
 export function openingLibrary(storage = browserStorage()): string[] {
   if (careerNamespace() !== null || !storage) return [];
@@ -26,5 +27,37 @@ export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, s
       if (storage.getItem(key) !== '1') return false;
     }
     return true;
+  } catch { return false; }
+}
+
+function profileFlag(key: string, storage = browserStorage()): boolean {
+  if (careerNamespace() !== null) return false;
+  try { return storage?.getItem(key) === '1'; } catch { return false; }
+}
+
+export const academyClubUnlocked = (): boolean => profileFlag(ACADEMY_CLUB_KEY);
+export const academyGoalPinned = (): boolean => !academyClubUnlocked() && profileFlag(ACADEMY_PIN_KEY);
+
+export function pinAcademyGoal(pinned: boolean): boolean {
+  const storage = browserStorage();
+  if (careerNamespace() !== null || !storage || academyClubUnlocked()) return false;
+  try {
+    if (pinned) storage.setItem(ACADEMY_PIN_KEY, '1');
+    else storage.removeItem(ACADEMY_PIN_KEY);
+    return profileFlag(ACADEMY_PIN_KEY, storage) === pinned;
+  } catch { return false; }
+}
+
+/** Only called on accepted save bytes or a validated load. The receipt survives a profile write failure. */
+export function reconcileRogueliteProfile(state: GameState, storage: StorageLike | null): boolean {
+  if (!state.roguelite || careerNamespace() !== null) return true;
+  const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage, state.competitions?.individualChallenges);
+  if (state.roguelite.startingClub !== 'local' || !state.history.some(row => row.review?.academy?.met)) return librarySaved;
+  if (!storage) return false;
+  try {
+    if (storage.getItem(ACADEMY_CLUB_KEY) !== '1') storage.setItem(ACADEMY_CLUB_KEY, '1');
+    if (storage.getItem(ACADEMY_CLUB_KEY) !== '1') return false;
+    if (storage.getItem(ACADEMY_PIN_KEY) !== null) storage.removeItem(ACADEMY_PIN_KEY);
+    return librarySaved;
   } catch { return false; }
 }
