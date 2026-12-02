@@ -14,6 +14,7 @@ import { cardOfferView, chooseCard, discardCard, plantCard, playCard, playChosen
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { rivalSheet } from '../../src/systems/rivalRound';
+import { applyTuning } from '../../src/match/league/tuning';
 import { isFacilityOpen, isScreenOpen, openAllUnlocks, unlocksDue } from '../../src/systems/unlocks';
 import { buildBlocker } from '../../src/ui/screens/build';
 import { PlacementController } from '../../src/world/placement';
@@ -67,6 +68,7 @@ it.each([false, true])('starts Card Week with four buildable facilities and keep
 });
 
 it('keeps the no-Card Week production unlock ladder and seeded rival sheets from main', async () => {
+  const restore = process.env.BLUEPRINT_HISTORICAL === '1' ? applyTuning({ 'scrum.on': 0 }) : () => {};
   storage();
   loadState(enter(await prepare(false)));
   registerAllSystems();
@@ -79,6 +81,10 @@ it('keeps the no-Card Week production unlock ladder and seeded rival sheets from
     rounds.push({ week: getState().week, facilities: open(getState()), screens: getState().unlocks?.screens });
   }
   expect(open(getState())).toHaveLength(ids.length);
+  const existing = JSON.stringify(rounds, (key, value) => key === 'scrumPlays' ? undefined : value);
+  const unlockWeeks = rounds.filter(row => typeof row === 'object' && row !== null && 'week' in row);
+  console.info('Blueprint career', rounds.length, createHash('sha256').update(JSON.stringify(rounds)).digest('hex'), 'without scrum entries', createHash('sha256').update(existing).digest('hex'), 'unlocks', createHash('sha256').update(JSON.stringify(unlockWeeks)).digest('hex'));
+  restore();
   expect(createHash('sha256').update(JSON.stringify(rounds)).digest('hex')).toMatchInlineSnapshot(`"657643ccdbf5af62420c4f15f9597f75a55547c076ba407b5b003ce7dcff2707"`);
 }, 30_000);
 

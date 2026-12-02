@@ -79,7 +79,8 @@ function watch(
   r.onStep = () => rec.clock((r.current as LiveSim).matchSeconds);
   while (!r.finished && r.tick < stopAt && !stopWhen?.(r.current as LiveSim)) {
     const sim = r.current as LiveSim;
-    if (call && r.tick >= (live.resumeAt ?? 0) && sim.callRefusal(call.side, call.call, call.play) === null) {
+    if (call && r.tick >= (live.resumeAt ?? 0) && (call.call === 'scrum-delegate'
+      ? sim.scrumOffer?.side === call.side : sim.callRefusal(call.side, call.call, call.play) === null)) {
       calls.push({ tick: r.tick + 1, ...call });
       live.onProgress?.(calls, r.tick, plans);
     }
@@ -198,17 +199,20 @@ describe('live match (beta): the match on screen is the match', () => {
     const saved = JSON.stringify(getState()); // the game saves only at a week's end
     advanceWeek();
     const first = started[0]!;
+    setState({ settings: { ...getState().settings, playbackSpeed: 8 } });
     const side = first.fixture.homeId === PLAYER_ID ? 'home' : 'away';
     const cut = watch(first, { side, call: 'shift-left' }, 4000);
     expect(cut.result).toBeNull();
     const rec = readLiveMatch()!;
     expect(rec.tick).toBe(cut.tick);
+    expect(rec).toHaveProperty('playbackSpeed', 8);
     expect(rec.calls.length).toBeGreaterThan(0);
     // Killed: back to the saved week, advance again — the same match, resumed.
     clearHeldWeek();
     setState(JSON.parse(saved));
     advanceWeek();
     const again = started[1]!;
+    expect(getState().settings.playbackSpeed).toBe(8);
     expect(again.live!.seed).toBe(first.live!.seed);
     expect(again.live!.resumeAt).toBe(cut.tick);
     expect(again.live!.calls).toEqual(rec.calls);
@@ -221,8 +225,8 @@ describe('live match (beta): the match on screen is the match', () => {
   }, 60_000);
 
   it.each([
-    { play: 'cut-out-winger', seed: 1 },
-    { play: 'offload', seed: 8 },
+    { play: 'cut-out-winger', seed: 2 },
+    { play: 'offload', seed: 3 },
   ] as const)('reproduces a named $play carry on watch, skip and reload from a Card Week kickoff', ({ play, seed }) => {
     fakeStorage();
     newGame(seed);

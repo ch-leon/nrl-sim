@@ -33,6 +33,11 @@ function spyEl() {
 }
 
 describe('tackleLabel and holdTackle', () => {
+  it('shows the fresh set when an advantage is called back to a scrum', () => {
+    const duringAdvantage: ShownTackle = { side: 'home', count: 2 };
+    expect(holdTackle(duringAdvantage, 'scrum', 'home', 0, true)).toEqual({ side: 'home', count: 0 });
+  });
+
   it('labels from SET_TACKLES', () => {
     expect(tackleLabel(0)).toBe(FIRST);
     expect(tackleLabel(SET_TACKLES - 1)).toBe(LAST);

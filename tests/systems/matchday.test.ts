@@ -479,7 +479,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
       const theirs = pick(k, [k.home, k.away], 'rival');
       const club = getState().league.clubs.find((c) => c.id === theirs.clubId)!;
       const fit = club.squad!.filter((p) => p.injuredWeeks <= 0);
-      expect(theirs).toEqual(withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] }));
+      const expected = withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
+      expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
       const spread = spreadSheets(k.home, k.away);
       const played = edgeSheets(...spread, k.live.difficultyEdge);
       const before = men(pick(k, spread, 'rival'));
@@ -527,7 +528,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     });
     const theirs = pick(k, [k.home, k.away], 'rival');
     expect(theirs.roster!.every((r) => r.id === undefined)).toBe(true);
-    expect(theirs).toEqual(teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] }));
+    const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
+    expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
     expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY.hard.rivalEdge });
   });
 });

@@ -134,6 +134,7 @@ export const COUNTS = [
   'sinBins', 'shortMin', 'binSwing', 'points', 'margin', 'homeMargin', 'goldenPoint', 'goldenPointWon', 'draws', 'possession',
   'bombs', 'bombsWon', 'bombsSpilled', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers', 'kickTries',
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
+  'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
 
@@ -541,7 +542,15 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         else c.penConcededAway++;
         break;
       case 'advantage-over':
-        c.penaltiesWaived++;
+        if (!e.detail || e.detail === 'offside') c.penaltiesWaived++;
+        break;
+      case 'scrum':
+        if (e.detail === 'knock-on') c.scrumsKnockOn++;
+        if (e.detail === 'forward-pass') c.scrumsForwardPass++;
+        break;
+      case 'scrum-win':
+        if (e.detail === 'retained') c.scrumRetains++;
+        if (e.detail === 'steal') c.scrumSteals++;
         break;
       case 'penalty-choice':
         if (e.detail === 'tap') c.penTaps++;
@@ -846,6 +855,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         c.held2 = held[2]!;
         c.held3 = held[3]!;
         c.kickMetres = sim.kickMetres.home + sim.kickMetres.away;
+        c.elapsedSeconds = sim.tick * TICK_S;
         c.shortMin = bins.shortS / 60;
         c.binSwing = bins.swing;
         // Completion is a share (%), not a count: not scaled to 18 minutes.

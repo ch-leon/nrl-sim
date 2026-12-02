@@ -56,7 +56,7 @@ it('finds the first step-then-bust repeat and hears the first win when resumed f
 
   // Seeds 1–60 still find seed 3 first with the shift on. With it off, the same
   // seeks are the same two wins: the shift does not move this pair.
-  const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+  const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
   try {
     const again = new Runner(seed => new LiveSim(home, away, seed), 3);
     const quiet = new DuelTimeline();

@@ -30,7 +30,7 @@ import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../u
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, setState, type Fixture } from '../core/state';
 import { isDerbyFixture } from '../systems/derby';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsLockedHint, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsLockedHint, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
@@ -605,13 +605,14 @@ export class MatchScene extends Phaser.Scene {
     if (this.live) {
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
+      const mine = live.coachSide ?? live.planSide;
       this.overlay = mountMatchOverlay({
         home: this.home,
         away: this.away,
         weather: live.weather,
         halfMinutes: NINES.halfMinutes,
         worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
-        ...(live.coachSide ?? live.planSide ? { mine: live.coachSide ?? live.planSide } : {}),
+        ...(mine ? { mine } : {}),
         ...(live.goldenPoint ? { occasion: 'final' as const } : this.isDerby() ? { occasion: 'derby' as const } : {}),
       });
       const voiceMode = commentaryMode();
@@ -644,7 +645,7 @@ export class MatchScene extends Phaser.Scene {
         keyMoments: () => this.keyMomentsOn(),
         onCallResult: (v) => this.showCallResult(v),
         onPlayPayoff: (how) => this.zoomForCalledPlay(how),
-        ...(live.coachSide ? { coachSide: live.coachSide } : {}),
+        ...(mine ? { coachSide: mine, coachCallsOn: () => getState().settings.coachCalls !== false } : {}),
       });
       this.mountPlaybackControls(this.playback.getSpeed());
       // Labs: match controls (Leon, 30 Oct). Snapshot the switch for this match.
@@ -680,6 +681,7 @@ export class MatchScene extends Phaser.Scene {
     // Advance playback (fires due events, steps sprites) before panning so the
     // camera follows the freshly-moved ball this frame.
     if (this.playback) this.playback.update(delta);
+    this.refreshScrumTray();
     // A kick goes wide (N15.3): the camera holds the kicker and where the ball comes down
     // while it is up, then comes back to the ball within a second of the catch or the bounce.
     const cam0 = this.cameras.main;
@@ -1183,6 +1185,7 @@ export class MatchScene extends Phaser.Scene {
   private coachBadgeEl: HTMLSpanElement | null = null;
   /** The tray (`.nrl-mo-calls`): only while it is open do its rows exist. */
   private callsEl: HTMLDivElement | null = null;
+  private scrumTray: HTMLDivElement | null = null;
   private trayTitle: HTMLSpanElement | null = null;
   /** " · tackle 3" beside the title (41). */
   private trayTackle: HTMLSpanElement | null = null;
@@ -1316,9 +1319,48 @@ export class MatchScene extends Phaser.Scene {
     return !!this.callsEl && !this.callsEl.hidden;
   }
 
+  /** Own feed: the dedicated tray replaces the ordinary calls until the coach decides. */
+  private refreshScrumTray(): void {
+    const pb = this.playback;
+    const offer = pb?.scrumDecision;
+    if (!pb || !offer || this.sheet || this.planCard || this.settingsWatch || this.finished) {
+      this.closeScrumTray();
+      return;
+    }
+    if (this.scrumTray) return;
+    this.toggleTray(false);
+    const plays = this.playTiles(pb, offer.side).filter(p => offer.plays.includes(p.play));
+    this.scrumTray = scrumChoiceTray(plays, play => {
+      if (pb.scrumDecision?.tick !== offer.tick) return;
+      if (play) this.makePlay(play);
+      else pb.leaveScrumToHalfback();
+      this.refreshScrumTray();
+    });
+    mount(this.scrumTray);
+    this.overlay?.setTrayOpen?.(true);
+    this.coachBtn?.setAttribute('aria-controls', this.scrumTray.id);
+    this.coachBtn?.setAttribute('aria-expanded', 'true');
+    this.scrumTray.focus({ preventScroll: true });
+  }
+
+  private closeScrumTray(): void {
+    if (!this.scrumTray) return;
+    const focused = this.scrumTray.contains(document.activeElement);
+    this.scrumTray.remove();
+    this.scrumTray = null;
+    this.overlay?.setTrayOpen?.(false);
+    this.coachBtn?.setAttribute('aria-controls', 'nrl-mo-tray');
+    this.coachBtn?.setAttribute('aria-expanded', 'false');
+    if (focused && !this.sheet && !this.finished) this.coachBtn?.focus({ preventScroll: true });
+  }
+
   /** Open or close the tray. The match does not pause for it. */
   private toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
+    if (open && this.playback?.scrumDecision) {
+      this.scrumTray?.focus({ preventScroll: true });
+      return;
+    }
     if (open && (this.finished || this.sheet || this.planCard)) return;
     if (open === this.trayOpen()) return;
     if (this.trayShut) clearTimeout(this.trayShut);
@@ -1505,14 +1547,16 @@ export class MatchScene extends Phaser.Scene {
   /** A set play from the tray (#326): it waits for the next play-the-ball, the tray closes as for a call, the badge names it, the log says it. */
   private makePlay(play: PlayId): void {
     const pb = this.playback;
-    if (!(pb instanceof LivePlayback) || this.trayTapWaits()) return;
-    if (pb.call(this.callSide, 'set-play', play) === null) {
+    if (!(pb instanceof LivePlayback)) return;
+    const scrum = pb.scrumDecision;
+    if (!scrum && this.trayTapWaits()) return;
+    if (pb.call(scrum?.side ?? this.callSide, 'set-play', play) === null) {
       this.madePlay = play;
       this.madePlayAt = pb.tick;
       const name = PLAYS_BY_ID[play].short;
       this.overlay?.noteCall?.(name);
       // The same turn as the click (#825): the banner, the sting and a buzz. The call itself is unchanged.
-      this.overlay?.flashCalled?.(name);
+      this.overlay?.flashCalled?.(name, scrum ? 'scrum' : 'ptb');
       const at = toFieldPt(pb.controlPicture.ball);
       bus.emit('match:play-called', { x: at.fx, y: at.fy });
       tapBuzz();
@@ -1624,7 +1668,10 @@ export class MatchScene extends Phaser.Scene {
     this.markSpeed(speed);
     try {
       const settings = getState().settings;
-      if (settings.playbackSpeed !== speed) setState({ settings: { ...settings, playbackSpeed: speed } });
+      if (settings.playbackSpeed !== speed) {
+        setState({ settings: { ...settings, playbackSpeed: speed } });
+        if (this.playback instanceof LivePlayback) this.playback.saveProgress();
+      }
     } catch {
       // No game loaded. The buttons still change this match.
     }
@@ -1728,6 +1775,7 @@ export class MatchScene extends Phaser.Scene {
 
   /** The coach's row and tray go (full time, leaving). */
   private removeCoach(): void {
+    this.closeScrumTray();
     this.toggleTray(false);
     this.coachBtn?.remove();
     this.coachBtn = null;

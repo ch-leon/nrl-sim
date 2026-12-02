@@ -43,6 +43,9 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'cut-out': { word: 'CUT-OUT!', tone: 'attack' },
   gamble: { word: 'GAMBLED!', tone: 'bad' },
   error: { word: 'KNOCK-ON!', tone: 'bad' },
+  'error:forward-pass': { word: 'FORWARD PASS!', tone: 'bad' },
+  scrum: { word: 'SCRUM', tone: 'neutral' },
+  'scrum-win:steal': { word: 'AGAINST THE FEED!', tone: 'defence', big: true },
   handover: { word: 'HANDOVER', tone: 'neutral' },
   kick: { word: 'KICK!', tone: 'neutral' },
   regather: { word: 'REGATHER!', tone: 'attack', big: true },
@@ -78,6 +81,7 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   // Penalties (2e): over the man penalised; the captain's call over the taker; six again over the tackler.
   advantage: { word: 'ADVANTAGE', tone: 'neutral' },
   'advantage-over': { word: 'PLAY ON', tone: 'neutral' },
+  'advantage-over:tackle-zero': { word: 'TACKLE ZERO', tone: 'neutral' },
   penalty: { word: 'PENALTY!', tone: 'bad', big: true },
   'six-again': { word: 'SIX AGAIN!', tone: 'attack' },
   'penalty-choice': { word: 'TAP AND GO', tone: 'neutral' },

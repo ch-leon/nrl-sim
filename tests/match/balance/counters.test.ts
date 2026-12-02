@@ -49,6 +49,19 @@ describe('position stat overrides', () => {
 });
 
 describe('tracked counter measurements', () => {
+  it('separates scrum causes and outcomes from penalties waived', () => {
+    const events = [
+      { tick: 1, kind: 'scrum', detail: 'knock-on', side: 'home' as const, text: '' },
+      { tick: 80, kind: 'scrum-win', detail: 'steal', side: 'away' as const, text: '' },
+      { tick: 200, kind: 'scrum', detail: 'forward-pass', side: 'away' as const, text: '' },
+      { tick: 290, kind: 'scrum-win', detail: 'retained', side: 'away' as const, text: '' },
+      ...['knock-on', 'tackle-zero', 'forward-pass', 'offside'].map(detail =>
+        ({ tick: 310, kind: 'advantage-over', detail, side: 'away' as const, text: '' })),
+    ];
+    expect(countEvents(events)).toMatchObject({ scrumsKnockOn: 1, scrumsForwardPass: 1, scrumRetains: 1, scrumSteals: 1, penaltiesWaived: 1 });
+    expect(countEvents(events, 'home')).toMatchObject({ scrumsKnockOn: 1, scrumsForwardPass: 0, scrumSteals: 0 });
+  });
+
   it('counts a line break or try by the man who just sold the dummy', () => {
     const events = [
       { tick: 10, kind: 'dummy-pass', side: 'home' as const, slot: 4, detail: 'bite', text: '' },
@@ -97,7 +110,7 @@ describe('tracked counter measurements', () => {
     // loss/win pair is seeds 11 and 12. Seed 3 supplies a neutral one-minute draw
     // (seed 2 before #649). This two-sample fixture checks aggregation mechanics, not match balance.
     // Keep the known outcomes for the arithmetic check when the new dummy changes those matches.
-    const tiny = { ...cell, variant: { ...cell.variant, tuning: { 'live.dummyChance': 0 } } };
+    const tiny = { ...cell, variant: { ...cell.variant, tuning: { 'scrum.on': 0, 'live.dummyChance': 0 } } };
     const first = measureCell(tiny, 1, 4, 11);
     const second = measureCell(tiny, 1, 4, 12);
     const both = measureCell(tiny, 2, 4, 11);

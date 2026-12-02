@@ -112,13 +112,13 @@ class BombSim extends LiveSim {
     return this.tickEvents;
   }
 
-  firstCornerBomb(until: number, edge: 1 | -1): Flight | undefined {
+  firstCornerBomb(until: number, edge: 1 | -1, dir?: 1 | -1): Flight | undefined {
     while (!this.finished && this.tick < until) {
       this.step();
       const flight = this.ball;
       if (flight.kind !== 'flight' || !this.tickEvents.some(e => e.kind === 'kick' && e.detail === 'bomb')) continue;
       const touch = edge < 0 ? flight.to.y : FIELD_WIDTH - flight.to.y;
-      if (touch <= 12) return flight;
+      if (touch <= 12 && (!dir || (flight.to.x - flight.from.x) * dir > 0)) return flight;
     }
     return undefined;
   }
@@ -198,18 +198,16 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
   });
 
   it('finds both corners in ordinary seeded play without a coach call or a Lab aim', () => {
-    // Reapers v Wolves (Kick-chase): seed 1 bombs to the low corner, attacking toward
-    // +x, at 1543. The open-play dummy moves seed 32. Seed 59 bombs to the high corner,
-    // attacking toward −x, at 3366. With the dummy off, seed 32 is still that bomb at 3194.
-    // Mariners v Brumbies seed 33 still bombs to the low corner, attacking toward −x.
-    // With the dive and the dummy off, Reapers seed 42 is still the old high-corner bomb at 3303.
+    // Current natural kicks: Reapers/Wolves at 1071 and 5113, Mariners/Brumbies at 4843.
+    // The earlier high-corner clips retain the rules and tuning they were recorded with.
     const chase = { attack: 'kick-chase' } as const;
-    const low = new BombSim(labSheet('rival-reapers', 'gen', chase), labSheet('rival-wolves', 'gen', chase), 1).firstCornerBomb(2_000, -1);
-    const high = new BombSim(labSheet('rival-reapers', 'gen', chase), labSheet('rival-wolves', 'gen', chase), 59).firstCornerBomb(3_600, 1);
-    const restore = applyTuning({ 'live.dummyChance': 0 });
+    const reapers = labSheet('rival-reapers', 'gen', chase), wolves = labSheet('rival-wolves', 'gen', chase);
+    const low = new BombSim(reapers, wolves, 19).firstCornerBomb(1_200, -1, 1);
+    const high = new BombSim(reapers, wolves, 6).firstCornerBomb(5_300, 1, -1);
+    const restore = applyTuning({ 'scrum.on': 0, 'live.dummyChance': 0 });
     let previous: ReturnType<BombSim['firstCornerBomb']>;
     try {
-      previous = new BombSim(labSheet('rival-reapers', 'gen', chase), labSheet('rival-wolves', 'gen', chase), 32).firstCornerBomb(3_600, 1);
+      previous = new BombSim(reapers, wolves, 32).firstCornerBomb(3_600, 1);
     } finally { restore(); }
     if (!low || !high || !previous) throw new Error('Expected a natural bomb to each corner');
     expect(low.to.y).toBeLessThanOrEqual(12);
@@ -218,14 +216,14 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
     expect(high.to.x - high.from.x).toBeLessThan(0);
     expect(previous.to.y).toBeGreaterThanOrEqual(FIELD_WIDTH - 12);
     expect(previous.to.x - previous.from.x).toBeLessThan(0);
-    const mariners = new BombSim(labSheet('rival-mariners'), labSheet('rival-brumbies'), 33).firstCornerBomb(2_500, -1);
+    const mariners = new BombSim(labSheet('rival-mariners'), labSheet('rival-brumbies'), 26).firstCornerBomb(5_000, -1, -1);
     if (!mariners) throw new Error('Expected the Mariners bomb to the low corner');
     expect(mariners.to.y).toBeLessThanOrEqual(12);
     expect(mariners.to.x - mariners.from.x).toBeLessThan(0);
-    const diveOff = applyTuning({ 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
+    const diveOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
     let seed42: ReturnType<BombSim['firstCornerBomb']>;
     try {
-      seed42 = new BombSim(labSheet('rival-reapers', 'gen', chase), labSheet('rival-wolves', 'gen', chase), 42).firstCornerBomb(3_600, 1);
+      seed42 = new BombSim(reapers, wolves, 42).firstCornerBomb(3_600, 1);
     } finally { diveOff(); }
     if (!seed42) throw new Error('Expected seed 42’s high-corner bomb with the dive off');
     expect(seed42.to.y).toBeGreaterThanOrEqual(FIELD_WIDTH - 12);

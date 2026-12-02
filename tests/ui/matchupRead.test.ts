@@ -122,7 +122,7 @@ describe('strategy readouts #467', () => {
     const kickoff = expectScoutingMatchesKickoff(rival);
     if (mode === 'unavailable starters') {
       for (const id of excluded) expect(kickoff.roster!.some(p => p.id === id)).toBe(false);
-    } else expect(kickoff).toEqual(teamSheetFromRival(rival, playerRivalContext(getState())));
+    } else expect(kickoff).toEqual({ ...teamSheetFromRival(rival, playerRivalContext(getState())), scrumPlays: ['tap-rambo', 'long-ball'] });
   });
   it('renders eight fitted plan buttons and three half-time counts', () => {
     stubDocument();

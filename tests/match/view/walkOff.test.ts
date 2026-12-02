@@ -57,7 +57,7 @@ function play(): Snapshot[] {
   try {
     const snaps = goldenSnaps(29);
     if (!decidedGolden(snaps)) throw new Error('seed 29 is not a decided golden-point match');
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       if (!decidedGolden(goldenSnaps(103))) throw new Error('seed 103 is not a decided golden-point match with the shift off');
       const old = applyTuning({ 'live.dummyChance': 0 });

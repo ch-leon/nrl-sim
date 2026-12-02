@@ -50,6 +50,7 @@ export interface LabParams {
   final?: boolean;
   /** Set plays (#326, `plays=1`): each side takes the first three plays of its style's family, so a play can be watched before any club screen exists. */
   plays?: boolean;
+  scrum?: 'corner';
 }
 
 export type LabSimFactory = (home: string, away: string, seed: number, traits: TraitMode, tactics: LabTactics, legs: Legs, bench: Rotation, weather: WeatherKind, calls: CallInput[]) => MatchSim;
@@ -77,11 +78,13 @@ export function parseLabHash(hash: string, defaults: { home: string; away: strin
   const ai = sp.get('ai') === '1';
   const final = sp.get('final') === '1';
   const plays = sp.get('plays') === '1';
+  const scrum = sp.get('scrum') === 'corner' ? { scrum: 'corner' as const } : {};
   const knobs = parseKnobs(sp.get('knobs'));
-  if (flag) return { seed: flag.seed, tick: flag.tick, home: flag.home, away: flag.away, note: flag.note, traits, tactics, legs, bench, weather, ...(calls ? { calls } : {}), ...(ai ? { ai } : {}), ...(final ? { final } : {}), ...(plays ? { plays } : {}), ...(knobs ? { knobs } : {}) };
+  if (flag) return { ...scrum, seed: flag.seed, tick: flag.tick, home: flag.home, away: flag.away, note: flag.note, traits, tactics, legs, bench, weather, ...(calls ? { calls } : {}), ...(ai ? { ai } : {}), ...(final ? { final } : {}), ...(plays ? { plays } : {}), ...(knobs ? { knobs } : {}) };
   const seed = Number(sp.get('seed'));
   const tick = Number(sp.get('tick'));
   return {
+    ...scrum,
     seed: Number.isInteger(seed) && seed > 0 ? seed : DEFAULT_SEED,
     home: sp.get('home') || defaults.home,
     away: sp.get('away') || defaults.away,
@@ -131,7 +134,7 @@ function parseTactics(sp: URLSearchParams): LabTactics {
   return { home: side('hatk', 'hdef'), away: side('aatk', 'adef') };
 }
 
-export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: number; traits?: TraitMode; tactics?: LabTactics; legs?: Legs; bench?: Rotation | undefined; weather?: WeatherKind | undefined; calls?: boolean | undefined; ai?: boolean | undefined; final?: boolean | undefined; plays?: boolean | undefined; knobs?: Record<string, number> | undefined }): string {
+export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: number; traits?: TraitMode; tactics?: LabTactics; legs?: Legs; bench?: Rotation | undefined; weather?: WeatherKind | undefined; calls?: boolean | undefined; ai?: boolean | undefined; final?: boolean | undefined; plays?: boolean | undefined; scrum?: 'corner' | undefined; knobs?: Record<string, number> | undefined }): string {
   const sp = new URLSearchParams({ seed: String(p.seed), home: p.home, away: p.away });
   if (p.tick) sp.set('tick', String(p.tick));
   if (p.traits && p.traits !== 'gen') sp.set('traits', p.traits);
@@ -147,6 +150,7 @@ export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: 
   if (p.ai) sp.set('ai', '1');
   if (p.final) sp.set('final', '1');
   if (p.plays) sp.set('plays', '1');
+  if (p.scrum) sp.set('scrum', p.scrum);
   if (p.knobs && Object.keys(p.knobs).length) sp.set('knobs', knobsText(p.knobs));
   return `${LAB_HASH}?${sp.toString()}`;
 }
@@ -166,6 +170,7 @@ export class LabController {
   constructor(factory: LabSimFactory, params: LabParams) {
     this.params = { ...params };
     this.runner = new Runner((seed) => factory(params.home, params.away, seed, params.traits, params.tactics, params.legs, params.bench ?? DEFAULT_ROTATION, params.weather ?? 'clear', this.calls), params.seed);
+    if (params.scrum) this.runner.setSpeed(2);
     if (params.tick > 0) { this.runner.seek(params.tick); this.watchClock?.invalidate(); }
   }
 
@@ -239,6 +244,6 @@ export class LabController {
 
   /** The URL hash that reopens the lab on these teams and seed (and this tick). */
   hash(withTick = false): string {
-    return labHash({ seed: this.runner.seed, home: this.params.home, away: this.params.away, traits: this.params.traits, tactics: this.params.tactics, legs: this.params.legs, bench: this.params.bench, weather: this.params.weather, calls: this.params.calls, ai: this.params.ai, final: this.params.final, plays: this.params.plays, knobs: this.params.knobs, ...(withTick ? { tick: this.runner.tick } : {}) });
+    return labHash({ ...this.params, seed: this.runner.seed, tick: withTick ? this.runner.tick : 0 });
   }
 }

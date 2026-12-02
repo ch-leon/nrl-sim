@@ -81,6 +81,7 @@ import { argv, SIZES, log, startServer, stopServer } from './e2e-webkit/common.m
 import { runSize } from './e2e-webkit/portrait/size.mjs';
 import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';
 import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
+import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
@@ -126,6 +127,7 @@ const SECTIONS = [
   ['runPortrait', (b) => runPortrait(b)],
   ['runPlaytest', async (b) => (await runPlaytest(b)) + (await runPlaytest(b, 844, 390))],
   ['runPauseSettings', (b) => runPauseSettings(b)],
+  ['runScrums', (b) => runScrums(b)],
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
@@ -153,7 +155,7 @@ const SECTIONS = [
  * Every section is in exactly one group; the guard below fails the run otherwise.
  */
 const GROUPS = {
-  match: ['runPlaytest', 'runPauseSettings', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
+  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
   screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
@@ -194,13 +196,14 @@ const CONTROLS_ONLY = argv.includes('--controls-only');
 const CALLS_ONLY = argv.includes('--coach-calls-only');
 const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
+const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || DEV_ONLY)) {
+if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -225,6 +228,8 @@ const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runDrills')
   : CALLS_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
+  : SCRUMS_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runScrums')
   : DEV_ONLY
     ? SECTIONS.filter(([n]) => n === 'runDevSettings')
   : PLAYBOOK_ONLY

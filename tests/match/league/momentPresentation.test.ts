@@ -63,7 +63,7 @@ describe('moment presentation facts', () => {
     };
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try { expect(facts(3)).toEqual(found); } finally { shiftOff(); }
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       const old = new LiveSim(home, away, 1, opts);
       const oldFound = new Set<string>();

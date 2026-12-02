@@ -408,6 +408,11 @@ export abstract class LiveCalls extends LiveBase {
   private countSet(newSet: boolean): void {
     const atk = this.callAtk;
     if (atk === null) return;
+    // A side that lost its feed never took possession for the prospective set.
+    if (this.events.some(e => e.kind === 'scrum-win' && e.detail === 'steal')) {
+      this.setLost = false;
+      return;
+    }
     for (const e of this.events) {
       if (e.side === undefined) continue;
       const own = e.side === atk;

@@ -71,7 +71,7 @@ describe('a tactic counter survives a tagged clean bust', () => {
     expect(event.duel).toBeTruthy();
     expect(heard.map(h => h.text)).toEqual(['All-out breaks through Slide.']);
     expect(heard[0]!.weight).toBe('routine');
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 1, 2480);
       expect(old.heard.map(h => h.text)).toEqual(['All-out breaks through Slide.']);
@@ -101,7 +101,7 @@ describe('a tactic counter survives a tagged clean bust', () => {
       'H prop 7 busts through A five-eighth 4 for win number 3!',
     ]);
     expect(later.heard[1]).toMatchObject({ weight: 'held run', follow: true });
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 2, 5898);
       expect(old.heard.map(h => h.text)).toEqual([

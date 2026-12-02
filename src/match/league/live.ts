@@ -97,7 +97,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick) this.call(c.side, c.call, c.play);
+      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {
@@ -109,7 +109,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     if (this.aiCoach.length > 0 && this.phase.kind === 'ruck') for (const s of this.aiCoach) this.aiCall(s);
     let recovery: { at: Vec; collector: Player } | undefined;
     if (this.phase.kind === 'half-time') this.stepHalfTime(this.phase);
-    else if (this.phase.kind !== 'conversion') {
+    else if (this.phase.kind !== 'conversion' && this.phase.kind !== 'scrum') {
       this.launchPendingKick();
       this.launchGoal();
       const before = this.ball;
@@ -122,6 +122,9 @@ export class LiveSim extends LivePositioning implements MatchSim {
       }
     }
     switch (this.phase.kind) {
+      case 'scrum':
+        this.stepScrum(this.phase);
+        break;
       case 'restart':
         this.stepRestart(this.phase);
         break;
@@ -177,6 +180,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     this.watchLineBreak(h);
     this.stepAdvantage(h);
+    this.stepErrorAdvantage();
     this.watchHighCatch();
     this.expireCalls();
     if (this.scripted || this.tucked >= 0) this.tidyPlays();
@@ -304,6 +308,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ? { toward: this.dirOf(ph.side), spot: { ...ph.spot } }
       : decision && decision.decision.tick === this.phaseSince
         && (ph.kind === 'restart' || ph.kind === 'half-time' || ph.kind === 'full-time') ? decision : undefined;
+    const advantage = this.advantage ?? this.errorAdvantage;
     const snap: Snapshot = {
       tick: this.tick,
       attacking: this.attacking,
@@ -315,7 +320,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ...(conversion ? { conversion } : {}),
       ...(this.touchJudges ? { touchJudges: this.touchJudges } : {}),
       ...(exits ? { interchangeExits: exits } : {}),
-      ...(this.advantage ? { advantage: { side: this.advantage.side, dir: this.dirOf(this.advantage.side) } } : {}),
+      ...(advantage ? { advantage: { side: advantage.side, dir: this.dirOf(advantage.side) } } : {}),
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,
       ...(this.sixAgainTick === undefined ? {} : { sixAgainTick: this.sixAgainTick }),

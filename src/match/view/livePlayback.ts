@@ -110,7 +110,7 @@ export function shownPossession(shown: Pick<Snapshot, 'ball'>, simAttacking: Sid
 export interface ShownTackle { side: Side; count: number }
 
 /** The phases where the sim's count is the set being played. */
-const SET_PHASES: ReadonlySet<string> = new Set(['play', 'tackle', 'ruck']);
+const SET_PHASES: ReadonlySet<string> = new Set(['play', 'tackle', 'ruck', 'scrum']);
 
 /**
  * The tackle count on screen, held steady (Leon on iPhone: the chip flashed). In
@@ -266,6 +266,8 @@ export interface LivePlaybackOptions {
   controlsSide?: Side;
   /** The side the player coaches (#639): its calls paying off are shouted over the field and sounded. */
   coachSide?: Side;
+  /** Settings can switch Coach calls off while the pause sheet is open. */
+  coachCallsOn?: () => boolean;
   /** The rival's AI coach (N9.6). */
   aiCoach?: ('home' | 'away')[];
   /** Sides whose plan changes at the breaks (N13.5). The watched match, a resume and a Skip all use it. */
@@ -348,6 +350,8 @@ export class LivePlayback {
   private holds = 0;
   /** How many of those holds are a card the match waits behind (the half-time plan card), not the player's own pause (#682). */
   private cardHolds = 0;
+  /** The coach's own bound scrum waits here, independently of a pause sheet's hold. */
+  private heldScrum: LiveSim['scrumOffer'] = null;
   /** off, waiting on the re-sim, or playing the snaps. */
   private replayGate: 'off' | 'loading' | 'playing' = 'off';
   /** Bumped to drop a re-sim that comes back after Skip or destroy. */
@@ -393,6 +397,7 @@ export class LivePlayback {
       // Every tick, so a break ends on its tackle however many ticks a frame steps.
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       this.passVerdicts();
+      this.checkScrum();
       if (opts.controlsSide && !this.skipping && this.sim.inPossession === opts.controlsSide) {
         this.runner.setSpeed(Math.min(1, this.runner.speed));
         const key = this.sim.controlEngagement;
@@ -412,6 +417,7 @@ export class LivePlayback {
     // Kick-off and a resume already wrote this tick; the next write is one interval on.
     this.lastSavedTick = this.runner.tick;
     this.runner.play();
+    this.checkScrum();
     this.view = new LiveView(scene);
     this.popups = new PopupLayer(scene, DEPTH_POPUP);
     this.wrestleBar = new WrestleBar(scene, DEPTH_POPUP);
@@ -419,7 +425,7 @@ export class LivePlayback {
     this.sprintLayer.setRoster(new TraitRoster({ home, away }));
     this.zone = new ZoneLayer(scene, DEPTH_ZONE, (fx, fy) => scene.fieldToWorld(fx, fy));
     this.kickLayer = new KickLayer(scene, { air: DEPTH_KICK_AIR, ground: DEPTH_KICK_GROUND }, () => scene.sideColors ?? { home: 0xffffff, away: 0xffffff });
-    this.view.draw(this.runner.prev, this.runner.cur, 0, 1);
+    this.view.draw(this.runner.prev, this.runner.cur, this.heldScrum ? 1 : 0, 1);
   }
 
   /** Events already recorded, for UI readouts only. */
@@ -448,6 +454,43 @@ export class LivePlayback {
   get controlPhase(): string { return this.sim.phaseKind; }
   get controlTackle(): number { return this.sim.tackleCount; }
   get controlDirection(): 1 | -1 { return this.sim.controlDirection; }
+  get scrumDecision(): LiveSim['scrumOffer'] { return this.heldScrum; }
+
+  /** A saved tap belongs to this bound pack, including a tap for the very next tick. */
+  private recordedScrumChoice(offer: NonNullable<LiveSim['scrumOffer']>): CallInput | undefined {
+    return this.opts.calls.find(c => c.side === offer.side && c.tick > offer.tick && c.tick <= this.tick + 1
+      && (c.call === 'scrum-delegate' || c.call === 'set-play'));
+  }
+
+  private unansweredScrum(): LiveSim['scrumOffer'] {
+    if (!this.opts.coachSide) return null;
+    const offer = this.sim.scrumOffer;
+    return offer?.side === this.opts.coachSide && this.opts.coachCallsOn?.() !== false && !this.recordedScrumChoice(offer) ? offer : null;
+  }
+
+  private checkScrum(): void {
+    if (this.skipping || this.heldScrum) return;
+    const offer = this.unansweredScrum();
+    if (!offer) return;
+    this.heldScrum = offer;
+    this.hold();
+    if (this.lastSavedTick !== this.tick) this.persistProgress();
+  }
+
+  private releaseScrum(): void {
+    if (!this.heldScrum) return;
+    this.heldScrum = null;
+    this.release();
+  }
+
+  /** The halfback makes the ordinary automatic choice. The marker restores that decision on resume. */
+  leaveScrumToHalfback(): boolean {
+    if (!this.heldScrum) return false;
+    this.opts.calls.push({ tick: this.tick + 1, side: this.heldScrum.side, call: 'scrum-delegate' });
+    this.releaseScrum();
+    this.persistProgress();
+    return true;
+  }
   /** Fast-forward with the recorder still connected. Never writes an intent. */
   skipSet(): void {
     const side = this.opts.controlsSide;
@@ -462,12 +505,13 @@ export class LivePlayback {
     try {
       do {
         this.runner.step();
-        if (this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half) break;
+        if (this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
         if (attacking) {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
       } while (!this.runner.finished && this.runner.tick - start < CONTROLS_SKIP_MAX_TICKS);
     } finally { this.skipping = false; if (!this.runner.finished && this.holds === 0) this.runner.play(); }
+    this.checkScrum();
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     const ball = this.runner.cur.ball;
     const f = toFieldPt(ball);
@@ -483,7 +527,11 @@ export class LivePlayback {
     if (this.finishEmitted || this.awaitingSkip) return 'full time';
     // A set play tapped (#326), and the sim takes it on the next tick: one a set.
     if (call === 'set-play' && this.queuedCall(side, 'set-play')) return 'one play a set';
-    if (call === 'set-play') return this.sim.callRefusal(side, call, play);
+    if (call === 'set-play') {
+      const offer = this.sim.scrumOffer;
+      if (offer?.side === side && this.recordedScrumChoice(offer)?.call === 'scrum-delegate') return 'left to halfback';
+      return this.sim.callRefusal(side, call, play);
+    }
     // Fresh legs (#367) tapped, and the sim takes it on the next tick: not twice.
     if (callIsBench(call) && this.queuedCall(side, call)) return 'used this half';
     // A penalty call (#396) tapped: one a penalty, whichever.
@@ -522,6 +570,7 @@ export class LivePlayback {
     const why = this.callRefusal(side, call, play);
     if (why) return why;
     this.opts.calls.push({ tick: this.runner.tick + 1, side, call, ...(call === 'set-play' && play ? { play } : {}) });
+    if (call === 'set-play' && this.heldScrum?.side === side) this.releaseScrum();
     this.persistProgress();
     return null;
   }
@@ -736,6 +785,7 @@ export class LivePlayback {
    */
   skip(): void {
     if (this.finishEmitted || this.awaitingSkip) return;
+    this.releaseScrum();
     this.abortReplay();
     this.opts.voice?.stop();
     this.keyMoments.clear();
@@ -822,13 +872,14 @@ export class LivePlayback {
       return;
     }
     const r = this.runner;
+    if (this.heldScrum && this.opts.coachCallsOn?.() === false) this.leaveScrumToHalfback();
     this.applyPace(deltaMs);
     r.update(deltaMs);
     this.opts.voice?.flush();
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
-    this.view.draw(r.prev, r.cur, r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(r.cur, deltaMs, r.speed, behindCard || r.finished));
+    this.view.draw(r.prev, r.cur, this.heldScrum ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(r.cur, deltaMs, r.speed, behindCard || r.finished));
     this.showClock();
     if (this.closeupUntil && this.now > this.closeupUntil) {
       this.closeupUntil = 0;
@@ -1019,7 +1070,7 @@ export class LivePlayback {
   /** Pause, re-simulate the eight seconds before the try, and play them at ×1. */
   private async beginReplay(tryTick: number): Promise<void> {
     // Full time does not cancel the offer: at ×8 the siren often beats the eight seconds.
-    if (this.replayGate !== 'off' || this.awaitingSkip) return;
+    if (this.replayGate !== 'off' || this.awaitingSkip || this.heldScrum) return;
     const gen = ++this.replayGen;
     this.replayGate = 'loading';
     this.opts.voice?.stop();

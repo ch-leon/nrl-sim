@@ -295,8 +295,9 @@ After Phase 2: Phase 3 (balance, with the harness on whole matches) and the line
 2. **Conversions as Nines drop kicks** and **bonus-zone tries worth 5** (#77) built into 2c now,
    or plain conversions now and the Nines extras in Phase 5. Recommended: drop kicks now
    (it is the same work either way); bonus zone your call.
-3. **No scrums:** touch, knock-ons and forward passes restart with a play-the-ball for the other
-   side. Recommended.
+3. **Restarts.** Ordinary touch gives the other side a play-the-ball. Under #327, knock-ons and
+   forward passes with failed advantage give it a three-player scrum at the legal error mark.
+   The live engine runs the bind, feed, contest and first attack in watched and skipped matches.
 4. **Order.** As listed: 2a then 2b (the rest of the legs story, while it is fresh), then the rules,
    and 2g last. 2g can move up to right after 2c if you would rather play real matches on the live
    sim sooner, with fewer rules.

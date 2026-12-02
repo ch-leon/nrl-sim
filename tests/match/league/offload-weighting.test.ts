@@ -48,8 +48,8 @@ describe('offload weighting (#543)', () => {
       const previous = new OffloadSim(80, 40).contact();
       expect(previous.offloaded).toBe(true);
       expect(current.offloaded).toBe(true);
-      // Existing contact and pass-lane interception rolls.
-      expect(previous.draws).toBe(2);
+      // The hurried release adds one forward-pass judgement to the contact and interception rolls.
+      expect(previous.draws).toBe(3);
       expect(current.draws).toBe(previous.draws);
     } finally { restore(); }
   });

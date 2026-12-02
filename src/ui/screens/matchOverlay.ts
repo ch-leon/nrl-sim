@@ -885,9 +885,22 @@ export function trayPlayEls(plays: readonly TrayPlay[], onPlay: (play: PlayId) =
   });
 }
 
-/** The banner the moment a set play is tapped (#825): over the action, before the play-the-ball. */
-export function calledBanner(label: string): BannerText {
-  return { head: 'CALLED', who: label, sub: 'Next play-the-ball', tone: 'score' };
+/** The bound pack stays in view and the ordinary pause and Skip controls remain reachable. */
+export function scrumChoiceTray(plays: readonly TrayPlay[], choose: (play: PlayId | null) => void): HTMLDivElement {
+  const delegate = button('Leave to halfback', () => choose(null), { class: 'nrl-mo-tray-call nrl-mo-scrum-delegate' });
+  delegate.setAttribute('data-scrum-delegate', '');
+  return el('div', { class: 'nrl-mo-tray nrl-mo-scrum', attrs: {
+    id: 'nrl-mo-scrum', role: 'dialog', 'aria-label': 'Your scrum feed', 'aria-describedby': 'nrl-mo-scrum-note', tabindex: '-1',
+  } },
+  el('div', { class: 'nrl-mo-tray-head' },
+    el('span', { class: 'nrl-mo-tray-who', text: 'Your scrum feed' }),
+    el('span', { class: 'nrl-mo-tray-note', text: 'Feed paused · choose the first play', attrs: { id: 'nrl-mo-scrum-note' } })),
+  el('div', { class: 'nrl-mo-scrum-choices' }, ...trayPlayEls(plays, choose), delegate));
+}
+
+/** The banner names the restart the coach just called the play for. */
+export function calledBanner(label: string, from: 'ptb' | 'scrum' = 'ptb'): BannerText {
+  return { head: 'CALLED', who: label, sub: from === 'scrum' ? 'From the scrum' : 'Next play-the-ball', tone: 'score' };
 }
 
 /** The tray's key for its Plays section: rebuilt only when a tile's text or state changes. */
@@ -1265,7 +1278,7 @@ export interface MatchOverlayHandle {
   /** The coach's call just went in (its name, for the log if the commentary has no line for it). */
   noteCall?(label: string): void;
   /** A set play was just tapped (#825): "CALLED" over the action. A try or sin-bin banner stays. */
-  flashCalled?(label: string): void;
+  flashCalled?(label: string, from?: 'ptb' | 'scrum'): void;
   /** The coach tray is open: the Replay chip and the call tag step out from over it. */
   setTrayOpen?(on: boolean): void;
   /** Possession so far [home, away] in percent (the half-time sheet's summary). */
@@ -1932,9 +1945,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     noteCall(label: string): void {
       pendingCall = label;
     },
-    flashCalled(label: string): void {
+    flashCalled(label: string, from?: 'ptb' | 'scrum'): void {
       if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
-      showMoment(calledBanner(label));
+      showMoment(calledBanner(label, from));
       holdBanner(1100);
     },
     setTrayOpen(on: boolean): void {
@@ -2301,6 +2314,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-tray-plays[hidden] { display: none; }
 .nrl-mo-tray-plays-label { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-mo-tray-plays-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.nrl-mo-scrum-choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.nrl-btn.nrl-mo-scrum-delegate { min-height: 44px; padding: 2px 8px; font: 700 0.875rem/1.1 var(--nrl-f-label); white-space: normal; }
 /* A set play (41): an orange edge, so it reads as the playbook's, in line with the calls. */
 .nrl-btn.nrl-mo-tray-call.nrl-mo-tray-play { padding: 0 8px; box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 /* The finger is down (#825): the play's orange, the same frame, before the click lands. Text stays in rem. */

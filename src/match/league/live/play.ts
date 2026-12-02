@@ -608,6 +608,7 @@ export abstract class LivePlay extends LiveKicks {
     const c = this.players[ph.carrier]!;
     if (this.settleTackleAdvantage(c)) return;
     if (inOwnInGoal(c.body.pos, this.dirOf(c.side))) {
+      if (this.recallErrorAdvantage()) return;
       // Held up in his own in-goal: a goal-line drop-out (2d).
       this.emit('dead-ball', `${c.name} is held in his own in-goal — goal-line drop-out`, c);
       this.events[this.events.length - 1]!.detail = 'held';
@@ -616,7 +617,7 @@ export abstract class LivePlay extends LiveKicks {
       else this.startDropOut(c.side);
       return;
     }
-    this.tackles++;
+    if (!this.takeErrorTackleZero(c)) this.tackles++;
     this.kickCall = this.fgCall = null;
     // Ruck offences (2e): a tackler holding down after a slow wrestle, or the defence slow off the ruck — six again.
     const slowWrestle = w ? (this.tick - w.t0) * TICK_S >= WRESTLE.slowS : false;

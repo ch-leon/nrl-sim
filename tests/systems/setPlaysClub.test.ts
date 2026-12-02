@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { bus, type LiveMatchData } from '../../src/core/events';
-import { getState, setState, type Fixture } from '../../src/core/state';
+import { createNewGame, getState, setState, type Fixture } from '../../src/core/state';
 import { importSave, migrateState, MIGRATIONS } from '../../src/core/save';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
@@ -98,6 +98,38 @@ afterEach(() => {
   delete (globalThis as { localStorage?: unknown }).localStorage;
 });
 
+describe('career rival scrum plays (#327)', () => {
+  it.each(['easy', 'normal', 'hard'] as const)('the %s rival can launch a named move from its own feed', (difficulty) => {
+    createNewGame('Scrum FC', 42, { difficulty });
+    initLeague(getState());
+    registerPlayerMatchSystem();
+    let launched = false;
+    // A fixture may finish without a retained rival feed outside its own 20.
+    for (let game = 0; game < 4 && !launched; game++) {
+      const match = kickOff();
+      const side = mySide(match) === 'home' ? 'away' : 'home';
+      const theirs = match[side];
+      expect(theirs.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
+      expect(theirs.plays).toBeUndefined();
+      expect(getState().playbook.owned).toEqual([]);
+      expect(mine(match).plays).toBeUndefined();
+      expect(mine(match).scrumPlays).toBeUndefined();
+
+      const { events, result } = watch(match);
+      const retained = new Set(events.filter(e => e.kind === 'scrum-win' && e.side === side && e.detail === 'retained').map(e => e.tick));
+      const moves = events.filter(e => e.kind === 'set-play' && e.side === side);
+      for (const e of moves) {
+        expect(retained.has(e.tick)).toBe(true);
+        expect(theirs.scrumPlays).toContain(e.detail);
+        expect(e.text).toContain(' calls ');
+      }
+      launched = moves.length > 0;
+      bus.emit('match:finished', { fixture: match.fixture, result: result! });
+    }
+    expect(launched).toBe(true);
+  }, 30_000);
+});
+
 describe('hire the direct coach, buy the block play, take it in: the half calls it (plan §10 phase 2)', () => {
   beforeEach(() => newClub());
 
@@ -121,10 +153,11 @@ describe('hire the direct coach, buy the block play, take it in: the half calls 
     const calledLines = events.flatMap((e, i) => (called.includes(e) ? [lines[i]!] : []));
     expect(calledLines.length).toBe(called.length);
     for (const l of calledLines) expect(l).toContain('the block play');
-    // The rival carries no plays in phase 2 (rivals are phase 4).
+    // The rival's rehearsed scrum moves stay separate from its open-play sheet.
     const theirs = m.home.clubId === PLAYER_ID ? m.away : m.home;
     expect(theirs).not.toHaveProperty('plays');
-    expect(events.some((e) => e.kind === 'set-play' && e.side !== side)).toBe(false);
+    const rivalMoves = events.filter(e => e.kind === 'set-play' && e.side !== side);
+    for (const e of rivalMoves) expect(theirs.scrumPlays).toContain(e.detail);
     // The match on screen is the result, as with every live match.
     expect(result).toEqual(runMatch(m.home, m.away, { seed: m.live.seed, ...asPlayed(m.live) }));
   }, 60_000);

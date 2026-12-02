@@ -242,19 +242,33 @@ describe('contested open-play bombs', () => {
 
   it('raises the hands as a lone fullback runs under a long punt', () => {
     const sim = new LiveSim(labSheet(DEFAULT_HOME), labSheet(DEFAULT_AWAY), 4);
-    while (sim.tick < 4597) sim.step();
-    let prev = sim.snapshot();
-    const arrives = prev.ball.flight!.arrivesTick;
-    const receiver = prev.ball.flight!.receiver!;
-    for (let left = 4; left >= 0; left--) {
+    const picturesBeforeCatch: Snapshot[] = [];
+    let longPunt = false;
+    while (!sim.finished) {
       sim.step();
-      const s = sim.snapshot();
+      const snap = sim.snapshot();
+      for (const e of snap.events) {
+        if (e.kind === 'kick' || e.kind === 'kickoff' || e.kind === 'drop-out') longPunt = e.kind === 'kick' && e.detail === 'long';
+      }
+      picturesBeforeCatch.push(snap);
+      if (picturesBeforeCatch.length > 6) picturesBeforeCatch.shift();
+      const prev = picturesBeforeCatch[4];
+      if (longPunt && prev?.highCatch?.players.length === 1 && prev.ball.flight?.receiver?.slot === 0
+        && snap.events.some(e => e.kind === 'set-start' && e.detail === 'caught' && e.slot === 0)
+        && snap.ball.holder?.side === prev.ball.flight.receiver.side) break;
+    }
+    const first = picturesBeforeCatch[0]!;
+    expect(picturesBeforeCatch[5]?.events).toContainEqual(expect.objectContaining({ kind: 'set-start', detail: 'caught', slot: 0 }));
+    const receiver = first.ball.flight!.receiver!;
+    const arrives = first.ball.flight!.arrivesTick;
+    for (let i = 1; i < picturesBeforeCatch.length; i++) {
+      const s = picturesBeforeCatch[i]!, prev = picturesBeforeCatch[i - 1]!;
+      const left = 5 - i;
       expect(s.tick).toBe(arrives - left);
       const held = left === 0;
       expect(jumpers(s, prev)).toEqual([expect.objectContaining({
         who: receiver.who, action: held ? 'airCatch' : 'highReach', frame: held ? 0 : 4 - left, lift: 0, possession: held,
       })]);
-      prev = s;
     }
   });
 
@@ -335,7 +349,7 @@ describe('contested open-play bombs', () => {
       return false;
     };
     for (const { home, away, seed } of fixtures) expect(stage(home, away, seed), `${home} ${seed}`).toBe(true);
-    const restore = applyTuning({ 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'live.dummyChance': 0 });
     try {
       expect(stage('rival-diggers', 'rival-scorpions', 19)).toBe(true);
       expect(stage(DEFAULT_HOME, DEFAULT_AWAY, 26)).toBe(true);

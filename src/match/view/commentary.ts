@@ -162,6 +162,12 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'loose:nobody': ['The pass goes to ground — loose ball.', 'Loose ball!', "It's on the ground — loose ball."],
   error: ['{player} spills it — knock-on.', 'Knock-on! {player} loses the ball.', '{player} drops it cold.'],
   'error:contact': ['{player} loses it in the tackle.', 'Knocked loose — {player} coughs it up.', 'The ball comes free from {player}.'],
+  'error:forward-pass': ['Forward pass from {player}.', '{player} throws it forward.', 'That ball went forward from {player}.'],
+  'scrum:knock-on': ['Knock-on. {team} feed the scrum.', 'Back for the knock-on. {team} to feed.', 'Scrum to {team} after the knock-on.'],
+  'scrum:forward-pass': ['Forward pass. {team} feed the scrum.', 'Back for the forward pass. {team} to feed.', 'Scrum to {team} after the forward pass.'],
+  'scrum-feed': ['{player} feeds the scrum.', '{player} rolls it into the scrum.', 'In it goes from {player}.'],
+  'scrum-win:retained': ['{team} win their own feed.', 'Ball out the back for {team}.', '{team} heel it back to the half.'],
+  'scrum-win:steal': ['{team} win it against the feed!', '{team} steal the scrum!', 'A tighthead! {team} take the ball.'],
   // ── Legs and knocks ──
   gassed: ['{player} is cooked.', '{player} is out on his feet.', '{player} has nothing left in the legs.'],
   blown: ['{player} has run out of gas.', '{player} is blowing hard.', '{player} has nothing left in the tank.'],
@@ -171,7 +177,10 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'fresh-impact:tackle': ['Fresh legs as {player} gets a grip.', '{player} brings fresh legs to the tackle.', 'Fresh legs in contact from {player}.'],
   // ── Penalties (2e) and the captain's call ──
   advantage: ['Advantage to {other} — offside.', 'The ref plays advantage for {other}.', 'Offside, but the ref lets {other} play.'],
+  'advantage:handling': ['Advantage to {team}.', '{team} can play the loose ball.', 'The ref plays advantage for {team}.'],
   'advantage-over': ['Advantage over. Play on!', 'The ref calls play on.', '{other} take the advantage. Play on!'],
+  'advantage-over:handling': ['{team} have used the advantage.', 'Play on. {team} have the ball.', 'Advantage over. {team} play on.'],
+  'advantage-over:tackle-zero': ['Tackle zero. Full set for {team}.', '{team} start on tackle zero.', 'Tackle zero for {team}.'],
   'penalty:recalled': ['No advantage. Back for the penalty.', 'We’ll come back for the offside.', '{other} go back to the penalty mark.'],
   'penalty:offside': ['Penalty to {other} — offside.', 'Offside! {player} gives away a penalty.', 'The ref pings {team} for offside.'],
   'penalty:high': ['High shot from {player} — penalty.', 'Penalty! {player} catches him high.', 'A high tackle — penalty to {other}.'],
@@ -266,6 +275,7 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 
 /** Lines that matter: a try, a sin bin, a clean break, a penalty, a kick that wins it, the whistles. The strip holds one a moment before any other line replaces it. */
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
+  'scrum-win:steal',
   'signature-play', 'signature-success',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside',
@@ -354,6 +364,9 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
     case 'drop':
     case 'loose-ball':
     case 'dart':
+    case 'error':
+    case 'scrum':
+    case 'scrum-win':
       return d && LINES[`${e.kind}:${d}`] ? `${e.kind}:${d}` : e.kind;
     case 'touch':
       return d === 'kick' || d === 'penalty' || d === 'bundled' ? `touch:${d}` : 'touch';
@@ -362,8 +375,10 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return e.player ? 'dead-ball:grounded' : d === '20m' ? 'dead-ball:20m' : 'dead-ball';
     case 'loose':
       return e.player ? 'loose' : 'loose:nobody';
-    case 'error':
-      return d === 'contact' ? 'error:contact' : 'error';
+    case 'advantage':
+    case 'advantage-over':
+      if (d === 'knock-on' || d === 'forward-pass') return `${e.kind}:handling`;
+      return d === 'tackle-zero' ? 'advantage-over:tackle-zero' : e.kind;
     case 'line-break':
       return d === 'half' ? 'line-break:half' : 'line-break';
     case 'dummy-pass':

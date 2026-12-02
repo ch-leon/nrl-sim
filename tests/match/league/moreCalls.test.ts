@@ -43,10 +43,8 @@ interface Played {
   refusals: Set<string>;
 }
 
-/** Penalty witnesses. The open-play dummy moves seeds 19 and 40; seed 9 has a legal
- * Take the two that is kicked and a legal Tap and go. With the dummy off, 19 and 40
- * are still the revision-21 pair (19 is the goal). */
-const PENALTY_SEEDS = [9];
+/** In the current rules, seed 16 offers Take the two and seed 8 offers Tap and go. */
+const PENALTY_SEEDS = [16, 8];
 const BEFORE_DUMMY_PENALTY_SEEDS = [19, 40];
 
 /** Play with the home coach making `call` whenever he may (as a player at the tray does: a tap, in on the next tick). */
@@ -170,19 +168,20 @@ describe('five more calls (#396): when the sim takes them', () => {
 
   it('the penalty pair only on a penalty his side has won, in range, and not the captain’s own choice', () => {
     const refused = new Set<string>();
-    let on = 0;
+    const offered = { 'take-two': 0, 'tap-go': 0 };
     for (const seed of PENALTY_SEEDS) {
       for (const c of ['take-two', 'tap-go'] as const) {
         const p = play(seed, c);
-        on += p.legal.length;
+        offered[c] += p.legal.length;
         for (const r of p.refusals) refused.add(r);
       }
     }
-    expect(on).toBeGreaterThan(0);
+    expect(offered['take-two']).toBeGreaterThan(0);
+    expect(offered['tap-go']).toBeGreaterThan(0);
     expect(refused).toContain('no penalty');
     // Every refusal the pair gave has a caption for the tray.
     for (const r of refused) expect(callCaption(r, false).length, r).toBeGreaterThan(0);
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
       for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) {
@@ -268,7 +267,7 @@ describe('five more calls (#396): each does what it says', () => {
       }
     }
     expect(made).toBeGreaterThan(0);
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
       for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) old += afterCalls(play(seed, 'take-two'), 'take-two').length;

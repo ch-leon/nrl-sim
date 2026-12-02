@@ -11,13 +11,14 @@ import { TOUCH, exitPoint, inOwnInGoal, outOfPlay, ownLineX, touchRestartSpot } 
 import { ROLES } from '../roles';
 import { WING_BOMB } from '../tactics';
 import { GOAL_LINE_STAND } from '../goalLineStand';
+import { SCRUM } from '../scrum';
 import { speedMult } from '../traits';
 import { WEATHER } from '../weather';
 import { LIVE } from './knobs';
 import { KICK_RETURN, readKickReturn } from './kickReturn';
 import { readShoulder, type ShoulderRead } from './centreCarry';
 import { other, AIM_TEXT, KICK_TEXT, type Player, type Phase, type PendingKick } from './types';
-import { LiveClock } from './clock';
+import { LiveErrorAdvantage } from './errorAdvantage';
 import { TICK_S } from '../../core/engine';
 import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, BOMB_TAKEOFF_LEAD, plantedHeading } from '../../core/snapshot';
 
@@ -33,7 +34,7 @@ interface KickReturn {
   supports: { player: Player; key: string }[];
 }
 
-export abstract class LiveKicks extends LiveClock {
+export abstract class LiveKicks extends LiveErrorAdvantage {
   /** Presentation only, written when the defender actually takes the pass. */
   protected visualInterception?: InterceptionSnap;
 
@@ -164,6 +165,7 @@ export abstract class LiveKicks extends LiveClock {
     this.offloadReceiver = null;
     this.pendingKick = null;
     const kicker = this.players[k.kicker]!;
+    this.takeErrorAdvantage(kicker);
     const landing = this.kickLanding(k);
     let to = landing;
     if (k.kind === 'grubber') {
@@ -243,6 +245,10 @@ export abstract class LiveKicks extends LiveClock {
         this.outOnTheFull(b.from, b.to);
         return;
       }
+      if (b.via === 'pass' && this.errorAdvantage && outOfPlay(b.to)) {
+        this.recallErrorAdvantage();
+        return;
+      }
       // A grubber into the in-goal (#99): the nearest attacker and defender race for it.
       if (b.via === 'kick' && b.bounces > 0 && !this.kickoffUp && inOwnInGoal(b.to, this.dir)) {
         this.raceForGrubber(b.to);
@@ -254,7 +260,7 @@ export abstract class LiveKicks extends LiveClock {
       if (!r || (b.via !== 'roll' && dist(r.body.pos, b.to) > (b.via === 'kick' ? LIVE.kickCatchReach : LIVE.catchReach))) {
         // Nobody under it: it comes down and bounces on in the direction it was going.
         if (b.via === 'pass') {
-          if (this.recallAdvantage()) return;
+          if (this.recallAdvantage() || (this.errorAdvantage?.collected && this.recallErrorAdvantage())) return;
           this.emit('loose', r ? `${r.name} can't get to the pass — loose ball` : 'The pass goes to ground — loose ball', r);
         }
         if (b.bounces > 0) {
@@ -284,20 +290,20 @@ export abstract class LiveKicks extends LiveClock {
       const picked = this.interceptTrait;
       this.spillExtra = 0;
       this.interceptTrait = undefined;
-      if (b.via === 'pass' && r.side === this.attacking && this.rng.next() < knockOnChance(r.stats.handling, pressured, false, spillExtra) * this.wx.handling) {
-        // Spilled: the ball squirts forward and the defence takes over.
-        if (this.recallAdvantage()) return;
+      // The offending side has taken its own forward throw, or recovered a pass lost by the advantage runner.
+      if (this.errorAdvantage && r.side !== this.errorAdvantage.side && this.recallErrorAdvantage()) return;
+      if (b.via === 'pass' && (r.side === this.attacking || this.errorAdvantage) && this.rng.next() < knockOnChance(r.stats.handling, pressured, false, spillExtra) * this.wx.handling) {
+        if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
         this.emit('error', spillExtra > 0 ? `${r.name} can't hold the wild offload — knock-on` : `${r.name} spills it — knock-on`, r);
+        if (SCRUM.on > 0) this.events[this.events.length - 1]!.detail = 'knock-on';
         this.react(r, 'error');
         this.lastTouch = r.side;
         this.bounce(b.to, { x: this.dir, y: (this.rng.next() - 0.5) * 0.6 }, 2.5, 12, 2);
-        this.turnover('error');
-        this.recordPairSpill(b, r);
-        this.looseFor = this.attacking; // a knock-on is theirs whoever reaches it
-        if (this.siren) this.endHalf(); // a knock-on kills the ball
+        this.knockedOn(r, b.to, b);
         return;
       }
       if (r.side !== this.attacking && this.recallAdvantage()) return;
+      this.collectErrorBall(r);
       this.ball = { kind: 'held', by: this.indexOf(r) };
       r.catchTick = this.tick;
       if (b.via === 'pass') this.recordPairCatch(b, r);
@@ -312,7 +318,7 @@ export abstract class LiveKicks extends LiveClock {
           tick: this.tick, fromX: b.from.x - b.to.x, fromY: b.from.y - b.to.y,
         };
         this.emit('intercept', `${r.name} picks it off!`, r, picked);
-        this.turnover();
+        this.turnover(this.errorAdvantage ? 'error' : 'turnover');
         r.burstUntil = this.tick + LIVE.burstTicks;
         return;
       }
@@ -353,6 +359,7 @@ export abstract class LiveKicks extends LiveClock {
         }
       }
       if (best) {
+        if (this.collectErrorBall(best)) return;
         const scramble = this.scramble;
         const raced = this.raceFor !== null;
         // The kicking side first to its own grubber in-goal is a regather (a try next tick), as when it is gathered off the boot.
@@ -363,7 +370,7 @@ export abstract class LiveKicks extends LiveClock {
         best.catchTick = this.tick;
         best.decided = false;
         const changed = best.side !== this.attacking;
-        if (changed) this.turnover('turnover', b.pos);
+        if (changed) this.turnover(this.errorAdvantage ? 'error' : 'turnover', b.pos);
         this.mark = { ...best.body.pos };
         this.endKick(best.side, best.body.pos);
         if (scramble) {
@@ -522,10 +529,8 @@ export abstract class LiveKicks extends LiveClock {
   }
 
   /**
-   * A kick spilled (#99): forward off his hands is a knock-on, the kicking
-   * side's ball whoever reaches it; back or sideways it is loose for anyone,
-   * a scramble when both sides are near it as it settles. A kick-off or a
-   * drop-out spilled is loose for anyone either way, as it was (#397).
+   * Judge the spill in the fielder's own attacking direction. Either side can be under the kick.
+   * A ball knocked back remains live for everyone, including at a kick-off or drop-out.
    */
   private spillKick(r: Player, at: Vec, text: string): void {
     const cue = this.visualHighCatch;
@@ -536,17 +541,29 @@ export abstract class LiveKicks extends LiveClock {
     }
     this.lastTouch = r.side;
     const way = { x: (this.rng.next() - 0.5) * 2, y: (this.rng.next() - 0.5) * 2 };
+    const forward = SCRUM.on > 0 ? way.x * this.dirOf(r.side) > 0 : way.x * this.dir > 0 && !this.kickoffUp;
+    if (forward && SCRUM.on > 0 && (this.recallAdvantage() || this.recallErrorAdvantage())) return;
     this.emit('drop', text, r);
     this.react(r, 'error');
-    if (way.x * this.dir > 0 && !this.kickoffUp) {
+    if (forward) {
       this.events[this.events.length - 1]!.detail = 'knock-on';
       this.bounce(at, way, 2.5, 12, 2);
-      this.turnover('error');
-      this.looseFor = this.attacking; // a knock-on is theirs whoever reaches it
-      if (this.siren) this.endHalf(); // a knock-on kills the ball
+      this.knockedOn(r, at);
       return;
     }
     this.bounce(at, way, 2, 12, 2);
+  }
+
+  protected knockedOn(offender: Player, at: Vec, pass?: BallState): void {
+    if (SCRUM.on > 0) {
+      this.beginErrorAdvantage(offender, at, 'knock-on');
+    } else {
+      // Historical match comparison: the knock-on was an automatic loose-ball turnover.
+      this.turnover('error');
+      this.looseFor = this.attacking;
+    }
+    if (pass) this.recordPairSpill(pass, offender);
+    if (SCRUM.on <= 0 && this.siren) this.endHalf();
   }
 
   /** A loose ball both sides are near is a scramble (#99): LOOSE BALL! over the man nearest it, and the winner is named when he has it. */

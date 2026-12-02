@@ -148,6 +148,8 @@ live gameplay change; work still open below has not shipped.
 
 ## Recently completed
 
+- **Nines scrums.** Both teams can pack down from their first match. The Coach tray offers eligible moves on your feed, and career rivals use their equipped scrum plays. [Issue #327](https://github.com/ch-leon/nrl-sim/issues/327)
+
 - **[Approved match player art and contact animations](../specs/match-art-prototype.md)** ([PR #584](https://github.com/ch-leon/nrl-sim/pull/584)): integrated into career matches and `/#lab`, including the corrected tackle-leg reach and lowered stance. `/#artlab` retains comparisons. The [original handover](../handoffs/match-art-playable-build.md) records the recovered source and historical checks; the release PR is the verification record. Transition polish and big moments remain separate work after phone feedback.
 
 - **Set plays, phases 1 and 2** ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326)):
@@ -214,7 +216,6 @@ Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
 - On-field scuffles ([issue #329](https://github.com/ch-leon/nrl-sim/issues/329))
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
-- Scrums ([issue #327](https://github.com/ch-leon/nrl-sim/issues/327))
 - Set plays, later phases: the live tray and pop-ups, rival plays and the balance pass ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 and 2 merged)
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)
 - Expansive still under par ([issue #322](https://github.com/ch-leon/nrl-sim/issues/322); in Now)

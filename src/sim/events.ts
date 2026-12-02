@@ -70,6 +70,8 @@ export interface TeamSheet {
    * one live; absent or empty, the match plays exactly as before.
    */
   plays?: import('../data/plays').PlayId[];
+  /** Career opponents' rehearsed scrum moves. These are available only after a retained feed. */
+  scrumPlays?: import('../data/plays').PlayId[];
 }
 
 /** Attacking / territorial kick flavour (stored on MatchEvent.detail). */

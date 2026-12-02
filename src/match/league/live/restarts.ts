@@ -87,6 +87,7 @@ export abstract class LiveRestarts extends LivePlay {
       ph.decision = this.chooseRuck(h, release);
     }
     if (this.tick < ph.heldAt + LIVE.dhHoldTicks) return;
+    const releasePhase = this.phase;
     this.lastPlay = this.tackles === SET_TACKLES - 1;
     const intent = this.pendingControl[this.attacking];
     const ordinary = !intent && !this.pendingPlay[this.attacking];
@@ -95,14 +96,14 @@ export abstract class LiveRestarts extends LivePlay {
       const receiver = controlReceiver(h.body.pos, this.dir, this.candidates(h), intent.kind);
       if (receiver !== null) {
         this.pass(h, this.players[receiver]!);
-        this.phase = { kind: 'play' };
+        if (this.phase === releasePhase) this.phase = { kind: 'play' };
         return;
       }
     }
     // A set play (#326): the coach's waiting call or the half's own, launched here with its one roll in place of the dart's.
     if ((this.sheetPlays[this.attacking].length > 0 && this.launchPlay('ptb', h))
       || (!intent && !ph.decision && this.launchSignature(h))) {
-      this.phase = { kind: 'play' };
+      if (this.phase === releasePhase) this.phase = { kind: 'play' };
       return;
     }
     const decision = ph.decision ?? this.chooseRuck(h, release, ordinary);
@@ -123,6 +124,7 @@ export abstract class LiveRestarts extends LivePlay {
         this.events[this.events.length - 1]!.detail = 'tired-marker';
       } else this.emit('dart', `${h.name} darts from dummy-half`, h);
     } else this.pass(h, receiver);
+    if (this.phase !== releasePhase) return; // an illegal release while already under advantage brought the whistle
     const ball = this.ball;
     const secondKicker = decision.secondKicker && !decision.cancelled && decision.to && receiver
       && ball.kind === 'flight' && ball.via === 'pass' && ball.receiver === this.indexOf(receiver)
@@ -334,7 +336,7 @@ export abstract class LiveRestarts extends LivePlay {
    * attack, a 20 m restart for the defence; off the defence, a goal-line drop-out.
    */
   protected outOfField(at: Vec, how: 'touch' | 'dead', bounced: boolean, said = false): void {
-    if (this.recallAdvantage()) return;
+    if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
     this.pendingKick = null;
     const loser = this.lastTouch;
     const kf = this.kickFrom;
@@ -399,6 +401,7 @@ export abstract class LiveRestarts extends LivePlay {
     const deep = Math.abs(p.body.pos.x - ownLineX(dir)) > TOUCH.groundDeepM;
     const pressed = raced || this.side(other(p.side)).some((a) => dist(a.body.pos, p.body.pos) < TOUCH.groundNearM);
     if (!deep && !pressed) return false;
+    if (this.recallErrorAdvantage()) return true;
     if (this.siren) {
       this.emit('dead-ball', `${p.name} grounds it in-goal`, p);
       this.endHalf();

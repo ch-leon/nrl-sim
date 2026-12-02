@@ -55,7 +55,7 @@ export const ATTACK_COACHES: Record<AttackCoachSpeciality, StaffDef & { short: s
   },
   razzle: {
     title: 'Attack Coach (razzle)', short: 'Razzle', wage: 1250,
-    get blurb() { return `Risky plays off a tap (and a scrum, when they come). Big when they work; needs ${supportersText(PLAYS.razzleRep)} supporters.`; },
+    get blurb() { return `Risky plays off a tap or scrum. Big when they work. Your club needs ${supportersText(PLAYS.razzleRep)} supporters.`; },
   },
 };
 
