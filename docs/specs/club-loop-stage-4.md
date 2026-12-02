@@ -224,7 +224,7 @@ code that already owns that rule; none is in `src/match`.
 | --- | --- |
 | The Noggin Bucket | `applyMatchInjuries` (`src/systems/matchday.ts`), when the match's injuries are written to the squad |
 | The Quiet Mouthguard | `reviewSuspension` (`src/systems/suspension.ts`), the one place a ban's length is decided |
-| The Moon Boot | `drillCandidates` (`src/systems/drills.ts`): the wearer is not refused as `injured` |
+| The Moon Boot | `drillBlock` (`src/systems/drills.ts`, called by `drillCandidates`): the wearer is not refused as `injured` |
 | Industrial Strapping Tape | `applyInjuries` (`src/systems/training.ts`), with the Physio Centre and Medical Bay |
 | White Boots | After a home League match settles, from the wearer's try tally for that match. Writes reputation +1 (30 supporters) |
 | Sports Store Specials | After a League match settles, as a "Boot deal" line in that match's income (`src/systems/matchIncome.ts`) |
@@ -341,15 +341,17 @@ What Stage 4 needs from the stages being planned in other sessions.
 - One helper that changes reputation and writes the "+30 supporters" line, so White
   Boots reads like every other source.
 
-**Stage 3a missions ([spec](club-loop-stage-3a.md), approved).** Its spec already leaves the hook: a
+**Stage 3a missions ([spec](club-loop-stage-3a.md), built in #1005).** Its spec already leaves the hook: a
 returned mission's receipt in `clubLoop.missions.log`, with the mission and who
 went. Stage 4 uses it as written and asks for nothing new.
 
 - `settleMissions` returns a mission in the change that settles the slot. #1013 calls
   `grantGear` in that same change, for a Show and Tell that came back and was not
   called home.
-- The receipt's "what it brought" holds later kinds, so the scarf is recorded there
-  beside the supporters. No save format changes on the missions side.
+- The scarf is recorded on the club's own side, in `gear.owned[].source`, not on the
+  mission receipt. Since #1005 a receipt holds one `reward` of one kind and the
+  save check (`saveValidation.ts`) accepts only the kinds Stage 3a lists, so #1013
+  does not touch the missions save.
 - #1013 adds one line to the Show and Tell preview: the scarf and what it does, while
   the club doesn't own it. After that the preview shows the supporters alone.
 - A player away on a mission keeps his gear on, and it can't be changed until he is
