@@ -1,9 +1,13 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { gearDef, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
+import type { MatchEvent, TeamSheet } from '../sim/events';
 import { clubLoopOn, slotAfter } from './clubLoop';
+import { REP_MAX } from './league';
 import { awayPlayerIds } from './playerAvailability';
+import { foldEvents } from './stats';
+import { supporterChangeText } from './supporters';
 
 /** What `grantGear` needs from a career: its season, its calendar and its kit bag. */
 export type GearCareer = Pick<GameState, 'season' | 'competitions' | 'clubLoop'>;
@@ -41,6 +45,40 @@ export function wornGear(state: GameState, playerId: string): WornGearView | nul
   if (!item) return null;
   const assignment = worn[item.gearId]!;
   return { item: { ...gearDef(item.gearId) }, assignment: { ...assignment }, wornIn: slotAfter(state.clubLoop.lastPaidSlot, assignment) };
+}
+
+/** The names from the played sheet, checked before this slot wears anything in. */
+export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, events: readonly MatchEvent[], home: boolean): {
+  bootDeal?: string; whiteBoots?: string;
+} {
+  if (!clubLoopOn(state)) return {};
+  const activeWearer = (id: GearId): string | undefined => {
+    const playerId = state.clubLoop.gear.worn[id]?.playerId;
+    const gear = playerId && wornGear(state, playerId);
+    return gear && gear.wornIn && gear.item.id === id ? playerId : undefined;
+  };
+  const starters = sheet.roster ?? [];
+  const bootDealId = activeWearer('sportsStoreSpecials');
+  const bootDeal = bootDealId ? starters.find(p => p.id === bootDealId)?.name : undefined;
+  const whiteBootsId = home ? activeWearer('whiteBoots') : undefined;
+  const wearer = whiteBootsId ? [...starters, ...(sheet.bench ?? [])].find(p => p.id === whiteBootsId) : undefined;
+  const whiteBoots = wearer && (foldEvents(events, sheet.clubId).get(wearer.name)?.tries ?? 0) > 0 ? wearer.name : undefined;
+  return { ...(bootDeal ? { bootDeal } : {}), ...(whiteBoots ? { whiteBoots } : {}) };
+}
+
+/** One payout for a scoring match, up to two per season. The old count expires when the season changes. */
+export function payWhiteBoots(state: GameState, wearer: string | undefined): { state: GameState; notice?: string } {
+  if (!wearer || state.reputation >= REP_MAX) return { state };
+  const gear = state.clubLoop.gear;
+  const paid = gear.season.season === state.season ? gear.season.whiteBootsPaid : 0;
+  if (paid >= WHITE_BOOTS_PAYS_A_SEASON) return { state };
+  const reputation = Math.min(REP_MAX, state.reputation + 1);
+  return {
+    state: { ...state, reputation, clubLoop: { ...state.clubLoop, gear: {
+      ...gear, season: { season: state.season, whiteBootsPaid: paid + 1 },
+    } } },
+    notice: `${wearer} scored in the White Boots. ${supporterChangeText(reputation - state.reputation)}.`,
+  };
 }
 
 interface GearMove {

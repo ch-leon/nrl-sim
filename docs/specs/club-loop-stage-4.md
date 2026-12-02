@@ -3,8 +3,8 @@
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
 the eight choices listed under Decisions. The catalogue and saved kit bag (#1006),
 the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
-four injury, ban and drill effects (#1008) and the Kit bag screen and wearer
-displays (#1011) are built.
+four injury, ban and drill effects (#1008), the Kit bag screen and wearer
+displays (#1011) and the boot deal and White Boots payouts (#1009) are built.
 Gear enters play in #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
@@ -300,6 +300,8 @@ source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
 
 Save v57 introduced the kit bag in #1006. The wearing rules and the first four effects
 use those same fields.
+Save v60 adds the Boot deal to the match income receipt when it pays. Earlier
+receipts load as they were paid. White Boots uses the existing kit bag count.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.

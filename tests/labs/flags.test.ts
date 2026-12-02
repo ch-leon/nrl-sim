@@ -75,8 +75,7 @@ describe('browser-local Labs', () => {
     try {
       const state = createNewGame('Labs', 981);
       const bytes = exportSave(state);
-      expect(state.version).toBe(59);
-      expect(SAVE_VERSION).toBe(59);
+      expect(state.version).toBe(SAVE_VERSION);
       expect(commentaryMode()).toBe('off');
       setCommentaryMode('stock');
       expect(labsBlocksAnalytics()).toBe(true);
