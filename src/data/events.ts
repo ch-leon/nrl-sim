@@ -12,6 +12,7 @@ import type { TraitId } from './traits';
 import { WILDCARDS } from '../config';
 import { activePack, onPackChange } from '../content';
 import type { CardText } from '../content/pack';
+import type { OutreachDayId } from './outreach';
 
 /** The season-end trip's text is the content pack's (#361); its id and flag stay here. */
 
@@ -122,6 +123,12 @@ export interface EventCardDef {
   choices: EventChoice[];
   /** Index into `choices` taken if the card is left unanswered. */
   defaultChoice: number;
+  /**
+   * Stage 2 (#988): the coach books this as an outreach day instead, so a club loop
+   * career never draws it. The card and its id stay, so one already waiting in a save
+   * is answered as written, and Card Week careers draw it as before.
+   */
+  bookedAsOutreach?: OutreachDayId;
 }
 
 /** The starter deck. Order is irrelevant; ids must be unique and stable (saves keep them). */
@@ -170,7 +177,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'fanDay',
     title: 'Put the snags on',
     text: 'The supporters want an open training day and a sausage sizzle. It\'ll cost $5,000 to put on.',
-    weight: 8, cooldown: 16, when: { minMoney: 5_000 },
+    weight: 8, cooldown: 16, when: { minMoney: 5_000 }, bookedAsOutreach: 'sausageSizzle',
     choices: [
       { label: 'Fire it up ($5k)', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'squadMorale', amount: 6 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys stayed to sign jumpers. Even the forwards got a turn on the tongs.' },
       { label: 'Skip the sizzle', effects: [], outcome: 'Fan day is off. The barbecue can stay under its cover.' },
@@ -258,7 +265,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'councilClinics',
     title: 'Juniors on the paddock',
     text: 'Council\'s offering $3,000 for the boys to run junior clinics. It\'s on their day off.',
-    weight: 6, cooldown: 24,
+    weight: 6, cooldown: 24, bookedAsOutreach: 'chaosHour',
     choices: [
       { label: 'Coach the kids (+$3k)', effects: [{ kind: 'money', amount: 3_000 }, { kind: 'squadMorale', amount: -2 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys ran the council clinics. The juniors wanted another game. The boys wanted a sit-down.' },
       { label: 'Keep the day off', effects: [], outcome: 'The boys kept their day off. The boots can dry out for once.' },

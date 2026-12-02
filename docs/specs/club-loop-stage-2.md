@@ -280,6 +280,10 @@ Four News cards touch supporters today. Two become outreach days; two stay
   are drawn and how a supporter change is written ("+30 supporters"), not the
   voice.
 
+Built in #988: `bookedAsOutreach` on `EventCardDef` names the outreach day that
+replaces the card (`fanDay` → `sausageSizzle`, `councilClinics` → `chaosHour`), and
+`isEligible` in `src/systems/events.ts` refuses such a card while `clubLoopOn`.
+
 ## On screen
 
 - **Office ▸ Supporters.** A new Office screen, listed with its count and the Snags
