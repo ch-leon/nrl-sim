@@ -199,6 +199,29 @@ function rowProblems(page, row) {
   }, row);
 }
 
+/**
+ * Scroll Squad's list so `row` sits wholly below the sticky group head at the top of the list
+ * (and inside the list): a row half under the head would be covered whatever its layout. Only
+ * the list scrolls, never the row into view (fitProblems' scrollIntoView keeps it where it is,
+ * as it is already in view). Returns how far below the head the row's top sits.
+ */
+function clearOfHeads(page, row) {
+  return page.evaluate((row) => {
+    const r0 = document.querySelector(row);
+    if (!r0) return { ok: false, why: `${row} missing`, below: 0 };
+    const list = r0.closest('.nrl-squad-list');
+    const headH = Math.max(0, ...[...list.querySelectorAll('.nrl-squad-group')].map((h) => h.getBoundingClientRect().height));
+    const top = () => r0.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop;
+    list.scrollTop = Math.max(0, list.scrollTop + top() - headH - 2);
+    const b = list.getBoundingClientRect();
+    const r = r0.getBoundingClientRect();
+    const below = Math.round(top() - headH);
+    if (below < 0) return { ok: false, why: `the row sits ${-below}px under the sticky head`, below };
+    if (r.bottom > b.top + list.clientTop + list.clientHeight + 1) return { ok: false, why: `the row runs ${Math.round(r.bottom - b.top - list.clientTop - list.clientHeight)}px past the list's foot`, below };
+    return { ok: true, below };
+  }, row);
+}
+
 /** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
 const toasts = (page, show) => page.evaluate((show) => {
   document.getElementById('e2e-no-toasts')?.remove();
@@ -420,20 +443,38 @@ export async function runMissions(browser) {
     const line = await page.locator(`[data-mission-absence="${goer.id}"] .nrl-row-note`).textContent().catch(() => null);
     if (!/^Bush Bus · back Wk 7$/.test(line ?? '')) rec.problems.push(`Squad's line for him reads "${line}"`);
     rec.notes.push(`squad line: "${line}"`);
-    // His name and the line under it read whole in the row, at each size.
+    // His name and the line under it read whole in the row, at each size, wherever his row falls:
+    // where it is, the first row of a position group (under the group's head), and the last row
+    // of the list. The other two are the same row with another player away (out.playerId swapped
+    // for the measure, then put back), so the check does not hang on who went or the squad's order.
     await everySize(async (size) => {
+      const places = [['his row', goer.id]];
       await openNav(page, 'club');
       await openNav(page, 'squad');
-      await toasts(page, false);
-      const row = `[data-mission-absence="${goer.id}"]`;
-      await page.locator(row).scrollIntoViewIfNeeded();
-      const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who');
-      rec.problems.push(...out.map((p) => `${at} ${size} squad row: ${p}`));
-      const boxed = await rowProblems(page, row);
-      rec.problems.push(...boxed.out.map((p) => `${at} ${size} squad row: ${p}`));
-      rec.notes.push(`${at} ${size} squad row ${boxed.h}px`);
-      await shot(`${size}-squad-away`);
-      await toasts(page, true);
+      const others = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.nrl-squad-list > .nrl-row')];
+        const firsts = rows.filter((r) => r.previousElementSibling?.classList.contains('nrl-squad-group'));
+        return { first: (firsts[1] ?? firsts[0])?.getAttribute('data-row-player'), last: rows.at(-1)?.getAttribute('data-row-player') };
+      });
+      for (const [where, id] of [['first in a group', others.first], ['last in the list', others.last]]) if (id && id !== goer.id) places.push([where, id]);
+      for (const [where, id] of places) {
+        await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, id);
+        await openNav(page, 'club');
+        await openNav(page, 'squad');
+        await toasts(page, false);
+        const row = `[data-mission-absence="${id}"]`;
+        const placed = await clearOfHeads(page, row);
+        const tag = `${at} ${size} squad row (${where})`;
+        if (!placed.ok) rec.problems.push(`${tag}: ${placed.why}`);
+        const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who');
+        rec.problems.push(...out.map((p) => `${tag}: ${p}`));
+        const boxed = await rowProblems(page, row);
+        rec.problems.push(...boxed.out.map((p) => `${tag}: ${p}`));
+        rec.notes.push(`${tag} ${boxed.h}px, ${placed.below}px below the sticky head`);
+        if (id === goer.id) await shot(`${size}-squad-away`);
+        await toasts(page, true);
+      }
+      await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, goer.id);
     });
     // A reload keeps him away.
     await page.reload();
