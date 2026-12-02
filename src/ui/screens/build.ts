@@ -19,8 +19,6 @@ import {
   FACILITY_CATALOG,
   LEVEL_MULT,
   SPECIAL_MAGNITUDE,
-
-  upgradeCost,
   type FacilityDefId,
   type FacilityDef,
 } from '../../data/facility';
@@ -32,6 +30,7 @@ import { ECON, PROGRESSION } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { bus } from '../../core/events';
 import { sponsorReturn } from '../../systems/economy';
+import { buildPrice, buildPriceView, type BuildPriceState } from '../../systems/buildPrice';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { demolishWithUndo } from '../../systems/undo';
 import { POOL_POINTS_PER_BIAS, SCOUT_BIAS_PER_LEVEL, SCOUT_FEE_DISCOUNT_PER_LEVEL } from '../../systems/freeagency';
@@ -160,11 +159,21 @@ export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<Bu
  * Why a facility can't be built now, or null when it can: a unique one already
  * on the grounds, or the money short ("Need $23,390 more"). Pure.
  */
-export function buildBlocker(def: Pick<FacilityDef, 'id' | 'cost' | 'unique'>, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'>): string | null {
+export function buildBlocker(def: FacilityDef, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'> & BuildPriceState): string | null {
   if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state);
   if (def.unique && state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
-  if (state.money < def.cost) return `Need ${fmtMoney(def.cost - state.money)} more`;
+  const price = buildPrice(state, def, 1);
+  if (state.money < price) return `Need ${fmtMoney(price - state.money)} more`;
   return null;
+}
+
+/** A tile's price: the price alone, or with the usual one struck through beside it while a sponsor takes something off (#1022). */
+function buildCostEl(view: { price: number; was: number | null } | null): HTMLElement {
+  if (!view) return el('span', { class: 'nrl-build-cost nrl-num', text: '—' });
+  if (view.was === null) return el('span', { class: 'nrl-build-cost nrl-num', text: fmtMoney(view.price) });
+  return el('span', { class: 'nrl-build-cost nrl-num', attrs: { 'data-build-discount': '' } },
+    el('s', { class: 'nrl-build-was', text: fmtMoney(view.was), attrs: { 'aria-label': `Usually ${fmtMoney(view.was)}` } }),
+    ' ', fmtMoney(view.price));
 }
 
 /** The category the menu last showed; holds while the game is open. */
@@ -206,7 +215,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
           el('div', { class: 'nrl-build-top' },
             el('span', { class: 'nrl-build-title', text: def.name }),
             // A unique facility already built has no price to pay (3c: "—").
-            el('span', { class: 'nrl-build-cost nrl-num', text: built ? '—' : fmtMoney(def.cost) })),
+            buildCostEl(built ? null : buildPriceView(s, def, 1))),
           el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s), loop, tile: true }) }),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
@@ -320,7 +329,7 @@ function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLEle
   const money = getState().money;
   const atMax = facility.level >= 3;
   const nextLevel = (facility.level + 1) as 1 | 2 | 3;
-  const cost = atMax ? 0 : upgradeCost(def, nextLevel);
+  const cost = atMax ? 0 : buildPrice(getState(), def, nextLevel);
   const affordable = !atMax && money >= cost;
 
   const container = el('div', { class: 'nrl-facility-body' });
@@ -439,6 +448,7 @@ export const BUILD_CSS = `
 .nrl-build-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .nrl-build-title { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1.15; text-transform: uppercase; min-width: 0; }
 .nrl-build-cost { font-family: var(--nrl-f-num); font-size: 0.8125rem; font-weight: 700; color: var(--nrl-accent); white-space: nowrap; }
+.nrl-build-was { font-weight: 400; color: var(--nrl-muted, inherit); opacity: 0.7; text-decoration: line-through; }
 /* The whole line, never clamped: it is the only place a facility's effect reads before you pay (#740 review). */
 .nrl-build-blurb { font-size: 0.8125rem; line-height: 1.3; color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-build-meta { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }

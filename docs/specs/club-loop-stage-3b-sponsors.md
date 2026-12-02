@@ -315,7 +315,7 @@ the board; it is the one gear asks.
 | +2 Snags a week, +3 Smarts a week | The weekly income read model (Stage 2's `weeklyClubIncome`), as a "Sponsors" line |
 | +3 Electrolytes after a win | Paid with the match's sponsor cash, on the same matches |
 | +30 supporters on every outreach day | The outreach preview. The 3,300 top still holds |
-| Buildings and upgrades cost 10% less | One build-price read model used by the Build screen, the purchase and its undo. Rounded to the nearest $100 |
+| Buildings and upgrades cost 10% less | One build-price read model, `buildPrice(state, def, level)` in `src/systems/buildPrice.ts` ([#1022](https://github.com/ch-leon/nrl-sim/issues/1022)): the usual `upgradeCost`, less the percentage in `SPONSORS.boltsAndAll.perk` while `sponsorPerkOn(state, 'boltsAndAll')` holds in a club-loop career, rounded to the nearest $100. Read by the Build screen (the usual price struck through beside the new one), the facility card, the placement bar, the "can't afford" reason, the purchase (`buildFacility`) and the upgrade. The Undo is handed the price paid, so it refunds that even after the perk stops, and an upgrade records what it paid in `constructionSpend`: no new saved data. Not staff, set plays, signing fees, cap upgrades, Card Week blueprints, the move fee or the demolish refund |
 | A pair of boots for the kit bag | Nothing in Stage 3b; the row says the boots are on their way. Stage 4 hands the item over when the sponsor signs and asks `sponsorSigned(state, 'studsAndDuds')` ([#1014](https://github.com/ch-leon/nrl-sim/issues/1014)). The club keeps it whatever happens to the board |
 
 - No perk reaches into a match, touches morale or XP, or rolls dice, so adding
