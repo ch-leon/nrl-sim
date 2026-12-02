@@ -21,11 +21,13 @@ import { awayPlayerIds } from '../../systems/playerAvailability';
 import { levelPointSpendMode, setSpendMode } from '../../systems/training';
 import { isFacilityOpen } from '../../systems/unlocks';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
-import { advanceWeekAsTapped, buildFirstFree, checkState, registerAllSystems, type SoakOptions } from '../soak';
+import { addFacility } from '../../data/club';
+import { advanceWeekAsTapped, buildFirstFree, checkState, firstFreeSpot, registerAllSystems, type SoakOptions } from '../soak';
 import { createLeagueBonusPolicy, type BonusEventCohort, type BonusEventObservation } from './bonusEvents';
 import { createFatigueObserver } from './fatigueObserver';
 import { createCardPolicy, emptyCardPolicyStats, openingLineup, restAbove, type CardPolicyStats } from './cardWeek';
 import { personaById } from './index';
+import { createMissionPolicy, missionSeasonMarkdown, missionSeasonRow, type MissionSeasonStats } from './missions';
 import { createPersonaManager } from './policy';
 
 const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
@@ -73,12 +75,16 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   startersAbove60: number;
   fixtures: LeagueMatchSample[];
   blueprints?: { progress: Partial<Record<FacilityDefId, BlueprintProgress>>; built: FacilityDefId[] };
+  /** #1000: the coach's missions and scouts this season (only with `missions`). */
+  missions?: MissionSeasonStats;
 }
 export interface LeaguePersonaResult {
   careerMode: 'league';
   cardWeek: boolean;
   bonusEvents?: BonusEventCohort;
   observeFatigue?: true;
+  missions?: true;
+  buildings?: NonNullable<SoakOptions['buildings']>;
   pack: 'au' | 'uk';
   persona: string;
   difficulty: NonNullable<SoakOptions['difficulty']>;
@@ -121,6 +127,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     careerMode: 'league', cardWeek: options.cardWeek ?? false, pack: options.pack ?? 'au',
     ...(options.bonusEvents ? { bonusEvents: options.bonusEvents } : {}),
     ...(options.observeFatigue ? { observeFatigue:true as const } : {}),
+    ...(options.missions ? { missions:true as const } : {}),
+    ...(options.buildings?.length ? { buildings:options.buildings } : {}),
     persona: config.id, difficulty: options.difficulty ?? 'normal', seed: options.seed,
     intervals: 0, saves: [], seasons: [], problems: [],
   };
@@ -183,6 +191,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   const fatigueObserver = options.observeFatigue ? createFatigueObserver() : null;
   const cardPolicy = result.cardWeek ? createCardPolicy(config, options.seed, fatigueObserver ?? undefined) : null;
   const bonusPolicy = options.bonusEvents ? createLeagueBonusPolicy(options.bonusEvents, restAbove(config)) : null;
+  const missionPolicy = options.missions ? createMissionPolicy(config, options.seed) : null;
   const blueprintProgress: Partial<Record<FacilityDefId, BlueprintProgress>> = {};
   function observeBlueprints(state: GameState): void {
     let point: FacilityMilestone | undefined;
@@ -249,6 +258,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       ...(cardPolicy ? { blueprints: { progress: structuredClone(blueprintProgress),
         built: BLUEPRINT_CARDS.map(c => c.facility).filter(id => state.facilities.some(f => f.defId === id)) } } : {}),
       startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
+      ...(missionPolicy ? { missions: missionPolicy.finish(state) } : {}),
     };
   }
   try {
@@ -258,6 +268,11 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     registerAllSystems();
     if (options.liveRivals) setState({settings:{...getState().settings,liveRivals:true}});
     setSpendMode('manual');
+    // A fixed club setup (#1000): placed free, as the progression report places its buildings.
+    for (const { defId, level } of options.buildings ?? []) {
+      const spot = firstFreeSpot(getState(), defId);
+      if (!spot || !addFacility(defId, spot.x, spot.y, level)) throw new Error(`could not place ${defId}`);
+    }
     roundTrip('initial-choice');
     const startingDivision = getState().competitions!.world!.profile.startingDivisionId;
     chooseLeague(startingDivision);
@@ -296,6 +311,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       cardPolicy?.newSeason();
       bonusPolicy?.newSeason();
       fatigueObserver?.newSeason();
+      missionPolicy?.newSeason();
       while (!getState().sacked && getState().competitions!.leagueCareer!.phase === 'active'
         && (options.weeks === undefined || result.intervals < options.weeks)) {
         const before = getState();
@@ -308,6 +324,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         fatigueObserver?.capture('afterOffers',afterOffers);
         manager.weekly();
         if (cardPolicy && getState().facilities !== afterOffers.facilities) observeBlueprints(getState());
+        missionPolicy?.weekly();
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
         fatigueObserver?.capture('beforeRotation',getState());
@@ -329,7 +346,13 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       }
       const state = getState();
       const status = state.sacked ? 'sacked' : state.competitions!.leagueCareer!.phase === 'next-season-choice' ? 'complete' : 'partial';
-      result.seasons.push(sample(state, status));
+      const ended = sample(state, status);
+      result.seasons.push(ended);
+      // No player is left away at a season's end (#1000), and the coach's confirms all went through.
+      // A 'partial' season was cut short by `weeks` mid-season, where a man can fairly still be out.
+      const away = status === 'partial' ? null : state.clubLoop?.missions?.out;
+      if (away) throw new Error(`${away.playerName} is still away on ${away.missionId} at the season's end`);
+      if (ended.missions?.failures.length) throw new Error(`mission policy: ${ended.missions.failures.join('; ')}`);
       roundTrip(`season-${season}-${status}`);
       if (status !== 'complete' || season === options.seasons || (options.weeks !== undefined && result.intervals >= options.weeks)) break;
       chooseLeague(startingDivision);
@@ -389,6 +412,20 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
     const locked = (id: FacilityDefId) => finished.filter(s => !s.blueprints!.progress[id]?.unlocked).length;
     const either = finished.filter(s => !['physioCentre', 'medicalBay'].every(id => s.blueprints!.built.includes(id as FacilityDefId))).length;
     lines.push('', `Of ${finished.length} careers that finished season one, ${missing('physioCentre')} finished without a built Physio Centre, ${missing('medicalBay')} without a built Medical Bay, and ${either} without at least one of the two. Physio Centre remained locked in ${locked('physioCentre')} careers and Medical Bay in ${locked('medicalBay')}.`);
+  }
+  if (results.some(r => r.missions)) {
+    lines.push('', '## Missions and the scouts (#1000)', '',
+      'Offers turned up (random + after a long injury), taken and lapsed; Smarts made, spent on the Bush Bus and on the scouts, and left at the season\'s end.', '',
+      '| Persona | Difficulty | Seed | Season | Roundabout offered / taken / lapsed | Cash | Bush Bus offered / taken / lapsed | Recruits found / signed | Scouts sent | Smarts made | On the bus | On the scouts | Smarts left | Away at the end |',
+      '| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |');
+    for (const result of results) for (const s of result.seasons) if (s.missions) {
+      const m = s.missions;
+      const offered = (id: 'roundabout' | 'bushBus') => `${m.offered[id].random}${m.offered[id].longInjury ? ` + ${m.offered[id].longInjury}` : ''} / ${m.taken[id]} / ${m.lapsed[id]}`;
+      lines.push(`| ${[result.persona, result.difficulty, result.seed, s.season, offered('roundabout'), m.roundaboutCash, offered('bushBus'),
+        `${m.recruits} / ${m.recruitsSigned}`, m.scoutsSent, m.smartsMade, m.smartsOnBus, m.smartsOnScouts, m.smartsEnd, m.outAtEnd ? 'yes' : 'no'].join(' | ')} |`);
+    }
+    const all = results.flatMap(r => r.seasons.flatMap(s => (s.missions ? [s.missions] : [])));
+    lines.push('', 'Per season, over every season above:', '', missionSeasonMarkdown([missionSeasonRow('All', all)]));
   }
   const problems = results.flatMap(r => r.problems.map(p => `- ${r.pack}/${r.persona}/${r.difficulty}/${r.seed}: ${p}`));
   return [...lines, '', '## Problems', ...(problems.length ? problems : ['None.']), ''].join('\n');

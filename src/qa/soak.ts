@@ -70,6 +70,13 @@ export interface SoakOptions {
   cardWeek?: boolean;
   bonusEvents?: BonusEventCohort;
   observeFatigue?: boolean;
+  /**
+   * League personas with the club loop on (#1000): the coach takes mission offers and
+   * sends the scouts (src/qa/personas/missions.ts). Omitted, no persona touches either.
+   */
+  missions?: boolean;
+  /** League personas (#1000): buildings placed free before season 1, for a fixed club setup. */
+  buildings?: { defId: FacilityDefId; level: 1 | 2 | 3 }[];
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
   /** Start from a save of this version (built from the fresh game) instead of v-current. */
@@ -586,6 +593,13 @@ function seatTheCrowd(): void {
 export function buildFirstFree(defId: FacilityDefId): boolean {
   const s = getState();
   if (!isFacilityOpen(s, defId)) return false;
+  const spot = firstFreeSpot(s, defId);
+  // The same order as placement.ts: place, then pay.
+  return !!spot && !!addFacility(defId, spot.x, spot.y, 1, FACILITY_CATALOG[defId].cost);
+}
+
+/** The first free spot for `defId` (top-left scan), or null when it fits nowhere. */
+export function firstFreeSpot(s: GameState, defId: FacilityDefId): { x: number; y: number } | null {
   const def = FACILITY_CATALOG[defId];
   const taken = new Set<string>();
   for (const f of s.facilities) {
@@ -598,13 +612,10 @@ export function buildFirstFree(defId: FacilityDefId): boolean {
   };
   for (let y = 0; y + def.footprint.h <= GRID_H; y++) {
     for (let x = 0; x + def.footprint.w <= GRID_W; x++) {
-      if (!fits(x, y)) continue;
-      // The same order as placement.ts: place, then pay.
-      if (!addFacility(defId, x, y, 1, def.cost)) return false;
-      return true;
+      if (fits(x, y)) return { x, y };
     }
   }
-  return false;
+  return null;
 }
 
 /** Sign `p`, returning the fee actually paid (or null when the signing failed). */
