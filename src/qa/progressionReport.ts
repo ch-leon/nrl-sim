@@ -4,7 +4,7 @@
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
 import { openClubLoop, type ClubLoopState, type GameState, type PlacedFacility, type Player } from '../core/state';
-import { DRILLS } from '../data/drills';
+import { DRILLS, drillDef } from '../data/drills';
 import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { MISSIONS, type MissionId } from '../data/missions';
 import { generatePlayerAround, overallRating, POSITION_GROUPS, shownStats } from '../data/player';
@@ -17,7 +17,7 @@ import { settleMissionOffers } from '../systems/missionOffers';
 import { applyMission, missionOptionBlock, type MissionPreview } from '../systems/missions';
 import { createCeilings, potentialStars } from '../systems/potential';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
-import { applyMatchXp, facilityXpMultiplier, spendByFocus, trainWeek } from '../systems/training';
+import { applyMatchXp, facilityXpMultiplier, injuryRecoveryPerWeek, spendByFocus, trainWeek } from '../systems/training';
 import { makeRng } from '../utils/rng';
 import { chooseMissionPlayer, MISSION_PRIORITY } from './personas/missions';
 
@@ -130,6 +130,7 @@ export interface ProgressionReport {
   rows: ProgressionRow[];
   /** #964: the matchday 13 over the same three seasons, XP without the building bonus plus drills. */
   drills: DrillRow[];
+  moonBoot: ReturnType<typeof runMoonBootSetup>;
   /** #1000: the drill setups for a squad of 17 (the 13 and four reserves), without and with missions. */
   missions: MissionRow[];
 }
@@ -408,6 +409,37 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
   }));
 }
 
+/** One stat drill a week during a three-week match injury, with and without a worn-in boot. */
+function runMoonBootSetup(player: Player) {
+  const drill = drillDef('milkCrateMaxOut')!;
+  const facilities = place([drill.building], 3);
+  const injuredWeeks = 3;
+  const weekly = weeklyProduction(facilities);
+  const recovery = injuryRecoveryPerWeek(facilities);
+  const measure = (withBoot: boolean) => {
+    let career = { squad: [{ ...player, injuredWeeks }], clubLoop: openClubLoop(1) };
+    let sessions = 0;
+    let points = 0;
+    for (let week = 0; week < injuredWeeks; week++) {
+      // The building pays for one session each week, in both arms.
+      const club = { ...drillClubOf(career, facilities), balance: weekly,
+        ...(withBoot ? { moonBootWearerId: player.id } : {}) };
+      const result = previewDrill(club, drill.id, [player.id]);
+      if (result.ok) {
+        career = applyDrill(career, result.preview);
+        sessions++;
+        points += result.preview.players[0]!.gain;
+      } else if (result.blocked?.[0]?.block !== 'injured') {
+        throw new Error(`Moon Boot setup refused: ${result.message}`);
+      }
+      // Ordinary recovery. No treatment facilities in either arm.
+      career.squad = career.squad.map(p => ({ ...p, injuredWeeks: Math.max(0, p.injuredWeeks - recovery) }));
+    }
+    return { sessions, points };
+  };
+  return { drill: drill.name, injuredWeeks, withoutBoot: measure(false), withBoot: measure(true) };
+}
+
 /** The default full run measures 3 age bands × 3 potential tiers × 3 XP setups. */
 export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): ProgressionReport {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Seed must be a 32-bit unsigned integer');
@@ -474,12 +506,14 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
     workload: fixture.seasons.map((matches, i) => ({ season: i + 1, matches: [...matches.values()].map(m => m.receipt) })),
     rows,
     drills: runDrillSetups(fixture, benchSeed),
+    moonBoot: runMoonBootSetup(base),
     missions: runMissionArms(fixture, benchSeed, reserveSeed, scheduleSeed),
   };
 }
 
 export function progressionReportMarkdown(report: ProgressionReport): string {
   const signed = (n: number): string => `${n < -0.0005 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
+  const { moonBoot } = report;
   return [
     '# Three-season XP progression',
     '',
@@ -501,6 +535,15 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '| Drill setup | Weekly Electrolytes / Smarts | Season | Sessions | Drill points (full rate) | XP points | Total |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.drills.flatMap(d => d.seasons.map(y => `| ${d.setup} | ${d.weekly.electrolytes} / ${d.weekly.smarts} | ${y.season} | ${y.sessions} | ${signed(y.drillPoints)} (${signed(y.fullRatePoints)}) | ${signed(y.xpPoints)} | ${signed(y.drillPoints + y.xpPoints)} |`)),
+    '',
+    '## Moon Boot (#1008)',
+    '',
+    `The same 25-year-old prop attempts ${moonBoot.drill} once per week of a ${moonBoot.injuredWeeks}-week injury, paid for by a level-3 Weights Room. Both setups use the same prices, ceilings and ordinary recovery.`,
+    '',
+    '| Gear | Sessions while injured | Stat points |',
+    '| --- | ---: | ---: |',
+    `| None | ${moonBoot.withoutBoot.sessions} | ${signed(moonBoot.withoutBoot.points)} |`,
+    `| Worn-in Moon Boot | ${moonBoot.withBoot.sessions} | ${signed(moonBoot.withBoot.points)} |`,
     '',
     '## Missions (#1000)',
     '',

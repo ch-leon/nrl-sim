@@ -31,6 +31,7 @@ import { hasStaff } from './staff';
 import { applyMatchStats, recordMatchAward } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
+import { wornGear } from './gear';
 import { awayPlayerIds } from './playerAssignments';
 import { autoPick, describeFills, resolveLineup } from './lineup';
 import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -141,7 +142,8 @@ export function resumePlayerMatch(): boolean {
 function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: ReadonlySet<string>): string[] {
   const own = injuries.filter((inj) => inj.teamId === PLAYER_ID);
   if (own.length === 0) return [];
-  let squad = getState().squad;
+  const state = getState();
+  let squad = state.squad;
   const toasts: string[] = [];
   for (const inj of own) {
     const idx = squad.findIndex((p) =>
@@ -149,10 +151,15 @@ function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: Re
     );
     if (idx < 0) continue;
     const cur = squad[idx]!;
-    const weeks = Math.max(cur.injuredWeeks, inj.weeks);
+    const worn = wornGear(state, cur.id);
+    const helmet = worn?.wornIn && worn.item.id === 'nogginBucket' ? worn.item : null;
+    const shortened = helmet ? Math.max(1, inj.weeks - 1) : inj.weeks;
+    const weeks = Math.max(cur.injuredWeeks, shortened);
     if (weeks === cur.injuredWeeks) continue;
     squad = squad.map((p, i) => (i === idx ? { ...p, injuredWeeks: weeks } : p));
-    toasts.push(`${cur.name} injured — out ${weeks}w`);
+    toasts.push(helmet && shortened < inj.weeks
+      ? `${helmet.name} took the worst of it. ${cur.name} is out ${weeks} ${weeks === 1 ? 'week' : 'weeks'} instead of ${inj.weeks}.`
+      : `${cur.name} injured — out ${weeks}w`);
   }
   if (toasts.length > 0) setState({ squad });
   return toasts;

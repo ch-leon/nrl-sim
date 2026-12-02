@@ -10,7 +10,9 @@ import { currentDecree } from './cardBonuses';
 
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { clubLoopOn } from './clubLoop';
+import { wornGear } from './gear';
 import { awayPlayerIds } from './playerAssignments';
+import { bus } from '../core/events';
 import { getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { STAT_MAX, PROGRESSION } from '../config';
@@ -267,12 +269,22 @@ export function applyInjuries(state: GameState): GameState {
   const recovery = injuryRecoveryPerWeek(state.facilities);
 
   let changed = false;
+  const gearNews: string[] = [];
   const squad = state.squad.map((p) => {
     if (p.injuredWeeks <= 0) return p;
     changed = true;
-    return { ...p, injuredWeeks: Math.max(0, p.injuredWeeks - recovery) };
+    const worn = wornGear(state, p.id);
+    const tape = worn?.wornIn === true && worn.item.id === 'strappingTape';
+    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(tape));
+    if (tape && p.injuredWeeks > recovery) {
+      gearNews.push(`${worn.item.name} got ${p.name} a week back.`);
+    }
+    return { ...p, injuredWeeks };
   });
   if (changed) setState({ squad });
+  if (getState().squad === squad) {
+    for (const text of gearNews) bus.emit('ui:notify', { text, kind: 'info', from: 'coach' });
+  }
   return getState();
 }
 
