@@ -9,14 +9,14 @@ import { preparePack, selectPack } from '../../src/content';
 import { TRAINING_FOCI, setSpendMode } from '../../src/systems/training';
 import { shownStats } from '../../src/data/player';
 import { PERSONAS, personaById } from '../../src/qa/personas';
-import { runLeaguePersona } from '../../src/qa/personas/league';
+import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
 import { createCardPolicy } from '../../src/qa/personas/cardWeek';
 import { cardHandView, plantCard, takeCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { createPersonaManager, effectValue } from '../../src/qa/personas/policy';
 import { measuredMatch } from '../../src/qa/soak';
 import { careerRoundTrip, observeCareer, type CareerMatch } from '../../src/qa/personas/metrics';
-import { boardNotes, compareBaseline, makeBaseline, outliers, personaReport, summarisePersonas } from '../../src/qa/personas/report';
+import { boardNotes, clubLoopNotes, compareBaseline, makeBaseline, outliers, personaReport, summarisePersonas } from '../../src/qa/personas/report';
 import { runSoak, FINANCE_LINES, type SoakResult } from '../../src/qa/soak';
 
 const stable = ({ ms: _elapsed, ...r }: SoakResult) => r;
@@ -85,6 +85,31 @@ describe('AI personas (#534)', () => {
     expect(withoutCards.seasons[0]).toMatchObject({cardsKept:{}, cardsPlayed:{}, strikes:0, startersAbove60:0});
     expect(withoutCards.seasons[0]!.blueprints).toBeUndefined();
   }, 30_000);
+
+  it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
+    const spec = { seed: 7919, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+      difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
+    const loop = await runLeaguePersona(spec);
+    expect(loop.problems).toEqual([]);
+    const season = loop.seasons[0]!;
+    expect(season.clubLoop).toBeDefined();
+    expect(season.clubLoop!.outreachDays).toBeGreaterThanOrEqual(1);
+    expect(season.clubLoop!.supporters).toBeGreaterThanOrEqual(330);
+    expect(season.clubLoop!.snags).toBeGreaterThanOrEqual(0);
+    const md = leaguePersonaMarkdown([loop]);
+    expect(md).toContain('| Supporters | Snags banked | Outreach days |');
+    expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} |`);
+    const cards = await runLeaguePersona({ ...spec, weeks: 6, cardWeek: true });
+    expect(cards.problems).toEqual([]);
+    expect(cards.seasons[0]!.clubLoop).toBeUndefined();
+  }, 60_000);
+
+  it('the career report lists supporters, Snags banked and outreach days at each club loop season end (#989)', () => {
+    const seasons = [{ season: 1, completed: true, clubLoop: { supporters: 1440, snags: 55, outreachDays: 8 } },
+      { season: 2, completed: false, clubLoop: { supporters: 1470, snags: 12, outreachDays: 1 } }, { season: 3, completed: true }] as unknown as Parameters<typeof clubLoopNotes>[0];
+    expect(clubLoopNotes(seasons)).toEqual(['- S1: 1,440 supporters, 55 Snags banked, 8 outreach days.',
+      '- S2 (unfinished): 1,470 supporters, 12 Snags banked, 1 outreach day.']);
+  });
 
   it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {
     const config = personaById('min-maxer');

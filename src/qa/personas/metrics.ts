@@ -15,6 +15,8 @@ import type { PlayId } from '../../data/plays';
 import type { SaveRepair } from '../../core/saveValidation';
 import type { MatchResult, TeamSheet } from '../../sim/events';
 import type { WeekLog } from './types';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { supporterCount } from '../../systems/supporters';
 
 export interface CareerMatch {
   season: number;
@@ -60,6 +62,8 @@ export interface CareerSeason {
   pointsSpent: number;
   starsGained: number;
   players: SeasonPlayer[];
+  /** Club loop careers only (#989): supporters and Snags banked when the season closed, and outreach days booked in it. */
+  clubLoop?: { supporters: number; snags: number; outreachDays: number };
   /** Judged board goals for this season, and whether the board sacked the club. */
   board?: {
     sacked: boolean;
@@ -193,6 +197,7 @@ export function observeCareer(rating: (s: GameState) => number) {
   let finance = emptyFinance();
   let weekFinance = emptyFinance();
   let madeFinals = false;
+  let outreachDays = 0;
   let active: Events['match:started'] | undefined;
   let expected: { season: number; round: number; tactics: TeamTactics } | undefined;
   let matched = false;
@@ -323,12 +328,14 @@ export function observeCareer(rating: (s: GameState) => number) {
       xpGained: rows.reduce((n, d) => n + d.xpGained, 0), xpTraining: rows.reduce((n, d) => n + d.xpTraining, 0),
       xpMatch: rows.reduce((n, d) => n + d.xpMatch, 0), levelUps: rows.reduce((n, d) => n + d.levelUps, 0),
       pointsSpent: rows.reduce((n, d) => n + d.pointsSpent, 0), starsGained: rows.reduce((n, d) => n + d.starsGained, 0),
-      players: s.squad.map(playerRow), ...(board ? { board } : {}) };
+      players: s.squad.map(playerRow), ...(board ? { board } : {}),
+      ...(clubLoopOn(s) ? { clubLoop: { supporters: supporterCount(s.reputation), snags: s.clubLoop.snags, outreachDays } } : {}) };
   }
   function afterWeek(log?: WeekLog): void {
     const s = getState();
     metrics.weeks++;
     minMoney = Math.min(minMoney, s.money);
+    if (log?.outreach) outreachDays++;
     if (opened) {
       const snap = opened;
       const before = new Map(snap.squad.map(p => [p.id, p]));
@@ -393,7 +400,7 @@ export function observeCareer(rating: (s: GameState) => number) {
       metrics.seasons.push(seasonSample(true));
       currentSeason = s.season;
       seasonStartElapsed = metrics.weeks;
-      minMoney = s.money; finance = emptyFinance(); madeFinals = false;
+      minMoney = s.money; finance = emptyFinance(); madeFinals = false; outreachDays = 0;
     } else if (s.week > 1 && finalsSeeds(s).includes(s.clubId) && s.league.fixtures.some(f => isFinalsRound(f.round))) madeFinals = true;
     weekStartMoney = null;
     weekFinance = emptyFinance();

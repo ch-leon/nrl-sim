@@ -35,6 +35,8 @@ export interface WeekLog {
   tactics: string;
   setPlays: string[];
   calling: 'ai' | 'none';
+  /** The outreach day booked this week in a club loop career (#989). */
+  outreach?: string;
 }
 export function emptyWeekLog(): WeekLog {
   return { focus: '', signings: [], releases: [], facilities: [], staff: [], events: [], tactics: '', setPlays: [], calling: 'none' };
