@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { SPONSORS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { getState, loadState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
@@ -138,7 +139,7 @@ describe('gear payouts in the League interval', () => {
     expect(readMatchReportIncome(stored, view)?.bootDeal).toBe(200);
     finishInWhiteBoots(match);
     expect(getState()).toBe(stored);
-    expect(migrateState({ ...stored, version: 58 }).ok).toBe(false);
+    expect(migrateState({ ...stored, version: SPONSORS_SAVE_VERSION }).ok).toBe(false);
     const forged = structuredClone(stored);
     forged.matchIncome.find(r => r.receipt?.bootDeal)!.receipt!.bootDeal = 201;
     expect(migrateState(forged).ok).toBe(false);
@@ -157,7 +158,7 @@ describe('gear payouts in the League interval', () => {
     const old = reload();
     expect(paid(old)).toBe(0);
     expect(bootDeals(old)).toEqual([]);
-    expect(migrateState({ ...old, version: 58 })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
+    expect(migrateState({ ...old, version: SPONSORS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     const resumed = kickoff();
     expect(resumed.live.resumeAt).toBe(50);
     let fail = true;
