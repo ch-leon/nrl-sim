@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 What's in the game, with the PR that added each.
 
@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Club loop: earn gear.** With Card Week off, win an Open Cup tie, either of Mick’s contests or a League title, or have a player ruled out for three weeks. Each source adds its own item to Squad ▸ ⋯ ▸ Kit bag once. Mick names the item and its effect in News.
+- **Club loop: earn gear.** With Card Week off, win a played Open Cup tie, either of Mick’s contests or a League title, or have a player ruled out for three weeks. Each source adds its own item to Squad ▸ ⋯ ▸ Kit bag once. Mick names the item and its effect in News. [PR #1054](https://github.com/ch-leon/nrl-sim/pull/1054)
 
 - **Club loop gear: the boot deal and White Boots.** Worn-in Sports Store Specials bring in 2.5% of the League match base when the wearer starts ($200 in Local), listed as Boot deal in the match report. Worn-in White Boots bring in 30 supporters when the wearer scores a try at home in the League, up to twice a season and up to 3,300 supporters. Both pay when the slot settles. [PR](https://github.com/ch-leon/nrl-sim/pull/1048)
 
