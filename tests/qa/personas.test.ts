@@ -9,7 +9,7 @@ import { preparePack, selectPack } from '../../src/content';
 import { TRAINING_FOCI, setSpendMode } from '../../src/systems/training';
 import { shownStats } from '../../src/data/player';
 import { PERSONAS, personaById } from '../../src/qa/personas';
-import { runLeaguePersona } from '../../src/qa/personas/league';
+import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
 import { createCardPolicy } from '../../src/qa/personas/cardWeek';
 import { cardHandView, plantCard, takeCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -85,6 +85,24 @@ describe('AI personas (#534)', () => {
     expect(withoutCards.seasons[0]).toMatchObject({cardsKept:{}, cardsPlayed:{}, strikes:0, startersAbove60:0});
     expect(withoutCards.seasons[0]!.blueprints).toBeUndefined();
   }, 30_000);
+
+  it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
+    const spec = { seed: 7919, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+      difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
+    const loop = await runLeaguePersona(spec);
+    expect(loop.problems).toEqual([]);
+    const season = loop.seasons[0]!;
+    expect(season.clubLoop).toBeDefined();
+    // Seed 7919, 12 weeks: 4 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
+    // (36) is the one day it can afford, booked once; its +30 is the only move in the count.
+    expect(season.clubLoop).toEqual({ supporters: 1230, snags: 12, outreachDays: 1 });
+    const md = leaguePersonaMarkdown([loop]);
+    expect(md).toContain('| Supporters | Snags banked | Outreach days |');
+    expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} |`);
+    const cards = await runLeaguePersona({ ...spec, weeks: 6, cardWeek: true });
+    expect(cards.problems).toEqual([]);
+    expect(cards.seasons[0]!.clubLoop).toBeUndefined();
+  }, 60_000);
 
   it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {
     const config = personaById('min-maxer');

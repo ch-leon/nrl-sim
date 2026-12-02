@@ -95,6 +95,12 @@ export function outreachOptions(state: GameState): OutreachOption[] {
   return OUTREACH_DAY_IDS.map(id => ({ day: OUTREACH_DAYS[id], block: outreachBlock(state, OUTREACH_DAYS[id]) }));
 }
 
+/** The cheapest day that can run now (ties in catalogue order), or null: what the QA coaches book (#989). */
+export function cheapestOutreach(state: GameState): OutreachDayDef | null {
+  return outreachOptions(state).filter(o => o.block === null).map(o => o.day)
+    .reduce<OutreachDayDef | null>((best, d) => (best === null || d.cost < best.cost ? d : best), null);
+}
+
 /** What opens a day, as the coach reads it: "Needs a Canteen", "Needs 1,800 supporters". */
 export function outreachLockText(day: OutreachDayDef): string {
   const u = day.unlock;
