@@ -7,12 +7,12 @@ export const COACH_NAME = 'Mick Dorney';
 export const COACH_ROLE = 'Football manager';
 
 export const SUMMARY_REMARKS = {
-  loss: 'That is a heavy week on the books; check the costs before spending again.',
-  injury: 'We have men on the sidelines; check the lineup before the next match.',
-  worried: 'The board needs progress; start with the objective furthest off track.',
-  watching: 'The board is watching; keep the season goals in view.',
-  good: 'The books are ahead this week; keep some aside for the lean ones.',
-  quiet: 'A quiet week; keep the training going and the bills covered.',
+  loss: 'The books copped a hiding. Check the costs before you spend again.',
+  injury: "We've got injuries. Check the lineup before the boys run out again.",
+  worried: "The board wants to see progress. Start with the goal that's furthest off the mark.",
+  watching: "The board's got an eye on us. Keep those season goals handy.",
+  good: "We're ahead on the books. Don't shout the bar with it. Lean weeks are coming.",
+  quiet: 'Quiet week. Keep the paddock honest and the bills paid.',
 } as const;
 
 /** A heavy loss costs at least as much as all the week's income (minimum $5k). */
@@ -26,13 +26,13 @@ export function summaryRemark(v: WeekSummary): string {
 }
 
 export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
-  billboardSponsor: 'A billboard pays once; weigh it against what the club stands for.',
-  starPayRise: 'A pay rise stays on the books long after the argument is over.',
-  tvFeature: 'Cameras do not win matches; keep the squad on the job.',
-  fanDay: 'Supporters keep a club alive; check we can cover the cost.',
-  charityGala: 'A club has neighbours as well as opponents.',
-  homesick: 'A young player needs more than a training schedule.',
-  preseasonCamp: 'A camp costs money; make sure the work is worth it.',
+  billboardSponsor: 'Five grand for a billboard on the hill. One-off money. Reckon the fans will have a few words about whose name goes up there.',
+  starPayRise: "The group chat will move on. The bigger pay packet won't.",
+  tvFeature: "Let the cameras roll. Make sure the boys remember there's a game on.",
+  fanDay: 'The fans keep us going. Check we can cover the sizzle before we fire up the barbie.',
+  charityGala: 'The kids at the hospital are part of our patch. Good chance to show up for them.',
+  homesick: "The kid misses home. An extra lap won't fix that.",
+  preseasonCamp: "If we're paying for a camp, make sure the boys do more than work on their tans.",
 };
 
 /** Compact enough for a tutorial bar, with the role available to assistive tools. */
