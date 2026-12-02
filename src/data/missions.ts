@@ -1,7 +1,8 @@
 // src/data/missions.ts — the club loop's missions (Stage 3a,
 // docs/specs/club-loop-stage-3a.md). Static data only: the ids a save accepts
-// (#992) and the catalogue (#995). The rules that say who can go and preview a
-// trip live in systems/missions.ts. Playtest defaults: #547 owns tuning.
+// (#992), the catalogue (#995) and how offers turn up (#996). The rules that say
+// who can go and preview a trip live in systems/missions.ts. Playtest defaults:
+// #547 owns tuning.
 import type { ClubCurrency, FacilityDefId } from './facility';
 
 /** The missions a save may name. Show and Tell and The Long Lunch join when Stage 2 and 3b build them. */
@@ -24,6 +25,24 @@ export const MISSION_LAST_AWAY_WEEK = 23;
 
 /** Only one of the club's best this-many players can go (decision 2): the absence has to cost something. */
 export const MISSION_FIRST_GRADE = 9;
+
+/** An offer stays open this many weeks: the week it turns up and the next two (#996). */
+export const MISSION_OFFER_WEEKS = 3;
+
+/** A squad player out this many weeks or more is a long injury: the bush clubs hear about it. */
+export const MISSION_LONG_INJURY_WEEKS = 3;
+
+/** How a mission turns up at random (#996): its chance each week, and the weeks after
+ *  it last turned up before it can turn up again. Playtest defaults: #547 owns them. */
+export interface MissionOfferRule {
+  chance: number;
+  gapWeeks: number;
+}
+
+export const MISSION_OFFER_RULES: Readonly<Record<MissionId, MissionOfferRule>> = {
+  roundabout: { chance: 1 / 4, gapWeeks: 4 },
+  bushBus: { chance: 1 / 8, gapWeeks: 6 },
+};
 
 /** What a mission brings back: a fixed sum, or one recruit in the position group the coach asks for. */
 export type MissionRewardDef = { kind: 'cash'; amount: number } | { kind: 'recruit' };

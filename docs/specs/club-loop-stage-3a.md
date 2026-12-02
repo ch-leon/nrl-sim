@@ -3,8 +3,10 @@
 Stage 3a of the club loop, approved by Leon on 2 December 2026 with the choices
 listed under Decisions. Work item PP-23 (Stage 3: missions and sponsors) covers this
 and the sponsors spec (Stage 3b), which is written separately. Built so far: the save
-([#992](https://github.com/ch-leon/nrl-sim/issues/992)) and the mission rules
-([#995](https://github.com/ch-leon/nrl-sim/issues/995)).
+([#992](https://github.com/ch-leon/nrl-sim/issues/992)), the scouts' rules
+([#993](https://github.com/ch-leon/nrl-sim/issues/993)), the mission rules
+([#995](https://github.com/ch-leon/nrl-sim/issues/995)) and offers
+([#996](https://github.com/ch-leon/nrl-sim/issues/996)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -128,6 +130,46 @@ for every League slot that settles, in the same change as the weekly pay.
   offers.
 - **Other stages add triggers** by posting an offer: `postMissionOffer(state,
   missionId, why)`. The offer then follows every rule above.
+
+Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/missionOffers.ts`):
+
+- **When it runs.** `settleMissionOffers` runs in `finishLeagueInterval` for the slot
+  that has just settled, beside `payClubLoopSlot` and under the same marker
+  (`clubLoopSlotDue`), on the career as it moves to the next week. So "the week" an
+  offer turns up in is the week the club is now on: an offer posted as Week 4 settles
+  is open from Week 5. It first lapses the offers past their time, then rolls for each
+  mission. Run twice on one slot it changes nothing more.
+- **The window.** An offer records the calendar count it turned up at (`offeredAt`)
+  and the last count it is open (`lapsesAfter`, two more), and lapses as the next
+  slot settles. Near the finals the window is cut to the last week the mission can
+  leave (Week 23, or Week 22 for the Bush Bus), so `lapsesAfter` is always the real
+  last week. The season's final slot lapses anything still open, so no offer carries
+  into the next season.
+- **The gaps** count from the slot it last turned up in (`lastOffered`), in the same
+  season only. (In a League career the calendar count carries on into the next
+  season while the week starts again at 1; save validation reads counts season by
+  season, so the gap does too.)
+- **The dice** are `missionOfferRoll`: mulberry32 seeded with a hash of the career's
+  `scheduleSeed` (set once when the League career starts, and kept every season), the
+  season, the week and the mission.
+- **A long injury** is a squad player whose injury count went up during the slot to
+  three weeks or more (recovery only takes weeks off, so a rise is a new knock). It is
+  read from the week's checkpoint and the settled career; nothing new is saved. The
+  Bush Bus still needs its Scout Office and its gap.
+- **The numbers** sit beside the catalogue in `src/data/missions.ts`:
+  `MISSION_OFFER_RULES` (each mission's chance and gap), `MISSION_OFFER_WEEKS` (3)
+  and `MISSION_LONG_INJURY_WEEKS` (3).
+- **The reminder.** `closingEventOpportunities` adds a row for each open offer that
+  would lapse before the advance ends and could be taken now (no `missionOptionBlock`:
+  an offer blocked by a mission already out, or by too little Smarts, is not named).
+  Its key names the offer, so acknowledging it once covers that offer only. A
+  fast-forward stops with "Open the New Roundabout: the offer lapses this week." The
+  reminder's Review button opens the Events list, which does not list offers until
+  the Missions screen ([#999](https://github.com/ch-leon/nrl-sim/issues/999)).
+- **News and toasts.** Each offer that turns up posts one line from Mick, naming the
+  mission, what it is and the last week to take it ("Take it by Week 9."). Each lapse
+  posts one line ("Open the New Roundabout has lapsed. The roundabout opened itself.
+  Nobody noticed."). They are posted after the slot is saved.
 
 For scale: the Roundabout turns up about twice a season, and the Bush Bus about
 twice for a club with a Scout Office, more in a season with long injuries.
@@ -339,7 +381,7 @@ Stage 3a adds two parts to `GameState.clubLoop`.
 | Key | Holds |
 | --- | --- |
 | `missions.offers` | The offers open now: for each, the mission's id, the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) it turned up at, the count it lapses after, and why it turned up (`random`, or a trigger's name) |
-| `missions.lastOffered` | For each mission that has ever turned up: the slot it last turned up in, as `{ season, elapsedIntervals }` (the calendar count starts again each season) |
+| `missions.lastOffered` | For each mission that has ever turned up: the slot it last turned up in, as `{ season, elapsedIntervals }` (save validation reads calendar counts season by season) |
 | `missions.out` | The mission that is away now, or `null`: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group, or `null`), and the Smarts paid |
 | `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `null` when called home) |
 | `recruitRefresh` | `{ season, used }`: how many times the scouts have gone out in that season |
@@ -347,8 +389,8 @@ Stage 3a adds two parts to `GameState.clubLoop`.
 Built in [#992](https://github.com/ch-leon/nrl-sim/issues/992): the types are `MissionsState` and its parts in
 `src/core/state.ts`, and the ids the save accepts are in `src/data/missions.ts`
 (`MISSION_IDS`: `roundabout`, `bushBus`; offer reasons `random`, `longInjury`;
-reward kinds `cash`, `recruit`). Offers are this season's: an offer still open when
-the season rolls over would fail the calendar check, so [#996](https://github.com/ch-leon/nrl-sim/issues/996) lapses them first.
+reward kinds `cash`, `recruit`). Offers are this season's: [#996](https://github.com/ch-leon/nrl-sim/issues/996)
+lapses every open offer as the season's final slot settles, before the rollover.
 
 The Bush Bus recruit is an ordinary player in the open pool. He is pinned to the
 Recruit list while a receipt from the current season names him; no new field goes on
