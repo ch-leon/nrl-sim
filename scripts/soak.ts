@@ -16,6 +16,10 @@
 //   npm run soak -- --personas all --card-week   normal League career with the Card Week extension
 //   npm run soak -- --personas all --career-mode league   matched normal League control, no cards
 //   npm run soak -- --career-agency --jobs 4   fixed 44-seed, two-season AU Normal managed/idle gate
+//   npm run soak -- --personas all --career-mode league --missions --seasons 3   the League control with the
+//                                        coaches taking missions and sending the scouts (#1000)
+//   npm run soak -- --personas casual-weekly --career-mode league --missions --buildings scoutOffice:1,videoRoom:1
+//                                        the same, from a club with those buildings placed free before season 1
 //
 // Since the switch-over to the live match sim (BAK-207 Phase 4) every match the
 // player's club plays is a whole live match, about 15 s a season headless, so the
@@ -42,6 +46,7 @@ import { PERSONAS, personaById } from '../src/qa/personas';
 import { compareBaseline, makeBaseline, personaDiaryFiles, personaReport, summarisePersonas, type PersonaBaseline } from '../src/qa/personas/report';
 import { attackVsDefence, fieldedTable, levelWinRates, measuredMatch, shapeTable, offTheLevelMean, runSoak, styleTable, summariseSeasons, tallyNet, LEVEL_OFF_MEAN, STYLE_GAP_BAND, type FinanceLine, type SoakOptions, type SoakResult } from '../src/qa/soak';
 import { DIFFICULTIES, type Difficulty } from '../src/config';
+import { FACILITY_CATALOG, type FacilityDefId } from '../src/data/facility';
 import { applyTuning } from '../src/match/league/tuning';
 import { shardCases } from '../src/qa/shard';
 import { careerAgencyCases, careerAgencyMarkdown, careerAgencyReport } from '../src/qa/careerAgency';
@@ -50,7 +55,7 @@ import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } fro
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -72,6 +77,16 @@ if (args.includes('--career-mode') && careerMode !== 'league') throw new Error('
 const leaguePersonas = cardWeek || careerMode === 'league';
 if (leaguePersonas && !personaConfigs) throw new Error('--career-mode league and --card-week require --personas');
 const observeFatigue = args.includes('--observe-fatigue');
+// #1000: missions are a League career with Card Week off (the club loop).
+const missions = args.includes('--missions');
+if (missions && (careerMode !== 'league' || cardWeek)) throw new Error('--missions requires --career-mode league without --card-week');
+const buildingsArg = str('buildings');
+if (args.includes('--buildings') && (!missions || !buildingsArg)) throw new Error('--buildings requires --missions and a list such as scoutOffice:1,videoRoom:3');
+const buildings = buildingsArg?.split(',').map((entry) => {
+  const [defId, level] = entry.split(':');
+  if (!defId || !(defId in FACILITY_CATALOG) || !['1', '2', '3'].includes(level ?? '')) throw new Error(`--buildings: bad entry ${entry}`);
+  return { defId: defId as FacilityDefId, level: Number(level) as 1 | 2 | 3 };
+});
 if (observeFatigue && !leaguePersonas) throw new Error('--observe-fatigue requires a League persona run');
 const bonusEvents = str('bonus-events') as BonusEventCohort | undefined;
 if (args.includes('--bonus-events') && (!leaguePersonas || !bonusEvents || !BONUS_EVENT_COHORTS.includes(bonusEvents))) {
@@ -128,7 +143,7 @@ if (agency) specs.push(...careerAgencyCases());
 else for (let seed = 1; seed <= seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
-      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
+      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
     }
   } else if (difficulties) {
     for (const difficulty of difficulties) {
@@ -179,6 +194,7 @@ if (leaguePersonas) {
   writeFileSync(machinePath, JSON.stringify({
     schema: 1, careerMode: 'league', cardWeek, pack, seasons, seeds, ...(bonusEvents ? {bonusEvents} : {}),
     ...(observeFatigue ? {observeFatigue} : {}),
+    ...(missions ? {missions} : {}), ...(buildings ? {buildings} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
     liveRivals, tuning, match: measuredMatch(), results,
   }));
