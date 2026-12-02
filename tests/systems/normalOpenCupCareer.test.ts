@@ -15,6 +15,7 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal } from '../../src/systems/openCupEntryCommit';
 import { competitionHonours } from '../../src/systems/competitionRewards';
 import { openCupByes } from '../../src/systems/openCup';
+import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
 import { bytes, firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
@@ -197,6 +198,31 @@ it('wins two normal Australian cups across a league change and preserves both ho
   badVersion.competitionRewards.find(r => r.season === 1)!.definitionVersion++;
   expect(migrateState(badVersion).ok).toBe(false);
 }, 90000);
+
+it('earns gear on the next played win in a legacy Cup without back-paying a past win', async () => {
+  await start('au', firstTieSeed(), 'enter');
+  until(7);
+  const legacy = structuredClone(getState());
+  legacy.competitions!.instances.find(i => i.id === cup().id)!.definition.rewards = [];
+  delete legacy.competitions!.openCupEntry;
+  loadState(createOpenCupOffer(legacy));
+  expect(offer().resolution).toBe('legacy-cup');
+  play();
+  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie' }]);
+  expect(getState().competitionRewards).toEqual([]);
+
+  const old = structuredClone(getState());
+  old.clubLoop.gear.owned = [];
+  const loaded = migrateState(old);
+  if (!loaded.ok) throw Error(loaded.message);
+  expect(loaded.state.clubLoop.gear.owned).toEqual([]);
+  loadState(loaded.state);
+  until(10);
+  expect(getState().clubLoop.gear.owned).toEqual([]);
+  play();
+  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie', elapsedIntervals: 9 }]);
+  expect(getState().competitionRewards).toEqual([]);
+}, 30000);
 
 it('completes a declined British cup with the AI champion and leaves the player league active', async () => {
   await start('uk', 573, 'decline');

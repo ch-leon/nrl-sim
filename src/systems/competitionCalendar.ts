@@ -18,6 +18,7 @@ import { validateInput } from '../core/saveValidation';
 import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeals';
 import { bus } from '../core/events';
 import { nextSeasonFixture } from './leagueSeasonView';
+import { grantClubGear } from './gear';
 
 export const hasStructuralCalendar = (state: Pick<GameState, 'competitions'>): boolean => state.competitions?.calendar?.mode === 'structural';
 export const structuralRuntimeAllowed = (): boolean => careerNamespace() === DEV_TEST_PREFIX;
@@ -273,7 +274,10 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
   const committed = reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
     ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
-  return settleSponsorFixture(committed, updated, played, youngStarters);
+  const sponsored = settleSponsorFixture(committed, updated, played, youngStarters);
+  // Earlier careers can still have a live Cup with no cash reward policies.
+  return !forfeit && isOpenCupInstance(instance) && result.winnerId === state.clubId
+    ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {
