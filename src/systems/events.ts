@@ -367,6 +367,8 @@ export interface Applied {
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */
   banned?: { name: string; weeks: number };
+  /** A direct ban changed by gear, so the choice summary uses the actual ruling. */
+  mouthguardUsed?: true;
   /** Each chance's roll in order, true for a hit, so the outcome says only what happened (#346). */
   rolls?: boolean[];
 }
@@ -405,6 +407,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
   const news: Applied['news'] = [];
   let failed: string | undefined;
   let banned: Applied['banned'];
+  let mouthguardUsed = false;
   const rolls: boolean[] = [];
   const updateSubject = (fn: (p: Player) => Player): void => {
     if (!ctx.subjectId || awayPlayerIds(s).has(ctx.subjectId)) return;
@@ -438,9 +441,14 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         // A ban is never added on top of Skills Camp or another assignment.
         if (ctx.subjectId && reservedIds(s).has(ctx.subjectId)) break;
         const rolled = typeof e.weeks === 'number' ? e.weeks : rng.int(e.weeks[0], e.weeks[1]);
-        const granted = reviewSuspension(s, { weeks: rolled, source: e.source, cause: ctx.reason }, rng);
-        const put = withSuspension(s, ctx.subjectId, granted);
+        const granted = reviewSuspension(s, { weeks: rolled, playerId: ctx.subjectId, source: e.source, cause: ctx.reason }, rng);
+        const put = withSuspension(s, ctx.subjectId, granted.weeks);
         s = put.state;
+        if (granted.mouthguard && put.name) {
+          mouthguardUsed = true;
+          const result = granted.weeks === 0 ? 'The charge didn’t stick.' : 'One week off the new ban.';
+          news.push({ text: `${granted.mouthguard} did ${put.name} a favour. ${result}`, kind: 'info', from: 'coach' });
+        }
         if (put.applied && put.name) banned = { name: put.name, weeks: put.standing };
         break;
       }
@@ -500,7 +508,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
       }
     }
   });
-  return { state: s, money, news, ...(failed ? { failed } : {}), ...(banned ? { banned } : {}), ...(rolls.length ? { rolls } : {}) };
+  return { state: s, money, news, ...(failed ? { failed } : {}), ...(banned ? { banned } : {}), ...(mouthguardUsed ? { mouthguardUsed: true } : {}), ...(rolls.length ? { rolls } : {}) };
 }
 
 /**
@@ -546,10 +554,11 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
     applied.news.push({ text: `${card.title}: no deal, ${applied.failed}.`, kind: 'info' });
     return applied;
   }
-  const text = fillText(choice.outcome, ctx);
+  const text = applied.mouthguardUsed ? `${card.title}.` : fillText(choice.outcome, ctx);
+  const describedEffects = applied.mouthguardUsed ? choice.effects.filter(e => e.kind !== 'suspend') : choice.effects;
   const fee = ev.fee && choice.effects.some((e) => e.kind === 'signSubject') ? ` (−${fmtMoney(ev.fee)})` : '';
   applied.news.unshift({
-    text: `${auto ? 'No answer, so: ' : ''}${text}${fee || outcomeTail(choice.effects, applied.rolls)}`,
+    text: `${auto ? 'No answer, so: ' : ''}${text}${fee || outcomeTail(describedEffects, applied.rolls)}`,
     kind: 'info',
   });
   return applied;

@@ -135,4 +135,15 @@ describe('three-season progression report (#541)', () => {
     expect(markdown).toContain('## Drill setups (#964)');
     expect(markdown).toContain('| level 3 | 25 / 32 | 1 | 178 |');
   }, 30_000);
+  it('measures the stat drills a worn-in Moon Boot restores during the same injury', () => {
+    const report = report541();
+    expect(report.moonBoot).toEqual({
+      drill: 'Milk Crate Max-Out',
+      injuredWeeks: 3,
+      withoutBoot: { sessions: 0, points: 0 },
+      withBoot: { sessions: 3, points: 1.5 },
+    });
+    expect(progressionReportMarkdown(report)).toContain('| Worn-in Moon Boot | 3 | +1.50 |');
+  });
+
 });
