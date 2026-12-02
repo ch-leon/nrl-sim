@@ -1,7 +1,7 @@
 # Club loop — Stage 4
 
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
-the eight choices listed under Decisions. Nothing here is built yet.
+the eight choices listed under Decisions. #1006 (the catalogue and the saved kit bag) is built; nothing changes in play until #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
@@ -274,14 +274,19 @@ Stage 4 adds one part to `GameState.clubLoop`.
 
 | Key | Holds |
 | --- | --- |
-| `gear.owned` | The items the club owns, in the order they arrived. Each has its catalogue id, the season and calendar count (`elapsedIntervals`) it arrived, and the source that handed it out |
-| `gear.worn` | For each worn item: the wearer's player id, and the calendar count when he put it on (for wearing in) |
-| `gear.season` | The season, and for that season how many times White Boots has paid |
+| `gear.owned` | The items the club owns, in the order they arrived. Each has its catalogue id, the season and calendar count (`elapsedIntervals`) it arrived, and the source that handed it out (`{ gearId, season, elapsedIntervals, source }`) |
+| `gear.worn` | Keyed by gear id. For each worn item: the wearer's player id, and the season and calendar count when he put it on, for wearing in (`{ playerId, season, elapsedIntervals }`). The calendar count starts again each season, so it carries its season |
+| `gear.season` | The season, and for that season how many times White Boots has paid (`{ season, whiteBootsPaid }`). A count from an earlier season reads as none |
+
+Built in [#1006](https://github.com/ch-leon/nrl-sim/issues/1006) as save v57:
+`GEAR`, `GearId` and `GearSource` in `src/data/gear.ts`, `GearState` and
+`openGear` in `src/core/state.ts`, and `grantGear` in `src/systems/gear.ts`. The
+source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
+`leagueTitle`, `sportsStoreSponsor`, `physioClinicSponsor` and `showAndTell`.
 
 ### Version and migration
 
-The next free save version when #1006 is built. This spec does not pick one: other
-stages are being planned at the same time.
+Save v57, the next free version when #1006 was built.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.
@@ -293,7 +298,13 @@ stages are being planned at the same time.
   item that is not owned, a wearer who is not a signed squad player, two items on
   one player, a calendar count that is negative, fractional or later than the
   career's calendar, and a White Boots count outside 0 to 2 or for the wrong season.
-  Load, import and export use the same checks.
+  Load, import and export use the same checks. A wearer is a squad player who is
+  neither an Academy junior waiting to be signed nor departed. Calendar counts are
+  checked against their own season, as Stage 3a's are: one from this season can be
+  no later than the calendar, and none can be from a later season. A White Boots
+  count from an earlier season is allowed (it reads as none), so nothing has to
+  reset it at the rollover; a later season is the wrong one. Any known source may
+  hand out any item, so a Card Week gear card can use the same kit bag.
 - Nothing is saved on the player. A player's gear is read from the kit bag, so
   rival sheets, free agents and transfers never carry it.
 
