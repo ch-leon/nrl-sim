@@ -274,7 +274,9 @@ Four News cards touch supporters today. Two become outreach days; two stay
   cost $5,000 and lifted morale, the junior clinics paid $3,000 and cost a little
   morale.
 - The deck has its own dice. Taking two cards out changes which News cards a career
-  draws from then on. It does not change any match.
+  draws from then on. The match dice never move, but a different card can change
+  morale, a ban or the cash, and so who takes the field, so a career's later
+  results can differ (#988 re-pins one seed's match fingerprint for this reason).
 - The deck's voice was rewritten in
   [#980](https://github.com/ch-leon/nrl-sim/pull/980). Stage 2 changes which cards
   are drawn and how a supporter change is written ("+30 supporters"), not the

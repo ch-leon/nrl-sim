@@ -83,4 +83,13 @@ describe('a card already waiting', () => {
     expect(skipped.state.eventDeck.pending).toEqual([]);
     setState(waiting);
   });
+
+  it('a waiting junior clinics card is answered as written too', async () => {
+    const { s, now } = await career(43);
+    const waiting = withPending(s, 'councilClinics');
+    const fired = resolveEvent(waiting, 'councilClinics-x', 0, now)!;
+    expect(fired.money).toEqual([{ amount: 3_000, reason: 'event: Juniors on the paddock' }]);
+    expect(fired.state.reputation).toBe(waiting.reputation + 1);
+    expect(fired.state.eventDeck.pending).toEqual([]);
+  });
 });
