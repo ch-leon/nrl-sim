@@ -293,7 +293,7 @@ Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
   sponsor line). Rival clubs' cash does not change.
 - **Report.** The match report's "Ordinary match income" block lists each payment
   under the sponsor's name, and "Total received" includes them.
-- **No save version.** Both fields are optional, so v57 and every older save load as
+- **No save version.** Both fields are optional, so v58 and every older save load as
   they are: an absent field means no sponsor paid. Validation accepts them and
   refuses malformed ones: a record list that is empty, repeated, not made of the
   seven cash sponsors, on a trial, in a Card Week or unmarked career, or on a match
