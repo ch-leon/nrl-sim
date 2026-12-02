@@ -1,7 +1,10 @@
 # Club loop — Stage 4
 
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
-the eight choices listed under Decisions. The catalogue and saved kit bag (#1006) the wearing rules (#1007) and four injury, ban and drill effects (#1008) are built. Gear enters play in #1012.
+the eight choices listed under Decisions. The catalogue and saved kit bag (#1006),
+the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010) and
+four injury, ban and drill effects (#1008) are built.
+Gear enters play in #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
@@ -236,7 +239,7 @@ code that already owns that rule; none is in `src/match`.
 | Industrial Strapping Tape | `applyInjuries` (`src/systems/training.ts`), with the Physio Centre and Medical Bay |
 | White Boots | After a home League match settles, from the wearer's try tally for that match. Writes reputation +1 (30 supporters) |
 | Sports Store Specials | After a League match settles, as a "Boot deal" line in that match's income (`src/systems/matchIncome.ts`) |
-| Old Bluey's Scrum Cap | `ageAndRetirePlayers` (`src/systems/aging.ts`). The retirement roll is still drawn and its result is set aside, so the season's dice stay in step for everyone else |
+| Old Bluey's Scrum Cap | `ageAndRetirePlayers` (`src/systems/aging.ts`). A worn-in cap keeps a squad player aged 34 to 37 on only when his retirement roll would have ended his career. The roll is still drawn so the season's dice stay in step. The coach gets a notice when the cap keeps a player on. At 38 he retires and the cap returns to the kit bag |
 | Nan's Scarf | Stage 2's `weeklyClubIncome`, as its own line beside buildings and supporters |
 
 - An effect that pays after a match (White Boots, the boot deal) is paid in the
