@@ -37,13 +37,22 @@ async function checkGear(page, shot, size) {
   assert.equal(await tiles.count(), 8);
   assert.equal(await tiles.locator('svg').count(), 8);
   assert.equal(await tiles.locator('[data-kit-source]', { hasText: 'Not yet' }).count(), 3);
-  for (const tile of await tiles.all()) {
-    await tile.scrollIntoViewIfNeeded();
-    assert.ok((await tile.locator('[data-kit-effect]').textContent()).trim());
-    assert.ok((await tile.locator('[data-kit-source]').textContent()).trim());
-    assert.equal(await tile.evaluate(n => n.scrollWidth <= n.clientWidth + 1), true, 'tile text stays within the column');
-    assert.equal(await tile.locator('.nrl-kit-details').evaluate(n => n.scrollWidth <= n.clientWidth + 1), true, 'tile copy wraps');
-  }
+  const clipped = await tiles.evaluateAll(items => items.flatMap(tile => {
+    const effect = tile.querySelector('[data-kit-effect]');
+    const source = tile.querySelector('[data-kit-source]');
+    const details = tile.querySelector('.nrl-kit-details');
+    return effect?.textContent.trim() && source?.textContent.trim() && details
+      && tile.scrollWidth <= tile.clientWidth + 1 && details.scrollWidth <= details.clientWidth + 1
+      ? [] : [tile.getAttribute('data-kit-item')];
+  }));
+  assert.deepEqual(clipped, [], 'every item has readable effect and source text');
+  const last = tiles.last();
+  await last.scrollIntoViewIfNeeded();
+  assert.equal(await last.evaluate(tile => {
+    const row = tile.getBoundingClientRect();
+    const shelf = tile.parentElement.getBoundingClientRect();
+    return row.top >= shelf.top - 1 && row.bottom <= shelf.bottom + 1;
+  }), true, 'the bottom of the kit bag can be reached');
   const item = bag.locator(ITEM);
   await item.tap();
   await shot(`${size}-catalogue`);
@@ -99,6 +108,7 @@ export async function runKitBag(browser) {
     for (const size of ['normal', 'large']) {
       const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
       const page = await ctx.newPage();
+      page.setDefaultTimeout(30_000);
       const tag = `${width}x${height}-${size}`;
       const problems = [];
       page.on('pageerror', error => problems.push(error.message));
