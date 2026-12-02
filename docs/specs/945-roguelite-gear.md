@@ -1,5 +1,15 @@
 # Gear cards and Kev’s Last Pair
 
+> **On hold since 2 December 2026. Do not build from this spec.** Leon chose one gear
+> concept for every career: a thing the club owns and one player wears
+> ([club loop Stage 4](club-loop-stage-4.md#one-gear-concept)). This spec describes a
+> second system (copies used up when played, gear that comes off at season's end, its
+> own saved records, a cross-career library and two effects inside the match), and two
+> gear systems must not both be built. If Card Week gets gear, a gear card hands out an
+> item from Stage 4's catalogue under Stage 4's rules. Kev’s Last Pair, the two match
+> effects and Kev’s session are kept here as the starting point for Stage 4's
+> [Reaching the match](club-loop-stage-4.md#reaching-the-match).
+
 **Done when** a Card Week coach can draft and hold either ordinary pair, equip a named player for the season, see the promised effect after an interchange, and choose whether to lose a starter for one named fixture to earn Kev’s boots. Completion gives one playable copy per quest and unlocks the card once. In a fresh career the coach can see the opening pack, then spend a limited library pick on the boots or choose something else. All of this survives reload.
 
 This is the implementation handoff for [#945](https://github.com/ch-leon/nrl-sim/issues/945). The numbers, eligibility and draw weights below are first-playtest defaults. The six other gear ideas in the issue are follow-ups. The starting point is [main at f27829e](https://github.com/ch-leon/nrl-sim/tree/f27829e8ae1b38f00bd891d600e197287f79ca91).
