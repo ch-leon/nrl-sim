@@ -437,7 +437,9 @@ that open their existing booking screens.
   `changed` result shows the new preview and asks again; a hold or a failed save
   closes it with its message and spends nothing. After a confirm the Recruit list
   shows everyone, the new faces first and marked New until the screen closes, and a
-  toast says they're back. The Sort button shows only once the whole list does, so
+  toast says they're back. The count ends the line under the header ("scouts sent
+  2"), after the bank, so the cap room and the bank keep their place on a phone;
+  its tooltip says it in full. The Sort button shows only once the whole list does, so
   on the shortlist SEND THE SCOUTS sits at the header's right on its own.
 - **Build, the facility card and the Guide.** The Scout Office says the Bush Bus can
   turn up and that it sends the scouts, as buildings do for drills. The Guide gains

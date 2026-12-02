@@ -486,9 +486,9 @@ export function scoutsButtonState(state: GameState): { price: number; faces: num
   return { price, faces, why, title };
 }
 
-/** The line under the header: "scouts not out this season", "scouts out once this season", "twice", "3 times". */
+/** The end of the line under the header: "scouts sent 2" this season (the tooltip says it in full). */
 export function scoutsCountText(used: number): string {
-  return used === 0 ? 'scouts not out this season' : `scouts out ${used === 1 ? 'once' : used === 2 ? 'twice' : `${used} times`} this season`;
+  return `scouts sent ${used}`;
 }
 
 /** The toast when they're back: "Six new names, coach. One of them can apparently catch." */
@@ -641,10 +641,10 @@ export function openRecruitScreen(): void {
     // The bank as the dock writes it (#600): in debt it is "-$84,448", the sign before the dollar.
     const bank = fmtMoney(s.money);
     const room = fmtMoney(Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, season)));
-    // The club loop (#994): how often the scouts have gone this season, beside when the list changes.
+    // The club loop (#994): how often the scouts have gone this season, last, so the cap room and the bank keep their place.
     const used = scouting ? refreshesUsed(s) : 0;
     const scoutsCount = scouting ? ` · ${scoutsCountText(used)}` : '';
-    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} scouted · ${discoverySummary}${scoutsCount} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}`;
+    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} scouted · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}${scoutsCount}`;
     const discoveryTip = structural ? `. ${discoveryDetail}` : `; ${discoveryDetail.toLowerCase()}`;
     const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Smarts again next season.` : '';
     sub.title = `${pool.length} scouted players${discoveryTip}${scoutsTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;

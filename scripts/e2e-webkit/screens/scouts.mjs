@@ -4,6 +4,7 @@
 // ("Need 12 more Smarts"); with 52 it is on at 40 Smarts. At Normal and then Large text the
 // button, its reason and the open confirm (price, Smarts left, new faces) must read whole: each
 // line inside its box and the screen, nothing cut, nothing under 10px, the buttons tappable.
+// The line under the header ends with the count: whole at Normal, the bank whole at Large.
 // Cancel spends nothing. Last it confirms, finds the four new faces marked New and the Smarts
 // spent, reloads the slot and finds both kept. Screenshots go to e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -66,6 +67,40 @@ async function readButton(page, rec, tag, want) {
   if (h < 38) rec.problems.push(`${tag}: the button is ${h}px tall`);
 }
 
+/**
+ * The line under the header (one line, cut with an ellipsis): the scouts' count goes last, so
+ * it may never cost the cap room or the bank. At Normal text the whole line must show; at
+ * Large the text up to the end of the bank figure must (the count itself may be cut). Writes
+ * the widths it measured to the notes.
+ */
+async function subLine(page, rec, tag, whole) {
+  const m = await page.evaluate((screen) => {
+    const sub = document.querySelector(`${screen} .nrl-recruit-sub`);
+    const node = sub.firstChild;
+    const text = sub.textContent;
+    const at = text.search(/bank -?\$[\d,]+/);
+    const end = at + text.slice(at).match(/bank -?\$[\d,]+/)[0].length;
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, end);
+    const cs = getComputedStyle(sub);
+    const right = sub.getBoundingClientRect().left + sub.clientLeft + sub.clientWidth - parseFloat(cs.paddingRight);
+    // The ellipsis takes the place of whatever sits under it, so the bank must end before it.
+    const probe = document.createElement('span');
+    probe.textContent = '…';
+    probe.style.font = cs.font;
+    document.body.append(probe);
+    const ellipsis = probe.getBoundingClientRect().width;
+    probe.remove();
+    return { text, clientWidth: sub.clientWidth, scrollWidth: sub.scrollWidth, bankRight: Math.round(range.getBoundingClientRect().right), right: Math.round(right), ellipsis: Math.round(ellipsis * 10) / 10 };
+  }, SCREEN);
+  const cut = m.scrollWidth > m.clientWidth + 1;
+  rec.notes.push(`${tag} sub line ${m.scrollWidth}/${m.clientWidth}px${cut ? ' (count cut)' : ''}, bank ends at ${m.bankRight} of ${m.right}`);
+  if (!/ · bank -?\$[\d,]+ · scouts sent \d+$/.test(m.text)) rec.problems.push(`${tag}: the line under the header reads "${m.text}"`);
+  if (whole && cut) rec.problems.push(`${tag}: the line under the header is cut (${m.scrollWidth} in ${m.clientWidth}px): "${m.text}"`);
+  if (cut && m.bankRight > m.right - m.ellipsis + 0.5) rec.problems.push(`${tag}: the bank figure is cut (it ends at ${m.bankRight}, the line's ellipsis starts at ${m.right - m.ellipsis})`);
+}
+
 /** Close Recruit and open it again, so it reads a bank changed under it. */
 async function reopen(page) {
   await openNav(page, 'club');
@@ -84,6 +119,7 @@ async function checkSize(page, rec, shot, tag) {
   await setSmarts(page, 52);
   await reopen(page);
   await readButton(page, rec, `${tag} on`, { price: 40 });
+  await subLine(page, rec, `${tag} on`, tag === 'normal');
   await shot(`${tag}-on`);
   await page.locator(BUTTON).tap();
   await page.locator(DIALOG).waitFor();
@@ -165,7 +201,11 @@ export async function runScouts(browser) {
       const marked = await page.locator(`${SCREEN} [data-recruit-new]`).evaluateAll((ns) => ns.map((n) => n.closest('[data-row-player]').getAttribute('data-row-player')));
       if (after.smarts !== 12 || after.used !== 1 || after.fresh.length !== 4) throw new Error(`after the scouts: ${JSON.stringify(after)}`);
       if (marked.sort().join() !== [...after.fresh].sort().join()) rec.problems.push(`New marks ${marked.join(',')} are not the new faces ${after.fresh.join(',')}`);
-      if (!/scouts out once this season/.test(await page.locator(`${SCREEN} .nrl-recruit-sub`).textContent())) rec.problems.push('the line under the header does not count the trip');
+      if (!/ · scouts sent 1$/.test(await page.locator(`${SCREEN} .nrl-recruit-sub`).textContent())) rec.problems.push('the line under the header does not count the trip');
+      await subLine(page, rec, 'large sent', false);
+      await textSize(page, 'normal');
+      await subLine(page, rec, 'normal sent', true);
+      await textSize(page, 'large');
       await readButton(page, rec, 'large after', { why: 'Need 68 more Smarts' });
       await shot('large-sent');
       await page.reload();

@@ -151,7 +151,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     install(2, 52);
     openRecruitScreen();
     const sub = () => body().querySelector('.nrl-recruit-sub')!;
-    expect(sub().textContent).toContain('scouts not out this season');
+    expect(sub().textContent).toMatch(/ · bank \$[\d,]+ · scouts sent 0$/);
     const preview = previewRefresh(getState());
     if (!preview.ok) throw Error(preview.message);
     const faces = preview.preview.players.map(p => p.id);
@@ -164,7 +164,8 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(rows().slice(0, 6)).toEqual(expect.arrayContaining(faces));
     expect(body().querySelectorAll('[data-recruit-new]').map(n => n.closest('[data-row-player]')!.attrs['data-row-player']).sort()).toEqual([...faces].sort());
     expect(toasts[toasts.length - 1]).toMatchObject({ text: 'Six new names, coach. One of them can apparently catch.', kind: 'success' });
-    expect(sub().textContent).toContain('scouts out once this season');
+    expect(sub().textContent).toMatch(/ · scouts sent 1$/);
+    expect((sub() as unknown as { title: string }).title).toContain('The scouts have gone out once this season');
     // The next trip is dearer, and the bank can't cover it.
     expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Smarts');
     // Reload: the Smarts stay spent and the new faces stay on the list; the New marks go with the screen.
@@ -175,7 +176,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
     body().querySelector('[data-show-all]')?.click();
     expect(rows()).toEqual(expect.arrayContaining(faces));
-    expect(body().querySelector('.nrl-recruit-sub')!.textContent).toContain('scouts out once this season');
+    expect(body().querySelector('.nrl-recruit-sub')!.textContent).toMatch(/ · scouts sent 1$/);
   });
 
   it('when the Smarts moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
@@ -195,10 +196,8 @@ describe('SEND THE SCOUTS on Recruit', () => {
   });
 
   it('counts the trips under the header', () => {
-    expect(scoutsCountText(0)).toBe('scouts not out this season');
-    expect(scoutsCountText(1)).toBe('scouts out once this season');
-    expect(scoutsCountText(2)).toBe('scouts out twice this season');
-    expect(scoutsCountText(3)).toBe('scouts out 3 times this season');
+    expect(scoutsCountText(0)).toBe('scouts sent 0');
+    expect(scoutsCountText(2)).toBe('scouts sent 2');
     expect(scoutsBackText(4)).toBe('Four new names, coach. One of them can apparently catch.');
     expect(scoutsBackText(8)).toMatch(/^Eight new names/);
   });
