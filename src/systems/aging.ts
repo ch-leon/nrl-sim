@@ -6,7 +6,7 @@
 // RETIRE_HARD_AGE. Retired players leave squad and free-agent pool entirely.
 import { archiveRetirees, reconcileShortlist, installPlayerHistory } from './playerCareer';
 import { bus, type Events } from '../core/events';
-import { returnDepartingGear } from './gear';
+import { returnDepartingGear, wornGear } from './gear';
 import { reconcileProtection } from './cap';
 import { getState, setState } from '../core/state';
 import type { GameState, Player } from '../core/state';
@@ -59,12 +59,14 @@ export interface AgingResult {
 /**
  * Age every squad + free-agent player one year, then retire those who fail the
  * age check. Retired players are removed from both pools (career over).
- * Deterministic given `rng`.
+ * A squad player can be kept after a failed soft-age roll. The roll still runs
+ * in squad order, and hard-age and free-agent retirements are unaffected.
  */
 export function ageAndRetirePlayers(
   squad: readonly Player[],
   freeAgents: readonly Player[],
   rng: Rng,
+  keepAfterRetirementRoll?: (player: Player) => boolean,
 ): AgingResult {
   const agedSquad = squad.map(agePlayer);
   const agedAgents = freeAgents.map(agePlayer);
@@ -72,7 +74,7 @@ export function ageAndRetirePlayers(
   const retired: Player[] = [];
   const keepSquad: Player[] = [];
   for (const p of agedSquad) {
-    if (shouldRetire(p.age, rng)) retired.push(p);
+    if (shouldRetire(p.age, rng) && (p.age >= RETIRE_HARD_AGE || !keepAfterRetirementRoll?.(p))) retired.push(p);
     else keepSquad.push(p);
   }
   const keepAgents: Player[] = [];
@@ -91,14 +93,20 @@ export function ageAndRetirePlayers(
 
 /** Candidate-only owner: archives both pools, captures only the club's notices. */
 export function agePlayerPopulation(state: GameState): { state: GameState; notices: Events['ui:notify'][] } {
-  const result = ageAndRetirePlayers(state.squad, state.freeAgents, makeRng(state.rngSeed));
+  const notices: Events['ui:notify'][] = [];
+  const result = ageAndRetirePlayers(state.squad, state.freeAgents, makeRng(state.rngSeed), player => {
+    const gear = wornGear(state, player.id);
+    if (gear?.item.id !== 'scrumCap' || !gear.wornIn) return false;
+    notices.push({ text: `${player.name} is going around again thanks to ${gear.item.name}.`, kind: 'info' });
+    return true;
+  });
   const next = archiveRetirees(reconcileShortlist({ ...state, squad: result.squad, freeAgents: result.freeAgents, rngSeed: result.rngSeed,
     capAccount: reconcileProtection(result.squad, state.capAccount, state.season) }),
     result.retired.map(p => installPlayerHistory(p, state.squad.some(x => x.id === p.id) ? state.clubId : 'unsigned', state)), state);
   const ownIds = new Set(state.squad.map(p => p.id));
   const ownRetirees = result.retired.filter(p => ownIds.has(p.id));
   const returned = returnDepartingGear(next, ownRetirees);
-  const notices: Events['ui:notify'][] = ownRetirees.map(p => ({ text: `${p.name} retired at ${p.age}.`, kind: 'info', quiet: true }));
+  for (const p of ownRetirees) notices.push({ text: `${p.name} retired at ${p.age}.`, kind: 'info', quiet: true });
   notices.push(...returned.notices);
   if (ownRetirees.length > 0 && result.squad.length < SQUAD_MIN) notices.push({
     text: `Squad down to ${result.squad.length} after retirements — sign players (need ${SQUAD_MIN}) or forfeit.`, kind: 'danger',
