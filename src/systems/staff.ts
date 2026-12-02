@@ -8,9 +8,8 @@ import { makeRng } from '../utils/rng';
 import { difficultyMultipliers } from '../config';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { weekHeld } from '../core/time';
-import { supporterGateText, supportersText } from './supporters';
+import { supporterCount, supporterGateText, supporterMilestoneReached, supportersText } from './supporters';
 import { clubLoopOn } from './clubLoop';
-import { supporterMilestoneReached } from './supporters';
 export { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 
 export interface StaffDef {
@@ -103,7 +102,12 @@ export function razzleCoachOpen(state: Pick<GameState, 'reputation' | 'competiti
 /** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs supporters. */
 export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>, speciality: AttackCoachSpeciality): string | null {
   if (attackCoach(state)) return 'You already have an attack coach';
-  if (speciality === 'razzle' && !razzleCoachOpen(state)) return supporterGateText(PLAYS.razzleRep, state.reputation);
+  if (speciality === 'razzle' && !razzleCoachOpen(state)) {
+    // In the club loop the milestone is marked when a week settles: a count already there waits for it.
+    if (clubLoopOn(state) && supporterCount(state.reputation) >= supporterCount(PLAYS.razzleRep))
+      return `${supportersText(PLAYS.razzleRep)} supporters: he'll take the job once the week settles`;
+    return supporterGateText(PLAYS.razzleRep, state.reputation);
+  }
   return null;
 }
 

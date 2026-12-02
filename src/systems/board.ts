@@ -17,6 +17,7 @@ import { makeRng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
 import { BOARD, PRIZE, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers, scaledMoney } from '../config';
 import { repayBoardLoan } from './contracts';
+import { REP_MAX } from './league';
 
 /** Facts about the season just played, supplied by the fixtures season hook. */
 export interface SeasonOutcome {
@@ -88,11 +89,31 @@ export function generateLeagueObjectives(state: GameState, fieldIds: readonly st
   const clubs = state.league.clubs.filter(c => fieldIds.includes(c.id));
   if (clubs.length !== new Set(fieldIds).size || clubs.length < 2 || !clubs.some(c => c.id === state.clubId)) throw new Error('Invalid League objective field');
   // The board never asks a club to finish above every Big Three club in its field (#840).
-  const bigThree = bigThreeOf(state.competitions?.world);
-  const giants = clubs.filter(c => c.id !== state.clubId && bigThree.has(c.id)).length;
-  const scaled = Math.round(finalsTarget(state) * clubs.length / 16);
-  const top = Math.max(1, Math.min(clubs.length - 1, Math.max(scaled, giants + 1)));
+  const top = leagueFinalsTop(state, fieldIds);
   return objectivesForField({...state, league: {...state.league, clubs}}, top);
+}
+
+/** The ladder place the board asks of a League field at the club's reputation: the 16-club target scaled to the field, never last, never above every Big Three club in it (#840). */
+export function leagueFinalsTop(state: Pick<GameState, 'reputation' | 'settings' | 'clubId' | 'competitions'>, fieldIds: readonly string[]): number {
+  const size = new Set(fieldIds).size;
+  const bigThree = bigThreeOf(state.competitions?.world);
+  const giants = [...new Set(fieldIds)].filter(id => id !== state.clubId && bigThree.has(id)).length;
+  const scaled = Math.round(finalsTarget(state) * size / 16);
+  return Math.max(1, Math.min(size - 1, Math.max(scaled, giants + 1)));
+}
+
+/**
+ * Where the board's ask next steps up for this field (#987, the Supporters screen):
+ * the lowest reputation above today's at which the ladder place asked gets tighter,
+ * or null at the top. The ask itself is set when a season starts.
+ */
+export function leagueAskStepUp(state: Pick<GameState, 'reputation' | 'settings' | 'clubId' | 'competitions'>, fieldIds: readonly string[]): { reputation: number; top: number } | null {
+  const now = leagueFinalsTop(state, fieldIds);
+  for (let rep = Math.floor(state.reputation) + 1; rep <= REP_MAX; rep++) {
+    const top = leagueFinalsTop({ ...state, reputation: rep }, fieldIds);
+    if (top < now) return { reputation: rep, top };
+  }
+  return null;
 }
 
 function objectivesForField(state: GameState, top: number): Objective[] {
