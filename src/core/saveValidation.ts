@@ -11,16 +11,18 @@ import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
 import { isBasePlayId } from '../data/plays';
-import { BOARD, GRID_W, GRID_H } from '../config';
+import { BOARD, ECON, GRID_W, GRID_H } from '../config';
 import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
 import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
+import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
+import { OUTREACH_IDS } from '../data/outreach';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, SPONSOR_QUESTS, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
@@ -441,18 +443,25 @@ export function hasSponsorFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && 'sponsors' in v.clubLoop;
 }
 
+/** A club loop holding Stage 2's supporter milestones or outreach markers (#984). */
+export function hasSupporterFields(v: Record<string, unknown>): boolean {
+  return record(v.clubLoop) && ('supporters' in v.clubLoop || 'outreach' in v.clubLoop);
+}
+
 /** Exactly these keys, each present. */
 const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(v).length === keys.length && keys.every(k => k in v);
 
 /** Whole-number balances and a paid-slot marker no later than the career's season
  *  (#963). From v56 the missions and the scouts' count are there too (#992), from
- *  v57 the kit bag (#1006) and from v58 the sponsors (#1017); the rest of their checks
- *  need the squad and calendar (`clubLoopMissionsProblem`, `clubLoopGearProblem`,
- *  `clubLoopSponsorsProblem`). */
+ *  v57 the kit bag (#1006), from v58 the sponsors (#1017) and from v59 the supporter
+ *  milestones and outreach markers (#984); the rest of their checks need the squad and
+ *  calendar (`clubLoopMissionsProblem`, `clubLoopGearProblem`, `clubLoopSponsorsProblem`,
+ *  `clubLoopSupportersProblem`). */
 function validClubLoop(v: unknown, season: unknown, version: number): boolean {
   const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : []),
-    ...(version >= GEAR_SAVE_VERSION ? ['gear'] : []), ...(version >= SPONSORS_SAVE_VERSION ? ['sponsors'] : [])];
+    ...(version >= GEAR_SAVE_VERSION ? ['gear'] : []), ...(version >= SPONSORS_SAVE_VERSION ? ['sponsors'] : []),
+    ...(version >= SUPPORTERS_SAVE_VERSION ? ['supporters', 'outreach'] : [])];
   if (!record(v) || !sameKeys(v, keys) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
   const paid = v.lastPaidSlot;
   return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
@@ -573,6 +582,34 @@ function clubLoopSponsorsProblem(state: GameState): string | null {
     if (!record(slot) || !sameKeys(slot, ['season', 'elapsedIntervals']) || !integer(slot.season, 1, state.season)
       || !integer(slot.elapsedIntervals) || (slot.season === state.season && slot.elapsedIntervals > now)) return 'sponsor sit-down';
   }
+  return null;
+}
+
+/**
+ * Stage 2's supporter milestones and outreach markers (#984, docs/specs/club-loop-stage-2.md,
+ * Version and migration). `reached` is kept in ladder order and may lag the count: a
+ * milestone is marked when a slot settles, so a count that has passed one not yet marked
+ * is fine. A day's slot belongs to its own season, as a sit-down's does: this season's can
+ * be no later than the career's calendar.
+ */
+function clubLoopSupportersProblem(state: GameState): string | null {
+  const loop = state.clubLoop as unknown as Record<string, unknown>;
+  const p = loop.supporters;
+  if (!record(p) || !sameKeys(p, ['reached', 'seasonStart'])) return 'supporters';
+  const reached = p.reached;
+  const rung = (id: unknown): number => (SUPPORTER_MILESTONE_IDS as readonly unknown[]).indexOf(id);
+  if (!Array.isArray(reached) || !reached.every(id => rung(id) >= 0) || !reached.every((id, i) => i === 0 || rung(id) > rung(reached[i - 1])))
+    return 'supporter milestones';
+  const start = p.seasonStart;
+  // A possible count is the head count of a reputation from 1 to 100: 330 to 3,300 in steps of 30.
+  if (!integer(start) || (start - ECON.ATTEND_BASE) % ECON.ATTEND_PER_REP !== 0
+    || !integer((start - ECON.ATTEND_BASE) / ECON.ATTEND_PER_REP, 1, 100)) return 'supporter season start';
+  const o = loop.outreach;
+  if (!record(o) || !sameKeys(o, ['lastRun']) || !record(o.lastRun)) return 'outreach';
+  const now = state.competitions?.calendar?.elapsedIntervals ?? 0;
+  if (!Object.entries(o.lastRun).every(([id, slot]) => oneOf(id, OUTREACH_IDS) && record(slot)
+    && sameKeys(slot, ['season', 'elapsedIntervals']) && integer(slot.season, 1, state.season) && integer(slot.elapsedIntervals)
+    && (slot.season !== state.season || slot.elapsedIntervals <= now))) return 'outreach last run';
   return null;
 }
 
@@ -732,6 +769,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= SPONSORS_SAVE_VERSION) {
     const sponsors = clubLoopSponsorsProblem(v as unknown as GameState);
     if (sponsors) return fail(sponsors);
+  }
+  if (version >= SUPPORTERS_SAVE_VERSION) {
+    const supporters = clubLoopSupportersProblem(v as unknown as GameState);
+    if (supporters) return fail(supporters);
   }
 
   if (version >= 5 && (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record))) return fail('board');

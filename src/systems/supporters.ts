@@ -1,9 +1,16 @@
 // Supporters (#983): the face the coach sees on reputation. The save keeps one
 // number, GameState.reputation (1 to 100), and every rule keeps reading it. The
 // coach never sees that number: he sees a head count, the crowd a home game
-// draws on ordinary form before the stand's seats cap it. Pure; no state.
+// draws on ordinary form before the stand's seats cap it. Pure. Stage 2's saved
+// milestones (#984) are read here too: `supporterMilestoneReached` is what later
+// stages read.
 
 import { ECON } from '../config';
+import { SUPPORTER_MILESTONES, type SupporterMilestoneId } from '../data/supporters';
+import type { GameState } from '../core/state';
+
+/** A new club's reputation (30), and so its 1,200 supporters. */
+export const STARTING_REPUTATION = 30;
 
 /** Supporters one reputation point is worth (ECON.ATTEND_PER_REP, 30). */
 export const SUPPORTERS_PER_REP = ECON.ATTEND_PER_REP;
@@ -43,4 +50,14 @@ export function supporterChangeText(reputationDelta: number): string {
 export function supporterGateText(needRep: number, haveRep?: number): string {
   const need = `Needs ${supportersText(needRep)} supporters.`;
   return haveRep === undefined ? need : `${need} You have ${supportersText(haveRep)}.`;
+}
+
+/** The milestones a head count already passes, in ladder order. */
+export function supporterMilestonesPassed(count: number): SupporterMilestoneId[] {
+  return SUPPORTER_MILESTONES.filter(m => count >= m.supporters).map(m => m.id);
+}
+
+/** Has the club reached this milestone? Reached is kept: it stays true if the count later falls. */
+export function supporterMilestoneReached(state: Pick<GameState, 'clubLoop'>, id: SupporterMilestoneId): boolean {
+  return state.clubLoop.supporters.reached.includes(id);
 }

@@ -29,7 +29,7 @@ const empty = { signed: [], steps: {}, quests: { winDerby: 0, outreachDays: 0, p
 
 describe('a new career', () => {
   it('starts with nothing signed, no bar started and every quest at 0', () => {
-    expect(SAVE_VERSION).toBe(SPONSORS_SAVE_VERSION);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(SPONSORS_SAVE_VERSION);
     expect(GEAR_SAVE_VERSION).toBeLessThan(SPONSORS_SAVE_VERSION);
     expect(openSponsors()).toEqual(empty);
     expect('lastSitDown' in openSponsors()).toBe(false);

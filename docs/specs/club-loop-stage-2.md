@@ -104,13 +104,20 @@ Stage 2 adds two parts to `GameState.clubLoop`. The Snags balance and
 | Key | Holds |
 | --- | --- |
 | `supporters.reached` | The ids of the milestones reached, in ladder order. A milestone stays reached if the count later falls |
-| `supporters.seasonStart` | The supporter count when this season started, for "up 180 this season" |
-| `outreach.lastRun` | For each outreach day that has run: the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) of the slot it last ran in |
+| `supporters.seasonStart` | The supporter count when this season started, for "up 180 this season". Set when the next season's league entry is accepted, from the count that has by then taken the season's results and the off-season drift |
+| `outreach.lastRun` | For each outreach day that has run: the slot it last ran in, as `{ season, elapsedIntervals }`, the shape `lastPaidSlot` uses. A day that has not run has no entry |
+
+The calendar count (`elapsedIntervals`) starts again each season, so a bare count could not
+say how long ago a day ran. Each `lastRun` entry carries its season, and "weeks since" counts
+slots across the season boundary the way `lastPaidSlot` does.
+
+The five outreach ids are `under9sChaosHour`, `sausageSizzle`, `servoAutographs`,
+`bringYourNan` and `karaokeNight`, in the table order under Outreach. They are saved and
+never change. The milestone ids are the ones in the Milestones table.
 
 ### Version and migration
 
-The next free save version when #984 is built. This spec does not pick one:
-other stages are being planned at the same time.
+Save version 59 (`SUPPORTERS_SAVE_VERSION`), the next free one when #984 was built.
 
 - A new career starts with no milestones reached, `seasonStart` at 1,200 and no
   outreach run.
@@ -119,10 +126,13 @@ other stages are being planned at the same time.
   balance stays as saved, which is zero.
 - Save validation refuses an unknown milestone or outreach id, a repeated or
   out-of-order milestone, a `seasonStart` that is not a possible count (330 to
-  3,300 in steps of 30), and a `lastRun` count that is negative, fractional or later
-  than the career's calendar. It accepts a count that has passed a milestone not yet
+  3,300 in steps of 30), and a `lastRun` entry that is not a `{ season, elapsedIntervals }`
+  slot, has a negative or fractional count, is from a later season than the career's, or
+  (in the career's own season) is later than the career's calendar. A `lastRun` slot from
+  an earlier season passes whatever its count. Validation accepts a count that has passed a milestone not yet
   marked, because milestones are marked when a slot settles. Load, import and export
   use the same checks.
+- A save from before v59 that already holds either part is refused as being from a later format.
 
 ## Snags
 

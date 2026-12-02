@@ -9,10 +9,13 @@ import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import { bus } from './events';
-import { SPONSORS_SAVE_VERSION } from './saveVersions';
+import { SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
 import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
+import type { SupporterMilestoneId } from '../data/supporters';
+import type { OutreachId } from '../data/outreach';
+import { STARTING_REPUTATION, supporterCount } from '../systems/supporters';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
@@ -157,11 +160,37 @@ export function openSponsors(): SponsorsState {
   return { signed: [], steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
 }
 
+/** Stage 2's supporters (docs/specs/club-loop-stage-2.md, Save section). The count itself is
+ *  not saved: it is read from `GameState.reputation` (systems/supporters.ts). */
+export interface SupportersState {
+  /** The ids of the milestones reached, in ladder order. Kept if the count later falls. */
+  reached: SupporterMilestoneId[];
+  /** The supporter count when this season started, for "up 180 this season". */
+  seasonStart: number;
+}
+
+/** Stage 2's outreach markers (docs/specs/club-loop-stage-2.md, Save section). */
+export interface OutreachState {
+  /** For each outreach day that has run: the slot it last ran in. An absent day has not run. */
+  lastRun: Partial<Record<OutreachId, CalendarSlot>>;
+}
+
+/** No milestone reached, and the season started on a new club's count (1,200). */
+export function openSupporters(): SupportersState {
+  return { reached: [], seasonStart: supporterCount(STARTING_REPUTATION) };
+}
+
+/** No outreach day has run. */
+export function openOutreach(): OutreachState {
+  return { lastRun: {} };
+}
+
 /**
  * The club loop (#963, docs/specs/club-loop-stage-1.md): the whole-number
  * currencies the buildings make each League slot, owned by the career. Stage 1
  * keeps the balances; Stage 3a (#992) adds missions and the scouts' count,
- * Stage 4 (#1006) the kit bag and Stage 3b (#1017) the sponsors.
+ * Stage 4 (#1006) the kit bag, Stage 3b (#1017) the sponsors and
+ * Stage 2 (#984) the supporter milestones and outreach markers.
  */
 export type ClubLoopState = Record<ClubCurrency, number> & {
   /** The last League slot already paid. A new or migrated career marks its current one. */
@@ -171,6 +200,8 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   recruitRefresh: { season: number; used: number };
   gear: GearState;
   sponsors: SponsorsState;
+  supporters: SupportersState;
+  outreach: OutreachState;
 };
 
 /** No offers, nothing out and an empty log. */
@@ -184,10 +215,12 @@ export function openGear(season: number): GearState {
 }
 
 /** Nothing banked, the slot the career is on marked as paid so it is never paid
- *  twice, no missions, no refreshes used this season, an empty kit bag and no sponsors. */
+ *  twice, no missions, no refreshes used this season, an empty kit bag, no sponsors, no
+ *  milestones reached and no outreach run. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
   return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
-    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors() };
+    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors(),
+    supporters: openSupporters(), outreach: openOutreach() };
 }
 
 export interface LadderRow {
@@ -236,8 +269,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006) and v58 the club loop's named sponsors (#1017). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = SPONSORS_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006) v58 the club loop's named sponsors (#1017) and v59 its supporter milestones and outreach markers (#984). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = SUPPORTERS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -726,7 +759,7 @@ export function buildNewGameState(
     ...(options.home ? { home: { ...options.home } } : {}),
     ...(options.groundName ? { groundName: options.groundName } : {}),
     money: FINANCE_STARTING_CASH[difficulty],
-    reputation: 30,
+    reputation: STARTING_REPUTATION,
     week: 1,
     preseason: 1,
     season: 1,

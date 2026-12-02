@@ -15,6 +15,7 @@ import { rolloverRivalPopulationChecked } from './rivals';
 import { applyTenure, buildAnnualReviewAdditions, snapshotBeforeRollover } from './stats';
 import { normaliseContractForAction, reconcileClubProtection } from './cap';
 import { resolveLineup } from './lineup';
+import { supporterCount } from './supporters';
 
 /** Detached candidate. The caller owns source/candidate validation and installation. */
 export function annualLeagueEntry(source: GameState, fields: LeagueFields, receipt: LeagueEntryReceipt) {
@@ -29,7 +30,9 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const before = snapshotBeforeRollover(source);
   const rolled = expireSeasonDecree(source);
   let next: GameState = {
-    ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
+    ...rolled, season, week: 1, preseason: 0,
+    // The count the season starts on, after the close's results and the off-season drift (#984).
+    clubLoop: { ...rolled.clubLoop, supporters: { ...rolled.clubLoop.supporters, seasonStart: supporterCount(rolled.reputation) } }, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
     league: { ...source.league, clubs, fixtures: [], ladder: competitionLadder(instance) },
     ...(rolled.roguelite?.startingClub === 'local' ? { roguelite: { ...rolled.roguelite, academyStarts: [] } } : {}),
     ...(rolled.cardWeek ? { cardWeek: { ...rolled.cardWeek, strikes: { season, count: 0, lossRun: 0, log: [] } } } : {}),
