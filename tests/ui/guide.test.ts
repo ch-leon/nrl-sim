@@ -105,7 +105,7 @@ describe('the Money page stays true to the economy', () => {
     expect(text).toContain('a negative balance does not sell a player');
     expect(text).toContain('Salaries sit on the cap');
     const all = CLUB_PAGES.flatMap((p) => p.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`)).join(' ');
-    expect(all).toContain(`Each one met pays ${dollars(BOARD.GRANT_PER_MET)} and ${BOARD.REP_PER_MET} reputation.`);
+    expect(all).toContain(`Each one met pays ${dollars(BOARD.GRANT_PER_MET)} and +${BOARD.REP_PER_MET * 30} supporters.`);
     expect(all).toContain(`the week the balance passes the -${dollars(-ECON.FORCED_SALE_FLOOR)} floor`);
   });
 });

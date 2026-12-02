@@ -35,6 +35,7 @@ import { activePack, onPackChange } from '../content';
 import { RIVAL_CLUBS } from '../data/league';
 import { bus } from '../core/events';
 import { strengthChanges, applySeasonReputation } from './league';
+import { fmtSupporters, supporterDelta, supportersText } from './supporters';
 import { rolloverRivalPopulation, withRivalSquads } from './rivals';
 import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
 import { closeOpenCupRegistration, resolveOpenCupWithdrawal } from './openCupEntry';
@@ -820,15 +821,16 @@ export function registerFixturesSystem(): void {
     });
 
     // Tell the player why things changed (the season-end toast covers the finish).
+    // Shown as supporters (#983): the save keeps reputation.
     const repText = rep.reputation === s.reputation
-      ? `Reputation steady at ${rep.reputation}.`
-      : `Reputation ${rep.reputation > s.reputation ? 'up' : 'down'} ${Math.abs(rep.reputation - s.reputation)} to ${rep.reputation}.`;
+      ? `Supporters steady at ${supportersText(rep.reputation)}.`
+      : `Supporters ${rep.reputation > s.reputation ? 'up' : 'down'} ${fmtSupporters(Math.abs(supporterDelta(rep.reputation - s.reputation)))} to ${supportersText(rep.reputation)}.`;
     const movers = strengthChanges(s2.league.clubs, clubs).slice(0, 2)
       .map((c) => `${c.name} ${c.to > c.from ? 'rising' : 'sliding'} (${c.from}→${c.to})`);
     bus.emit('ui:notify', {
       text: `${repText}${movers.length ? ` Rivals: ${movers.join(', ')}.` : ''}`,
       kind: rep.reputation >= s.reputation ? 'success' : 'info',
-      quiet: true, // the review's Reputation and Rivals lines (N14)
+      quiet: true, // the review's Supporters and Rivals lines (N14)
     });
   });
 }

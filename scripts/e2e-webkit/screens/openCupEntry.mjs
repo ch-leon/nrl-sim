@@ -92,7 +92,7 @@ async function inspectOffer(page) {
   const text = await dialog.innerText();
   assert(/Free entry through Week 6/.test(text) && /Week 7.*Week 10.*Week 13.*Week 16.*Week 19/.test(text), 'Missing fee, deadline or cup dates');
   assert(/1 × M[\s\S]+1 × M[\s\S]+2 × M[\s\S]+3 × M[\s\S]+5 × M/.test(text), 'Cash prize formula incomplete');
-  assert(/\+1 reputation/.test(text) && /\+2 more/.test(text) && /including reserves/.test(text) && /Byes and forfeits earn no prize/.test(text), 'Prize or squad terms incomplete');
+  assert(/\+30 supporters/.test(text) && /\+60 more/.test(text) && !/reputation/i.test(text) && /including reserves/.test(text) && /Byes and forfeits earn no prize/.test(text), 'Prize or squad terms incomplete');
   const buttons = [`${DIALOG} .nrl-cup-head button`, action('enter'), action('decline')];
   // The card pops in from 97% scale (nrl-pop-in, --nrl-dur-fast): a 44px button measured mid-pop reads
   // about 42.7px. Measure once the dialog's own animations have finished, not after a fixed wait.

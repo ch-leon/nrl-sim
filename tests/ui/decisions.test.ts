@@ -32,7 +32,7 @@ describe('decisionViews (#345, #346)', () => {
     const go = v!.choices.find((c) => c.label === 'Give them the trip')!;
     expect(go.sure).toBe('squad morale +6');
     expect(go.risks).toHaveLength(1);
-    expect(go.risks[0]).toMatch(/^\d+(\.\d+)?% risk: a 2-3 week ban, −\$2,500, reputation -2, board patience -1$/);
+    expect(go.risks[0]).toMatch(/^\d+(\.\d+)?% risk: a 2-3 week ban, −\$2,500, −60 supporters, board patience -1$/);
     const ban = v!.choices.find((c) => c.label === 'Call the trip off')!;
     expect(ban).toMatchObject({ sure: 'squad morale -8', risks: [] });
     expect(v!.choices.filter((c) => c.isDefault)).toHaveLength(1);

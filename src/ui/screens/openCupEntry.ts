@@ -9,6 +9,8 @@ import {
 } from '../../systems/openCupEntryCommit';
 import type { OpenCupEntryPreview } from '../../systems/openCupEntry';
 import { button, closeModal, el, openModal } from '../dom';
+import { signedSupporters, supporterChangeText, supportersText } from '../../systems/supporters';
+import { REP_MAX } from '../../systems/league';
 
 type Offer = Omit<OpenCupOffer, 'draw'>;
 type Action = 'enter' | 'decline' | 'withdraw' | 'confirm-withdrawal' | 'cancel-withdrawal';
@@ -91,7 +93,7 @@ function terms(offer: OpenCupEntryPreview): HTMLElement {
       el('li', {}, el('span', { text: roundName(policy.round, offer.dates.length) }),
         el('strong', { class: 'nrl-num', text: `${policy.matchBaseMultiplier} × M` })))),
     ...(winRep?.kind === 'reputation' && titleRep?.kind === 'reputation' ? [
-      el('p', { text: `Each played win earns +${winRep.amount} reputation, with +${titleRep.amount} more for a played title win, up to the reputation limit.` }),
+      el('p', { text: `Each played win earns ${supporterChangeText(winRep.amount)}, with ${signedSupporters(titleRep.amount)} more for a played title win, up to ${supportersText(REP_MAX)} supporters.` }),
     ] : []),
     el('p', { text: 'A played final win earns a trophy for the full registered squad at the final, including reserves. League access comes from league finals titles.' }),
     el('p', { text: 'Byes and forfeits earn no prize. After the draw, withdrawing forfeits your next actual tie on its scheduled date. A bye leaves the withdrawal queued and earlier prizes stay with your club.' }));

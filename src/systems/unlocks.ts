@@ -6,8 +6,13 @@ import { SEASON_ROUNDS } from '../config';
 import { FACILITY_CATALOG, STARTING_FACILITIES, type FacilityDefId } from '../data/facility';
 import type { LeagueReadState } from './leagueSeasonView';
 import { SCREEN_UNLOCK_LADDER, isScreenOpen, ladderReason, leagueUnlockProgress, registerScreenUnlockSystem } from './screenUnlocks';
+import { supportersText } from './supporters';
 
 export { isScreenOpen, screenLockReason, screensDue } from './screenUnlocks';
+
+/** The Grandstand also opens at this reputation; the coach reads it as supporters (1,500). */
+const GRANDSTAND_REP = 40;
+const GRANDSTAND_SUPPORTERS = `${supportersText(GRANDSTAND_REP)} supporters`;
 
 type Trigger = 'screen' | 'start' | 'roundOrWin' | 'home' | 'round' | 'lastRoundOrReputation';
 export const UNLOCK_LADDER: readonly {
@@ -26,7 +31,7 @@ export const UNLOCK_LADDER: readonly {
     facilities: [] as FacilityDefId[], screens: [row.id], trigger: 'screen' as const,
     ...(row.round === null ? {} : { round: row.round }), reason: row.reason,
   })),
-  { facilities: ['grandstand'], trigger: 'lastRoundOrReputation', get reason() { return `Opens at round ${SEASON_ROUNDS}, or reputation 40`; } },
+  { facilities: ['grandstand'], trigger: 'lastRoundOrReputation', get reason() { return `Opens at round ${SEASON_ROUNDS}, or ${GRANDSTAND_SUPPORTERS}`; } },
 ];
 
 export function isFacilityOpen(state: Pick<GameState, 'unlocks'>, id: FacilityDefId): boolean {
@@ -39,7 +44,7 @@ export function unlockReason(id: FacilityDefId, state?: Partial<LeagueReadState>
   const row = UNLOCK_LADDER.find((r) => r.facilities.includes(id))!;
   if (row.trigger !== 'lastRoundOrReputation' || !state?.league || !state.competitions?.leagueCareer) return ladderReason(state, row.reason);
   const rounds = leagueUnlockProgress({ ...state, league: state.league })?.regularRounds;
-  return rounds ? `Opens at league round ${rounds}, or reputation 40` : 'Opens at the last league round, or reputation 40';
+  return rounds ? `Opens at league round ${rounds}, or ${GRANDSTAND_SUPPORTERS}` : `Opens at the last league round, or ${GRANDSTAND_SUPPORTERS}`;
 }
 
 /**
@@ -69,7 +74,7 @@ export function unlocksDue(state: GameState): FacilityDefId[] {
       case 'home': return home;
       case 'roundOrWin': return round >= row.round! || win;
       case 'round': return round >= row.round!;
-      case 'lastRoundOrReputation': return round >= lastRound || state.reputation >= 40;
+      case 'lastRoundOrReputation': return round >= lastRound || state.reputation >= GRANDSTAND_REP;
     }
   }).flatMap((row) => row.facilities.filter((id) => !isFacilityOpen(state, id)));
 }

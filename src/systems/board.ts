@@ -239,7 +239,7 @@ export function applyBoardReview(outcome: SeasonOutcome): BoardReview {
   if (review.objectives.length > 0) {
     bus.emit('ui:notify', {
       text: review.missed === 0
-        ? `Board: all ${review.met} objectives met. +${fmtMoney(review.grant)} grant, reputation up.`
+        ? `Board: all ${review.met} objectives met. +${fmtMoney(review.grant)} grant, supporters up.`
         : `Board: ${review.met} met, ${review.missed} missed. Patience ${review.patience}/${BOARD.MAX_PATIENCE}.`,
       kind: review.missed === 0 ? 'success' : 'danger',
       quiet: true, // the review's Board line (N14)
