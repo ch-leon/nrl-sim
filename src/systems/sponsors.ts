@@ -177,7 +177,7 @@ export function sponsorBlockText(block: SponsorBlock): string {
     case 'no-board': return 'Needs a Sponsor Board';
     case 'locked': {
       const m = block.missing;
-      if (m.kind === 'quest') return `${m.progress.name}: ${m.progress.count} of ${m.progress.target}`;
+      if (m.kind === 'quest') return `${m.progress.name} (${m.progress.count} of ${m.progress.target})`;
       return `Needs ${fmtSupporters(m.supporters)} supporters${m.need > 0 ? `, ${fmtSupporters(m.need)} to go` : ''}`;
     }
     case 'no-space': return block.boardLevel === null ? 'The board is full'

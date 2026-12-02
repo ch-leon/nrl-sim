@@ -1,8 +1,9 @@
 # Club loop — Stage 3b: named sponsors
 
 The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
-(work item PP-23) with the ten choices listed under Decisions. Nothing here is built
-yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+(work item PP-23) with the ten choices listed under Decisions. The save and list
+(#1017), quests (#1018), sit-downs (#1019), match pay (#1020) and the hardware
+discount (#1022) are built; the perks, screen, News and QA issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
 the missions half is [Stage 3a](club-loop-stage-3a.md).
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter

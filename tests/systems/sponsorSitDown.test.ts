@@ -100,7 +100,7 @@ describe('why a sponsor can\'t be approached', () => {
     expect(blockOf('wanderingDimSim')).toEqual({ reason: 'locked', missing: { kind: 'supporters', supporters: 1350, need: 150 } });
     expect(sponsorBlockText(blockOf('wanderingDimSim')!)).toBe('Needs 1,350 supporters, 150 to go');
     expect(blockOf('shedsFm')).toMatchObject({ reason: 'locked', missing: { kind: 'quest', quest: 'outreachDays', progress: { count: 1, target: 3, done: false } } });
-    expect(sponsorBlockText(blockOf('shedsFm')!)).toBe('Get on the radio\'s good side: 1 of 3');
+    expect(sponsorBlockText(blockOf('shedsFm')!)).toBe('Get on the radio\'s good side (1 of 3)');
     expect(blockOf('crackinBacks')).toMatchObject({ reason: 'locked', missing: { kind: 'quest', quest: 'physioCentre', progress: { count: 0, target: 1 } } });
     expect(captureSitDownPreview('bigRegs')).toMatchObject({ ok: false, reason: 'locked', block: { missing: { supporters: 3000, need: 1800 } } });
   });
