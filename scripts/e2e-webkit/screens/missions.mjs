@@ -325,10 +325,18 @@ export async function runMissions(browser) {
     const line = await page.locator(`[data-mission-absence="${goer.id}"] .nrl-row-note`).textContent().catch(() => null);
     if (!/^Two Weeks on the Bush Bus · back Week 7$/.test(line ?? '')) rec.problems.push(`Squad's line for him reads "${line}"`);
     rec.notes.push(`squad line: "${line}"`);
-    await toasts(page, false);
-    await page.locator(`[data-mission-absence="${goer.id}"]`).scrollIntoViewIfNeeded();
-    await shot('squad-away');
-    await toasts(page, true);
+    // His name and the line under it read whole in the row, at each size.
+    await everySize(async (size) => {
+      await openNav(page, 'club');
+      await openNav(page, 'squad');
+      await toasts(page, false);
+      const row = `[data-mission-absence="${goer.id}"]`;
+      await page.locator(row).scrollIntoViewIfNeeded();
+      const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who');
+      rec.problems.push(...out.map((p) => `${at} ${size} squad row: ${p}`));
+      await shot(`${size}-squad-away`);
+      await toasts(page, true);
+    });
     // A reload keeps him away.
     await page.reload();
     await page.locator('[data-nrl-continue-1]').tap();

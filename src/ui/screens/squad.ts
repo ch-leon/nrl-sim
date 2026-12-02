@@ -25,7 +25,7 @@ import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
 import { clubReservations } from '../../systems/playerAvailability';
-import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
+import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
@@ -301,9 +301,12 @@ function openSquadList(): void {
         const absence = reservationText(trips, p.id);
         const trip = nextReservation(trips,p.id);
         const inSide = trip ? tripShort(trip) : no ? (no <= 9 ? `#${no}` : 'Bench') : onBench.has(p.id) ? 'Bench' : '—';
+        const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label' }) : availabilityNote(p), traitChips(p), ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined);
+        // A mission's name is long: it goes under his name, so his name keeps its room (#999).
+        if (trip && tripKind(trip) === 'mission') who.setAttribute('data-trip-mission', '');
         const row = tableRow(p, [
           el('img', { class: 'nrl-squad-face', attrs: { src: portraitDataUrl(p.id, kit), alt: '', width: '28', height: '32' } }),
-          whoCell(p.name, trip ? tripLine(trip, { camp: 'label' }) : availabilityNote(p), traitChips(p), ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined),
+          who,
           el('span', { class: 'nrl-row-pos', text: posShort(p.position), attrs: { title: positionLabel(p.position) } }),
           starsEl(playerStars(p), { size: 12, class: 'nrl-row-ovr' }),
           ...statCells,
@@ -372,6 +375,10 @@ export const SQUAD_CSS = `
 .nrl-squad-fit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
 .nrl-squad-inside { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-squad-out { color: #ff6a52; }
+/* Away on a mission (#999): the mission and his week back on a line of their own under his name. */
+.nrl-squad-list .nrl-row-who[data-trip-mission] { flex-wrap: wrap; align-content: center; row-gap: 0; }
+.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-note { flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.15; }
+.nrl-squad-list > .nrl-row:has(.nrl-row-who[data-trip-mission]) { padding: 4px 0; }
 /* A narrow phone (667): the who-cell and the stats close up; the four stats stay. */
 @media (max-width: 760px) {
   .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(7rem, 1fr) 2.4rem 4.6rem repeat(4, 2.2rem) 4rem 3rem; column-gap: 4px; }
