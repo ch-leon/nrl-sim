@@ -11,6 +11,7 @@ import { getState, loadState, newCardWeek, setState, type GameState } from '../.
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG } from '../../src/data/facility';
+import { signPlayer } from '../../src/systems/freeagency';
 import { previewRefresh } from '../../src/systems/recruitRefresh';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../src/ui/guide/pages';
@@ -200,6 +201,62 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(scoutsCountText(2)).toBe('scouts sent 2');
     expect(scoutsBackText(4)).toBe('Four new names, coach. One of them can apparently catch.');
     expect(scoutsBackText(8)).toMatch(/^Eight new names/);
+  });
+});
+
+describe('a Bush Bus recruit on Recruit (#998)', () => {
+  /** A saved career whose last receipt, from `season`, names an unsigned man off the shortlist. */
+  function found(): { id: string; name: string } {
+    const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+    if (!result.ok) throw Error(result.message);
+    const s = result.state;
+    // An ordinary unsigned man, taken off the shortlist so only the pin can list him.
+    const him = s.freeAgents.find(p => !p.junior && !p.departed && !p.clubHistory?.spells.some(c => c.clubId === s.clubId))!;
+    const goer = s.squad[0]!;
+    const now = s.competitions!.calendar!.elapsedIntervals;
+    const back: GameState = { ...s, playerPopulation: { ...s.playerPopulation, shortlistIds: s.playerPopulation.shortlistIds.filter(id => id !== him.id) },
+      clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, log: [{ missionId: 'bushBus', playerId: goer.id,
+      playerName: 'Gazza McTavish', season: s.season, leftAt: Math.max(0, now - 2), backAt: now, calledHome: false,
+      reward: { kind: 'recruit', playerId: him.id, playerName: him.name } }] } } };
+    expect(installImportedSave(JSON.stringify(back), 1).ok).toBe(true);
+    reload();
+    return { id: him.id, name: him.name };
+  }
+  const chip = (): StubNode | null => body().querySelector('[data-recruit-found]');
+
+  it('pins him at the top of the shortlist and the whole list, marked "Found by" the player who went', () => {
+    const him = found();
+    openRecruitScreen();
+    expect(rows()[0]).toBe(him.id);
+    expect(chip()!.textContent).toBe('Found by McTavish');
+    expect(chip()!.attrs['data-recruit-found']).toBe('Gazza McTavish');
+    expect(chip()!.closest('[data-row-player]')!.attrs['data-row-player']).toBe(him.id);
+    body().querySelector('[data-show-all]')?.click();
+    expect(rows()[0]).toBe(him.id);
+    expect(body().querySelectorAll('[data-recruit-found]')).toHaveLength(1);
+  });
+
+  it('drops the pin once he is signed', () => {
+    const him = found();
+    setState({ money: getState().money + 1_000_000 });
+    openRecruitScreen();
+    const sign = body().querySelector(`[data-row-player="${him.id}"]`)!.querySelector('.nrl-row-action')!;
+    expect(sign.textContent).toBe('SIGN');
+    expect(sign.disabled).toBe(false);
+    // Signed as anyone is (the button's own call; the stand-in DOM's click carries no event).
+    expect(signPlayer(getState(), him.id)).toEqual({ ok: true });
+    expect(getState().squad.some(p => p.id === him.id)).toBe(true);
+    expect(rows()).not.toContain(him.id);
+    expect(chip()).toBeNull();
+  });
+
+  it('a receipt from an earlier season pins nobody', () => {
+    const him = found();
+    const m = getState().clubLoop.missions;
+    setState({ clubLoop: { ...getState().clubLoop, missions: { ...m, log: m.log.map(r => ({ ...r, season: r.season - 1 })) } } });
+    openRecruitScreen();
+    expect(chip()).toBeNull();
+    expect(rows()).not.toContain(him.id);
   });
 });
 

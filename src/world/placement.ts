@@ -30,6 +30,7 @@ import { onEntrancePath, onWalkway, type WalkGrid } from './path';
 import { GhostPreview, strokeFootprint } from './ghostPreview';
 import { ghostStyle } from './buildFeedback';
 import { offerBuild } from '../systems/undo';
+import { buildPrice } from '../systems/buildPrice';
 
 export interface PlaceValidation {
   ok: boolean;
@@ -129,8 +130,8 @@ export function validatePlacement(
     return { ok: false, reason: 'duplicate' };
   }
 
-  // Funds — build cost is the level-1 cost (a move pays its fee instead).
-  if (state.money < (opts.cost ?? def.cost)) {
+  // Funds — build cost is the level-1 price, less Bolts & All's discount (a move pays its fee instead).
+  if (state.money < (opts.cost ?? buildPrice(state, def, 1))) {
     return { ok: false, reason: 'insufficient-funds' };
   }
 
@@ -262,6 +263,20 @@ export function moveFacility(facilityId: string, x: number, y: number): MoveResu
   return { ok: true, fee };
 }
 
+/**
+ * Buy a new building at (x, y), already validated: charge its build price (the
+ * usual one, less Bolts & All's 10% while its perk is on: buildPrice), place it
+ * at level 1 and put up the 5-second Undo (#370). The Undo is handed the price
+ * paid, so it refunds that even if the perk has stopped since. Null when the
+ * purchase is refused.
+ */
+export function buildFacility(defId: FacilityDefId, x: number, y: number): PlacedFacility | null {
+  const price = buildPrice(getState(), FACILITY_CATALOG[defId], 1);
+  const placed = addFacility(defId, x, y, 1, price);
+  if (placed) offerBuild(placed, price); // "built!"
+  return placed;
+}
+
 /** Upgrade the current facility, charging and recording actual spend atomically. Autosave owns persistence. */
 export function upgradeFacility(facilityId: string): boolean {
   const s = getState();
@@ -269,7 +284,7 @@ export function upgradeFacility(facilityId: string): boolean {
   if (weekHeld() || awaitingCampReplay(s) || !facility || facility.level >= 3) return false;
   const def = FACILITY_CATALOG[facility.defId];
   const nextLevel = (facility.level + 1) as 2 | 3;
-  const cost = upgradeCost(def, nextLevel);
+  const cost = buildPrice(s, def, nextLevel);
   if (s.money < cost) return false;
   const balance = s.money - cost;
   setState({ facilities: s.facilities.map((f) => f.id === facilityId ? { ...f, level: nextLevel, constructionSpend: (f.constructionSpend ?? 0) + cost } : f), money: balance });
@@ -562,12 +577,11 @@ export class PlacementController {
     }
 
     // Commit the validated placement and its cash payment together.
-    const placed = addFacility(defId, this.gx, this.gy, 1, def.cost); // emits facility:placed
+    const placed = buildFacility(defId, this.gx, this.gy); // emits facility:placed
     if (placed) {
       for (const t of footprintTiles(def, this.gx, this.gy)) {
         this.path.setBlocked(t.x, t.y, true);
       }
-      offerBuild(placed, def.cost); // "built!" with a 5-second Undo (#370)
     }
     this.exit();
     return v;

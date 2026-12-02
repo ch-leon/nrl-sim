@@ -270,6 +270,37 @@ This needs one saved addition outside `clubLoop`: each match's kick-off record
 (`GameState.matchIncome`) keeps which sponsors were paying, and its receipt keeps
 what each paid.
 
+Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
+`src/systems/matchIncome.ts` (with `payingSponsors` and `sponsorPayments` in
+`src/systems/sponsors.ts`):
+
+- **Kick-off.** `freezeMatchIncome` writes `sponsors` on the record: the ids from
+  `payingSponsors` (signed, inside the sign spaces, with a cash rule, in signing
+  order). Only a played match of a club loop career that the player's club is in
+  gets the field; a trial, a match between two other clubs, a Card Week career and
+  a career without sponsors leave it off. Sheds FM has no cash rule, so it is
+  never on the list. A kick-off that is retried keeps the list it first recorded.
+- **Result.** `reconcileMatchIncome` writes `receipt.sponsors`: one
+  `{ id, amount }` for each sponsor that paid, in the same order, with `amount` the
+  sponsor's percentage of the record's `matchBase`, whole dollars. A forfeit or a
+  cancelled match pays none; a drawn or lost match pays no "each win" sponsor;
+  "each home game" pays only at the club's own ground, not at a neutral one. The
+  field is left off when none paid. The `home` and `away` quotes are exactly what
+  `matchCashQuote` gives, so the Sponsor Board's own cash is not touched.
+- **Cash.** The sponsors' total is added to the player's cash and to the season
+  books' sponsor line in the change that settles the receipt, and announced with
+  the match's other cash (one `sponsor` movement, so the ledger puts it on the
+  sponsor line). Rival clubs' cash does not change.
+- **Report.** The match report's "Ordinary match income" block lists each payment
+  under the sponsor's name, and "Total received" includes them.
+- **No save version.** Both fields are optional, so v58 and every older save load as
+  they are: an absent field means no sponsor paid. Validation accepts them and
+  refuses malformed ones: a record list that is empty, repeated, not made of the
+  seven cash sponsors, on a trial, in a Card Week or unmarked career, or on a match
+  the club is not in; and a receipt payment for a sponsor not on the record, repeated,
+  with an amount that is not a positive whole number, with unknown keys, or (in a
+  club loop career) not exactly what the rule owes for the saved result.
+
 ## Perks
 
 One read model, `sponsorPerkOn(state, id)`: the sponsor is signed and has a sign
@@ -284,7 +315,7 @@ the board; it is the one gear asks.
 | +2 Snags a week, +3 Smarts a week | The weekly income read model (Stage 2's `weeklyClubIncome`), as a "Sponsors" line |
 | +3 Electrolytes after a win | Paid with the match's sponsor cash, on the same matches |
 | +30 supporters on every outreach day | The outreach preview. The 3,300 top still holds |
-| Buildings and upgrades cost 10% less | One build-price read model used by the Build screen, the purchase and its undo. Rounded to the nearest $100 |
+| Buildings and upgrades cost 10% less | One build-price read model, `buildPrice(state, def, level)` in `src/systems/buildPrice.ts` ([#1022](https://github.com/ch-leon/nrl-sim/issues/1022)): the usual `upgradeCost`, less the percentage in `SPONSORS.boltsAndAll.perk` while `sponsorPerkOn(state, 'boltsAndAll')` holds in a club-loop career, rounded to the nearest $100. Read by the Build screen (the usual price struck through beside the new one), the facility card, the placement bar, the "can't afford" reason, the purchase (`buildFacility`) and the upgrade. The Undo is handed the price paid, so it refunds that even after the perk stops, and an upgrade records what it paid in `constructionSpend`: no new saved data. Not staff, set plays, signing fees, cap upgrades, Card Week blueprints, the move fee or the demolish refund |
 | A pair of boots for the kit bag | Nothing in Stage 3b; the row says the boots are on their way. Stage 4 hands the item over when the sponsor signs and asks `sponsorSigned(state, 'studsAndDuds')` ([#1014](https://github.com/ch-leon/nrl-sim/issues/1014)). The club keeps it whatever happens to the board |
 
 - No perk reaches into a match, touches morale or XP, or rolls dice, so adding
