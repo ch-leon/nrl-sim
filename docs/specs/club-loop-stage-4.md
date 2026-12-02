@@ -1,7 +1,7 @@
 # Club loop — Stage 4
 
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
-the eight choices listed under Decisions. #1006 (the catalogue and the saved kit bag) is built; nothing changes in play until #1012.
+the eight choices listed under Decisions. The catalogue and saved kit bag (#1006) and the wearing rules (#1007) are built. Gear enters play in #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
@@ -190,12 +190,15 @@ twice hands out nothing twice, because owning the item is the receipt.
   or not. Not an Academy junior waiting to be signed.
 - **Swapping is free** (decision 5). Between matches the coach can put an item on,
   take it off, or move it to another player as often as he likes. This is D27's
-  point: when a star rests, his gear can go to whoever replaces him.
+  point: when a star rests, his gear can go to whoever replaces him. Moving an
+  item between two wearers exchanges their gear. Giving out an item from the
+  kit bag returns the new wearer's old item to the bag.
 - **Wearing in.** An item put on this week starts working once the next League week
   has settled with it still on. Taking it off is immediate. Without this, an item
   that fires at one moment (a drill, an injury) would be passed around the whole
   squad and become a chore. A sample line: "New boots. Give him a week before you
-  expect miracles."
+  expect miracles." Wear-in reads the club loop’s last settled slot, so
+  choosing a league for next season alone does not wear an item in.
 - **Away.** A player away at a camp, contest or mission keeps his gear on, and it
   can't be changed until he is back. Nan's Scarf pays only while he is at the club.
 - **When a player leaves** (decision 6). Sold, released, out of contract or retired:
@@ -275,7 +278,7 @@ Stage 4 adds one part to `GameState.clubLoop`.
 | Key | Holds |
 | --- | --- |
 | `gear.owned` | The items the club owns, in the order they arrived. Each has its catalogue id, the season and calendar count (`elapsedIntervals`) it arrived, and the source that handed it out (`{ gearId, season, elapsedIntervals, source }`) |
-| `gear.worn` | Keyed by gear id. For each worn item: the wearer's player id, and the season and calendar count when he put it on, for wearing in (`{ playerId, season, elapsedIntervals }`). The calendar count starts again each season, so it carries its season |
+| `gear.worn` | Keyed by gear id. For each worn item: the wearer's player id, and the season and calendar count when he put it on, for wearing in (`{ playerId, season, elapsedIntervals }`). The League calendar count carries across seasons. The season identifies the slot alongside that count |
 | `gear.season` | The season, and for that season how many times White Boots has paid (`{ season, whiteBootsPaid }`). A count from an earlier season reads as none |
 
 Built in [#1006](https://github.com/ch-leon/nrl-sim/issues/1006) as save v57:
@@ -286,7 +289,7 @@ source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
 
 ### Version and migration
 
-Save v57, the next free version when #1006 was built.
+Save v57 introduced the kit bag in #1006. The wearing rules in #1007 use those same fields.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.
