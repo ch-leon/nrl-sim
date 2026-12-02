@@ -13,7 +13,7 @@
 // last (commercial flag on only); the demo's end has its own event, not the toast.
 
 import { bus } from './events';
-import { closingEventOpportunities } from '../systems/eventOpportunities';
+import { closingEventOpportunities, type ClosingOpportunity } from '../systems/eventOpportunities';
 import { pendingLeagueSaveProblem, retryPendingLeagueSave } from './save';
 import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward } from './time';
@@ -136,6 +136,14 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   return run;
 }
 
+/** The stop line for a run held by a closing entry, or a mission offer about to lapse (#996). */
+function closingText(closing: readonly ClosingOpportunity[]): string {
+  const names = (offers: boolean): string => closing.filter(e => e.id.startsWith('mission:') === offers).map(e => e.name).join(', ');
+  const events = names(false);
+  const offers = names(true);
+  return [events && `${events}: entries close this week.`, offers && `${offers}: the offer lapses this week.`].filter(Boolean).join(' ');
+}
+
 function choiceRequired(state: GameState): boolean {
   return isPlayableLeagueCareer(state) && state.competitions!.leagueCareer!.phase !== 'active';
 }
@@ -172,7 +180,7 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       if (demoBlocked(before)) return { weeksPlayed, stop: { kind: 'demo', text: DEMO_ENDED_TEXT } };
 
       const closing = closingEventOpportunities(before, 1, acknowledgedEvents);
-      if (closing.length) return { weeksPlayed, stop: { kind: 'event-deadline', text: `${closing.map(e => e.name).join(', ')}: entries close this week.` } };
+      if (closing.length) return { weeksPlayed, stop: { kind: 'event-deadline', text: closingText(closing) } };
 
       // Forfeit risk is checked before the tick, the only point it can be avoided.
       const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);

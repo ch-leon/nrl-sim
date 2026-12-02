@@ -84,8 +84,9 @@ describe('v56 migration', () => {
     const fromOriginal = play(s);
     const fromMigrated = play(migrated.state);
     expect(fromMigrated).toEqual(fromOriginal);
-    // Nothing is offered or sent, and no refresh is used, while slots settle.
-    expect(fromMigrated.clubLoop.missions).toEqual(openMissions());
+    // Nothing is sent and no refresh is used while slots settle. Offers turn up from
+    // Week 5 (#996), the same from either save.
+    expect(fromMigrated.clubLoop.missions).toMatchObject({ out: null, log: [] });
     expect(fromMigrated.clubLoop.recruitRefresh).toEqual({ season: s.season, used: 0 });
     expect(fromMigrated.rngSeed).toBe(fromOriginal.rngSeed);
   });
