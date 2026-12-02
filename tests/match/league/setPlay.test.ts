@@ -258,32 +258,20 @@ describe('the launch and the script (plan §3.3)', () => {
   }, 60_000);
 
   it('an intercept flies to the lane defender', () => {
-    let intercepts = 0;
-    // Keep multiple trajectories; seed 6 supplied the interception after attacking structures (#649).
-    // The open-side shift empties that lane. Seeds 1–80, one seven-minute half, launch roll forced
-    // to 0.0001: the first seed whose intercept reaches a lane defender is seed 43.
-    // With the shift off, seeds 1, 2 and 6 still produce one.
-    for (const seed of [1, 2, 6, 43]) {
+    const reachesDefender = (seed: number) => {
       const sim = new PlaySim(flat(['block-play', 'second-man']), A, seed, { length: { halves: 1, halfMinutes: 7 } });
       sim.force = 0.0001;
-      let thrown = -1;
-      while (!sim.finished) {
-        const before = sim.playsRun.intercepted.home;
-        sim.step();
-        if (sim.playsRun.intercepted.home > before) {
-          thrown = sim.tick;
-          // In the air to a defender.
-          const snap = sim.snapshot();
-          expect(snap.ball.holder).toBeNull();
-        }
-        if (thrown > 0 && sim.tickEvents.some((e) => e.kind === 'intercept' && e.side === 'away')) {
-          intercepts++;
-          thrown = -1;
-        }
-      }
-    }
-    expect(intercepts).toBeGreaterThan(0);
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+      while (!sim.finished && sim.playsRun.intercepted.home === 0) sim.step();
+      expect(sim.playsRun.intercepted.home).toBe(1);
+      expect(sim.snapshot().ball.holder).toBeNull();
+      const caught = until(sim, e => e.kind === 'intercept' && e.side === 'away', sim.tick + 25);
+      expect(caught).not.toBeNull();
+    };
+    // Active Nines rules: seed 11 releases at tick 741. Before scrums, seed 43 had this lane.
+    reachesDefender(11);
+    const scrumOff = applyTuning({ 'scrum.on': 0 });
+    try { reachesDefender(43); } finally { scrumOff(); }
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       let old = 0;
       for (const seed of [1, 2, 6]) {
@@ -442,30 +430,34 @@ describe('the lab and the harness', () => {
   // inside-ball was seed 10, at tick 2972. The open-side shift moves it. The first such
   // breakdown is seed 6, at tick 11899. With only the shift off, seed 10 is still tick 2972.
   // With the shift and advantage off, seed 36 is still tick 1609. With the shift, the dummy
-  // and advantage off, seed 22 is still tick 2579.
-  it('the lab’s named seeds: a block play launched (seed 3, tick 688) and a home inside-ball breakdown (seed 6, tick 11899)', () => {
+  // and advantage off, seed 22 is still tick 2579. With scrums on the first such seed is 2.
+  it('the lab’s named seeds: a block play launched (seed 3, tick 688) and a home inside-ball breakdown (seed 2, tick 2519)', () => {
     const lab = (seed: number): PlaySim =>
       new PlaySim(withPlays({ ...labSheet(DEFAULT_HOME, 'gen', { attack: 'grind' }), rotation: 'standard' }, true), withPlays({ ...labSheet(DEFAULT_AWAY, 'gen', {}), rotation: 'standard' }, true), seed, { energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [] });
     const one = lab(3);
     const launch = until(one, (e) => e.kind === 'set-play' && e.side === 'home');
     expect([launch?.tick, launch?.detail, one.script?.outcome]).toEqual([688, 'block-play', 'ok']);
     expect(one.script?.decoys.map((d) => d.idx % 9)).toEqual([7]);
-    const six = lab(6);
-    const bd = until(six, (e) => e.kind === 'play-breaks-down' && e.side === 'home');
-    expect([bd?.tick, bd?.detail, bd?.side]).toEqual([11899, 'inside-ball', 'home']);
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const breakdown = until(lab(2), e => e.kind === 'play-breaks-down' && e.side === 'home');
+    expect([breakdown?.tick, breakdown?.detail, breakdown?.side]).toEqual([2519, 'inside-ball', 'home']);
+    const scrumOff = applyTuning({ 'scrum.on': 0 });
+    try {
+      const bd = until(lab(6), e => e.kind === 'play-breaks-down' && e.side === 'home');
+      expect([bd?.tick, bd?.detail, bd?.side]).toEqual([11899, 'inside-ball', 'home']);
+    } finally { scrumOff(); }
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const ten = lab(10);
       const oldBd = until(ten, (e) => e.kind === 'play-breaks-down' && e.side === 'home');
       expect([oldBd?.tick, oldBd?.detail, oldBd?.side]).toEqual([2972, 'inside-ball', 'home']);
     } finally { shiftOff(); }
-    const advantageOff = applyTuning({ 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+    const advantageOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
     try {
       const thirtySix = lab(36);
       const oldHome = until(thirtySix, (e) => e.kind === 'play-breaks-down' && e.side === 'home');
       expect([oldHome?.tick, oldHome?.detail, oldHome?.side]).toEqual([1609, 'inside-ball', 'home']);
     } finally { advantageOff(); }
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 });
     try {
       const twentyTwo = lab(22);
       const old = until(twentyTwo, (e) => e.kind === 'play-breaks-down');

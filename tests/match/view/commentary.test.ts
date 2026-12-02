@@ -67,6 +67,11 @@ const SAMPLES: SimEvent[] = [
   ev('gassed'), ev('blown'), ev('injury'), ev('interchange'),
   ev('fresh-impact', { detail: 'carry' }), ev('fresh-impact', { detail: 'tackle' }),
   ev('advantage'), ev('advantage-over'),
+  ev('error', { detail: 'forward-pass' }),
+  ...['knock-on', 'forward-pass'].flatMap(detail => [ev('scrum', { detail }),
+    nobody('advantage', { detail, side: 'away' }), nobody('advantage-over', { detail, side: 'away' })]),
+  nobody('advantage-over', { detail: 'tackle-zero', side: 'home' }),
+  ev('scrum-feed'), ev('scrum-win', { detail: 'retained' }), ev('scrum-win', { detail: 'steal' }),
   ev('penalty', { detail: 'offside' }), ev('penalty', { detail: 'offside', recalled: true }), ev('penalty', { detail: 'high' }),
   ...['goal', 'tap', 'touch'].map((d) => ev('penalty-choice', { detail: d })), ev('tap'),
   ...['penalty', '20m'].map((d) => ev('quick-tap', { detail: d })),
@@ -94,6 +99,20 @@ it('keeps a called prop carry without a named pair out of the ticker', () => {
 });
 
 describe('the lines', () => {
+  it('gives handling advantage to the recovering side and distinguishes a forward pass, tackle zero and a stolen feed', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const c = new Commentator(seed, { home: 'Lions', away: 'Roos' });
+      for (const cause of ['knock-on', 'forward-pass']) {
+        const advantage = c.line(nobody('advantage', { side: 'away', detail: cause }));
+        expect(advantage).toMatch(/Roos/);
+        expect(advantage).not.toMatch(/offside|Lions/i);
+        expect(c.line(nobody('advantage-over', { side: 'away', detail: cause }))).toMatch(/Roos/);
+      }
+      expect(c.line(ev('error', { detail: 'forward-pass' }))).toMatch(/forward/i);
+      expect(c.line(nobody('advantage-over', { side: 'home', detail: 'tackle-zero' }))).toMatch(/tackle zero/i);
+      expect(c.said(ev('scrum-win', { detail: 'steal' }))[0]).toMatchObject({ important: true });
+    }
+  });
   it('uses explicit catch/pickup detail even when the previous ball frame suggests the opposite', () => {
     expect(lineKey(ev('set-start', { detail: 'gathered' }), true)).toBe('set-start:gathered');
     expect(lineKey(ev('set-start', { detail: 'caught' }), false)).toBe('set-start:caught');
@@ -230,7 +249,7 @@ describe('the voice is seeded, never rolled', () => {
     const said = (key: string, p: { line: string; player: string }): boolean => LINES[key]!.some((t) => fillLine(t, { player: p.player }) === p.line);
     let caught = 0;
     let scooped = 0;
-    for (const seed of [21, 22, 23, 24]) {
+    for (const seed of [22, 26, 34, 40]) {
       for (const p of play(seed).pickups) {
         if (p.text.includes('takes the kick')) {
           caught++;

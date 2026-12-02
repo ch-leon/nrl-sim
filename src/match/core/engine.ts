@@ -186,12 +186,14 @@ export class Runner {
     // Stop on the tick the sim finishes. Another step in this frame would
     // snapshot the last tick's events again (a tackle, full time) and the
     // recorder would count them twice. Smart pace makes a fast frame do that.
-    while (this.acc >= TICK_MS && n < MAX_TICKS_PER_UPDATE && !this.sim.finished) {
+    while (this.acc >= TICK_MS && n < MAX_TICKS_PER_UPDATE && this._playing && !this.sim.finished) {
       this.stepOnce();
       this.acc -= TICK_MS;
       n++;
     }
-    if (n >= MAX_TICKS_PER_UPDATE) this.acc = 0;
+    // A decision can pause onStep halfway through a fast frame. Its remaining
+    // time was spent waiting and must not carry over when the coach resumes.
+    if (!this._playing || n >= MAX_TICKS_PER_UPDATE) this.acc = 0;
     if (this.sim.finished) this._playing = false;
   }
 

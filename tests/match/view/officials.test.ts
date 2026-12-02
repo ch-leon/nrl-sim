@@ -40,7 +40,8 @@ function playMatch(seed: number, halfMinutes = 7, maxTick = 30_000): Snapshot[] 
 }
 
 describe('the referee (#642)', () => {
-  const matches = [3, 11].map((seed) => playMatch(seed));
+  const sixAgainSeed = 4;
+  const matches = [sixAgainSeed, 11].map((seed) => playMatch(seed));
 
   it('is a pure function of the snapshot', () => {
     const s = matches[0]![500]!;
@@ -135,8 +136,8 @@ describe('the referee (#642)', () => {
 
     const mid = picture[9]!;
     expect(mid.events.some((e) => e.kind === 'six-again')).toBe(false);
-    expect(replayRange(fixture, 3, mid.tick, mid.tick)).toEqual([mid]);
-    const runner = new Runner(fixture, 3);
+    expect(replayRange(fixture, sixAgainSeed, mid.tick, mid.tick)).toEqual([mid]);
+    const runner = new Runner(fixture, sixAgainSeed);
     runner.seek(call.tick - 1);
     runner.setSpeed(8);
     runner.play();
@@ -198,13 +199,7 @@ describe('the bench and the sin bin (#642)', () => {
   });
 
   it('a binned man walks off as the sim has him, then sits in his side’s bin until he is back on', () => {
-    // The open-play dummy moves seed 6. Seed 27 with seven-minute halves had a far-side walk and a return.
-    // The open-side shift moves seed 27. Seeds 1–40, rating 62 v 58, seven-minute halves: the first
-    // far-side walk that sits and returns is seed 10. With only the shift off, seed 27 still does.
-    // With the dummy off, seed 6 still does. Seed 10
-    // was that witness before the corner dive. The dummy moves it too, so both knobs are off for that
-    // check. Penalty advantage moves it again, and the shift does too, so that check also sets
-    // advantageTicks and shapes.openSide.on to 0.
+    // In the current rules, seed 2 sends a man from the far side to the bin and back.
     const cycle = (seed: number) => {
       const sim = new LiveSim(home, away, seed, { length: { halves: 2, halfMinutes: 7 } });
       const saw = { walking: false, seated: false, returned: false };
@@ -235,10 +230,10 @@ describe('the bench and the sin bin (#642)', () => {
       }
       expect(saw).toEqual({ walking: true, seated: true, returned: true });
     };
-    cycle(10);
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    cycle(2);
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { cycle(27); } finally { shiftOff(); }
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       cycle(6);
       const diveOff = applyTuning({ 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'penalty.advantageTicks': 0 });

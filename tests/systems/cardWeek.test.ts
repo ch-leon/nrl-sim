@@ -953,7 +953,9 @@ describe('a League week with the card week on', () => {
     registerFixturesSystem(); registerPlayerMatchSystem(); registerCardWeekSystem();
     advanceWeeks(leagueSlot(getState()) - 1);
     const before = getState();
-    setState({ cardWeek: { ...before.cardWeek!, weeklyFatigue: Object.fromEntries(before.squad.map((p, i) => [p.id, i === 0 ? 70 : 100])) } });
+    // Exercise a real bench appearance in the short match, even when few tries are scored.
+    setState({ lineup: { ...before.lineup, rotation: 'heavy' },
+      cardWeek: { ...before.cardWeek!, weeklyFatigue: Object.fromEntries(before.squad.map((p, i) => [p.id, i === 0 ? 70 : 100])) } });
     expect(saveIfChanged(getState())).toBe(true);
     let started: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
     bus.on('match:started', match => { started = match; });
@@ -1086,8 +1088,8 @@ describe('a League week with the card week on', () => {
   }, 30000);
 
   it.each([
-    [577, 'bc92f66b85783f532e15779d3678a762d416afb72e38879f4c2098ddb3114ea8'],
-    [911, '58f76cb2bd5040efffd523612bec4f845bec560bb353740a88d0999a5f717d62'],
+    [577, 'f260e5984b665aff665ed2fdf33e0f7393ccafd124470e1cfcc6f3e9bea597d7'],
+    [911, 'a5383b08e9b855360c7eb58fe31844d118688c2f20423ded70c1e354af2960bc'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
@@ -1128,7 +1130,7 @@ describe('a League week with the card week on', () => {
       return [...weeks, ...matches, JSON.stringify(rolled.state)];
     };
     expect(run(true)).toEqual(run(false));
-    // Match sheets, options and results from main.
+    // Revision 26 includes the career rival scrum moves and the new restart outcomes.
     expect(fingerprint).toBe(expectedFingerprint);
   }, 60000);
 });
@@ -1390,7 +1392,12 @@ describe('League match offers', () => {
     }));
     const before = sheets(state);
     expect(before.length).toBeGreaterThan(0);
-    expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toMatchInlineSnapshot(`"630ff4ed5c2af324cc13528946230ddca8109c968db131ef5a60f5b003ae4263"`);
+    // Both kinds of career match now carry the rival's two scrum moves.
+    for (const { vsPlayer, vsRival } of before) {
+      expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
+      expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
+    }
+    expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toMatchInlineSnapshot(`"939af355fb7c314e092f7a1aea420d80f7fe1503909b64a2c36c94d7e3c4b792"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

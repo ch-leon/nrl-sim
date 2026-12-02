@@ -110,7 +110,14 @@ export class LabScene extends MatchScene {
     if (MATCH_PREVIEW) document.addEventListener('visibilitychange', onVisibility);
     if (MATCH_PREVIEW) window.addEventListener('resize', onResize);
     this.view.draw(r.prev, r.cur, 0, 1);
+    if (this.controller.params.scrum) {
+      // The corner fixture starts at the touchline. Frame the spill on the first
+      // playable frame, including when the visitor just rotated out of portrait.
+      this.cut();
+      this.scale.on(Phaser.Scale.Events.RESIZE, this.cut, this);
+    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.cut, this);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       r.onEvents = null;

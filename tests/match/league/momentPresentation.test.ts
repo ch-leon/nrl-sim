@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
-import { applyTuning } from '../../../src/match/league/tuning';
+import { applyTuning, type Overrides } from '../../../src/match/league/tuning';
 import { labSheet, DEFAULT_HOME, DEFAULT_AWAY } from '../../../src/match/lab/sheets';
 import { playerPicture } from '../../../src/match/view/playerPicture';
 import { REACT_SNAP_TICKS, type SimEvent } from '../../../src/match/core/snapshot';
@@ -8,17 +8,10 @@ import { REACT_SNAP_TICKS, type SimEvent } from '../../../src/match/core/snapsho
 describe('moment presentation facts', () => {
   it('reports actual kicks, successful high takes and the scored try, without render reads affecting play', () => {
     const home = labSheet(DEFAULT_HOME); const away = labSheet(DEFAULT_AWAY);
-    // Preserve the historical presentation trajectory with all kick types and a scored try.
     const opts = { length: { halves: 2 as const, halfMinutes: 7 } };
     const sim = new LiveSim(home, away, 1, opts); const control = new LiveSim(home, away, 1, opts);
     const found = new Set<string>();
-    // Seed 2 included every presentation fact after retreat completion (#625); since the weighted
-    // receiver (#649) it has no grubber, and seed 1 had them all. The open-play dummy takes
-    // seed 1's grubber. Seed 3 had every fact until the open-side shift. Seeds 1–12, seven-minute
-    // halves: the first whose set is punt, high, grubber, try, rise and drop is seed 1.
-    // With only the shift off, seed 3 still has that set. With the shift and the dummy off,
-    // seed 1 still has it.
-    // Observe its whole match rather than depending on the opening carries.
+    // Seed 1 under current rules has a high take at 120, a grubber at 3911 and a scorer rising at 4132.
     while (!sim.finished) {
       sim.step(); control.step();
       const s = sim.snapshot(); sim.snapshot();
@@ -61,26 +54,16 @@ describe('moment presentation facts', () => {
       }
       return got;
     };
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
-    try { expect(facts(3)).toEqual(found); } finally { shiftOff(); }
-    const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
-    try {
-      const old = new LiveSim(home, away, 1, opts);
-      const oldFound = new Set<string>();
-      while (!old.finished) {
-        old.step();
-        const s = old.snapshot();
-        for (const p of s.players) {
-          if (p.kick) oldFound.add(p.kick.kind);
-          if (p.aerialCatchTick === s.tick) oldFound.add('high');
-          if (p.tryTick !== undefined) {
-            oldFound.add('try');
-            if (s.tick === p.tryTick + 10 && p.pose === 'celebrate') oldFound.add('rise');
-          }
-        }
-      }
-      expect(oldFound).toEqual(found);
-    } finally { restore(); }
+    // Keep the earlier matches under the rules that produced their kicks and scoring reactions.
+    const historical: { seed: number; overrides: Overrides }[] = [
+      { seed: 1, overrides: {} },
+      { seed: 3, overrides: { 'shapes.openSide.on': 0 } },
+      { seed: 1, overrides: { 'shapes.openSide.on': 0, 'live.dummyChance': 0 } },
+    ];
+    for (const { seed, overrides } of historical) {
+      const restore = applyTuning({ 'scrum.on': 0, ...overrides });
+      try { expect(facts(seed)).toEqual(found); } finally { restore(); }
+    }
   });
   it('stamps the man behind an error, a missed goal or a sin bin, on the tick the sim says so (#667)', () => {
     const home = labSheet(DEFAULT_HOME); const away = labSheet(DEFAULT_AWAY);

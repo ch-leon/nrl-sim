@@ -40,6 +40,8 @@ class CutOutRuck extends LiveSim {
     this.ball = { kind: 'held', by: this.indexOf(dummy) };
     this.rng.next = () => roll;
     expect(this.launchPlay('ptb', dummy)).toBe(true);
+    // The script's launch roll is fixed. Keep the subsequent release legal and the catch clean.
+    this.rng.next = () => 0.99;
     this.tick = 40;
     this.phase = { kind: 'play' };
     const half = this.man(5);

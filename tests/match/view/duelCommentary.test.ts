@@ -1,7 +1,6 @@
 // A repeat one-on-one is said by the playback, and a tactic counter on a tagged
 // clean bust is still heard (#468, #662, #815). Step live playback from kick-off
-// with rating 70 and clear weather: search seeds 1–8 for the first counter on a
-// first win, and seeds 1–12 for the first later repeat with the counter intact.
+// with rating 70 and clear weather to the identified clean busts.
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -64,14 +63,12 @@ const COMPRESSED: Partial<TeamTactics> = { attack: 'balanced', defence: 'compres
 
 describe('a tactic counter survives a tagged clean bust', () => {
   it('keeps the All-out read on a first win', () => {
-    // Rating 70, clear, All-out v Slide, seeds 1–8: the first tagged clean bust whose
-    // playback line is the counter read is seed 1 at tick 1950. With the shift off,
-    // seed 1 at 2480 is still that read.
-    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 1950);
+    // Seed 1's first tagged clean bust with the counter read; the older clip uses the pre-scrum and pre-shift rules.
+    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 1418);
     expect(event.duel).toBeTruthy();
     expect(heard.map(h => h.text)).toEqual(['All-out breaks through Slide.']);
     expect(heard[0]!.weight).toBe('routine');
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 1, 2480);
       expect(old.heard.map(h => h.text)).toEqual(['All-out breaks through Slide.']);
@@ -84,24 +81,22 @@ describe('a tactic counter survives a tagged clean bust', () => {
   });
 
   it('sends the counter and a repeat as one held run on both second and later wins', () => {
-    const second = hear(ALL_OUT, SLIDE, 4, 3287);
+    const second = hear(ALL_OUT, SLIDE, 21, 7036);
     expect(second.heard.map(h => h.text)).toEqual([
-      'All-out finds a gap in Slide.',
-      'H five-eighth 4 busts through A five-eighth 4 again!',
+      'All-out gets through the Slide line.',
+      'H five-eighth 4 busts through A hooker 6 again!',
     ]);
     expect(second.heard[0]).toMatchObject({ weight: 'held run', follow: false });
     expect(second.heard[1]).toMatchObject({ weight: 'held run', follow: true });
 
-    // Seeds 1–12, rating 70, All-out v Slide: the first later repeat that keeps a counter
-    // line is seed 12 at tick 4390. With the shift off, seed 2 at 5898 is still the
-    // fourth-win read.
-    const later = hear(ALL_OUT, SLIDE, 12, 4390);
+    // Seed 189's third win keeps the counter. The archived fourth win uses pre-scrum and pre-shift rules.
+    const later = hear(ALL_OUT, SLIDE, 189, 6239);
     expect(later.heard.map(h => h.text)).toEqual([
-      'All-out breaks through Slide.',
-      'H prop 7 busts through A five-eighth 4 for win number 3!',
+      'All-out finds a gap in Slide.',
+      'H centre 3 busts through A centre 3 for win number 3!',
     ]);
     expect(later.heard[1]).toMatchObject({ weight: 'held run', follow: true });
-    const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 2, 5898);
       expect(old.heard.map(h => h.text)).toEqual([

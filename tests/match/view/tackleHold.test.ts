@@ -33,6 +33,11 @@ function spyEl() {
 }
 
 describe('tackleLabel and holdTackle', () => {
+  it('shows the fresh set when an advantage is called back to a scrum', () => {
+    const duringAdvantage: ShownTackle = { side: 'home', count: 2 };
+    expect(holdTackle(duringAdvantage, 'scrum', 'home', 0, true)).toEqual({ side: 'home', count: 0 });
+  });
+
   it('labels from SET_TACKLES', () => {
     expect(tackleLabel(0)).toBe(FIRST);
     expect(tackleLabel(SET_TACKLES - 1)).toBe(LAST);
@@ -70,6 +75,17 @@ describe('tackleLabel and holdTackle', () => {
 });
 
 describe('TackleChip', () => {
+  it('names the scrum feed until the winner takes possession', () => {
+    const { el } = spyEl();
+    const chip = new TackleChip(el);
+    chip.show(0, { label: 'Your feed', mine: true, scrum: true });
+    expect(el.textContent).toBe('Your feed · SCRUM');
+    chip.show(0, { label: 'Their feed', mine: false, scrum: true });
+    expect(el.textContent).toBe('Their feed · SCRUM');
+    chip.show(0, { label: 'Your ball', mine: true });
+    expect(el.textContent).toBe('Your ball · ' + FIRST);
+  });
+
   it('writes only on a change: the same count twice touches nothing', () => {
     const { el, writes } = spyEl();
     const chip = new TackleChip(el);

@@ -27,7 +27,7 @@ export type PlayFamily = 'direct' | 'width' | 'kicking' | 'razzle';
 /** The attack style a play leans into: Tight (grind), Expansive, Kick-chase or All-out. */
 export type PlayStyle = Extract<AttackPreset, 'grind' | 'expansive' | 'kick-chase' | 'all-out'>;
 
-/** Where a play can start: the play-the-ball, a tap restart, or a scrum (#327, not built yet). */
+/** Where a play can start: the play-the-ball, a tap restart or a retained scrum feed. */
 export type PlayFrom = 'ptb' | 'tap' | 'scrum';
 
 /**
@@ -195,7 +195,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
     mods: { stepAgainst: 0.15, broken: 0.1 },
     interceptBase: 0.08,
     price: 16000,
-    blurb: 'Off the tap the halfback takes it himself, double-pumps behind two hard decoy lines and goes.',
+    blurb: 'Off a tap or scrum the half takes it himself, double-pumps behind two hard decoy lines and goes.',
   },
   {
     id: 'long-ball', name: 'The long ball', short: 'Long ball', style: 'all-out', family: 'razzle', from: ['tap', 'scrum', 'ptb'],
@@ -213,6 +213,7 @@ export const PLAY_LIST: readonly Play<BasePlayId>[] = [
 ];
 
 export const PLAY_IDS: readonly BasePlayId[] = PLAY_LIST.map((p) => p.id);
+export const SCRUM_PLAY_IDS: readonly BasePlayId[] = PLAY_LIST.filter(p => p.from.includes('scrum')).map(p => p.id);
 
 const CARD_PLAY_VARIANTS = PLAY_LIST.flatMap(play => (['II', 'III'] as const).map((level, index): Play => ({
   ...play,
@@ -230,6 +231,10 @@ export function isBasePlayId(v: unknown): v is BasePlayId {
 
 export function isPlayId(v: unknown): v is PlayId {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, v);
+}
+
+export function isScrumPlayId(v: unknown): v is PlayId {
+  return isPlayId(v) && PLAYS_BY_ID[v].from.includes('scrum');
 }
 
 /** The plays a family opens, in catalogue order. */

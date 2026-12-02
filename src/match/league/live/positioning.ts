@@ -23,7 +23,7 @@ import { returnSupportSpots } from './kickReturn';
 import { GOAL_LINE_STAND } from '../goalLineStand';
 import { BENCH } from '../bench';
 import { other, type Player } from './types';
-import { LiveContact } from './contact';
+import { LiveScrums } from './scrums';
 import { SHAPES, chooseShape, shapeEdge, shapeTarget, packetSlots, backDoorTarget, openSideLine, openSideOf, type AttackingShape, type ShapeKind } from '../attackingShapes';
 
 /** Each scripted receiver trails the preceding runner and takes the play's lateral offset. */
@@ -31,7 +31,7 @@ function receiverLine(from: Vec, dir: 1 | -1, ySign: 1 | -1, lateral: number): V
   return clampToGround({ x: from.x - dir * 2.5, y: from.y + ySign * lateral }, 1);
 }
 
-export abstract class LivePositioning extends LiveContact {
+export abstract class LivePositioning extends LiveScrums {
   /** Prepare during actual contact, then retain through its ruck; null latches overrides/endings. */
   protected prepareAttackShape(): void {
     const ph = this.phase;
@@ -312,6 +312,10 @@ export abstract class LivePositioning extends LiveContact {
       p.through = false;
     }
 
+    if (ph.kind === 'scrum') {
+      this.assignScrumTargets(ph);
+      return;
+    }
     if (ph.kind === 'conversion') {
       // The kicker to his spot; his side behind him, the defence behind their try line.
       const dir = this.dirOf(ph.side);

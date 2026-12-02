@@ -349,7 +349,11 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     requireThat(isFieldable(returned), 'camp participant did not return fit and unbanned');
     const repeatSelection = resolveLineup(campOpen.after.lineup, campOpen.after.squad);
     requireThat(role !== 'starter' || repeatSelection.starters.some(p => p?.id === id), 'the returned starter did not reclaim his saved place');
-    requireThat(role !== 'bench' || repeatSelection.bench.some(p => p.id === id), 'the returned bench player did not reclaim his saved place');
+    // The opener can injure or suspend a starter while his bench cover is at camp.
+    const coveringStarter = repeatSelection.fills.some(fill => fill.player.id === id
+      && (fill.why === 'injured' || fill.why === 'suspended'));
+    requireThat(role !== 'bench' || repeatSelection.bench.some(p => p.id === id) || coveringStarter,
+      'the returned bench player neither rejoined the bench nor covered an unavailable starter');
     requireThat(result.camp.development.weeklyXp === 0 && banked(absent) === banked(player)
       && same(absent.stats, trainPlayer(player)), 'the absent player received home training or missed veteran decline');
     requireThat(same([returned.career, returned.seasonStats, returned.injuredWeeks, returned.suspendedWeeks],

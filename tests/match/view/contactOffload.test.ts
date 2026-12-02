@@ -41,7 +41,8 @@ class OffloadFixture extends LiveSim {
     this.rng.next = () => {
       const draw = rolls++;
       if (draw === 0) return odds.broken + odds.fend + odds.offload / 2;
-      if (draw === 1) return result === 'intercept' ? 0 : .99;
+      if (draw === 1) return .99; // All three offloads leave the hands backwards under pressure.
+      if (draw === 2) return result === 'intercept' ? 0 : .99;
       return result === 'spill' ? 0 : .99;
     };
     this.contest(c, t, [t]);

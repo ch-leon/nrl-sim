@@ -7,6 +7,7 @@ import { add, body, contactPainter, type Body, type Point } from '../prototype/t
 import { fitLegs, bentContactArm } from './limbs';
 
 type RuckAction = 'ptb' | 'dummyHalf';
+export type ScrumAction = 'scrumBind' | 'scrumHook';
 export interface RuckPose { pose: Body; ball: Point; near: Point; far: Point }
 
 /** Six beats, sampled against the real ruck/pickup deadline by playerPicture. */
@@ -43,10 +44,21 @@ export function readyPoseAt(frame: number): RuckPose {
   return { pose, ball: near, near, far };
 }
 
-export function drawRuckPlayer(look: Appearance, kit: Kit, action: RuckAction | 'ready', frame: number, facing: Facing, possession: boolean): PixelBuffer {
+/** Shoulders stay low and level across the pack. The hooker's inside boot rakes back. */
+function scrumPoseAt(action: ScrumAction, frame: number): RuckPose {
+  const drive = frame % 2;
+  const heel = action === 'scrumHook' ? [0, 2, 3, 2, -2, -4][frame] ?? 0 : 0;
+  const pose = fitLegs(body([17, 29], [22 + drive, 26], [17 + drive, 12],
+    [21 + heel, 32], [22 + heel, 35], [13, 30], [11, 35]));
+  const near = add(pose.shoulder, 4, -2);
+  return { pose, ball: near, near, far: add(pose.shoulder, 2, -3) };
+}
+
+export function drawRuckPlayer(look: Appearance, kit: Kit, action: RuckAction | ScrumAction | 'ready', frame: number, facing: Facing, possession: boolean): PixelBuffer {
   const out = new PixelBuffer(WIDTH, PAINT_H); const brush = contactPainter(out);
   const ready = action === 'ready';
-  const { pose: p, ball, near, far } = ready ? readyPoseAt(frame) : ruckPoseAt(action, frame);
+  const bound = action === 'scrumBind' || action === 'scrumHook';
+  const { pose: p, ball, near, far } = bound ? scrumPoseAt(action, frame) : ready ? readyPoseAt(frame) : ruckPoseAt(action, frame);
   brush.legs(p, look, kit);
   const arm = (start: Point, target: Point, dark: boolean) => {
     const a = bentContactArm(start, target);
@@ -57,7 +69,7 @@ export function drawRuckPlayer(look: Appearance, kit: Kit, action: RuckAction | 
   arm(add(p.shoulder, -3, 1), far, true);
   brush.torso(p, look, kit);
   out.blit(drawHead(look, kit, facing), p.head[0], p.head[1]);
-  if (possession && !ready) out.blit(ballPixels(), ball[0], ball[1]);
+  if (possession && !ready && !bound) out.blit(ballPixels(), ball[0], ball[1]);
   arm(add(p.shoulder, 3, 1), near, false);
   out.outline(OUTLINE); return stand(out, look.stature);
 }

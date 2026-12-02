@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Three-player scrums in Nines.** Knock-ons and forward passes can give the other side a feed after advantage. Call The Rambo or The long ball from a retained feed, leave the decision to your half, or counterattack after a steal. Career rivals can run scrum plays on every difficulty. [PR #1004](https://github.com/ch-leon/nrl-sim/pull/1004)
+
 - **Supporters in place of reputation.** The coach now reads a head count of supporters wherever the game used to show reputation: the Guide ("Supporters and the board"), the season review ("Supporters 1,200 → 1,530"), News choices and outcomes ("+30 supporters"), the match report and Open Cup entry, the season news line, the board's sacked summary, and the Grandstand and Razzle coach lock reasons ("Needs 1,800 supporters. You have 1,590."). A new club has 1,200; one old reputation point is 30 supporters, the same count that already sets the home crowd. Wording only: the save, crowds, board objectives, free agents and unlocks are unchanged, in every career, Card Week included. Spec: `docs/specs/club-loop-stage-2.md` (Supporters). [#983](https://github.com/ch-leon/nrl-sim/issues/983)
 
 - **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read the ticker through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).

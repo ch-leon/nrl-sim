@@ -673,6 +673,23 @@ Tests: `tests/match/league/touch.test.ts`.
 
 ## 17. Penalties and six-again (BAK-207 §5.1, 2e)
 
+### Handling advantage and scrums (#327)
+
+| Tuning key | Default | Meaning |
+|---|---:|---|
+| `scrum.on` | 1 | Enable handling advantage, forward-pass rulings and scrum restarts. Zero reproduces the earlier restart rules for historical comparisons. |
+| `errorAdvantage.looseTicks` / `possessionTicks` | 24 / 24 | Ticks allowed to collect after landing and to establish possession after collecting. |
+| `errorAdvantage.gainM` | 4 | Ground gained from the pickup to take advantage. A second clean catch also takes it. |
+| `errorAdvantage.flatM` / `flatChance` | 0.8 / 0.025 | Nearly level receiver threshold in metres and forward-release probability. |
+| `errorAdvantage.hurriedChance` / `hurriedDepthM` | 0.055 / 2.5 | Full forward-release risk for hurried throws within this depth. Beyond it, divide the chance by one plus the extra depth in metres. |
+| `scrum.formMaxTicks` | 190 | Maximum travel time before players settle on the mark. |
+| `scrum.bindTicks` / `shoveTicks` / `heelTicks` | 22 / 44 / 14 | Bind to feed, feed to strike and strike to ball out. The 80 ticks take two real seconds at 2×. |
+| `scrum.stealBase` | 0.125 | Chance of a steal with two equal, fresh packs. |
+| `scrum.shovePerPoint` / `strikePerPoint` | 0.004 / 0.001 | Chance added per point of opposing shove or acting hooker IQ advantage. Mean shove weights each pack member's Strength by 0.5 plus half their remaining energy fraction. |
+| `scrum.minSteal` / `maxSteal` | 0.025 / 0.36 | Lower and upper bounds on steal probability. |
+
+The balance report counts scrum awards by cause, retentions and steals. Elapsed seconds include stoppages at normal simulation speed. The Match Lab's corner fixture uses a knock-on directly into touch. Replay the retained feed with `#lab?scrum=corner&seed=2&home=rival-reapers&away=rival-crocs` and the steal with the same teams and seed 1.
+
 **Six again** for ruck offences: a small chance at any play-the-ball (a defender lying in or
 slow off the ruck), more after a slow wrestle (a tackler holding down). The tackle count goes
 back to zero, even on the last (no handover). **Penalties**: offside as the ball is played (by

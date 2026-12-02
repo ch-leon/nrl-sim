@@ -118,7 +118,9 @@ export function reportMarkdown(r: ReportInput): string {
       }
       out.push('');
     }
-    const columns = base.counts.trySavers ? [...COLUMNS, 'trySavers', 'coverMisses'] as const : COLUMNS;
+    const columns: CountKey[] = [...COLUMNS];
+    if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
+    if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'points', 'possession', 'elapsedSeconds');
     out.push(`| Variant | ${columns.join(' | ')} | Home win |${tracked ? ' Side win |' : ''} Wrestle s | Legs end H/A |`);
     out.push(`|---|${columns.map(() => '---:').join('|')}|---:|${tracked ? '---:|' : ''}---:|---:|`);
     for (const row of rows) {

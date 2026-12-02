@@ -99,7 +99,7 @@ it('turns the recovered tee kicker toward his current direction while leaving th
 it('uses the pinned seed8 aerial and try handoffs, with deterministic scorer entry and a single knee-slide drop', async () => {
   // Current default structures (#649) move the first try to 570 (Dane Addison);
   // the opening aerial 120 and the actual try's 20-tick recovery remain.
-  // The open-side shift keeps the aerial at 120. Seed 8's first try is now tick 1914,
+  // The open-side shift keeps the aerial at 120. The scrum rules move seed 8's first try to tick 2147,
   // and the dive / rise handoffs are still 9, 10, 19 and 20 ticks after it.
   // With only the shift off, the try handoff is still 579 / 580 / 589 / 590.
   const { LiveSim } = await import('../../../src/match/league/live');
@@ -113,9 +113,9 @@ it('uses the pinned seed8 aerial and try handoffs, with deterministic scorer ent
   let before = sim.snapshot();
   let recovered: ReturnType<typeof cache.get> | undefined;
   const seen = new Set<string>();
-  for (let tick = 1; tick <= 1934; tick++) {
+  for (let tick = 1; tick <= 2167; tick++) {
     sim.step(); const s = sim.snapshot();
-    if ([120, 124, 125, 126, 1923, 1924, 1933, 1934].includes(tick)) {
+    if ([120, 124, 125, 126, 2156, 2157, 2166, 2167].includes(tick)) {
       const holder = s.ball.holder!;
       expect(holder).not.toBeNull();
       const man = s.players.find(p => p.side === holder.side && p.slot === holder.slot)!;
@@ -132,10 +132,10 @@ it('uses the pinned seed8 aerial and try handoffs, with deterministic scorer ent
         expect(cache.get(man.side, carry).data).toEqual(pixels.data); seen.add('carry-end');
       }
       if (tick === 126) expect(picture.action).toBe('carry');
-      if (tick === 1923) { expect(picture).toMatchObject({ action: 'dive', frame: 5 }); recovered = pixels; }
-      if (tick === 1924) { expect(picture).toMatchObject({ action: 'tryRise', frame: 0 }); expect(pixels.data).toEqual(recovered!.data); seen.add('ground-rise'); }
-      if (tick === 1933) { expect(picture).toMatchObject({ action: 'tryRise', frame: 5 }); recovered = pixels; }
-      if (tick === 1934) {
+      if (tick === 2156) { expect(picture).toMatchObject({ action: 'dive', frame: 5 }); recovered = pixels; }
+      if (tick === 2157) { expect(picture).toMatchObject({ action: 'tryRise', frame: 0 }); expect(pixels.data).toEqual(recovered!.data); seen.add('ground-rise'); }
+      if (tick === 2166) { expect(picture).toMatchObject({ action: 'tryRise', frame: 5 }); recovered = pixels; }
+      if (tick === 2167) {
         expect(picture.frame).toBe(0); expect(pixels.data).toEqual(recovered!.data); seen.add('rise-cheer');
         playerPicture(man, was, tick + 20, holder, -1);
         expect(playerPicture(man, was, tick, holder, 1, context)).toEqual(picture);
@@ -144,7 +144,7 @@ it('uses the pinned seed8 aerial and try handoffs, with deterministic scorer ent
     before = s;
   }
   expect(seen.size).toBe(5);
-  const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
+  const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
   try {
     const old = new LiveSim(home, away, 8);
     let oldBefore = old.snapshot();
