@@ -52,7 +52,7 @@ import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
 import { clubReservations } from '../../systems/playerAvailability';
 import { challengeHonours } from '../../systems/individualChallenges';
-import { nextReservation, reservationText, tripLabel } from '../playerReservations';
+import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 
 // ── View-model (pure) ───────────────────────────────────────────────────────
 
@@ -640,7 +640,8 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     const m = playerPageModel(p, ctx, state);
     const kit = kitFor(ctx, state);
     const trip = nextReservation(clubReservations(state),p.id);
-    const challengeAway = !!trip?.away && tripLabel(trip) === 'Contest';
+    // Away at a contest or on a mission: his points wait till he's back (the camp never held them).
+    const challengeAway = !!trip?.away && tripKind(trip) !== 'camp';
     const unspent = m.unspent ?? 0;
     if (unspent <= 0 || challengeAway) spending = false;
 
@@ -733,7 +734,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       }
       foot = el('div', { class: 'nrl-player-foot' },
         el('div', { class: `nrl-player-where${m.injured ? ' nrl-player-out' : ''}`, text: m.injured ? `${m.where} · ${m.fitness}` : m.where }),
-        ...(m.assignment ? [el('div', { class: 'nrl-player-where', text: m.assignment, attrs: { [trip && tripLabel(trip)==='Contest' ? 'data-challenge-absence' : 'data-camp-absence']: p.id } })] : []));
+        ...(m.assignment ? [el('div', { class: 'nrl-player-where', text: m.assignment, attrs: { [trip ? tripAttr(trip) : 'data-camp-absence']: p.id } })] : []));
       if (spending) {
         const done = button('Done', () => { spending = false; render(); }, { class: 'nrl-btn-outline' });
         done.setAttribute('data-spend-done', '');

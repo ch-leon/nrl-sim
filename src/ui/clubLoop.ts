@@ -161,5 +161,5 @@ export const LOOP_CSS = `
 /* Squad's ⋯: Drills across the tray, the bank beside it. */
 .nrl-squad-more-tray > .nrl-btn.nrl-squad-drills { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: normal; }
 .nrl-squad-more-tray > [data-squad-kit-bag] { grid-column: 1 / -1; }
-.nrl-squad-drills .nrl-loop-balance { font-family: var(--nrl-f-body); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); }
+.nrl-squad-drills .nrl-loop-balance, .nrl-squad-drills .nrl-squad-missions-note { font-family: var(--nrl-f-body); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); }
 `;

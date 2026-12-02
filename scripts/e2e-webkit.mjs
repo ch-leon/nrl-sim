@@ -12,6 +12,7 @@ import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runKitBag } from './e2e-webkit/screens/kitBag.mjs';
 import { runDrills } from './e2e-webkit/screens/drills.mjs';
 import { runScouts } from './e2e-webkit/screens/scouts.mjs';
+import { runMissions } from './e2e-webkit/screens/missions.mjs';
 import { runSupporters } from './e2e-webkit/screens/supporters.mjs';
 // scripts/e2e-webkit.mjs — Safari-shaped checks: long DOM panels (#206, #203) and
 // a phone that opens already upright (#315).
@@ -68,6 +69,7 @@ import { runSupporters } from './e2e-webkit/screens/supporters.mjs';
 //   npm run e2e:webkit -- --kit-bag-only           (#1011 kit bag on a phone)
 //   npm run e2e:webkit -- --drills-only            (#965 the club loop: a Paddock, two slots, a drill, reload)
 //   npm run e2e:webkit -- --scouts-only            (#994 SEND THE SCOUTS on Recruit: off, on, confirm, reload)
+//   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
@@ -129,6 +131,7 @@ const SECTIONS = [
   ['runDrills', (b) => runDrills(b)],
   ['runKitBag', (b) => runKitBag(b)],
   ['runScouts', (b) => runScouts(b)],
+  ['runMissions', (b) => runMissions(b)],
   ['runSupporters', (b) => runSupporters(b)],
   ['runDerby', (b) => runDerby(b)],
   ['runUnlocks', (b) => runUnlocks(b)],
@@ -167,7 +170,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runScouts', 'runSupporters', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runScouts', 'runMissions', 'runSupporters', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -203,6 +206,7 @@ const SALES_ONLY = argv.includes('--player-sales-only');
 const KIT_BAG_ONLY = argv.includes('--kit-bag-only');
 const DRILLS_ONLY = argv.includes('--drills-only');
 const SCOUTS_ONLY = argv.includes('--scouts-only');
+const MISSIONS_ONLY = argv.includes('--missions-only');
 const SUPPORTERS_ONLY = argv.includes('--supporters-only');
 const SCREENS_ONLY = argv.includes('--screens-only');
 const CONTROLS_ONLY = argv.includes('--controls-only');
@@ -216,7 +220,7 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || SUPPORTERS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY)) {
+if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -243,6 +247,8 @@ const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runDrills')
   : SCOUTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runScouts')
+  : MISSIONS_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runMissions')
   : SUPPORTERS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSupporters')
   : CALLS_ONLY

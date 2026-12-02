@@ -90,7 +90,6 @@ import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
 import { isIosNative } from './core/storage/platform';
-import { missionDevHook } from './systems/missionCommit';
 
 /** web, android or ios: vite.config.ts's define (src/platform.ts). Absent under vite-node. */
 declare const __NRL_PLATFORM__: string | undefined;
@@ -319,8 +318,6 @@ async function boot(): Promise<void> {
       openCardPick(next.cardWeek!.offers[0]?.grant);
       return null;
     };
-    // #997: send a player on an open mission offer, or call him home, until the Missions screen (#999).
-    (w as { __nrlMissions?: typeof missionDevHook }).__nrlMissions = missionDevHook;
     // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
     w.__nrlNotify = (n) => bus.emit('ui:notify', n);
     // Every tutorial step's copy, for scripts/e2e-webkit.mjs's fit check (#208).

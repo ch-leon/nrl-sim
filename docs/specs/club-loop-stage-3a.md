@@ -8,8 +8,9 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#994](https://github.com/ch-leon/nrl-sim/issues/994)), the mission rules
 ([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
 ([#996](https://github.com/ch-leon/nrl-sim/issues/996)), send and return
-([#997](https://github.com/ch-leon/nrl-sim/issues/997)) and the Bush Bus with its
-recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)).
+([#997](https://github.com/ch-leon/nrl-sim/issues/997)), the Bush Bus with its
+recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)) and the Missions screen
+([#999](https://github.com/ch-leon/nrl-sim/issues/999)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -167,8 +168,9 @@ Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/mis
   an offer blocked by a mission already out, or by too little Smarts, is not named).
   Its key names the offer, so acknowledging it once covers that offer only. A
   fast-forward stops with "Open the New Roundabout: the offer lapses this week." The
-  reminder's Review button opens the Events list, which does not list offers until
-  the Missions screen ([#999](https://github.com/ch-leon/nrl-sim/issues/999)).
+  reminder's Review button opens the Events list, which lists the open offers and
+  whoever is out, each with a button to the Missions screen (since
+  [#999](https://github.com/ch-leon/nrl-sim/issues/999)).
 - **News and toasts.** Each offer that turns up posts one line from Mick, naming the
   mission, what it is and the last week to take it ("Take it by Week 9."). Each lapse
   posts one line ("Open the New Roundabout has lapsed. The roundabout opened itself.
@@ -331,8 +333,9 @@ Built in [#997](https://github.com/ch-leon/nrl-sim/issues/997) (`applyMission`,
   for the camp and contests, one or two for a mission), whether or not that week has a
   match.
 - **No screen.** Until [#999](https://github.com/ch-leon/nrl-sim/issues/999), the
-  `?e2e` build exposes `window.__nrlMissions` (`send(missionId, playerId, ask)` and
-  `callHome()`), which run the same preview and confirm in one step.
+  `?e2e` build exposed `window.__nrlMissions` (`missionDevHook`), which ran the same
+  preview and confirm in one step. #999 removed it: the Missions screen sends and
+  calls home, and the tests use a helper of their own (`tests/helpers/missionSend.ts`).
 
 Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`,
 `bushBusSeed` and `bushBusMaxAge` in `src/systems/missions.ts`; `missionFinds` in
@@ -565,6 +568,65 @@ that open their existing booking screens.
   Grounds page's Scout Office line); the Bush Bus line comes with the missions.
 - **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
   screen is checked.
+
+Built in [#999](https://github.com/ch-leon/nrl-sim/issues/999) (`src/ui/screens/missions.ts`;
+the trip labels in `src/ui/playerReservations.ts`; the Events rows in
+`src/ui/eventOpportunities.ts`):
+
+- **Where.** Squad ▸ ⋯ ▸ Missions, under Drills, with how many offers are open ("2 on
+  offer"). Only when `clubLoopOn`: a Card Week career has no entry, no screen and no
+  mission rows in the Events list. ◂ Squad goes back.
+- **Layout.** Two columns on a phone on its side: away and the offers on the left; the
+  camp and contests, what else can turn up and the receipts on the right. The body
+  scrolls; the header (the bank) holds still. Every term wraps rather than cuts.
+- **An offer** shows Mick's line from its News line (`missionOfferLine`), then Who (one
+  of your best nine), Away, Price, Brings back (the Roundabout's fee; for the Bush Bus
+  "A recruit in the position you pick", and ", 21 or under" with a level-3 Scout Office)
+  and Take it by ("Week 8 · 3 weeks left", or "This week · last chance"). An offer that
+  can't be taken says why in red (`missionBlockText`), or the hold's message while a
+  week is settling or a match is parked, and SEND SOMEONE is off.
+- **Sending** is three dialogs on the Drills dialog: who goes (every squad player, those
+  who can go first; each who can't shows his reason and does nothing when tapped), the
+  ask (four buttons: outside backs, halves, hooker, forwards; the Bush Bus only), and
+  the confirm, which is the preview `captureMissionPreview` took: the job, each match
+  missed ("Week 5 · Round 1 v …"), the week he is back for, the price, the Smarts left,
+  and what comes back. The Bush Bus recruit is "An outside back, about ★★★½, give or
+  take", plus "21 or under" with the age cap: the stars are `starsForOverall` of the
+  preview's `rating.target`, as the Recruit list draws them. The range (`low`–`high`,
+  target ±22) is not shown. `changed` shows the new preview with its message and asks
+  again; a hold, a failed save or a refusal closes the dialog and puts its message
+  under the header. Nothing is spent until Confirm saves.
+- **Away.** The player's name with CALL HOME, then the mission and "Back for Week N".
+  CALL HOME opens its own confirm from `captureCallHomePreview`: back for Week N (this
+  one), brings back nothing, and the Smarts paid "not refunded".
+- **The camp and contests** are the Events list's own rows (`eventOpportunities`) for
+  the Skills Camp and the two contests, each with its state, and OPEN calls the same
+  `openSkillsCamp` / `openIndividualChallenge` the Events list calls.
+- **Could turn up** lists each mission not on offer and not out: "Turns up now and
+  then." (the Roundabout), "Turns up now and then, or when someone's out for three
+  weeks or more." (the Bush Bus), its terms, and "Needs a Scout Office." in red while
+  none is placed.
+- **Receipts.** The last five, newest first: "{mission} · {player} · Week N · came back
+  with $3,000" (or "with a recruit, {name}", or "called home, came back with nothing").
+  A receipt from an earlier season says the season instead of the week.
+- **Labels.** Lineup, Squad and the player page name a mission and the week he is back
+  for. The Lineup's swap list reads "Open the New Roundabout · back Week 6"; Squad's list,
+  where the full name has no room beside a long name at large text, uses the mission's
+  short name under his name ("Roundabout · back Wk 6", "Bush Bus · back Wk 7"; the row
+  grows to hold it, and its tooltip and aria label keep the full name); the player page reads "… · Away now · Back Week 6"; the
+  narrow In side cell and the swap list's pill say "Away". Rows away on a mission are
+  marked `data-mission-absence`. As before, a player away on a mission spends his level
+  points when he is back, as a contest player does.
+- **Events list.** Below the events, one row per open offer ("On offer · take it by
+  Week 8 · 3 weeks left", and its reason when it can't be taken) and one for whoever is
+  out ("{player} is away · back Week 7"), each with a MISSIONS button.
+- **Build and Guide.** The Scout Office's tile ends "· the Bush Bus"; its card adds
+  "Lets the Bush Bus turn up: a player away 2 weeks for 16 Smarts, home with a
+  recruit"; the Grounds page's Scout Office line adds "lets the Bush Bus turn up"; the
+  Squad page gains a Missions section.
+- **The developer hook** (`missionDevHook`, `window.__nrlMissions`) is gone. The webkit
+  check (`npm run e2e:webkit -- --missions-only`, in the `screens` shard) puts offers
+  on the live career and drives the screen itself.
 
 Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
