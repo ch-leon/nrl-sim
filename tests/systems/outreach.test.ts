@@ -12,7 +12,7 @@ import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, type OutreachDayId } from '../../src/data/outreach';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
-import { homeGameThisWeek, outreachBlockText, outreachOptions, previewOutreach, type OutreachPreview } from '../../src/systems/outreach';
+import { homeGameThisWeek, outreachBlockText, outreachOptions, outreachRestWeeks, outreachWaitWeeks, previewOutreach, type OutreachPreview } from '../../src/systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outreachCommit';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { supporterCount } from '../../src/systems/supporters';
@@ -43,8 +43,6 @@ function setup(snags = 200, extra: (s: GameState) => Partial<GameState> = () => 
   loadState(loaded.state);
   return { bytes, store };
 }
-
-
 
 function capture(id: OutreachDayId): OutreachPreview {
   const r = captureOutreachPreview(id);
@@ -84,7 +82,7 @@ describe('the catalogue', () => {
 });
 
 describe('what can run', () => {
-  it('opens only the Chaos Hour at a new club', () => {
+  it('opens only the Chaos Hour at a club with no buildings', () => {
     setup();
     expect(homeGameThisWeek(getState())).toBe(true);
     expect(outreachOptions(getState()).map(o => [o.day.id, o.block])).toEqual([
@@ -117,6 +115,19 @@ describe('what can run', () => {
     setState({ clubLoop: { ...getState().clubLoop, outreach: { lastRun: { chaosHour: 0, sausageSizzle: 1 } } } });
     expect(blockOf('chaosHour')).toEqual({ reason: 'resting', weeks: 1 });
     expect(blockOf('sausageSizzle')).toEqual({ reason: 'resting', weeks: 2 });
+  });
+
+  it('counts the wait across a season change, because the calendar count carries on', () => {
+    setup(200, s => ({ facilities: [...s.facilities, building('canteen')] }));
+    // A day run on the old season's last slots still counts on the new season's count.
+    const s = getState(); const c = s.competitions!;
+    const at = (count: number): Partial<GameState> => ({ competitions: { ...c, calendar: { ...c.calendar!, elapsedIntervals: count } } });
+    setState({ ...at(27), clubLoop: { ...s.clubLoop, outreach: { lastRun: { chaosHour: 25 } } } });
+    expect(outreachWaitWeeks(getState())).toBe(1);
+    expect(outreachRestWeeks(getState(), 'chaosHour')).toBe(4);
+    setState(at(31));
+    expect(outreachWaitWeeks(getState())).toBe(0);
+    expect(outreachRestWeeks(getState(), 'chaosHour')).toBe(0);
   });
 
   it('runs Bring Your Nan Day only in a home week', () => {

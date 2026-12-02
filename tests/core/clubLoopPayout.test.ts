@@ -20,6 +20,8 @@ import { competitionLadder } from '../../src/systems/competitionCalendar';
 import { registerAllSystems } from '../../src/qa/soak';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { supporterSnags } from '../../src/systems/clubLoop';
+import { supporterCount } from '../../src/systems/supporters';
 import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { isolateMiniatureLeagueProgression } from '../helpers/miniatureLeague';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
@@ -43,7 +45,7 @@ function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
   return c.instances.some(i => i.season === s.season && i.fixtures.some(f => f.slot === id && (f.homeId === s.clubId || f.awayId === s.clubId))) ? 'match' : 'bye';
 }
 
-/** A fresh League career with a level-1 Paddock (4 Electrolytes) and Video Room (4 Smarts), and a Canteen (Snags, unpaid). */
+/** A fresh League career with a level-1 Paddock (4 Electrolytes), Video Room (4 Smarts) and Canteen (4 Snags), at 1,200 supporters. */
 async function builtCareer(): Promise<void> {
   await leagueCareer(43);
   expect(addFacility('trainingPaddock', 0, 0, 1)).not.toBeNull();
@@ -52,16 +54,20 @@ async function builtCareer(): Promise<void> {
   expect(loop()).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 }, ...stage3a });
 }
 
-const paidFor = (slots: number) => ({ electrolytes: 4 * slots, smarts: 4 * slots, snags: 0 });
+/** A level-1 Canteen (4) and 1 Snag for every 300 supporters (#986); reputation only moves at the season close. */
+const paidFor = (slots: number) => ({ electrolytes: 4 * slots, smarts: 4 * slots, snags: (4 + supporterSnags(getState().reputation)) * slots });
 
 describe('each settled League slot pays once', () => {
   it('trial, rest and bye slots pay like match slots, and each saves with its marker', async () => {
     await builtCareer();
     const kinds = new Set<string>();
+    let snags = 0;
     for (let n = 1; n <= 7; n++) {
       kinds.add(slotKind(getState().week));
       playSlot();
-      expect(loop()).toEqual({ ...paidFor(n), lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a });
+      // A result can move reputation before the slot pays, so each slot's Snags read the count it settled at.
+      snags += 4 + supporterSnags(getState().reputation);
+      expect(loop()).toEqual({ ...paidFor(n), snags, lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a });
       expect(saved().clubLoop).toEqual(loop());
     }
     expect([...kinds].sort()).toEqual(['bye', 'match', 'rest', 'trial']);
@@ -69,9 +75,13 @@ describe('each settled League slot pays once', () => {
 
   it('fast-forward pays every slot it settles, once', async () => {
     await builtCareer();
-    advanceWeeks(4);
+    const snagsAt: number[] = [];
+    const hook = (): void => { snagsAt.push(supporterSnags(getState().reputation)); };
+    bus.on('week:advanced', hook);
+    try { advanceWeeks(4); } finally { bus.off('week:advanced', hook); }
     expect(elapsed()).toBe(4);
-    expect(loop()).toEqual({ ...paidFor(4), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...stage3a });
+    expect(snagsAt).toHaveLength(4);
+    expect(loop()).toEqual({ ...paidFor(4), snags: snagsAt.reduce((n, s) => n + 4 + s, 0), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...stage3a });
     expect(saved().clubLoop).toEqual(loop());
   });
 
@@ -194,7 +204,12 @@ describe('the end of the season', () => {
     advanceWeek();
     const closed = getState();
     expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
-    expect(closed.clubLoop).toEqual({ electrolytes: 1 + 6, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
+    // The slot pays at 1,200 supporters (4 Snags); the close lifts the count past 1,500,
+    // so the check after the close marks Regulars and Standing Room Only (20 + 20, #986).
+    expect(supporterCount(closed.reputation)).toBeGreaterThanOrEqual(1500);
+    expect(supporterCount(closed.reputation)).toBeLessThan(1800);
+    expect(closed.clubLoop).toEqual({ electrolytes: 1 + 6, smarts: 0, snags: 4 + 20 + 20, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a,
+      supporters: { ...stage3a.supporters, reached: ['regulars', 'standingRoom'] } });
     expect(closed.competitions!.calendar!.elapsedIntervals).toBe(5);
     expect(validateInput(closed as never, closed.version)).toBeNull();
     // Waiting for next season's choice: no slot settles, nothing pays.

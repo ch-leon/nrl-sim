@@ -15,7 +15,7 @@ import { setTrainingFocus, spendByFocus, TRAINING_FOCI, weakestStat } from '../.
 import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency';
 import { renewEarly } from '../../systems/contracts';
 import { capRoomFor, salaryDemand } from '../../systems/cap';
-import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, staffWage } from '../../systems/staff';
+import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen, staffWage } from '../../systems/staff';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
 import { autoPickKeepingPlan, commitLineup, isFieldable, resolveLineup, setTactics } from '../../systems/lineup';
 import { rivalMatchSheet } from '../../systems/matchday';
@@ -257,7 +257,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     } else log.tactics = 'unchanged';
     if (!slip() && config.attackCoach !== 'none' && !attackCoach(getState())) {
       const ranked = rankPlays(PLAY_LIST, config.attackCoach === 'mismatch');
-      const family = ranked.find(p => ATTACK_SPECIALITIES.includes(p.family) && (p.family !== 'razzle' || getState().reputation >= PLAYS.razzleRep))?.family;
+      const family = ranked.find(p => ATTACK_SPECIALITIES.includes(p.family) && (p.family !== 'razzle' || razzleCoachOpen(getState())))?.family;
       const s = getState();
       if (family && s.money - attackCoachWage(s, family) * WEEKS_PER_SEASON >= config.staff.reserve && hireAttackCoach(family)) log.staff.push(`attack coach ${family}`);
     }

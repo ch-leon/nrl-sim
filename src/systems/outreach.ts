@@ -129,7 +129,7 @@ function ladderOrder(ids: readonly SupporterMilestoneId[]): SupporterMilestoneId
  */
 export function previewOutreach(state: GameState, dayId: OutreachDayId): { ok: true; preview: OutreachPreview } | OutreachRefusal {
   if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Outreach days run in League careers with Card Week off.' };
-  const day = (OUTREACH_DAYS as Partial<Record<string, OutreachDayDef>>)[dayId];
+  const day = Object.prototype.hasOwnProperty.call(OUTREACH_DAYS, dayId) ? OUTREACH_DAYS[dayId] : undefined;
   if (!day) return { ok: false, reason: 'unknown', message: 'That outreach day does not exist.' };
   const block = outreachBlock(state, day);
   if (block) return { ok: false, reason: block.reason, message: `${day.name}: ${outreachBlockText(day, block)}.`, block };
