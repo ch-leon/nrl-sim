@@ -22,16 +22,16 @@ type Loose = Record<string, unknown>;
 
 /** A career written as v55: the club loop as Stage 1 left it. */
 function asV55(s: GameState): Loose {
-  const { missions: _missions, recruitRefresh: _refresh, ...loop } = s.clubLoop;
+  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, ...loop } = s.clubLoop;
   return { ...clone(s), version: ACADEMY_CLUB_SAVE_VERSION, clubLoop: loop };
 }
 
 describe('a new career', () => {
   it('starts with no offers, nothing out, an empty log and no refreshes used', () => {
-    expect(SAVE_VERSION).toBe(MISSIONS_SAVE_VERSION);
+    expect(MISSIONS_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
     expect(ACADEMY_CLUB_SAVE_VERSION).toBeLessThan(MISSIONS_SAVE_VERSION);
     expect(openMissions()).toEqual({ offers: [], lastOffered: {}, out: null, log: [] });
-    expect(createNewGame('Loop FC', 7).clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0,
+    expect(createNewGame('Loop FC', 7).clubLoop).toMatchObject({ electrolytes: 0, smarts: 0, snags: 0,
       lastPaidSlot: { season: 1, elapsedIntervals: 0 }, missions: openMissions(), recruitRefresh: { season: 1, used: 0 } });
   });
 

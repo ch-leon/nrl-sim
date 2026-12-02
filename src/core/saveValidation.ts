@@ -18,7 +18,8 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
 import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
@@ -429,15 +430,22 @@ export function hasMissionFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && ('missions' in v.clubLoop || 'recruitRefresh' in v.clubLoop);
 }
 
+/** A club loop holding Stage 4's kit bag (#1006). */
+export function hasGearFields(v: Record<string, unknown>): boolean {
+  return record(v.clubLoop) && 'gear' in v.clubLoop;
+}
+
 /** Exactly these keys, each present. */
 const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(v).length === keys.length && keys.every(k => k in v);
 
 /** Whole-number balances and a paid-slot marker no later than the career's season
- *  (#963). From v56 the missions and the scouts' count are there too (#992); the
- *  rest of their checks need the squad and calendar (`clubLoopMissionsProblem`). */
+ *  (#963). From v56 the missions and the scouts' count are there too (#992), and from
+ *  v57 the kit bag (#1006); the rest of their checks need the squad and calendar
+ *  (`clubLoopMissionsProblem`, `clubLoopGearProblem`). */
 function validClubLoop(v: unknown, season: unknown, version: number): boolean {
-  const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : [])];
+  const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : []),
+    ...(version >= GEAR_SAVE_VERSION ? ['gear'] : [])];
   if (!record(v) || !sameKeys(v, keys) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
   const paid = v.lastPaidSlot;
   return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
@@ -496,6 +504,38 @@ function clubLoopMissionsProblem(state: GameState): string | null {
     && count(e.leftAt, e.season) && count(e.backAt, e.season) && e.backAt >= e.leftAt && typeof e.calledHome === 'boolean'
     && (e.calledHome ? e.reward === null : reward(e.reward))))
     return 'mission log';
+  return null;
+}
+
+/**
+ * Stage 4's kit bag (#1006, docs/specs/club-loop-stage-4.md, Version and migration).
+ * Calendar counts belong to their own season, as missions' do: this season's can be
+ * no later than the career's calendar. A wearer is a signed squad player, never an
+ * Academy junior waiting to be signed.
+ */
+function clubLoopGearProblem(state: GameState): string | null {
+  const g = (state.clubLoop as unknown as Record<string, unknown>).gear;
+  if (!record(g) || !sameKeys(g, ['owned', 'worn', 'season'])) return 'kit bag';
+  const now = state.competitions?.calendar?.elapsedIntervals ?? 0;
+  const dated = (v: Record<string, unknown>): boolean => integer(v.season, 1, state.season)
+    && integer(v.elapsedIntervals) && (v.season !== state.season || v.elapsedIntervals <= now);
+  const owned = g.owned;
+  if (!Array.isArray(owned) || !owned.every(o => record(o) && sameKeys(o, ['gearId', 'season', 'elapsedIntervals', 'source'])
+    && oneOf(o.gearId, GEAR_IDS) && oneOf(o.source, GEAR_SOURCES))) return 'gear owned';
+  const ownedIds = owned.map(o => (o as Record<string, unknown>).gearId);
+  if (!unique(ownedIds)) return 'gear owned twice';
+  if (!owned.every(o => dated(o as Record<string, unknown>))) return 'gear owned date';
+  const worn = g.worn;
+  if (!record(worn) || !Object.entries(worn).every(([id, w]) => oneOf(id, GEAR_IDS) && record(w)
+    && sameKeys(w, ['playerId', 'season', 'elapsedIntervals']) && text(w.playerId))) return 'gear worn';
+  if (!Object.keys(worn).every(id => ownedIds.includes(id))) return 'gear worn not owned';
+  const wearers = Object.values(worn).map(w => (w as Record<string, unknown>).playerId);
+  if (!wearers.every(id => state.squad.some(p => p.id === id && !p.junior && !p.departed))) return 'gear wearer';
+  if (!unique(wearers)) return 'gear wearer twice';
+  if (!Object.values(worn).every(w => dated(w as Record<string, unknown>))) return 'gear worn date';
+  const paid = g.season;
+  if (!record(paid) || !sameKeys(paid, ['season', 'whiteBootsPaid']) || !integer(paid.season, 1, state.season)
+    || !integer(paid.whiteBootsPaid, 0, WHITE_BOOTS_PAYS_A_SEASON)) return 'white boots';
   return null;
 }
 
@@ -647,6 +687,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= MISSIONS_SAVE_VERSION) {
     const missions = clubLoopMissionsProblem(v as unknown as GameState);
     if (missions) return fail(missions);
+  }
+  if (version >= GEAR_SAVE_VERSION) {
+    const gear = clubLoopGearProblem(v as unknown as GameState);
+    if (gear) return fail(gear);
   }
 
   if (version >= 5 && (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record))) return fail('board');

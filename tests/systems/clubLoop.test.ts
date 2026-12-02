@@ -2,10 +2,10 @@
 // pays, how much, and that a Card Week career keeps the buildings' XP bonus.
 import { describe, expect, it } from 'vitest';
 import { PROGRESSION } from '../../src/config';
-import { createNewGame, newCardWeek, openMissions, type GameState, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, newCardWeek, openGear, openMissions, type GameState, type PlacedFacility } from '../../src/core/state';
 
-/** Stage 3a's parts (#992), untouched by the payout. */
-const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 } };
+/** Stage 3a's parts (#992) and Stage 4's kit bag (#1006), untouched by the payout. */
+const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1) };
 import { clubLoopOn, payClubLoopSlot, slotAfter } from '../../src/systems/clubLoop';
 import { applyMatchXp, applyTraining, facilityXpMultiplier, trainWeek, xpBonusFacilities } from '../../src/systems/training';
 import { getState, loadState } from '../../src/core/state';
