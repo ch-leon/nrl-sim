@@ -504,13 +504,14 @@ async function boot(): Promise<void> {
     if (getState().competitions?.leagueCareer) void startLeagueGuidance();
   }
 
-  function onChooseLeague(): HTMLElement {
+  function onChooseLeague(invitationLeagueId?: string): HTMLElement {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
     if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
     // Annual selection, normal club play and match simulation stay full-rate.
     const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
     return openLeagueSelection({
+      invitationLeagueId,
       ...(initial ? { onOpen: holdFirstClubBackdrop } : {}),
       onConfirmed: () => { void startLeagueGuidance(); },
     });

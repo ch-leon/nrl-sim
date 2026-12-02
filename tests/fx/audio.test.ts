@@ -356,7 +356,7 @@ class FakeAudioContext {
     };
   }
   createBufferSource() {
-    return { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+    return { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
   }
   createBiquadFilter() {
     return { type: 'lowpass' as BiquadFilterType, frequency: makeParam(), Q: makeParam(), connect: vi.fn() };
@@ -412,6 +412,29 @@ describe('AudioEngine (fake context)', () => {
     engine.playSfx('click');
     expect(fake.oscillators).toBe(0);
     expect(getState().settings.muted).toBe(true);
+  });
+
+  it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
+    const buffer = {} as AudioBuffer;
+    const ended = vi.fn();
+    const source = vi.spyOn(fake, 'createBufferSource');
+    expect(engine.playCommentaryClip(buffer, ended)).toBeNull();
+    await engine.resume();
+    engine.setMuted(true);
+    expect(engine.playCommentaryClip(buffer, ended)).toBeNull();
+    expect(source).not.toHaveBeenCalled();
+
+    engine.setMuted(false);
+    source.mockRestore();
+    const gains = vi.spyOn(fake, 'createGain');
+    engine.startCrowd();
+    const crowd = gains.mock.results[0]!.value;
+    const crowdBus = gains.mock.results[1]!.value;
+    expect(crowd.connect).toHaveBeenCalledWith(crowdBus);
+    engine.duckCrowdForCommentary(true);
+    expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 0, 0.04);
+    engine.duckCrowdForCommentary(false);
+    expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.16);
   });
 
   it('setVolume clamps and persists through the store', () => {

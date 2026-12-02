@@ -54,6 +54,18 @@ Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
 - The demo gate, paywall and login sit behind the commercial switch, which is off on
   the live build. The storage adapter, content packs and brand config are in use.
 
+### Ratings guardrail for IAP and shops
+
+Keep purchases to the one-off full-game unlock. No paid card packs, paid rerolls,
+loot boxes or other paid random rewards. Never sell club cash or let players spend
+premium currency on a random reward. Card-week picks, club-cash rerolls and the
+roguelite opening pack stay within the game economy.
+
+Gambling stays in flavour text. No player-facing betting, wagers, pokies, casino,
+TAB or prize-wheel spins, even for club cash. See the [tone guide](tone.md#ratings-target)
+for the ratings target. Run `npm test` when changing the paywall, purchase products,
+shop or reward flows. The ratings guardrail lives in `tests/commercial/ratingsGuardrail.test.ts`.
+
 ## Store accounts
 
 Not set up, as of 1 Nov 2026 (source: Leon). Apple Developer is about US$99 a

@@ -145,15 +145,15 @@ export const AU_PACK: ContentPack = {
     // The end-of-season trip (#324, #325): card `baliTrip`, flag `baliIncident`.
     trip: {
       destination: 'Bali',
-      title: 'Trip to Bali',
-      text: 'The season is done and the squad wants the end-of-season trip to Bali. The group chat is already full of jet skis.',
-      outcome: 'The squad is off to Bali.',
+      title: 'Bali with the boys',
+      text: 'Season\'s done. The boys want Bali. The group chat\'s all jet skis.',
+      outcome: 'The boys are off to Bali. The group chat\'s switched to airport photos.',
       hitNews: [
-        '{player} came off a jet ski on day two. The clip is everywhere, and the club has stood him down.',
-        '{player} missed the flight home. The airport-bar video is doing the rounds, and the club has stood him down.',
-        '{player} came back with the club crest tattooed upside down and a bar tab the sponsor has already seen. The club has stood him down.',
+        '{player} came off a jet ski on day two. Everyone\'s seen the clip. The club has stood him down.',
+        '{player} missed the flight home. The airport bar footage made it back before he did. The club has stood him down.',
+        '{player} brought home an upside-down club crest and a bar tab the sponsor\'s already seen. The club has stood him down.',
       ],
-      missNews: 'The trip stayed in the group chat and off the back page.',
+      missNews: 'The boys made it home. The Bali photos stayed in the group chat and off the back page.',
     },
     cardText: {},
   },

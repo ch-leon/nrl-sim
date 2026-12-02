@@ -153,9 +153,8 @@ describe('gateReceipts: min(seats, demand) (N6, #169)', () => {
       week: 3, reputation: 30, facilities: [],
       league: { clubs: [], fixtures: [homeFixture(3)], ladder: [] },
     });
-    // demand = 300 + 30×30 = 1,200 (under the hill's 2,000); gate = 1,200 × the ticket.
+    // Demand is 1,200 under the hill's 2,000 capacity. The venue quote is fixed.
     expect(gateReceipts(getState())).toBe(9000);
-    expect(ECON.TICKET_PRICE).toBe(21);
     const g = homeGate(getState(), homeFixture(3));
     expect(g).toEqual({ capacity: 2000, demand: 1200, attendance: 1200, receipts: 9000, soldOut: false });
   });

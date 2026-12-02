@@ -176,11 +176,11 @@ describe('resolveEvent', () => {
   it('applies a choice exactly once: the card leaves pending first', () => {
     const s = withPending(fresh(), { cardId: 'fanDay', id: 'fd' });
     const r = resolveEvent(s, 'fd', 0, 1)!;
-    expect(r.money).toEqual([{ amount: -5_000, reason: 'event: Fan day' }]);
+    expect(r.money).toEqual([{ amount: -5_000, reason: 'event: Put the snags on' }]);
     expect(r.state.reputation).toBe(s.reputation + 1);
     expect(r.state.squad[0]!.morale).toBe(Math.min(100, s.squad[0]!.morale + 6));
     expect(r.state.eventDeck.pending).toEqual([]);
-    expect(r.news[0]!.text).toContain('Fan day was a hit');
+    expect(r.news[0]!.text).toContain('The boys stayed to sign jumpers');
     expect(resolveEvent(r.state, 'fd', 0, 1)).toBeNull();
     expect(resolveEvent(s, 'fd', 5, 1)).toBeNull();
   });
@@ -281,8 +281,8 @@ describe('eventsTick', () => {
     const s = withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now });
     const r = eventsTick(s);
     expect(r.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(false);
-    expect(r.money).toEqual([]); // Fan day's default is "Not this year"
-    expect(r.news.some((n) => n.text.startsWith('No answer, so: No fan day'))).toBe(true);
+    expect(r.money).toEqual([]); // Fan day's default is "Skip the sizzle"
+    expect(r.news.some((n) => n.text.startsWith('No answer, so: Fan day is off'))).toBe(true);
     const early = eventsTick(withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now + 1 }));
     expect(early.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(true);
   });
@@ -306,7 +306,7 @@ describe('chooseEvent (store glue)', () => {
     const before = getState().money;
     expect(chooseEvent('bb', 0)).toBe(true);
     expect(getState().money).toBe(before + 5_000);
-    expect(money).toEqual([{ delta: 5_000, reason: 'event: Billboard offer' }]);
+    expect(money).toEqual([{ delta: 5_000, reason: 'event: Car yard on the hill' }]);
     expect(news[0]).toContain('billboard');
     expect(chooseEvent('bb', 0)).toBe(false);
     expect(getState().money).toBe(before + 5_000);
@@ -483,7 +483,7 @@ describe('plantPending (the e2e card hook, #424)', () => {
     const ev = planted('rivalUnsettled')!;
     expect(ev).toMatchObject({ subjectId: first.player.id, subjectName: first.player.name, rivalId: first.club.id, fee: first.fee });
     expect(ev.vars).toEqual({ rival: first.club.name, ovr: String(overallRating(first.player)), position: first.player.position, fee: `$${first.fee.toLocaleString('en-US')}` });
-    expect(outcome('rivalUnsettled', 1)).toBe(`${first.player.name} stays at ${first.club.name} for now.`);
+    expect(outcome('rivalUnsettled', 1)).toBe(`${first.player.name} is still in ${first.club.name} colours. For now.`);
     expect(outcome('rivalUnsettled', 1)).not.toMatch(/[{}]|A player/);
     expect(getState().eventDeck.rng).toBe(rng); // nothing rolled
   });
@@ -506,7 +506,7 @@ describe('plantPending (the e2e card hook, #424)', () => {
     setState({ squad: getState().squad.map((p) => (p.id === sad.id ? { ...p, morale: 20 } : p)) });
     expect(plantPending('unhappyTalk')).toBe(true);
     expect(planted('unhappyTalk')).toMatchObject({ subjectId: sad.id, subjectName: sad.name });
-    expect(outcome('unhappyTalk', 0)).toBe(`A long chat has ${sad.name} feeling better.`);
+    expect(outcome('unhappyTalk', 0)).toBe(`${sad.name} got it off his chest. The rest of the boys had a fair wait.`);
   });
 
   it('a card with no subject still plants', () => {

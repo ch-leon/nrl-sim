@@ -1,3 +1,4 @@
+import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
 import { validMatchIncome } from '../systems/matchIncome';
@@ -5,7 +6,7 @@ import { validMatchIncome } from '../systems/matchIncome';
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
 import { POSITIONS, shownStats } from '../data/player';
-import { FACILITY_CATALOG } from '../data/facility';
+import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
@@ -15,8 +16,9 @@ import { BENCH, isRotation } from '../match/league/bench';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
+import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -361,7 +363,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION): boolean 
 function isOfferedCard(c: unknown, version: number): boolean {
   if (!record(c) || !text(c.cardId)) return false;
   const def = cardDefById(c.cardId);
-  if (!def || c.kind !== def.kind) return false;
+  if (!def || c.kind !== def.kind || (c.cardId === MICK_CARD && version < MICK_DERBY_SAVE_VERSION)) return false;
   const steal = c.cardId.startsWith('steal-');
   if (steal ? !text(c.fromClubId) : c.fromClubId !== undefined) return false;
   const taught = c.cardId.startsWith('staff-play:');
@@ -420,6 +422,15 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
       record(row) && record(row.league) && 'titlePrize' in row.league));
 }
 
+/** Whole-number balances and a paid-slot marker no later than the career's season (#963). */
+function validClubLoop(v: unknown, season: unknown): boolean {
+  if (!record(v) || !Object.keys(v).every(k => k === 'lastPaidSlot' || CLUB_CURRENCIES.some(c => c === k))
+    || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
+  const paid = v.lastPaidSlot;
+  return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
+    && integer(season) && paid.season <= season;
+}
+
 /** Validate structures a migration reads before it can spread/map/dereference
  * them. Required fields are version-aware; optional fields are checked if present.
  * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
@@ -450,14 +461,26 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   if (version < ROGUELITE_OPENING_SAVE_VERSION || !record(v) || !record(v.opening)
     || !record(state.cardWeek) || state.cardWeek.starterLeft !== 0 || !record(state.competitions)
     || !record(state.competitions.leagueCareer)) return false;
+  if (v.mick !== undefined) {
+    const branch = v.mick;
+    if (version < MICK_DERBY_SAVE_VERSION || !record(branch) || !oneOf(branch.preset,['thin','ready']) || !text(branch.participantId)
+      || !oneOf(branch.decision,['pending','send','keep','expired'])
+      || (branch.decision === 'expired' ? !text(branch.expiredReason) : branch.expiredReason !== undefined) || state.pack === 'uk'
+      || state.competitions.leagueCareer.scheduleSeed !== MICK_SEED) return false;
+    if (branch.decision === 'expired' && state.season === 1
+      && (typeof state.week !== 'number' || state.week <= CHALLENGE_EDITIONS.showground.bookingEndWeek)) return false;
+    const records = state.competitions.individualChallenges;
+    const booked = Array.isArray(records) && records.some(r => record(r) && r.editionId === 'showground' && r.season === 1);
+    if ((branch.decision === 'send') !== booked) return false;
+  }
   const opening = v.opening;
-  const faces = (value: unknown): value is { cardId: string; kind: string }[] => Array.isArray(value)
-    && value.every(card => record(card) && text(card.cardId) && isOpeningCardId(card.cardId)
+  const faces = (value: unknown, library = false): value is { cardId: string; kind: string }[] => Array.isArray(value)
+    && value.every(card => record(card) && text(card.cardId) && (isOpeningCardId(card.cardId) || (library && card.cardId === MICK_CARD))
       && card.staffSource === undefined && isOfferedCard(card, version));
   if (!faces(opening.pack) || opening.pack.length !== OPENING_PACK_SIZE
     || !opening.pack.some(card => card.kind === 'player')
     || !opening.pack.some(card => card.kind === 'staff' || card.kind === 'blueprint')
-    || !faces(opening.library) || !unique([...opening.pack, ...opening.library].map(card => card.cardId))) return false;
+    || !faces(opening.library, true) || !unique([...opening.pack, ...opening.library].map(card => card.cardId))) return false;
   const choices = new Set(opening.library.map(card => card.cardId));
   if (!strings(opening.picks) || opening.picks.length > OPENING_LIBRARY_PICKS
     || !unique(opening.picks) || !opening.picks.every(id => choices.has(id))) return false;
@@ -479,6 +502,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
   if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
+  if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season)) return fail('club loop');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');

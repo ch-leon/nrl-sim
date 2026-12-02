@@ -1,3 +1,5 @@
+import { MICK_CARD, mickCardEarned } from '../data/mickDerby';
+import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { OPENING_CARD_DEFS, isOpeningCardId, type RogueliteCareer } from '../data/roguelite';
 import { browserStorage, careerNamespace, type StorageLike } from './storage/local';
 import type { GameState } from './state';
@@ -6,18 +8,21 @@ import { ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX } from './stor
 export function openingLibrary(storage = browserStorage()): string[] {
   if (careerNamespace() !== null || !storage) return [];
   try {
-    return OPENING_CARD_DEFS.flatMap(def => storage.getItem(ROGUELITE_CARD_PREFIX + def.id) === '1' ? [def.id] : []);
+    return [...OPENING_CARD_DEFS.map(def => def.id), MICK_CARD].filter(id => storage.getItem(ROGUELITE_CARD_PREFIX + id) === '1');
   } catch { return []; }
 }
 
 /** Each discovery has its own key, so two careers can bank without replacing each other's discoveries. */
-export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, storage: StorageLike | null): boolean {
-  if (!career?.libraryEarned || careerNamespace() !== null) return true;
+export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, storage: StorageLike | null,
+  records?: readonly IndividualChallengeRecord[]): boolean {
+  if (!career || careerNamespace() !== null) return true;
+  const earned = career.libraryEarned ? career.opening.pack.map(card => card.cardId).filter(isOpeningCardId) : [];
+  if (mickCardEarned(career.mick, records)) earned.push(MICK_CARD);
+  if (!earned.length) return true;
   if (!storage) return false;
   try {
-    for (const card of career.opening.pack) {
-      if (!isOpeningCardId(card.cardId)) continue;
-      const key = ROGUELITE_CARD_PREFIX + card.cardId;
+    for (const id of earned) {
+      const key = ROGUELITE_CARD_PREFIX + id;
       if (storage.getItem(key) !== '1') storage.setItem(key, '1');
       if (storage.getItem(key) !== '1') return false;
     }
@@ -46,7 +51,7 @@ export function pinAcademyGoal(pinned: boolean): boolean {
 /** Only called on accepted save bytes or a validated load. The receipt survives a profile write failure. */
 export function reconcileRogueliteProfile(state: GameState, storage: StorageLike | null): boolean {
   if (!state.roguelite || careerNamespace() !== null) return true;
-  const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage);
+  const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage, state.competitions?.individualChallenges);
   if (state.roguelite.startingClub !== 'local' || !state.history.some(row => row.review?.academy?.met)) return librarySaved;
   if (!storage) return false;
   try {

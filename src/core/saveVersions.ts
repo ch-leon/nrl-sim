@@ -7,5 +7,14 @@ export const LEAGUE_TITLE_PRIZE_SAVE_VERSION = 50;
 /** First save format with roguelite setup and a saved opening pack. */
 export const ROGUELITE_OPENING_SAVE_VERSION = 51;
 
+/**
+ * First save format that holds the club loop's currency balances (#963). 52 was
+ * never used: the pull request that claimed it (#956) landed later as 55.
+ */
+export const CLUB_LOOP_SAVE_VERSION = 53;
+
+/** First save with the personal derby camp and its earned library card. */
+export const MICK_DERBY_SAVE_VERSION = 54;
+
 /** First save format with starting club presets and tracked junior starts. */
-export const ACADEMY_CLUB_SAVE_VERSION = 52;
+export const ACADEMY_CLUB_SAVE_VERSION = 55;

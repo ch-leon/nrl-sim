@@ -1,15 +1,24 @@
 # Roadmap
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **Roguelite starts (Labs test).** Local and the unlockable Academy Club share an opening pack and card library. A starting club backed by recurring income is a follow-up.
+- **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
-- **Card week (Labs test).** A League career option, off by default, where you keep cards after each League match. The [Card week rules](../specs/846-card-week.md) cover five-card picks with two keeps, weekly fatigue and its previews, recovery cards, cards from staff, facility blueprints, card faces with family, type, tier and play price, Cap boost, player-card fees, Training cards, one-match Boosters and Sponsor deals. The [Slice 1a balance report](https://github.com/ch-leon/nrl-sim/pull/901) covers the game before blueprints. The [player-fee balance report](https://github.com/ch-leon/nrl-sim/pull/917) measures the priced recruits. The full build order is in [the Card week specs](../specs/card-week-specs-draft.md). Parked: the stadium with plots, and gear.
+  1. Currencies and drills, built ([spec](../specs/club-loop-stage-1.md); balances and weekly production in [#963](https://github.com/ch-leon/nrl-sim/issues/963), drill rules in [#964](https://github.com/ch-leon/nrl-sim/issues/964), payout, the Drills screen and no building XP bonus in [#965](https://github.com/ch-leon/nrl-sim/issues/965)). Next: playtest one season with light and heavy drill use, compare growth with the rival rating gap, and record it on [#547](https://github.com/ch-leon/nrl-sim/issues/547) before Stage 2.
+  2. Supporters and outreach
+  3. Missions and sponsors
+  4. Gear (boots and headgear, unparked for the League career)
+
+  See the Kairosoft gameplay review (docs/research/kairosoft-gameplay-review.md, being added separately).
+
+- **Roguelite starts (Labs test).** Local and the unlockable Academy Club share an opening pack and permanent card library in new roguelite League careers. A starting club backed by recurring income is a follow-up. Playtest Big Mick’s two derby starts to see whether squad cover changes the coach’s choice or the permanent card outweighs it in both.
+
+- **Card week (Labs test).** A League career option, off by default, where you keep cards after each League match. The [Card week rules](../specs/846-card-week.md) cover five-card picks with two keeps, weekly fatigue and its previews, recovery cards, cards from staff, facility blueprints, card faces with family, type, tier and play price, Cap boost, player-card fees, Training cards, one-match Boosters and Sponsor deals. The [Slice 1a balance report](https://github.com/ch-leon/nrl-sim/pull/901) covers the game before blueprints. The [player-fee balance report](https://github.com/ch-leon/nrl-sim/pull/917) measures the priced recruits. The full build order is in [the Card week specs](../specs/card-week-specs-draft.md). The stadium with plots remains parked. The Card week movable-trait idea remains open in [PR #948](https://github.com/ch-leon/nrl-sim/pull/948).
 
 - **League career only.** New clubs start a League career in Local. Classic saves are no longer loadable; one is overwritten when you start a League career in that slot ([#819](https://github.com/ch-leon/nrl-sim/issues/819)). Removing the Classic-only season code and moving the old test harnesses across is the follow-up.
 
@@ -54,7 +63,7 @@ live gameplay change; work still open below has not shipped.
   replaces forced player promotion with winning to unlock leagues and choosing
   entry each season. Add seasonal windows, player assignments that can overlap
   club fixtures, watched/coached individual challenges, playful beach/fives events,
-  recurring opponents and connected rewards. Gear is later. The
+  recurring opponents and connected rewards. The
   [updated plan](../plans/2026-11-career-competitions.md) separates the delivery
   slices: league choice and unlocks are shipped. The first normal Open Cup adds
   seasonal registration and cash/reputation/trophies in [PR #736](https://github.com/ch-leon/nrl-sim/pull/736)
@@ -69,7 +78,7 @@ live gameplay change; work still open below has not shipped.
   [PR #752](https://github.com/ch-leon/nrl-sim/pull/752) surfaces optional events on the club home
   and warns before entry deadlines, including during multi-week advances, after
   Leon missed Showground registration. [Reminder behavior](../plans/2026-11-20-event-reminders.md).
-  Further assignments, other challenge formats, small-sided events, sponsors and gear remain later work.
+  Further assignments, other challenge formats and small-sided events remain later work.
   Earlier structural execution context follows:
   [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the
   [technical contract](../specs/career-competitions.md) against current main;
@@ -240,9 +249,10 @@ The [v0.2 design](../specs/career-opportunities.md) and
 select eligible leagues, unlock harder choices through titles, send individuals
 and groups away, and choose between seasonal events. Keep main leagues believable
 and make special events/opponents/rewards playful. Personal XP/traits/badges,
-sponsors, bounded cap rewards and invitation chains provide goals; gear is later.
+sponsors, bounded cap rewards and invitation chains provide goals. The proposed
+club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
-[#821](https://github.com/ch-leon/nrl-sim/issues/821) covers League title prizes and a separate invitation/unlock presentation. The cash award is implemented; the invitation and named item choices remain open.
+Cash awards and the invitation into annual league choice are implemented. Named item choices remain open. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821)
 The older implementation and filing context below is retained for traceability:
 The [Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
 is filed in NRL Sim HQ → Specs & Decisions, linked to NRL Sim and **In review**.

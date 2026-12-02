@@ -18,6 +18,7 @@ function classicCareer(name: string, seed: number): GameState {
 import { bus } from '../../src/core/events';
 import { DEFAULT_PLAYER_COLORS, isValidColorPair } from '../../src/config';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 // Setup data loads asynchronously; save-slot tests use a synthetic catalogue.
 vi.mock('../../src/data/towns.json', () => ({ default: [
@@ -440,12 +441,12 @@ describe('migrateState', () => {
     expect(MIGRATIONS.some(m => m.from === 23)).toBe(false);
   });
   it('migrates a v35 Classic save to v36 untouched, with no card week', () => {
-    const raw = { ...createNewGame('Old', 7), version: 35 };
+    const raw = { ...withoutClubLoop(createNewGame('Old', 7)), version: 35 };
     const before = JSON.stringify(raw);
     const result = migrateState(raw);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.state).toEqual({ ...raw, version: SAVE_VERSION });
+    expect(result.state).toEqual(asCurrent(raw));
     expect(result.state.cardWeek).toBeUndefined();
     expect(JSON.stringify(raw)).toBe(before);
     expect(MIGRATIONS.find(m => m.from === 35)).toMatchObject({ to: 36 });

@@ -53,6 +53,7 @@ export type TitleChoice = {
   cardWeek?: boolean;
   roguelite?: boolean;
   startingClub?: StartingClubId;
+  mickPreset?: import('../data/mickDerby').MickPreset;
   difficulty?: Difficulty;
   colors?: [string, string];
   seed?: number;
@@ -980,8 +981,20 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       clubs.appendChild(pin);
       clubs.appendChild(pinStatus);
       startPanel.appendChild(clubs);
+      const silverCity = mk('label', 'nrl-title-difficulty-copy', 'Starting club ');
+      const mickPreset = mk('select', '');
+      mickPreset.setAttribute('data-nrl-mick-preset', '');
+      for (const [value, label] of [['local', 'Local · Standard squad'], ['thin', 'Silver City · Thin halves cover'], ['ready', 'Silver City · Ready reserve half']] as const) {
+        const option = mk('option', '', label);
+        option.value = value;
+        mickPreset.appendChild(option);
+      }
+      silverCity.appendChild(mickPreset);
+      silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
+      silverCity.hidden = true;
       const refreshVeteranLabel = (): void => {
         refreshClubs();
+        silverCity.hidden = !roguelite.checked;
         veteranLabel.textContent = cardWeek.checked || roguelite.checked
           ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
           : "I've played before: open every building and Office tile now";
@@ -999,6 +1012,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
+            foot.insertBefore(silverCity, build);
           }
         } else {
           cardWeek.checked = false;
@@ -1006,6 +1020,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (cardWeekRow.parentNode === foot) {
             foot.removeChild(cardWeekRow);
             foot.removeChild(rogueliteRow);
+            foot.removeChild(silverCity);
           }
         }
         refreshVeteranLabel();
@@ -1162,7 +1177,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const home = selected
           ? { town, region: selected.region, country: selected.country, lat: selected.lat, lon: selected.lon }
           : { town };
-        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub } : {}), colors: [primary, secondary],
+        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub,
+          ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           home, groundName: groundName.ok ? groundName.name : groundForTown(town || name, selected?.id ?? town) });
       };
       // Start waits for the town list, and says so while it does (#613).

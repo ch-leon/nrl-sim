@@ -31,9 +31,9 @@ import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, G
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
 import { isCountedAcademyFixture } from '../data/roguelite';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
 import { hasCompetitionCapRewardFields, hasLeagueTitlePrizeFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
+import { emptyFinance, getState, openClubLoop, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -500,7 +500,16 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     return titlePrizeStartSeason === 1 ? old : { ...old, competitions: { ...c, leagueCareer: { ...progress, titlePrizeStartSeason } } };
   } },
   { from: ROGUELITE_OPENING_SAVE_VERSION - 1, to: ROGUELITE_OPENING_SAVE_VERSION, run: old => old },
-  { from: ROGUELITE_OPENING_SAVE_VERSION, to: ACADEMY_CLUB_SAVE_VERSION, run(old) {
+  // Nothing banked, and the slot the career is on counts as paid, so the first
+  // payout is the next slot to settle. From v51: 52 was never used.
+  { from: ROGUELITE_OPENING_SAVE_VERSION, to: CLUB_LOOP_SAVE_VERSION, run(old) {
+    const c = old.competitions;
+    const calendar = c && typeof c === 'object' && !Array.isArray(c) && 'calendar' in c ? c.calendar : undefined;
+    const elapsed = calendar && typeof calendar === 'object' && 'elapsedIntervals' in calendar ? calendar.elapsedIntervals : 0;
+    return { ...old, clubLoop: openClubLoop(old.season as number, elapsed as number) };
+  } },
+  { from: CLUB_LOOP_SAVE_VERSION, to: MICK_DERBY_SAVE_VERSION, run: old => old },
+  { from: MICK_DERBY_SAVE_VERSION, to: ACADEMY_CLUB_SAVE_VERSION, run(old) {
     if (!old.roguelite) return old;
     const state = old as unknown as GameState;
     const competitions = state.competitions;
@@ -555,6 +564,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   // Pre-finance careers are kept and are not converted. v28 and later migrate.
   if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
+  if (version < MICK_DERBY_SAVE_VERSION && cur.roguelite && typeof cur.roguelite === 'object' && 'mick' in cur.roguelite)
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid derby camp data for this save format.'};
   if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid roguelite data for this save format.'};
   if (version < 36 && 'cardWeek' in cur)
@@ -569,6 +580,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains competition cap rewards from a later format.'};
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a League title prize from a later format.'};
+  if (version < CLUB_LOOP_SAVE_VERSION && 'clubLoop' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains club loop balances from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
@@ -605,9 +618,10 @@ function migrateChecked(raw: unknown): MigrateResult {
       && (!problem || repairedTrip)) {
       const candidate = repairedTrip?.state ?? state;
       // The raw-source guard above already rejected a cutoff declared in an old
-      // format. Keep this migration-generated field out of the source recheck.
+      // format. Keep the migration-generated cutoff and club loop out of the source recheck.
       const { titlePrizeStartSeason: _cutoff, ...legacyProgress } = candidate.competitions!.leagueCareer!;
-      const previous = { ...candidate, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
+      const { clubLoop: _clubLoop, ...legacy } = candidate;
+      const previous = { ...legacy, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
     }

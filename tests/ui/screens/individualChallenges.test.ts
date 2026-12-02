@@ -5,7 +5,7 @@ import { __setStorage, __unlockSaves, setActiveSlot } from '../../../src/core/sa
 import { beginNativeCheckpointBoot } from '../../../src/core/storage/nativeCheckpoint';
 import { NativeMirror, fileForKey } from '../../../src/core/storage/nativeMirror';
 import { changeChallenge, challengeQualified, currentIndividualChallenge, settleIndividualChallenge } from '../../../src/systems/individualChallenges';
-import { SAVE_VERSION, newCardWeek, type GameState, getState, loadState } from '../../../src/core/state';
+import { newCardWeek, type GameState, getState, loadState } from '../../../src/core/state';
 import { CHALLENGE_EDITIONS, CHALLENGE_RATINGS, type ChallengeCall } from '../../../src/data/individualChallengeRules';
 import { challengeCheckpoint, initialChallengeProgress, resolveChallengeAction } from '../../../src/systems/individualChallengeEngine';
 import { clashFrame, LANE_MARKER, CLASH_DURATION } from '../../../src/scenes/individualChallengePresentation';
@@ -13,6 +13,7 @@ import { buildIndividualChallengeCards, openIndividualChallenge } from '../../..
 import { closeModal } from '../../../src/ui/dom';
 import { decisionChipItems } from '../../../src/ui/decisions';
 import { report } from '../../../src/ui/screens/individualChallengeCopy';
+import { asCurrent } from '../../helpers/clubLoop';
 import { applyAssignmentAward } from '../../../src/systems/assignmentTraining';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -66,7 +67,7 @@ it('publishes both editions in League, the actual entry comparison and the tie r
 
 function challengeCareer(week: number): GameState {
   const file = new URL(`../../fixtures/saves/v34-challenges/v34-au-week-${week}.json`, import.meta.url);
-  return { ...JSON.parse(readFileSync(file, 'utf8')), version: SAVE_VERSION };
+  return asCurrent(JSON.parse(readFileSync(file, 'utf8')));
 }
 
 function showgroundTitle() {
@@ -116,7 +117,7 @@ function installCoaching() {
   const local = {getItem:(key:string) => bytes.get(key) ?? null, setItem:(key:string,value:string) => {bytes.set(key,value);}, removeItem:(key:string) => {bytes.delete(key);}};
   __setStorage(local); __unlockSaves(); setActiveSlot(1);
   function week(n: number): GameState {
-    return {...JSON.parse(readFileSync(new URL(`../../fixtures/saves/v34-challenges/v34-au-week-${n}.json`, import.meta.url),'utf8')), version:SAVE_VERSION};
+    return asCurrent(JSON.parse(readFileSync(new URL(`../../fixtures/saves/v34-challenges/v34-au-week-${n}.json`, import.meta.url),'utf8')));
   }
   const original = week(5);
   const booked = changeChallenge(original,'showground',{kind:'book',participantId:original.squad.find(p=>!p.injuredWeeks && !p.suspendedWeeks)!.id});

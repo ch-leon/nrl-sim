@@ -10,7 +10,7 @@
 // later hook's mutation.
 
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { dueIndividualChallenge, settleIndividualChallenge } from '../systems/individualChallenges';
+import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { completeCamp, currentSkillsCamp, departForCamp } from '../systems/playerAssignments';
 import { getState, setState, resetForNewSeason, stateInstallation, type GameState } from './state';
@@ -20,6 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
+import { payClubLoopSlot } from '../systems/clubLoop';
 import { hasExecutableCupRewards, commitMatchState } from '../systems/matchIncome';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
@@ -409,10 +410,13 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const competitions = settled.competitions!;
   const calendar = competitions.calendar!;
   const final = week >= calendar.slots.length;
-  const advanced = final ? closeLeagueSeason(settled) : {...settled, week: week + 1,
+  // The club loop pays this slot in the same change that settles it (#965), so a
+  // failed settlement pays nothing and the balance saves with its marker.
+  const paid = payClubLoopSlot(settled, {season: settled.season, elapsedIntervals: calendar.elapsedIntervals + 1});
+  const advanced = final ? closeLeagueSeason(paid) : {...paid, week: week + 1,
     competitions: {...competitions, calendar: {...calendar, elapsedIntervals: calendar.elapsedIntervals + 1}}};
-  const next = settleIndividualChallenge(interval.runningCamp ? completeCamp(advanced) : advanced);
-  if (final && next === settled) {
+  const next = expireUnavailableDerbyOffer(interval.source, settleIndividualChallenge(interval.runningCamp ? completeCamp(advanced) : advanced));
+  if (final && (next === settled || advanced === paid)) {
     failLeagueInterval(interval, 'The settled final interval could not be closed. Reload the saved interval to recover.');
     return;
   }
@@ -445,7 +449,11 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   try {
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
-      if (current()) bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome()}, current);
+      if (current()) {
+        const unlocked = next.competitions?.leagueCareer?.access.find(a => a.earnedFrom?.season === settled.season);
+        bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome(),
+          ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
+      }
     }
   } finally {
     if (current()) {

@@ -28,6 +28,8 @@ import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
+import { MICK_CARD } from '../data/mickDerby';
+import { mickProspect } from '../data/mickProspect';
 import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -50,6 +52,7 @@ import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetVi
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
+import { cardPairingLines } from './cardPairings';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
@@ -235,7 +238,7 @@ function releasable(state: GameState, p: Player): boolean {
  * release makes the signing legal. Undefined when he fits as things are; null
  * when no release would make room (the card is not offered).
  */
-export function replacementFor(state: GameState, position: Position, salary: number): Player | null | undefined {
+export function replacementFor(state: GameState, position: Position, salary: number, protectedId?: string): Player | null | undefined {
   if (fits(state, salary)) return undefined;
   const starters = new Set(state.lineup.starters.filter((id): id is string => id !== null));
   const weakest = (a: Player, b: Player): number => overallRating(a) - overallRating(b) || a.id.localeCompare(b.id);
@@ -243,7 +246,7 @@ export function replacementFor(state: GameState, position: Position, salary: num
     ...state.squad.filter((p) => p.position === position).sort(weakest),
     ...state.squad.filter((p) => p.position !== position && !starters.has(p.id)).sort(weakest),
   ];
-  return candidates.find((p) => releasable(state, p) && fits(state, salary, p.id)) ?? null;
+  return candidates.find((p) => p.id !== protectedId && releasable(state, p) && fits(state, salary, p.id)) ?? null;
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
@@ -323,7 +326,8 @@ function rivalHasDepth(squad: readonly Player[]): boolean {
 }
 
 /** Founding faces use the standard Local squad. Admissibility is checked against the selected club at play time. */
-export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[]): RogueliteOpening {
+export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[],
+  club: GameState = reference, protectedId?: string): RogueliteOpening {
   const rng = makeRng((seed ^ 0x6ac1753d) >>> 0);
   const resolved = OPENING_CARD_DEFS.flatMap(def => {
     const card = resolveCard(reference, def, rng);
@@ -339,7 +343,15 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   draw(resolved.filter(({def}) => def.kind === 'player'));
   draw(resolved.filter(({def}) => def.kind === 'staff' || def.kind === 'blueprint'));
   while (pack.length < OPENING_PACK_SIZE) draw(resolved);
-  return { pack: rng.shuffle(pack), library: resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card),
+  const library = resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card);
+  if (owned.includes(MICK_CARD)) {
+    const player = mickProspect('mick-' + seed.toString(36));
+    const salary = salaryDemand(player);
+    library.push({cardId: MICK_CARD, kind: 'player', player, salary});
+  }
+  // The standard squad fixes the draw. Salary and release quotes belong to the receiving club.
+  const quote = (card: OfferedCard) => openingFaceForClub(club,card,protectedId);
+  return { pack: rng.shuffle(pack).map(quote), library: library.map(quote),
     picks: [], confirmed: false, remaining: [] };
 }
 
@@ -551,13 +563,17 @@ function recruitBenefit(before: Player, after: Player): string {
 
 /** The card man as he joins at card `level`: the dilemma's margin step per level above I, or a player card's signature trait (and rating past III). The face reads this too. */
 function recruitAtLevel(player: Player, kind: RecruitCard['kind'], level: TraitLevel): Player {
-  return kind === 'dilemma'
-    ? withRatingBonus(player, (level - 1) * CARD_WEEK.DILEMMA_MARGIN_STEP)
-    : withRecruitUpgrade(player, level - 1);
+  return upgradedRecruit(player, kind, level - 1);
+}
+
+function upgradedRecruit(player: Player, kind: RecruitCard['kind'], levels: number): Player {
+  return kind === 'dilemma' ? withRatingBonus(player, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(player, levels);
 }
 
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
 function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
+  if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
+    return 'Finn Marlow is already in your squad.';
   let s = state;
   const money: Applied['money'] = [];
   let released: string | undefined;
@@ -814,8 +830,7 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       let benefit = '';
       if (upgraded) {
         const levels = level - previous!.level;
-        const player = card.kind === 'dilemma'
-          ? withRatingBonus(upgraded, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(upgraded, levels);
+        const player = upgradedRecruit(upgraded, card.kind, levels);
         benefit = recruitBenefit(upgraded, player);
         if (!benefit) {
           const limit = card.kind === 'player' ? 'signature trait and rating' : 'recruit rating';
@@ -1106,6 +1121,7 @@ export interface CardFaceView extends CardFaceDetails {
   /** What it does, in a line. */
   effect: string;
   buildCost?: number;
+  pairingLines?: string[];
   /** A player card's man (and the dilemma's). */
   player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
   /** Eligible squad members and the effect each would get. */
@@ -1236,6 +1252,20 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
       ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };
+    // A kept card can be inspected before the club can afford to play it.
+    // Use the signing's real traits, required release and usual placement, without spending anything.
+    const incumbent = previous?.kind === 'player' || previous?.kind === 'dilemma'
+      ? state.squad.find(p => p.id === previous.playerId) : undefined;
+    if (['halfback', 'winger', 'fullback', 'prop'].includes(card.player.position)
+      && (!card.replacesId || out)) {
+      const candidate = incumbent && previous ? upgradedRecruit(incumbent, card.kind, level - previous.level)
+        : recruitAtLevel(card.player, card.kind, level);
+      const squad = incumbent ? state.squad.map(p => p.id === incumbent.id ? candidate : p)
+        : [...state.squad.filter(p => p.id !== card.replacesId), candidate];
+      const lineup = incumbent ? state.lineup : placeSigning(state.lineup, squad, candidate, awayPlayerIds(state)).lineup;
+      const pairingLines = cardPairingLines({ ...state, lineup, squad }, candidate);
+      if (pairingLines.length) view.pairingLines = pairingLines;
+    }
     // An upgrade's man is already here: the floor would set him against himself.
     if (!here) view.floor = floorLine(state.squad, card.player.position, rating);
     if (def.kind === 'dilemma') {
@@ -1304,10 +1334,11 @@ function playRefusal(view: CardFaceView, probe: CardTake | string): string | nul
     : probe;
 }
 
-function openingFaceForClub(state: GameState, card: OfferedCard): OfferedCard {
+function openingFaceForClub(state: GameState, card: OfferedCard,
+  protectedId = state.roguelite?.mick?.participantId): OfferedCard {
   if (card.kind !== 'player') return card;
   const { replacesId: _id, replacesName: _name, ...recruit } = card;
-  const replacement = replacementFor(state, recruit.player.position, recruit.salary);
+  const replacement = replacementFor(state, recruit.player.position, recruit.salary, protectedId);
   return replacement ? { ...recruit, replacesId: replacement.id, replacesName: replacement.name } : recruit;
 }
 

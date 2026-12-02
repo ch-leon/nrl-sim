@@ -31,6 +31,7 @@ import { createHud } from '../../src/ui/hud';
 import { showTitleFlow } from '../../src/ui/title';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
+import { withoutClubLoop } from '../helpers/clubLoop';
 
 const body = () => document.body as unknown as StubNode;
 const pick = () => body().querySelector('[data-card-pick]')!;
@@ -556,7 +557,7 @@ describe('legacy Cards saves', () => {
     expect(getState().squad.find(player => player.id === id)?.name).toBe('Reece Fenuamea');
 
     // Recreate the metadata written by the earlier v38 build and keep its bytes in recovery.
-    const duplicate = JSON.stringify({ ...saved, version: 38, cardWeek: { ...saved.cardWeek!, cardPlayers: [id, id] } });
+    const duplicate = JSON.stringify({ ...withoutClubLoop(saved), version: 38, cardWeek: { ...saved.cardWeek!, cardPlayers: [id, id] } });
     storage.setItem(slotKey(1), duplicate);
     expect(await continueFromSlot()).toMatchObject({ outcome: 'repaired', repairs: [{ field: 'cardWeek.cardPlayers' }] });
     expect(storage.getItem(slotKey(1))).toBe(duplicate);
