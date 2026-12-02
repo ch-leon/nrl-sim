@@ -103,7 +103,24 @@ function stopServer() {
 // ── Measurements ───────────────────────────────────────────────────────────────
 const result = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, errors: [], bundle: null };
 let page;
-const state = () => page.evaluate(() => window.__nrlState?.() ?? null);
+// Return only the fields the driver checks. CDP's serialization of a whole
+// career was itself a renderer long task inside the measured advance window.
+const state = () => page.evaluate(() => {
+  const s = window.__nrlState?.();
+  if (!s) return null;
+  const { season, week, preseason, money, weather, competitions } = s;
+  const league = competitions?.leagueCareer;
+  const leagueId = league?.accepted?.quote.definitionInstanceId;
+  const instance = competitions?.instances.find(i => i.id === leagueId);
+  return { season, week, preseason, money, weather,
+    pendingDecisions: s.eventDeck?.pending?.length ?? 0,
+    competitions: competitions && {
+      calendar: { elapsedIntervals: competitions.calendar?.elapsedIntervals },
+      leagueCareer: league && { phase: league.phase, accepted: league.accepted && { quote: { definitionInstanceId: leagueId } } },
+      instances: instance ? [{ id: instance.id, definition: { stages: instance.definition.stages.map(({ kind, slotIds }) => ({ kind, slotIds })) } }] : [],
+    },
+  };
+});
 const wait = (ms) => page.waitForTimeout(ms);
 const toastsGone = () => page.waitForFunction(() => document.querySelectorAll('.nrl-toast').length === 0, null, { timeout: 8000 }).catch(() => {});
 
@@ -227,7 +244,7 @@ async function clearDialogs() {
 async function answerCards() {
   await clearDialogs();
   const s = await state();
-  if (!s?.eventDeck?.pending?.length) return 0;
+  if (!s?.pendingDecisions) return 0;
   // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, Office → News's one-row banner (#345).
   // An advance stopped for a card may have opened it already.
   const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
