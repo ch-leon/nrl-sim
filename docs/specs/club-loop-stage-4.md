@@ -2,8 +2,9 @@
 
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
 the eight choices listed under Decisions. The catalogue and saved kit bag (#1006),
-the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010) and
-four injury, ban and drill effects (#1008) are built.
+the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
+four injury, ban and drill effects (#1008), the Kit bag screen and wearer
+displays (#1011) and the boot deal and White Boots payouts (#1009) are built.
 Gear enters play in #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
@@ -328,7 +329,8 @@ receipts load as they were paid. White Boots uses the existing kit bag count.
   ("Kit bag 3 of 8"). The screen (`src/ui/screens/kitBag.ts`) shows all eight
   items. One the club owns has its picture, what it does and who wears it. One it
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
-  Line"). A mission or sponsor item says "Not yet" until #1013 or #1014.
+  Line"). The catalogue shows each effect and source, including for items the club
+  hasn’t earned. A mission or sponsor item says "Not yet" until #1013 or #1014.
 - **Giving gear out.** Pick an item, then a player. The confirm shows what he wears
   now, what moves where, and "Works from next week". Cancel changes nothing.
 - **The player card** has a gear line, with the item, its effect, and CHANGE. An

@@ -38,6 +38,11 @@ import { ARMED_CLASS, armGuard, armedTap, backButton, button, closeModal, el, op
 import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
 import { fmtMoney } from './finance';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { wornGear } from '../../systems/gear';
+import { gearIcon } from '../clubLoop';
+import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
+import { openSquadScreen } from './squad';
 import { focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, resolveLineup, setCaptain, setKicker, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
@@ -705,6 +710,28 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         return tile;
       }));
       panel.append(tiles);
+      if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {
+        ensureKitBagStyles();
+        const gear = wornGear(state, p.id);
+        const change = button('Change', () => {
+          finish();
+          openKitBagScreen({ playerId: p.id, back: () => {
+            openSquadScreen();
+            const live = findPlayer(p.id, ctx, getState());
+            if (live) openPlayerPage(live, ctx, opts);
+          } });
+        }, { class: 'nrl-btn-outline' });
+        change.setAttribute('aria-label', 'Change gear');
+        panel.append(el('div', { class: 'nrl-player-gear', attrs: { 'data-player-gear': p.id } },
+          ...(gear ? [gearIcon(gear.item.id)] : []),
+          el('div', { class: 'nrl-kit-details' },
+            el('strong', { text: gear?.item.name ?? 'No gear' }),
+            ...(gear ? [
+              el('span', { text: gear.item.effect }),
+              ...(!gear.wornIn ? [el('span', { class: 'nrl-kit-wearer', text: 'Still wearing in' })] : []),
+            ] : [])),
+          change));
+      }
       foot = el('div', { class: 'nrl-player-foot' },
         el('div', { class: `nrl-player-where${m.injured ? ' nrl-player-out' : ''}`, text: m.injured ? `${m.where} · ${m.fitness}` : m.where }),
         ...(m.assignment ? [el('div', { class: 'nrl-player-where', text: m.assignment, attrs: { [trip ? tripAttr(trip) : 'data-camp-absence']: p.id } })] : []));
