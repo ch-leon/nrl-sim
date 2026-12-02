@@ -5,7 +5,7 @@
 // unit-tested. No Phaser.
 import { FACILITY_CATALOG, type FacilityDefId } from '../data/facility';
 import { getState } from '../core/state';
-import { buildPrice } from '../systems/buildPrice';
+import { buildPrice, type BuildPriceState } from '../systems/buildPrice';
 import { fmtMoney } from '../utils/money';
 import { activeGroundsScene, onPlacementAim, onPlacementMode, type PlacementAim, type PlacementMode } from '../world/placement';
 import { button, el, mount } from './dom';
@@ -46,9 +46,10 @@ function whyNot(aim: PlacementAim, cost: number, cash: number): string {
 }
 
 /** The bar for a placement mode and the ghost's aim (null before the first aim). */
-export function placementBarModel(mode: PlacementMode, aim: PlacementAim | null, cash: number): PlacementBarModel {
+/** `career` is the state the build price reads (Bolts & All's discount, #1022); without it the usual price shows. */
+export function placementBarModel(mode: PlacementMode, aim: PlacementAim | null, cash: number, career: BuildPriceState = {}): PlacementBarModel {
   const def = FACILITY_CATALOG[mode.defId];
-  const cost = mode.kind === 'move' ? mode.fee : buildPrice(getState(), def, 1);
+  const cost = mode.kind === 'move' ? mode.fee : buildPrice(career, def, 1);
   const text = placementBarText(mode);
   const action =
     mode.kind === 'move' ? (aim?.home ? 'Keep it here' : `Move here · ${fmtMoney(cost)}`) : `Build here · ${fmtMoney(cost)}`;
@@ -73,7 +74,7 @@ export function initPlacementBar(): () => void {
   const render = (): void => {
     bar.hidden = mode === null;
     if (!mode) return;
-    const m = placementBarModel(mode, aim, getState().money);
+    const m = placementBarModel(mode, aim, getState().money, getState());
     text.textContent = m.text;
     label.textContent = m.action;
     why.textContent = m.why;

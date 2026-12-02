@@ -219,7 +219,7 @@ describe('the screens show the price charged', () => {
     expect(buildBlocker(gym, { ...s, money: 36_000 })).toBeNull();
     const at = freeSpot(s, 'teamGym');
     const v = validatePlacement(s, 'teamGym', at.x, at.y);
-    const bar = placementBarModel({ kind: 'build', defId: 'teamGym' }, { x: at.x, y: at.y, v, home: false }, s.money);
+    const bar = placementBarModel({ kind: 'build', defId: 'teamGym' }, { x: at.x, y: at.y, v, home: false }, s.money, s);
     expect(bar).toMatchObject({ action: 'Build here · $36,000', why: 'Need $6,000 more', disabled: true });
     expect(buildBlocker(gym, career([], { money: 30_000 }))).toBe('Need $10,000 more');
   });
