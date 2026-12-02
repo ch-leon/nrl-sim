@@ -124,12 +124,16 @@ const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
 };
 
-/** The News line and toast for an offer that has just turned up. */
-export function missionOfferText(state: GameState, offer: MissionOffer): string {
-  const line = offer.missionId === 'bushBus' && offer.why === 'longInjury'
+/** Mick's line for an open offer, as its News line says it (the Missions screen, #999, repeats it). */
+export function missionOfferLine(offer: Pick<MissionOffer, 'missionId' | 'why'>): string {
+  return offer.missionId === 'bushBus' && offer.why === 'longInjury'
     ? 'A bush club heard we\'re short. They\'ll put one of ours on the bus for a fortnight and reckon he won\'t come home alone.'
     : OFFER_LINES[offer.missionId];
-  return `${MISSIONS[offer.missionId].name}: ${line} Take it by Week ${offerLastWeek(state, offer)}.`;
+}
+
+/** The News line and toast for an offer that has just turned up. */
+export function missionOfferText(state: GameState, offer: MissionOffer): string {
+  return `${MISSIONS[offer.missionId].name}: ${missionOfferLine(offer)} Take it by Week ${offerLastWeek(state, offer)}.`;
 }
 
 /** The News line and toast for an offer that lapsed untaken. */

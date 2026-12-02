@@ -43,6 +43,7 @@ import { drillsFor } from '../../data/drills';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
+import { MISSIONS } from '../../data/missions';
 import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import {
@@ -112,6 +113,15 @@ export function scoutsCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3): stri
 }
 
 /**
+ * The Scout Office's mission (#999): "Lets the Bush Bus turn up: a player away two
+ * weeks for 16 Smarts, home with a recruit"; null for any other building.
+ */
+export function bushBusCopy(def: Pick<FacilityDef, 'id'>): string | null {
+  const trip = MISSIONS.bushBus;
+  return def.id === trip.building ? `Lets the Bush Bus turn up: a player away ${trip.weeks} weeks for ${trip.cost.smarts ?? 0} Smarts, home with a recruit` : null;
+}
+
+/**
  * The Coach's Office's line (N9.6): morale, and the coach calls it unlocks, with
  * what the club's next level unlocks ("Level 2 unlocks Kick early, Run it, …"), or
  * that every call is unlocked. The calls come from CALLS.unlocks.
@@ -136,14 +146,15 @@ function sponsorCopy({ level, reputation, tier = 'premier' }: BlurbContext): str
 export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, reputation: REP_BASELINE }): string {
   const parts: string[] = [];
   if (ctx.loop && ctx.tile) {
-    // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces"): the facility card has the long form.
+    // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces · the Bush Bus"): the facility card has the long form.
     const made = def.production ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
     const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
+    const bushBus = def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null;
     // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
-    const loopLine = [made, drills || null, scouts].filter(Boolean).join(' · ');
+    const loopLine = [made, drills || null, scouts, bushBus].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
-  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), outreachUnlockCopy(def)].filter((p): p is string => !!p));
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';

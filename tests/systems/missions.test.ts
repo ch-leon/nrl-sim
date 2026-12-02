@@ -99,9 +99,9 @@ function sent(s: GameState, missionId: MissionId, playerId: string, weeksToGo: 1
 
 describe('the catalogue', () => {
   it('holds the two Stage 3a missions as the spec lists them', () => {
-    expect(MISSIONS.roundabout).toEqual({ id: 'roundabout', name: 'Open the New Roundabout', weeks: 1, cost: {},
+    expect(MISSIONS.roundabout).toEqual({ id: 'roundabout', name: 'Open the New Roundabout', short: 'Roundabout', weeks: 1, cost: {},
       reward: { kind: 'cash', amount: 3000 }, building: null });
-    expect(MISSIONS.bushBus).toEqual({ id: 'bushBus', name: 'Two Weeks on the Bush Bus', weeks: 2, cost: { smarts: 16 },
+    expect(MISSIONS.bushBus).toEqual({ id: 'bushBus', name: 'Two Weeks on the Bush Bus', short: 'Bush Bus', weeks: 2, cost: { smarts: 16 },
       reward: { kind: 'recruit' }, building: 'scoutOffice' });
   });
 });

@@ -20,8 +20,9 @@ import { MISSIONS, type MissionDef } from '../../src/data/missions';
 import { drillCandidates, drillClub } from '../../src/systems/drills';
 import { releasePlayer } from '../../src/systems/freeagency';
 import {
-  captureCallHomePreview, captureMissionPreview, confirmCallHome, confirmMission, missionDevHook,
+  captureCallHomePreview, captureMissionPreview, confirmCallHome, confirmMission,
 } from '../../src/systems/missionCommit';
+import { missionNow } from '../helpers/missionSend';
 import { firstGradeIds, missionCalledHomeText, missionReturnText } from '../../src/systems/missions';
 import { campDisposalProblem } from '../../src/systems/playerAssignments';
 import { awayPlayerIds } from '../../src/systems/playerAvailability';
@@ -97,7 +98,7 @@ function listen(): { lines: string[]; fees: Events['money:changed'][]; off: () =
 }
 
 function send(playerId: string): void {
-  const sent = missionDevHook.send('roundabout', playerId);
+  const sent = missionNow.send('roundabout', playerId);
   if (!sent.ok) throw Error(sent.message);
 }
 
@@ -134,7 +135,7 @@ describe('Open the New Roundabout, end to end', () => {
     // Only one out at a time; the same preview can't be confirmed twice.
     expect(confirmMission(preview.preview)).toMatchObject({ ok: false, reason: 'not-offered' });
     offerRoundabout();
-    expect(missionDevHook.send('roundabout', before.squad.find(p => p.id !== goer.id && firstGradeIds(before.squad).has(p.id))!.id))
+    expect(missionNow.send('roundabout', before.squad.find(p => p.id !== goer.id && firstGradeIds(before.squad).has(p.id))!.id))
       .toMatchObject({ ok: false, reason: 'out' });
     setState({ clubLoop: { ...getState().clubLoop, missions: { ...missions(), offers: [] } } });
 
@@ -431,7 +432,7 @@ describe('a career that sends nobody', () => {
     const nobody = results();
     loadState(start);
     send(ace().id);
-    const back = missionDevHook.callHome();
+    const back = missionNow.callHome();
     expect(back.ok).toBe(true);
     advanceWeeks(6);
     expect(results()).toEqual(nobody);
