@@ -1,9 +1,12 @@
 // src/systems/clubLoop.ts — the club loop's weekly payout (#965,
-// docs/specs/club-loop-stage-1.md). Pure: time.ts pays the slot that just settled
-// inside the same state change that settles it, so the balance and the paid-slot
-// marker always save together. Playtest defaults: #547 owns the numbers.
+// docs/specs/club-loop-stage-1.md; Snags and milestones from Stage 2, #986). Pure:
+// time.ts pays the slot that just settled inside the same state change that settles
+// it, so the balances, milestones, gifts and the paid-slot marker always save
+// together. Playtest defaults: #547 owns the numbers.
 import type { ClubLoopState, GameState } from '../core/state';
-import { weeklyProduction } from '../data/facility';
+import { weeklyProduction, type ClubCurrency } from '../data/facility';
+import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
+import { supporterCount } from './supporters';
 
 /** The club loop runs in League careers with Card Week off. Card Week careers keep the old XP bonus instead. */
 export function clubLoopOn(state: Pick<GameState, 'competitions' | 'cardWeek'>): boolean {
@@ -22,21 +25,69 @@ export function clubLoopSlotDue(state: GameState, slot: PaidSlot): boolean {
   return clubLoopOn(state) && slotAfter(slot, state.clubLoop.lastPaidSlot);
 }
 
+/** Supporters per Snag a week: 1 for every 300, rounded down (4 at a new club's 1,200, 11 at the top). */
+export const SUPPORTERS_PER_SNAG = 300;
+
+/** The supporters' weekly Snags at a reputation, read from the head count. */
+export function supporterSnags(reputation: number): number {
+  return Math.floor(supporterCount(reputation) / SUPPORTERS_PER_SNAG);
+}
+
+/** What the club makes a week, split into the buildings and the supporters' share of Snags. */
+export interface WeeklyClubIncome { buildings: Record<ClubCurrency, number>; supporterSnags: number; total: Record<ClubCurrency, number> }
+
+/**
+ * The one read model for a week's club loop income (#986): `weeklyProduction` for the
+ * buildings placed now, plus 1 Snag for every 300 supporters at the count now. Payout
+ * and the screens share it.
+ */
+export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'>): WeeklyClubIncome {
+  const buildings = weeklyProduction(state.facilities);
+  const fromSupporters = supporterSnags(state.reputation);
+  return { buildings, supporterSnags: fromSupporters, total: { ...buildings, snags: buildings.snags + fromSupporters } };
+}
+
+/** Milestones the count is at or above that are not yet marked, in ladder order. */
+export function milestonesDue(state: Pick<GameState, 'reputation' | 'clubLoop'>): SupporterMilestone[] {
+  const reached = state.clubLoop.supporters.reached;
+  const passed = milestonesPassed(supporterCount(state.reputation));
+  return SUPPORTER_MILESTONES.filter(m => passed.includes(m.id) && !reached.includes(m.id));
+}
+
+/**
+ * Mark every milestone the count has reached and pay each gift once, in one change
+ * (#986). A milestone stays marked if the count later falls. Outside the club loop,
+ * or with nothing due, the state comes back unchanged.
+ */
+export function settleMilestones(state: GameState): GameState {
+  if (!clubLoopOn(state)) return state;
+  const due = milestonesDue(state);
+  if (!due.length) return state;
+  const ids = [...state.clubLoop.supporters.reached, ...due.map(m => m.id)];
+  return { ...state, clubLoop: {
+    ...state.clubLoop,
+    snags: state.clubLoop.snags + due.reduce((n, m) => n + m.giftSnags, 0),
+    supporters: { ...state.clubLoop.supporters, reached: SUPPORTER_MILESTONE_IDS.filter(id => ids.includes(id)) },
+  } };
+}
+
 /**
  * Pay one week's production for the slot that just settled (`slot`: its season,
  * and the calendar's elapsedIntervals once it has settled) and mark it paid. One
  * week, however far behind the marker is, so nothing is back-paid; a slot at or
  * before the marker pays nothing. The buildings are the ones placed now, so
- * building or upgrading changes the next payout. Snags stay unpaid in Stage 1.
+ * building or upgrading changes the next payout. Snags include the supporters'
+ * share at the count when the slot settles (#986), and any milestone that count has
+ * reached is marked, with its gift, in the same change.
  */
 export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
   if (!clubLoopSlotDue(state, slot)) return state;
-  const made = weeklyProduction(state.facilities);
-  return { ...state, clubLoop: {
+  const made = weeklyClubIncome(state).total;
+  return settleMilestones({ ...state, clubLoop: {
     ...state.clubLoop,
     electrolytes: state.clubLoop.electrolytes + made.electrolytes,
     smarts: state.clubLoop.smarts + made.smarts,
     snags: state.clubLoop.snags + made.snags,
     lastPaidSlot: { season: slot.season, elapsedIntervals: slot.elapsedIntervals },
-  } };
+  } });
 }
