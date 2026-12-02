@@ -365,7 +365,7 @@ describe('named sponsors on the match report (#1020)', () => {
     const quote = matchCashQuote({ matchBase: 8_000, kind: 'played', venue: 'home', result: 'win' });
     const other = matchCashQuote({ matchBase: 8_000, kind: 'played', venue: 'home', result: 'loss' });
     const record = { id: 'ordinary', season: 1, fixture: accepted, matchBase: 8_000, kind: 'played' as const, neutral: false,
-      homeSponsor: 0, awaySponsor: 0, homeStand: 0 };
+      homeSponsor: 0 as const, awaySponsor: 0 as const, homeStand: 0 as const };
     const sponsors = [{ id: 'dazzasUtes' as const, amount: 160 }, { id: 'wanderingDimSim' as const, amount: 320 }];
     state.matchIncome = [{ ...record, sponsors: ['dazzasUtes', 'wanderingDimSim'], receipt: { home: quote, away: other, sponsors } }];
     const saved = leagueFixtureView(instance, actual);

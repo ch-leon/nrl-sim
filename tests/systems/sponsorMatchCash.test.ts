@@ -3,6 +3,7 @@
 // the result is accepted, in the same change as the match's other cash, and the receipt keeps each amount.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
+import type { CardWeekState } from '../../src/core/state';
 import { createNewGame, getState, loadState, type Fixture, type GameState, type PlacedFacility } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
@@ -39,14 +40,15 @@ function setup({ home = true, trial = false, neutral = false, cardWeek = false, 
     stageId: instance.definition.stages[0]!.id, round: 1, slot: 1, homeId: entrants[0]!, awayId: entrants[1]!,
     status: 'scheduled' as const, neutral };
   instance.fixtures = [actual]; instance.status = 'scheduled';
-  const { cardWeek: _none, ...rest } = base;
-  const state: GameState = { ...rest, ...(cardWeek ? { cardWeek: base.cardWeek ?? ({} as GameState['cardWeek']) } : {}),
+  const state: GameState = { ...base,
     capAccount: freshCapAccount('local'),
     league: { ...base.league, clubs: base.league.clubs.map(club => ({ ...club, capAccount: freshCapAccount('local') })) },
     facilities: boardLevel ? [board(boardLevel)] : [],
     clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed } },
     competitions: { ...c, instances: [...c.instances, instance], ...(marked ? { leagueCareer: { ...progress(), phase: 'active' } } : {}) },
   };
+  // A Card Week career carries a card week; a League career with it off carries none.
+  if (cardWeek) state.cardWeek = {} as CardWeekState; else delete state.cardWeek;
   return { state, fixture: fixtureBridge({ instance, fixture: actual }), rival };
 }
 
@@ -331,8 +333,9 @@ describe('save validation', () => {
 
   it('refuses sponsors on a Card Week career or an unmarked one, and on a match the club is not in', () => {
     const s = settled();
-    expect(ok({ ...s, cardWeek: {} as GameState['cardWeek'] })).toBe(false);
-    expect(ok({ ...s, competitions: { ...s.competitions!, leagueCareer: undefined } })).toBe(false);
-    expect(ok({ ...s, clubId: 'somebody-else' })).toBe(false);
+    expect(ok({ ...s, cardWeek: {} as CardWeekState })).toBe(false);
+    const { leagueCareer: _marked, ...unmarked } = s.competitions!;
+    expect(ok({ ...s, competitions: unmarked })).toBe(false);
+    expect(ok({ ...s, clubId: 'somebody-else' as unknown as 'player' })).toBe(false);
   });
 });

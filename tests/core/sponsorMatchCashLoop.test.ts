@@ -90,7 +90,8 @@ describe('nothing pays twice', () => {
     advanceWeek();
     expect(weekHeld()).toBe(true);
     // The kick-off promise is recorded, and nothing is paid while it is held.
-    expect(mine().at(-1)!.sponsors).toEqual(THREE);
+    const records = mine();
+    expect(records[records.length - 1]!.sponsors).toEqual(THREE);
     expect(getState().money).toBe(start);
     expect(named()).toEqual([]);
     // Parked: the app closes mid-match and the slot reloads at the week's start, with no promise and no cash.
