@@ -4,6 +4,7 @@
 // what they give. The rules that read it live in systems/sponsors.ts. The ids are
 // saved (#1017) and Stage 4 reads them, so they never change. Playtest defaults:
 // #547 owns tuning. Not Card Week's sponsor deals (systems/sponsorDeals.ts).
+import type { SupporterMilestoneId } from './supporters';
 import type { DrillId } from './drills';
 
 /** The eight sponsors, in the spec's table order. */
@@ -19,7 +20,7 @@ export type SponsorQuestId = typeof SPONSOR_QUEST_IDS[number];
  *  (its id and count are copied here from the spec so a sponsor can name it). */
 export type SponsorUnlock =
   | { kind: 'board' }
-  | { kind: 'supporters'; milestone: string; supporters: number }
+  | { kind: 'supporters'; milestone: SupporterMilestoneId; supporters: number }
   | { kind: 'quest'; quest: SponsorQuestId };
 
 /** When a signed sponsor pays: every played match, home games only, or wins only. */
