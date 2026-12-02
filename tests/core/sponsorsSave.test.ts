@@ -1,14 +1,15 @@
 // Stage 3b's saved sponsors (#1017, docs/specs/club-loop-stage-3b-sponsors.md, Save
-// section): new careers, the v57 migration, and every shape the save boundary refuses
+// section): new careers, the v58 migration, and every shape the save boundary refuses
 // on load and on import. No rule reads them yet.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { MISSIONS_SAVE_VERSION, SPONSORS_SAVE_VERSION } from '../../src/core/saveVersions';
+import { GEAR_SAVE_VERSION, MISSIONS_SAVE_VERSION, SPONSORS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, openClubLoop, openSponsors, SAVE_VERSION, setState, type GameState, type SponsorsState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { withStage3aClubLoop, withStage4ClubLoop } from '../helpers/clubLoop';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
@@ -18,18 +19,18 @@ beforeEach(() => setCareerNamespace(null));
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 type Loose = Record<string, unknown>;
 
+/** A career written as v57: the club loop as Stage 4's kit bag left it. */
+const asV57 = (s: GameState): Loose => ({ ...clone(withStage4ClubLoop(s)), version: GEAR_SAVE_VERSION });
+
 /** A career written as v56: the club loop as Stage 3a left it. */
-function asV56(s: GameState): Loose {
-  const { sponsors: _sponsors, ...loop } = s.clubLoop;
-  return { ...clone(s), version: MISSIONS_SAVE_VERSION, clubLoop: loop };
-}
+const asV56 = (s: GameState): Loose => ({ ...clone(withStage3aClubLoop(s)), version: MISSIONS_SAVE_VERSION });
 
 const empty = { signed: [], steps: {}, quests: { winDerby: 0, outreachDays: 0, physioCentre: 0 }, lunched: [] };
 
 describe('a new career', () => {
   it('starts with nothing signed, no bar started and every quest at 0', () => {
     expect(SAVE_VERSION).toBe(SPONSORS_SAVE_VERSION);
-    expect(MISSIONS_SAVE_VERSION).toBeLessThan(SPONSORS_SAVE_VERSION);
+    expect(GEAR_SAVE_VERSION).toBeLessThan(SPONSORS_SAVE_VERSION);
     expect(openSponsors()).toEqual(empty);
     expect('lastSitDown' in openSponsors()).toBe(false);
     expect(createNewGame('Loop FC', 7).clubLoop.sponsors).toEqual(empty);
@@ -49,22 +50,32 @@ describe('a new career', () => {
   });
 });
 
-describe('v57 migration', () => {
-  it('follows v56', () => {
-    expect(MIGRATIONS.find(m => m.to === SPONSORS_SAVE_VERSION)?.from).toBe(MISSIONS_SAVE_VERSION);
+describe('v58 migration', () => {
+  it('follows v57', () => {
+    expect(MIGRATIONS.find(m => m.to === SPONSORS_SAVE_VERSION)?.from).toBe(GEAR_SAVE_VERSION);
   });
 
-  it('gives a v56 League career empty sponsors and changes nothing else', async () => {
+  it('gives a v57 League career empty sponsors and changes nothing else', async () => {
     await leagueCareer();
     for (let i = 0; i < 3; i++) playSlot();
     const s = getState();
-    const old = asV56(s);
+    const old = asV57(s);
     const original = JSON.stringify(old);
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state).toEqual(s);
     expect(result.state.clubLoop.sponsors).toEqual(empty);
     expect(JSON.stringify(old)).toBe(original);
+  });
+
+  it('gives a v56 League career an empty kit bag and empty sponsors on the way through', async () => {
+    await leagueCareer();
+    for (let i = 0; i < 3; i++) playSlot();
+    const s = getState();
+    const result = migrateState(asV56(s));
+    if (!result.ok) throw Error(result.message);
+    expect(result.state).toEqual(s);
+    expect(result.state.clubLoop.sponsors).toEqual(empty);
   });
 
   it('migrates a v50 save through every step to the same empty sponsors', () => {
@@ -79,7 +90,7 @@ describe('v57 migration', () => {
     await leagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
     const s = clone(getState());
-    const migrated = migrateState(asV56(s));
+    const migrated = migrateState(asV57(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);
     const play = (from: GameState): GameState => {
@@ -97,13 +108,17 @@ describe('v57 migration', () => {
 
   it('refuses sponsors in a save that claims an older format', () => {
     const s = clone(createNewGame('Forged', 9));
-    const forged = { ...asV56(s), clubLoop: s.clubLoop };
-    for (const version of [MISSIONS_SAVE_VERSION, 55, 53]) {
+    const forged = { ...asV57(s), clubLoop: s.clubLoop };
+    for (const version of [GEAR_SAVE_VERSION, MISSIONS_SAVE_VERSION, 55, 53]) {
       expect(migrateState({ ...forged, version })).toMatchObject({ ok: false, reason: 'corrupt' });
     }
-    expect(migrateState({ ...forged, version: MISSIONS_SAVE_VERSION }))
+    expect(migrateState({ ...forged, version: GEAR_SAVE_VERSION }))
       .toMatchObject({ message: expect.stringMatching(/named sponsors from a later format/) });
-    expect(validateInput({ ...forged, version: MISSIONS_SAVE_VERSION }, MISSIONS_SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...forged, version: GEAR_SAVE_VERSION }, GEAR_SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    // A v56 save with sponsors and no kit bag is refused for the sponsors themselves.
+    const v56 = { ...asV56(s), clubLoop: { ...(asV56(s).clubLoop as Loose), sponsors: openSponsors() } };
+    expect(migrateState(v56)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/named sponsors from a later format/) });
+    expect(validateInput(v56, MISSIONS_SAVE_VERSION)).toBe('Invalid save data: club loop.');
   });
 });
 
@@ -146,7 +161,7 @@ describe('save validation', () => {
       expect(validateInput(withSponsors(s, { lastSitDown: { season: 1, elapsedIntervals } }), SAVE_VERSION)).toBeNull();
   });
 
-  it('needs the part at v57', async () => {
+  it('needs the part at v58', async () => {
     const s = await career();
     const { sponsors: _s, ...noSponsors } = s.clubLoop;
     expect(validateInput({ ...s, clubLoop: noSponsors }, SAVE_VERSION)).toBe('Invalid save data: club loop.');

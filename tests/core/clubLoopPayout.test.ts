@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, openMissions, openSponsors, setState, type ClubLoopState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, loadState, openGear, openMissions, openSponsors, setState, type ClubLoopState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, failedIntervalProblem, registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld } from '../../src/core/time';
@@ -31,8 +31,8 @@ beforeEach(() => setCareerNamespace(null));
 const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
 const loop = (): ClubLoopState => getState().clubLoop;
 const elapsed = (): number => getState().competitions!.calendar!.elapsedIntervals;
-/** Stage 3a's parts (#992), untouched by the payout. */
-const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, sponsors: openSponsors() };
+/** Stage 3a's parts (#992), Stage 4's kit bag (#1006) and Stage 3b's sponsors (#1017), untouched by the payout. */
+const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors() };
 /** What the player has in slot `id` this season: a trial, a rest, a bye, or a League match. */
 function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
   const s = getState(); const c = s.competitions!;
