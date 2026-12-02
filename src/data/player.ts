@@ -222,9 +222,20 @@ export const FREE_AGENT_SPREAD = 8;
  * target (rounded, so the stats stay whole) moved by two ±FREE_AGENT_SPREAD
  * rolls, then generatePlayerAround. The pool's quality follows the league (N12)
  * instead of the old rookie / average / star rolls, which made a new game's
- * Recruit screen a shop.
+ * Recruit screen a shop. `opts` fixes the position or age (the Bush Bus, #998);
+ * without them the draws are as before.
  */
-export function generateFreeAgent(rng: Rng, target: number): Player {
+export function generateFreeAgent(rng: Rng, target: number, opts: Omit<GenPlayerOpts, 'quality'> = {}): Player {
   const own = Math.round(target) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD);
-  return generatePlayerAround(rng, own);
+  return generatePlayerAround(rng, own, opts);
+}
+
+/**
+ * Every overall generateFreeAgent can land on around `target`: two
+ * ±FREE_AGENT_SPREAD rolls on the rounded target, then each shown stat within
+ * ±AROUND_SPREAD of that, clamped as the stats are. The Bush Bus preview's range (#998).
+ */
+export function freeAgentRange(target: number): { low: number; high: number } {
+  const reach = 2 * FREE_AGENT_SPREAD + AROUND_SPREAD;
+  return { low: clampStat(Math.round(target) - reach), high: clampStat(Math.round(target) + reach) };
 }

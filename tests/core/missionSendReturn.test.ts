@@ -6,8 +6,8 @@
 // matches are not changed by any of it.
 //
 // The two-week trip is a test mission: the Roundabout stretched to two weeks (and,
-// for call home, given a Smarts fare). The Bush Bus's recruit is #998's, so the bus
-// itself can't be sent yet.
+// for call home, given a Smarts fare). The Bush Bus and its recruit are in
+// missionBushBus.test.ts (#998).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
@@ -16,7 +16,6 @@ import { getState, loadState, setState, type GameState, type MissionReceipt } fr
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, failedIntervalProblem, registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld } from '../../src/core/time';
-import { addFacility } from '../../src/data/club';
 import { MISSIONS, type MissionDef } from '../../src/data/missions';
 import { drillCandidates, drillClub } from '../../src/systems/drills';
 import { releasePlayer } from '../../src/systems/freeagency';
@@ -167,14 +166,8 @@ describe('Open the New Roundabout, end to end', () => {
     off();
   });
 
-  it('refuses the Bush Bus until its recruit is built (#998), and a parked match holds the confirm', async () => {
+  it('a parked match holds the confirm', async () => {
     await careerAt(5);
-    if (!getState().facilities.some(f => f.defId === 'scoutOffice')) expect(addFacility('scoutOffice', 9, 0, 1)).not.toBeNull();
-    const s = getState();
-    const now = count();
-    setState({ clubLoop: { ...s.clubLoop, smarts: 40, missions: { ...s.clubLoop.missions, offers: [{ missionId: 'bushBus', offeredAt: now, lapsesAfter: now + 2, why: 'random' }] } } });
-    expect(missionDevHook.send('bushBus', ace().id, 'forwards')).toMatchObject({ ok: false, reason: 'not-built' });
-    expect(getState().clubLoop.smarts).toBe(40);
     offerRoundabout();
     const preview = captureMissionPreview('roundabout', ace().id);
     if (!preview.ok) throw Error(preview.message);

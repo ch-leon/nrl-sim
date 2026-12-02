@@ -36,8 +36,19 @@ function marketSeed(state: Pick<GameState, 'season' | 'week' | 'clubId'>): numbe
   return hash >>> 0;
 }
 
+/**
+ * The Bush Bus recruits (#998) a receipt from the career's season names: his id,
+ * and the name of the player who found him. No field on the player: once the
+ * season turns over the receipt is an old one and he is an ordinary pool player.
+ */
+export function missionFinds(state: Pick<GameState, 'season' | 'clubLoop'>): ReadonlyMap<string, string> {
+  return new Map((state.clubLoop?.missions.log ?? []).flatMap(r => r.season === state.season && r.reward?.kind === 'recruit'
+    ? [[r.reward.playerId, r.playerName] as const] : []));
+}
+
 function pinned(state: GameState, p: Player): boolean {
-  return p.junior === true || p.departed === true || p.clubHistory?.spells.some(s => s.clubId === state.clubId) === true;
+  return p.junior === true || p.departed === true || p.clubHistory?.spells.some(s => s.clubId === state.clubId) === true
+    || missionFinds(state).has(p.id);
 }
 
 export function discoveredFreeAgents(state: GameState): Player[] {

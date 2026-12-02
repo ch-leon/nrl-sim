@@ -1,5 +1,5 @@
 import { careerActionClock } from '../../core/season';
-import { discoveredFreeAgents } from '../../systems/playerCareer';
+import { discoveredFreeAgents, missionFinds } from '../../systems/playerCareer';
 // src/ui/screens/recruit.ts — free-agency browser screen (BAK-179, WU-9; SuperCOOKED 34).
 // Renders the scouted free agents as a table, filtered by position group, each with
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
@@ -179,6 +179,11 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-scouts-price[hidden] { display: none; }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
+/* A Bush Bus recruit (#998): who found him, by surname so the name keeps its room. The name gives way
+   first (to its 3em); then the chip cuts with an ellipsis rather than leave the name cell. */
+.nrl-recruit-name > .nrl-chip-found { color: var(--nrl-accent); white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* So large the chip's share is under a layout unit until the name is at its floor (a share would cut it). */
+.nrl-recruit-name-found > .nrl-row-name { flex-shrink: 100000; }
 .nrl-scouts-line { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-text-2); flex: 0 0 auto; }
 /* 956×330: the column heads (decorative; each cell says what it is) give their line to a fourth row. */
 @media (max-height: 340px) {
@@ -512,6 +517,8 @@ function onRecruitClosed(): void {
  * reopening replaces the existing instance. In the club loop SEND THE SCOUTS sits
  * beside Sort (#994): a confirm with the price, the Smarts left and how many new
  * faces, then the whole list with the new faces first, marked New until it closes.
+ * A Bush Bus recruit (#998) is pinned at the top, marked "Found by" the player who
+ * went, while this season's receipt names him and he is unsigned.
  */
 export function openRecruitScreen(): void {
   ensureScreenStyles();
@@ -654,10 +661,14 @@ export function openRecruitScreen(): void {
     }
     const full = s.squad.length >= SQUAD_CAP;
     const agents = discovered.map((p) => ({ p, fee: signingFee(s, p), ovr: overallRating(p) }));
-    // The scouts' new faces first (#994), then the sort picked.
-    agents.sort((a, b) => Number(fresh.has(b.p.id)) - Number(fresh.has(a.p.id))
+    // A Bush Bus recruit first (#998), then the scouts' new faces (#994), then the sort picked.
+    const finds = missionFinds(s);
+    agents.sort((a, b) => Number(finds.has(b.p.id)) - Number(finds.has(a.p.id)) || Number(fresh.has(b.p.id)) - Number(fresh.has(a.p.id))
       || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : b.ovr - a.ovr) || b.ovr - a.ovr);
-    const visible = fullView ? agents : shortlist.ids.map((id) => agents.find(({ p }) => p.id === id)!);
+    // He is pinned on the shortlist too, above it, whatever it picked.
+    const found = agents.filter(({ p }) => finds.has(p.id));
+    const visible = fullView ? agents
+      : [...found, ...shortlist.ids.filter((id) => !finds.has(id)).map((id) => agents.find(({ p }) => p.id === id)!)];
     if (visible.length === 0) list.append(el('div', { class: 'nrl-screen-empty', text: group !== 'all'
       ? `No scouted ${RECRUIT_GROUPS.find((g) => g.id === group)!.label.toLowerCase()} today.`
       : full
@@ -686,6 +697,9 @@ export function openRecruitScreen(): void {
       const chips = traitChips(agent);
       // The badges ride on his name's line, where they never fold away.
       const badges: HTMLElement[] = [];
+      const finder = finds.get(agent.id);
+      if (finder) badges.push(el('span', { class: 'nrl-chip nrl-chip-found', text: `Found by ${finder.split(' ').pop()}`,
+        attrs: { 'data-recruit-found': finder, title: `Found on the Bush Bus by ${finder}. On the list until next season's.` } }));
       if (fresh.has(agent.id)) badges.push(el('span', { class: 'nrl-chip nrl-chip-new', text: 'New', attrs: { 'data-recruit-new': '', title: 'Just in from the scouts' } }));
       if (agent.id === shortlist.pickId) badges.push(el('span', {
         class: 'nrl-chip', text: "Coach's pick",
@@ -700,7 +714,7 @@ export function openRecruitScreen(): void {
         ...(grows ? [el('span', { class: 'nrl-recruit-grows', text: grows, attrs: { title: `Potential: ${starsLabel(potentialStars(agent))}` } })] : []),
         ...chips);
       const who = el('span', { class: 'nrl-recruit-who' },
-        el('span', { class: 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
+        el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (reach) {
         const income = structural ? 0 : weeklyIncome(s);
         const reason = overCap

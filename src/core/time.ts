@@ -463,7 +463,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     const back = returns.returned;
     if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
       balance: getState().money, booked: true, stamp: {season: back.season, week}});
-    for (const notice of missionReturnNotices(back)) if (current()) bus.emitSettled('ui:notify', notice, current);
+    for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
