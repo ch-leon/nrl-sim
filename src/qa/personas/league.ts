@@ -349,7 +349,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       const ended = sample(state, status);
       result.seasons.push(ended);
       // No player is left away at a season's end (#1000), and the coach's confirms all went through.
-      const away = state.clubLoop?.missions?.out;
+      // A 'partial' season was cut short by `weeks` mid-season, where a man can fairly still be out.
+      const away = status === 'partial' ? null : state.clubLoop?.missions?.out;
       if (away) throw new Error(`${away.playerName} is still away on ${away.missionId} at the season's end`);
       if (ended.missions?.failures.length) throw new Error(`mission policy: ${ended.missions.failures.join('; ')}`);
       roundTrip(`season-${season}-${status}`);

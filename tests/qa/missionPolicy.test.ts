@@ -75,4 +75,13 @@ describe('QA coaches on missions (#1000)', () => {
     expect(cards.seasons[0]!.missions!.taken).toEqual({ roundabout: 0, bushBus: 0 });
     expect(cards.seasons[0]!.missions!.scoutsSent).toBe(0);
   }, 120_000);
+
+  it('does not count a man still away when a run is cut short mid-season', async () => {
+    // Seed 15838 sends the Bush Bus in Week 7, so a 7-week run stops with him away.
+    const r = await runLeaguePersona({ seed: 15838, seasons: 1, weeks: 7, mode: 'persona', persona: 'casual-weekly',
+      difficulty: 'normal', pack: 'au', careerMode: 'league', missions: true, buildings: [{ defId: 'scoutOffice', level: 1 }] });
+    expect(r.seasons[0]!.status).toBe('partial');
+    expect(r.seasons[0]!.missions!.outAtEnd).toBe(true);
+    expect(r.problems).toEqual([]);
+  }, 60_000);
 });
