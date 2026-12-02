@@ -12,6 +12,7 @@ import { withoutClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { supporterSnags } from '../../src/systems/clubLoop';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -123,8 +124,10 @@ it('pays each settled League slot once, saved with its marker (#965)', async () 
   expect(addFacility('trainingPaddock', 0, 0, 3)).not.toBeNull();
   expect(addFacility('videoRoom', 3, 0, 2)).not.toBeNull();
   setState({ clubLoop: { ...getState().clubLoop, electrolytes: 9 } });
-  for (let i = 0; i < 4; i++) playSlot();
-  const paid = { ...openClubLoop(1), electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
+  let snags = 0;
+  // No Snags buildings: the supporters' 1 for every 300, at the count each slot settled at (#986).
+  for (let i = 0; i < 4; i++) { playSlot(); snags += supporterSnags(getState().reputation); }
+  const paid = { ...openClubLoop(1), electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
   expect(getState().clubLoop).toEqual(paid);
   // The settled slots were autosaved with the balances and the marker together.
   expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(paid);
