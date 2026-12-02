@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  __setLabs, devSettingsBuildOn, devSettingsEntryVisible, devSettingsFrom, experimentOn, labsBlocksAnalytics,
+  __setLabs, commentaryMode, developerSession, setCommentaryMode, devSettingsBuildOn, devSettingsEntryVisible, devSettingsFrom, experimentOn, labsBlocksAnalytics,
   labsVisible, labsVisibleFrom, overrideOn, readLabs, setExperiment, turnAllOff, OPEN_SCREENS,
 } from '../../src/labs/flags';
 import { exportSave } from '../../src/core/save';
@@ -64,6 +64,35 @@ describe('browser-local Labs', () => {
   it('rejects bad or incomplete stored data as all off', () => {
     for (const raw of [null, '{', '[]', '{"visible":true}', '{"visible":true,"on":{"match-controls":"true"},"hintsSeen":[]}']) {
       expect(readLabs(raw)).toEqual({ visible: false, on: {}, hintsSeen: [] });
+    }
+  });
+  it('stores voice mode only in Labs and Reset all switches it off', () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+    });
+    try {
+      const state = createNewGame('Labs', 981);
+      const bytes = exportSave(state);
+      expect(state.version).toBe(54);
+      expect(SAVE_VERSION).toBe(54);
+      expect(commentaryMode()).toBe('off');
+      setCommentaryMode('stock');
+      expect(labsBlocksAnalytics()).toBe(true);
+      expect(developerSession()?.experiments).toContain('spoken-commentary');
+      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBe('stock');
+      __setLabs(null);
+      expect(commentaryMode()).toBe('stock');
+      setCommentaryMode('phone');
+      expect(commentaryMode()).toBe('phone');
+      expect(exportSave(state)).toBe(bytes);
+      turnAllOff();
+      expect(commentaryMode()).toBe('off');
+      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBeUndefined();
+      expect(labsBlocksAnalytics()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
   it('never adds Labs to a save payload', () => {
