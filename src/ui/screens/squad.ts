@@ -394,6 +394,8 @@ export const SQUAD_CSS = `
 .nrl-squad-list > .nrl-row[data-mission-absence] { flex-shrink: 0; padding: 3px 0; }
 .nrl-squad-list .nrl-row-who[data-trip-mission] { flex-wrap: wrap; align-content: center; row-gap: 1px; }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-name { flex: 1 1 100%; min-width: 0; }
+/* Wearing gear too: the icon stays on the name's line (#1011). */
+.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-gear-icon + .nrl-row-name { flex-basis: calc(100% - 1.15em - 6px); }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-note { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
 /* A narrow phone (667): the who-cell and the stats close up; the four stats stay. */
 @media (max-width: 760px) {
