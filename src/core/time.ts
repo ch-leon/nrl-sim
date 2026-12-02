@@ -20,7 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
-import { clubLoopSlotDue, payClubLoopSlot, settleMilestones } from '../systems/clubLoop';
+import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { payWhiteBoots } from '../systems/gear';
@@ -487,6 +487,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
       balance: getState().money, booked: true, stamp: {season: back.season, week}});
     for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
+    // A milestone the slot (or the season close) reached: a News line and a toast (#987).
+    for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
       if (current()) {

@@ -47,6 +47,8 @@ export interface NavPlacement {
   status?: () => NavStatus | null;
   /** No tab or tile: reached from inside another sheet (Lineup and Recruit, from Squad's segments) and by open(). */
   hidden?: boolean;
+  /** Office tiles: shown only while this holds, read each time the sheet opens (Supporters, club loop careers only, #987). */
+  shown?: () => boolean;
 }
 
 /** A registered nav destination. */
@@ -60,6 +62,7 @@ export interface NavScreen {
   badgeLabel?: NavPlacement['badgeLabel'];
   status?: () => NavStatus | null;
   locked?: () => string | null;
+  shown?: () => boolean;
 }
 
 /** Handle to the mounted tabs. */
@@ -97,6 +100,15 @@ export const OFFICE_LABEL = 'Office';
  * an existing id replaces that entry in place (preserving order); a new id is
  * appended. The registry preserves insertion order for rendering.
  */
+/** An Office tile shows unless its `shown` says no, or throws (no game loaded yet). */
+export function navTileShown(s: { shown?: () => boolean }): boolean {
+  try {
+    return s.shown?.() ?? true;
+  } catch {
+    return false;
+  }
+}
+
 export class ScreenRegistry {
   private order: string[] = [];
   private map = new Map<string, NavScreen>();
@@ -109,6 +121,7 @@ export class ScreenRegistry {
       ...(placement.badgeLabel ? { badgeLabel: placement.badgeLabel } : {}),
       ...(placement.status ? { status: placement.status } : {}),
       ...(placement.locked ? { locked: placement.locked } : {}),
+      ...(placement.shown ? { shown: placement.shown } : {}),
     });
     if (!existed) this.order.push(id);
     return existed;
@@ -371,6 +384,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       }
       const reason = s.locked?.() ?? null;
       const btn = buttons.get(s.id)!;
+      btn.hidden = !navTileShown(s);
       btn.classList.toggle('nrl-office-locked', reason !== null);
       if (reason) btn.setAttribute('aria-disabled', 'true');
       else btn.removeAttribute('aria-disabled');
