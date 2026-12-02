@@ -18,7 +18,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
 import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, SPONSOR_QUESTS, SPONSORS } from '../data/sponsors';
@@ -441,6 +441,10 @@ export function hasSponsorFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && 'sponsors' in v.clubLoop;
 }
 
+export function hasBootDealFields(v: Record<string, unknown>): boolean {
+  return Array.isArray(v.matchIncome) && v.matchIncome.some(r => record(r) && record(r.receipt) && 'bootDeal' in r.receipt);
+}
+
 /** Exactly these keys, each present. */
 const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(v).length === keys.length && keys.every(k => k in v);
@@ -746,6 +750,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
         && (oneOf(s.role, ['welfare', 'attackCoach']) || (version >= TRAINING_CARD_SAVE_VERSION && s.role === 'assistantCoach')
           || (version >= BOOSTER_CARD_SAVE_VERSION && s.role === 'analyst'))
         && integer(s.cardSupplyMatches, 0, CARD_WEEK.STAFF_SUPPLY_MATCHES)))) || !unique(v.staff.map(s => s.role)))) return fail('staff');
+  if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(v)) return fail('boot deal');
   if (version >= 29 && !validMatchIncome(v.matchIncome, { season: v.season as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'], clubId: v.clubId as string, cardWeek: v.cardWeek })) return fail('match income');
   if (version >= 33) {
     const state = v as unknown as GameState;

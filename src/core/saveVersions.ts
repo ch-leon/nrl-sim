@@ -27,3 +27,6 @@ export const GEAR_SAVE_VERSION = 57;
 
 /** First save format with the club loop's named sponsors (#1017). */
 export const SPONSORS_SAVE_VERSION = 58;
+
+/** First save format with the boot deal in match income receipts (#1009). */
+export const BOOT_DEAL_SAVE_VERSION = 59;

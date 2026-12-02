@@ -31,8 +31,8 @@ import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, G
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
 import { isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
-import { hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openSponsors, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -540,6 +540,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
     return { ...old, clubLoop: { ...loop, sponsors: openSponsors() } };
   } },
+  // Old match receipts stay as paid. Only a newly settled fixture can earn a boot deal.
+  { from: SPONSORS_SAVE_VERSION, to: BOOT_DEAL_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -608,6 +610,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a kit bag from a later format.'};
   if (version < SPONSORS_SAVE_VERSION && hasSponsorFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains named sponsors from a later format.'};
+  if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(cur))
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a boot deal from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
