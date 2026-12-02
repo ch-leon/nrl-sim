@@ -7,7 +7,7 @@ import { isFinalsRound, finalsSeeds } from '../../systems/fixtures';
 import { classifyReason } from '../../systems/economy';
 import { capTotals } from '../../systems/cap';
 import { overallRating, playerStars, shownStats } from '../../data/player';
-import { ageMod, facilityXpMultiplier, injuryMult, traitMult } from '../../systems/training';
+import { ageMod, facilityXpMultiplier, injuryMult, traitMult, xpBonusFacilities } from '../../systems/training';
 import { foldEvents, playerOfTheMatch } from '../../systems/stats';
 import { potentialStars } from '../../systems/potential';
 import { DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
@@ -303,7 +303,7 @@ export function observeCareer(rating: (s: GameState) => number) {
     expected = f ? { season: s.season, round: f.round, tactics: { ...s.lineup.tactics } } : undefined;
     matched = false;
     weekMatch = null;
-    opened = { season: s.season, week: s.week, preseason: s.preseason ?? 0, squad: s.squad.map(snapOf), facilities: s.facilities.map(f => ({ ...f })), money: s.money };
+    opened = { season: s.season, week: s.week, preseason: s.preseason ?? 0, squad: s.squad.map(snapOf), facilities: xpBonusFacilities(s).map(f => ({ ...f })), money: s.money };
   }
   function playerRow(p: Player): SeasonPlayer {
     return { name: p.name, position: p.position, totalXp: totalXp(p), level: p.level ?? 1, stars: playerStars(p),
