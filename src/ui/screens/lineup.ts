@@ -44,6 +44,8 @@ import { fitnessPct, openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
+import { wornGear } from '../../systems/gear';
+import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, starsEl, statusPill } from '../parts';
 import { awayPlayerIds } from '../../systems/playerAssignments';
 import { clubReservations } from '../../systems/playerAvailability';
@@ -400,6 +402,11 @@ export function openLineupScreen(): void {
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
     });
     const state = getState();
+    const gear = wornGear(state, p.id);
+    if (gear) {
+      c.querySelector('.nrl-pcard-name')?.prepend(gearIcon(gear.item.id, { label: true }));
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. Wearing ${gear.item.name}`);
+    }
     if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
       c.querySelector<HTMLElement>('.nrl-pcard-body') ?? c);
     const boost = boosters.get(p.id);
@@ -525,10 +532,11 @@ export function openLineupScreen(): void {
         const injured = p.injuredWeeks > 0;
         const banned = (p.suspendedWeeks ?? 0) > 0;
         const fit = slotPos ? swapFit(positionFit(p.position, slotPos)) : null;
+        const gear = wornGear(s, p.id);
         const row = el('button', { class: 'nrl-lineup-row nrl-swap-row', attrs: { type: 'button', 'data-player': p.id }, onClick: () => tapPlayer(p) },
           el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p.id, kit()), alt: '', width: '28', height: '32' } }),
           el('span', { class: 'nrl-lineup-row-id' },
-            el('span', { class: 'nrl-lineup-row-name', text: shortName(p.name) }),
+            el('span', { class: 'nrl-lineup-row-name' }, ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), shortName(p.name)),
             trip ? el('span', { class: 'nrl-lineup-row-meta', text: `${trip.title} · Back W${trip.week+1}` })
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },

@@ -7,6 +7,8 @@
 // likely to move in step. "How Nines works" is its own file, nines.ts, so the
 // match session can update it alone. No Phaser, no DOM.
 
+import { GEAR } from '../../data/gear';
+import { gearSourceText } from '../gearCopy';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/league/presets';
 import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
@@ -391,6 +393,11 @@ function loopBuildingLine(id: FacilityDefId): string {
 
 /** The club loop's Guide copy (#965): League careers with Card Week off, where drills replace the buildings' XP bonus. */
 export const CLUB_LOOP_GUIDE = {
+  gear: {
+    heading: 'Gear',
+    text: 'Find the Kit bag under Squad ▸ ⋯. A signed player can wear one item. Put it on, swap it or take it off for free between matches. Give it a week to wear in. A player who’s away keeps his gear on until he’s back.',
+    bullets: GEAR.map(item => `${item.name} · ${gearSourceText(item)}`),
+  } satisfies GuideSection,
   /** The squad page's Recruiting (#994): what sending the scouts does. */
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
   training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
@@ -411,9 +418,9 @@ export const CLUB_LOOP_GUIDE = {
 export function guidePageForCareer(page: GuidePage, state: GameState | null = clubNow()): GuidePage {
   const career = leagueCareerPage(page, state);
   if (!state || !clubLoopOn(state)) return career;
-  if (career.id === 'squad') return { ...career, sections: career.sections.map(section => section.heading === 'Training and age'
+  if (career.id === 'squad') return { ...career, sections: [...career.sections.map(section => section.heading === 'Training and age'
     ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
-    : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section) };
+    : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section), CLUB_LOOP_GUIDE.gear] };
   if (career.id === 'grounds') return { ...career, sections: [
     { text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3). ${facilityFees}` },
     CLUB_LOOP_GUIDE.grounds,
