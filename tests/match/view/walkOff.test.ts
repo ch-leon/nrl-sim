@@ -75,6 +75,11 @@ describe('the whistle (#675)', () => {
   const gp = at((s) => s.phase?.kind === 'half-time' && !!s.phase.golden);
   const ft = snaps.length - 1;
 
+  it('reaches 4–4 at the end of regulation and decides seed 33 at 5–4 in golden point', () => {
+    expect(snaps[gp]?.score).toEqual({ home: 4, away: 4 });
+    expect(snaps[ft]?.score).toEqual({ home: 5, away: 4 });
+  });
+
   it('reports the phase and the tick it began, the same on every read', () => {
     expect(ht).toBeGreaterThan(0); expect(gp).toBeGreaterThan(ht);
     expect(snaps[ht]!.phase).toEqual({ kind: 'half-time', since: snaps[ht]!.tick });

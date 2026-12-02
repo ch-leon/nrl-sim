@@ -37,14 +37,21 @@ describe('corner scrum phone fixture', () => {
   it('replays the long ball towards the open winger and a steal into immediate counterattack', () => {
     for (const [seed, result] of [[2, 'retained'], [1, 'steal']] as const) {
       const sim = new CornerScrumMatch(labSheet(teams.home), labSheet(teams.away), seed);
+      const beforeBallOut: string[] = [];
       let out = 0;
       let wing = false;
       while (sim.tick < (out ? out + 60 : 500)) {
         sim.step();
+        if (sim.tickEvents.some(e => e.kind === 'advantage' && e.side === 'home')) beforeBallOut.push('advantage');
+        const offer = sim.scrumOffer;
+        if (offer?.side === 'home' && offer.plays.includes('long-ball') && !beforeBallOut.includes('The long ball offered'))
+          beforeBallOut.push('The long ball offered');
+        if (sim.tickEvents.some(e => e.kind === 'scrum-feed' && e.side === 'home')) beforeBallOut.push('feed');
         const win = sim.tickEvents.find(e => e.kind === 'scrum-win');
         const ball = sim.snapshot().ball;
         if (win) {
           out = sim.tick;
+          expect(beforeBallOut).toEqual(['advantage', 'The long ball offered', 'feed']);
           expect(win.detail).toBe(result);
           expect(sim.phaseKind).toBe('play');
           const move = sim.tickEvents.find(e => e.kind === 'set-play');
