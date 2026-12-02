@@ -290,7 +290,7 @@ source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
 ### Version and migration
 
 Save v57 introduced the kit bag in #1006. The wearing rules in #1007 use those same fields.
-Save v59 adds the Boot deal to the match income receipt when it pays. Earlier
+Save v60 adds the Boot deal to the match income receipt when it pays. Earlier
 receipts load as they were paid. White Boots uses the existing kit bag count.
 
 - A new career starts with an empty kit bag.

@@ -1,9 +1,11 @@
 // Supporters (#983): the face the coach sees on reputation. The save keeps one
 // number, GameState.reputation (1 to 100), and every rule keeps reading it. The
 // coach never sees that number: he sees a head count, the crowd a home game
-// draws on ordinary form before the stand's seats cap it. Pure; no state.
+// draws on ordinary form before the stand's seats cap it. Pure. Stage 2 (#984)
+// adds the milestone ladder's read model for later stages.
 
 import { ECON } from '../config';
+import type { SupporterMilestoneId } from '../data/supporters';
 
 /** Supporters one reputation point is worth (ECON.ATTEND_PER_REP, 30). */
 export const SUPPORTERS_PER_REP = ECON.ATTEND_PER_REP;
@@ -43,4 +45,16 @@ export function supporterChangeText(reputationDelta: number): string {
 export function supporterGateText(needRep: number, haveRep?: number): string {
   const need = `Needs ${supportersText(needRep)} supporters.`;
   return haveRep === undefined ? need : `${need} You have ${supportersText(haveRep)}.`;
+}
+
+/** A head count as the save keeps it for `supporters.seasonStart`: the count at the
+ *  reputation, rounded to a whole point and kept to 1–100 (330 to 3,300). */
+export function savedSupporterCount(reputation: number): number {
+  return supporterCount(Math.min(100, Math.max(1, Math.round(reputation))));
+}
+
+/** The club loop has reached milestone `id` (#984). Kept once reached, so a count
+ *  that later falls still reads true. What Stages 3 and 4 hang their unlocks on. */
+export function supporterMilestoneReached(state: { clubLoop: { supporters: { reached: readonly SupporterMilestoneId[] } } }, id: SupporterMilestoneId): boolean {
+  return state.clubLoop.supporters.reached.includes(id);
 }

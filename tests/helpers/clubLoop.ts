@@ -3,12 +3,17 @@
 // slot it is on marked as paid. A current career written as an older format
 // drops it.
 import { openClubLoop, SAVE_VERSION, type ClubLoopState } from '../../src/core/state';
+import { milestonesPassed } from '../../src/data/supporters';
+import { savedSupporterCount } from '../../src/systems/supporters';
 
-type Dated = { season: number; competitions?: { calendar?: { elapsedIntervals: number } } };
+type Dated = { season: number; reputation?: number; competitions?: { calendar?: { elapsedIntervals: number } } };
 
-/** The club loop the v53 migration gives an older save. */
+/** The club loop the migrations give an older save: v53's fresh loop, with v59's
+ *  milestones its count already passes and the count now as the season start (#984). */
 export function migratedClubLoop(old: Dated): ClubLoopState {
-  return openClubLoop(old.season, old.competitions?.calendar?.elapsedIntervals ?? 0);
+  const loop = openClubLoop(old.season, old.competitions?.calendar?.elapsedIntervals ?? 0);
+  const count = savedSupporterCount(old.reputation ?? 30);
+  return { ...loop, supporters: { reached: milestonesPassed(count), seasonStart: count } };
 }
 
 /** An older save as the migration leaves it: the current version and a fresh club loop. */
@@ -22,23 +27,32 @@ export function withoutClubLoop<T extends object>(state: T): Omit<T, 'clubLoop'>
   return rest;
 }
 
+/** Stage 2's parts (v59, #984), which every older format lacks. */
+type Stage2Parts = 'supporters' | 'outreach';
+
 /** A current career written as v53–v55: the club loop as Stage 1 left it, without
- *  Stage 3a's missions and the scouts' count (v56, #992), Stage 4's kit bag (v57, #1006)
- *  or Stage 3b's sponsors (v58, #1017). */
-export function withStage1ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'missions' | 'recruitRefresh' | 'gear' | 'sponsors'> } {
-  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, ...clubLoop } = state.clubLoop;
+ *  Stage 3a's missions and the scouts' count (v56, #992), Stage 4's kit bag (v57, #1006),
+ *  Stage 3b's sponsors (v58, #1017) or Stage 2's supporters and outreach (v59, #984). */
+export function withStage1ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'missions' | 'recruitRefresh' | 'gear' | 'sponsors' | Stage2Parts> } {
+  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, supporters: _s, outreach: _o, ...clubLoop } = state.clubLoop;
   return { ...state, clubLoop };
 }
 
-/** A current career written as v56: the club loop without Stage 4's kit bag (v57, #1006)
- *  or Stage 3b's sponsors (v58, #1017). */
-export function withStage3aClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'gear' | 'sponsors'> } {
-  const { gear: _gear, sponsors: _sponsors, ...clubLoop } = state.clubLoop;
+/** A current career written as v56: the club loop without Stage 4's kit bag (v57, #1006),
+ *  Stage 3b's sponsors (v58, #1017) or Stage 2's parts (v59, #984). */
+export function withStage3aClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'gear' | 'sponsors' | Stage2Parts> } {
+  const { gear: _gear, sponsors: _sponsors, supporters: _s, outreach: _o, ...clubLoop } = state.clubLoop;
   return { ...state, clubLoop };
 }
 
-/** A current career written as v57: the club loop without Stage 3b's sponsors (v58, #1017). */
-export function withStage4ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'sponsors'> } {
-  const { sponsors: _sponsors, ...clubLoop } = state.clubLoop;
+/** A current career written as v57: the club loop without Stage 3b's sponsors (v58, #1017) or Stage 2's parts. */
+export function withStage4ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'sponsors' | Stage2Parts> } {
+  const { sponsors: _sponsors, supporters: _s, outreach: _o, ...clubLoop } = state.clubLoop;
+  return { ...state, clubLoop };
+}
+
+/** A current career written as v58: the club loop without Stage 2's supporters and outreach (v59, #984). */
+export function withStage3bClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, Stage2Parts> } {
+  const { supporters: _s, outreach: _o, ...clubLoop } = state.clubLoop;
   return { ...state, clubLoop };
 }
