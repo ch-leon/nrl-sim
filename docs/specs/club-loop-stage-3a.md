@@ -1,0 +1,432 @@
+# Club loop — Stage 3a: missions
+
+Stage 3a of the club loop, approved by Leon on 2 December 2026 with the choices
+listed under Decisions. Work item PP-23 (Stage 3: missions and sponsors) covers this
+and the sponsors spec (Stage 3b), which is written separately. Nothing here is built
+yet.
+
+Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
+for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
+send someone for a week or two, and he comes back with something. The cost is going
+without him. Separately, the coach can spend Smarts to send the scouts out for a new
+recruit list mid-season, and it costs more each time in a season.
+
+It follows [Stage 1](club-loop-stage-1.md) and needs only Stage 1's currencies. Two
+more missions are named here that wait for [Stage 2](club-loop-stage-2.md)
+(supporters) and Stage 3b (sponsors); this spec names their hooks and leaves what
+they pay to those stages. Scope is League careers with Card Week off (`clubLoopOn`).
+Nothing here touches the match engine. The numbers are playtest defaults;
+[#547](https://github.com/ch-leon/nrl-sim/issues/547) owns tuning.
+
+Stage 3a ships in eleven issues, built in order. Each waits for the one it names.
+
+| Issue | Adds | Section | Waits for |
+| --- | --- | --- | --- |
+| [#992](https://github.com/ch-leon/nrl-sim/issues/992) | Saved missions and the scouts' count | Save section | Nothing |
+| [#993](https://github.com/ch-leon/nrl-sim/issues/993) | The scouts' rules and the action that sends them | Send the scouts | [#992](https://github.com/ch-leon/nrl-sim/issues/992) |
+| [#994](https://github.com/ch-leon/nrl-sim/issues/994) | Send the scouts on the Recruit screen | On screen | [#993](https://github.com/ch-leon/nrl-sim/issues/993) |
+| [#995](https://github.com/ch-leon/nrl-sim/issues/995) | Mission rules: the catalogue, who can go, the preview | Missions, Who can go, Time away | [#992](https://github.com/ch-leon/nrl-sim/issues/992) |
+| [#996](https://github.com/ch-leon/nrl-sim/issues/996) | Mission offers turn up and lapse | How a mission turns up | [#995](https://github.com/ch-leon/nrl-sim/issues/995) |
+| [#997](https://github.com/ch-leon/nrl-sim/issues/997) | Send and return, with Open the New Roundabout end to end | Send and return, Cover and guards | [#996](https://github.com/ch-leon/nrl-sim/issues/996) |
+| [#998](https://github.com/ch-leon/nrl-sim/issues/998) | Two Weeks on the Bush Bus and its recruit | The first set | [#997](https://github.com/ch-leon/nrl-sim/issues/997) |
+| [#999](https://github.com/ch-leon/nrl-sim/issues/999) | The Missions screen, labels, Build and Guide copy | On screen | [#998](https://github.com/ch-leon/nrl-sim/issues/998) |
+| [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) | QA coaches take missions, and the season table is checked | Season table | [#999](https://github.com/ch-leon/nrl-sim/issues/999) |
+| [#1001](https://github.com/ch-leon/nrl-sim/issues/1001) | Show and Tell (school visit) | Hooks for other stages | [#999](https://github.com/ch-leon/nrl-sim/issues/999) and Stage 2 |
+| [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) | The Long Lunch (sponsor lunch) | Hooks for other stages | [#999](https://github.com/ch-leon/nrl-sim/issues/999) and Stage 3b |
+
+## Decisions
+
+Leon's choices on 2 December 2026. A section that depends on one cites its number.
+
+| # | Question | Chosen |
+| --- | --- | --- |
+| 1 | The first set of missions | The drafted set, less the staff ones (decision 4): two built now, two named and waiting on Stage 2 and sponsors |
+| 2 | Who can go on a player mission | One of the club's best nine players |
+| 3 | Do missions add growth? | No, unless XP or a stat is the mission's stated reward. The away player earns no XP for the weeks he misses |
+| 4 | Staff missions | Left out for now: a staff member's absence costs nothing real today |
+| 5 | How missions are limited | They are not always open. A mission turns up at random, or because something happened, and lapses if it isn't taken |
+| 6 | The scouts' price | 40 Smarts, then 40 more each time in a season |
+| 7 | What the Scout Office does for the scouts | Needs one. Level sets the new faces: 4, 6 or 8 |
+| 8 | When to build | Start now on everything that can be built. The rest is filed and marked as waiting |
+| 9 | How time away is counted | In weeks, not league matches |
+| 10 | Calling a mission home early | Yes. No reward and no refund |
+| 11 | Where missions sit | Squad ▸ ⋯ ▸ Missions, beside Drills, for now |
+
+## Missions
+
+A mission sends one player away and brings something back.
+
+- **The cost is his absence.** Whoever goes is away from the club for a week or two.
+  Some missions also cost a little Smarts for the bus fare. None costs cash.
+- **Missions turn up; they are not a menu** (decision 5). See How a mission turns up.
+- **Nothing the coach pays for is left to chance.** Which mission turns up, and when,
+  is the game's doing and costs nothing. Once one is on offer, the preview says what
+  comes back before the coach confirms. The one surprise is who the Bush Bus recruit
+  turns out to be; his position group, rating range and age range are in the
+  preview.
+- **Skills Camp and Big Mick's two contests are missions.** Their rules, dates and
+  rewards do not change ([player assignments](player-assignments.md),
+  [individual challenges](individual-challenges.md)). They are listed on the
+  Missions screen and counted in every cover check.
+- Missions change no match input other than who is available, and stay out of the
+  match engine.
+
+### The first set
+
+The catalogue is `MISSIONS` in `src/data/missions.ts`.
+
+| Mission | Who goes | Away | Price | Brings back | Needs | Built in |
+| --- | --- | --- | --- | --- | --- | --- |
+| Skills Camp (built) | One player | Week 5 | Free | 70 base XP | Nothing | Shipped |
+| Big Mick's Break the Line (built) | One player | Week 6 | Free | XP, and cash and an honour for a win | Nothing | Shipped |
+| Mick's Invitational (built) | One player | Week 14 | Free | XP, and cash and an honour for a win | Win Break the Line once | Shipped |
+| Open the New Roundabout | One player | 1 week | Free | $3,000 | Nothing | 3a |
+| Two Weeks on the Bush Bus | One player | 2 weeks | 16 Smarts | A recruit you can sign, in the position group you ask for | Scout Office | 3a |
+| Show and Tell (school visit) | One player | 1 week | Snags | Supporters | Canteen | After Stage 2 |
+| The Long Lunch (sponsor lunch) | The club's best player | 1 week | Snags | Progress with one sponsor | Sponsor Board | After Stage 3b |
+
+- A mission that needs a building can turn up only while a copy of the building is
+  placed, at any level.
+- **Open the New Roundabout.** The council wants a first-grader to cut a ribbon. The
+  $3,000 is the same in every league and on every difficulty, and is booked once as
+  income (`mission: roundabout`). It is the starter mission: no building, no price.
+- **Two Weeks on the Bush Bus.** The coach asks for a forward, a half or a back
+  (`POSITION_GROUP`). The player comes back with one recruit in that group, rated the
+  way the yearly list is (`poolTarget`, so each Scout Office level is worth about 3
+  rating points) and, at Scout Office level 3, aged 21 or under. The recruit stays on
+  the Recruit list, marked "Found by" the player, until the next yearly list. Signing
+  him costs the usual fee and cap room. If nobody signs him he joins the open pool
+  and a rival may take him at the season's end.
+
+### How a mission turns up
+
+A mission is on offer only when it has turned up (decision 5). The check runs once
+for every League slot that settles, in the same change as the weekly pay.
+
+| Mission | Turns up |
+| --- | --- |
+| Open the New Roundabout | At random: 1 chance in 4 each week, and not within four weeks of the last one |
+| Two Weeks on the Bush Bus | When a squad player picks up an injury of three weeks or more ("a bush club heard you're short"), or at random, 1 chance in 8 each week. Not within six weeks of the last one |
+| Show and Tell | Stage 2 decides (for example, after an outreach day or a milestone) |
+| The Long Lunch | Stage 3b decides (for example, when a sponsor's progress passes a mark) |
+
+- **An offer stays open for three weeks:** the week it turns up and the next two.
+  If nobody is sent by then it lapses, with a News line. It will turn up again.
+- **The season.** Offers turn up from Week 5 (Round 1). No offer turns up that could
+  not be finished before the finals: the last week a one-week mission can leave is
+  Week 23, and a two-week mission Week 22. An open offer lapses at that point.
+- **One of each.** A mission is not offered again while its offer is open or while
+  it is out.
+- **A warning before it lapses.** The existing reminder for closing events
+  (`closingEventOpportunities`) covers an offer in its last week: an advance that
+  would let it lapse offers a look or an explicit carry-on, and fast-forward stops
+  the same way. Nothing is ever taken for the coach.
+- **The dice.** The random chance for a week is worked out from the career's seed,
+  the season, the week and the mission, and nothing else. It never reads or moves
+  the shared dice (`rngSeed`), so no match changes, and a reload gets the same
+  offers.
+- **Other stages add triggers** by posting an offer: `postMissionOffer(state,
+  missionId, why)`. The offer then follows every rule above.
+
+For scale: the Roundabout turns up about twice a season, and the Bush Bus about
+twice for a club with a Scout Office, more in a season with long injuries.
+
+### Who can go
+
+A mission on offer takes a squad player who is:
+
+- fit and not suspended now, and with the club (not away, and not booked on a camp
+  or contest in any week the mission covers);
+- **one of the club's best nine** by overall rating among fit, unsuspended squad
+  players (`overallRating`; decision 2). A reserve nobody would miss cannot be sent:
+  the absence has to cost something. Ties go to the younger player, then squad order;
+- covered: see Cover and guards.
+
+`missionOptions` gives every open offer the reason it can't be taken, and
+`missionCandidates` gives every player the reason he can't go, or none:
+
+| Reason | When |
+| --- | --- |
+| `out` | A mission is already out |
+| `too-late` | It could not be back before the finals |
+| `short` | Too little Smarts (with how much more) |
+| `away`, `injured`, `suspended`, `booked` | The player (with what he is booked on) |
+| `not-first-grade` | The player is not one of the best nine |
+| `no-cover` | Sending him would leave fewer than 13 for a match (naming the match) |
+
+### Time away and the calendar
+
+The season's fixed dates do not move. Skills Camp is away in Week 5, Break the Line
+in Week 6 and the Invitational in Week 14, as now.
+
+- **Time away is counted in weeks** (decision 9). A mission leaves when the coach
+  confirms it. A one-week mission is away for the current week and back when it has
+  settled; a two-week mission is away for the current week and the next. The
+  preview names every match missed and the week he is back for.
+- So what a trip costs depends on the weeks it lands on. A week with a league match
+  costs that match. A cup week costs the tie if the club is still in the cup, and
+  nothing if it is not. Any two weeks in a row from Week 5 hold at least one league
+  match.
+- **No clash with the camp and contests.** A player booked for the camp or a contest
+  can't go on a mission that covers that week, and the camp and contest booking
+  screens refuse a player who is away. Different players can be away in the same
+  week if the cover is there.
+- **One out at a time.** One of the new missions can be out at once. The camp and
+  the contests do not use its place.
+- **Call home** (decision 10). Between matches the coach can call a mission off.
+  The player is back for the next match and brings nothing; the Smarts are not
+  refunded. This is the way out if injuries leave the club short while someone is
+  away.
+
+### Cover and guards
+
+- **Cover.** The rule is the camp's: for every match in the weeks the mission covers
+  (a league match, or a cup tie the club is still in), at least 13 other squad
+  players must be fit to play, using the existing kickoff projection for known
+  injuries and bans, and counting everyone else who is away or booked that week.
+  Checked at the preview and again at confirm.
+- **Lineup.** The away player stays in the squad and keeps his saved seat, captaincy
+  and kicking; temporary cover fills in, as it does for a camp.
+- **Sale, release and Undo.** A player on a mission can't be sold or released, and
+  nobody whose leaving would break a mission's cover can be (`campDisposalProblem`,
+  widened).
+- **Drills.** An away player can't be drilled (the existing `away` reason).
+- **Injuries and bans.** A mission rolls no injury or ban. The one recovery and
+  discipline clock keeps running for an away player as it does today.
+
+### Growth
+
+A mission adds growth only when XP or a stat is its stated reward (decision 3).
+
+- Of the missions here, only the three already built give XP: the camp and the two
+  contests. They keep it. Their size is #547's to tune.
+- None of the new missions gives XP, a stat, a ceiling, a trait or a currency that
+  buys drills. A later mission may, if that is what it says it brings back.
+- The away player earns no weekly training XP and no match XP for the weeks he
+  misses, as an away camper earns none today. A starter who misses one league match
+  gives up about 50 base XP (10 training, 40 match); two is about 100, close to one
+  level for a prime-age player.
+- So a new mission always takes a little growth away. Stage 1's test run showed
+  drills can more than double squad growth; missions pull the other way.
+
+### Send and return
+
+Built the way Stage 1's drill action is. The rules are in `src/systems/missions.ts`
+and the action in `src/systems/missionCommit.ts`.
+
+- `previewMission` is the one calculation: who goes, every match missed, the week he
+  is back for, the price and the Smarts left, and what comes back. It refuses with
+  the reasons above, and when the mission is not on offer.
+- `confirmMission` recomputes the preview against the live career and applies
+  nothing if anything changed, returning the new preview. It refuses under the same
+  holds as a drill (a settling slot, a parked match, a failed or unsaved settlement:
+  `drillHeldProblem`). The debit, the mission and the used-up offer go into one
+  candidate career, saved through the active slot before it is installed. A failed
+  save spends nothing and sends nobody.
+- **Leaving.** The player is away from the moment the confirm saves. There is no
+  booked-but-not-left state.
+- **Coming back.** `settleMissions` runs in `finishLeagueInterval`, beside
+  `payClubLoopSlot`, on the slot that has just settled. It counts the week; when the
+  last one is counted the reward, the receipt and the player's return go into the
+  same state change, and the same save, as the slot. A failed settlement or a failed
+  save never returns the player without the reward or pays the reward twice.
+- **Offers** are posted and lapsed in the same step, after returns.
+- **Fast-forward** settles missions the same way. A return posts a News line and a
+  toast, and so does a new offer.
+- **Call home** is a confirm of its own, under the same holds.
+- **The Bush Bus recruit** is made when the mission returns, from a seed of the
+  career's seed, the mission and the slot it left in. It never touches the shared
+  dice, so no match changes, and a reload gets the same recruit.
+
+### Hooks for other stages
+
+A mission's reward has a kind. 3a builds `cash` and `recruit`. Two kinds are named
+and left empty:
+
+| Hook | Used by | The other stage decides |
+| --- | --- | --- |
+| Reward kind `supporters` | Show and Tell | How many supporters, the Snags price, and what makes it turn up (Stage 2's outreach numbers are the guide) |
+| Reward kind `sponsorProgress` | The Long Lunch | Which sponsor, how much progress, the Snags price, and what makes it turn up (Stage 3b) |
+| `postMissionOffer(state, missionId, why)` | Any stage | When its own events put a mission on offer |
+| A returned mission's receipt (`missionId`, who went) | Gear found on a mission (Stage 4) | What drops and when |
+
+Neither waiting mission needs a new save format beyond 3a's: a receipt already holds
+any reward kind. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a
+supporter mission"; that hook is still free.
+
+## Send the scouts
+
+Today the Recruit list changes once a year, when the coach picks next season's
+league. Mid-season nothing new arrives. Stage 3a adds one paid action on the Recruit
+screen: SEND THE SCOUTS.
+
+- **Needs a Scout Office** (decision 7). Without one the button says so.
+- **Price** (decision 6): 40 Smarts the first time in a season, 80 the second, 120
+  the third, and so on. The count goes back to zero when the season rolls over.
+  There is no other limit.
+- **Who turns up.** New players are made and join the open pool for good, then the
+  shortlist of 12 is rebuilt: the new faces first, the rest filled from players
+  already in the pool.
+
+  | Scout Office | New faces | How good |
+  | --- | ---: | --- |
+  | Level 1 | 4 | The yearly list's target, about 3 rating points above no office |
+  | Level 2 | 6 | About 3 more |
+  | Level 3 | 8 | About 3 more again |
+
+  Quality is the yearly rule unchanged (`poolTarget`): the Scout Office, the Academy
+  and supporters all count as they stand on the day. Juniors, players the club
+  released and old boys stay on the list as now.
+- **Signing** is unchanged: the fee, cap room, a squad under 30, the five-second
+  undo, and a deal to the end of this season.
+- **Rivals** sign only at the season's end, as now, so a new face the coach passes
+  on may turn up at a rival next year.
+- **Dice.** The new faces come from a seed of the club, the season and the count of
+  refreshes so far. It never touches the shared dice, so no match changes, and the
+  same refresh on a reload gives the same players.
+- **Preview and confirm** as a drill: the price, the Smarts left, how many new
+  faces, then confirm or cancel. The same holds apply. A failed save spends nothing.
+- **Wording.** In code and copy this is a refresh or "the scouts", never a "paid
+  reroll": Smarts are earned on the grounds and are never sold, which is what
+  [tone.md](../hub/tone.md) and the ratings guardrail
+  (`tests/commercial/ratingsGuardrail.test.ts`) allow.
+
+A refresh adds no stat growth. It can lift a squad's rating by signing better
+players, limited as always by cash, the cap and squad size; #547 should watch it.
+
+## Save section
+
+Stage 3a adds two parts to `GameState.clubLoop`.
+
+| Key | Holds |
+| --- | --- |
+| `missions.offers` | The offers open now: for each, the mission's id, the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) it turned up at, the count it lapses after, and why it turned up (`random`, or a trigger's name) |
+| `missions.lastOffered` | For each mission that has ever turned up: the calendar count it last turned up at |
+| `missions.out` | The mission that is away now, or none: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group), and the Smarts paid |
+| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (cash and the amount; a recruit's id and name; later kinds) |
+| `recruitRefresh` | `{ season, used }`: how many times the scouts have gone out in that season |
+
+The Bush Bus recruit is an ordinary player in the open pool. He is pinned to the
+Recruit list while a receipt from the current season names him; no new field goes on
+the player.
+
+Player absence is read through the one existing place: `clubReservations` and
+`awayPlayerIds` (`src/systems/playerAvailability.ts`) gain missions as a third
+source, and a reservation covers a run of weeks, not one. Everything that already
+asks who is away (match day, training, lineup, drills, sales) then follows.
+
+### Version and migration
+
+The next free save version when [#992](https://github.com/ch-leon/nrl-sim/issues/992) is built. This spec does not pick one: other
+stages are being planned at the same time.
+
+- A new career starts with no offers, nothing out, an empty log, and
+  `recruitRefresh` at season 1, none used.
+- An older save gets the same, with `recruitRefresh.season` at its current season.
+  Nobody is sent anywhere, nothing is offered until its next slot settles, and
+  nothing is paid.
+- Save validation refuses: an unknown mission id, reward kind or offer reason; two
+  offers for one mission, or an offer for the mission that is out; a mission out for
+  a player not in the squad, or one also away at a camp or contest; a mission out
+  from another season, or one that could not be back before the finals; a
+  weeks-to-go that is not 1 or 2; any calendar count that is negative, fractional or
+  later than the career's calendar; a `used` that is negative or fractional, or a
+  `season` later than the career's; and any of these keys in a save that claims an
+  older format. Load, import and export use the same checks.
+
+## How it is built
+
+The existing assignment flow can't carry the new missions as it stands, and
+shouldn't be stretched to.
+
+- The camp and the contests are each wired to one fixed week and one named fixture,
+  and their save checks pin those weeks. "Away" for the camp exists only while its
+  week is running; it is never saved between weeks. A mission that turns up on any
+  week and lasts two fits neither.
+- What is reused: the one list of who is away (`awayPlayerIds`), which match day,
+  training, lineup and drills already read; the cover projection
+  (`projectCampDeparture`, which already takes the week); the sale and release
+  guard; the closing-events reminder; and Stage 1's preview, confirm and
+  verified-save pattern.
+- What is new: the mission record under `clubLoop` (above), offers, reservations
+  that cover more than one week, and the return step at slot settlement.
+
+The camp and contest code is not rewritten. They join the Missions screen as rows
+that open their existing booking screens.
+
+## On screen
+
+- **Squad ▸ ⋯ ▸ Missions**, beside Drills (decision 11). The screen lists, in order:
+  who is away now and the week he is back for; the offers open now, each with who
+  goes, the weeks away, the price, what comes back and the weeks left to take it;
+  the camp and the two contests with their dates and state, each opening its
+  existing screen; what else can turn up and how ("Turns up now and then", "Turns up
+  when someone's out for three weeks. Needs a Scout Office"); and the last few
+  receipts.
+- **Sending one.** Pick the offer, pick the player (each shows why he can't go:
+  "Not a first-grader", "Booked for Skills Camp", "Leaves you one short for Round
+  6"), make the ask (a position group), then a confirm with every match missed, the
+  week he is back for, the price and the Smarts left. Cancel spends nothing.
+- **An offer turning up, or lapsing.** A News line and a toast. The grounds' Events
+  list shows open offers with the weeks left, and whoever is out.
+- **While he is away.** Lineup, Squad and the player page name the mission and the
+  week he is back for, where they name a camp today.
+- **Coming back.** A News line and a toast, and the receipt on the Missions screen.
+- **Recruit.** SEND THE SCOUTS sits in the Recruit header beside Sort, with its
+  price. The line under the header says how many times they have gone this season.
+  A Bush Bus recruit is marked "Found by" the player.
+- **Build, the facility card and the Guide.** The Scout Office says the Bush Bus can
+  turn up and that it sends the scouts, as buildings do for drills. The Guide gains
+  missions on its Squad page and the scouts on its Recruit page.
+- **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
+  screen is checked.
+
+Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
+
+- Mick, first offer: "Job's come up for one of the boys, coach. He'll be gone a
+  week and come back with something. Usually it's useful."
+- Roundabout, on offer: "The council's built a roundabout and wants a first-grader
+  to open it. There's a fee, a sash and a sausage roll in it."
+- Not a first-grader: "They asked for a first-grader, not the bloke who carries the
+  cones."
+- Roundabout, back: "{player} cut the ribbon, shook the mayor's hand and went round
+  four times looking for the exit. The council paid up: $3,000."
+- Bush Bus, on offer: "A bush club heard we're short. They'll put one of ours on the
+  bus for a fortnight and reckon he won't come home alone."
+- Bush Bus, back: "{player} is home with a sunburn, a casserole dish and a {group}
+  called {recruit}, who just kept getting on the bus. He's on the Recruit list."
+- Lapsed: "The roundabout opened itself. Nobody noticed."
+- The scouts, back: "Six new names, coach. One of them can apparently catch."
+
+## Season table
+
+Arithmetic from the tables above and Stage 1's production table. These are
+estimates; [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) replaces them with figures a test checks.
+
+| Club | Smarts a week | Smarts a season | What that buys |
+| --- | ---: | ---: | --- |
+| A level-1 Scout Office only | 3 | 75 | One refresh (40) and two Bush Buses (32) |
+| All four Smarts buildings, level 1 | 16 | 400 | Two refreshes (120), two Bush Buses (32), and 31 Smarts drills |
+| All four, level 3 | 32 | 800 | Three refreshes (240), two Bush Buses, and 66 Smarts drills |
+
+- A refresh costs what five Smarts drills cost, then ten, then fifteen. The third
+  in a season is a real choice even for a built-up club.
+- The Roundabout twice a season is $6,000, half a home game in Local.
+- A mission taken in a league week costs the club a first-grader for that match and
+  about 50 base XP for him.
+
+## Not in Stage 3a
+
+- **Staff missions** (decision 4). Staff are a role and a one-off fee with no wage,
+  and nothing a staff member does week to week would be missed much. Two drafted
+  missions are parked until staff have a job worth missing: Certificate III in
+  Pointing (the Assistant Coach on a coaching course, back with a set play) and Pub
+  Trivia Night (the Welfare Manager, back with supporters and some Smarts).
+- Sponsors, and what the sponsor lunch pays (Stage 3b). Supporters from a mission
+  (Stage 2 sets the amount). Gear found on a mission (Stage 4).
+- Any change to the Skills Camp or Big Mick's contests, their dates or their XP.
+- New fixed dates on the calendar, or new contest formats.
+- Longer recruitment talks or persuading a recruit with Snags.
+- Anything that speeds player growth, and any tuning of drills or XP (#547).
+- Card Week careers.
+- The match engine. Nothing here touches it.
