@@ -17,6 +17,7 @@ import { staffWages } from './staff';
 import { BOARD_LOAN, BOARD_LOAN_REPAID, warnForWeeks, notifyContractWarning } from './contracts';
 import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } from '../data/financeRules';
 import { expireEndedDeals, reconcileClubProtection } from './cap';
+import { returnDepartingGear } from './gear';
 import { supporterCount } from './supporters';
 import { reconcileMatchEffects, commitMatchState, fixtureMatchBase, matchIncomeTier } from './matchIncome';
 
@@ -256,10 +257,12 @@ export function expirePlayerDeals(state: GameState, seasonWeeks = WEEKS_PER_SEAS
   const next = expireEndedDeals(state.squad, state.freeAgents, state.capAccount, state.season, seasonWeeks);
   if (next.squad.length === state.squad.length && next.squad.every((p, i) => p === state.squad[i]) && next.capAccount === state.capAccount) return { state, notices: [] };
   const left = state.squad.filter(player => !next.squad.some(kept => kept.id === player.id));
-  return { state: { ...state, ...next }, notices: left.length ? [{
+  const returned = returnDepartingGear({ ...state, ...next }, left);
+  if (left.length) returned.notices.push({
     text: left.length === 1 ? `${left[0]!.name} is unsigned. The deal ended with last season.`
       : `${left.length} players are unsigned. Their deals ended with last season.`, kind: 'info',
-  }] : [] };
+  });
+  return returned;
 }
 
 /**
@@ -282,7 +285,7 @@ export function registerEconomySystem(): void {
     }
     const { state: next, notices } = expirePlayerDeals(s);
     if (next === s) return;
-    setState({ squad: next.squad, freeAgents: next.freeAgents, capAccount: next.capAccount });
+    setState({ squad: next.squad, freeAgents: next.freeAgents, capAccount: next.capAccount, clubLoop: next.clubLoop });
     for (const notice of notices) bus.emit('ui:notify', notice);
   });
 }
