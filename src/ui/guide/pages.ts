@@ -32,6 +32,7 @@ import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, s
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { CURRENCY_LABEL } from '../../systems/drills';
+import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -384,11 +385,14 @@ function loopBuildingLine(id: FacilityDefId): string {
   const made = def.production && def.production.currency !== 'snags'
     ? `${def.production.weekly.join(' / ')} ${CURRENCY_LABEL[def.production.currency]} a week by level` : null;
   const drills = drillsFor(id).map(d => d.name);
-  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null].filter(Boolean).join('; ')}`;
+  const scouts = id === 'scoutOffice' ? `sends the scouts (${REFRESH_NEW_FACES.join(' / ')} new faces by level)` : null;
+  return `${def.name.replace("'", '’')} (${price(id)}): ${[made, drills.length ? `unlocks ${drills.join(' and ')}` : null, scouts].filter(Boolean).join('; ')}`;
 }
 
 /** The club loop's Guide copy (#965): League careers with Card Week off, where drills replace the buildings' XP bonus. */
 export const CLUB_LOOP_GUIDE = {
+  /** The squad page's Recruiting (#994): what sending the scouts does. */
+  scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
   training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => (FACILITY_CATALOG[id].production && FACILITY_CATALOG[id].production!.currency !== 'snags') || drillsFor(id).length);
@@ -408,7 +412,8 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   const career = leagueCareerPage(page, state);
   if (!state || !clubLoopOn(state)) return career;
   if (career.id === 'squad') return { ...career, sections: career.sections.map(section => section.heading === 'Training and age'
-    ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] } : section) };
+    ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
+    : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section) };
   if (career.id === 'grounds') return { ...career, sections: [
     { text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3). ${facilityFees}` },
     CLUB_LOOP_GUIDE.grounds,
