@@ -1,11 +1,13 @@
 // Run a drill session (#964): preview, then confirm against the live career. The
 // debit and the squad changes save together through the active slot before they
 // are installed, so a refused or failed save spends nothing and changes nothing.
+import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem, saveIfChanged } from '../core/save';
 import { getState, loadState, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import type { DrillId } from '../data/drills';
+import { gearDef } from '../data/gear';
 import { applyDrill, drillClub, previewDrill, samePreview, type DrillPreview, type DrillRefusal } from './drills';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
 
@@ -57,5 +59,9 @@ export function confirmDrill(preview: DrillPreview): DrillConfirmResult {
     return { ok: false, reason: 'storage', message: 'The drill could not be saved. Nothing was spent.' };
   owners.delete(preview);
   loadState(candidate);
+  const wearer = fresh.preview.players.find(p => p.moonBoot);
+  if (wearer && getState() === candidate) {
+    bus.emit('ui:notify', { text: `${gearDef('moonBoot').name} got ${wearer.name} through the drill while injured.`, kind: 'info', from: 'coach' });
+  }
   return { ok: true, state: candidate, preview: fresh.preview };
 }
