@@ -2,7 +2,9 @@
 
 [#541](https://github.com/ch-leon/nrl-sim/issues/541) adds a read-only baseline
 for the later [#547 tuning pass](https://github.com/ch-leon/nrl-sim/issues/547).
-It does not change XP, ceilings, star bands, facility bonuses, or saves.
+It does not change XP, ceilings, star bands, facility bonuses, or saves. (The
+game later dropped the facility bonus from League careers with Card Week off, #965;
+see Training setup.)
 
 ```sh
 npm run qa:progression -- --seed 541 --out e2e-output/progression
@@ -28,6 +30,11 @@ run. Repeating a seed on the same setup reproduces both files byte for byte.
 - **Training setup:** no buildings; a level-2 Training Paddock and Weights
   Room; or each XP-producing building at level 3. The production multiplier
   applies the cap. Non-XP buildings and costs have no part in the comparison.
+  Since [#965](https://github.com/ch-leon/nrl-sim/issues/965) the buildings' XP
+  bonus applies only in Card Week careers: a League career with Card Week off
+  develops at the "no buildings" rate whatever it builds, and drills add the
+  rest (Drill setups, below). The matrix still passes each setup's buildings to
+  the XP code, so its figures are unchanged.
 - **Workload:** a healthy, ever-present prop with identical starting stats
   in every cell. No Workhorse or Young Gun bonuses. Each AU Local League
   season uses its authored calendar: 25 training intervals, two trials and
@@ -48,3 +55,12 @@ not alter results on the shared match tape. The report does not model injury
 or minutes lost, selections, finals, optional events, Card Week bonuses,
 economics, or other positions. Check those separately before treating the
 measured development rate as representative of all league careers.
+
+## Drill setups (#964)
+
+The report (JSON `schema` 2) adds a second table for the club loop's drills: no
+drills, one level-1 Training Paddock, and every producing building at level 1 and
+at level 3. It plays the matchday 13 over the same match tape, with XP and no
+building bonus, and adds sessions with the game's drill rules. Its bench players
+are drawn after every draw above, so the matrix is unchanged. The setup and the
+seed-541 figures are in `docs/specs/club-loop-stage-1.md` (Progression report).

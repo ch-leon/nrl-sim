@@ -9,6 +9,7 @@ import type { KickKind, MatchEvent, MatchEventKind } from '../../sim/events';
 
 /** Sim event kinds that have a contract counterpart; the rest stay lab-only for now. */
 const KIND: Readonly<Record<string, MatchEventKind>> = {
+  'card-week-play': 'card-week-play',
   kickoff: 'kickoff',
   'set-start': 'set-start',
   tackle: 'tackle',
@@ -68,6 +69,7 @@ export function toMatchEvent(e: SimEvent, snap: Snapshot, ids: Record<Side, stri
   const t = snap.clock ? snap.clock.minute : minuteOf(e.tick);
   const ev: MatchEvent = { t, kind, teamId: ids[side], x: Math.round(f.fx), y: Math.round(f.fy) };
   if (e.player) ev.player = e.player;
+  if (e.cardWeekPlay) ev.cardWeekPlay = e.cardWeekPlay;
   if (e.kind === 'kick') ev.detail = KICK_DETAIL[e.detail ?? 'long'] ?? 'find-touch';
   if (e.kind === '40-20') ev.detail = '40-20';
   // Kicks at goal carry their result; the overlay scores only the good ones.

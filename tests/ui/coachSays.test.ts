@@ -20,39 +20,39 @@ describe('coachSays (#477)', () => {
   beforeEach(() => { s = readyClub(); });
   it('1: names the waiting decision and opens News', () => {
     setState(s); plantPending('fanDay'); s = getState();
-    expect(coachSays(s, { ...ctx, decisions: 1 })).toEqual({ text: `Answer the ${decisionViews(s)[0]!.title} card before we play.`, screen: 'news' });
+    expect(coachSays(s, { ...ctx, decisions: 1 })).toEqual({ text: `Sort out the ${decisionViews(s)[0]!.title} card before we run out.`, screen: 'news' });
   });
   it.each(['injuredWeeks', 'suspendedWeeks'] as const)('2: names an unavailable starter (%s)', (field) => {
     s.squad[0]![field] = 2;
-    expect(coachSays(s, ctx)).toEqual({ text: `${s.squad[0]!.name} can't play. Fix the lineup.`, screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: `${s.squad[0]!.name} can't play. Get someone else in the lineup.`, screen: 'lineup' });
   });
   it('2: catches an empty spot even if matchday could fill it', () => {
     s.lineup.starters[0] = null;
-    expect(coachSays(s, ctx)).toEqual({ text: 'The fullback spot is empty. Fix the lineup.', screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: 'Fill that empty fullback spot in Lineup, coach.', screen: 'lineup' });
   });
   it('2: also catches an unavailable or empty bench seat', () => {
     const p = s.squad.find((p) => p.id === s.lineup.bench[0])!;
     p.suspendedWeeks = 2;
-    expect(coachSays(s, ctx)).toEqual({ text: `${p.name} can't play. Fix the lineup.`, screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: `${p.name} can't play. Get someone else in the lineup.`, screen: 'lineup' });
     p.suspendedWeeks = 0;
     s.lineup.bench = [];
-    expect(coachSays(s, ctx)).toEqual({ text: 'The bench spot is empty. Fix the lineup.', screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: 'Fill that empty bench spot in Lineup, coach.', screen: 'lineup' });
   });
   it('3: uses the existing runway warning threshold and whole weeks', () => {
-    expect(coachSays(s, { ...ctx, runwayWeeks: 19.9 })).toEqual({ text: "19 weeks of cash left. No building till that's sorted.", screen: 'finance' });
+    expect(coachSays(s, { ...ctx, runwayWeeks: 19.9 })).toEqual({ text: "19 weeks of cash in the tin. Put the building plans away till that's sorted.", screen: 'finance' });
     expect(coachSays(s, { ...ctx, runwayWeeks: 20 }).screen).not.toBe('finance');
   });
   it('4: names the worst board objective', () => {
     s.objectives = [{ id: 'cash', kind: 'solvent', text: 'Keep $300,000', target: 300_000, status: 'pending' }];
-    expect(coachSays(s, ctx)).toEqual({ text: "The board's goal is at risk: Keep $300,000.", screen: 'staff' });
+    expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'staff' });
   });
   it('5: counts fit natural players against the lineup’s positional needs', () => {
     s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
-    expect(coachSays(s, ctx)).toEqual({ text: "We're thin at winger. Have a look at the recruits.", screen: 'recruit' });
+    expect(coachSays(s, ctx)).toEqual({ text: "We're short at winger. See who's on the recruit list.", screen: 'recruit' });
   });
   it('6: suggests an affordable Training Paddock when no training is built', () => {
     s.money = 8_000;
-    expect(coachSays(s, ctx)).toEqual({ text: 'Get a Training Paddock down.', screen: 'build' });
+    expect(coachSays(s, ctx)).toEqual({ text: "Get a paddock down, coach. The boys can't train on a promise.", screen: 'build' });
     s.money--;
     expect(coachSays(s, ctx).screen).toBeNull();
     s.money = 200_000;
@@ -63,9 +63,9 @@ describe('coachSays (#477)', () => {
     s.money = 0;
     const f = s.league.fixtures.find((f) => f.homeId === 'player' || f.awayId === 'player')!;
     const opp = s.league.clubs.find((c) => c.id === (f.homeId === 'player' ? f.awayId : f.homeId))!;
-    expect(coachSays(s, ctx)).toEqual({ text: `${opp.name} next. Play the week when you're ready.`, screen: null });
+    expect(coachSays(s, ctx)).toEqual({ text: `${opp.name} next. All yours, coach. Play Week when you're set.`, screen: null });
     s.league.fixtures = [];
-    expect(coachSays(s, ctx)).toEqual({ text: "Play the week when you're ready.", screen: null });
+    expect(coachSays(s, ctx)).toEqual({ text: "All yours, coach. Play Week when you're set.", screen: null });
   });
   it('first match wins across every adjacent pair', () => {
     setState(s); plantPending('fanDay'); s = getState();

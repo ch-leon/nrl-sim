@@ -21,10 +21,10 @@ export interface CoachSuggestion {
 /** First match wins; slot order breaks ties, with no state writes or dice. */
 export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion {
   const league = leagueSeasonView(state);
-  if (league?.choiceRequired && !state.sacked) return { text: 'Choose your league before the next season can begin.', screen: 'ladder' };
+  if (league?.choiceRequired && !state.sacked) return { text: "Choose your league before we kick off next season.", screen: 'ladder' };
   if (ctx.decisions > 0) {
     const card = decisionViews(state)[0];
-    if (card) return { text: `Answer the ${card.title} card before we play.`, screen: 'news' };
+    if (card) return { text: `Sort out the ${card.title} card before we run out.`, screen: 'news' };
   }
   const spots = [
     ...LINEUP_SLOTS.map((position, i) => ({ id: state.lineup.starters[i], position })),
@@ -32,26 +32,26 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   ];
   for (const spot of spots) {
     const player = state.squad.find((p) => p.id === spot.id);
-    if (!player) return { text: `The ${spot.position} spot is empty. Fix the lineup.`, screen: 'lineup' };
-    if (!isFieldable(player)) return { text: `${player.name} can't play. Fix the lineup.`, screen: 'lineup' };
+    if (!player) return { text: `Fill that empty ${spot.position} spot in Lineup, coach.`, screen: 'lineup' };
+    if (!isFieldable(player)) return { text: `${player.name} can't play. Get someone else in the lineup.`, screen: 'lineup' };
   }
   if (isScreenOpen(state, 'finance') && runwayLevel(ctx.runwayWeeks) !== 'ok') {
     const weeks = Math.max(0, Math.floor(ctx.runwayWeeks!));
-    return { text: `${weeks} weeks of cash left. No building till that's sorted.`, screen: 'finance' };
+    return { text: `${weeks} weeks of cash in the tin. Put the building plans away till that's sorted.`, screen: 'finance' };
   }
   const board = worstObjective(state, ctx.runwayWeeks);
-  if (board && isScreenOpen(state, 'staff')) return { text: `The board's goal is at risk: ${board.objective.text}.`, screen: 'staff' };
+  if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff' };
   for (const position of new Set(LINEUP_SLOTS)) {
     const needed = LINEUP_SLOTS.filter((p) => p === position).length;
     if (state.squad.filter((p) => p.position === position && isFieldable(p)).length < needed) {
-      return { text: `We're thin at ${position}. Have a look at the recruits.`, screen: 'recruit' };
+      return { text: `We're short at ${position}. See who's on the recruit list.`, screen: 'recruit' };
     }
   }
   const trainingBuilt = state.facilities.some((f) => FACILITY_CATALOG[f.defId].training);
   if (!trainingBuilt && state.money >= FACILITY_CATALOG.trainingPaddock.cost) {
-    return { text: 'Get a Training Paddock down.', screen: 'build' };
+    return { text: "Get a paddock down, coach. The boys can't train on a promise.", screen: 'build' };
   }
   const fixture = nextSeasonFixture(state);
   const opponent = fixture && state.league.clubs.find((c) => c.id === (fixture.homeId === 'player' ? fixture.awayId : fixture.homeId));
-  return { text: opponent ? `${opponent.name} next${league?.next ? ` · ${league.next.dateLabel} · ${league.next.stageLabel}` : ''}. Play the week when you're ready.` : "Play the week when you're ready.", screen: null };
+  return { text: opponent ? `${opponent.name} next${league?.next ? ` · ${league.next.dateLabel} · ${league.next.stageLabel}` : ''}. All yours, coach. Play Week when you're set.` : "All yours, coach. Play Week when you're set.", screen: null };
 }

@@ -122,6 +122,7 @@ function isSavedSheet(x: unknown, clubId: string): boolean {
     && Array.isArray(x.roster) && x.roster.length > 0 && x.roster.length <= ON_FIELD && x.roster.every(isRosterEntry)
     && (x.bench === undefined || Array.isArray(x.bench) && x.bench.length <= BENCH.size && x.bench.every(isRosterEntry))
     && (x.tactics === undefined || object(x.tactics) && isAttackPreset(x.tactics.attack as string) && isDefencePreset(x.tactics.defence as string))
+    && (x.cardWeekPairings === undefined || x.cardWeekPairings === true)
     && (x.rotation === undefined || isRotation(x.rotation))
     && (x.kicker === undefined || text(x.kicker)) && (x.captain === undefined || text(x.captain))
     && (x.plays === undefined || Array.isArray(x.plays) && x.plays.every(isPlayId));

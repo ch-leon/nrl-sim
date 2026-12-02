@@ -421,6 +421,42 @@ async function checkSponsorDeal(page, out) {
   assert.fail('The phone career did not reach a counted League match');
 }
 
+async function checkPlayerCombination(page) {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await openNav(page, 'club');
+  const winger = await page.evaluate(() => {
+    const s = window.__nrlState();
+    // Give this test a stable, legal partner at left wing in the active career.
+    const wing = s.squad.find(p => p.id === s.lineup.starters[1]);
+    wing.traits = [{ id: 'finisher', level: 1 }];
+    wing.position = 'winger';
+    for (const stat of Object.keys(wing.stats)) wing.stats[stat] = 85;
+    wing.injuredWeeks = 0;
+    wing.suspendedWeeks = 0;
+    s.money = 1_000_000;
+    s.capAccount.purchasedLevel = 3;
+    s.playbook.owned = ['cut-out-winger'];
+    s.lineup.plays = ['cut-out-winger'];
+    s.cardWeek.hand = [];
+    s.cardWeek.offers = [];
+    return wing.name;
+  });
+  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('halfbackSigning')), null);
+  const face = page.locator(`${PICK} .nrl-card-face`).filter({ has: page.locator('[data-card-id="halfbackSigning"]') });
+  assert.ok((await face.textContent()).includes(winger));
+  assert.match(await face.textContent(), /Left open edge.*Cut-out I · equipped/s);
+  const half = await face.locator('.nrl-card-player').first().textContent();
+  await face.getByRole('button', { name: 'Play Halfback off the market now' }).tap();
+  if (await page.locator(PICK).count()) await page.locator('.nrl-card-modal .nrl-screen-x').tap();
+  await openNav(page, 'lineup');
+  const pairs = page.locator('[data-lineup-pairings]');
+  await pairs.locator('summary').tap();
+  const read = await pairs.textContent();
+  assert.ok(read.includes(winger) && read.includes(half));
+  assert.match(read, /Left open edge.*Cut-out I · equipped/s);
+  log('ok Common halfback names his winger on the phone pick and Lineup');
+}
+
 export async function runCardWeek(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-week');
   mkdirSync(out, { recursive: true });
@@ -704,6 +740,7 @@ export async function runCardWeek(browser) {
       await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-rare-signing.png`) });
     }
     log('ok rare signing title and tier on the Cards screen at both phone sizes at Larger text');
+    await checkPlayerCombination(page);
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');
     return 0;

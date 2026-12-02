@@ -92,6 +92,7 @@ export function initLiveState(): LiveState {
  * engine's 80-minute log, NINES.halfMinutes for the live sim's).
  */
 export function reduceEvent(s: LiveState, ev: MatchEvent, homeId: string, halfMinutes = 40): LiveState {
+  if (ev.kind === 'card-week-play') return s;
   const next: LiveState = {
     ...s,
     possessionTicks: [s.possessionTicks[0], s.possessionTicks[1]],

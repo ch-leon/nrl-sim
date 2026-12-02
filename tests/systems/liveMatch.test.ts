@@ -10,7 +10,7 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { exportSave, __setStorage, save } from '../../src/core/save';
 import { bus, type LiveMatchData } from '../../src/core/events';
-import { getState, setState, type Fixture } from '../../src/core/state';
+import { getState, newCardWeek, setState, type Fixture } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearTickHooks, clearSeasonHooks, weekHeld } from '../../src/core/time';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
@@ -22,7 +22,8 @@ import { MatchRecorder, runMatch } from '../../src/match/league/match';
 import { Runner } from '../../src/match/core/engine';
 import { LiveSim, type PlanInput } from '../../src/match/league/live';
 import type { TeamTactics } from '../../src/match/league/presets';
-import type { CallInput, CoachCall } from '../../src/match/league/calls';
+import type { CallInput } from '../../src/match/league/calls';
+import { FULLBACK, KICKER, PROP } from '../../src/match/league/roles';
 import { NINES } from '../../src/match/league/rules';
 import { initLiveState, reduceEvent } from '../../src/ui/screens/matchOverlay';
 import { SEASON_ROUNDS } from '../../src/config';
@@ -64,7 +65,7 @@ function newGame(seed: number): void {
  */
 function watch(
   s: Started,
-  call?: { side: 'home' | 'away'; call: CoachCall },
+  call?: Omit<CallInput, 'tick'>,
   stopAt = Infinity,
   plan?: { side: 'home' | 'away'; tactics: TeamTactics },
   stopWhen?: (sim: LiveSim) => boolean,
@@ -78,8 +79,8 @@ function watch(
   r.onStep = () => rec.clock((r.current as LiveSim).matchSeconds);
   while (!r.finished && r.tick < stopAt && !stopWhen?.(r.current as LiveSim)) {
     const sim = r.current as LiveSim;
-    if (call && r.tick >= (live.resumeAt ?? 0) && sim.callRefusal(call.side, call.call) === null) {
-      calls.push({ tick: r.tick + 1, side: call.side, call: call.call });
+    if (call && r.tick >= (live.resumeAt ?? 0) && sim.callRefusal(call.side, call.call, call.play) === null) {
+      calls.push({ tick: r.tick + 1, ...call });
       live.onProgress?.(calls, r.tick, plans);
     }
     // The coach changes the plan at half-time (N11), once.
@@ -217,6 +218,59 @@ describe('live match (beta): the match on screen is the match', () => {
     expect(done.result).toEqual(straight);
     bus.emit('match:finished', { fixture: again.fixture, result: done.result! });
     expect(readLiveMatch()).toBeNull();
+  }, 60_000);
+
+  it.each([
+    { play: 'cut-out-winger', seed: 1 },
+    { play: 'offload', seed: 8 },
+  ] as const)('reproduces a named $play carry on watch, skip and reload from a Card Week kickoff', ({ play, seed }) => {
+    fakeStorage();
+    newGame(seed);
+    const state = getState();
+    const cutOut = play === 'cut-out-winger';
+    const receivers = cutOut ? state.lineup.starters.slice(1, 3) : [state.lineup.starters[FULLBACK]!];
+    const passer = state.lineup.starters[cutOut ? KICKER : PROP]!;
+    setState({
+      cardWeek: newCardWeek(seed),
+      ...(cutOut ? { playbook: { owned: ['cut-out-winger'] } } : {
+        facilities: [...state.facilities, { id: 'office', defId: 'coachsOffice', x: 0, y: 0, level: 1 }],
+      }),
+      lineup: { ...state.lineup, plays: cutOut ? ['cut-out-winger'] : [], rotation: 'off' },
+      squad: state.squad.map(p => ({ ...p,
+        ...(cutOut ? { stats: { ...p.stats, footyIQ: 80 } } : {}),
+        traits: p.id === passer ? [{ id: cutOut ? 'playmaker' : 'offloadKing', level: 1 }]
+          : receivers.includes(p.id) ? [{ id: 'jets', level: 1 }] : p.traits,
+      })),
+    });
+    const saved = JSON.stringify(getState());
+    advanceWeek();
+    const first = started[0]!;
+    const side = first.fixture.homeId === PLAYER_ID ? 'home' : 'away';
+    const call = cutOut ? { call: 'set-play', play } as const : { call: 'offload' } as const;
+    if (!cutOut) expect(first.live!.unlockedCalls).toContain(call.call);
+    const shown = watch(first, { side, ...call });
+    const carry = shown.result!.events.find(e => e.cardWeekPlay?.matched && e.cardWeekPlay.outcome === 'carry');
+    expect(carry?.cardWeekPlay).toMatchObject({
+      play, passer: { name: state.squad.find(p => p.id === passer)!.name },
+      receiver: { name: expect.any(String) }, metres: expect.any(Number),
+    });
+    expect(receivers.map(id => state.squad.find(p => p.id === id)!.name)).toContain(carry!.cardWeekPlay!.receiver!.name);
+    if (!cutOut) expect(carry!.cardWeekPlay!.metres).toBe(3);
+    const rec = readLiveMatch()!;
+    expect(rec.tick).toBeGreaterThan(0);
+    expect(rec.tick).toBeLessThan(shown.tick);
+    expect(rec.calls).toEqual(shown.calls);
+    expect(rec.sheets?.[side].cardWeekPairings).toBe(true);
+    const skipped = runMatch(first.home, first.away, { ...asPlayed(first.live!), seed: rec.seed, calls: rec.calls });
+    expect(skipped).toEqual(shown.result);
+
+    clearHeldWeek();
+    setState(JSON.parse(saved));
+    advanceWeek();
+    const resumed = started[1]!;
+    expect(resumed.live!.resumeAt).toBe(rec.tick);
+    expect(resumed.live!.calls).toEqual(shown.calls);
+    expect(watch(resumed).result).toEqual(shown.result);
   }, 60_000);
 
   it('a mid-match save from the old halves restarts from the kick-off', () => {

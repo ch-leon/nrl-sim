@@ -397,21 +397,26 @@ function leagueRoundAt(s, week = s.week) {
       && i.definition.stages?.find((st) => st.id === f.stageId)?.kind === 'league'));
 }
 
-/** The season review seen when the League year closed, before the league choice. */
-let reviewAtClose = null;
+/** The screen shown when the League year closed, before the league choice. */
+let closePresentation = null;
 
 /**
  * A League career's year ends at an explicit league choice (#819): time stays paused
  * until it is confirmed, and only then does season 2 start. Confirm it as a player
- * would: from the season review's Choose next league, or PLAY WEEK, which opens it.
+ * would: from the title invitation, the season review's Choose next league or PLAY WEEK.
  * Returns false when no choice is waiting.
  */
 async function confirmNextLeague(rec) {
   const live = await page.evaluate(() => window.__nrlState?.() ?? null);
   if (live?.competitions?.leagueCareer?.phase !== 'next-season-choice') return false;
+  const invitation = page.locator('[data-nrl-league-invitation]');
   const choose = page.locator('[data-review-choose-league]');
-  if (await choose.count()) {
-    reviewAtClose = (await page.locator('[data-season-review] .nrl-review-finish').first().textContent().catch(() => null))?.trim() ?? '';
+  if (await invitation.count()) {
+    closePresentation = 'title invitation';
+    await press(invitation.getByRole('button', { name: 'Not yet' }));
+  } else if (await choose.count()) {
+    const finish = (await page.locator('[data-season-review] .nrl-review-finish').first().textContent().catch(() => null))?.trim() ?? '';
+    closePresentation = `season review (${finish})`;
     await press(choose.first());
   } else {
     await closeAny();
@@ -424,7 +429,7 @@ async function confirmNextLeague(rec) {
   await page.waitForFunction(() => window.__nrlState?.().season > 1, null, { timeout: 60000 });
   await page.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) ?? 'null')?.season ?? 0) > 1, SLOT, { timeout: 60000 });
   await wait(800);
-  rec?.notes.push(`confirmed next season's league${reviewAtClose !== null ? ` from the season review (${reviewAtClose})` : ''}`);
+  rec?.notes.push(`confirmed next season's league${closePresentation !== null ? ` from the ${closePresentation}` : ''}`);
   return true;
 }
 
@@ -1337,9 +1342,8 @@ async function play() {
   // N7 (#193): the season review opens at the rollover; close it, then reopen it from History.
   await step('season-review', async (rec) => {
     const review = page.locator('[data-season-review="1"]');
-    // A League career shows the review when the year closes, and Choose next league closed it.
-    if (reviewAtClose !== null && !(await review.count())) {
-      rec.notes.push(`seen at the year's close: ${reviewAtClose}`);
+    if (closePresentation !== null && !(await review.count())) {
+      rec.notes.push(`seen at the year's close: ${closePresentation}`);
       return;
     }
     if (!(await review.count())) {

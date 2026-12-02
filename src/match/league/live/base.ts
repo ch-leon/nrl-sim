@@ -220,6 +220,7 @@ export abstract class LiveBase {
    * broke down; what the half remembers of his own calls; and the plays run.
    */
   protected readonly sheetPlays: Record<Side, PlayId[]>;
+  protected readonly cardWeekPairings: Record<Side, boolean>;
   protected readonly pendingPlay: Record<Side, PlayId | null> = { home: null, away: null };
   protected readonly playUsed: Record<Side, boolean> = { home: false, away: false };
   protected scripted: ScriptedPlay | null = null;
@@ -323,6 +324,7 @@ export abstract class LiveBase {
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
+    this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
     [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);

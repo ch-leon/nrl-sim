@@ -28,9 +28,11 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
-import { COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION } from './saveVersions';
+import { mickCardEarned } from '../data/mickDerby';
+import { reconcileRogueliteLibrary } from './rogueliteProfile';
+import { CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
 import { hasCompetitionCapRewardFields, hasLeagueTitlePrizeFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, SAVE_VERSION, setState, stateInstallation } from './state';
+import { emptyFinance, getState, openClubLoop, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -496,6 +498,16 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     const titlePrizeStartSeason = old.season + (progress.phase === 'next-season-choice' ? 1 : 0);
     return titlePrizeStartSeason === 1 ? old : { ...old, competitions: { ...c, leagueCareer: { ...progress, titlePrizeStartSeason } } };
   } },
+  { from: ROGUELITE_OPENING_SAVE_VERSION - 1, to: ROGUELITE_OPENING_SAVE_VERSION, run: old => old },
+  // Nothing banked, and the slot the career is on counts as paid, so the first
+  // payout is the next slot to settle. From v51: 52 belongs to open PR #956.
+  { from: ROGUELITE_OPENING_SAVE_VERSION, to: CLUB_LOOP_SAVE_VERSION, run(old) {
+    const c = old.competitions;
+    const calendar = c && typeof c === 'object' && !Array.isArray(c) && 'calendar' in c ? c.calendar : undefined;
+    const elapsed = calendar && typeof calendar === 'object' && 'elapsedIntervals' in calendar ? calendar.elapsedIntervals : 0;
+    return { ...old, clubLoop: openClubLoop(old.season as number, elapsed as number) };
+  } },
+  { from: CLUB_LOOP_SAVE_VERSION, to: MICK_DERBY_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -540,6 +552,10 @@ function migrateChecked(raw: unknown): MigrateResult {
   // Pre-finance careers are kept and are not converted. v28 and later migrate.
   if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
+  if (version < MICK_DERBY_SAVE_VERSION && cur.roguelite && typeof cur.roguelite === 'object' && 'mick' in cur.roguelite)
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid derby camp data for this save format.'};
+  if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
+    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid roguelite data for this save format.'};
   if (version < 36 && 'cardWeek' in cur)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid card week data for this save format.'};
   if (version <= LAST_PRE_FINANCE_VERSION) {
@@ -552,6 +568,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains competition cap rewards from a later format.'};
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a League title prize from a later format.'};
+  if (version < CLUB_LOOP_SAVE_VERSION && 'clubLoop' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains club loop balances from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
@@ -588,9 +606,10 @@ function migrateChecked(raw: unknown): MigrateResult {
       && (!problem || repairedTrip)) {
       const candidate = repairedTrip?.state ?? state;
       // The raw-source guard above already rejected a cutoff declared in an old
-      // format. Keep this migration-generated field out of the source recheck.
+      // format. Keep the migration-generated cutoff and club loop out of the source recheck.
       const { titlePrizeStartSeason: _cutoff, ...legacyProgress } = candidate.competitions!.leagueCareer!;
-      const previous = { ...candidate, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
+      const { clubLoop: _clubLoop, ...legacy } = candidate;
+      const previous = { ...legacy, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
     }
@@ -719,6 +738,14 @@ export function writeSlot(slot: number, state: GameState, expectedOriginal?: str
   return persistSlot(getStore(), slot, state, expectedOriginal, {verifyPayload, preserveClassic: expectedOriginal !== undefined, classicArchive});
 }
 
+const PENDING_PROFILE_REWARD = 'The roguelite reward could not be saved. Free up storage and try again before replacing this career.';
+
+function preserveRogueliteRewards(store: LocalSaveStore, raw: string | null): boolean {
+  if (!raw || !/"roguelite"\s*:/.test(raw)) return true;
+  const loaded = importSave(raw);
+  return !loaded.ok || reconcileRogueliteLibrary(loaded.state.roguelite, store.storage, loaded.state.competitions?.individualChallenges);
+}
+
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
   options: {parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
   if (savesLocked) return false;
@@ -731,6 +758,10 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     const original = store.read(slot);
     if (options.current && !options.current()) return false;
     if (expectedOriginal !== undefined && expectedOriginal !== original) return false;
+    if (options.preserveClassic && !preserveRogueliteRewards(store, original)) {
+      bus.emit('ui:notify', { text: PENDING_PROFILE_REWARD, kind: 'danger' });
+      return false;
+    }
     const approved = approvedOriginals.get(store)?.get(slot);
     if (original !== null) {
       if (approved?.raw !== original) {
@@ -751,6 +782,9 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
     approveOriginal(store, slot, payload, false, isClassicSave(state));
+    const earned = state.roguelite?.libraryEarned || mickCardEarned(state.roguelite?.mick, state.competitions?.individualChallenges);
+    if (earned && store.read(slot) === payload)
+      reconcileRogueliteLibrary(state.roguelite, store.storage, state.competitions?.individualChallenges);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
@@ -887,7 +921,8 @@ function persistIfChanged(state: GameState, verifyPayload = false): boolean {
       && stateInstallation() === installation && getStore() === store;
     const original = store.read(slot);
     if (!current()) return false;
-    if (original !== JSON.stringify(state) && !persistSlot(store, slot, state, original, {verifyPayload, current})) return false;
+    if (original === JSON.stringify(state)) reconcileRogueliteLibrary(state.roguelite, store.storage, state.competitions?.individualChallenges);
+    else if (!persistSlot(store, slot, state, original, {verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
     return true;
@@ -986,6 +1021,7 @@ export function capturePlayerSlot(slot: number): { result: LoadResult; raw: stri
 /** Continue's loader: a Classic career is never installed (#819), so its slot reads as empty. */
 export function loadCareer(slot = activeSlot): LoadResult {
   const captured = captureSlot(slot);
+  if (captured.result.status === 'ok') reconcileRogueliteLibrary(captured.result.state.roguelite, getStore()?.storage ?? null, captured.result.state.competitions?.individualChallenges);
   return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.raw)
     ? { status: 'empty' }
     : captured.result;
@@ -1282,6 +1318,7 @@ export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boo
 export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermission): void {
   const store = getStore();
   if (store) {
+    if (!preserveRogueliteRewards(store, store.read(slot))) throw new Error(PENDING_PROFILE_REWARD);
     if (retireClassicSlot(store.storage, slot) && nativeClassicProtectionRequired()
       && !archivePermissionMatches(classicArchive, store, slot)) throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
     store.remove(slot);

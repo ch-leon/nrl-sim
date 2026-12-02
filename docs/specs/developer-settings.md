@@ -24,7 +24,7 @@ editor. Showing the entry does not change a career: every override and
 experiment stays off until it is switched on.
 
 Everything is kept in the existing `nrl-sim-labs` key. Old values read as before,
-and the newer fields (`overrides`, `testCareer`) are optional. A bad value in one
+and the newer fields (`overrides`, `testCareer`, `fieldLength`, `commentary`) are optional. A bad value in one
 of them drops only that field, never the rest.
 
 ## The page
@@ -35,6 +35,7 @@ of them drops only that field, never the rest.
 | **Screens → Render at the old resolution** | The canvas is drawn in CSS pixels as it was before #627 (`src/world/density.ts` reads the override): the match zooms back to ×2 and a phone shows fewer players. It exists to compare frame rate on a real phone against device-density rendering. Nothing is saved. | After a reload, on this browser |
 | **Playtest career** | Set up playtest career, or Return to my career (below). | Refused during a live, parked or resumable match, on the Match scene, and during Advance Until |
 | **Experiments → Match controls** | Unchanged from Labs. Off by default. | The next match |
+| **Experiments → Spoken match commentary** | Off, Stock clips or Phone voice. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
 | **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off. In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
 
 Every control is at least 44px tall and every section is labelled. The page scrolls

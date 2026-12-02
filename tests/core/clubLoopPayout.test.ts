@@ -1,0 +1,223 @@
+// The club loop's weekly payout as League slots settle (#965): trial, rest and
+// bye slots, fast-forward, a failed settlement, a held (parked) match, a failed
+// save and its retry, a reload, the final slot, the season rollover, building
+// between slots, and no back-pay.
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus, type Events } from '../../src/core/events';
+import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { validateInput } from '../../src/core/saveValidation';
+import { createNewGame, getState, loadState, setState, type ClubLoopState, type GameState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
+import { advanceWeek, advanceWeeks, failedIntervalProblem, registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld } from '../../src/core/time';
+import { addFacility } from '../../src/data/club';
+import { entrySnapshots } from '../data/leagueCareerFixtures';
+import { competitions, progress, profile, clubIds } from '../data/leagueCareerFixtures';
+import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
+import { freshCapAccount } from '../../src/systems/cap';
+import { competitionLadder } from '../../src/systems/competitionCalendar';
+import { registerAllSystems } from '../../src/qa/soak';
+import { previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { isolateMiniatureLeagueProgression } from '../helpers/miniatureLeague';
+import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+
+installCupTestHooks();
+// startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopSave.test.ts does.
+beforeEach(() => setCareerNamespace(null));
+
+const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
+const loop = (): ClubLoopState => getState().clubLoop;
+const elapsed = (): number => getState().competitions!.calendar!.elapsedIntervals;
+/** What the player has in slot `id` this season: a trial, a rest, a bye, or a League match. */
+function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
+  const s = getState(); const c = s.competitions!;
+  const kind = c.calendar!.slots.find(sl => sl.id === id)!.kind;
+  if (kind === 'preseason') return 'trial';
+  if (kind === 'rest') return 'rest';
+  return c.instances.some(i => i.season === s.season && i.fixtures.some(f => f.slot === id && (f.homeId === s.clubId || f.awayId === s.clubId))) ? 'match' : 'bye';
+}
+
+/** A fresh League career with a level-1 Paddock (4 Electrolytes) and Video Room (4 Smarts), and a Canteen (Snags, unpaid). */
+async function builtCareer(): Promise<void> {
+  await leagueCareer(43);
+  expect(addFacility('trainingPaddock', 0, 0, 1)).not.toBeNull();
+  expect(addFacility('videoRoom', 3, 0, 1)).not.toBeNull();
+  expect(addFacility('canteen', 6, 0, 1)).not.toBeNull();
+  expect(loop()).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
+}
+
+const paidFor = (slots: number) => ({ electrolytes: 4 * slots, smarts: 4 * slots, snags: 0 });
+
+describe('each settled League slot pays once', () => {
+  it('trial, rest and bye slots pay like match slots, and each saves with its marker', async () => {
+    await builtCareer();
+    const kinds = new Set<string>();
+    for (let n = 1; n <= 7; n++) {
+      kinds.add(slotKind(getState().week));
+      playSlot();
+      expect(loop()).toEqual({ ...paidFor(n), lastPaidSlot: { season: 1, elapsedIntervals: n } });
+      expect(saved().clubLoop).toEqual(loop());
+    }
+    expect([...kinds].sort()).toEqual(['bye', 'match', 'rest', 'trial']);
+  });
+
+  it('fast-forward pays every slot it settles, once', async () => {
+    await builtCareer();
+    advanceWeeks(4);
+    expect(elapsed()).toBe(4);
+    expect(loop()).toEqual({ ...paidFor(4), lastPaidSlot: { season: 1, elapsedIntervals: 4 } });
+    expect(saved().clubLoop).toEqual(loop());
+  });
+
+  it('building or upgrading changes the next payout, not the one already paid', async () => {
+    await builtCareer();
+    playSlot();
+    const paddock = getState().facilities.find(f => f.defId === 'trainingPaddock')!;
+    setState({ facilities: getState().facilities.map(f => f === paddock ? { ...f, level: 2 as const } : f) });
+    expect(addFacility('weightsRoom', 9, 0, 1)).not.toBeNull();
+    expect(loop()).toMatchObject(paidFor(1));
+    playSlot();
+    expect(loop()).toMatchObject({ electrolytes: 4 + 6 + 4, smarts: 8 });
+  });
+
+  it('pays nothing earlier than the slot that settled (no back-pay)', async () => {
+    await builtCareer();
+    playSlot(); playSlot();
+    setState({ clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } } });
+    playSlot();
+    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 3 } });
+  });
+});
+
+describe('nothing pays twice', () => {
+  it('a held match pays nothing until it finishes, a blocked advance pays nothing, and a reload replays the slot once', async () => {
+    await builtCareer();
+    expect(slotKind(1)).toBe('trial');
+    let match: Events['match:started'] | undefined;
+    const off = bus.on('match:started', m => { match = m; });
+    advanceWeek();
+    expect(weekHeld()).toBe(true);
+    expect(loop()).toMatchObject(paidFor(0));
+    advanceWeek(); advanceWeeks(3);
+    expect(loop()).toMatchObject(paidFor(0));
+    expect(elapsed()).toBe(0);
+    // Parked: the app closes mid-match and the slot reloads at the week's start, unpaid.
+    const reloaded = loadSlot(1);
+    if (reloaded.status !== 'ok') throw Error('expected the career');
+    expect(reloaded.state.clubLoop).toMatchObject(paidFor(0));
+    loadState(reloaded.state);
+    match = undefined;
+    advanceWeek();
+    off();
+    finishMatch(match!);
+    expect(loop()).toEqual({ ...paidFor(1), lastPaidSlot: { season: 1, elapsedIntervals: 1 } });
+    advanceWeek();
+    expect(loop()).toMatchObject(paidFor(2));
+  });
+
+  it('a failed settlement pays nothing, and the reloaded slot pays once', async () => {
+    await builtCareer();
+    playSlot();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    registerTickHook('boom', TICK_ORDER.ladder, () => { throw new Error('boom'); }, { trials: true });
+    advanceWeek();
+    expect(failedIntervalProblem()).not.toBeNull();
+    expect(loop()).toMatchObject(paidFor(1));
+    advanceWeek(); advanceWeeks(2);
+    expect(loop()).toMatchObject(paidFor(1));
+    unregisterTickHook('boom');
+    const reloaded = loadSlot(1);
+    if (reloaded.status !== 'ok') throw Error('expected the career');
+    loadState(reloaded.state);
+    playSlot();
+    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 } });
+  });
+
+  it('a settlement whose save failed is retried without paying again; a reload of the old slot pays it once', async () => {
+    await builtCareer();
+    playSlot();
+    const key = slotKey(1);
+    const before = bytes.get(key)!;
+    let fail = true;
+    // The test storage is the global one (installCupTestHooks): its slot write fails until `fail` clears.
+    vi.spyOn(localStorage, 'setItem').mockImplementation((k: string, v: string) => { if (fail && k === key) throw new Error('quota'); bytes.set(k, v); });
+    advanceWeek();
+    expect(pendingLeagueSaveProblem()).not.toBeNull();
+    expect(loop()).toMatchObject(paidFor(2));
+    expect(bytes.get(key)).toBe(before);
+    advanceWeek();
+    expect(loop()).toMatchObject(paidFor(2));
+    expect(elapsed()).toBe(2);
+    fail = false;
+    expect(retryPendingLeagueSave()).toBeNull();
+    expect(loop()).toMatchObject(paidFor(2));
+    expect(saved().clubLoop).toEqual(loop());
+    // Had the app closed before the retry, the slot would hold the old week: it pays that slot once.
+    expect(installImportedSave(before, 1).ok).toBe(true);
+    const old = loadSlot(1);
+    if (old.status !== 'ok') throw Error('expected the career');
+    loadState(old.state);
+    expect(loop()).toMatchObject(paidFor(1));
+    playSlot();
+    expect(loop()).toEqual({ ...paidFor(2), lastPaidSlot: { season: 1, elapsedIntervals: 2 } });
+  });
+});
+
+describe('the end of the season', () => {
+  /** The miniature League at its final slot (slot 5 of 5), every result in, a Paddock built. */
+  function finalSlot(): GameState {
+    isolateMiniatureLeagueProgression();
+    setCareerNamespace(DEV_TEST_PREFIX);
+    createNewGame('League close', 573);
+    const s = getState(); const c = competitions();
+    c.calendar!.status = 'active'; c.calendar!.elapsedIntervals = 4;
+    c.leagueCareer = { ...progress(), phase: 'active', accepted: { season: 1, startInterval: 0, leagueId: profile.startingDivisionId,
+      ...entrySnapshots(c, 1, profile.startingDivisionId), receiptId: leagueEntryReceiptId(profile.id, 1, 'player', profile.startingDivisionId),
+      allocationPolicy: 'adjacent-vacancy-v1', movements: [] } };
+    return { ...s, week: 5, preseason: 0 as const, competitions: c,
+      facilities: [{ id: 'p', defId: 'trainingPaddock', level: 2, x: 0, y: 0 }],
+      clubLoop: { electrolytes: 1, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 } },
+      league: { fixtures: [], ladder: competitionLadder(c.instances[0]!),
+        clubs: clubIds.map(id => ({ id, name: id, colors: ['#000000', '#ffffff'] as [string, string], strength: 44,
+          ...(id === 'player' ? {} : { squad: [], cash: 60000, capAccount: freshCapAccount('local') }) })) },
+      objectives: [{ id: 's1-finals', kind: 'finals' as const, text: 'Finish first', target: 1, status: 'pending' as const }] };
+  }
+
+  it('the final slot pays as the season closes, and the closed season saves and validates with it', () => {
+    setState(finalSlot());
+    advanceWeek();
+    const closed = getState();
+    expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
+    expect(closed.clubLoop).toEqual({ electrolytes: 1 + 6, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 5 } });
+    expect(closed.competitions!.calendar!.elapsedIntervals).toBe(5);
+    expect(validateInput(closed as never, closed.version)).toBeNull();
+    // Waiting for next season's choice: no slot settles, nothing pays.
+    advanceWeek(); advanceWeeks(3);
+    expect(getState()).toBe(closed);
+  });
+
+  it('a slot of the new season pays after the rollover', async () => {
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const installed = installImportedSave(fixture, 1);
+    if (!installed.ok) throw Error(installed.message);
+    const s = installed.state;
+    // One level-1 Paddock and no other Electrolytes maker: 4 a slot.
+    loadState({ ...s, facilities: [...s.facilities.filter(f => !['trainingPaddock', 'weightsRoom', 'teamGym'].includes(f.defId)),
+      { id: 'loop-paddock', defId: 'trainingPaddock', level: 1, x: 0, y: 0 }] });
+    const marker = getState().clubLoop.lastPaidSlot;
+    expect(marker).toEqual({ season: s.season, elapsedIntervals: elapsed() });
+    const preview = previewLeagueEntry(getState(), getState().competitions!.leagueCareer!.access[0]!.leagueId);
+    if (!preview.ok) throw Error(preview.message);
+    const entered = confirmLeagueEntry(preview.preview);
+    if (!entered.ok) throw Error(entered.message);
+    expect(getState().season).toBe(s.season + 1);
+    expect(loop().lastPaidSlot).toEqual(marker);
+    registerAllSystems();
+    const before = loop().electrolytes;
+    playSlot();
+    expect(loop()).toMatchObject({ electrolytes: before + 4, lastPaidSlot: { season: s.season + 1, elapsedIntervals: marker.elapsedIntervals + 1 } });
+  });
+});

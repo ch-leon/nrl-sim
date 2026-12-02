@@ -16,9 +16,9 @@ import { traitLevel } from '../../../data/traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { PROP, ROLES } from '../roles';
 import { other, type Player, type ScriptedPlay } from './types';
-import { LiveCalls } from './calls';
+import { LivePairingRecords } from './pairingRecords';
 
-export abstract class LiveSetPlays extends LiveCalls {
+export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
 
   /** A side's plays as the sim runs them (its sheet's, none when `plays.on` is 0). */
@@ -108,11 +108,11 @@ export abstract class LiveSetPlays extends LiveCalls {
   }
 
   /** Read the same play and available runners as launch does, without a roll or a change of state. */
-  protected playAtLaunch(from: PlayFrom, launcher: Player) {
+  protected playAtLaunch(from: PlayFrom, launcher: Player, ahead: 0 | 1 = 0) {
     const side = this.attacking;
     const list = this.sheetPlays[side];
     if (list.length === 0) return null;
-    const facts = this.playFacts(side, from, 0);
+    const facts = this.playFacts(side, from, ahead);
     const pending = this.pendingPlay[side];
     let id: PlayId | null = null;
     if (pending) id = playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
@@ -163,6 +163,7 @@ export abstract class LiveSetPlays extends LiveCalls {
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;
     const by = pending ? 'coach' : 'half';
+    this.recordCutOutLaunch(id, caller, men[men.length - 1]!, edge);
     this.pendingPlay[side] = null;
     this.playUsed[side] = true;
     const used = this.autoUsed[side];
@@ -266,6 +267,7 @@ export abstract class LiveSetPlays extends LiveCalls {
   protected breakDown(h: Player): void {
     const s = this.scripted!;
     const toward = this.playTarget(s);
+    this.recordCutOutStop(h, 'breakdown');
     this.scripted = null;
     const title = playTitle(livePlay(s.id));
     if (s.by === 'star') this.emit('signature-breakdown', `${h.name} tucks it up as ${title} breaks down`, h);

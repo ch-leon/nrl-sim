@@ -6,6 +6,7 @@ import { competitionFixtureId } from '../data/competition';
 import { CHALLENGE_EDITIONS, CHALLENGE_RATINGS, type ChallengeActor } from '../data/individualChallengeRules';
 import { challengeEngines, challengeFixture, challengeId, challengeRound, type ChallengeContest, type ChallengeEngineVersion, type IndividualChallengeRecord } from '../data/individualChallenges';
 import { canonicalLeagueJson } from '../data/leagueCareer';
+import { MICK_SEED } from '../data/mickDerby';
 import { shownStats } from '../data/player';
 import { supportedCampCalendar, validAssignmentAward, validAssignmentBasis } from '../data/playerAssignments';
 import { TRAIT_IDS } from '../data/traits';
@@ -104,11 +105,12 @@ export function validateIndividualChallenges(value: unknown, c: CompetitionCaree
   const titles:number[] = [];
   const entries = value as IndividualChallengeRecord[];
   for (const r of entries) {
-    if (!fields(r,['id','editionId','season','clubId','pack','instanceId','fixtureId','opponentId','revision','bookingRevision','status','participantId','participantName','bookedWeek','reason','contest','award','awardBasis'])
+    if (!fields(r,['id','editionId','season','clubId','pack','instanceId','fixtureId','opponentId',...(r?.campInvitation === true ? ['campInvitation'] : []),'revision','bookingRevision','status','participantId','participantName','bookedWeek','reason','contest','award','awardBasis'])
       || !Object.prototype.hasOwnProperty.call(CHALLENGE_EDITIONS,r.editionId) || !integer(r.season,1,ctx.season) || r.clubId!==c.leagueCareer.clubId
       || r.id!==challengeId(r.season,r.clubId,r.editionId) || seen.has(r.id) || r.pack!==ctx.pack || !integer(r.revision,1)
       || !integer(r.bookingRevision,1,r.revision) || !(r.bookingRevision%2) || !text(r.participantId) || !text(r.participantName)
       || !text(r.instanceId) || !text(r.fixtureId) || !ctx.clubIds.includes(r.opponentId) || r.opponentId===r.clubId) return 'challenge identity';
+    if (r.campInvitation && (r.editionId !== 'invitational' || r.season !== 1 || c.leagueCareer.scheduleSeed !== MICK_SEED)) return 'personal invitation identity';
     seen.add(r.id);
     const ed = CHALLENGE_EDITIONS[r.editionId];
     const week = r.season===ctx.season ? ctx.week ?? (c.leagueCareer.phase==='next-season-choice' ? 25 : ed.eventWeek) : 25;
@@ -146,13 +148,18 @@ export function validateIndividualChallenges(value: unknown, c: CompetitionCaree
     if (won && r.editionId==='showground') titles.push(r.season);
   }
   if (ctx.runningChallenge && !entries.some(r=>same(r,ctx.runningChallenge))) return 'the running contest differs from its saved checkpoint';
-  if (entries.some(r=>r.editionId==='invitational' && !titles.some(year=>year<=r.season))) return 'unearned challenge invitation';
+  if (entries.some(r=>r.editionId==='invitational' && !(r.campInvitation
+    ? entries.some(camp => camp.editionId === 'showground' && camp.season === r.season && camp.status === 'completed' && camp.participantId === r.participantId)
+    : titles.some(year=>year<=r.season)))) return 'unearned challenge invitation';
   contestProofs = proofs;
   return null;
 }
 
 export function individualChallengeOwnerProblem(state:GameState, runningChallenge?:IndividualChallengeRecord): string|null {
   for (const r of state.competitions?.individualChallenges ?? []) {
+    const branch = state.roguelite?.mick;
+    if (r.season === 1 && branch && (branch.decision !== 'send' || r.participantId !== branch.participantId)) return 'derby camp participant';
+    if (!!r.campInvitation !== (!!branch && r.season === 1 && r.editionId === 'invitational')) return 'derby invitation owner';
     const ed = CHALLENGE_EDITIONS[r.editionId];
     if (r.season<state.season) {
       const h = state.history.find(h=>h.season===r.season)?.league;
