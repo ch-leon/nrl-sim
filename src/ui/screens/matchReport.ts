@@ -16,6 +16,8 @@ import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
+import { SPONSORS } from '../../data/sponsors';
+import type { SponsorPayment } from '../../systems/sponsors';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
 import { PLAYER_ID, ladderPosition } from '../../systems/fixtures';
@@ -120,6 +122,8 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
 
 interface MatchReportIncome {
   ordinary?: MatchCashQuote;
+  /** Club loop: what each named sponsor paid on top of `ordinary`, in signing order. Absent when none paid. */
+  sponsors?: SponsorPayment[];
   cup?: {
     matchBase: number;
     quotedCash: number;
@@ -141,8 +145,10 @@ export function readMatchReportIncome(state: GameState, saved: LeagueFixtureView
   const extra = reward?.status === 'settled' && reward.resolution.kind === 'result' ? reward : undefined;
   if (!ordinary && !extra) return undefined;
   const mine = extra?.receipts.filter(r => r.clubId === state.clubId) ?? [];
+  const sponsors = receipt?.sponsors;
   return {
     ...(ordinary ? { ordinary: { ...ordinary } } : {}),
+    ...(ordinary && sponsors?.length ? { sponsors: sponsors.map(p => ({ ...p })) } : {}),
     ...(extra ? { cup: {
       matchBase: extra.matchBase,
       quotedCash: extra.policies.reduce((sum, p) => sum + (p.cash ?? 0), 0),
@@ -587,7 +593,7 @@ export interface ReportOpts {
   onReason?: (screen: ReasonScreen) => void;
 }
 
-function paymentSections({ ordinary, cup }: MatchReportIncome): HTMLElement[] {
+function paymentSections({ ordinary, sponsors, cup }: MatchReportIncome): HTMLElement[] {
   const line = (label: string, value: string) => el('li', {}, el('span', { text: label }),
     el('strong', { class: 'nrl-num', text: value }));
   const section = (title: string, kind: string, ...rows: HTMLElement[]) =>
@@ -595,10 +601,11 @@ function paymentSections({ ordinary, cup }: MatchReportIncome): HTMLElement[] {
       el('h3', { text: title }), el('ul', {}, ...rows));
   const result: HTMLElement[] = [];
   if (ordinary) result.push(section('Ordinary match income', 'ordinary',
-    line('Total received', fmtMoney(ordinary.total)), line('Base payment', fmtMoney(ordinary.base)),
+    line('Total received', fmtMoney(ordinary.total + (sponsors ?? []).reduce((sum, p) => sum + p.amount, 0))), line('Base payment', fmtMoney(ordinary.base)),
     ...(ordinary.home ? [line('Gate receipts', fmtMoney(ordinary.home))] : []),
     ...(ordinary.performance ? [line('Performance', fmtMoney(ordinary.performance))] : []),
-    ...(ordinary.sponsor ? [line('Sponsor', fmtMoney(ordinary.sponsor))] : [])));
+    ...(ordinary.sponsor ? [line('Sponsor', fmtMoney(ordinary.sponsor))] : []),
+    ...(sponsors ?? []).map(p => line(SPONSORS[p.id].name, fmtMoney(p.amount)))));
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
     ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),

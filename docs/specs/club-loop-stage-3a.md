@@ -7,8 +7,9 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#993](https://github.com/ch-leon/nrl-sim/issues/993)), the Send the Scouts button
 ([#994](https://github.com/ch-leon/nrl-sim/issues/994)), the mission rules
 ([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
-([#996](https://github.com/ch-leon/nrl-sim/issues/996)) and send and return
-([#997](https://github.com/ch-leon/nrl-sim/issues/997)).
+([#996](https://github.com/ch-leon/nrl-sim/issues/996)), send and return
+([#997](https://github.com/ch-leon/nrl-sim/issues/997)) and the Bush Bus with its
+recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -95,8 +96,8 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 - **Open the New Roundabout.** The council wants a first-grader to cut a ribbon. The
   $3,000 is the same in every league and on every difficulty, and is booked once as
   income (`mission: roundabout`). It is the starter mission: no building, no price.
-- **Two Weeks on the Bush Bus.** The coach asks for a forward, a half or a back
-  (`POSITION_GROUP`). The player comes back with one recruit in that group, rated the
+- **Two Weeks on the Bush Bus.** The coach asks for a position group: forwards,
+  halves, a hooker or outside backs (`POSITION_GROUPS`, `MISSION_ASKS`). The player comes back with one recruit in that group, rated the
   way the yearly list is (`poolTarget`, so each Scout Office level is worth about 3
   rating points) and, at Scout Office level 3, aged 21 or under. The recruit stays on
   the Recruit list, marked "Found by" the player, until the next yearly list. Signing
@@ -278,7 +279,7 @@ and the action in `src/systems/missionCommit.ts`.
   the reasons above, and when the mission is not on offer. For the Bush Bus, #995's
   preview names the group asked for and the age cap (21 at Scout Office level 3);
   [#998](https://github.com/ch-leon/nrl-sim/issues/998) adds the rating range with
-  the recruit's rules.
+  the recruit's rules. It never says who he is.
 - `confirmMission` recomputes the preview against the live career and applies
   nothing if anything changed, returning the new preview. It refuses under the same
   holds as a drill (a settling slot, a parked match, a failed or unsaved settlement:
@@ -323,16 +324,52 @@ Built in [#997](https://github.com/ch-leon/nrl-sim/issues/997) (`applyMission`,
   called home in the week he left has `backAt = leftAt`. Refused (`none`) when nobody
   is out. Mick posts one line ("{player} is back before the ribbon's cut. The council
   keeps its fee and its sausage roll.").
-- **The Bush Bus can't be sent yet.** Its reward is a recruit, which
+- **The Bush Bus couldn't be sent yet.** Its reward is a recruit, which
   [#998](https://github.com/ch-leon/nrl-sim/issues/998) builds, so `confirmMission`
-  refuses it (`not-built`) and nothing is spent. Its offers still turn up and lapse
-  as #996 built them.
+  refused it (`not-built`) and nothing was spent. #998 removed the refusal.
 - **Guards.** `campDisposalProblem` now checks cover in every week a trip covers (one
   for the camp and contests, one or two for a mission), whether or not that week has a
   match.
 - **No screen.** Until [#999](https://github.com/ch-leon/nrl-sim/issues/999), the
   `?e2e` build exposes `window.__nrlMissions` (`send(missionId, playerId, ask)` and
   `callHome()`), which run the same preview and confirm in one step.
+
+Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`,
+`bushBusSeed` and `bushBusMaxAge` in `src/systems/missions.ts`; `missionFinds` in
+`src/systems/playerCareer.ts`; the pin on `src/ui/screens/recruit.ts`):
+
+- **The ask.** Four groups, not three: forwards, halves, hooker and outside backs
+  (`MISSION_ASKS`, one per `POSITION_GROUPS` value), as #995 built the preview. The
+  out record keeps it (`ask`).
+- **The preview** says, for the recruit, the group asked for, the rating range and the
+  age cap, never who. The range is `{ target, low, high }`: `target` is `poolTarget`
+  rounded, and `low`–`high` is every overall a yearly-list free agent can land on
+  around it (two ±8 rolls, then each stat ±6: target ±22, clamped to the stat range;
+  `freeAgentRange`). Most land within about 8 of the target. The range and the age
+  cap are worked out as the club stands at the preview; the recruit is made at the
+  return, from the club as it stands then (a Scout Office upgraded or sold while he is
+  away moves both).
+- **The recruit** is made as the last week settles, inside `settleMissions`'s state
+  change, so the slot's save carries the receipt and the recruit together. One player:
+  a position drawn from the group asked for, the yearly list's quality
+  (`generateFreeAgent` around `poolTarget`), and, with a level-3 Scout Office, an age
+  from 17 to 21 (otherwise the generator's usual 17–36). He takes the next career id
+  (`admitGeneratedPeople`) and joins the open pool, off the shortlist. The receipt's
+  reward is `{ kind: 'recruit', playerId, playerName }`.
+- **The seed** is a hash of the career's `scheduleSeed`, the mission id, and the season
+  and calendar count it left in (`out.season`, `out.leftAt`). `rngSeed` is never read
+  or moved, so a career sends the bus and plays the same matches as one that doesn't;
+  a reload or a retried save makes the same man once.
+- **Pinned.** `missionFinds` lists the recruits a receipt from the career's season
+  names. While he is in the open pool he is on the Recruit list (`discoveredFreeAgents`
+  counts him as pinned, beside juniors, released players and old boys) and at the top of
+  it, above the shortlist and on the whole list, marked "Found by" with the finder's
+  surname (the full name is in the tooltip), so the player's own name keeps its room on
+  a phone. Signed, or gone to a rival, he is not in the pool and not listed. At the
+  next yearly list the season has turned over, the receipt is last season's and he is
+  an ordinary pool player: listed only if that list draws him.
+- **The return line** names the recruit's group with its article ("a half", "an
+  outside back").
 
 ### Hooks for other stages
 
@@ -506,7 +543,8 @@ that open their existing booking screens.
 - **Coming back.** A News line and a toast, and the receipt on the Missions screen.
 - **Recruit.** SEND THE SCOUTS sits in the Recruit header beside Sort, with its
   price. The line under the header says how many times they have gone this season.
-  A Bush Bus recruit is marked "Found by" the player.
+  A Bush Bus recruit is marked "Found by" the player (built in #998: the surname on
+  the chip, the full name in its tooltip).
   Built in [#994](https://github.com/ch-leon/nrl-sim/issues/994): the button's second
   line is the price, or why it can't go ("Needs a Scout Office", "Need 12 more
   Smarts", "Finish the week first" while a week is settling or a match is parked,
