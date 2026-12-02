@@ -14,8 +14,10 @@ import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
+import { DIFFICULTIES } from '../../src/config';
 import {
-  clubMatchesIn, firstGradeIds, missionCandidates, missionOptions, previewMission, type MissionPreview,
+  applyMission, callMissionHome, clubMatchesIn, firstGradeIds, missionCandidates, missionOptions, missionReturnNotices, missionReturnText,
+  previewCallHome, previewMission, settleMissions, type MissionPreview,
 } from '../../src/systems/missions';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
@@ -332,6 +334,58 @@ describe('who can go', () => {
     expect(changeChallenge(out, 'showground', { kind: 'book', participantId: goer.id }))
       .toMatchObject({ ok: false, reason: 'ineligible', message: expect.stringMatching(/commitment/) });
     expect(changeChallenge(s, 'showground', { kind: 'book', participantId: goer.id }).ok).toBe(true);
+  });
+});
+
+describe('send and return, pure (#997)', () => {
+  it('sending debits the fare, uses the offer and puts him away from the current count', async () => {
+    await leagueCareer();
+    const s = ready(until(5));
+    const p = preview(s, 'roundabout');
+    const sentNow = applyMission(s, p);
+    expect(sentNow.clubLoop.missions.offers.map(o => o.missionId)).toEqual(['bushBus']);
+    expect(sentNow.clubLoop.missions.out).toEqual({ missionId: 'roundabout', playerId: p.playerId, playerName: p.playerName,
+      season: s.season, leftAt: 4, weeksToGo: 1, ask: null, smartsPaid: 0 });
+    expect(sentNow.clubLoop.smarts).toBe(s.clubLoop.smarts);
+    expect(sentNow.lineup).toBe(s.lineup);
+    expect(awayPlayerIds(sentNow).has(p.playerId)).toBe(true);
+  });
+
+  it('counts a two-week trip down once, then pays the Roundabout $3,000 on every difficulty, never touching the dice', async () => {
+    await leagueCareer();
+    const s = until(5);
+    const id = ace(s).id;
+    const twoWeeks = sent(s, 'roundabout', id, 2);
+    const counted = settleMissions(twoWeeks);
+    expect(counted.returned).toBeNull();
+    expect(counted.state.clubLoop.missions.out).toMatchObject({ weeksToGo: 1 });
+    expect(counted.state.money).toBe(s.money);
+    for (const difficulty of DIFFICULTIES) {
+      const out = { ...sent(s, 'roundabout', id, 1), settings: { ...s.settings, difficulty } };
+      const { state, returned } = settleMissions(out);
+      expect(returned).toEqual({ missionId: 'roundabout', playerId: id, playerName: ace(s).name, season: s.season,
+        leftAt: 4, backAt: 4, calledHome: false, reward: { kind: 'cash', amount: 3000 } });
+      expect(state.money).toBe(s.money + 3000);
+      expect(state.finance.find(f => f.season === s.season)!.other).toBe(out.finance.find(f => f.season === s.season)!.other + 3000);
+      expect(state.rngSeed).toBe(s.rngSeed);
+      expect(state.clubLoop.missions.out).toBeNull();
+      expect(missionReturnNotices(returned)).toEqual([{ text: missionReturnText(returned!), kind: 'success', from: 'coach' }]);
+    }
+    expect(settleMissions(s)).toEqual({ state: s, returned: null });
+  });
+
+  it('calling home brings nothing and refunds nothing', async () => {
+    await leagueCareer();
+    const s = until(5);
+    const out = { ...sent(s, 'roundabout', ace(s).id, 1) };
+    out.clubLoop = { ...out.clubLoop, missions: { ...out.clubLoop.missions, out: { ...out.clubLoop.missions.out!, smartsPaid: 5 } } };
+    const home = callMissionHome(out);
+    expect(home.clubLoop.missions.out).toBeNull();
+    expect(home.clubLoop.missions.log).toEqual([expect.objectContaining({ calledHome: true, reward: null, backAt: 4 })]);
+    expect(home.clubLoop.smarts).toBe(out.clubLoop.smarts);
+    expect(home.money).toBe(out.money);
+    expect(previewCallHome(s)).toMatchObject({ ok: false, reason: 'none' });
+    expect(previewCallHome(out)).toMatchObject({ ok: true, preview: { smartsPaid: 5, backWeek: 5 } });
   });
 });
 

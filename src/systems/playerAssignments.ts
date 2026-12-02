@@ -182,10 +182,13 @@ export function campDisposalProblem(state: GameState, playerId: string): string 
   for (const r of clubReservations(state)) {
     if (r.away && r.title === CAMP_RULES.title) return 'Finish the Skills Camp interval before changing the squad.';
     if (playerId === r.playerId) return r.away ? `This player is away at ${r.title}.` : `Cancel this player’s ${r.title} booking before moving him.`;
-    const projection = (outgoingId?: string) => projectCampDeparture(state,{participantId:r.playerId},r.week,outgoingId,r.id,r.title);
-    const after = projection(playerId);
-    if (after.coverCount < CAMP_RULES.minSquad && after.coverCount < projection().coverCount)
-      return `Arrange enough cover for ${r.title} before moving this player.`;
+    // Every week the trip covers: one for the camp and the contests, one or two for a mission (#997).
+    for (let week = r.week; week <= r.lastWeek; week++) {
+      const projection = (outgoingId?: string) => projectCampDeparture(state,{participantId:r.playerId},week,outgoingId,r.id,r.title);
+      const after = projection(playerId);
+      if (after.coverCount < CAMP_RULES.minSquad && after.coverCount < projection().coverCount)
+        return `Arrange enough cover for ${r.title} before moving this player.`;
+    }
   }
   return null;
 }
