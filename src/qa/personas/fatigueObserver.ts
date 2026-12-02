@@ -3,7 +3,7 @@ import type { Events } from '../../core/events';
 import type { GameState } from '../../core/state';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { resolveLineup } from '../../systems/lineup';
-import { clubReservations } from '../../systems/playerAvailability';
+import { clubReservations, reservationCovers } from '../../systems/playerAvailability';
 import { injuryRecoveryPerWeek } from '../../systems/training';
 import { recoverWeeklyFatigue, weeklyFatigueOf } from '../../systems/weeklyFatigue';
 
@@ -64,7 +64,7 @@ function project(state: GameState) {
   const fatigue = recoverWeeklyFatigue(state);
   const injuryRecovery = injuryRecoveryPerWeek(state.facilities);
   // At a decision point a booking is a projected absence, not yet a fact.
-  const away = new Set(clubReservations(state).filter(r => r.away || r.week === state.week).map(r => r.playerId));
+  const away = new Set(clubReservations(state).filter(r => r.away || reservationCovers(r, state.week)).map(r => r.playerId));
   const squad = state.squad.map(p => ({...p, injuredWeeks:Math.max(0,p.injuredWeeks-injuryRecovery)}));
   const chosen = resolveLineup(state.lineup,squad,away);
   const attach = (ids: (string | null)[], role: Role) => ids.flatMap((id,at) => id ? [{

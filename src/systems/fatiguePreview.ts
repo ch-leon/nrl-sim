@@ -4,12 +4,12 @@ import type { GameState } from '../core/state';
 import { WEEKLY_FATIGUE } from '../data/cards';
 import { leagueSeasonView, type LeagueFixtureView } from './leagueSeasonView';
 import { resolveLineup } from './lineup';
-import { clubReservations } from './playerAvailability';
+import { clubReservations, reservationCovers } from './playerAvailability';
 import { injuryRecoveryPerWeek } from './training';
 import { addBonusEventFatigue, applyMatchWeeklyFatigue, recoverWeeklyFatigue, weeklyFatigueOf } from './weeklyFatigue';
 
-type DatedFixture = LeagueFixtureView & { slot: number };
-interface FatigueFixture { id: string; week: number; label: string }
+export type DatedFixture = LeagueFixtureView & { slot: number };
+export interface FatigueFixture { id: string; week: number; label: string }
 interface FatigueAppearance { before: number; after: number; interchange: boolean }
 
 export interface WeeklyFatiguePreview {
@@ -24,7 +24,8 @@ export function crossedFatigueLines(before: number, after: number): number[] {
     .filter(line => (before > line) !== (after > line)).reverse();
 }
 
-function fixtureText(state: GameState, match: DatedFixture): FatigueFixture {
+/** A dated club fixture as "Round 6 v Rivals" (a cup tie names its stage). Missions name the matches missed the same way. */
+export function fixtureText(state: GameState, match: DatedFixture): FatigueFixture {
   const { fixture } = match;
   const rivalId = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
   const opponent = state.league.clubs.find(c => c.id === rivalId)?.name ?? rivalId;
@@ -54,7 +55,7 @@ export function previewWeeklyFatigue(
   for (let week = state.week; week <= (league?.slot ?? eventWeek ?? 0); week++) {
     // Save & exit can return to the club with this week's recovery already applied.
     if (week !== state.week || !currentWeekRecovered) projected = recoverWeeklyFatigue(projected);
-    const away = new Set(reservations.filter(r => r.week === week).map(r => r.playerId));
+    const away = new Set(reservations.filter(r => reservationCovers(r, week)).map(r => r.playerId));
     if (league?.slot === week) {
       result.kickoff = projected.cardWeek!.weeklyFatigue;
       result.awayAtKickoff = away;

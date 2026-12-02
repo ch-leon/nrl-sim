@@ -2,8 +2,9 @@
 
 Stage 3a of the club loop, approved by Leon on 2 December 2026 with the choices
 listed under Decisions. Work item PP-23 (Stage 3: missions and sponsors) covers this
-and the sponsors spec (Stage 3b), which is written separately. Nothing here is built
-yet.
+and the sponsors spec (Stage 3b), which is written separately. Built so far: the save
+([#992](https://github.com/ch-leon/nrl-sim/issues/992)) and the mission rules
+([#995](https://github.com/ch-leon/nrl-sim/issues/995)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -143,16 +144,24 @@ A mission on offer takes a squad player who is:
 - covered: see Cover and guards.
 
 `missionOptions` gives every open offer the reason it can't be taken, and
-`missionCandidates` gives every player the reason he can't go, or none:
+`missionCandidates` gives every player the reason he can't go, or none
+(`src/systems/missions.ts`, built in [#995](https://github.com/ch-leon/nrl-sim/issues/995)):
 
 | Reason | When |
 | --- | --- |
+| `closed` | Not a League career with the club loop on, or the season is not running |
 | `out` | A mission is already out |
+| `too-early` | Before Week 5 (Round 1) |
 | `too-late` | It could not be back before the finals |
+| `locked` | The mission needs a building that is not placed (the Bush Bus's Scout Office) |
 | `short` | Too little Smarts (with how much more) |
-| `away`, `injured`, `suspended`, `booked` | The player (with what he is booked on) |
+| `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
 | `not-first-grade` | The player is not one of the best nine |
 | `no-cover` | Sending him would leave fewer than 13 for a match (naming the match) |
+
+`previewMission` also refuses `not-offered` (no open offer for the mission),
+`selection` (the player is not in the squad) and `ask` (the Bush Bus needs a position
+group; the Roundabout takes none).
 
 ### Time away and the calendar
 
@@ -167,6 +176,12 @@ in Week 6 and the Invitational in Week 14, as now.
   costs that match. A cup week costs the tie if the club is still in the cup, and
   nothing if it is not. Any two weeks in a row from Week 5 hold at least one league
   match.
+- **The cup's first round** is drawn as Week 6 settles. A two-week mission leaving in
+  Week 6 reads the club's Week 7 tie from that same draw, worked out from the saved
+  entry; a bye is no match. Later rounds are drawn before any mission could cover
+  them.
+- **The camp leaves with Week 5's match**, so through Week 5 the camper is booked,
+  not yet away. Either way he can't go on a mission that covers Week 5.
 - **No clash with the camp and contests.** A player booked for the camp or a contest
   can't go on a mission that covers that week, and the camp and contest booking
   screens refuse a player who is away. Different players can be away in the same
@@ -216,7 +231,10 @@ and the action in `src/systems/missionCommit.ts`.
 
 - `previewMission` is the one calculation: who goes, every match missed, the week he
   is back for, the price and the Smarts left, and what comes back. It refuses with
-  the reasons above, and when the mission is not on offer.
+  the reasons above, and when the mission is not on offer. For the Bush Bus, #995's
+  preview names the group asked for and the age cap (21 at Scout Office level 3);
+  [#998](https://github.com/ch-leon/nrl-sim/issues/998) adds the rating range with
+  the recruit's rules.
 - `confirmMission` recomputes the preview against the live career and applies
   nothing if anything changed, returning the new preview. It refuses under the same
   holds as a drill (a settling slot, a parked match, a failed or unsaved settlement:
@@ -321,6 +339,14 @@ Player absence is read through the one existing place: `clubReservations` and
 `awayPlayerIds` (`src/systems/playerAvailability.ts`) gain missions as a third
 source, and a reservation covers a run of weeks, not one. Everything that already
 asks who is away (match day, training, lineup, drills, sales) then follows.
+
+Built in [#995](https://github.com/ch-leon/nrl-sim/issues/995): a reservation runs
+from `week` to `lastWeek`, both counted (`reservationCovers`); the camp and the
+contests cover one week. The mission that is out is listed from the current week to
+the last of its weeks to go, always away. The cover projection
+(`projectCampDeparture`), the match boosters and the fatigue preview count everyone
+whose reservation covers the week. Save validation compares a mission out only with
+the camp and contests, never with its own reservation.
 
 ### Version and migration
 
