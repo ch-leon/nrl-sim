@@ -190,7 +190,10 @@ stage's to decide; `supporterMilestoneReached(state, id)` is what it reads.
 An outreach day spends Snags and brings supporters in. The catalogue is
 `OUTREACH_DAYS` in `src/data/outreach.ts`; the rules are in
 `src/systems/outreach.ts` and the action that saves a day is
-`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is.
+`src/systems/outreachCommit.ts`, built the way Stage 1's drill action is. Built in
+[#985](https://github.com/ch-leon/nrl-sim/issues/985). A day moves
+`GameState.reputation` by its supporters ÷ 30 (one or two points), capped at 100.
+The waits count calendar slots (`elapsedIntervals`), which carry on across seasons.
 
 | Unlocked by | Outreach day | Cost | Supporters | Also needs |
 | --- | --- | ---: | ---: | --- |
