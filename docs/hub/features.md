@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Club loop gear effects.** The Noggin Bucket shortens a match injury by a week, with at least one week out. The Quiet Mouthguard takes a week off a ban and can get a one-week charge thrown out. The Moon Boot lets an injured player run stat drills at his usual rate, and Industrial Strapping Tape adds a week of recovery each week. Gear needs to wear in first, and the coach gets a News line when it helps. [Stage 4 spec](../specs/club-loop-stage-4.md)
+- **Club loop gear effects.** The Noggin Bucket shortens a match injury by a week, with at least one week out. The Quiet Mouthguard takes a week off a ban and can get a one-week charge thrown out. The Moon Boot lets an injured player run stat drills at his usual rate, and Industrial Strapping Tape adds a week of recovery each week. Gear needs to wear in first, and the coach gets a News line when it helps. [PR #1046](https://github.com/ch-leon/nrl-sim/pull/1046)
 
 - **Club loop: wear, swap and take off gear.** The kit bag now tracks who wears each item. A signed squad player can wear one item at a time, with free changes between matches while he's at the club. Gear wears in after the next League slot settles. When a player is sold, released, out of contract or retired, his gear returns to the bag with a News line. The Kit bag screen comes in a later Stage 4 issue. [#1007](https://github.com/ch-leon/nrl-sim/issues/1007)
 
