@@ -8,7 +8,7 @@ import { bus } from '../core/events';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { getState, loadState, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
-import { MISSIONS, type MissionId } from '../data/missions';
+import type { MissionId } from '../data/missions';
 import type { PositionGroup } from '../data/player';
 import { drillHeldProblem } from './drillCommit';
 import {
@@ -20,7 +20,7 @@ export type MissionConfirmResult =
   | { ok: true; state: GameState; preview: MissionPreview }
   /** The offer, the squad, the balance or the calendar moved since the preview: nothing was applied. */
   | { ok: false; reason: 'changed'; message: string; preview: MissionPreview }
-  | { ok: false; reason: 'held' | 'storage' | 'not-built'; message: string }
+  | { ok: false; reason: 'held' | 'storage'; message: string }
   | MissionRefusal;
 
 export type CallHomeResult =
@@ -60,9 +60,6 @@ export function captureMissionPreview(missionId: MissionId, playerId: string,
 export function confirmMission(preview: MissionPreview): MissionConfirmResult {
   const held = missionHeldProblem();
   if (held) return { ok: false, ...held };
-  // The Bush Bus comes home with a recruit, and the recruit is #998's.
-  if (MISSIONS[preview.missionId]?.reward.kind !== 'cash')
-    return { ok: false, reason: 'not-built', message: `${MISSIONS[preview.missionId]?.name ?? 'That job'} isn't running yet.` };
   const source = getState();
   const fresh = previewMission(source, preview.missionId, preview.playerId, preview.ask);
   if (!fresh.ok) return fresh;

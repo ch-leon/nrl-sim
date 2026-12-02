@@ -1,9 +1,10 @@
 // src/systems/missions.ts — the club loop's mission rules (#995,
 // docs/specs/club-loop-stage-3a.md: Missions, Who can go, Time away, Send and
-// return). Pure: no store, no dice, nothing saved and nothing the match engine
+// return). Pure: no store, never the shared dice, nothing saved and nothing the match engine
 // reads. Offers turn up and lapse in missionOffers.ts (#996). Sending, the weekly
-// count and the return are here (#997); missionCommit.ts confirms the same
-// previewMission the coach was shown, and time.ts settles the return with the slot.
+// count and the return are here (#997), and the Bush Bus's recruit (#998);
+// missionCommit.ts confirms the same previewMission the coach was shown, and
+// time.ts settles the return with the slot.
 import type { Events } from '../core/events';
 import type { GameState, MissionOffer, MissionOut, MissionReceipt, Player } from '../core/state';
 import { emptyFinance } from '../core/state';
@@ -14,7 +15,7 @@ import {
   MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS, missionReservationId,
   type MissionDef, type MissionId,
 } from '../data/missions';
-import { overallRating, POSITION_GROUPS, type PositionGroup } from '../data/player';
+import { freeAgentRange, generateFreeAgent, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
 import { CAMP_RULES } from '../data/playerAssignments';
 import { clubLoopOn } from './clubLoop';
 import { fixtureText, type FatigueFixture } from './fatiguePreview';
@@ -23,6 +24,10 @@ import { isFieldable } from './lineup';
 import { drawOpenCup } from './openCup';
 import { projectCampDeparture } from './playerAssignments';
 import { clubReservations, reservationCovers } from './playerAvailability';
+import { poolTarget } from './freeagency';
+import { admitGeneratedPeople } from './playerCareer';
+import { scoutOfficeLevel } from './recruitRefresh';
+import { makeRng } from '../utils/rng';
 
 /** The Bush Bus recruit is 21 or under when the Scout Office is at this level. */
 export const BUSH_BUS_YOUNG_LEVEL = 3;
@@ -63,8 +68,12 @@ export interface MissionRefusal {
 
 export type MissionRewardPreview =
   | { kind: 'cash'; amount: number }
-  /** The recruit's group, and his age cap at Scout Office level 3. #998 makes him. */
-  | { kind: 'recruit'; group: PositionGroup; maxAge: number | null };
+  /**
+   * The Bush Bus recruit, never who (#998): the group asked for, every overall he
+   * can land on around the yearly list's quality (`target`, as the club stands
+   * today), and his age cap at Scout Office level 3 (null: any age).
+   */
+  | { kind: 'recruit'; group: PositionGroup; rating: { target: number; low: number; high: number }; maxAge: number | null };
 
 export interface MissionPreview {
   missionId: MissionId;
@@ -226,7 +235,6 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
   if (block) return refuse(block.reason, `${player.name}: ${missionBlockText(block)}`, block);
   const weeks = missionWeeks(state.week, mission);
   const price = cost(mission);
-  const scoutLevel = state.facilities.reduce((m, f) => f.defId === 'scoutOffice' ? Math.max(m, f.level) : m, 0);
   return {
     ok: true,
     preview: {
@@ -240,9 +248,15 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
       cost: price,
       balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - price[c]])) as Record<ClubCurrency, number>,
       reward: mission.reward.kind === 'cash' ? { kind: 'cash', amount: mission.reward.amount }
-        : { kind: 'recruit', group: ask!, maxAge: scoutLevel >= BUSH_BUS_YOUNG_LEVEL ? BUSH_BUS_MAX_AGE : null },
+        : { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) },
+          maxAge: bushBusMaxAge(state) },
     },
   };
+}
+
+/** The Bush Bus recruit's age cap: 21 with a level-3 Scout Office, otherwise none. */
+export function bushBusMaxAge(state: Pick<GameState, 'facilities'>): number | null {
+  return scoutOfficeLevel(state) >= BUSH_BUS_YOUNG_LEVEL ? BUSH_BUS_MAX_AGE : null;
 }
 
 // ── Send and return (#997) ───────────────────────────────────────────────────
@@ -329,11 +343,20 @@ export function settleMissions(state: GameState): MissionReturn {
   if (out.weeksToGo > 1)
     return { state: { ...state, clubLoop: { ...state.clubLoop, missions: { ...m, out: { ...out, weeksToGo: 1 } } } }, returned: null };
   const mission = MISSIONS[out.missionId];
-  // The Bush Bus's recruit is #998's; until then the bus can't be sent (missionCommit.ts).
-  if (mission.reward.kind !== 'cash') throw Error(`${mission.name} has no return built yet.`);
+  const back = { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
+    leftAt: out.leftAt, backAt: calendarCount(state), calledHome: false };
+  if (mission.reward.kind === 'recruit') {
+    // The Bush Bus (#998): one recruit, admitted to the open pool with the receipt that names him.
+    const found = bushBusRecruit(state, out);
+    const receipt: MissionReceipt = { ...back, reward: { kind: 'recruit', playerId: found.player.id, playerName: found.player.name } };
+    return {
+      state: { ...state, freeAgents: [...state.freeAgents, found.player], playerPopulation: found.playerPopulation,
+        clubLoop: { ...state.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } },
+      returned: receipt,
+    };
+  }
   const amount = mission.reward.amount;
-  const receipt: MissionReceipt = { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
-    leftAt: out.leftAt, backAt: calendarCount(state), calledHome: false, reward: { kind: 'cash', amount } };
+  const receipt: MissionReceipt = { ...back, reward: { kind: 'cash', amount } };
   // Booked once, as income on this season's books (`mission: roundabout` falls on the Other line).
   const finance = state.finance.some(f => f.season === out.season) ? state.finance : [...state.finance, emptyFinance(out.season)];
   return {
@@ -344,20 +367,62 @@ export function settleMissions(state: GameState): MissionReturn {
   };
 }
 
+/**
+ * The Bush Bus's own stream (#998): the career's schedule seed (set once when the
+ * League career starts, saved, and the same every season), the mission and the slot
+ * it left in. `clubId` is 'player' in every career, so it can't tell careers apart.
+ */
+export function bushBusSeed(state: Pick<GameState, 'competitions'>, out: Pick<MissionOut, 'missionId' | 'season' | 'leftAt'>): number {
+  let hash = 2166136261;
+  for (const char of `mission:${state.competitions?.leagueCareer?.scheduleSeed ?? 0}:${out.missionId}:${out.season}:${out.leftAt}`)
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
+/**
+ * The Bush Bus recruit (#998), made as the mission comes back: one player in the
+ * group asked for, at the yearly list's quality (`poolTarget`) and, with a level-3
+ * Scout Office, 21 or under, with his id given. From the bus's own stream, never
+ * the shared dice, so the same save always finds the same man and no match changes.
+ */
+export function bushBusRecruit(state: GameState, out: MissionOut): { player: Player; playerPopulation: GameState['playerPopulation'] } {
+  const rng = makeRng(bushBusSeed(state, out));
+  const group = out.ask ?? 'forwards';
+  const position = rng.pick(POSITIONS.filter(p => POSITION_GROUPS[p] === group));
+  const maxAge = bushBusMaxAge(state);
+  const opts = maxAge === null ? { position } : { position, age: rng.int(17, maxAge) };
+  const admitted = admitGeneratedPeople(state, [generateFreeAgent(rng, poolTarget(state), opts)]);
+  // The player ids run to 2^53; a career never runs out.
+  if (!admitted) throw Error('No player id left for the Bush Bus recruit.');
+  return { player: admitted.players[0]!, playerPopulation: admitted.playerPopulation };
+}
+
+/** "a forward", "an outside back": the recruit's group in the bus's return line. */
+const GROUP_ONE: Readonly<Record<PositionGroup, string>> = { forwards: 'a forward', halves: 'a half', hooker: 'a hooker', 'outside-backs': 'an outside back' };
+
 const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) => string>> = {
   roundabout: (player, reward) => `${player} cut the ribbon, shook the mayor's hand and went round four times looking for the exit. `
     + `The council paid up: ${reward}.`,
-  // #998 writes the bus's line with its recruit.
-  bushBus: player => `${player} is home from the bush.`,
+  bushBus: (player, reward) => `${player} is home with a sunburn, a casserole dish and ${reward}, `
+    + `who just kept getting on the bus. He's on the Recruit list.`,
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
   bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`,
 };
 
-/** The News line and toast for a mission that has come back. */
-export function missionReturnText(receipt: MissionReceipt): string {
-  const reward = receipt.reward?.kind === 'cash' ? fmtMoney(receipt.reward.amount) : '';
+/**
+ * The News line and toast for a mission that has come back. The Bush Bus names its
+ * recruit's group from `state`, the career he came back to.
+ */
+export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameState, 'freeAgents' | 'squad'>): string {
+  const r = receipt.reward;
+  let reward = '';
+  if (r?.kind === 'cash') reward = fmtMoney(r.amount);
+  else if (r?.kind === 'recruit') {
+    const found = [...(state?.freeAgents ?? []), ...(state?.squad ?? [])].find(p => p.id === r.playerId);
+    reward = `${found ? GROUP_ONE[POSITION_GROUPS[found.position]] : 'a recruit'} called ${r.playerName}`;
+  }
   return `${MISSIONS[receipt.missionId].name}: ${RETURN_LINES[receipt.missionId](receipt.playerName, reward)}`;
 }
 
@@ -367,6 +432,6 @@ export function missionCalledHomeText(receipt: Pick<MissionReceipt, 'missionId' 
 }
 
 /** One News line and toast for a mission that came back with the slot. */
-export function missionReturnNotices(returned: MissionReceipt | null): Events['ui:notify'][] {
-  return returned ? [{ text: missionReturnText(returned), kind: 'success', from: 'coach' }] : [];
+export function missionReturnNotices(returned: MissionReceipt | null, state?: Pick<GameState, 'freeAgents' | 'squad'>): Events['ui:notify'][] {
+  return returned ? [{ text: missionReturnText(returned, state), kind: 'success', from: 'coach' }] : [];
 }

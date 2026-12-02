@@ -15,6 +15,7 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
 import { DIFFICULTIES } from '../../src/config';
+import { poolTarget } from '../../src/systems/freeagency';
 import {
   applyMission, callMissionHome, clubMatchesIn, firstGradeIds, missionCandidates, missionOptions, missionReturnNotices, missionReturnText,
   previewCallHome, previewMission, settleMissions, type MissionPreview,
@@ -71,6 +72,12 @@ function preview(s: GameState, missionId: MissionId, playerId = ace(s).id): Miss
   const result = previewMission(s, missionId, playerId, missionId === 'bushBus' ? 'forwards' : null);
   if (!result.ok) throw Error(result.message);
   return result.preview;
+}
+
+function rating(s: GameState): { target: number; low: number; high: number } {
+  const reward = preview(s, 'bushBus').reward;
+  if (reward.kind !== 'recruit') throw Error('expected a recruit');
+  return reward.rating;
 }
 
 /** The club's own scheduled fixture labels by week, read straight from the season view. */
@@ -402,11 +409,17 @@ describe('what the club needs', () => {
     expect(preview(ready(s, { smarts: 0, scout: 0 }), 'roundabout').cost.smarts).toBe(0);
   });
 
-  it('caps the Bush Bus recruit at 21 with a level-3 Scout Office', async () => {
+  it('caps the Bush Bus recruit at 21 with a level-3 Scout Office, and gives the yearly list\'s rating range, never who (#998)', async () => {
     await leagueCareer();
     const s = until(5);
-    expect(preview(ready(s, { scout: 2 }), 'bushBus').reward).toEqual({ kind: 'recruit', group: 'forwards', maxAge: null });
-    expect(preview(ready(s, { scout: 3 }), 'bushBus').reward).toEqual({ kind: 'recruit', group: 'forwards', maxAge: 21 });
+    for (const scout of [1, 2, 3] as const) {
+      const at = ready(s, { scout });
+      const target = Math.round(poolTarget(at));
+      expect(preview(at, 'bushBus').reward).toEqual({ kind: 'recruit', group: 'forwards',
+        rating: { target, low: target - 22, high: target + 22 }, maxAge: scout === 3 ? 21 : null });
+    }
+    // Each Scout Office level lifts the range, as it lifts the yearly list.
+    expect(rating(ready(s, { scout: 2 })).target).toBeGreaterThan(rating(ready(s, { scout: 1 })).target);
   });
 
   it('needs the ask for the Bush Bus and none for the Roundabout', async () => {
