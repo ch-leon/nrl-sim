@@ -294,7 +294,7 @@ collection or title-defence goals instead of endlessly inflating enemy stats.
 | Invitation/access | Opens a next goal, with permanent unlocks distinct from annual qualification. |
 | Gear — later | Boots/headgear with visible, preferably situational boosts. Requires a separate equipment, effect and balance design. |
 
-The League career gear concept is boots and headgear with one slot per player and initial effects outside the match engine. The [Card week movable-trait idea](card-week-specs-draft.md#later-gear-sponsors-training-and-boosters) remains undecided and is tracked in [PR #948](https://github.com/ch-leon/nrl-sim/pull/948).
+Gear is specified in [club loop Stage 4](club-loop-stage-4.md), approved on 2 December 2026: one gear concept for every career, a thing the club owns and one player wears, with effects outside the match engine at first. It replaces the separate [Card week movable-trait idea](card-week-specs-draft.md#later-gear-sponsors-training-and-boosters) and the separate system in the [Card Week gear spec](945-roguelite-gear.md), which is on hold.
 
 One event may reward both player and club: the prop gets XP and a badge while
 the club receives a sponsor opportunity. Do not promise every type for every event.

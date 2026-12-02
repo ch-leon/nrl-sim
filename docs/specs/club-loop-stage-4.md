@@ -1,0 +1,384 @@
+# Club loop — Stage 4
+
+Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
+the eight choices listed under Decisions. Nothing here is built yet.
+
+Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
+gives to a player. It is the last stage of the club loop, after
+[Stage 1](club-loop-stage-1.md) (currencies and drills), Stage 2 (supporters and
+outreach, [approved](club-loop-stage-2.md)), Stage 3a (missions,
+[approved](club-loop-stage-3a.md)) and Stage 3b (sponsors, being written
+separately). Scope is League careers with Card
+Week off (`clubLoopOn`). The numbers are playtest defaults.
+
+Stage 4 ships in nine issues, built in order. The pull request that landed this
+spec also pointed the roadmap and the two older gear specs at it.
+
+| Issue | Adds | Section |
+| --- | --- | --- |
+| [#1006](https://github.com/ch-leon/nrl-sim/issues/1006) | The catalogue, the saved kit bag and the one way to hand gear out | The first set, Save section |
+| [#1007](https://github.com/ch-leon/nrl-sim/issues/1007) | Wearing, swapping and taking off, and gear coming back when a player leaves | Wearing gear |
+| [#1008](https://github.com/ch-leon/nrl-sim/issues/1008) | Injury, ban and drill effects | What gear does |
+| [#1009](https://github.com/ch-leon/nrl-sim/issues/1009) | The boot deal and White Boots, paid after a match | What gear does |
+| [#1010](https://github.com/ch-leon/nrl-sim/issues/1010) | Old Bluey's Scrum Cap at the season rollover | What gear does |
+| [#1011](https://github.com/ch-leon/nrl-sim/issues/1011) | The Kit bag screen, and gear on Squad, the player card and Lineup | On screen |
+| [#1012](https://github.com/ch-leon/nrl-sim/issues/1012) | Gear handed out by things already in the game. This switches gear on | Where gear comes from |
+| [#1013](https://github.com/ch-leon/nrl-sim/issues/1013) | Nan's Scarf, found on the Show and Tell mission (waits for [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) | Hooks |
+| [#1014](https://github.com/ch-leon/nrl-sim/issues/1014) | Gear handed out by sponsors (waits for Stage 3b) | Hooks |
+
+#1006 to #1012 use only what is already in the game and can be built now, in
+order (decision 8). #1013 and #1014 are filed and marked as waiting.
+
+## Decisions
+
+Leon's choices on 2 December 2026. The reasons are in the section named.
+
+| # | Question | Chosen |
+| --- | --- | --- |
+| 1 | One gear system or two, and what happens to the Card Week gear spec | One. The Card Week gear spec is not built as written, and #945 goes on hold (One gear concept) |
+| 2 | How many things a player wears | One (Wearing gear) |
+| 3 | Where gear comes from | Handed out as rewards only. No shop of any kind (Where gear comes from) |
+| 4 | Gear that speeds player growth | None in the first set (Growth) |
+| 5 | Swapping | Free between matches, and a new item takes a week to wear in (Wearing gear) |
+| 6 | When a player leaves or retires | His gear goes back in the kit bag (Wearing gear) |
+| 7 | Gear that changes a match | Not in Stage 4. Later, one item at a time, through the match lab (Reaching the match) |
+| 8 | When to build | #1006 to #1012 can be built before Stage 3 lands, from rewards already in the game (Where gear comes from) |
+
+## One gear concept
+
+Two specs describe gear two ways. [Career opportunities](career-opportunities.md)
+(sections 8 and 10) has boots and headgear with boosts. The
+[Card Week plan](card-week-specs-draft.md) (D27, pinned by D34) has a trait you can
+move between players, and
+the [Card Week gear spec](945-roguelite-gear.md) (for
+[#945](https://github.com/ch-leon/nrl-sim/issues/945), merged in
+[PR #948](https://github.com/ch-leon/nrl-sim/pull/948) on 2 December) turns that
+into gear cards with their own rules. This spec replaces both with one:
+
+**Gear is a thing the club owns and one player wears.** There is one catalogue
+(`GEAR`), one kit bag in the save, and one set of rules for who wears what. A
+career mode can add its own way to *get* gear. It never adds a second kind of gear.
+
+- **League career.** Stage 4, this spec.
+- **Card Week (D27).** "A trait you can move between players" is what this is: an
+  item with one effect that the coach moves from player to player. If Card Week
+  gets gear, a gear card is a card that puts a catalogue item in the same kit bag,
+  under the same rules. D34 still pins that work until Leon has played Card Week.
+- **The Card Week gear spec** describes a second system: a copy is used up when it is played, it
+  comes off at the end of the season, it has its own saved records, a library
+  shared across careers, and two effects inside the match. None of that gets built
+  as written (decision 1). Leon chose to close PR #948 unmerged; it was merged the
+  same day, before that could happen, so the spec file now opens with an on-hold
+  note pointing here, and #945 is on hold as "Card Week: gear cards hand out
+  kit-bag items".
+- **What carries over from #945.** Kev's Last Pair, and the two match effects (a
+  longer clearing kick, a better first step), become the first candidates for
+  Reaching the match. Kev's specialist session becomes a mission that hands out a
+  catalogue item, under Stage 3a's rules: it turns up, it is not booked. The other ideas in #945's table (wet-weather boots, grip
+  tape, the cup-run drink bottle) wait for the same step.
+
+## The first set
+
+Eight items. Each does one thing, says so on its face, rolls no dice and stays out
+of the match. A club can own one of each. The catalogue is `GEAR` in
+`src/data/gear.ts`.
+
+| Gear | Kind | What it does | Comes from |
+| --- | --- | --- | --- |
+| The Noggin Bucket | Headgear | A match injury to the wearer is one week shorter, never less than one | Win an Open Cup tie |
+| The Quiet Mouthguard | Odd | A ban on the wearer is one week shorter. A one-week ban doesn't stick | Win Big Mick's Break the Line |
+| White Boots | Boots | +30 supporters when the wearer scores a try in a home League match, for the first two such matches a season | Win Mick's Invitational |
+| The Moon Boot | Boots | The wearer can run stat drills while he is injured | One of your players is ruled out for three weeks, the longest a match injury runs |
+| Old Bluey's Scrum Cap | Headgear | The wearer does not retire this off-season, until he is 38 | Win a League title |
+| Sports Store Specials | Boots | A boot deal: 2.5% of the league's match base for every League match the wearer starts ($200 in Local) | Sign the Sports Store sponsor (Stage 3b) |
+| Industrial Strapping Tape | Odd | An injured wearer heals one extra week each week | Sign the Physio Clinic sponsor (Stage 3b) |
+| Nan's Scarf | Odd | +2 Snags a week while the wearer is fit and at the club. Nan runs the raffle | The Show and Tell mission (the school visit, [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) |
+
+Three boots, two headgear and three odd things. Kind is for the picture and the
+shelf it sits on; it changes no rule while a player wears one item (decision 2).
+
+What a season of each is worth, to show the scale:
+
+| Gear | A season, at most |
+| --- | --- |
+| The Noggin Bucket | One week back for each two- or three-week injury the wearer takes (a match injury is one to three weeks) |
+| The Quiet Mouthguard | One week back for each ban |
+| White Boots | +60 supporters. An outreach day is +30; a title is +450 |
+| The Moon Boot | Drill access for the weeks one player is injured. His gain per drill is unchanged |
+| Old Bluey's Scrum Cap | One more season from one player aged 34 to 37 |
+| Sports Store Specials | $3,200 in Local (14 rounds and two finals). A level-1 Sponsor Board pays $240 a match |
+| Industrial Strapping Tape | About half the injury weeks of the one player wearing it |
+| Nan's Scarf | 50 Snags. The cheapest outreach day costs 20 |
+
+### Growth
+
+Stage 1's report shows drills can more than double a squad's growth (101 XP points
+a season against up to 258 from drills), and its one-season playtest is not yet on
+[#547](https://github.com/ch-leon/nrl-sim/issues/547). So nothing in the first set
+raises an XP or drill gain (decision 4). The board's first draft had two that did,
+"Lucky boots" (XP a little faster) and "Kicking boots" (kicking drills give more).
+Both are held back.
+
+The Moon Boot is the one item near growth. It does not raise any gain: it lets one
+injured player keep drilling at his usual rate, under his usual ceilings. #1008 adds
+it to `npm run qa:progression` so #547 has the figure.
+
+Held back until #547 has tuned drills: any item that multiplies a drill gain or XP,
+adds a fourth player to a session, cuts a drill's price, or pays Electrolytes or
+Smarts.
+
+### Not in the first set, and why
+
+- **Morale** (the board's "Lucky mouthguard: morale never drops below a floor").
+  Squad morale moves match strength by up to 10% (`src/match/league/sheets.ts`), so
+  a morale item is a match item. Stage 2 left morale out for the same reason.
+- **Lower injury risk** (the board's "Headgear"). Injuries are rolled inside the
+  match (`injuryChance`, `src/match/league/weather.ts`). The Noggin Bucket shortens
+  the injury after the match instead.
+- **Anything on the salary cap.** The finance work
+  ([#555](https://github.com/ch-leon/nrl-sim/issues/555)) owns the cap.
+
+## Where gear comes from
+
+Gear is handed out. It is never bought: not with cash, not with Snags, and never
+with real money (decision 3, and [tone.md](../hub/tone.md)). There are no random
+drops. Every source shows the item and its effect before the coach commits to
+anything.
+
+| Source | Gear | Built today? |
+| --- | --- | --- |
+| Win an Open Cup tie | The Noggin Bucket | Yes |
+| Win Big Mick's Break the Line | The Quiet Mouthguard | Yes |
+| Win Mick's Invitational | White Boots | Yes |
+| A player ruled out for three weeks | The Moon Boot | Yes |
+| Win a League title | Old Bluey's Scrum Cap | Yes |
+| Sign the Sports Store sponsor | Sports Store Specials | Stage 3b |
+| Sign the Physio Clinic sponsor | Industrial Strapping Tape | Stage 3b |
+| The Show and Tell mission comes back | Nan's Scarf | #1001, after Stage 2 |
+
+- A source hands its item out the next time it happens while the club does not own
+  the item. Wins from before gear existed do not count, and nothing is back-paid.
+- A source whose item is already owned pays what it pays today and nothing more.
+- Five of the eight come from things already in the game, so gear can be built and
+  played before Stage 3 lands (decision 8). The other three sit in the Kit bag as
+  "not yet" until #1013 and #1014.
+- **Nan's Scarf can't be earned on demand.** A mission turns up; it is not a menu
+  (Stage 3a, decision 5). The scarf comes back with the first Show and Tell that
+  returns while the club doesn't own it. A mission called home early brings
+  nothing, the scarf included. Gear adds no trigger of its own: what makes Show
+  and Tell turn up is Stage 2's to decide. If the playtest shows the scarf is too
+  rare, Stage 2's free `awayBus` milestone can post the offer
+  (`postMissionOffer`).
+- The Moon Boot and Stage 3a's Bush Bus share a trigger, a three-week injury. Both
+  happen.
+- The Open Cup entry, the two Mick's contests and the title invitation each gain a
+  line naming the gear on offer, so the reward is known before entry.
+- [#954](https://github.com/ch-leon/nrl-sim/issues/954) (a guaranteed unlock for
+  each title, on hold) may want the Scrum Cap as one of its unlocks. If #954 is
+  built first, the title source moves there.
+
+`grantGear(state, gearId, source)` in `src/systems/gear.ts` is the only way gear
+enters a career. It returns the career with the item in the kit bag, or the career
+unchanged and `alreadyOwned`. It runs inside the change that settles its source, so
+the item and the result it came from are in the same save. Settling the same result
+twice hands out nothing twice, because owning the item is the receipt.
+
+## Wearing gear
+
+- **One item a player** (decision 2), and one wearer an item.
+- **Who can wear.** Any signed squad player who is with the club, fit or not, banned
+  or not. Not an Academy junior waiting to be signed.
+- **Swapping is free** (decision 5). Between matches the coach can put an item on,
+  take it off, or move it to another player as often as he likes. This is D27's
+  point: when a star rests, his gear can go to whoever replaces him.
+- **Wearing in.** An item put on this week starts working once the next League week
+  has settled with it still on. Taking it off is immediate. Without this, an item
+  that fires at one moment (a drill, an injury) would be passed around the whole
+  squad and become a chore. A sample line: "New boots. Give him a week before you
+  expect miracles."
+- **Away.** A player away at a camp, contest or mission keeps his gear on, and it
+  can't be changed until he is back. Nan's Scarf pays only while he is at the club.
+- **When a player leaves** (decision 6). Sold, released, out of contract or retired:
+  his item goes back in the kit bag, unworn, with a News line ("Davo left his
+  Noggin Bucket on the peg."). The club never loses gear.
+- **No wear and tear.** Gear does not break, run out or expire at season's end.
+- **Rivals** have no gear.
+
+### Preview and confirm
+
+Built the way Stage 1's drill action is. `previewGear` is the one calculation: the
+item, the player, what he wears now, what moves where, and when it starts working.
+`confirmGear` recomputes it against the live career and applies nothing if anything
+changed, returning the new preview. It refuses under the same holds as a drill (a
+settling slot, a parked match, a failed or unsaved settlement:
+`drillHeldProblem`). The change is saved through the active slot before it is
+installed. A failed save changes nothing.
+
+## What gear does
+
+`wornGear(state, playerId)` is the one read model: the item a player wears and
+whether it is worn in. Every effect goes through it. Each effect sits in the club
+code that already owns that rule; none is in `src/match`.
+
+| Gear | Where it applies |
+| --- | --- |
+| The Noggin Bucket | `applyMatchInjuries` (`src/systems/matchday.ts`), when the match's injuries are written to the squad |
+| The Quiet Mouthguard | `reviewSuspension` (`src/systems/suspension.ts`), the one place a ban's length is decided |
+| The Moon Boot | `drillCandidates` (`src/systems/drills.ts`): the wearer is not refused as `injured` |
+| Industrial Strapping Tape | `applyInjuries` (`src/systems/training.ts`), with the Physio Centre and Medical Bay |
+| White Boots | After a home League match settles, from the wearer's try tally for that match. Writes reputation +1 (30 supporters) |
+| Sports Store Specials | After a League match settles, as a "Boot deal" line in that match's income (`src/systems/matchIncome.ts`) |
+| Old Bluey's Scrum Cap | `ageAndRetirePlayers` (`src/systems/aging.ts`). The retirement roll is still drawn and its result is set aside, so the season's dice stay in step for everyone else |
+| Nan's Scarf | Stage 2's `weeklyClubIncome`, as its own line beside buildings and supporters |
+
+- An effect that pays after a match (White Boots, the boot deal) is paid in the
+  change that settles the slot, once. A held or parked match pays when it settles. A
+  retried save pays nothing extra. This is Stage 1's payout rule.
+- When an effect fires, the coach is told what it did: "The Noggin Bucket took the
+  worst of it. Davo's out two weeks, not three."
+- White Boots' two-a-season count is saved (Save section). At 3,300 supporters it
+  pays nothing.
+
+## Reaching the match
+
+Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
+for a given squad is the same with gear on or off, and nothing under `src/match`
+reads gear. #1008 adds a test for both.
+
+Gear still changes who is fit, banned or drilled, as drills, Ice baths and the
+Physio Centre do. That changes later matches through the squad, not through the
+engine.
+
+An effect may reach the match later, because boots that kick further are the gear
+people will want. Not in Stage 4, and only this way:
+
+- One item at a time, each its own issue and PR, signed off in the match lab like
+  any [BAK-208](BAK-208-match-rules-and-skills.md) mechanic.
+- No new dice. An item may move a target or a threshold on a roll that already
+  exists. #945's two effects are written this way: up to 2 m on an infield clearing
+  kick from inside the wearer's own 20, and 3 percentage points on the first step of
+  a carry.
+- Every number is a named knob in `src/match/league/tuning.ts` with a row in the
+  [tuning reference](BAK-208-tuning.md).
+- Measured with the balance harness (`balance/README.md`): the same squads with and
+  without the item over many seeds, reporting how often the effect fired, what it
+  changed, and the shift in scoring and win rate.
+- Rivals have no gear, so every match item is pure advantage to the coach. Agree a
+  budget for the whole kit bag before the first one ships. Starting point: a full
+  kit bag moves win rate by less than one level of a coach call does.
+- First candidate: Kev's Last Pair, earned from a Kev's specialist session mission.
+
+## Save section
+
+Stage 4 adds one part to `GameState.clubLoop`.
+
+| Key | Holds |
+| --- | --- |
+| `gear.owned` | The items the club owns, in the order they arrived. Each has its catalogue id, the season and calendar count (`elapsedIntervals`) it arrived, and the source that handed it out |
+| `gear.worn` | For each worn item: the wearer's player id, and the calendar count when he put it on (for wearing in) |
+| `gear.season` | The season, and for that season how many times White Boots has paid |
+
+### Version and migration
+
+The next free save version when #1006 is built. This spec does not pick one: other
+stages are being planned at the same time.
+
+- A new career starts with an empty kit bag.
+- An older save gets an empty kit bag. Wins and injuries from before do not count.
+- When #1014 lands, a career that has already signed a gear sponsor finds that item
+  waiting in the kit bag, with a News line. A signed sponsor is a standing fact, not
+  a past event. A Show and Tell that returned before #1013 is a past event and hands
+  out nothing; the next one does.
+- Save validation refuses an unknown gear id or source, an item owned twice, a worn
+  item that is not owned, a wearer who is not a signed squad player, two items on
+  one player, a calendar count that is negative, fractional or later than the
+  career's calendar, and a White Boots count outside 0 to 2 or for the wrong season.
+  Load, import and export use the same checks.
+- Nothing is saved on the player. A player's gear is read from the kit bag, so
+  rival sheets, free agents and transfers never carry it.
+
+## On screen
+
+- **Squad ▸ ⋯ ▸ Kit bag.** Listed with Drills and Stage 3a's Missions, with a count
+  ("Kit bag 3 of 8"). The screen (`src/ui/screens/kitBag.ts`) shows all eight
+  items. One the club owns has its picture, what it does and who wears it. One it
+  doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
+  Line"). A mission or sponsor item says "Not yet" until #1013 or #1014.
+- **Giving gear out.** Pick an item, then a player. The confirm shows what he wears
+  now, what moves where, and "Works from next week". Cancel changes nothing.
+- **The player card** has a gear line, with the item, its effect, and CHANGE. An
+  item still wearing in says so.
+- **Squad and Lineup** show a small gear icon by a wearer's name.
+- **Pictures.** Each item has a pixel icon drawn in code (`src/ui/clubLoop.ts`), as
+  the currencies do.
+- **When gear arrives.** A toast and a News line with the item, its effect and
+  Mick. "Kit bag's heavier, coach. White Boots. Give them to someone who can back
+  it up."
+- **The Guide.** The Squad page gains gear: one item a player, free to swap, a week
+  to wear in, and where each comes from.
+- **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
+  screen is checked.
+- **Not in Stage 4:** gear drawn on the player in a match. The art can do it later;
+  it is a picture change, not a rule.
+
+Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
+
+- The Quiet Mouthguard: "Can't mouth off at a touch judge with this in. Tested."
+- The Moon Boot: "The hospital said he could keep it. He's very proud."
+- Old Bluey's Scrum Cap: "Smells like 1987. Whoever wears it goes around again."
+- Nan's Scarf: "Hand-knitted. Wrong colours. Nobody's game to say."
+
+## Hooks
+
+What Stage 4 needs from the stages being planned in other sessions.
+
+**Stage 2 ([spec](club-loop-stage-2.md)).**
+
+- `supporterMilestoneReached(state, id)`, already in its spec. No first-set item
+  hangs on a milestone; `gotASong` leads to gear through the Sports Store sponsor,
+  and `wholeTown` stays open for a later item.
+- `weeklyClubIncome` can take a named extra line (Nan's Scarf).
+- One helper that changes reputation and writes the "+30 supporters" line, so White
+  Boots reads like every other source.
+
+**Stage 3a missions ([spec](club-loop-stage-3a.md), approved).** Its spec already leaves the hook: a
+returned mission's receipt in `clubLoop.missions.log`, with the mission and who
+went. Stage 4 uses it as written and asks for nothing new.
+
+- `settleMissions` returns a mission in the change that settles the slot. #1013 calls
+  `grantGear` in that same change, for a Show and Tell that came back and was not
+  called home.
+- The receipt's "what it brought" holds later kinds, so the scarf is recorded there
+  beside the supporters. No save format changes on the missions side.
+- #1013 adds one line to the Show and Tell preview: the scarf and what it does, while
+  the club doesn't own it. After that the preview shows the supporters alone.
+- A player away on a mission keeps his gear on, and it can't be changed until he is
+  back. Stage 3a already keeps an away player out of drills.
+- Only one of the club's best nine can go on a mission, so the wearer of the boot
+  deal or White Boots may be the one who goes. He pays nothing for a match he
+  misses.
+
+**Stage 3b sponsors (not yet written).**
+
+- A stable id for each sponsor, and one question gear can ask: is this sponsor
+  signed?
+- A sponsor's perk can name a gear id. The sponsor's card shows the item and its
+  effect before the coach signs.
+- Signing calls `grantGear` in the same change as the signing.
+- If a deal ends, the club keeps the item.
+- The catalogue board has the Sports Store "stocking" boots and headgear. In this
+  spec it hands over one pair on signing. A shop, even one that takes Snags, is
+  decision 3.
+
+**Both.** Gear enters a career only through `grantGear`. Use the ids in `GEAR`; do
+not write `clubLoop.gear` directly.
+
+## Not in Stage 4
+
+- Gear that changes a match, and gear drawn on players in a match.
+- Gear that speeds growth, and any tuning of drills or XP
+  ([#547](https://github.com/ch-leon/nrl-sim/issues/547)).
+- A gear shop, random drops, upgrades, sets, wear and tear, and selling gear.
+- A second slot.
+- Card Week careers, and the cross-career library in #945.
+- Rivals wearing gear.
