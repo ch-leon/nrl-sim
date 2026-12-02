@@ -312,6 +312,16 @@ Four News cards touch supporters today. Two become outreach days; two stay
 - **Phone.** iPhone Safari in landscape, at normal and large text, as the Drills
   screen is checked.
 
+Built in #987: `src/ui/screens/supporters.ts` (Office ▸ Supporters, listed only in club
+loop careers through the Office tile's `shown` check), the Snags icon in
+`src/ui/clubLoop.ts`, milestone notices from `milestoneNotices` in
+`src/systems/clubLoop.ts` (posted by the weekly payout in `time.ts` and by
+`confirmOutreach`), the Build and facility card lines in `src/ui/screens/build.ts`
+and the Guide's club loop sections in `src/ui/guide/pages.ts`. In a League career the
+ladder page's "Supporters and the board" is the club loop's own section. The board line
+reads the season's saved finals objective, and the next step up from
+`leagueAskStepUp` in `src/systems/board.ts`, for the club's current field.
+
 Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 - Mick, first visit: "That's the hill, coach. Twelve hundred of them, and most

@@ -1295,6 +1295,8 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 @media (max-height: 360px) { .nrl-office-head { display: none; } }
 .nrl-office-status:empty { display: none; }
 .nrl-nav-sheet > .nrl-btn.nrl-office-locked { cursor: default; opacity: 0.55; }
+/* A tile for another kind of career (Supporters outside the club loop, #987). */
+.nrl-nav-sheet > .nrl-btn[hidden] { display: none; }
 .nrl-office-locked .nrl-office-status { white-space: normal; }
 @media (max-width: 560px) { .nrl-nav-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The rise every sheet, popup and match card comes in on (the match and report stylesheets use it too). */

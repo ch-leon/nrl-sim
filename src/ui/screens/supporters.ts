@@ -1,0 +1,270 @@
+// src/ui/screens/supporters.ts — Office ▸ Supporters (#987, docs/specs/club-loop-stage-2.md,
+// On screen). Club loop careers only (League, Card Week off). The left column is the
+// count and what it means: the change since the season started, the next milestone and
+// the ones reached, the Snags balance and the week's Snags split into buildings and
+// supporters, what moves the count and what it already does. The right column is the
+// five outreach days with price, gain and, for one that can't run, why. BOOK DAY in
+// the header (as Drills' RUN DRILL) asks to confirm with the preview
+// captureOutreachPreview took; Confirm hands it to confirmOutreach, then what was gained
+// and any milestone show.
+import { bus } from '../../core/events';
+import { getState, type GameState } from '../../core/state';
+import { divisionForClub } from '../../data/competitionDivisions';
+import { OUTREACH_DAYS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId } from '../../data/outreach';
+import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/supporters';
+import { leagueAskStepUp } from '../../systems/board';
+import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome } from '../../systems/clubLoop';
+import { outreachBlockText, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
+import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
+import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
+import { currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { ensureDrillStyles } from './drills';
+import { ensureScreenStyles } from './recruit';
+
+export const SUPPORTERS_TITLE = 'Supporters';
+
+/** The Office tile's line: "1,230 supporters · 14 Snags". */
+export function supportersStatus(state: Pick<GameState, 'reputation' | 'clubLoop'>): string {
+  return `${supportersText(state.reputation)} supporters · ${state.clubLoop.snags} Snags`;
+}
+
+/** "+30 since the season started", "−60 since the season started", or level. */
+export function seasonChangeText(state: Pick<GameState, 'reputation' | 'clubLoop'>): string {
+  const d = supporterCount(state.reputation) - state.clubLoop.supporters.seasonStart;
+  if (d === 0) return 'Level with the start of the season';
+  return `${d > 0 ? '+' : '−'}${fmtSupporters(Math.abs(d))} since the season started`;
+}
+
+/** What a milestone brings in Stage 2: its gift, and the doors it opens. */
+export function milestoneBrings(m: SupporterMilestone): string {
+  const gift = `${m.giftSnags} Snags from the supporters' club`;
+  if (m.id === 'standingRoom') return `${gift}, and the Grandstand opens`;
+  if (m.id === 'gotASong') return `${gift}. The Razzle coach will take the job, and Club Song Karaoke Night opens`;
+  return gift;
+}
+
+/** The next milestone and how many short, or null when every one is reached. */
+export function nextMilestone(state: Pick<GameState, 'reputation' | 'clubLoop'>): { milestone: SupporterMilestone; short: number } | null {
+  const count = supporterCount(state.reputation);
+  const m = SUPPORTER_MILESTONES.find(x => !state.clubLoop.supporters.reached.includes(x.id));
+  return m ? { milestone: m, short: Math.max(0, m.supporters - count) } : null;
+}
+
+/** "The board asks for top 4 this season. At 1,980 supporters the ask steps up to top 3." */
+export function boardAskText(state: GameState): string {
+  const finals = state.objectives.find(o => o.kind === 'finals');
+  const now = finals ? `The board asks for top ${finals.target} this season.` : 'The board sets its ladder ask when a season starts.';
+  const c = state.competitions;
+  const membership = c?.world ? divisionForClub(c.world, c.instances, state.clubId) : undefined;
+  const step = membership ? leagueAskStepUp(state, membership.instance.entrantIds) : null;
+  return step ? `${now} At ${supportersText(step.reputation)} supporters the ask steps up to top ${step.top}.` : now;
+}
+
+/** The count's lines: what moves it, then what it already does. */
+export const SUPPORTERS_MOVES = [
+  'Results move them: a title, a top-four finish, finals wins, the board\'s objectives and cup wins bring them in; a bottom-four finish sends some home.',
+  'News choices can win or lose a few.',
+  'Each off-season the count settles a tenth of the way back toward 1,200.',
+  'An outreach day brings 30 or 60.',
+];
+
+function alreadyDoes(state: GameState): string[] {
+  return [
+    'The crowd: home crowds and the fans on the grounds follow the count. Match cash does not.',
+    'Recruits: the free-agent list is about one rating point better for every 300 supporters above 1,200, each time it refreshes.',
+    `The board: ${boardAskText(state)}`,
+  ];
+}
+
+let selectedDay: OutreachDayId | null = null;
+
+/** Open Office ▸ Supporters. Returns null (opening nothing) outside the club loop. */
+export function openSupportersScreen(): HTMLElement | null {
+  if (!clubLoopOn(getState())) return null;
+  ensureScreenStyles();
+  ensureLoopStyles();
+  ensureDrillStyles();
+  ensureSupportersStyles();
+  let message = '';
+
+  const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank', attrs: { 'data-supporters-sub': '' } });
+  const info = el('div', { class: 'nrl-sup-info', attrs: { 'data-supporters-info': '' } });
+  const daysCol = el('div', { class: 'nrl-drills-list', attrs: { role: 'radiogroup', 'aria-label': 'Outreach days' } });
+  const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', 'data-supporters-status': '' } });
+  const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-supporters-summary': '' } });
+  const book = button('Book day', () => review(), { class: 'nrl-btn-primary' });
+  book.setAttribute('data-supporters-book', '');
+  const bar = el('div', { class: 'nrl-drills-bar' }, summary, status);
+
+  function dayTile(day: OutreachDayDef, block: OutreachBlock | null): HTMLElement {
+    const on = day.id === selectedDay;
+    const locked = block?.reason === 'locked';
+    const tile = el('button', {
+      class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}`,
+      attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-outreach-day': day.id, ...(block ? { 'data-outreach-block': block.reason } : {}) },
+    },
+    el('span', { class: 'nrl-drills-name', text: day.name }),
+    el('span', { class: 'nrl-drills-effect', text: `+${day.supporters} supporters${day.needsHomeGame ? ' · home weeks' : ''}` }),
+    el('span', { class: 'nrl-loop-balance' }, currencyAmount('snags', day.cost)),
+    ...(block ? [el('span', { class: 'nrl-drills-why', text: outreachBlockText(day, block), attrs: { 'data-outreach-why': '' } })] : []));
+    tile.addEventListener('click', () => {
+      selectedDay = day.id;
+      message = '';
+      render();
+    });
+    return tile;
+  }
+
+  function renderInfo(s: GameState): void {
+    const count = supporterCount(s.reputation);
+    const next = nextMilestone(s);
+    const reached = SUPPORTER_MILESTONES.filter(m => s.clubLoop.supporters.reached.includes(m.id));
+    const income = weeklyClubIncome(s);
+    info.replaceChildren(
+      el('p', { class: 'nrl-sup-mick', text: 'That\'s the hill, coach. Feed them and they multiply.' }),
+      el('div', { class: 'nrl-sup-count' },
+        el('span', { class: 'nrl-sup-big nrl-num', text: fmtSupporters(count), attrs: { 'data-supporters-count': '' } }),
+        el('span', { class: 'nrl-sup-label', text: ' supporters' })),
+      el('p', { class: 'nrl-sup-line', text: seasonChangeText(s), attrs: { 'data-supporters-change': '' } }),
+      el('h3', { class: 'nrl-sup-h', text: 'Milestones' }),
+      next
+        ? el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-next': next.milestone.id } },
+          `Next: ${next.milestone.name} at ${fmtSupporters(next.milestone.supporters)}, ${fmtSupporters(next.short)} short. Brings ${milestoneBrings(next.milestone)}.`)
+        : el('p', { class: 'nrl-sup-line', text: 'Every milestone reached. The whole town knows the song.', attrs: { 'data-supporters-next': '' } }),
+      el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-reached': '' } },
+        reached.length ? `Reached: ${reached.map(m => m.name).join(', ')}.` : 'None reached yet.'),
+      el('h3', { class: 'nrl-sup-h', text: 'Snags' }),
+      el('p', { class: 'nrl-sup-line nrl-sup-snags' }, el('span', { text: 'Bank ' }), currencyAmount('snags', s.clubLoop.snags, { attr: 'data-supporters-snags' })),
+      el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-weekly': '' } },
+        `Each week: ${income.buildings.snags} from buildings and ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}), ${income.total.snags} in all.`),
+      el('h3', { class: 'nrl-sup-h', text: 'What moves the count' }),
+      el('ul', { class: 'nrl-sup-list' }, ...SUPPORTERS_MOVES.map(t => el('li', { text: t }))),
+      el('h3', { class: 'nrl-sup-h', text: 'What it already does' }),
+      el('ul', { class: 'nrl-sup-list', attrs: { 'data-supporters-does': '' } }, ...alreadyDoes(s).map(t => el('li', { text: t }))));
+  }
+
+  function render(): void {
+    const s = getState();
+    if (!clubLoopOn(s)) return;
+    sub.replaceChildren(el('span', { class: 'nrl-num', text: `${supportersText(s.reputation)} supporters` }), currencyAmount('snags', s.clubLoop.snags));
+    renderInfo(s);
+    const options = outreachOptions(s);
+    daysCol.replaceChildren(...options.map(o => dayTile(o.day, o.block)));
+    const picked = selectedDay ? options.find(o => o.day.id === selectedDay) : undefined;
+    const held = outreachHeldProblem(s);
+    const count = supporterCount(s.reputation);
+    summary.replaceChildren(...(picked ? [
+      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), currencyAmount('snags', picked.day.cost)),
+      el('span', { class: 'nrl-drills-sumline', attrs: { 'data-supporters-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
+        currencyAmount('snags', Math.max(0, s.clubLoop.snags - picked.day.cost))),
+      el('span', { class: 'nrl-drills-sumline nrl-num', attrs: { 'data-supporters-after': '' } },
+        `${fmtSupporters(count)} → ${fmtSupporters(Math.min(SUPPORTERS_TOP, count + picked.day.supporters))}`),
+    ] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One outreach day every three weeks. Pick one.' })]));
+    const why = held?.message ?? (picked?.block ? outreachBlockText(picked.day, picked.block) : null);
+    book.disabled = !picked || !!why;
+    status.textContent = message || (picked ? why ?? '' : '');
+    status.classList.toggle('nrl-drills-warn', !!message || !!(picked && why));
+  }
+
+  function review(): void {
+    if (!selectedDay) return;
+    const captured = captureOutreachPreview(selectedDay);
+    if (!captured.ok) { message = captured.message; render(); return; }
+    openConfirm(captured.preview);
+  }
+
+  function previewLines(p: OutreachPreview, done: boolean): HTMLElement[] {
+    return [
+      el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-supporters': '' } },
+        el('span', { text: 'Supporters' }),
+        el('span', { class: 'nrl-num' }, `${fmtSupporters(p.supportersBefore)} → ${fmtSupporters(p.supportersAfter)}`,
+          el('span', { class: 'nrl-pos', text: ` +${fmtSupporters(p.supportersAfter - p.supportersBefore)}` }))),
+      el('div', { class: 'nrl-drills-dline' }, el('span', { text: done ? 'Paid' : 'Price' }), currencyAmount('snags', p.cost)),
+      ...p.milestones.map(m => el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-milestone': m.id } },
+        el('span', { text: done ? milestoneNoticeText(m) : `${m.name}: +${m.giftSnags} Snags from the supporters' club` }))),
+      el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-left': '' } }, el('span', { text: done ? 'Bank' : 'Left after' }), currencyAmount('snags', p.snagsAfter)),
+    ];
+  }
+
+  function openConfirm(preview: OutreachPreview, notice = ''): void {
+    const day = OUTREACH_DAYS[preview.dayId];
+    const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-outreach-confirm-status': '' } });
+    const confirm = button('Confirm', () => {
+      const result = confirmOutreach(preview);
+      if (result.ok) {
+        message = '';
+        closeModal();
+        render();
+        openApplied(result.preview);
+        return;
+      }
+      if (result.reason === 'changed') { openConfirm(result.preview, result.message); return; }
+      closeModal();
+      message = result.message;
+      render();
+    }, { class: 'nrl-btn-primary' });
+    confirm.setAttribute('data-outreach-confirm', '');
+    const cancel = button('Cancel', () => closeModal(), { class: 'nrl-btn-outline' });
+    cancel.setAttribute('data-outreach-cancel', '');
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Book ${day.name}`, 'data-outreach-dialog': '' } },
+      el('h2', { text: `Book ${day.name}?` }),
+      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, false)),
+      note,
+      el('div', { class: 'nrl-drills-actions' }, cancel, confirm)), { region: true, class: 'nrl-drills-modal' });
+    confirm.focus();
+  }
+
+  function openApplied(preview: OutreachPreview): void {
+    const day = OUTREACH_DAYS[preview.dayId];
+    const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
+    done.setAttribute('data-outreach-done', '');
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${day.name} done`, 'data-outreach-applied': '' } },
+      el('h2', { text: `${day.name}: done` }),
+      el('p', { class: 'nrl-drills-status', text: DONE_LINES[preview.dayId] }),
+      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, true)),
+      el('div', { class: 'nrl-drills-actions' }, done)), { region: true, class: 'nrl-drills-modal' });
+    done.focus();
+  }
+
+  const screen = el('div', { class: 'nrl-screen nrl-drills nrl-supporters', attrs: { 'data-supporters-screen': '' } },
+    screenHead(SUPPORTERS_TITLE, { sub, controls: [book] }),
+    bar,
+    el('div', { class: 'nrl-drills-body nrl-sup-body' }, info, daysCol));
+  const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
+  openScreen(screen, off, 'supporters');
+  render();
+  return screen;
+}
+
+/** The line after a day, one per day. */
+const DONE_LINES: Readonly<Record<OutreachDayId, string>> = {
+  chaosHour: 'Thirty under-9s, one ball, no rules. Their parents are coming back.',
+  sausageSizzle: 'The queue went past the servo. Onions everywhere.',
+  autographs: 'The lads signed caps, shirts and one bloke\'s ute.',
+  nanDay: 'Sixty new faces and one pitch invasion by a woman with a thermos.',
+  karaoke: 'The club song, eleven times. The town knows the words now.',
+};
+
+const SUPPORTERS_STYLE_ID = 'nrl-supporters-styles';
+function ensureSupportersStyles(): void {
+  if (typeof document === 'undefined' || document.getElementById(SUPPORTERS_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = SUPPORTERS_STYLE_ID;
+  style.textContent = SUPPORTERS_CSS;
+  document.head.appendChild(style);
+}
+
+/** The Drills screen's two columns: the count and what it means (scrolls), then the days. */
+export const SUPPORTERS_CSS = `
+.nrl-sup-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.nrl-sup-info { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+.nrl-sup-mick { margin: 0; font-size: 0.8125rem; font-style: italic; color: var(--nrl-text-2); }
+.nrl-sup-count { display: flex; align-items: baseline; gap: 4px; }
+.nrl-sup-big { font-family: var(--nrl-f-num); font-size: 1.75rem; font-weight: 700; color: var(--nrl-accent); line-height: 1; }
+.nrl-sup-label { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.nrl-sup-h { margin: 6px 0 0; font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); font-weight: 700; }
+.nrl-sup-line { margin: 0; font-size: 0.8125rem; line-height: 1.3; color: var(--nrl-text); overflow-wrap: anywhere; }
+.nrl-sup-snags { display: flex; align-items: center; gap: 6px; }
+.nrl-sup-list { margin: 0; padding-left: 1.1em; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); display: flex; flex-direction: column; gap: 2px; }
+`;

@@ -47,6 +47,8 @@ export interface NavPlacement {
   status?: () => NavStatus | null;
   /** No tab or tile: reached from inside another sheet (Lineup and Recruit, from Squad's segments) and by open(). */
   hidden?: boolean;
+  /** Office tiles: shown only while this holds, read each time the sheet opens (Supporters, club loop careers only, #987). */
+  shown?: () => boolean;
 }
 
 /** A registered nav destination. */
@@ -60,6 +62,7 @@ export interface NavScreen {
   badgeLabel?: NavPlacement['badgeLabel'];
   status?: () => NavStatus | null;
   locked?: () => string | null;
+  shown?: () => boolean;
 }
 
 /** Handle to the mounted tabs. */
@@ -109,6 +112,7 @@ export class ScreenRegistry {
       ...(placement.badgeLabel ? { badgeLabel: placement.badgeLabel } : {}),
       ...(placement.status ? { status: placement.status } : {}),
       ...(placement.locked ? { locked: placement.locked } : {}),
+      ...(placement.shown ? { shown: placement.shown } : {}),
     });
     if (!existed) this.order.push(id);
     return existed;
@@ -371,6 +375,13 @@ export function createNav(opts: NavOptions = {}): Nav {
       }
       const reason = s.locked?.() ?? null;
       const btn = buttons.get(s.id)!;
+      let shown = true;
+      try {
+        shown = s.shown?.() ?? true;
+      } catch {
+        shown = false; // no game loaded yet
+      }
+      btn.hidden = !shown;
       btn.classList.toggle('nrl-office-locked', reason !== null);
       if (reason) btn.setAttribute('aria-disabled', 'true');
       else btn.removeAttribute('aria-disabled');
