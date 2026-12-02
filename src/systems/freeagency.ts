@@ -1,3 +1,4 @@
+import { returnDepartingGear } from './gear';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
 import { rosterIntervalProblem } from './playerAssignmentCommit';
@@ -201,9 +202,10 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
   }
   const out = releasedState(s, playerId);
   if (!('state' in out)) return out;
-  const { state: next, released, expired, terms } = out;
+  const { state: next, released, expired, terms, notices } = out;
   const squad = next.squad;
-  setState({ squad, freeAgents: next.freeAgents, money: next.money, finance: next.finance, capAccount: next.capAccount });
+  setState({ squad, freeAgents: next.freeAgents, money: next.money, finance: next.finance, capAccount: next.capAccount, clubLoop: next.clubLoop });
+  for (const notice of notices) bus.emit('ui:notify', notice);
   if (terms.payout) bus.emit('money:changed', { delta: -terms.payout, reason: `release:${playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
   const freed = terms.nextCapFreed > 0
     ? `, freeing ${fmtMoney(terms.capFreed)} of this season's cap and ${fmtMoney(terms.nextCapFreed)} next season`
@@ -219,7 +221,7 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
  * when he isn't in the squad, holds an unfinished emergency scholarship, or the
  * cash is short. The card week's swaps (#846) use it as well.
  */
-export function releasedState(s: GameState, playerId: string): { state: GameState; released: Player; expired: boolean; terms: ReturnType<typeof releaseTerms> } | SignResult {
+export function releasedState(s: GameState, playerId: string): { state: GameState; released: Player; expired: boolean; terms: ReturnType<typeof releaseTerms>; notices: ReturnType<typeof returnDepartingGear>['notices'] } | SignResult {
   const clock = careerActionClock(s);
   const player = s.squad.find((p) => p.id === playerId);
   if (!player) return { ok: false, reason: 'not-found', message: 'Player not found.' };
@@ -239,7 +241,7 @@ export function releasedState(s: GameState, playerId: string): { state: GameStat
   const released: Player = { ...(clock.structural ? ordinary : withoutDeal), contractWeeks: 0, departed: true };
   const squad = s.squad.filter(p => p.id !== playerId);
   const state = bookPlayerMovement({ ...s, squad, freeAgents: [...s.freeAgents, released], capAccount: reconcileProtection(squad, s.capAccount, clock.season) }, -terms.payout, 'contracts', clock);
-  return { state, released, expired, terms };
+  return { ...returnDepartingGear(state, [player]), released, expired, terms };
 }
 
 // ── Week-tick hook ──────────────────────────────────────────────────────────
