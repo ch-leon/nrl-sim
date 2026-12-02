@@ -1,20 +1,25 @@
 // #541: fixed-workload player development measurement, with no career/store writes.
 // #964 adds the club loop's drill setups: the matchday 13's growth from XP and drills.
+// #1000 adds missions: the same setups for a squad of 17, with and without them.
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
-import { openClubLoop, type PlacedFacility, type Player } from '../core/state';
+import { openClubLoop, type ClubLoopState, type GameState, type PlacedFacility, type Player } from '../core/state';
 import { DRILLS } from '../data/drills';
 import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDefId } from '../data/facility';
-import { generatePlayerAround, overallRating, shownStats } from '../data/player';
+import { MISSIONS, type MissionId } from '../data/missions';
+import { generatePlayerAround, overallRating, POSITION_GROUPS, shownStats } from '../data/player';
 import { runMatch } from '../match/league/match';
 import { STANDARD_POSITIONS, teamSheetFromSquad } from '../match/league/sheets';
 import type { MatchResult, TeamSheet } from '../sim/events';
 import { agePlayer } from '../systems/aging';
 import { applyDrill, canAfford, drillBlock, drillGain, drillUnlocked, previewDrill, type DrillClub, type DrillPreview } from '../systems/drills';
+import { settleMissionOffers } from '../systems/missionOffers';
+import { applyMission, missionOptionBlock, type MissionPreview } from '../systems/missions';
 import { createCeilings, potentialStars } from '../systems/potential';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { applyMatchXp, facilityXpMultiplier, spendByFocus, trainWeek } from '../systems/training';
 import { makeRng } from '../utils/rng';
+import { chooseMissionPlayer, MISSION_PRIORITY } from './personas/missions';
 
 export const DEFAULT_PROGRESSION_REPORT_SEED = 541;
 const YEARS = 3;
@@ -113,7 +118,7 @@ interface ProgressionRow {
 }
 
 export interface ProgressionReport {
-  schema: 2;
+  schema: 3;
   seed: number;
   profile: string;
   position: Player['position'];
@@ -125,6 +130,8 @@ export interface ProgressionReport {
   rows: ProgressionRow[];
   /** #964: the matchday 13 over the same three seasons, XP without the building bonus plus drills. */
   drills: DrillRow[];
+  /** #1000: the drill setups for a squad of 17 (the 13 and four reserves), without and with missions. */
+  missions: MissionRow[];
 }
 
 const ceilingOverall = (p: Player): number => shownStats(p.position).reduce((sum, stat) => sum + p.ceilings[stat]!, 0) / 4;
@@ -264,9 +271,141 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
   });
 }
 
-function drillClubOf(career: { squad: Player[]; clubLoop: Record<ClubCurrency, number> }, facilities: readonly PlacedFacility[]): DrillClub {
+function drillClubOf(career: { squad: Player[]; clubLoop: Record<ClubCurrency, number> }, facilities: readonly PlacedFacility[],
+  away: ReadonlySet<string> = new Set()): DrillClub {
   const { electrolytes, smarts, snags } = career.clubLoop;
-  return { squad: career.squad, facilities, balance: { electrolytes, smarts, snags }, away: new Set() };
+  return { squad: career.squad, facilities, balance: { electrolytes, smarts, snags }, away };
+}
+
+// ── Missions (#1000) ─────────────────────────────────────────────────────────
+
+/** Four reserves outside the matchday 13, one per position group, who stand in for a man away. */
+const RESERVE_POSITIONS = ['winger', 'halfback', 'hooker', 'second-row'] as const satisfies readonly Player['position'][];
+
+interface MissionTrip { missionId: MissionId; week: number; playerId: string; standIn: string }
+
+interface MissionSeason {
+  season: number;
+  trips: MissionTrip[];
+  /** Player-weeks away. */
+  awayWeeks: number;
+  smartsOnBus: number;
+  sessions: number;
+  /** Shown-stat points the 17 gained from drills and from XP this season. */
+  drillPoints: number;
+  xpPoints: number;
+}
+
+interface MissionRow {
+  setup: DrillSetup;
+  arm: 'without' | 'with';
+  seasons: MissionSeason[];
+}
+
+/**
+ * The game's own offer rules, on a club that is not a whole career: the dice
+ * (`settleMissionOffers`, from the schedule seed, season, week and mission), the
+ * gaps, the windows and the gates (`missionOptionBlock`), and the send
+ * (`applyMission`). It holds only what those read. The tape plays no injuries, so
+ * the Bush Bus turns up only at random.
+ */
+function missionClub(season: number, week: number, elapsedIntervals: number, scheduleSeed: number,
+  facilities: readonly PlacedFacility[], career: { squad: Player[]; clubLoop: ClubLoopState }): GameState {
+  return {
+    season, week, facilities: [...facilities], squad: career.squad, clubLoop: career.clubLoop, cardWeek: undefined,
+    competitions: { leagueCareer: { phase: 'active', scheduleSeed }, calendar: { elapsedIntervals } },
+  } as unknown as GameState;
+}
+
+/**
+ * #1000: the same setups and tape as the drills, for a squad of 17 (the matchday 13
+ * and four reserves), with and without missions. In the mission arm the coach takes
+ * every offer the week it turns up, the Bush Bus first, sending the lowest-rated of
+ * the best nine (the min-maxer's rule, src/qa/personas/missions.ts); the bus is paid
+ * before the week's drills. The man away trains no XP, plays no match and can't be
+ * drilled; a reserve of his position group stands in his place on the sheet and
+ * takes the XP the tape gives that place (moments included). The recruit is not
+ * signed and the Roundabout's fee buys nothing here.
+ */
+function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: number, reserveSeed: number, scheduleSeed: number): MissionRow[] {
+  const benchRng = makeRng(benchSeed);
+  const bench = BENCH_POSITIONS.map((position, i) => ({ ...generatePlayerAround(benchRng, 55, { age: 25, position }), name: `QA Bench ${i + 1}` }));
+  const rng = makeRng(reserveSeed);
+  const reserves = RESERVE_POSITIONS.map((position, i) => ({ ...generatePlayerAround(rng, 55, { age: 25, position }), name: `QA Reserve ${i + 1}` }));
+  const squad17 = [...fixture.homeSquad, ...bench, ...reserves];
+  const sheet: TeamSheet = { ...fixture.home, bench: bench.map(({ id, name, position }) => ({ id, name, position })) };
+  const slots = fixture.schedule.length;
+  return drillSetups().flatMap(({ setup, facilities }) => (['without', 'with'] as const).map((arm): MissionRow => {
+    const weekly = weeklyProduction(facilities);
+    let career = { squad: squad17, clubLoop: openClubLoop(1) };
+    let away: { trip: MissionTrip; weeksToGo: number } | null = null;
+    const seasons = fixture.seasons.map((matches, index): MissionSeason => {
+      if (index > 0) career = { ...career, squad: career.squad.map(agePlayer) };
+      const out: MissionSeason = { season: index + 1, trips: [], awayWeeks: 0, smartsOnBus: 0, sessions: 0, drillPoints: 0, xpPoints: 0 };
+      for (const [at, { id: slot }] of fixture.schedule.entries()) {
+        const before = shownTotal(career.squad);
+        const awayIds = new Set(away ? [away.trip.playerId] : []);
+        let squad = career.squad.map(p => spendByFocus(trainWeek(p, [], 'balanced', true, { skipXp: awayIds.has(p.id) })));
+        const played = matches.get(slot);
+        if (played) {
+          // The stand-in takes the away man's place and, for the tape's moments, his name.
+          const trip = away?.trip;
+          const awayName = trip ? squad.find(p => p.id === trip.playerId)!.name : '';
+          const swap = <T extends { id?: string }>(p: T): T => (trip && p.id === trip.playerId ? { ...p, id: trip.standIn } : p);
+          const own: TeamSheet = trip ? { ...sheet, roster: sheet.roster!.map(swap), bench: sheet.bench!.map(swap) } : sheet;
+          const named = squad.map(p => (trip && p.id === trip.standIn ? { ...p, name: awayName } : p));
+          const names = new Map(squad.map(p => [p.id, p.name]));
+          squad = applyMatchXp(named, own, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true)
+            .map(p => spendByFocus({ ...p, name: names.get(p.id)! }));
+        }
+        out.xpPoints += shownTotal(squad) - before;
+        if (away) out.awayWeeks++;
+        const { electrolytes, smarts, snags } = career.clubLoop;
+        career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
+        if (arm === 'with') {
+          // The slot settles: the man away counts a week (and is back after his last), then the offers.
+          if (away && --away.weeksToGo === 0) {
+            away = null;
+            career = { ...career, clubLoop: { ...career.clubLoop, missions: { ...career.clubLoop.missions, out: null } } };
+          } else if (away) {
+            const m = career.clubLoop.missions;
+            career = { ...career, clubLoop: { ...career.clubLoop, missions: { ...m, out: { ...m.out!, weeksToGo: 1 } } } };
+          }
+          const final = at === slots - 1;
+          const elapsed = index * slots + at + 1;
+          const settled = settleMissionOffers(missionClub(index + 1, slot + 1, elapsed, scheduleSeed, facilities, career), { final, longInjury: false });
+          career = { ...career, clubLoop: settled.state.clubLoop };
+          if (!final && !away) {
+            const club = missionClub(index + 1, slot + 1, elapsed, scheduleSeed, facilities, career);
+            const missionId = MISSION_PRIORITY.find(id => club.clubLoop.missions.offers.some(o => o.missionId === id) && !missionOptionBlock(club, id));
+            if (missionId) {
+              // The tape's nine starters are the first grade here: a reserve rated into the best nine never plays on it.
+              const starters = new Set(sheet.roster!.map(p => p.id));
+              const player = chooseMissionPlayer('cheapest', career.squad.filter(p => starters.has(p.id)), makeRng(0))!;
+              const group = POSITION_GROUPS[player.position];
+              const standIn = reserves.find(r => POSITION_GROUPS[r.position] === group) ?? reserves[0]!;
+              const cost = { electrolytes: 0, smarts: 0, snags: 0, ...MISSIONS[missionId].cost };
+              const preview = { missionId, playerId: player.id, playerName: player.name, ask: MISSIONS[missionId].reward.kind === 'recruit' ? group : null, cost };
+              career = { ...career, clubLoop: applyMission(club, preview as unknown as MissionPreview).clubLoop };
+              const trip = { missionId, week: slot + 1, playerId: player.id, standIn: standIn.id };
+              away = { trip, weeksToGo: MISSIONS[missionId].weeks };
+              out.trips.push(trip);
+              out.smartsOnBus += cost.smarts;
+            }
+          }
+        }
+        const awayNow = new Set(away ? [away.trip.playerId] : []);
+        for (let session = bestSession(drillClubOf(career, facilities, awayNow)); session; session = bestSession(drillClubOf(career, facilities, awayNow))) {
+          career = applyDrill(career, session);
+          out.drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
+          out.sessions++;
+        }
+        for (const p of career.squad) checkCeilings(p, squad17.find(q => q.id === p.id)!);
+      }
+      return out;
+    });
+    return { setup, arm, seasons };
+  }));
 }
 
 /** The default full run measures 3 age bands × 3 potential tiers × 3 XP setups. */
@@ -278,6 +417,9 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
   const fixture = commonWorkload(rng.int(0, 0xffffffff), base);
   // Drawn after every #541 draw, so the matrix above is unchanged.
   const benchSeed = rng.int(0, 0xffffffff);
+  // #1000: drawn after the bench, so the drill rows are unchanged.
+  const reserveSeed = rng.int(0, 0xffffffff);
+  const scheduleSeed = rng.int(0, 0xffffffff);
   const setups = facilitiesBySetup();
   const initialOverall = overallRating(base);
   const rows: ProgressionRow[] = [];
@@ -324,7 +466,7 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
     }
   }
   return {
-    schema: 2, seed, profile: AU_CAREER_PROFILE.id, position: base.position,
+    schema: 3, seed, profile: AU_CAREER_PROFILE.id, position: base.position,
     weeksPerSeason: fixture.schedule.length, trialStartsPerSeason: fixture.trials, regularStartsPerSeason: fixture.regular,
     facilities: setups.map(({ setup, facilities }) => ({
       setup, training: facilities.map(({ defId, level }) => ({ defId, level })), xpMultiplier: facilityXpMultiplier(facilities),
@@ -332,6 +474,7 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
     workload: fixture.seasons.map((matches, i) => ({ season: i + 1, matches: [...matches.values()].map(m => m.receipt) })),
     rows,
     drills: runDrillSetups(fixture, benchSeed),
+    missions: runMissionArms(fixture, benchSeed, reserveSeed, scheduleSeed),
   };
 }
 
@@ -359,5 +502,42 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.drills.flatMap(d => d.seasons.map(y => `| ${d.setup} | ${d.weekly.electrolytes} / ${d.weekly.smarts} | ${y.season} | ${y.sessions} | ${signed(y.drillPoints)} (${signed(y.fullRatePoints)}) | ${signed(y.xpPoints)} | ${signed(y.drillPoints + y.xpPoints)} |`)),
     '',
+    '## Missions (#1000)',
+    '',
+    'The same drill setups and tape for a squad of 17: the matchday 13 and four reserves, one per position group, all 25 at the start. Without missions, and with the game\'s own offers (its dice, gaps and windows; the tape has no injuries, so the Bush Bus turns up only at random, and only with the Scout Office in the level 1 and level 3 setups). With missions the coach takes each offer the week it turns up, the Bush Bus first, and sends the lowest-rated of the nine starters; the bus fare is paid before the week\'s drills.',
+    'The man away trains no XP, plays no match and can\'t be drilled. A reserve of his position group stands in his place on the sheet and takes the XP the tape gives that place. The recruit is not signed. Growth is shown-stat points for all 17.',
+    '',
+    '| Drill setup | Season | Missions | Roundabout / Bush Bus | Weeks away | Smarts on the bus | Sessions | Drill points | XP points | Total | Change with missions |',
+    '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ...report.missions.flatMap(m => m.seasons.map((y, i) => {
+      const without = report.missions.find(o => o.setup === m.setup && o.arm === 'without')!.seasons[i]!;
+      const count = (id: MissionId): number => y.trips.filter(t => t.missionId === id).length;
+      const change = m.arm === 'with' ? signed(y.drillPoints + y.xpPoints - without.drillPoints - without.xpPoints) : '';
+      return `| ${m.setup} | ${y.season} | ${m.arm} | ${count('roundabout')} / ${count('bushBus')} | ${y.awayWeeks} | ${y.smartsOnBus} | ${y.sessions} | ${signed(y.drillPoints)} | ${signed(y.xpPoints)} | ${signed(y.drillPoints + y.xpPoints)} | ${change} |`;
+    })),
+    '',
+    ...missionTotals(report),
+    '',
   ].join('\n');
+}
+
+/** #1000: three seasons' growth with missions against without, by setup. */
+export function missionGrowth(report: ProgressionReport): { setup: DrillSetup; without: number; with: number }[] {
+  const total = (row: MissionRow): number => row.seasons.reduce((n, y) => n + y.drillPoints + y.xpPoints, 0);
+  return drillSetups().map(({ setup }) => ({
+    setup,
+    without: total(report.missions.find(m => m.setup === setup && m.arm === 'without')!),
+    with: total(report.missions.find(m => m.setup === setup && m.arm === 'with')!),
+  }));
+}
+
+function missionTotals(report: ProgressionReport): string[] {
+  const signed = (n: number): string => `${n < -0.0005 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
+  return [
+    'Over the three seasons:',
+    '',
+    '| Drill setup | Without missions | With missions | Change |',
+    '| --- | ---: | ---: | ---: |',
+    ...missionGrowth(report).map(g => `| ${g.setup} | ${signed(g.without)} | ${signed(g.with)} | ${signed(g.with - g.without)} |`),
+  ];
 }
