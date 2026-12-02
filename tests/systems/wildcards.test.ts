@@ -362,10 +362,10 @@ describe('the lawyer hook', () => {
     const s = fresh();
     const rng = makeRng(5);
     const before = rng.state();
-    expect(reviewSuspension(s, { weeks: 3, source: 'event', cause: 'event: Night out' }, rng)).toBe(3);
-    expect(reviewSuspension(s, { weeks: 2, source: 'trip', cause: 'event: Trip to Bali' }, rng)).toBe(2);
-    expect(reviewSuspension(s, { weeks: 4, source: 'judiciary', cause: 'judiciary' }, rng)).toBe(4);
-    expect(reviewSuspension(s, { weeks: -2, source: 'event', cause: 'event: Night out' }, rng)).toBe(0);
+    expect(reviewSuspension(s, { weeks: 3, source: 'event', cause: 'event: Night out' }, rng)).toEqual({ weeks: 3 });
+    expect(reviewSuspension(s, { weeks: 2, source: 'trip', cause: 'event: Trip to Bali' }, rng)).toEqual({ weeks: 2 });
+    expect(reviewSuspension(s, { weeks: 4, source: 'judiciary', cause: 'judiciary' }, rng)).toEqual({ weeks: 4 });
+    expect(reviewSuspension(s, { weeks: -2, source: 'event', cause: 'event: Night out' }, rng)).toEqual({ weeks: 0 });
     expect(rng.state()).toBe(before);
   });
 });
