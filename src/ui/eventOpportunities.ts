@@ -5,6 +5,8 @@ import { button, closeModal, el, openModal } from './dom';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
+import { missionEventRows, openMissionsScreen } from './screens/missions';
+import { openSquadScreen } from './screens/squad';
 
 function openEvent(id: OpportunityId): void {
   if (id === 'skills-camp') openSkillsCamp(() => document.querySelector('[data-open-events]'));
@@ -35,6 +37,13 @@ export function openEvents(): HTMLElement {
       action.setAttribute('aria-haspopup', 'dialog');
       return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
         el('h3', {text:event.name}), el('p', {text:event.detail}), action);
+    }), ...missionEventRows(getState()).map(row => {
+      // The club loop's missions (#999): each open offer with the weeks left, and whoever is out.
+      const action = button('Missions', () => { closeModal(); openMissionsScreen(() => openSquadScreen()); });
+      action.setAttribute('data-open-missions', '');
+      action.setAttribute('aria-label', `Missions: ${row.name}`);
+      return el('section', {class:'nrl-opportunity', attrs:{'data-mission-event':row.key}},
+        el('h3', {text:row.name}), el('p', {text:row.detail}), action);
     }));
   };
   off = bus.on('state:changed', render);
