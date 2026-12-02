@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createNewGame, getState, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, type GameState, type Player } from '../../src/core/state';
 import { DRILLS, drillDef, drillsFor, type DrillId } from '../../src/data/drills';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import {
@@ -31,7 +31,7 @@ function preview(c: DrillClub, drillId: DrillId, ids: string[]): DrillPreview {
 
 /** A career-shaped holder for applyDrill, with its balances. */
 function career(c: DrillClub): Pick<GameState, 'squad' | 'clubLoop'> {
-  return { squad: [...c.squad], clubLoop: { ...c.balance, lastPaidSlot: { season: 1, elapsedIntervals: 0 } } };
+  return { squad: [...c.squad], clubLoop: { ...openClubLoop(1), ...c.balance } };
 }
 
 beforeEach(() => { createNewGame('Drills', 964); });

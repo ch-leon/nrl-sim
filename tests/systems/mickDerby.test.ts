@@ -16,7 +16,7 @@ import { SQUAD_CAP } from '../../src/config';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { challengeAdvanceProblem } from '../../src/systems/individualChallengeCommit';
 import { startMickTestCareer as start } from '../data/mickDerbyFixture';
-import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
+import { asCurrent, withoutClubLoop, withStage1ClubLoop } from '../helpers/clubLoop';
 
 function profile() {
   const map = new Map<string,string>();
@@ -79,9 +79,9 @@ it('starts both clubs with identical offers and different legal derby cover', as
   }
   const prior = await start();
   expect(MIGRATIONS.find(m => m.to === MICK_DERBY_SAVE_VERSION)?.from).toBe(CLUB_LOOP_SAVE_VERSION);
-  expect(importSave(JSON.stringify({...prior,version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:true,state:prior});
+  expect(importSave(JSON.stringify({...withStage1ClubLoop(prior),version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:true,state:prior});
   expect(prior.roguelite?.mick).toBeUndefined();
-  expect(importSave(JSON.stringify({...thin,version:CLUB_LOOP_SAVE_VERSION})).ok).toBe(false);
+  expect(importSave(JSON.stringify({...withStage1ClubLoop(thin),version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:false,message:expect.stringMatching(/derby camp/)});
   // A v51 roguelite save migrates through the club loop (53), the derby camp (54) and the Academy starts (55).
   const v51 = {...withoutClubLoop(prior),version:ROGUELITE_OPENING_SAVE_VERSION};
   expect(importSave(JSON.stringify(v51))).toMatchObject({ok:true,state:asCurrent(v51)});
