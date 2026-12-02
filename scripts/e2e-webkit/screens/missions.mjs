@@ -331,25 +331,46 @@ async function sendFlow(page, rec, shot, tag) {
   return goer;
 }
 
-/** The player step with a reason that names a match: everyone but 13 fit, so a first-grader would leave them short. */
+/**
+ * The player step with a reason that names a match. The game counts cover as it will be at the
+ * match (playerAssignments.ts projectCampDeparture): a player one week from fit, or a week from
+ * the end of a ban, plays. So the setup does not count on the squad it finds: everyone is made
+ * fit and free, then players from the bottom of the squad list are put out for 50 weeks (beyond
+ * any recovery) until exactly 13 can play, so any first-grader going leaves them one short.
+ * The setup is checked before the reason is read, and a missing reason fails at once.
+ */
 async function noCover(page, rec, shot, tag) {
   const saved = await page.evaluate(() => {
     const s = window.__nrlState();
-    const was = s.squad.map((p) => [p.id, p.injuredWeeks]);
-    // Injure from the bottom of the squad list until 13 are fit.
-    let fit = s.squad.filter((p) => p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0)).length;
-    for (const p of [...s.squad].reverse()) { if (fit <= 13) break; if (p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0)) { p.injuredWeeks = 4; fit--; } }
+    const was = s.squad.map((p) => [p.id, p.injuredWeeks, p.suspendedWeeks ?? 0]);
+    for (const p of s.squad) { p.injuredWeeks = 0; p.suspendedWeeks = 0; }
+    let fit = s.squad.length;
+    for (const p of [...s.squad].reverse()) { if (fit <= 13) break; p.injuredWeeks = 50; fit--; }
     return was;
   });
+  const setup = await page.evaluate(() => {
+    const s = window.__nrlState();
+    return { fit: s.squad.filter((p) => p.injuredWeeks === 0 && !p.suspendedWeeks).length, squad: s.squad.length, out: s.clubLoop.missions.out?.playerId ?? null };
+  });
+  if (setup.fit !== 13 || setup.out) rec.problems.push(`${tag}: the no-cover setup left ${setup.fit} of ${setup.squad} fit (want 13) and ${setup.out ?? 'nobody'} away`);
   await openMissions(page);
   await page.locator(`${SCREEN} [data-mission-send="roundabout"]`).tap();
   await page.locator(PICK).waitFor();
-  const why = await page.locator(`${PICK} [data-mission-block="no-cover"] [data-mission-player-why]`).first().textContent().catch(() => null);
-  if (!why || !/^Leaves you one short for .+ v .+\.$/.test(why)) rec.problems.push(`${tag}: the no-cover reason reads "${why}"`);
+  const blocks = await page.locator(`${PICK} [data-mission-block]`).evaluateAll((rows) => rows.map((r) => r.getAttribute('data-mission-block')));
+  const free = await page.locator(`${PICK} [data-mission-player]:not([data-mission-block])`).count();
+  const why = blocks.includes('no-cover')
+    ? await page.locator(`${PICK} [data-mission-block="no-cover"] [data-mission-player-why]`).first().textContent({ timeout: 2000 }).catch(() => null)
+    : null;
+  if (!blocks.includes('no-cover'))
+    rec.problems.push(`${tag}: no first-grader shows the no-cover reason with ${setup.fit} of ${setup.squad} fit (${free} free; blocks: ${[...new Set(blocks)].map((b) => `${b} ×${blocks.filter((x) => x === b).length}`).join(', ')})`);
+  else if (!why || !/^Leaves you one short for .+ v .+\.$/.test(why)) rec.problems.push(`${tag}: the no-cover reason reads "${why}"`);
   else rec.notes.push(`${tag}: "${why}"`);
   await look(page, rec, shot, `${tag}-player-nocover`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`], null, PICK_OPEN);
   await page.locator(`${PICK} [data-mission-cancel]`).tap();
-  await page.evaluate((was) => { const s = window.__nrlState(); for (const [id, w] of was) s.squad.find((p) => p.id === id).injuredWeeks = w; }, saved);
+  await page.evaluate((was) => {
+    const s = window.__nrlState();
+    for (const [id, inj, sus] of was) { const p = s.squad.find((q) => q.id === id); p.injuredWeeks = inj; p.suspendedWeeks = sus; }
+  }, saved);
 }
 
 export async function runMissions(browser) {
