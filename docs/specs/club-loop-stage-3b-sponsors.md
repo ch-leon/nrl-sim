@@ -70,6 +70,9 @@ and fills one step of the sponsor's bar.
 - Ids, in the table's order: `dazzasUtes`, `wanderingDimSim`, `dummyHalfPizza`,
   `shedsFm`, `crackinBacks`, `studsAndDuds`, `boltsAndAll`, `bigRegs`. They are
   saved, and Stage 4 reads them, so they do not change once built.
+- The supporter milestones (`regulars`, `gotASong`, `awayBus`, `wholeTown`) are
+  Stage 2's. `SPONSORS` names each one with its supporter count so a sponsor can say
+  what unlocks it; Stage 2 owns the milestones themselves.
 - Every business is made up. None is a real company or a play on one.
 
 Changes from the first-draft table on the systems catalogue board, and why:
@@ -118,11 +121,11 @@ a new rate.
 (Decision 6.) Three sponsors want to see something first. `SPONSOR_QUESTS` in
 `src/data/sponsors.ts`; the counting is in `src/systems/sponsorQuests.ts`.
 
-| Quest | For | Counts | Target |
+| Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
-| Win the derby | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 |
-| Get on the radio's good side | Sheds FM | Outreach days run | 3 |
-| Show them a treatment table | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
+| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 |
+| Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
+| Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
 - **Offered.** A quest is on its sponsor's row from the first time the Sponsors
   screen opens: what the sponsor wants and how far along it is ("1 of 3 outreach
@@ -352,8 +355,8 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | --- | --- |
 | `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
-| `sponsors.lastSitDown` | The calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) of the slot the last sit-down ran in. Absent until one has run |
-| `sponsors.quests` | For each quest: its count so far, from 0 to its target. A quest at its target is done and stays done |
+| `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count starts again each season). The key is absent until one has run |
+| `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target. A quest at its target is done and stays done |
 | `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch. Empty until #1002 is built |
 
 And, outside `clubLoop`, the sponsors paying at each match on its kick-off record
@@ -361,8 +364,13 @@ And, outside `clubLoop`, the sponsors paying at each match on its kick-off recor
 
 ### Version and migration
 
-The next free save version when the first issue is built. This spec does not pick
-one: other stages are being planned at the same time.
+Save v57 (`SPONSORS_SAVE_VERSION`), the next free version when
+[#1017](https://github.com/ch-leon/nrl-sim/issues/1017) was built. It migrates from v56.
+Built there: `SponsorsState` and `openSponsors` in `src/core/state.ts`; the eight
+sponsors, three quests, the four lunch sponsors and the sign-space table in
+`src/data/sponsors.ts` (`SPONSORS`, `SPONSOR_QUESTS`, `LUNCH_SPONSOR_IDS`,
+`SIGN_SPACES`); and `sponsorSigned`, `signSpaces` and `sponsorPerkOn` in
+`src/systems/sponsors.ts`. Nothing reads the saved data yet.
 
 - A new career starts with no sponsor signed, no bar started and every quest at 0.
 - An older save gets the same. A Physio Centre already placed completes its quest
@@ -370,7 +378,8 @@ one: other stages are being planned at the same time.
 - Save validation refuses an unknown sponsor or quest id, a repeated signed id, a
   sponsor both signed and part-courted, a step count that is zero, fractional or
   at or past the sponsor's total, a quest count that is negative, fractional or
-  past its target, and a `lastSitDown` later than the career's calendar. It refuses a
+  past its target, a missing quest, an unknown key, and a `lastSitDown` from a
+  later season or later than the career's calendar in its own season. It refuses a
   `lunched` id that is repeated or is not one of the four lunch sponsors, and a
   Long Lunch that is out while `lunched` is empty (from #1002). It accepts more
   signed sponsors than sign spaces, because a board can be removed. Load,

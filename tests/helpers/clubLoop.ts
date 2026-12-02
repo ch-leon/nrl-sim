@@ -23,8 +23,8 @@ export function withoutClubLoop<T extends object>(state: T): Omit<T, 'clubLoop'>
 }
 
 /** A current career written as v53–v55: the club loop as Stage 1 left it, without
- *  Stage 3a's missions and the scouts' count (v56, #992). */
-export function withStage1ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'missions' | 'recruitRefresh'> } {
-  const { missions: _missions, recruitRefresh: _refresh, ...clubLoop } = state.clubLoop;
+ *  Stage 3a's missions and the scouts' count (v56, #992) or Stage 3b's sponsors (v57, #1017). */
+export function withStage1ClubLoop<T extends { clubLoop: ClubLoopState }>(state: T): Omit<T, 'clubLoop'> & { clubLoop: Omit<ClubLoopState, 'missions' | 'recruitRefresh' | 'sponsors'> } {
+  const { missions: _missions, recruitRefresh: _refresh, sponsors: _sponsors, ...clubLoop } = state.clubLoop;
   return { ...state, clubLoop };
 }
