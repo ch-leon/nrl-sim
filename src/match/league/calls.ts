@@ -42,7 +42,7 @@ export function isCoachCall(v: unknown): v is CoachCall {
 export interface CallInput {
   tick: number;
   side: 'home' | 'away';
-  call: CoachCall;
+  call: CoachCall | 'scrum-delegate';
   /** The play, for a `set-play` call (#326). */
   play?: PlayId;
 }

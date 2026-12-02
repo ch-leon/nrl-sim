@@ -16,7 +16,7 @@ export abstract class LiveClock extends LiveSetPlays {
   /** The clock runs while the ball is in play; at time up the siren goes and play carries on to the next dead ball. */
   protected runClock(): void {
     const k = this.phase.kind;
-    if (k !== 'play' && k !== 'tackle' && k !== 'ruck') return;
+    if (k !== 'play' && k !== 'tackle' && k !== 'ruck' && !(this.phase.kind === 'scrum' && this.phase.stage === 'fed')) return;
     const halfTicks = Math.round(((this.golden ? NINES.goldenPointMinutes : this.length.halfMinutes) * 60) / TICK_S);
     if (this.clockTicks < halfTicks) this.clockTicks++;
     if (!this.siren && this.clockTicks >= halfTicks) {

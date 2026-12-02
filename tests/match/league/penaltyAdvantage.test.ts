@@ -16,16 +16,20 @@ class AdvantageMatch extends LiveSim {
   get tackleCount() { return this.tackles; }
 }
 
-function passage(seed: number, from: number, to: number) {
-  const sim = new AdvantageMatch(seed);
-  const ticks = [];
-  for (let tick = 1; tick <= to; tick++) {
-    sim.step();
-    if (tick >= from) ticks.push({
-      snap: sim.snapshot(), mark: sim.originalMark, restart: sim.restartMark, tackles: sim.tackleCount, sets: { ...sim.sets },
-    });
-  }
-  return ticks;
+/** These measured clip endpoints belong to the rules in play when penalty advantage shipped. */
+function historicalPassage(seed: number, from: number, to: number) {
+  const restoreScrums = applyTuning({ 'scrum.on': 0 });
+  try {
+    const sim = new AdvantageMatch(seed);
+    const ticks = [];
+    for (let tick = 1; tick <= to; tick++) {
+      sim.step();
+      if (tick >= from) ticks.push({
+        snap: sim.snapshot(), mark: sim.originalMark, restart: sim.restartMark, tackles: sim.tackleCount, sets: { ...sim.sets },
+      });
+    }
+    return ticks;
+  } finally { restoreScrums(); }
 }
 
 describe('penalty advantage', () => {
@@ -35,8 +39,30 @@ describe('penalty advantage', () => {
     restore = undefined;
   });
 
+  it('distinguishes the two advantages in an ordinary match with scrums', () => {
+    let scrum = false, offside = false, recalled = false;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const sim = new AdvantageMatch(seed);
+      while (!sim.finished) {
+        sim.step();
+        if (sim.tickEvents.some(e => e.kind === 'advantage' && !e.detail)) {
+          expect(sim.originalMark).toBeDefined();
+          offside = true;
+        }
+        if (sim.tickEvents.some(e => e.kind === 'penalty' && e.recalled)) {
+          expect(sim.tickEvents.some(e => e.kind === 'scrum')).toBe(false);
+          recalled = true;
+        }
+        if (sim.tickEvents.some(e => e.kind === 'scrum')) scrum = true;
+        if (offside && recalled && scrum) break;
+      }
+      if (offside && recalled && scrum) break;
+    }
+    expect({ offside, recalled, scrum }).toEqual({ offside: true, recalled: true, scrum: true });
+  });
+
   it('plays advantage after retained possession and waives the penalty on real ground gained', () => {
-    const frames = passage(10, 2231, 2272);
+    const frames = historicalPassage(10, 2231, 2272);
     const first = frames[0]!;
     const last = frames[frames.length - 1]!;
     expect(first.snap.events.map(e => e.kind)).toContain('advantage');
@@ -49,14 +75,14 @@ describe('penalty advantage', () => {
     expect(last.snap.advantage).toBeUndefined();
     expect(last.tackles).toBe(first.tackles);
     expect(frames.flatMap(f => f.snap.events).some(e => e.kind === 'penalty')).toBe(false);
-    expect(passage(10, 2231, 2272)).toEqual(frames);
+    expect(historicalPassage(10, 2231, 2272)).toEqual(frames);
   });
 
   it('awards one penalty at the original mark when the carry is stopped short', () => {
     // Seeds 1–200, Reapers v Crocs: the first advantage that includes a tackle and comes back to the mark.
     // The open-side shift moves seed 6. The first such passage is seed 4, ticks 6551–6583.
     // With the shift off, seed 6 at 4588–4635 is still that passage.
-    const frames = passage(4, 6551, 6583);
+    const frames = historicalPassage(4, 6551, 6583);
     const first = frames[0]!;
     const last = frames[frames.length - 1]!;
     expect(first.snap.events.map(e => e.kind)).toContain('advantage');
@@ -70,7 +96,7 @@ describe('penalty advantage', () => {
     expect(popupFor(penalties[0]!)?.word).toBe('BACK FOR PENALTY');
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
-      const old = passage(6, 4588, 4635);
+      const old = historicalPassage(6, 4588, 4635);
       expect(old[0]!.snap.events.map(e => e.kind)).toContain('advantage');
       expect(old[old.length - 1]!.snap.events).toContainEqual(expect.objectContaining({ kind: 'penalty', recalled: true, detail: 'offside' }));
     } finally { shiftOff(); }
@@ -80,14 +106,14 @@ describe('penalty advantage', () => {
     // Seeds 1–200, Reapers v Crocs: the first advantage-over that shares its tick with a try inside 8 m.
     // The open-side shift moves seed 119. The first such try is seed 45, ticks 6064–6104.
     // With the shift off, seed 119 at 5832–5870 is still that try.
-    const frames = passage(45, 6064, 6104);
+    const frames = historicalPassage(45, 6064, 6104);
     expect(frames[0]!.snap.advantage?.side).toBe('home');
     const scored = frames[frames.length - 1]!.snap;
     expect(scored.events.map(e => e.kind)).toEqual(['advantage-over', 'try']);
     expect(scored.advantage).toBeUndefined();
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
-      const old = passage(119, 5832, 5870);
+      const old = historicalPassage(119, 5832, 5870);
       expect(old[old.length - 1]!.snap.events.map(e => e.kind)).toEqual(['advantage-over', 'try']);
     } finally { shiftOff(); }
   });
@@ -97,13 +123,13 @@ describe('penalty advantage', () => {
     // The open-side shift moves seed 2. The first full window is seed 5, from tick 2253.
     // With the shift off, seed 2 from 4760 is still that recall.
     const from = 2253;
-    const frames = passage(5, from, from + PENALTY.advantageTicks);
+    const frames = historicalPassage(5, from, from + PENALTY.advantageTicks);
     expect(frames[frames.length - 2]!.snap.advantage).toBeDefined();
     expect(frames[frames.length - 1]!.snap.events).toContainEqual(expect.objectContaining({ kind: 'penalty', recalled: true }));
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
       const oldFrom = 4760;
-      const old = passage(2, oldFrom, oldFrom + PENALTY.advantageTicks);
+      const old = historicalPassage(2, oldFrom, oldFrom + PENALTY.advantageTicks);
       expect(old[old.length - 2]!.snap.advantage).toBeDefined();
       expect(old[old.length - 1]!.snap.events).toContainEqual(expect.objectContaining({ kind: 'penalty', recalled: true }));
     } finally { shiftOff(); }
@@ -113,7 +139,7 @@ describe('penalty advantage', () => {
     // Seeds 1–400, Reapers v Crocs: the first tackle-zero advantage that is recalled
     // into a new set is seed 208, home, ticks 1476–1546. With the shift off, seed 107
     // at 1177–1229 is still the away recall.
-    const frames = passage(208, 1476, 1546);
+    const frames = historicalPassage(208, 1476, 1546);
     const first = frames[0]!;
     const last = frames[frames.length - 1]!;
     expect(first.snap.advantage?.side).toBe('home');
@@ -122,7 +148,7 @@ describe('penalty advantage', () => {
     expect(last.sets.home).toBe(first.sets.home + 1);
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
-      const old = passage(107, 1177, 1229);
+      const old = historicalPassage(107, 1177, 1229);
       expect(old[0]!.snap.advantage?.side).toBe('away');
       expect(old[0]!.tackles).toBe(0);
       expect(old[old.length - 1]!.tackles).toBe(0);
@@ -133,12 +159,12 @@ describe('penalty advantage', () => {
   it('keeps the immediate whistle when the window is disabled', () => {
     restore = applyTuning({ 'penalty.advantageTicks': 0 });
     // The same offside as the stopped-short witness is an immediate whistle with the window off.
-    const [frame] = passage(4, 6551, 6551);
+    const [frame] = historicalPassage(4, 6551, 6551);
     expect(frame!.snap.advantage).toBeUndefined();
     expect(frame!.snap.events).toContainEqual(expect.objectContaining({ kind: 'penalty', detail: 'offside' }));
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
-      const [old] = passage(6, 4588, 4588);
+      const [old] = historicalPassage(6, 4588, 4588);
       expect(old!.snap.advantage).toBeUndefined();
       expect(old!.snap.events).toContainEqual(expect.objectContaining({ kind: 'penalty', detail: 'offside' }));
     } finally { shiftOff(); }

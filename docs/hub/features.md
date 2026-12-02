@@ -70,6 +70,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Club loop: missions and the scouts' count saved.** Save v56 keeps Stage 3a's missions (the offers open now, when each last turned up, the one away now and a receipt for each that ended) and how many times the scouts have gone out this season. New and older careers start with none of either and play on as before. No rule reads them yet and nothing shows on screen; the scouts and the missions follow from [#993](https://github.com/ch-leon/nrl-sim/issues/993). Spec: `docs/specs/club-loop-stage-3a.md` (Save section). [#992](https://github.com/ch-leon/nrl-sim/issues/992)
+
+- **Three-player scrums in Nines.** Knock-ons and forward passes can give the other side a feed after advantage. Call The Rambo or The long ball from a retained feed, leave the decision to your half, or counterattack after a steal. Career rivals can run scrum plays on every difficulty. [PR #1004](https://github.com/ch-leon/nrl-sim/pull/1004)
+
 - **Supporters in place of reputation.** The coach now reads a head count of supporters wherever the game used to show reputation: the Guide ("Supporters and the board"), the season review ("Supporters 1,200 → 1,530"), News choices and outcomes ("+30 supporters"), the match report and Open Cup entry, the season news line, the board's sacked summary, and the Grandstand and Razzle coach lock reasons ("Needs 1,800 supporters. You have 1,590."). A new club has 1,200; one old reputation point is 30 supporters, the same count that already sets the home crowd. Wording only: the save, crowds, board objectives, free agents and unlocks are unchanged, in every career, Card Week included. Spec: `docs/specs/club-loop-stage-2.md` (Supporters). [#983](https://github.com/ch-leon/nrl-sim/issues/983)
 
 - **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read the ticker through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
@@ -147,7 +151,7 @@ What's in the game, with the PR that added each.
 
 - **League career is the only mode.** A new club no longer asks Classic or League: it starts a League career in Local. An old Classic save is no longer loadable: its slot shows as empty, and the title says “Classic mode has been retired. Start a new League career.” once per launch. Nothing is deleted automatically; the Classic save is overwritten when you start a League career in that slot. League saves are not touched. Import of a Classic file is refused with the same message. A home game still opens Finance and the coach's office, and a derby against the neighbour is still called on the match and in the news, including a trial. On a phone the ladder column scrolls so the table stays reachable under the event cards. [#819](https://github.com/ch-leon/nrl-sim/issues/819) [#834](https://github.com/ch-leon/nrl-sim/issues/834).
 
-- **Stepping down a league.** In a League career, a title won in a league below the club's highest unlocked league is worth half the usual title reputation (7 instead of 15). The League guide's Ladder page says so.
+- **Stepping down a league.** In a League career, a title won in a league below the club's highest unlocked league is worth half the usual title reputation, rounded down (7 instead of 15, so +210 supporters instead of +450). The League guide's Ladder page gives both figures.
 
 - **Guide prices match the game.** The Grounds page reads every facility price from the facility list, so the Grandstand now shows $30,000 and the Sponsor Board its match-based income instead of an old weekly figure. The Events page no longer says story cards are off in a League career. The board stops setting a building goal once every facility is at level 3.
 

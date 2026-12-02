@@ -5,6 +5,7 @@ import manifest from '../fixtures/saves/v33-assignments/manifest.json';
 
 const pairs = [
   { pack: 'au', difficulty: 'normal', role: 'starter', mode: 'auto' },
+  { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'auto' },
   { pack: 'uk', difficulty: 'hard', role: 'reserve', mode: 'auto' },
   { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'saved-manual' },
   { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'qa-manual' },

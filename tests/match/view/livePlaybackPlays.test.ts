@@ -5,12 +5,14 @@
 // next play-the-ball as the coach's play, and its verdict comes back for the tag over
 // COACH. A side with no plays sees none of it.
 import { describe, it, expect } from 'vitest';
-import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
+import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
+import { LiveSim } from '../../../src/match/league/live';
+import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { createNewGame } from '../../../src/core/state';
-import { callResultText, type CallVerdict } from '../../../src/match/league/calls';
+import { callResultText, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
 import type { PlayId } from '../../../src/data/plays';
-import type { SimEvent } from '../../../src/match/core/snapshot';
+import type { Side, SimEvent } from '../../../src/match/core/snapshot';
 import type Phaser from 'phaser';
 
 /** Anything a Phaser layer asks of the scene: a callable that returns itself. */
@@ -21,7 +23,7 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   const base = {
     players: { home: Array.from({ length: 9 }, actor), away: Array.from({ length: 9 }, actor) },
     ball: { place() {} },
-    cameras: { main: { zoom: 1, worldView: { x: 0, y: 0, width: 800, height: 400 }, shake() {} } },
+    cameras: { main: { zoom: 1, worldView: { x: 0, y: 0, width: 800, height: 400 }, shake() {}, centerOn() {} } },
     fieldToWorld: (fx: number, fy: number) => ({ x: fx * 10, y: fy * 4 }),
     focus: { carrier() {} },
     sideColors: { home: 0xffffff, away: 0 },
@@ -134,4 +136,165 @@ describe('a set play from the tray (#326, phase 3)', () => {
     expect(pb.call('home', 'set-play', 'second-man')).toBe('not in your three');
     expect(opts(pb).calls).toEqual([]);
   }, 60_000);
+});
+
+describe('the watched scrum feed (#327)', () => {
+  const moves: PlayId[] = ['long-ball', 'tap-rambo', 'second-man'];
+  function fixture(): LivePlaybackOptions {
+    createNewGame('Scrum', 6);
+    return {
+      home: { ...sideSheet('H', { rating: 60 }), plays: moves },
+      away: { ...sideSheet('A', { rating: 60 }), plays: moves },
+      seed: 2, weather: 'clear', calls: [], speed: 8, coachSide: 'home',
+      fixture: undefined, overlay: null, closeUpDone: () => {},
+    };
+  }
+
+  /** Find the same bound pack in a headless match, independent of the view's frame length. */
+  function firstOffer(o: LivePlaybackOptions, side: Side) {
+    const sim = new LiveSim(o.home, o.away, o.seed, { touchJudges: true, weather: o.weather });
+    while (!sim.finished) {
+      sim.step();
+      if (sim.scrumOffer?.side === side) return sim.scrumOffer;
+    }
+    throw new Error(`Expected a scrum with a move on for ${side} on seed ${o.seed}`);
+  }
+
+  it.each(['coach', 'halfback'] as const)('waits for the %s decision at 8× and resumes from its saved call', (who) => {
+    const o = fixture();
+    const offer = firstOffer(o, 'home');
+    const pb = new LivePlayback(fakeScene(), { ...o, resumeAt: offer.tick - 1 });
+    pb.update(1000);
+    expect(pb.tick).toBe(offer.tick);
+    expect(pb.scrumDecision).toEqual(offer);
+    const held = pb.controlPicture.clock;
+    pb.hold(); // the pause sheet can open and close on top of the decision
+    pb.release();
+    pb.update(600_000);
+    expect(pb.tick).toBe(offer.tick);
+    expect(pb.controlPicture.clock).toEqual(held);
+
+    // An unresolved Save & exit brings back the identical choice before any tick runs.
+    const parked = new LivePlayback(fakeScene(), { ...o, resumeAt: pb.tick });
+    expect(parked.scrumDecision).toEqual(offer);
+    parked.destroy();
+    expect(pb.call('home', 'set-play', 'second-man')).not.toBeNull();
+    expect(pb.scrumDecision).toEqual(offer);
+
+    const play = offer.plays[0]!;
+    if (who === 'coach') expect(pb.call('home', 'set-play', play)).toBeNull();
+    else expect(pb.leaveScrumToHalfback()).toBe(true);
+    const decision: CallInput = who === 'coach'
+      ? { tick: offer.tick + 1, side: 'home', call: 'set-play', play }
+      : { tick: offer.tick + 1, side: 'home', call: 'scrum-delegate' };
+    expect(o.calls).toEqual([decision]);
+    expect(pb.scrumDecision).toBeNull();
+    expect(pb.leaveScrumToHalfback()).toBe(false);
+    expect(pb.getSpeed()).toBe(8);
+
+    // A kill immediately after the tap has the call for the next tick in its record.
+    const resumed = new LivePlayback(fakeScene(), { ...o, calls: [...o.calls], resumeAt: pb.tick });
+    expect(resumed.scrumDecision).toBeNull();
+    for (let frame = 0; frame < 6; frame++) {
+      pb.update(16);
+      resumed.update(16);
+      expect(resumed.scrumDecision).toBeNull();
+    }
+    expect(pb.tick).toBeGreaterThan(offer.tick);
+    expect(resumed.controlPicture).toEqual(pb.controlPicture);
+    pb.skip();
+    const headless = runMatch(o.home, o.away, { seed: o.seed, weather: o.weather, calls: [decision] });
+    expect(pb.finished).toBe(true);
+    expect(pb.recordedEvents).toEqual(headless.events);
+    pb.destroy();
+    resumed.destroy();
+  });
+
+  it('plays through the other side’s feed and an own feed with Coach calls off', () => {
+    const o = fixture();
+    for (const side of ['away', 'home'] as const) {
+      const offer = firstOffer(o, side);
+      const pb = new LivePlayback(fakeScene(), { ...o, resumeAt: offer.tick - 1, coachCallsOn: () => side === 'away' });
+      pb.update(100);
+      expect(pb.tick).toBeGreaterThan(offer.tick);
+      expect(pb.scrumDecision).toBeNull();
+      expect(o.calls).toEqual([]);
+      pb.destroy();
+    }
+  });
+
+  it('holds an away coach’s own feed at every playback speed', () => {
+    const o = fixture();
+    const offer = firstOffer(o, 'away');
+    for (const speed of [1, 2, 4, 8] as const) {
+      const calls: CallInput[] = [];
+      const pb = new LivePlayback(fakeScene(), { ...o, coachSide: 'away', speed, calls, resumeAt: offer.tick - 1 });
+      pb.update(250);
+      pb.update(600_000);
+      expect(pb.tick).toBe(offer.tick);
+      expect(pb.scrumDecision).toEqual(offer);
+      expect(pb.leaveScrumToHalfback()).toBe(true);
+      expect(calls).toEqual([{ side: 'away', tick: offer.tick + 1, call: 'scrum-delegate' }]);
+      expect(pb.getSpeed()).toBe(speed);
+      pb.destroy();
+    }
+  });
+
+  it('plays an own scrum automatically when none of the equipped plays fits', () => {
+    const o = fixture();
+    o.home.plays = ['second-man'];
+    const sim = new LiveSim(o.home, o.away, o.seed, { touchJudges: true, weather: o.weather });
+    while (!sim.finished) {
+      sim.step();
+      if (sim.phaseKind === 'scrum' && sim.inPossession === 'home' && sim.snapshot().players.some(p => p.pose === 'scrumBind')) break;
+    }
+    expect(sim.finished).toBe(false);
+    expect(sim.scrumOffer).toBeNull();
+    const pb = new LivePlayback(fakeScene(), { ...o, resumeAt: sim.tick - 1 });
+    pb.update(100);
+    expect(pb.tick).toBeGreaterThan(sim.tick);
+    expect(pb.scrumDecision).toBeNull();
+    expect(o.calls).toEqual([]);
+    pb.destroy();
+  });
+
+  it('hands a waiting scrum to the halfback if Coach calls are switched off during a pause', () => {
+    const o = fixture();
+    const offer = firstOffer(o, 'home');
+    let enabled = true;
+    const pb = new LivePlayback(fakeScene(), { ...o, resumeAt: offer.tick, coachCallsOn: () => enabled });
+    pb.hold();
+    enabled = false;
+    pb.update(100);
+    expect(pb.scrumDecision).toBeNull();
+    expect(pb.tick).toBe(offer.tick);
+    expect(o.calls).toEqual([{ tick: offer.tick + 1, side: 'home', call: 'scrum-delegate' }]);
+    pb.release();
+    pb.update(100);
+    expect(pb.tick).toBeGreaterThan(offer.tick);
+    pb.destroy();
+  });
+
+  it('a set skip plays through an own bound scrum when Coach calls are off', () => {
+    const o = fixture();
+    const offer = firstOffer(o, 'home');
+    const pb = new LivePlayback(fakeScene(), { ...o, controlsSide: 'home', coachCallsOn: () => false, resumeAt: offer.tick - 1 });
+    pb.skipSet();
+    expect(pb.tick).toBeGreaterThan(offer.tick);
+    expect(pb.scrumDecision).toBeNull();
+    pb.destroy();
+  });
+
+  it('lets Skip play an unanswered scrum automatically', () => {
+    const o = fixture();
+    const offer = firstOffer(o, 'home');
+    const pb = new LivePlayback(fakeScene(), { ...o, resumeAt: offer.tick });
+    expect(pb.scrumDecision).toEqual(offer);
+    pb.skip();
+    expect(pb.finished).toBe(true);
+    expect(pb.scrumDecision).toBeNull();
+    expect(o.calls).toEqual([]);
+    expect(pb.recordedEvents).toEqual(runMatch(o.home, o.away, { seed: o.seed, weather: o.weather, calls: [] }).events);
+    pb.destroy();
+  });
 });

@@ -2,7 +2,8 @@
 // BAK-208 §4.4, E #99). The ball can leave the field: kicked out on the full,
 // bouncing into touch, rolling dead over the dead-ball line or into touch-in-goal,
 // or a carrier bundled over the touchline. The side that touched it last loses
-// it. Restarts are a play-the-ball 10 m in from touch (no scrums), a tap on the
+// it. Ordinary touch gives a play-the-ball 10 m in. Handling errors go to the
+// referee's advantage and scrum ruling. Other restarts include a tap on the
 // 20 m line, a tap for a 40/20, or a goal-line drop-out. Pure: live.ts plays
 // them out.
 import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_Y } from '../core/field';

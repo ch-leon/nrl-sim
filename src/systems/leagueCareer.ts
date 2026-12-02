@@ -4,7 +4,7 @@ import { competitionLadder } from './competitionCalendar';
 import { reconcileMatchIncome } from './matchIncome';
 import { creditPlayerPrize } from './competitionRewards';
 import { leagueAccessFromClose } from './leagueSelection';
-import { PREMIERSHIP_REP_BONUS, recordSeasonHonours } from './fixtures';
+import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS, recordSeasonHonours } from './fixtures';
 import type { CompetitionWorldMetadata } from '../data/competitionDivisions';
 import type { LeagueAccess } from '../data/leagueCareer';
 import { applySeasonReputation } from './league';
@@ -19,7 +19,7 @@ import { expireSponsorDeal } from './sponsorDeals';
 export function leagueTitleReputation(world: CompetitionWorldMetadata, access: readonly LeagueAccess[], leagueId: string): number {
   const rank = (id: string): number => world.divisions.find(d => d.id === id)?.rank ?? 0;
   const highest = Math.max(0, ...access.map(a => rank(a.leagueId)));
-  return rank(leagueId) < highest ? Math.floor(PREMIERSHIP_REP_BONUS / 2) : PREMIERSHIP_REP_BONUS;
+  return rank(leagueId) < highest ? LOWER_LEAGUE_TITLE_REP_BONUS : PREMIERSHIP_REP_BONUS;
 }
 
 /** Complete the settled final interval without beginning next season. */

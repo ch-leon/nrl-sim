@@ -11,6 +11,8 @@ import { FIT } from './fit';
 import { BASE, MOMENTUM, RACE } from './contest';
 import { PACE } from '../core/body';
 import { QUICK_TAP, TOUCH } from './touch';
+import { SCRUM } from './scrum';
+import { ERROR_ADVANTAGE } from './errorAdvantage';
 import { PENALTY } from './penalties';
 import { FATIGUE } from './fatigue';
 import { GAS } from './gas';
@@ -81,6 +83,8 @@ export const KNOBS = {
   bench: BENCH,
   touch: TOUCH,
   quickTap: QUICK_TAP,
+  scrum: SCRUM,
+  errorAdvantage: ERROR_ADVANTAGE,
   penalty: PENALTY,
   weather: WEATHER,
   rating: RATING,

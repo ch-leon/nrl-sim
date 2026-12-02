@@ -22,7 +22,7 @@ import { TRAIT_IDS } from '../data/traits';
 import type { TeamSheet } from '../sim/events';
 import { BENCH, isRotation } from '../match/league/bench';
 import { ON_FIELD } from '../config';
-import { isPlayId, PLAYS_BY_ID } from '../data/plays';
+import { isPlayId, isScrumPlayId, PLAYS_BY_ID } from '../data/plays';
 import { isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { isMatchEngineIdentity, matchEngineIdentity } from './matchEngineIdentity';
 import type { CallInput } from '../match/league/calls';
@@ -57,6 +57,8 @@ export interface LiveMatchRecord {
   plans?: PlanInput[];
   controls?: ControlInput[];
   tick: number;
+  /** The watched speed may have changed since the career saved at the start of the week. */
+  playbackSpeed?: NonNullable<GameState['settings']['playbackSpeed']>;
   /**
    * Halves this record was written under. Absent on a record from before the
    * 7:00 cut (a v19 mid-match save): that match is not this one, so resume
@@ -90,6 +92,7 @@ const tick = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numbe
 const timed = (x: unknown): x is Record<string, unknown> => object(x) && tick(x.tick) && (x.side === 'home' || x.side === 'away');
 
 function isCall(x: unknown): boolean {
+  if (timed(x) && x.call === 'scrum-delegate') return x.play === undefined;
   return timed(x) && isCoachCall(x.call)
     && (x.play === undefined || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play))
     && (x.call !== 'set-play' || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play));
@@ -125,7 +128,8 @@ function isSavedSheet(x: unknown, clubId: string): boolean {
     && (x.cardWeekPairings === undefined || x.cardWeekPairings === true)
     && (x.rotation === undefined || isRotation(x.rotation))
     && (x.kicker === undefined || text(x.kicker)) && (x.captain === undefined || text(x.captain))
-    && (x.plays === undefined || Array.isArray(x.plays) && x.plays.every(isPlayId));
+    && (x.plays === undefined || Array.isArray(x.plays) && x.plays.every(isPlayId))
+    && (x.scrumPlays === undefined || Array.isArray(x.scrumPlays) && x.scrumPlays.every(isScrumPlayId));
 }
 
 /** Boundary shape, not a promise of compatibility; historical identities may be absent. */
@@ -139,6 +143,7 @@ export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
     && Number.isSafeInteger(r.round) && typeof r.homeId === 'string' && r.homeId.length > 0
     && typeof r.awayId === 'string' && r.awayId.length > 0
     && Number.isSafeInteger(r.seed) && tick(r.tick)
+    && (r.playbackSpeed === undefined || [1, 2, 4, 8].includes(r.playbackSpeed))
     && (r.engineId === undefined || isMatchEngineIdentity(r.engineId))
     && (r.halfMinutes === undefined || Number.isFinite(r.halfMinutes) && r.halfMinutes > 0)
     && Array.isArray(r.calls) && r.calls.every(isCall)

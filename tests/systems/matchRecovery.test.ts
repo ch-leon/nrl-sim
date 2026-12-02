@@ -218,3 +218,17 @@ it('restarts a historical Card Week kickoff without a pairing marker and rejects
   expect(readLiveMatch()).toMatchObject({ tick: 0, seed: first.seed, engineId: matchEngineIdentity(true),
     sheets: { [side]: { cardWeekPairings: true } } });
 });
+
+it('accepts saved scrum instructions and legacy sheets and rejects unrelated or unknown scrum plays', () => {
+  setState({ cardWeek: newCardWeek(524) });
+  advanceWeek();
+  const record = readLiveMatch()!;
+  const sheets = record.sheets!;
+  const { scrumPlays: _scrum, ...legacy } = sheets.away;
+  const withAway = (away: unknown) => ({ ...record, sheets: { ...sheets, away } });
+  expect(isLiveMatchRecord(withAway(legacy))).toBe(true);
+  expect(isLiveMatchRecord(withAway({ ...legacy, scrumPlays: ['long-ball:II'] }))).toBe(true);
+  for (const invalid of [['block-play'], ['unrecognised'], 'tap-rambo']) {
+    expect(isLiveMatchRecord(withAway({ ...legacy, scrumPlays: invalid }))).toBe(false);
+  }
+});

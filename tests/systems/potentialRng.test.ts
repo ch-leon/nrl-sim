@@ -92,7 +92,7 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const dummyOff = applyTuning({ 'live.dummyChance': 0 });
+        const dummyOff = applyTuning({ 'scrum.on': 0, 'live.dummyChance': 0 });
         try {
           expect(season(false).seed).toBe(MAIN_SEED_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });

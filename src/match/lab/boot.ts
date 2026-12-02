@@ -9,6 +9,7 @@ import { densityScaleConfig, trackDensity } from '../../world/density';
 import { ensureStyles, getRoot } from '../../ui/dom';
 import { initToasts } from '../../ui/toasts';
 import { LiveSim } from '../league/live';
+import { CornerScrumMatch } from './cornerScrum';
 import { LabController, knobsText, labHash, parseLabHash, type LabParams } from './controller';
 import { applyTuning, checkTuning } from '../league/tuning';
 import { LabPanel } from './panel';
@@ -54,16 +55,17 @@ export function bootLab(): void {
     }
     const home = labSheet(params.home, params.traits, params.tactics.home);
     const away = labSheet(params.away, params.traits, params.tactics.away);
+    const Match = params.scrum === 'corner' ? CornerScrumMatch : LiveSim;
     const ctrl = new LabController(
       (h, a, seed, traits, tactics, legs, bench, weather, calls) =>
-        new LiveSim(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
+        new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
       params,
     );
     const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
     panel?.destroy();
     const styles = `${home.name}: ${tacticsLabel(home.tactics ?? DEFAULT_TACTICS)} · ${away.name}: ${tacticsLabel(away.tactics ?? DEFAULT_TACTICS)}${knobNote}`;
     panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify }, styles);
-    history.replaceState(null, '', labHash({ seed: params.seed, home: params.home, away: params.away, tick: params.tick, traits: params.traits, tactics: params.tactics, legs: params.legs, bench: params.bench, weather: params.weather, calls: params.calls, ai: params.ai, final: params.final, plays: params.plays, knobs: params.knobs }));
+    history.replaceState(null, '', labHash(params));
     if (!game) {
       game = new Phaser.Game({
         type: Phaser.AUTO,

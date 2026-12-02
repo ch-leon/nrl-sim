@@ -30,6 +30,8 @@ import { backDoorTarget, behindLead } from '../attackingShapes';
 import { other, type Player, type Phase } from './types';
 import { LivePenalties } from './penalties';
 import { BENCH } from '../bench';
+import { SCRUM } from '../scrum';
+import { ERROR_ADVANTAGE, forwardPassChance } from '../errorAdvantage';
 
 export abstract class LiveContact extends LivePenalties {
   /** Write-only launch history for sprite handoff; never consulted by match decisions. */
@@ -64,6 +66,11 @@ export abstract class LiveContact extends LivePenalties {
     this.offloadReceiver = null;
     const flightS = dist(from.body.pos, to.body.pos) / PASS_SPEED;
     const lead = this.leadPoint(from, to, flightS);
+    const forward = this.forwardAtRelease(from, to);
+    if (forward) {
+      if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
+      lead.x = from.body.pos.x + this.dir * ERROR_ADVANTAGE.flatM;
+    }
     this.spillExtra = spillExtra;
     this.interceptTrait = undefined;
     // A defender sitting in the lane may pick it off: the ball then flies to him.
@@ -88,7 +95,24 @@ export abstract class LiveContact extends LivePenalties {
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
     this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    if (forward) this.forwardPass(from);
     this.finishBackDoorPass(from,to);
+  }
+
+  private forwardAtRelease(from: Player, to: Player): boolean {
+    if (SCRUM.on <= 0) return false;
+    const depth = (from.body.pos.x - to.body.pos.x) * this.dirOf(from.side);
+    const hurried = this.side(other(from.side)).some(d => !this.locked(d) && dist(d.body.pos, from.body.pos) <= LIVE.pressureM
+      && this.retreatLine(d) === null);
+    const chance = forwardPassChance(depth, hurried);
+    return chance > 0 && this.rng.next() < chance;
+  }
+
+  private forwardPass(from: Player): void {
+    this.emit('error', `${from.name}'s pass leaves the hands forward`, from);
+    this.events[this.events.length - 1]!.detail = 'forward-pass';
+    this.react(from, 'error');
+    this.beginErrorAdvantage(from, from.body.pos, 'forward-pass');
   }
 
   /** Keep the real lead's finish through the actual second catch; interceptions/cancellation win. */
@@ -120,6 +144,8 @@ export abstract class LiveContact extends LivePenalties {
     const lead = this.leadPoint(from, toward, dist(from.body.pos, toward.body.pos) / PASS_SPEED);
     const thief = this.laneDefender(from.body.pos, lead, from.side);
     if (!thief) return false;
+    const forward = this.forwardAtRelease(from, toward);
+    if (forward && (this.recallAdvantage() || this.recallErrorAdvantage())) return true;
     this.offloadReceiver = null;
     this.spillExtra = 0;
     this.interceptTrait = undefined;
@@ -128,6 +154,7 @@ export abstract class LiveContact extends LivePenalties {
     from.poseUntil = this.tick + LIVE.passPoseTicks;
     from.catchTick = this.tick;
     this.visualPass = { tick: this.tick, player: { side: from.side, slot: from.slot, who: from.key }, headX: from.body.heading.x, headY: from.body.heading.y, speed: Math.hypot(from.body.vel.x, from.body.vel.y), odometer: from.odometer, legs: from.energy, blown: from.gas.blown };
+    if (forward) this.forwardPass(from);
     return true;
   }
 
@@ -149,7 +176,7 @@ export abstract class LiveContact extends LivePenalties {
       lead = { x: to.body.pos.x + this.dir * ahead, y: to.body.pos.y + to.body.vel.y * t * 0.8 };
       t = dist(from.body.pos, lead) / PASS_SPEED;
     }
-    // Never a forward pass: the catch point stays at least half a metre behind the passer.
+    // The ordinary release stays at least half a metre behind the passer.
     const behind = from.body.pos.x - this.dir * 0.5;
     lead.x = this.dir > 0 ? Math.min(lead.x, behind) : Math.max(lead.x, behind);
     return clampToGround(lead, 1);
@@ -289,7 +316,7 @@ export abstract class LiveContact extends LivePenalties {
     const back = scale({ x: -this.dir, y: 0 }, 1);
     switch (outcome) {
       case 'strip': {
-        if (this.recallAdvantage()) return;
+        if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
         // One-on-one, he rips it free: the tackler is the new carrier.
         this.emit('strip', `${t.name} strips the ball from ${c.name}!`, t, credit);
         this.react(c, 'error');
@@ -363,7 +390,7 @@ export abstract class LiveContact extends LivePenalties {
     }
     // Ball lost in the tackle (2f): a knock-on, more on a big hit and in the rain.
     if (this.rng.next() < lostInContactChance(outcome === 'big-hit', c.stats.handling, this.wx.handling)) {
-      if (this.recallAdvantage()) return;
+      if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
       this.emit('error', `${c.name} loses the ball in the tackle — knock-on`, c);
       this.react(c, 'error');
       this.tagContact(c, [t]);
@@ -372,9 +399,7 @@ export abstract class LiveContact extends LivePenalties {
       this.lock(t, 'tackle', LIVE.contactTicks);
       this.lastTouch = c.side;
       this.bounce(c.body.pos, { x: this.dir, y: (this.rng.next() - 0.5) * 0.6 }, 2.5, 12, 2);
-      this.turnover('error');
-      this.looseFor = this.attacking; // a knock-on is theirs whoever reaches it
-      if (this.siren) this.endHalf();
+      this.knockedOn(c, c.body.pos);
       return;
     }
     // A big hit can injure the carrier (2f; the old engine's roll): hampered until he comes off.
@@ -387,7 +412,7 @@ export abstract class LiveContact extends LivePenalties {
     // Held or smashed on the touchline: bundled into touch (2d).
     const nearTouch = Math.min(c.body.pos.y, FIELD_WIDTH - c.body.pos.y) < TOUCH.bundleNearM;
     if (nearTouch && this.rng.next() < (outcome === 'big-hit' ? TOUCH.bundleBigHit : TOUCH.bundle)) {
-      if (this.recallAdvantage()) return;
+      if (this.recallAdvantage() || this.recallErrorAdvantage()) return;
       this.emit('touch', `${t.name} bundles ${c.name} into touch`, t);
       this.tagContact(c, [t]);
       this.events[this.events.length - 1]!.detail = 'bundled';
@@ -630,7 +655,7 @@ export abstract class LiveContact extends LivePenalties {
     // Play-the-ball 10 m out, level with where he was held; the count goes on, and on the last it is a handover there.
     const line = this.dir > 0 ? FIELD_LENGTH : 0;
     const spot = { x: line - this.dir * HELD_UP.restartM, y: clamp(c.body.pos.y, TOUCH.restartInM, FIELD_WIDTH - TOUCH.restartInM) };
-    const count = this.tackles + 1;
+    const count = this.takeErrorTackleZero(c) ? this.tackles : this.tackles + 1;
     if (count >= SET_TACKLES) {
       this.emit('handover', `Held up on the last — handover to ${this.names[other(c.side)]}`, c);
       this.startSetPiece(other(c.side), spot, 'ptb');
@@ -654,6 +679,7 @@ export abstract class LiveContact extends LivePenalties {
 
   protected score(scorer: Player): void {
     this.takeAdvantage(scorer.side);
+    this.takeErrorAdvantage(scorer);
     this.endGoalLineStand('try');
     // A runner can ground it just after the catch; kick regathers and placements alone do not use a carry.
     if (this.phase.kind === 'play' && scorer.impact?.runAt === scorer.catchTick && scorer.impact.runM > 0) this.startImpactCarry(scorer);

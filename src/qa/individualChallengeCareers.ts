@@ -307,11 +307,12 @@ async function challengeCommand(edition: ChallengeEditionId, action: ChallengeAc
     `${action.kind} changed club state before settlement`);
 }
 
-function selectEntrant(edition: ChallengeEditionId, role?: AssignmentQARole): Player {
-  const state = getState();
+function selectEntrant(edition: ChallengeEditionId, role?: AssignmentQARole, state = getState(), stay?: WeekRun): Player {
   const ranked = state.squad.flatMap(player => {
     const projected = challengeCover(state, edition, player.id);
     if (projected.reason || (role && projected.role !== role)) return [];
+    // An injury during the lead-in can turn the projected reserve into a starter.
+    if (stay && matchReport(stay, player.id).role !== role) return [];
     const preview = challengeEntryPreview(state, edition, player.id);
     return preview.ok ? [{ player, chance: preview.titleProbability }] : [];
   }).sort((a, b) => b.chance - a.chance || a.player.age - b.player.age || a.player.id.localeCompare(b.player.id));
@@ -478,11 +479,9 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     }
 
     stage = 'candidate selection and shared fork';
-    const candidate = selectEntrant(edition, role);
-    const { id, name, age, position, traits } = candidate;
-    report.player = { id, name, age, position, traits };
-    if (camp) {
-      const review = captureCampAction({ kind: 'book', participantId: id, focus: mode === 'manual' ? null : 'balanced' });
+    const campPlayer = camp ? selectEntrant(edition, role) : undefined;
+    if (campPlayer) {
+      const review = captureCampAction({ kind: 'book', participantId: campPlayer.id, focus: mode === 'manual' ? null : 'balanced' });
       requireThat(review.ok, !review.ok ? review.message : 'could not preview Skills Camp');
       const booked = confirmCampAction(review.selection);
       requireThat(booked.ok, !booked.ok ? booked.message : 'could not book Skills Camp');
@@ -492,6 +491,9 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     stage = 'stay branch and matching club fixture';
     const stayLead = playThrough(rules.eventWeek);
     const stayRun = playWeek();
+    const candidate = campPlayer ?? selectEntrant(edition, role, fork.state, stayRun);
+    const { id, name, age, position, traits } = candidate;
+    report.player = { id, name, age, position, traits };
     report.stay = branchReport(stayRun, id, 0);
     requireThat(report.stay.match.role === role && !currentIndividualChallenge(stayRun.end, edition),
       'stay did not field the selected role or received a contest record');

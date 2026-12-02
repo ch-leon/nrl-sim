@@ -18,3 +18,6 @@ export const MICK_DERBY_SAVE_VERSION = 54;
 
 /** First save format with starting club presets and tracked junior starts. */
 export const ACADEMY_CLUB_SAVE_VERSION = 55;
+
+/** First save format with the club loop's missions and the scouts' count (#992). */
+export const MISSIONS_SAVE_VERSION = 56;

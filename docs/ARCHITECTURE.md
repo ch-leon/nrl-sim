@@ -604,7 +604,7 @@ CI (`.github/workflows/`):
 
 | Job | When | What |
 |---|---|---|
-| `check` | every PR, `main` | verdict over `check (typecheck, build)` (tsc, build, bundle size) and `check (unit qa / 1/2 / 2/2)` (vitest, sharded) |
+| `check` | every PR, `main` | verdict over `check (typecheck, build)` (tsc, build, bundle size) and `check (unit qa / edge race / 1/3 / 2/3 / 3/3)` (vitest, sharded) |
 | `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
 | `apk` | PRs touching the app or native project, `main` | Android test APK (`android-apk.yml`); publishes the release only from `main` or a manual run |
 | QA `qa`, `perf` | nightly and on demand (`qa.yml`) | soak and playthroughs; the phone perf budget (`scripts/perf-budget.json`) |

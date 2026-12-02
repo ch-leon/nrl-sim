@@ -38,6 +38,12 @@ describe('popupFor', () => {
     expect(popupFor(ev('dart'))).toMatchObject({ word: 'DART!', sub: 'KAVANAGH' });
     expect(popupFor(ev('try'))?.sub).toBe('KAVANAGH');
   });
+  it('distinguishes a forward pass, tackle zero and a stolen scrum feed', () => {
+    expect(popupFor({ ...ev('error'), detail: 'forward-pass' })?.word).toBe('FORWARD PASS!');
+    expect(popupFor({ ...ev('advantage-over'), detail: 'tackle-zero' })?.word).toBe('TACKLE ZERO');
+    expect(popupFor(ev('scrum'))?.word).toBe('SCRUM');
+    expect(popupFor({ ...ev('scrum-win'), detail: 'steal' })?.word).toBe('AGAINST THE FEED!');
+  });
   it('stays quiet for routine events', () => {
     for (const k of ['tackle', 'set-start', 'kickoff', 'pass', 'turnover']) expect(popupFor(ev(k))).toBeNull();
   });

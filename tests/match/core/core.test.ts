@@ -252,6 +252,20 @@ describe('Runner', () => {
     expect(r.tick).toBe(14);
   });
 
+  it('stops an 8× frame at a decision tick and discards the unplayed time', () => {
+    const r = new Runner(counter, 1);
+    r.onStep = () => { if (r.tick === 3) r.pause(); };
+    r.setSpeed(8);
+    r.play();
+    r.update(TICK_MS * 4);
+    expect(r.tick).toBe(3);
+    r.update(60_000);
+    expect(r.tick).toBe(3);
+    r.play();
+    r.update(TICK_MS / 8);
+    expect(r.tick).toBe(4);
+  });
+
   it('replayRange matches replayTo at every tick in the window, events copied', () => {
     const range = replayRange(counter, 4, 8, 25);
     expect(range.map((s) => s.tick)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);

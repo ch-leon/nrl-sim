@@ -74,9 +74,18 @@ export const NINES_PAGE: GuidePage = {
     {
       heading: 'Touch and restarts',
       bullets: [
-        'No scrums. A ball into touch is played by the other side 10 m in; a ball kicked dead is a tap on the 20.',
+        'For ordinary touch, the other side plays the ball 10 m in. A ball kicked dead gives the defence a tap on the 20.',
         'A 40/20 (a last-tackle kick from inside your own 40 that bounces into touch inside their 20) wins the ball back with a tap.',
         'A defender who gathers a kick in his own in-goal grounds it for a 20 m restart when an attacker is close, or runs it out; a ball forced in-goal brings a goal-line drop-out.',
+      ],
+    },
+    {
+      heading: 'Scrums',
+      bullets: [
+        'After a knock-on or forward pass, the referee gives the other team advantage. Gather and run if there is space. A clean pickup followed by an immediate tackle is tackle zero, with all five tackles left.',
+        'If advantage fails, the other side feeds at the original error, at least 10 m from touch and either try line. This includes last-play errors and errors straight into touch.',
+        'The prop, hooker and second-rower pack down. A centre, winger or fullback covers a binned forward. Strength, energy and the acting hooker’s Footy IQ decide the contest.',
+        'On your feed, choose an eligible equipped play or leave it to the halfback. Coach calls off lets the half decide immediately. The five-eighth covers a binned halfback. The clock starts at the feed, and a steal gives the winning half an immediate run or pass.',
       ],
     },
     {

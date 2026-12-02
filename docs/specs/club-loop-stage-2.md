@@ -307,14 +307,18 @@ figures a test checks.
 | --- | ---: | ---: | ---: | ---: |
 | No Snags buildings, 1,200 supporters | 4 | 2 | +60 | about 30 |
 | Canteen and Sponsor Board at level 1, 1,200 supporters | 11 | 8 | +240 | about 55 |
-| All three at level 3, 2,400 supporters, Karaoke open | 32 | 9 | +390 | about 520 |
+| All three at level 3, 2,400 supporters, Karaoke open | 32 | 9 | +270 | about 580 |
 
-For scale, a league title is +450.
+For scale, a league title is +450 (+210 in a league below your highest).
 
 - With two level-1 buildings, The Hill Has Regulars arrives about slot 15 of the
   first season on outreach alone, sooner with a cup win.
 - Outreach tops out at nine days a season. Past two level-1 buildings, the wait
   between days is the limit, not Snags.
+- The cheapest day is never Bring Your Nan Day, so the built-up club's nine days
+  are five Karaoke Nights and four Sausage Sizzles (or Autographs) at +30 each.
+  Booking Nan Day for four of them instead, home games allowing, makes it +390
+  with about 520 Snags left.
 - **Known gap.** A built-up club banks far more Snags than Stage 2 can spend, and
   levels 2 and 3 of the Snags buildings add little until Stage 3's sponsor
   approaches arrive.
