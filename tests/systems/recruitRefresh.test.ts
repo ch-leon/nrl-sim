@@ -1,7 +1,7 @@
 // The scouts' rules (#993), pure: who can send them, the price, the new faces by
 // Scout Office level, the rebuilt shortlist and the scouts' own dice.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createNewGame, newCardWeek, openMissions, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
+import { createNewGame, newCardWeek, openGear, openMissions, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
 import { generateFreeAgent } from '../../src/data/player';
 import { makeRng } from '../../src/utils/rng';
 import { poolTarget } from '../../src/systems/freeagency';
@@ -16,7 +16,7 @@ function league(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState>
   return { ...s, facilities: level ? [office(level)] : [],
     competitions: { leagueCareer: { phase: 'active', scheduleSeed: 4242 } } as unknown as NonNullable<GameState['competitions']>,
     clubLoop: { electrolytes: 0, smarts, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 },
-      missions: openMissions(), recruitRefresh: { season: 1, used: 0 } }, ...extra };
+      missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1) }, ...extra };
 }
 
 function preview(s: GameState): RefreshPreview {

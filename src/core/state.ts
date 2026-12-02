@@ -9,8 +9,9 @@ import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import { bus } from './events';
-import { MISSIONS_SAVE_VERSION } from './saveVersions';
+import { GEAR_SAVE_VERSION } from './saveVersions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
+import type { GearId, GearSource } from '../data/gear';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
@@ -119,10 +120,28 @@ export interface MissionsState {
   log: MissionReceipt[];
 }
 
+/** An item the club owns (#1006): which one, the slot it arrived in and what handed it out. */
+export interface OwnedGear { gearId: GearId; season: number; elapsedIntervals: number; source: GearSource }
+
+/** Who wears an item, and the slot he put it on in (for wearing in, #1007). */
+export interface WornGear { playerId: string; season: number; elapsedIntervals: number }
+
+/** Stage 4's kit bag (docs/specs/club-loop-stage-4.md, Save section). Nothing is
+ *  saved on the player: his gear is read from here. Only `grantGear` adds to `owned`. */
+export interface GearState {
+  /** In the order the items arrived. One of each at most. */
+  owned: OwnedGear[];
+  /** Each worn item and its wearer. Every key is owned; no player wears two. */
+  worn: Partial<Record<GearId, WornGear>>;
+  /** How many times White Boots has paid in `season`. A count from an earlier season reads as none. */
+  season: { season: number; whiteBootsPaid: number };
+}
+
 /**
  * The club loop (#963, docs/specs/club-loop-stage-1.md): the whole-number
  * currencies the buildings make each League slot, owned by the career. Stage 1
- * keeps the balances; Stage 3a (#992) adds missions and the scouts' count.
+ * keeps the balances; Stage 3a (#992) adds missions and the scouts' count, and
+ * Stage 4 (#1006) the kit bag.
  */
 export type ClubLoopState = Record<ClubCurrency, number> & {
   /** The last League slot already paid. A new or migrated career marks its current one. */
@@ -130,6 +149,7 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   missions: MissionsState;
   /** How many times the scouts have gone out in `season`. */
   recruitRefresh: { season: number; used: number };
+  gear: GearState;
 };
 
 /** No offers, nothing out and an empty log. */
@@ -137,11 +157,16 @@ export function openMissions(): MissionsState {
   return { offers: [], lastOffered: {}, out: null, log: [] };
 }
 
+/** An empty kit bag: nothing owned, nothing worn and White Boots unpaid this season. */
+export function openGear(season: number): GearState {
+  return { owned: [], worn: {}, season: { season, whiteBootsPaid: 0 } };
+}
+
 /** Nothing banked, the slot the career is on marked as paid so it is never paid
- *  twice, no missions and no refreshes used this season. */
+ *  twice, no missions, no refreshes used this season and an empty kit bag. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
   return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
-    missions: openMissions(), recruitRefresh: { season, used: 0 } };
+    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season) };
 }
 
 export interface LadderRow {
@@ -190,8 +215,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = MISSIONS_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = GEAR_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
