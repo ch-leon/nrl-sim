@@ -24,3 +24,6 @@ export const MISSIONS_SAVE_VERSION = 56;
 
 /** First save format with the club loop's kit bag (#1006). */
 export const GEAR_SAVE_VERSION = 57;
+
+/** First save format with the club loop's named sponsors (#1017). */
+export const SPONSORS_SAVE_VERSION = 58;

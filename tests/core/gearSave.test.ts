@@ -24,7 +24,7 @@ const asV56 = (s: GameState): Loose => ({ ...clone(withStage3aClubLoop(s)), vers
 
 describe('a new career', () => {
   it('starts with an empty kit bag', () => {
-    expect(SAVE_VERSION).toBe(GEAR_SAVE_VERSION);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(GEAR_SAVE_VERSION);
     expect(MISSIONS_SAVE_VERSION).toBeLessThan(GEAR_SAVE_VERSION);
     expect(openGear(3)).toEqual({ owned: [], worn: {}, season: { season: 3, whiteBootsPaid: 0 } });
     expect(createNewGame('Loop FC', 7).clubLoop.gear).toEqual(openGear(1));
@@ -138,9 +138,10 @@ describe('save validation', () => {
     expect(validateInput(withGear(s, { owned: [item({ source: 'leagueTitle' })] }), SAVE_VERSION)).toBeNull();
   });
 
-  it('needs the kit bag at v57', async () => {
+  it('needs the kit bag from v57', async () => {
     const s = await career();
-    expect(validateInput(withStage3aClubLoop(s), SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    const { gear: _gear, ...noGear } = s.clubLoop;
+    expect(validateInput({ ...s, clubLoop: noGear }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
   });
 
   it('accepts last season\'s counts later than this season\'s calendar, and last season\'s White Boots count', () => {

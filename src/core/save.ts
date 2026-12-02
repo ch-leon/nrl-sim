@@ -31,9 +31,9 @@ import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, G
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
 import { isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
-import { hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMissions, SAVE_VERSION, setState, stateInstallation } from './state';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION } from './saveVersions';
+import { hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { emptyFinance, getState, openClubLoop, openGear, openMissions, openSponsors, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -533,6 +533,13 @@ export const MIGRATIONS: readonly MigrationStep[] = [
     if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
     return { ...old, clubLoop: { ...loop, gear: openGear(old.season as number) } };
   } },
+  // Nothing signed, no bar started, every quest at 0. A Physio Centre already placed
+  // completes its quest at the next settled slot; earlier outreach days are not counted.
+  { from: GEAR_SAVE_VERSION, to: SPONSORS_SAVE_VERSION, run(old) {
+    const loop = old.clubLoop;
+    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
+    return { ...old, clubLoop: { ...loop, sponsors: openSponsors() } };
+  } },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -599,6 +606,8 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains missions or the scouts\' count from a later format.'};
   if (version < GEAR_SAVE_VERSION && hasGearFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a kit bag from a later format.'};
+  if (version < SPONSORS_SAVE_VERSION && hasSponsorFields(cur))
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains named sponsors from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
