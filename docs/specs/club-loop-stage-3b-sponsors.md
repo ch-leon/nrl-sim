@@ -170,8 +170,7 @@ save spends nothing and changes nothing.
 
 ## The Long Lunch
 
-(Decision 10.) Stage 3a (`club-loop-stage-3a.md`, pull request
-[#1003](https://github.com/ch-leon/nrl-sim/pull/1003)) names this mission and
+(Decision 10.) [Stage 3a](club-loop-stage-3a.md) names this mission and
 fixes its shape: the club's highest-rated fit player goes for one week, misses
 that week's match and earns no XP for it; it is priced in Snags, needs a placed
 Sponsor Board, stays on offer for three weeks and then lapses. It left three things
