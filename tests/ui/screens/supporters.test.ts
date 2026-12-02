@@ -188,7 +188,7 @@ describe('Build and the Guide', () => {
     expect(blurb('sponsorBoard')).toContain('Opens Autographs at the Servo');
     const tile = facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true, tile: true });
     expect(tile).toContain('4 Snags a week');
-    expect(tile).toContain('Sausage Sizzle Open Day');
+    expect(tile).not.toContain('Sausage Sizzle Open Day'); // the facility card names it; the tile stays one line
   });
 
   it('the Guide has outreach, milestones and Snags under Supporters and the board, and the three Snags buildings on Grounds', () => {

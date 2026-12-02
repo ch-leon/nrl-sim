@@ -140,8 +140,8 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
     const made = def.production ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
     const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
-    const outreach = outreachDaysFor(def).map(d => d.name).join(', ');
-    const loopLine = [made, drills || null, scouts, outreach || null].filter(Boolean).join(' · ');
+    // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
+    const loopLine = [made, drills || null, scouts].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
   } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), outreachUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
