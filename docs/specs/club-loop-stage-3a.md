@@ -179,7 +179,7 @@ Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/mis
 
 For scale, as measured in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000)
 (Season table): the Roundabout turns up about 2.8 times a season, and the Bush Bus
-about 1.5 times for a club with a Scout Office, a tenth of those after a long injury.
+about 1.5 times for a club with a Scout Office, a few of those after a long injury.
 
 ### Who can go
 
@@ -656,11 +656,13 @@ League careers per club (AU, Normal, the casual-weekly QA coach, each club its o
 eight seeds), with the buildings placed free before Week 1 and the coach taking every
 offer it can and sending the scouts as `src/qa/personas/missions.ts` says (the Bush
 Bus first when both are open; the scouts only while the bus fare is left over, until
-Week 22; never a drill, never a call home). Every figure is a mean per season.
+Week 22; never a drill, never a call home). Every figure is a mean per season. A change
+that reshuffles the careers moves a figure a little (this is the run on main after
+[#988](https://github.com/ch-leon/nrl-sim/issues/988)); the test checks the ranges below.
 
 | Club | Smarts a week | Smarts a season | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Smarts on the bus | Scouts sent | Smarts on the scouts | Smarts left |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A level-1 Scout Office only | 3 | 75 | 2.8 / 2.8 | $8,250 | 1.3 (0.1) / 1.3 | 20 | 1.0 | 40 | 15 |
+| A level-1 Scout Office only | 3 | 75 | 2.8 / 2.8 | $8,250 | 1.4 (0.3) / 1.4 | 22 | 1.0 | 40 | 13 |
 | All four Smarts buildings, level 1 | 16 | 400 | 2.9 / 2.9 | $8,625 | 1.6 (0.1) / 1.6 | 26 | 3.0 | 240 | 134 |
 | All four, level 3 | 32 | 800 | 2.8 / 2.6 | $7,875 | 1.3 (0.3) / 1.3 | 20 | 5.0 | 600 | 180 |
 
@@ -674,7 +676,7 @@ Week 22; never a drill, never a call home). Every figure is a mean per season.
   seed set stays inside while halving or doubling a chance or a gap moves outside.
 - The Roundabout turns up nearly three times a season, not twice: $7,900 to $8,600.
   The Bush Bus turns up about one and a half times, a long injury adding about one in
-  ten of those, and with a Scout Office alone its fare is always found in time.
+  seven of those, and with a Scout Office alone its fare is always found in time.
 - With every Smart spent on the scouts and the bus, a club with all four level-1
   buildings sends the scouts three times (240) and keeps about 134 for drills; at level
   3, five times (600) and about 180. A Scout Office alone pays for one refresh and the
