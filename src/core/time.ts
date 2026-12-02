@@ -20,7 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
-import { clubLoopSlotDue, payClubLoopSlot } from '../systems/clubLoop';
+import { clubLoopSlotDue, payClubLoopSlot, settleMilestones } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { payWhiteBoots } from '../systems/gear';
@@ -431,7 +431,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const boot = gear?.bootDeal ? payBootDeal(settled, gear.fixture) : { state: settled, amount: 0 };
   const white = payWhiteBoots(boot.state, gear?.whiteBoots);
   const paid = payClubLoopSlot(white.state, slot);
-  const advanced = final ? closeLeagueSeason(paid) : {...paid, week: week + 1,
+  // A title's supporters and the off-season drift land in the close, so the club
+  // loop checks milestones again on the count after both (#986).
+  const closed = final ? closeLeagueSeason(paid) : paid;
+  const advanced = final ? (closed === paid || !due ? closed : settleMilestones(closed)) : {...paid, week: week + 1,
     competitions: {...competitions, calendar: {...calendar, elapsedIntervals: calendar.elapsedIntervals + 1}}};
   // The mission out counts the slot and, on its last week, comes back with its reward
   // (#997); then offers lapse and turn up for the same slot, on the week it leads to

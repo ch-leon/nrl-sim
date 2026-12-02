@@ -53,10 +53,10 @@ describe('weekly club loop production (#963)', () => {
     expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4 + 6 + 9, smarts: 8 + 3, snags: 4 + 7 });
   });
 
-  it('pays no Snags in Stage 1, and only Snags are switched off', () => {
-    expect(SNAGS_PAY).toBe(false);
+  it('pays Snags from Stage 2 (#986), and switching them off only drops Snags', () => {
+    expect(SNAGS_PAY).toBe(true);
     const club = [{ defId: 'canteen', level: 3 }, { defId: 'sponsorBoard', level: 1 }, { defId: 'academy', level: 2 }, { defId: 'weightsRoom', level: 1 }] as const;
-    expect(weeklyProduction(club)).toEqual({ electrolytes: 4, smarts: 7, snags: 0 });
+    expect(weeklyProduction(club)).toEqual({ electrolytes: 4, smarts: 7, snags: 8 + 3 });
     expect(weeklyProduction(club, false)).toEqual({ electrolytes: 4, smarts: 7, snags: 0 });
     expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4, smarts: 7, snags: 8 + 3 });
   });
