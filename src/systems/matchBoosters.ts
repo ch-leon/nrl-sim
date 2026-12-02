@@ -5,7 +5,7 @@ import type { TraitLevel } from '../data/traits';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueSeasonView } from './leagueSeasonView';
 import { isSelectable, LINEUP_SLOTS, resolveLineup, statsAt } from './lineup';
-import { clubReservations } from './playerAvailability';
+import { clubReservations, reservationCovers } from './playerAvailability';
 import { injuryRecoveryPerWeek } from './training';
 
 export function boosterMatch(state: GameState) {
@@ -23,7 +23,7 @@ export function boosterMatch(state: GameState) {
 }
 
 function availableForMatch(state: GameState, match: NonNullable<ReturnType<typeof boosterMatch>>) {
-  const away = new Set(clubReservations(state).filter(r => r.week === match.week).map(r => r.playerId));
+  const away = new Set(clubReservations(state).filter(r => reservationCovers(r, match.week)).map(r => r.playerId));
   const injuryRecovery = match.recoveries * injuryRecoveryPerWeek(state.facilities);
   // Recovery runs before kick-off. A ban is served on the fixture, so a gap
   // before the next match cannot use up any of its remaining weeks.

@@ -19,7 +19,7 @@ import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
 import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
-import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS } from '../data/missions';
+import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
@@ -475,7 +475,10 @@ function clubLoopMissionsProblem(state: GameState): string | null {
     const lastWeek = state.week + (out.weeksToGo as number) - 1;
     if (lastWeek > MISSION_LAST_AWAY_WEEK) return 'mission back before the finals';
     if (!state.squad.some(p => p.id === out.playerId)) return 'mission player';
-    if (clubReservations(state).some(r => r.playerId === out.playerId && (r.away || (r.week >= state.week && r.week <= lastWeek))))
+    // Compared with the camp and contests only: the mission's own reservation is this record.
+    const own = missionReservationId(out.season, out.missionId as MissionId);
+    if (clubReservations(state).some(r => r.id !== own && r.playerId === out.playerId
+      && (r.away || (r.week <= lastWeek && r.lastWeek >= state.week))))
       return 'mission player booked';
   }
   const offers = m.offers;

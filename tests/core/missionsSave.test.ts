@@ -9,6 +9,7 @@ import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setS
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
+import { clubReservations } from '../../src/systems/playerAvailability';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -218,6 +219,26 @@ describe('save validation', () => {
     // Week 4 alone is clear of the camp; weeks 4 and 5 cover its departure.
     expect(validateInput(send(1), SAVE_VERSION)).toBeNull();
     expect(validateInput(send(2), SAVE_VERSION)).toBe('Invalid save data: mission player booked.');
+  });
+
+  it('accepts a mission out now that reservations list it, and still compares it with the camp (#995)', async () => {
+    await leagueCareer();
+    while (getState().week < 4) playSlot();
+    const s = getState();
+    const camp = currentSkillsCamp(s)!;
+    const [camper, goer] = s.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks);
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper!.id, focus: 'balanced' });
+    if (!booked.ok) throw Error(booked.message);
+    const b = clone(booked.state);
+    const away = withMissions(b, { out: out(b, { playerId: goer!.id, playerName: goer!.name, weeksToGo: 2 }) });
+    // The mission's own reservation is there, covering both weeks, beside the camper's.
+    expect(clubReservations(away as unknown as GameState).map(r => [r.playerId, r.title, r.week, r.lastWeek, r.away])).toEqual([
+      [camper!.id, 'Skills Camp', 5, 5, false],
+      [goer!.id, 'Two Weeks on the Bush Bus', 4, 5, true],
+    ]);
+    expect(validateInput(away, SAVE_VERSION)).toBeNull();
+    expect(validateInput(withMissions(b, { out: out(b, { playerId: camper!.id, playerName: camper!.name, weeksToGo: 2 }) }), SAVE_VERSION))
+      .toBe('Invalid save data: mission player booked.');
   });
 
   it('refuses each bad shape on load and on import, and leaves the career in the slot untouched', async () => {

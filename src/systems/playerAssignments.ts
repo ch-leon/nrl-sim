@@ -1,5 +1,5 @@
 import { addBonusEventFatigue } from './weeklyFatigue';
-import { clubReservations } from './playerAvailability';
+import { clubReservations, reservationCovers } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
 import type { GameState, Player, Position, TrainingFocus } from '../core/state';
 import {
@@ -84,7 +84,7 @@ export function projectCampDeparture(
     }));
   const id = booking.participantId;
   const player = state.squad.find((p) => p.id === id && p.id !== outgoingId);
-  const others = new Set(clubReservations(state).filter(r=>r.week === targetSlot && r.id !== ownReservation).map(r=>r.playerId));
+  const others = new Set(clubReservations(state).filter(r=>reservationCovers(r, targetSlot) && r.id !== ownReservation).map(r=>r.playerId));
   const fit = squad.filter(p => isFieldable(p) && !others.has(p.id));
   const selected = resolveLineup(state.lineup, squad, others);
   const starter = selected.starters.findIndex((p) => p?.id === id);
