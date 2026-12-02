@@ -27,14 +27,14 @@ export const UK_PACK: ContentPack = {
   },
   events: {
     trip: {
-      destination: 'the coast', title: 'Weekend at the coast',
-      text: 'The season is done and the squad wants a weekend at the coast. The group chat is already full of beach games.',
-      outcome: 'The squad is off to the coast.',
+      destination: 'the coast', title: 'Weekend with the lads',
+      text: 'Season\'s done. The lads want a weekend at the coast. The group chat\'s already picked sides for beach footy.',
+      outcome: 'The lads are off to the coast. Someone\'s packed a ball and forgotten their coat.',
       hitNews: [
-        '{player} missed the coach home. The seaside-bar video is doing the rounds, and the club has stood him down.',
-        '{player} came back with the club crest tattooed upside down and a bar tab the sponsor has already seen. The club has stood him down.',
+        '{player} missed the coach home. The seaside pub video got back before he did. The club has stood him down.',
+        '{player} came back with the crest upside down on his shoulder. The sponsor\'s already seen the bar tab. The club has stood him down.',
       ],
-      missNews: 'The weekend stayed in the group chat and off the back page.',
+      missNews: 'Everyone made the coach home. The weekend stayed off the back page.',
     },
     cardText: {},
   },

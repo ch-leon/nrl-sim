@@ -182,6 +182,7 @@ export async function runLeagueSelection(browser) {
     await record('au-controlled-live-final-review', { width: 844, height: 390 }, async (page, report, shot) => {
       report.evidence = 'controlled-sporting-setup-with-real-final';
       const source = JSON.parse(readFileSync(join(controlledOut, 'au-season-1-before-final.json'), 'utf8'));
+      source.settings.tutorialDone = true;
       const expectedFixture = source.competitions.instances.flatMap(i => i.fixtures).find(f => f.slot === source.week
         && f.status === 'scheduled' && (f.homeId === source.clubId || f.awayId === source.clubId));
       assert(expectedFixture && progress(source).phase === 'active' && !source.history.length,
@@ -210,13 +211,24 @@ export async function runLeagueSelection(browser) {
         'Closing the final accepted next year without a choice');
       const receipts = closed.matchIncome.filter(r => r.fixture.id === expectedFixture.id);
       assert(receipts.length === 1 && receipts[0].receipt, 'Real final payment did not settle exactly once');
-      // This is the automatic live season review. Never open History or inject its callback.
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
-      await page.locator('[data-review-choose-league]').waitFor();
-      assert(!(await page.locator(CHOOSER).count()), 'A chooser bypassed the automatic review');
-      await shot('automatic-review');
-      await page.locator('[data-review-choose-league]').tap(); await page.locator(CHOOSER).waitFor();
-      assert(progress(await state(page)).close.id === close.id, 'Review CTA opened a different source year');
+      if (closed.history[0].premiership) {
+        const invitation = page.locator('[data-nrl-league-invitation]');
+        await invitation.waitFor();
+        assert((await invitation.innerText()).includes('$40,000'), 'Invitation omits the Local title prize');
+        await shot('title-invitation');
+        await invitation.getByRole('button', { name: 'Not yet' }).tap();
+        await invitation.waitFor({ state: 'detached' });
+        assert(await page.locator('[data-nrl-league-choice="au-championship"]').getAttribute('data-eligibility') === 'eligible',
+          'Declining the invitation lost access to Championship');
+      } else {
+        await page.locator('[data-review-choose-league]').waitFor();
+        assert(!(await page.locator(CHOOSER).count()), 'A chooser bypassed the automatic review after a loss');
+        await shot('automatic-review');
+        await page.locator('[data-review-choose-league]').tap();
+      }
+      await page.locator(CHOOSER).waitFor();
+      assert(progress(await state(page)).close.id === close.id, 'League choice opened a different source year');
       const leagueId = progress(source).accepted.leagueId;
       await page.locator(`[data-nrl-league-choice="${leagueId}"]`).tap();
       assert(await page.locator(CONFIRM).getAttribute('aria-disabled') === 'false', 'Current league is not confirmable');

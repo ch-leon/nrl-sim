@@ -1,0 +1,63 @@
+import { DEFAULT_PLAYER_COLORS, STAT_MAX } from '../config';
+import type { Fixture, GameState, Player } from '../core/state';
+import { CARD_BOOSTER, cardDefById } from '../data/cards';
+import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
+import type { TeamSheet } from '../sim/events';
+import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
+import type { LineupAvailability, Resolved } from './lineup';
+import { validPlays } from './playbook';
+import { weeklyFatigueOf } from './weeklyFatigue';
+
+/** The player's resolved nine and bench before opponent scouting and single-match boosters. */
+export function playerMatchSheet(state: GameState, picked: Resolved, away: LineupAvailability, fixture?: Fixture): TeamSheet {
+  const entry = state.league.clubs.find(c => c.id === state.clubId);
+  // The set plays he takes in (#326): only ones the club owns, at most three, in his order.
+  const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
+  const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
+  const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
+  const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+    ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
+  const sheet = teamSheetFromSquad(
+    state.squad,
+    state.clubId,
+    state.clubName,
+    entry?.colors ?? DEFAULT_PLAYER_COLORS,
+    selection, away, adjustStats,
+  );
+  if (bonus?.attack) {
+    sheet.attack = Math.min(STAT_MAX, sheet.attack + bonus.attack);
+    // The live sim reads roster stats. Bake the attack bonus into the three
+    // stats that make up the attack aggregate for starters and interchange.
+    for (const entry of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
+      if (entry.stats) entry.stats = withCardAttackBonus(entry.stats, bonus.attack);
+    }
+  }
+  if (state.cardWeek) {
+    sheet.cardWeekPairings = true;
+    for (const entries of [sheet.roster, sheet.bench]) {
+      if (!entries) continue;
+      for (const [i, entry] of entries.entries()) entries[i] = withWeeklyFatigue(entry, weeklyFatigueOf(state, entry.id!));
+    }
+  }
+  return sheet;
+}
+
+/** Applied after the rival reads the pre-booster squad, on an already detached sheet. */
+export function applySheetBoosters(sheet: TeamSheet, state: GameState): void {
+  const boosts = state.cardWeek?.matchBoosters;
+  if (boosts?.length) {
+    for (const entries of [sheet.roster, sheet.bench]) {
+      if (!entries) continue;
+      for (const [i, entry] of entries.entries()) {
+        const boost = boosts.find(b => b.playerId === entry.id);
+        if (!boost) continue;
+        const def = cardDefById(boost.cardId);
+        if (def?.kind === 'booster') entries[i] = withMatchStatBoost(entry, def.stat, CARD_BOOSTER.GAIN[boost.level]);
+      }
+    }
+  }
+}
+
+export function coachsOfficeLevel(state: { facilities: readonly { defId: string; level: number }[] }): number {
+  return state.facilities.reduce((m, f) => (f.defId === 'coachsOffice' ? Math.max(m, f.level) : m), 0);
+}

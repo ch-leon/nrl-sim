@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CHALLENGE_CAREER_QA_CASES, runIndividualChallengeCareerQA,
+import { CHALLENGE_CAREER_QA_CASES, runIndividualChallengeCareerQA, runMickDerbyPair,
   type ChallengeCareerQACase, type ChallengeCareerQASource } from '../src/qa/individualChallengeCareers';
 import v33 from '../tests/fixtures/saves/v33-assignments/manifest.json';
 import v34 from '../tests/fixtures/saves/v34-challenges/manifest.json';
@@ -56,6 +56,12 @@ for (const scenario of cases) {
 mkdirSync(values.out!, { recursive: true });
 const report = join(values.out!, 'report.json');
 writeFileSync(report, JSON.stringify(results, null, 2) + '\n');
+if (Object.values(filters).every(value => value === undefined)) {
+  const derbies = [];
+  for (const preset of ['thin', 'ready'] as const) derbies.push(await runMickDerbyPair(preset));
+  writeFileSync(join(values.out!, 'derby-presets.json'), JSON.stringify(derbies, null, 2) + '\n');
+  for (const { preset, sent } of derbies) console.log(`Mick’s ${preset} squad: ${sent.cover} covered the derby, Showground ${sent.attendance}`);
+}
 const failed = results.filter(result => result.problems.length).length;
 console.log(`${results.length - failed}/${results.length} pairs passed. Report in ${report}`);
 if (failed) process.exitCode = 1;

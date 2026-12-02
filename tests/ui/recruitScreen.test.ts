@@ -4,6 +4,8 @@ import { createNewGame, getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { overallRating } from '../../src/data/player';
 import { signingFee } from '../../src/systems/freeagency';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitUndo, currentOffer, undoNow } from '../../src/systems/undo';
 import { fmtMoney } from '../../src/ui/hud';
 import { recruitShortlist } from '../../src/ui/recruitShortlist';
@@ -18,6 +20,15 @@ vi.mock('../../src/ui/dom', async (original) => ({
 const screen = () => slot.screen as StubNode;
 const rows = () => screen().querySelectorAll('[data-row-player]');
 const action = (row: StubNode) => row.all().find((n) => n.className.includes('nrl-row-action'))!;
+
+async function installLeagueCareer(): Promise<void> {
+  const s = await prepareLeagueCareer({ clubName: 'Test Club', seed: 1 });
+  const preview = previewLeagueEntry(s, s.competitions!.world!.profile.startingDivisionId);
+  if (!preview.ok) throw new Error(preview.message);
+  const accepted = acceptLeagueEntry(s, preview.preview);
+  if (!accepted.ok) throw new Error(accepted.message);
+  setState(accepted.state);
+}
 
 beforeEach(() => {
   bus.clear(); commitUndo(); stubDocument(); createNewGame('Test Club', 1);
@@ -65,14 +76,19 @@ describe('Recruit screen', () => {
     expect(rows().some((r) => r.attrs['data-row-player'] === id)).toBe(true);
     off();
   });
-  it('marks only the one reach fee in warning colour and explains the saving estimate', () => {
+  it.each([false, true])('marks and explains the reach fee (League career: %s)', async (league) => {
+    if (league) await installLeagueCareer();
     const pool = getState().freeAgents.slice(0, 5).map((p, i) => ({ ...p, junior: true, wage: i === 0 ? 300 : 20,
       stats: { speed: i === 0 ? 90 : 40, strength: 40, stamina: 40, handling: 40, kicking: 40, footyIQ: 40 } }));
     const fee = signingFee(getState(), pool[0]!);
     setState({ money: Math.floor(fee / 1.2), freeAgents: pool }); openRecruitScreen();
     const reach = rows().find((r) => r.attrs['data-row-player'] === pool[0]!.id)!;
     expect(reach.children[4]!.style.color).toBe('var(--nrl-alert)');
-    expect(reach.textContent).toMatch(new RegExp(`Fee \\$${fee.toLocaleString('en-US')}: more cash needed`));
+    const note = reach.querySelector('.nrl-recruit-reach')!;
+    expect(note.textContent).toBe(league
+      ? `Fee ${fmtMoney(fee)} · ${fmtMoney(fee - getState().money)} more needed`
+      : `Fee ${fmtMoney(fee)}: more cash needed`);
+    if (league) expect(note.words()).not.toMatch(/weeks? away|weekly income/i);
     expect(screen().querySelectorAll('[data-coach-pick]')).toHaveLength(1);
     expect(rows().filter((r) => r.children[4]!.style.color === 'var(--nrl-alert)')).toHaveLength(1);
   });
@@ -128,4 +144,21 @@ it('an empty discovery list does not promise player births on refresh', () => {
   expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe('No scouted free agents available. Discovery refreshes in 4 weeks.');
   expect(screen().querySelector('.nrl-screen-sub')!.textContent).toContain('0 scouted · next discovery in 4 weeks');
   expect(screen().textContent).not.toMatch(/new players|players arrive/i);
+});
+
+it('ties League discovery to next season’s league choice in the summary, tooltip and empty state', async () => {
+  await installLeagueCareer();
+  setState({ week: 4 });
+  openRecruitScreen();
+  const sub = screen().querySelector('.nrl-recruit-sub')! as StubNode & { title: string };
+  const detail = 'New players arrive when you choose next season’s league.';
+  expect(rows().length).toBeGreaterThan(0);
+  expect(sub.textContent).toContain('new at league choice');
+  expect(sub.title).toContain(detail);
+
+  const { playerPopulation } = getState();
+  setState({ freeAgents: [], playerPopulation: { ...playerPopulation, shortlistIds: [] } });
+  expect(sub.textContent).toContain('0 scouted · new at league choice');
+  expect(sub.title).toContain(detail);
+  expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe(`No scouted free agents available. ${detail}`);
 });

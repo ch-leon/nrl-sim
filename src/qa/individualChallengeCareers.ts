@@ -18,6 +18,9 @@ import { captureChallengeAction, confirmChallengeAction } from '../systems/indiv
 import { challengeCover, challengeEntryPreview, challengeHonours, challengeQualified,
   currentIndividualChallenge, type ChallengeAction } from '../systems/individualChallenges';
 import { createChallengePolicy } from '../systems/individualChallengePolicy';
+import { MICK_SEED, type MickPreset } from '../data/mickDerby';
+import { prepareLeagueCareer } from '../systems/leagueCareerSetup';
+import { acceptLeagueEntry, previewLeagueEntry } from '../systems/leagueEntry';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
 import { isFieldable } from '../systems/lineup';
 import { reconcileMatchIncome } from '../systems/matchIncome';
@@ -25,7 +28,7 @@ import { captureCampAction, confirmCampAction } from '../systems/playerAssignmen
 import { currentSkillsCamp } from '../systems/playerAssignments';
 import { awayPlayerIds, clubReservations } from '../systems/playerAvailability';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
-import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode,
+import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
   setSpendPointsMyself, spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
 import type { AssignmentQARole } from './playerAssignments';
 import { advanceWeekAsTapped, checkState, emptyTally, measuredMatch, registerAllSystems, tallyNet } from './soak';
@@ -259,7 +262,7 @@ function checkStayXp(run: WeekRun, stay: ReturnType<typeof branchReport>, player
   const baseMatchXp = role === 'reserve' ? 0 : (role === 'starter' ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
     + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
     + (potm?.teamId === run.start.clubId && potm.name === player.name ? PROGRESSION.POTM_XP : 0);
-  const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(run.start.facilities);
+  const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(xpBonusFacilities(run.start));
   requireThat(close(stay.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * multiplier)
     && close(stay.development.matchXp, baseMatchXp * multiplier), 'stay XP did not match weekly training and actual participation');
 }
@@ -357,16 +360,7 @@ async function assertDecisionGate(saved: () => string) {
     'a required contest decision ticked the club clock or changed its saved checkpoint');
 }
 
-export async function runIndividualChallengeCareerQA(options: ChallengeCareerQACase & { source: ChallengeCareerQASource }):
-  Promise<ChallengeCareerQAReport> {
-  const started = performance.now();
-  const { source: { text, ...source }, ...scenario } = options;
-  const { pack, edition, difficulty, role, mode, coaching, camp } = scenario;
-  const rules = CHALLENGE_EDITIONS[edition];
-  const report: ChallengeCareerQAReport = { ...scenario, evidence: 'actual-paired-challenge-careers', source,
-    matchSettings: measuredMatch(), player: null, cover: null, qualification: null, camp: null, contest: null, award: null,
-    stay: null, event: null, effectiveXpDifference: null, cashDifference: null, roundTrips: 0, problems: [], ms: 0 };
-  let stage = 'source setup';
+async function withChallengeCareerSlot<T>(useSlot: (saved: () => string) => Promise<T>): Promise<T> {
   const bytes = new Map<string, string>();
   const storage = {
     getItem: (key: string) => bytes.get(key) ?? null,
@@ -382,6 +376,47 @@ export async function runIndividualChallengeCareerQA(options: ChallengeCareerQAC
   const previousNamespace = careerNamespace();
   const previousSlot = getActiveSlot();
   const previousSpendMode = levelPointSpendMode();
+  bus.clear();
+  clearHeldWeek();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  setCareerNamespace(null);
+  __setStorage(storage);
+  __unlockSaves();
+  setActiveSlot(SLOT);
+  setSpendMode('auto');
+  try {
+    return await useSlot(saved);
+  } finally {
+    flushSaveMeta();
+    clearHeldWeek();
+    clearTickHooks();
+    clearSeasonHooks();
+    bus.clear();
+    setSpendMode(previousSpendMode);
+    __setStorage(null);
+    __unlockSaves();
+    setCareerNamespace(previousNamespace);
+    setActiveSlot(previousSlot);
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+}
+
+export async function runIndividualChallengeCareerQA(options: ChallengeCareerQACase & { source: ChallengeCareerQASource }):
+  Promise<ChallengeCareerQAReport> {
+  return withChallengeCareerSlot(saved => measureChallengeCareer(options, saved));
+}
+
+async function measureChallengeCareer(options: ChallengeCareerQACase & { source: ChallengeCareerQASource }, saved: () => string):
+  Promise<ChallengeCareerQAReport> {
+  const started = performance.now();
+  const { source: { text, ...source }, ...scenario } = options;
+  const { pack, edition, difficulty, role, mode, coaching, camp } = scenario;
+  const rules = CHALLENGE_EDITIONS[edition];
+  const report: ChallengeCareerQAReport = { ...scenario, evidence: 'actual-paired-challenge-careers', source,
+    matchSettings: measuredMatch(), player: null, cover: null, qualification: null, camp: null, contest: null, award: null,
+    stay: null, event: null, effectiveXpDifference: null, cashDifference: null, roundTrips: 0, problems: [], ms: 0 };
+  let stage = 'source setup';
   const install = (raw: string) => {
     const imported = installImportedSave(raw, SLOT);
     requireThat(imported.ok, !imported.ok ? imported.message : 'could not install source');
@@ -403,14 +438,6 @@ export async function runIndividualChallengeCareerQA(options: ChallengeCareerQAC
     report.roundTrips++;
   };
 
-  bus.clear();
-  clearHeldWeek();
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
-  setCareerNamespace(null);
-  __setStorage(storage);
-  __unlockSaves();
-  setActiveSlot(SLOT);
-  setSpendMode('auto');
   try {
     await preparePack(pack);
     const original = JSON.parse(text) as { version: number; settings: GameState['settings'] };
@@ -546,19 +573,56 @@ export async function runIndividualChallengeCareerQA(options: ChallengeCareerQAC
   } catch (error) {
     report.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
-    flushSaveMeta();
-    clearHeldWeek();
-    clearTickHooks();
-    clearSeasonHooks();
-    bus.clear();
-    setSpendMode(previousSpendMode);
-    __setStorage(null);
-    __unlockSaves();
-    setCareerNamespace(previousNamespace);
-    setActiveSlot(previousSlot);
-    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
-    else Reflect.deleteProperty(globalThis, 'localStorage');
     report.ms = Math.round(performance.now() - started);
   }
   return report;
+}
+
+
+/** Play both sides of the same authored derby from identical career bytes. */
+export async function runMickDerbyPair(preset: MickPreset) {
+  return withChallengeCareerSlot(async saved => {
+    const initial = await prepareLeagueCareer({ clubName: 'Silver City', seed: MICK_SEED, roguelite: true, mickPreset: preset });
+    const opening = initial.roguelite!.opening;
+    opening.confirmed = true;
+    opening.remaining = opening.pack.map(card => card.cardId);
+    const preview = previewLeagueEntry(initial, 'au-local');
+    requireThat(preview.ok, !preview.ok ? preview.message : 'Local League unavailable');
+    const entry = acceptLeagueEntry(initial, { leagueId: 'au-local', previewKey: preview.preview.previewKey });
+    requireThat(entry.ok, !entry.ok ? entry.message : 'Local League entry failed');
+    const fork = exportSave(entry.state);
+    const id = entry.state.roguelite!.mick!.participantId;
+    const play = async (send: boolean) => {
+      const installed = installImportedSave(fork, SLOT);
+      requireThat(installed.ok, !installed.ok ? installed.message : 'preset failed to reopen');
+      loadState(installed.state);
+      registerAllSystems();
+      const decision = captureChallengeAction('showground', send ? { kind: 'book', participantId: id } : { kind: 'keep' });
+      requireThat(decision.ok, !decision.ok ? decision.message : 'offer unavailable');
+      const committed = await confirmChallengeAction(decision.selection);
+      requireThat(committed.ok, !committed.ok ? committed.message : 'choice was not saved');
+      playThrough(CHALLENGE_EDITIONS.showground.eventWeek);
+      const cover = challengeCover(getState(), 'showground', id).cover;
+      if (send) {
+        requireThat(cover, 'no projected derby cover');
+        await challengeCommand('showground', { kind: 'start' });
+        await playContest('showground', 'auto', () => {
+          const reopened = loadSlot(SLOT);
+          requireThat(reopened.status === 'ok' && same(reopened.state, getState()), 'mid-contest reload changed the clash');
+          loadState(reopened.state);
+        });
+      }
+      const derby = matchReport(playWeek(), id);
+      const attendance = currentIndividualChallenge(getState(), 'showground');
+      requireThat(derby.round === 2 && (send ? derby.role === 'away' && !!cover && derby.starters.includes(cover.id)
+        : derby.role === 'starter'), 'the derby team sheet did not honour the choice');
+      requireThat(challengeQualified(getState()) === send && !!attendance?.award === send, 'attendance or invitation mismatch');
+      requireThat(importSave(saved()).ok, 'the settled derby save could not be reopened');
+      return { derby, cover: cover?.name, attendance: attendance?.contest?.progress.result, award: attendance?.award };
+    };
+    const kept = await play(false);
+    const sent = await play(true);
+    requireThat(kept.derby.fixtureId === sent.derby.fixtureId && kept.derby.seed === sent.derby.seed, 'paired derbies differ');
+    return { preset, kept, sent };
+  });
 }

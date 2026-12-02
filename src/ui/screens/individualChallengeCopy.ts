@@ -57,7 +57,7 @@ export function decided(progress: ChallengeProgress): string | null {
   if (progress.crewScore > playerMax) return 'The crew has the title. The remaining clashes still count toward your personal best margin.';
   return null;
 }
-export function report(record: IndividualChallengeRecord, edition: ChallengeEdition, qualified: boolean): HTMLElement {
+export function report(record: IndividualChallengeRecord, edition: ChallengeEdition, qualified: boolean, personal = false): HTMLElement {
   const panel = el('section',{class:'duel-receipt', attrs:{'data-challenge-podium':record.status}});
   if (record.status === 'cancelled' || record.status === 'interrupted') {
     panel.append(el('h3',{text:record.status === 'interrupted' ? 'Contest interrupted' : 'Entry cancelled'}),paragraph(`${record.participantName} · Season ${record.season}. ${record.reason ?? ''} No event award.`));
@@ -71,7 +71,7 @@ export function report(record: IndividualChallengeRecord, edition: ChallengeEdit
   if (contest.clashes.length === 7) panel.append(paragraph(`Bonus carry · ${outcomeName[contest.clashes[6]!.score]}.`));
   if (record.award) panel.append(el('strong',{text:'Settled on return'}),paragraph(`+${Math.round(record.award.xp.effectiveXp * 100) / 100} XP · ${money(record.award.cash)} club purse · ${record.award.xp.newPoints} new level points.`));
   else panel.append(el('strong',{text:'Earned · payable on return'}),paragraph(`${edition.completionXp + (won ? edition.winnerXp : 0)} base XP · ${money(won ? edition.winnerCash : 0)} club purse. Play the club interval to bring ${record.participantName} back before Week ${edition.returnWeek}.`));
-  if (won && edition.id === 'showground') panel.append(paragraph(qualified ? "The club has earned permanent entry to Mick’s Invitational." : "Returning with the title will unlock Mick’s Invitational for your club."));
+  if (!personal && won && edition.id === 'showground') panel.append(paragraph(qualified ? "The club has earned permanent entry to Mick’s Invitational." : "Returning with the title will unlock Mick’s Invitational for your club."));
   panel.append(el('details',{},el('summary',{text:'Clash by clash'}),...contest.clashes.map((clash,i)=>paragraph(`${i+1}. ${lastClash(clash)}`))));
   return panel;
 }

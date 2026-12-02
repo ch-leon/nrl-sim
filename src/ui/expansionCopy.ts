@@ -4,13 +4,13 @@ import { fmtMoney } from '../utils/money';
 import { coachAddress } from './coachName';
 
 export const EXPANSION_COPY = {
-  title: 'Welcome to the league',
-  admitted: (club: string): string => `The league has admitted ${club}. You are the club's first coach.`,
-  bank: (money: number): string => `There is ${fmtMoney(money)} in the bank. Keep enough aside for the weekly bills.`,
-  objectives: (goals: readonly Objective[], address?: string): string => `${address ? `${address}, the` : 'The'} board's objectives for our first season in the league: ${goals.map((o) => o.text).join(' · ')}.`,
-  work: "Let's get to work",
+  title: "You're in the league",
+  admitted: (club: string): string => `${club} is in the league. You've got the first crack at coaching them.`,
+  bank: (money: number): string => `There's ${fmtMoney(money)} in the tin. Cover the weekly bills before anyone starts talking about a Friday shout.`,
+  objectives: (goals: readonly Objective[], address?: string): string => `${address ? `${address}, here's` : "Here's"} what the board wants in our first season in the league. ${goals.map((o) => o.text).join(' · ')}.`,
+  work: "Righto, let's get to work",
   skip: 'Skip intro',
-  review: 'Our first season in the league is in the books.',
+  review: "First season in the league done. Let's see how we pulled up.",
 } as const;
 
 export function expansionIntroLines(state: GameState, objectives: readonly Objective[]): string[] {

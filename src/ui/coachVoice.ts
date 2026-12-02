@@ -7,12 +7,12 @@ export const COACH_NAME = 'Mick Dorney';
 export const COACH_ROLE = 'Football manager';
 
 export const SUMMARY_REMARKS = {
-  loss: 'That is a heavy week on the books; check the costs before spending again.',
-  injury: 'We have men on the sidelines; check the lineup before the next match.',
-  worried: 'The board needs progress; start with the objective furthest off track.',
-  watching: 'The board is watching; keep the season goals in view.',
-  good: 'The books are ahead this week; keep some aside for the lean ones.',
-  quiet: 'A quiet week; keep the training going and the bills covered.',
+  loss: 'The books copped a hiding. Check the costs before you spend again.',
+  injury: "We've got injuries. Check the lineup before the boys run out again.",
+  worried: "The board wants to see progress. Start with the goal that's furthest off the mark.",
+  watching: "The board's got an eye on us. Keep those season goals handy.",
+  good: "We're ahead on the books. Don't shout the bar with it. Lean weeks are coming.",
+  quiet: 'Quiet week. Keep the paddock honest and the bills paid.',
 } as const;
 
 /** A heavy loss costs at least as much as all the week's income (minimum $5k). */
@@ -26,13 +26,34 @@ export function summaryRemark(v: WeekSummary): string {
 }
 
 export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
-  billboardSponsor: 'A billboard pays once; weigh it against what the club stands for.',
-  starPayRise: 'A pay rise stays on the books long after the argument is over.',
-  tvFeature: 'Cameras do not win matches; keep the squad on the job.',
-  fanDay: 'Supporters keep a club alive; check we can cover the cost.',
-  charityGala: 'A club has neighbours as well as opponents.',
-  homesick: 'A young player needs more than a training schedule.',
-  preseasonCamp: 'A camp costs money; make sure the work is worth it.',
+  billboardSponsor: 'Five grand for a billboard on the hill. Easy money. Just don\'t be surprised when the fans have opinions.',
+  starPayRise: 'He\'ll get over the meeting. That extra 15% is on the books every week.',
+  tvFeature: 'First carry\'s still got to be a good one. Cameras won\'t help with that.',
+  fanDay: 'The regulars turn up in the rain for us. Check we\'ve got enough in the tin to put a feed on.',
+  charityGala: 'Send him if we can spare him. A few words from a footy player can make a kid\'s week.',
+  homesick: 'You can tell a kid to toughen up. He\'ll still go home to an empty flat.',
+  veteranMentor: 'The young blokes listen when an old head shows them how. He remembers being last in line.',
+  preseasonCamp: 'Ten grand\'s a fair bit. Make sure the boots get packed before the thongs.',
+  radioGaffe: 'Breakfast radio\'s forgotten it already. The refs have to see us next week.',
+  merchDeal: 'If we can wait for the cash, count the weeks before you sign.',
+  stormDamage: 'A patch will get us through today. The boys still have to train on it tomorrow.',
+  councilClinics: 'Three grand for a bit of coaching. Remember it\'s their one day off.',
+  specialistCoach: 'Eight grand on a young fella. Make sure he\'s the sort who\'ll do the extras after the coach goes home.',
+  shortsSponsor: 'We get paid when we win. Either way, we\'ve still got pizza on our backsides.',
+  unhappyTalk: 'Hear him out before the whole shed starts guessing what\'s wrong.',
+  foodTruck: 'It\'s regular rent. Have a word with the canteen crew before you give away their spot.',
+  rivalUnsettled: 'Know where he fits in our side before you pay to get him out of theirs.',
+  nightOut: 'It\'s the night before footy. If he goes, tell him when you expect him back.',
+  nightClip: 'I\'d leave the singing alone. I\'d be asking who thought it needed to go online.',
+  pressSpray: 'He\'s bought himself a bit of airtime. We don\'t have to give him any of ours.',
+  sponsorJitters: 'Pick up the phone. Leaving them on read keeps the whole shed guessing.',
+  matchDayStorm: 'The diehards will get here in anything. Have a look at what you\'re asking them to walk through.',
+  captainFuming: 'He can be filthy in here. Once he\'s in front of a camera, it\'s our problem too.',
+  jetSki: 'It\'s his day off. It\'s our cap in the photo.',
+  missedCurfew: 'Find out how he missed curfew. Then make sure he knows why we have one.',
+  dodgyTattoo: 'He\'ll be wearing it a fair bit longer than the boys will be laughing.',
+  baliTrip: 'The boys have earned a break. Do a headcount before they come home.',
+  baliHangover: 'The sponsor\'s already seen the footage. Give them a reason to pick up next time.',
 };
 
 /** Compact enough for a tutorial bar, with the role available to assistive tools. */

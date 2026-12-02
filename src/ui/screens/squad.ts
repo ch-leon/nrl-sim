@@ -30,6 +30,9 @@ import { nextReservation, reservationText, tripLabel } from '../playerReservatio
 // ── Squad's segments ────────────────────────────────────────────────────────
 
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
+import { clubLoopOn } from '../../systems/clubLoop';
+import { balanceRow, ensureLoopStyles } from '../clubLoop';
+import { openDrillsScreen } from './drills';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
 export type SquadTab = 'squad' | 'lineup' | 'recruit';
@@ -72,7 +75,7 @@ export function squadMore(): HTMLButtonElement {
   const btn = button('⋯', () => (tray ? close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', 'Plan, plays and training');
+  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills and training' : 'Plan, plays and training');
   btn.setAttribute('data-squad-more', '');
   btn.title = 'Game plan, set plays and training focus';
   const outside = (e: Event): void => {
@@ -113,8 +116,19 @@ export function squadMore(): HTMLButtonElement {
         b.classList.toggle('nrl-sort-active', f === focusNow());
         return b;
       }));
+    // The club loop (#965): Drills, with the bank, in League careers with Card Week off.
+    const drills = clubLoopOn(getState()) ? button('', () => { close(); openDrillsScreen(() => openSquadScreen()); }) : null;
+    if (drills) {
+      ensureLoopStyles();
+      drills.classList.add('nrl-squad-drills');
+      drills.append(el('span', { text: 'Drills' }), balanceRow(getState().clubLoop));
+      drills.setAttribute('data-squad-drills', '');
+      drills.setAttribute('aria-haspopup', 'dialog');
+      drills.setAttribute('role', 'menuitem');
+      drills.title = 'Spend Electrolytes and Smarts on up to three players at a time';
+    }
     const t = el('div', { class: 'nrl-pop nrl-squad-more-tray', attrs: { role: 'menu' } },
-      plan, plays,
+      plan, plays, ...(drills ? [drills] : []),
       el('div', { class: 'nrl-squad-more-label', text: `Training: ${focusLabel(focusNow())}`, attrs: { 'data-focus-menu': '' } }),
       focus,
       el('div', { class: 'nrl-pop-note', text: focusLine(focusNow()) }));

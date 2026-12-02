@@ -29,11 +29,11 @@ describe('decisionViews (#345, #346)', () => {
     const [v] = decisionViews(getState());
     expect(v!.title).toBeTruthy();
     expect(v!.advancesLeft).toBe(1); // a season-end card is due on the advance it is offered
-    const go = v!.choices.find((c) => c.label === 'Let them go')!;
+    const go = v!.choices.find((c) => c.label === 'Give them the trip')!;
     expect(go.sure).toBe('squad morale +6');
     expect(go.risks).toHaveLength(1);
     expect(go.risks[0]).toMatch(/^\d+(\.\d+)?% risk: a 2-3 week ban, −\$2,500, reputation -2, board patience -1$/);
-    const ban = v!.choices.find((c) => c.label === 'Ban the trip')!;
+    const ban = v!.choices.find((c) => c.label === 'Call the trip off')!;
     expect(ban).toMatchObject({ sure: 'squad morale -8', risks: [] });
     expect(v!.choices.filter((c) => c.isDefault)).toHaveLength(1);
     expect(v!.defaultLabel).toBe(v!.choices.find((c) => c.isDefault)!.label);
@@ -50,7 +50,7 @@ describe('decisionViews (#345, #346)', () => {
 
 describe('deadlineText', () => {
   it('says the next advance takes the default, or how many weeks are left', () => {
-    expect(deadlineText({ advancesLeft: 1, defaultLabel: 'Ban the trip' })).toBe('Answer before you advance, or it\'s "Ban the trip".');
+    expect(deadlineText({ advancesLeft: 1, defaultLabel: 'Call the trip off' })).toBe('Answer before you advance, or it\'s "Call the trip off".');
     expect(deadlineText({ advancesLeft: 2, defaultLabel: 'Decline' })).toBe('2 weeks to answer, or it\'s "Decline".');
   });
 });
@@ -109,24 +109,27 @@ describe('long advances (#350 H3) and Keep advancing (N4)', () => {
 });
 
 // Render the actual card, retaining all existing choice callbacks.
-it('only cards in the coach table show his portrait and comment (#476)', async () => {
+it('every event card shows Mick’s portrait and comment', async () => {
   const { coachDocument } = await import('./coachDom');
   const { decisionCard } = await import('../../src/ui/decisions');
+  const { EVENT_CARDS } = await import('../../src/data/events');
   const { EVENT_COMMENTS, COACH_NAME } = await import('../../src/ui/coachVoice');
   coachDocument();
   try {
-    for (const cardId of [...Object.keys(EVENT_COMMENTS), 'merchDeal']) {
-      setState({ eventDeck: { ...getState().eventDeck, pending: [] } });
-      plantPending(cardId);
+    for (const { id: cardId } of EVENT_CARDS) {
+      const comment = EVENT_COMMENTS[cardId];
+      expect(comment, cardId).toBeTruthy();
+      const { eventDeck, season, week } = getState();
+      setState({ eventDeck: { ...eventDeck, pending: [
+        { id: cardId, cardId, season, week, expiresAt: absWeek(season, week) + 1 },
+      ] } });
       const view = decisionViews(getState())[0]!;
       const card = decisionCard(view, () => {}) as unknown as import('./stubDom').StubNode;
       const blocks = card.querySelectorAll('[data-coach-line]');
-      expect(blocks.length, cardId).toBe(EVENT_COMMENTS[cardId] ? 1 : 0);
-      if (EVENT_COMMENTS[cardId]) {
-        expect(blocks[0]!.textContent).toContain(COACH_NAME);
-        expect(blocks[0]!.textContent).toContain(EVENT_COMMENTS[cardId]);
-        expect(blocks[0]!.all().some((n) => n.tagName === 'IMG')).toBe(true);
-      }
+      expect(blocks.length, cardId).toBe(1);
+      expect(blocks[0]!.textContent).toContain(COACH_NAME);
+      expect(blocks[0]!.textContent).toContain(comment);
+      expect(blocks[0]!.all().some((n) => n.tagName === 'IMG')).toBe(true);
     }
   } finally { vi.unstubAllGlobals(); }
 });

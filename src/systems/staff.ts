@@ -12,7 +12,7 @@ export { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 
 export interface StaffDef {
   title: string;
-  /** A week, before the difficulty's wage multiplier. Assumed (needs Leon). */
+  /** Unused as a League career charge, kept because staff rows and Card Week's Tight ship Decree use it. */
   wage: number;
   blurb: string;
 }
@@ -38,7 +38,7 @@ export const STAFF: Record<HireRole, StaffDef> = {
 /** The roles in the order the panel lists them (and the soak's manager hires them); the attack coach's row comes after. */
 export const STAFF_ROLES: readonly HireRole[] = ['assistantCoach', 'analyst', 'welfare'];
 
-/** The attack coaches (#326, plan §2.2): a week's wage before the difficulty's multiplier, and what each opens. */
+/** The attack coach specialities and the plays each opens (#326, plan §2.2). */
 export const ATTACK_COACHES: Record<AttackCoachSpeciality, StaffDef & { short: string }> = {
   direct: {
     title: 'Attack Coach (direct play)', short: 'Direct', wage: 800,
@@ -70,12 +70,12 @@ export function hasStaff(state: Partial<Pick<GameState, 'staff'>>, role: StaffRo
   return (state.staff ?? []).some((m) => m.role === role);
 }
 
-/** A role's wage a week as paid (difficulty-scaled, like the players'). */
+/** A role's difficulty-scaled wage figure for display and storage. */
 export function staffWage(state: Pick<GameState, 'settings'>, role: HireRole): number {
   return Math.round(STAFF[role].wage * difficultyMultipliers(state.settings.difficulty).wages);
 }
 
-/** An attack coach's wage a week as paid (difficulty-scaled, like the other staff). */
+/** An attack coach's difficulty-scaled wage figure for display and storage. */
 export function attackCoachWage(state: Pick<GameState, 'settings'>, speciality: AttackCoachSpeciality): number {
   return Math.round(ATTACK_COACHES[speciality].wage * difficultyMultipliers(state.settings.difficulty).wages);
 }
@@ -98,7 +98,7 @@ export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation'
   return null;
 }
 
-/** Every hire's wage a week. */
+/** Total staff wage figures for Card Week's Tight ship Decree and legacy overhead estimates. */
 export function staffWages(state: Pick<GameState, 'staff'>): number {
   return state.staff.reduce((t, m) => t + m.wage, 0);
 }

@@ -49,6 +49,8 @@ export type TitleChoice = {
   openAll?: boolean;
   /** Card week (#846, Labs): only a League career takes it, and only with the Labs switch on. */
   cardWeek?: boolean;
+  roguelite?: boolean;
+  mickPreset?: import('../data/mickDerby').MickPreset;
   difficulty?: Difficulty;
   colors?: [string, string];
   seed?: number;
@@ -925,18 +927,52 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const cardWeekRow = mk('label', 'nrl-title-veteran');
       cardWeekRow.appendChild(cardWeek);
       cardWeekRow.appendChild(mk('span', '', 'Card week (test): pick a card after each League match'));
+      const roguelite = mk('input', '');
+      roguelite.type = 'checkbox';
+      roguelite.setAttribute('data-nrl-roguelite', '');
+      const rogueliteRow = mk('label', 'nrl-title-veteran');
+      rogueliteRow.appendChild(roguelite);
+      rogueliteRow.appendChild(mk('span', '', 'Roguelite (test) · Choose a starting club, open a pack and bring cards from your library'));
+      const startingClub = mk('label', 'nrl-title-difficulty-copy', 'Starting club ');
+      const mickPreset = mk('select', '');
+      mickPreset.setAttribute('data-nrl-mick-preset', '');
+      for (const [value, label] of [['local', 'Local · Standard squad'], ['thin', 'Silver City · Thin halves cover'], ['ready', 'Silver City · Ready reserve half']] as const) {
+        const option = mk('option', '', label);
+        option.value = value;
+        mickPreset.appendChild(option);
+      }
+      startingClub.appendChild(mickPreset);
+      startingClub.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
+      startingClub.hidden = true;
       const refreshVeteranLabel = (): void => {
-        veteranLabel.textContent = cardWeek.checked
+        startingClub.hidden = !roguelite.checked;
+        veteranLabel.textContent = cardWeek.checked || roguelite.checked
           ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
           : "I've played before: open every building and Office tile now";
       };
-      cardWeek.addEventListener('change', refreshVeteranLabel);
+      cardWeek.addEventListener('change', () => {
+        if (cardWeek.checked) roguelite.checked = false;
+        refreshVeteranLabel();
+      });
+      roguelite.addEventListener('change', () => {
+        if (roguelite.checked) cardWeek.checked = false;
+        refreshVeteranLabel();
+      });
       const refreshCardWeek = (): void => {
         if (experimentOn('card-week')) {
-          if (!cardWeekRow.parentNode) foot.insertBefore(cardWeekRow, build);
+          if (!cardWeekRow.parentNode) {
+            foot.insertBefore(cardWeekRow, build);
+            foot.insertBefore(rogueliteRow, build);
+            foot.insertBefore(startingClub, build);
+          }
         } else {
           cardWeek.checked = false;
-          if (cardWeekRow.parentNode === foot) foot.removeChild(cardWeekRow);
+          roguelite.checked = false;
+          if (cardWeekRow.parentNode === foot) {
+            foot.removeChild(cardWeekRow);
+            foot.removeChild(rogueliteRow);
+            foot.removeChild(startingClub);
+          }
         }
         refreshVeteranLabel();
       };
@@ -1092,7 +1128,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const home = selected
           ? { town, region: selected.region, country: selected.country, lat: selected.lat, lon: selected.lon }
           : { town };
-        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), colors: [primary, secondary],
+        finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true,
+          ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           home, groundName: groundName.ok ? groundName.name : groundForTown(town || name, selected?.id ?? town) });
       };
       // Start waits for the town list, and says so while it does (#613).

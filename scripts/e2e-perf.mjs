@@ -541,8 +541,10 @@ async function run() {
   }
   if (choosingLeague(await state())) {
     await timed('Choose league → season 2', async () => {
+      const invitation = page.locator('[data-nrl-league-invitation]');
       const review = page.locator('[data-review-choose-league]');
-      if (await review.count()) await review.tap();
+      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
+      else if (await review.count()) await review.tap();
       else {
         await clearDialogs();
         await page.locator('.nrl-dock [data-hud="advance"]').tap();
