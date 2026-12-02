@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Club loop gear.** A worn-in Old Bluey's Scrum Cap keeps a player aged 34 to 37 on when his retirement roll would have ended his career. The coach gets a notice when it happens. At 38 he retires and leaves the cap in the kit bag. Gear rewards arrive in [#1012](https://github.com/ch-leon/nrl-sim/issues/1012). [#1010](https://github.com/ch-leon/nrl-sim/issues/1010)
+- **Club loop gear.** A worn-in Old Bluey's Scrum Cap keeps a player aged 34 to 37 on when his retirement roll would have ended his career. The coach gets a notice when it happens. At 38 he retires and leaves the cap in the kit bag. Gear rewards arrive in [#1012](https://github.com/ch-leon/nrl-sim/issues/1012). [PR #1045](https://github.com/ch-leon/nrl-sim/pull/1045)
 
 - **Club loop: wear, swap and take off gear.** The kit bag now tracks who wears each item. A signed squad player can wear one item at a time, with free changes between matches while he's at the club. Gear wears in after the next League slot settles. When a player is sold, released, out of contract or retired, his gear returns to the bag with a News line. Effects and the Kit bag screen come in later Stage 4 issues. [#1007](https://github.com/ch-leon/nrl-sim/issues/1007)
 
