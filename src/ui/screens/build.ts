@@ -30,6 +30,7 @@ import { ECON, PROGRESSION } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { bus } from '../../core/events';
 import { sponsorReturn } from '../../systems/economy';
+import { OUTREACH_DAY_IDS, OUTREACH_DAYS, type OutreachDayDef } from '../../data/outreach';
 import { buildPrice, buildPriceView, type BuildPriceState } from '../../systems/buildPrice';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { demolishWithUndo } from '../../systems/undo';
@@ -44,7 +45,7 @@ import { CURRENCY_LABEL } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
 import { focusLabel } from '../../systems/training';
-import { currencyAmount, ensureLoopStyles, type ShownCurrency } from '../clubLoop';
+import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import {
   activeGroundsScene, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
 } from '../../world/placement';
@@ -80,10 +81,21 @@ export interface BlurbContext {
   tile?: boolean;
 }
 
-/** "Makes 6 Electrolytes a week" at that level, or null (nothing, or Snags while Stage 1 hides them). */
+/** "Makes 6 Electrolytes a week" at that level, or null for a building that makes nothing. Snags too since Stage 2 (#987). */
 export function productionCopy(def: FacilityDef, level: 1 | 2 | 3): string | null {
   const p = def.production;
-  return p && p.currency !== 'snags' ? `Makes ${p.weekly[level - 1]} ${CURRENCY_LABEL[p.currency]} a week` : null;
+  return p ? `Makes ${p.weekly[level - 1]} ${CURRENCY_LABEL[p.currency]} a week` : null;
+}
+
+/** The outreach days a building opens (#987): the Canteen's Sausage Sizzle Open Day, and so on. */
+export function outreachDaysFor(def: Pick<FacilityDef, 'id'>): OutreachDayDef[] {
+  return OUTREACH_DAY_IDS.map(id => OUTREACH_DAYS[id]).filter(d => d.unlock.kind === 'building' && d.unlock.building === def.id);
+}
+
+/** "Opens Sausage Sizzle Open Day (Office ▸ Supporters)", or null for a building that opens no outreach day. */
+export function outreachUnlockCopy(def: Pick<FacilityDef, 'id'>): string | null {
+  const days = outreachDaysFor(def);
+  return days.length ? `Opens ${days.map(d => d.name).join(' and ')} (Office ▸ Supporters)` : null;
 }
 
 /** "Unlocks Chase the Ute (Speed) and Hot Potato (Handling)", or null for a building that unlocks no drill. */
@@ -135,13 +147,14 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
   const parts: string[] = [];
   if (ctx.loop && ctx.tile) {
     // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces · the Bush Bus"): the facility card has the long form.
-    const made = def.production && def.production.currency !== 'snags' ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
+    const made = def.production ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
     const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
     const bushBus = def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null;
+    // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
     const loopLine = [made, drills || null, scouts, bushBus].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
-  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def)].filter((p): p is string => !!p));
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
@@ -308,11 +321,11 @@ function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean
   const loop = clubLoopOn(s);
   const blurb = facilityBlurb(def, { level, tier: matchIncomeTier(s), reputation: s.reputation, officeLevel: coachsOfficeLevel(s), loop });
   // The club loop (#965): the big figure is the week's production, the line the drills and the rest.
-  const made = loop && def.production && def.production.currency !== 'snags' ? def.production : null;
+  const made = loop && def.production ? def.production : null;
   if (loop) {
     return el('div', { class: next ? 'nrl-facility-box nrl-facility-next' : 'nrl-facility-box', attrs: { 'data-facility-loop': '' } },
       el('span', { class: 'nrl-facility-box-tag', text: tag }),
-      ...(made ? [el('span', { class: 'nrl-facility-box-big' }, currencyAmount(made.currency as ShownCurrency, made.weekly[level - 1], { suffix: ' a week', attr: 'data-facility-production' }))] : []),
+      ...(made ? [el('span', { class: 'nrl-facility-box-big' }, currencyAmount(made.currency, made.weekly[level - 1], { suffix: ' a week', attr: 'data-facility-production' }))] : []),
       el('p', { class: next ? 'nrl-facility-box-text' : 'nrl-facility-box-text nrl-facility-blurb',
         text: made ? blurb.replace(/^Makes \d+ \w+ a week\.?\s*/, '') : blurb }));
   }

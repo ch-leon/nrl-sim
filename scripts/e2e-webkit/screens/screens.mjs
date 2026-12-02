@@ -483,7 +483,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       const W = innerWidth, H = innerHeight;
       const problems = [];
       if (document.querySelector('.nrl-nav [data-nav-more]')?.getAttribute('aria-expanded') !== 'true') problems.push('OFFICE is not aria-expanded');
-      const items = [...document.querySelectorAll('.nrl-nav-sheet .nrl-btn')];
+      const items = [...document.querySelectorAll('.nrl-nav-sheet .nrl-btn:not([hidden])')];
       for (const b of items) {
         const r = b.getBoundingClientRect();
         const t = (b.querySelector('.nrl-office-name') ?? b).textContent.trim();

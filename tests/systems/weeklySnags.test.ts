@@ -95,7 +95,8 @@ describe('the Razzle coach', () => {
   it('in a club loop career, checks the milestone, not the count at that moment', () => {
     const s = league({ reputation: repFor(1800) });
     expect(razzleCoachOpen(s)).toBe(false);
-    expect(attackCoachRefusal(s, 'razzle')).toBe('Needs 1,800 supporters. You have 1,800.');
+    expect(attackCoachRefusal(s, 'razzle')).toBe("1,800 supporters: he'll take the job once the week settles");
+    expect(attackCoachRefusal({ ...s, reputation: repFor(1740) }, 'razzle')).toBe('Needs 1,800 supporters. You have 1,740.');
   });
 
   it('a Card Week career keeps the count check', () => {
