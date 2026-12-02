@@ -40,8 +40,9 @@ const facilitiesBySetup = () => [
   { setup: 'maxed', facilities: place(Object.values(FACILITY_CATALOG).filter(def => def.training).map(def => def.id), 3) },
 ] satisfies { setup: Setup; facilities: PlacedFacility[] }[];
 
-// Every building that makes a currency. Snags pay nothing in Stage 1, so the
-// Canteen, Grandstand and Sponsor Board add nothing here yet.
+// Every building that makes a currency. Since Stage 2 (#986) the Canteen,
+// Grandstand and Sponsor Board make Snags; drills don't spend them, and the
+// supporters' share of Snags is left out of this drills report (#989 covers Snags).
 const PRODUCING = Object.values(FACILITY_CATALOG).filter(def => def.production).map(def => def.id);
 
 const drillSetups = () => [
