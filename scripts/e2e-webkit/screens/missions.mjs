@@ -43,10 +43,11 @@ async function textSize(page, size) {
  * sit inside its own box (`boxes`, its nearest) and the screen, not be cut, not overlap any
  * other text block in that box (bounding rects, so a chip spilling into the next column
  * shows), be at least 10px, and be what a tap at its centre finds (so neither the dock nor a
- * sheet covers it). Returns the problems and how many blocks it measured.
+ * sheet covers it). Blocks matching `mayCut` may end in an ellipsis (see below). Returns the
+ * problems and how many blocks it measured.
  */
-function fitProblems(page, root, texts, boxes) {
-  return page.evaluate(([root, texts, boxes]) => {
+function fitProblems(page, root, texts, boxes, mayCut = '') {
+  return page.evaluate(([root, texts, boxes, mayCut]) => {
     const out = [];
     const r0 = document.querySelector(root);
     if (!r0) return { out: [`${root} not shown`], n: 0 };
@@ -64,8 +65,12 @@ function fitProblems(page, root, texts, boxes) {
         out.push(`${label(text)} runs out of its ${box.className.split(' ')[0]} (${r1(r.left)},${r1(r.top)}–${r1(r.right)},${r1(r.bottom)} in ${r1(b.left)},${r1(b.top)}–${r1(b.right)},${r1(b.bottom)})`);
       if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${label(text)} is off the ${innerWidth}×${innerHeight} screen`);
       const cs = getComputedStyle(text);
-      if (cs.overflow !== 'visible' && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1)) out.push(`${label(text)} is cut`);
-      if (cs.textOverflow === 'ellipsis' && text.scrollWidth > text.clientWidth + 1) out.push(`${label(text)} ends in an ellipsis`);
+      // `mayCut` (a Squad name, as every row there does) may end in an ellipsis across, keeping
+      // the 3em a squeezed name keeps (recruit.ts); never cut top or bottom.
+      const cutOk = mayCut && text.matches(mayCut);
+      if (cutOk && r.width < 3 * parseFloat(cs.fontSize) - 1) out.push(`${label(text)} is ${Math.round(r.width)}px wide, under 3em`);
+      if (cs.overflow !== 'visible' && ((!cutOk && text.scrollWidth > text.clientWidth + 1) || text.scrollHeight > text.clientHeight + 1)) out.push(`${label(text)} is cut`);
+      if (!cutOk && cs.textOverflow === 'ellipsis' && text.scrollWidth > text.clientWidth + 1) out.push(`${label(text)} ends in an ellipsis`);
       const px = parseFloat(cs.fontSize);
       if (px < 10) out.push(`${label(text)} is ${px}px`);
       // Nothing else at its centre: not the dock, not another sheet.
@@ -82,7 +87,7 @@ function fitProblems(page, root, texts, boxes) {
       }
     }
     return { out, n: all.length };
-  }, [root, texts, boxes]);
+  }, [root, texts, boxes, mayCut]);
 }
 
 const SCREEN_TEXT = '.nrl-screen-title, .nrl-back, .nrl-loop-amount, .nrl-missions-h, .nrl-missions-name, .nrl-missions-line, .nrl-missions-label, .nrl-missions-value, .nrl-missions-why, .nrl-missions-empty, .nrl-missions-receipt, .nrl-missions-card .nrl-btn, .nrl-missions-row .nrl-btn, .nrl-missions-status';
@@ -457,22 +462,32 @@ export async function runMissions(browser) {
         return { first: (firsts[1] ?? firsts[0])?.getAttribute('data-row-player'), last: rows.at(-1)?.getAttribute('data-row-player') };
       });
       for (const [where, id] of [['first in a group', others.first], ['last in the list', others.last]]) if (id && id !== goer.id) places.push([where, id]);
-      for (const [where, id] of places) {
-        await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, id);
+      // Each with his own name, then with a 24-letter one (put back after), so a long name on any
+      // squad is measured: the name may end in an ellipsis like every Squad row's; the mission line may not.
+      for (const [where, id] of places) for (const long of [false, true]) {
+        const was = await page.evaluate(([id, long]) => {
+          const s = window.__nrlState();
+          s.clubLoop.missions.out.playerId = id;
+          const p = s.squad.find((q) => q.id === id);
+          const name = p.name;
+          if (long) p.name = 'Bartholomew Quartermaine';
+          return name;
+        }, [id, long]);
         await openNav(page, 'club');
         await openNav(page, 'squad');
         await toasts(page, false);
         const row = `[data-mission-absence="${id}"]`;
         const placed = await clearOfHeads(page, row);
-        const tag = `${at} ${size} squad row (${where})`;
+        const tag = `${at} ${size} squad row (${where}${long ? ', long name' : ''})`;
         if (!placed.ok) rec.problems.push(`${tag}: ${placed.why}`);
-        const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who');
+        const { out } = await fitProblems(page, row, '.nrl-row-name, .nrl-row-note', '.nrl-row-who', '.nrl-row-name');
         rec.problems.push(...out.map((p) => `${tag}: ${p}`));
         const boxed = await rowProblems(page, row);
         rec.problems.push(...boxed.out.map((p) => `${tag}: ${p}`));
         rec.notes.push(`${tag} ${boxed.h}px, ${placed.below}px below the sticky head`);
-        if (id === goer.id) await shot(`${size}-squad-away`);
+        if (id === goer.id) await shot(`${size}-squad-away${long ? '-long' : ''}`);
         await toasts(page, true);
+        await page.evaluate(([id, name]) => { window.__nrlState().squad.find((q) => q.id === id).name = name; }, [id, was]);
       }
       await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, goer.id);
     });
