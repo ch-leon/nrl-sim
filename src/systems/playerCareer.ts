@@ -3,7 +3,7 @@ import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
 import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
 import type { CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
-import { makeRng } from '../utils/rng';
+import { makeRng, type Rng } from '../utils/rng';
 
 export const MARKET_SHORTLIST_SIZE = 12;
 const MAX_PLAYER_ORDINAL = Number.MAX_SAFE_INTEGER - 1;
@@ -49,6 +49,16 @@ export function refreshMarketShortlist(state: GameState): GameState {
   const ordinary = state.freeAgents.filter(p => !pinned(state, p)).map(p => p.id).sort();
   const shortlistIds = makeRng(marketSeed(state)).shuffle(ordinary).slice(0, MARKET_SHORTLIST_SIZE);
   return { ...state, playerPopulation: { ...state.playerPopulation, shortlistIds } };
+}
+
+/**
+ * The scouts' shortlist (#993): the new faces first, the rest drawn from the
+ * ordinary unsigned players already in the pool. Pinned players stay listed as now.
+ */
+export function shortlistWithNewFaces(state: GameState, newIds: readonly string[], rng: Rng): string[] {
+  const fresh = new Set(newIds);
+  const ordinary = state.freeAgents.filter(p => !pinned(state, p) && !fresh.has(p.id)).map(p => p.id).sort();
+  return [...newIds, ...rng.shuffle(ordinary)].slice(0, Math.max(MARKET_SHORTLIST_SIZE, newIds.length));
 }
 
 /** Canonical rosters alone determine ownership. Duplicate IDs are never resolved by order. */

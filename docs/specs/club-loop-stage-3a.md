@@ -300,8 +300,9 @@ screen: SEND THE SCOUTS.
   undo, and a deal to the end of this season.
 - **Rivals** sign only at the season's end, as now, so a new face the coach passes
   on may turn up at a rival next year.
-- **Dice.** The new faces come from a seed of the club, the season and the count of
-  refreshes so far. It never touches the shared dice, so no match changes, and the
+- **Dice.** The new faces come from a seed of the career (its League schedule seed,
+  `competitions.leagueCareer.scheduleSeed`), the season and the count of refreshes
+  so far. It never touches the shared dice, so no match changes, and the
   same refresh on a reload gives the same players.
 - **Preview and confirm** as a drill: the price, the Smarts left, how many new
   faces, then confirm or cancel. The same holds apply. A failed save spends nothing.
@@ -312,6 +313,24 @@ screen: SEND THE SCOUTS.
 
 A refresh adds no stat growth. It can lift a squad's rating by signing better
 players, limited as always by cash, the cap and squad size; #547 should watch it.
+
+Built in [#993](https://github.com/ch-leon/nrl-sim/issues/993): the rules are in
+`src/systems/recruitRefresh.ts` (`previewRefresh`, `applyRefresh`, the price and
+new-face tables) and the action in `src/systems/recruitRefreshCommit.ts`
+(`captureRefreshPreview`, `confirmRefresh`). The preview carries the new players
+themselves and the rebuilt list, so a confirm installs exactly what was previewed;
+if the Smarts, the Scout Office or the pool moved in between, confirm hands back the
+new preview instead. The count is not reset by a hook at the rollover: a saved
+`recruitRefresh.season` older than the career's season reads as none used, and the
+next refresh writes the new season. The scouts' seed hashes `scheduleSeed`, the season and
+the count. `scheduleSeed` is set once when the League career starts (from the clock,
+unless a seed is chosen), is saved and validated, and does not change when the
+season rolls over; `clubId` could not be used, since it is `'player'` in every
+career. The new players take the next free
+`career-person` ids, as the yearly intake's do; if those ever ran out the scouts
+would be refused and nothing spent. Refused outside a League career with Card Week
+off, without a Scout Office, with too little Smarts, while a week is settling or a
+match is parked, or when the save fails.
 
 ## Save section
 
