@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { ACADEMY_CLUB_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, openMissions, openSponsors, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
@@ -28,11 +28,11 @@ function asV55(s: GameState): Loose {
 
 describe('a new career', () => {
   it('starts with no offers, nothing out, an empty log and no refreshes used', () => {
-    expect(SAVE_VERSION).toBe(MISSIONS_SAVE_VERSION);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(MISSIONS_SAVE_VERSION);
     expect(ACADEMY_CLUB_SAVE_VERSION).toBeLessThan(MISSIONS_SAVE_VERSION);
     expect(openMissions()).toEqual({ offers: [], lastOffered: {}, out: null, log: [] });
     expect(createNewGame('Loop FC', 7).clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0,
-      lastPaidSlot: { season: 1, elapsedIntervals: 0 }, missions: openMissions(), recruitRefresh: { season: 1, used: 0 } });
+      lastPaidSlot: { season: 1, elapsedIntervals: 0 }, missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, sponsors: openSponsors() });
   });
 
   it('starts a League career the same way', async () => {
