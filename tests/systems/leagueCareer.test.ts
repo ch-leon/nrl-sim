@@ -79,6 +79,10 @@ describe('pure League season close', () => {
     const paid=reconcileMatchIncome(s);const closed=closeLeagueSeason(s);
     expect(closed.money).toBe(paid.money + 40_000);expect(closed.league.clubs).toEqual(paid.league.clubs);
     expect(closed.finance).toEqual(paid.finance.map(b => ({...b, prize: b.prize + 40_000})));
+    expect(closed.clubLoop.gear.owned).toEqual([
+      { gearId: 'scrumCap', season: 1, elapsedIntervals: 4, source: 'leagueTitle' },
+    ]);
+    expect(closeLeagueSeason(closed)).toBe(closed);
     expect(closed.matchIncome).toEqual(paid.matchIncome);expect(closed.matchIncome[0]!.receipt).toBeDefined();
     expect(closed.history[0]!.review!.money).toBeDefined();expect(closed.capAccount).toBe(s.capAccount);
   });
@@ -88,6 +92,7 @@ describe('pure League season close', () => {
     final.result={homeScore: final.homeId===other?12:0,awayScore:final.awayId===other?12:0,winnerId:other,decider:'score'};i.winnerId=other;
     const next=closeLeagueSeason(s);expect(next.history[0]!.premiership).toBe(false);expect(next.competitions!.leagueCareer!.access).toHaveLength(1);
     expect(next.history[0]!.league!.championId).toBe(other);expect(next.history[0]!.league!.minorPremierId).toBeDefined();
+    expect(next.clubLoop.gear.owned).toEqual([]);
   });
   it('keeps completed books/board/reputation frozen when planning and annual-only additions change', () => {
     const source = closingState(); const closed = closeLeagueSeason(source); const frozen = JSON.stringify(closed.history[0]!.review);
@@ -112,6 +117,7 @@ describe('pure League season close', () => {
       titlePrize:{version:1,amount:10_000,prizeBefore:0,reason:'repeat-title'}});
     // A second Local title is a repeat (25%), even though Championship is now unlocked.
     expect(next.money).toBe(first.money + 10_000);expect(validateLeagueHistory(next)).toBeNull();
+    expect(next.clubLoop.gear.owned).toEqual(first.clubLoop.gear.owned);
     const forged = structuredClone(next); forged.history[1]!.league!.titlePrize = {version:1,amount:10_000,prizeBefore:0,reason:'lower-title'};
     expect(validateLeagueHistory(forged)).not.toBeNull();
   });

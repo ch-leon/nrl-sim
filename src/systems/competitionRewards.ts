@@ -8,6 +8,7 @@ import {
   type PendingCompetitionReward, type SettledCompetitionReward,
 } from '../data/competitionRewards';
 import { AI_OPENING_CASH } from './cap';
+import { grantClubGear } from './gear';
 import { REP_BASELINE, REP_MAX, REP_MIN } from './league';
 
 export class CompetitionRewardError extends Error {
@@ -175,6 +176,9 @@ function settlePromise(state: GameState, promise: PendingCompetitionReward, inst
         break;
       }
     }
+  }
+  if (outcomes.some(outcome => outcome.kind === 'round-win' && outcome.clubId === state.clubId)) {
+    next = grantClubGear(next, 'nogginBucket');
   }
   return {
     state: next,
