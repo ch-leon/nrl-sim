@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read the ticker through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md).
+- **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read the ticker through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
 
 - **Club loop: Drills and weekly pay.** In a League career (Card Week off) every settled week, trials, rests and byes included, pays each building's Electrolytes or Smarts once. Squad ▸ ⋯ ▸ Drills spends them: pick a drill and up to three players, see each stat before and after, confirm, and see the gains. Build and the facility card show what each building makes and the drills it unlocks. Buildings no longer add an XP bonus in these careers; Card Week careers keep it. Spec: `docs/specs/club-loop-stage-1.md`. [#965](https://github.com/ch-leon/nrl-sim/issues/965)
 
