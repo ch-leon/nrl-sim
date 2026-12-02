@@ -268,7 +268,8 @@ describe('sending one', () => {
     expect(out).toMatchObject({ missionId: 'roundabout', playerId: goer.id, weeksToGo: 1 });
     expect(getState().clubLoop.missions.offers.map(o => o.missionId)).toEqual(['bushBus']);
     const away = q(`[data-mission-away="${goer.id}"]`)!;
-    expect(away.words()).toContain(`Open the New Roundabout · back for Week ${getState().week + 1}`);
+    expect(away.words()).toContain('Open the New Roundabout');
+    expect(away.querySelector('[data-mission-back]')!.textContent).toBe(`Back for Week ${getState().week + 1}`);
     expect(toasts[toasts.length - 1]).toMatchObject({ text: `${goer.name} is off: Open the New Roundabout. Back for Week ${getState().week + 1}.` });
     // One out at a time: the bus says why.
     expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Open the New Roundabout is still out. One at a time, coach.');
@@ -390,10 +391,10 @@ describe('calling him home', () => {
     expect(q('[data-mission-call-dialog]')).toBeNull();
     expect(getState().clubLoop.missions.out).toBeNull();
     expect(getState().clubLoop.smarts).toBe(24);
-    expect(getState().clubLoop.missions.log.at(-1)).toMatchObject({ missionId: 'bushBus', playerId: goer.id, calledHome: true, reward: null });
+    expect(getState().clubLoop.missions.log[getState().clubLoop.missions.log.length - 1]).toMatchObject({ missionId: 'bushBus', playerId: goer.id, calledHome: true, reward: null });
     expect(q('[data-mission-away]')).toBeNull();
     expect(body().querySelectorAll('[data-mission-receipt]')[0]!.textContent).toMatch(/Two Weeks on the Bush Bus · .* · called home, came back with nothing/);
-    expect(toasts.at(-1)!.text).toMatch(/got off the bus early/);
+    expect(toasts[toasts.length - 1]!.text).toMatch(/got off the bus early/);
   });
 });
 

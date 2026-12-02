@@ -635,7 +635,8 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     const m = playerPageModel(p, ctx, state);
     const kit = kitFor(ctx, state);
     const trip = nextReservation(clubReservations(state),p.id);
-    const challengeAway = !!trip?.away && tripKind(trip) === 'contest';
+    // Away at a contest or on a mission: his points wait till he's back (the camp never held them).
+    const challengeAway = !!trip?.away && tripKind(trip) !== 'camp';
     const unspent = m.unspent ?? 0;
     if (unspent <= 0 || challengeAway) spending = false;
 

@@ -202,7 +202,8 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
     call.setAttribute('data-mission-call-home', '');
     return el('article', { class: 'nrl-missions-card', attrs: { 'data-mission-away': a.playerId } },
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: a.playerName }), call),
-      el('p', { class: 'nrl-missions-line', text: `${a.mission} · back for Week ${a.backWeek}` }));
+      el('p', { class: 'nrl-missions-line', text: a.mission }),
+      el('p', { class: 'nrl-missions-line', text: `Back for Week ${a.backWeek}`, attrs: { 'data-mission-back': '' } }));
   }
 
   function eventRow(e: EventRowView): HTMLElement {
@@ -330,8 +331,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
           ? preview.matches.map(m => el('span', { class: 'nrl-missions-match', text: `Week ${m.week} · ${m.label}`, attrs: { 'data-confirm-match': m.id } }))
           : ['No matches'])),
         line('Back for', 'data-confirm-back', `Week ${preview.backWeek}`),
-        line('Price', 'data-confirm-price', ...(preview.cost.smarts ? [currencyAmount('smarts', preview.cost.smarts)] : ['Free'])),
-        line('Left after', 'data-confirm-left', currencyAmount('smarts', preview.balanceAfter.smarts)),
+        // The price and the Smarts left share a line, so a short phone at large text shows every line at once.
+        line('Price', 'data-confirm-price', ...(preview.cost.smarts ? [currencyAmount('smarts', preview.cost.smarts)] : ['Free']),
+          el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount('smarts', preview.balanceAfter.smarts), ' left')),
         line('Brings back', 'data-confirm-reward', ...(preview.reward.kind === 'recruit'
           ? [`${ASK_ONE[preview.reward.group]}, about `, starsEl(starsForOverall(preview.reward.rating.target), { size: 12 }), `, give or take${preview.reward.maxAge === null ? '' : ` · ${preview.reward.maxAge} or under`}`]
           : [rewardText(preview)]))),
@@ -393,13 +395,18 @@ function ensureMissionStyles(): void {
 
 /**
  * Two columns on a phone on its side (away and offers; the camp, what else and the
- * receipts), one on anything narrower. The body scrolls; the header holds still. Every
- * term wraps rather than cuts: a phone at large text reads each one whole.
+ * receipts), each scrolling on its own, so who is away and the offers stay in sight; one
+ * column on anything narrower. The header holds still. Every term wraps rather than
+ * cuts: a phone at large text reads each one whole.
  */
 export const MISSIONS_CSS = `
-.nrl-missions-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; align-items: start; }
-@media (max-width: 600px) { .nrl-missions-body { grid-template-columns: minmax(0, 1fr); } }
-.nrl-missions-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nrl-missions-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px 10px; }
+.nrl-missions-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-missions-section { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .nrl-missions-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow-y: auto; }
+  .nrl-missions-col { overflow: visible; }
+}
 .nrl-missions-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nrl-missions-h { margin: 0; padding: 0 4px; font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-missions-card, .nrl-missions-row { border-radius: 10px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); padding: 6px 10px; box-sizing: border-box; min-width: 0; }
@@ -425,9 +432,13 @@ export const MISSIONS_CSS = `
 .nrl-missions-player .nrl-drills-why { text-align: right; max-width: 60%; overflow-wrap: anywhere; }
 .nrl-missions-player .nrl-drills-pos { display: inline-flex; align-items: center; gap: 0; }
 .nrl-missions-pick { font-size: 0.75rem; color: var(--nrl-accent); white-space: nowrap; }
-.nrl-missions-asks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: 0 0 auto; }
-.nrl-missions-asks .nrl-btn { min-height: 44px; }
-.nrl-missions-cline { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 3px 10px; border-radius: 10px; background: var(--nrl-panel); flex: 0 0 auto; }
+/* The four groups in one row on a phone on its side (two by two on anything narrower), so the ask fits a short screen at large text. */
+.nrl-missions-asks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 0 0 auto; }
+@media (max-width: 600px) { .nrl-missions-asks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nrl-missions-asks .nrl-btn { min-height: 44px; white-space: normal; line-height: 1.1; padding-left: 6px; padding-right: 6px; }
+.nrl-missions-clist { gap: 2px; padding: 4px 10px; border-radius: 10px; background: var(--nrl-panel); }
+.nrl-missions-cline { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 1px 0; flex: 0 0 auto; }
+.nrl-missions-left { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--nrl-text-2); }
 .nrl-missions-cvalue { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; overflow-wrap: anywhere; }
 .nrl-missions-cline[data-confirm-matches] .nrl-missions-cvalue { flex-direction: column; align-items: flex-start; }
 .nrl-missions-dialog .nrl-scouts-line { flex: 0 0 auto; }

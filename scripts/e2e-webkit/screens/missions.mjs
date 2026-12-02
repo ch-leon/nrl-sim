@@ -1,0 +1,381 @@
+// #999: the Missions screen on an iPhone held sideways (667×375 and 844×390), at Normal and
+// Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
+// offers are put straight on the live career (how they turn up is tested in vitest). Opened
+// from Squad ▸ ⋯ it shows the Roundabout and the Bush Bus on offer, then the bus blocked
+// without a Scout Office and short of Smarts, each with its reason. It walks the send flow
+// (offer, the player step with the blocked players and their reasons, the ask, a confirm
+// that lists both matches missed), Cancels (nothing spent), confirms (he is away, the offer
+// gone), reloads (still away), and calls him home: Cancel, then confirm (back, nothing paid
+// back). At every step each text block must read whole: inside its card and the screen,
+// not cut, not overlapping its neighbours, not under 10px, not under the dock, and each
+// button tappable. The longest strings are the real ones: the goer is the longest-named
+// first-grader, the player step carries the cones line and a no-cover line with a match
+// name. A Card Week career has no Missions entry: tests/ui/screens/missions.test.ts proves
+// that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
+
+const SCREEN = '[data-missions-screen]';
+const PICK = '[data-mission-pick]';
+const ASK = '[data-mission-ask]';
+const CONFIRM = '[data-mission-dialog]';
+const CALL = '[data-mission-call-dialog]';
+const SIZES = [[667, 375], [844, 390]];
+
+/** Put a text size on the root the way Settings does, and in the save (drills.mjs). */
+async function textSize(page, size) {
+  await page.evaluate((size) => {
+    window.__nrlState().settings.textSize = size;
+    const root = document.documentElement;
+    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
+    root.setAttribute('data-text-size', size);
+    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
+  }, size);
+  await page.waitForTimeout(200);
+}
+
+/**
+ * Every text block under `root` (`texts`) reads whole. Each is scrolled into view, then must
+ * sit inside its own box (`boxes`, its nearest) and the screen, not be cut, not overlap any
+ * other text block in that box (bounding rects, so a chip spilling into the next column
+ * shows), be at least 10px, and be what a tap at its centre finds (so neither the dock nor a
+ * sheet covers it). Returns the problems and how many blocks it measured.
+ */
+function fitProblems(page, root, texts, boxes) {
+  return page.evaluate(([root, texts, boxes]) => {
+    const out = [];
+    const r0 = document.querySelector(root);
+    if (!r0) return { out: [`${root} not shown`], n: 0 };
+    if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+    const all = [...r0.querySelectorAll(texts)].filter((n) => n.getClientRects().length);
+    const label = (n) => `${n.className || n.tagName} "${n.textContent.trim().replace(/\s+/g, ' ').slice(0, 48)}"`;
+    const r1 = (n) => Math.round(n);
+    for (const text of all) {
+      text.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = text.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const box = text.parentElement?.closest(boxes) ?? r0;
+      const b = box.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1)
+        out.push(`${label(text)} runs out of its ${box.className.split(' ')[0]} (${r1(r.left)},${r1(r.top)}–${r1(r.right)},${r1(r.bottom)} in ${r1(b.left)},${r1(b.top)}–${r1(b.right)},${r1(b.bottom)})`);
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${label(text)} is off the ${innerWidth}×${innerHeight} screen`);
+      const cs = getComputedStyle(text);
+      if (cs.overflow !== 'visible' && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1)) out.push(`${label(text)} is cut`);
+      if (cs.textOverflow === 'ellipsis' && text.scrollWidth > text.clientWidth + 1) out.push(`${label(text)} ends in an ellipsis`);
+      const px = parseFloat(cs.fontSize);
+      if (px < 10) out.push(`${label(text)} is ${px}px`);
+      // Nothing else at its centre: not the dock, not another sheet.
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      if (hit && !text.contains(hit) && !hit.contains(text)) out.push(`${label(text)} is covered by ${hit.className || hit.tagName}`);
+      // Its neighbours in the same box: no two text blocks share a pixel.
+      for (const other of all) {
+        if (other === text || other.contains(text) || text.contains(other)) continue;
+        if ((other.parentElement?.closest(boxes) ?? r0) !== box) continue;
+        const o = other.getBoundingClientRect();
+        const w = Math.min(r.right, o.right) - Math.max(r.left, o.left);
+        const h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top);
+        if (w > 0.5 && h > 0.5 && all.indexOf(other) > all.indexOf(text)) out.push(`${label(text)} overlaps ${label(other)} by ${r1(w)}×${r1(h)}px`);
+      }
+    }
+    return { out, n: all.length };
+  }, [root, texts, boxes]);
+}
+
+const SCREEN_TEXT = '.nrl-screen-title, .nrl-back, .nrl-loop-amount, .nrl-missions-h, .nrl-missions-name, .nrl-missions-line, .nrl-missions-label, .nrl-missions-value, .nrl-missions-why, .nrl-missions-empty, .nrl-missions-receipt, .nrl-missions-card .nrl-btn, .nrl-missions-row .nrl-btn, .nrl-missions-status';
+const SCREEN_BOX = '.nrl-missions-term, .nrl-missions-card, .nrl-missions-row, .nrl-missions-section, .nrl-screen-head';
+const PICK_TEXT = 'h2, .nrl-scouts-line, .nrl-drills-pname, .nrl-drills-pos, .nrl-drills-why, .nrl-missions-pick, .nrl-drills-actions .nrl-btn';
+const PICK_BOX = '.nrl-drills-player, .nrl-drills-dialog';
+const DIALOG_TEXT = 'h2, .nrl-scouts-line, .nrl-drills-sumlabel, .nrl-missions-cvalue, .nrl-missions-match, .nrl-drills-status, .nrl-missions-asks .nrl-btn, .nrl-drills-actions .nrl-btn';
+const DIALOG_BOX = '.nrl-missions-cline, .nrl-drills-dialog';
+
+/**
+ * Each button scrolled into view: inside the screen, a finger's size, and what a tap at its
+ * centre hits (the toasts hidden: they float over everything for a few seconds and are not
+ * the screen's).
+ */
+function tapProblems(page, buttons) {
+  return page.evaluate((buttons) => {
+    const out = [];
+    for (const sel of buttons) {
+      const b = document.querySelector(sel);
+      if (!b) { out.push(`${sel} missing`); continue; }
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = b.getBoundingClientRect();
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { out.push(`${sel} off screen (${Math.round(r.top)}–${Math.round(r.bottom)} of ${innerHeight})`); continue; }
+      if (r.height < 38) out.push(`${sel} is ${Math.round(r.height)}px tall`);
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      if (!hit || !b.contains(hit)) out.push(`${sel} covered (a tap hits ${hit?.className || hit?.tagName})`);
+    }
+    return out;
+  }, buttons);
+}
+
+/** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
+const toasts = (page, show) => page.evaluate((show) => {
+  document.getElementById('e2e-no-toasts')?.remove();
+  if (show) return;
+  const style = document.createElement('style');
+  style.id = 'e2e-no-toasts';
+  style.textContent = '.nrl-toast-lane { visibility: hidden !important; }';
+  document.head.append(style);
+}, show);
+
+/**
+ * Check `root` reads whole and its buttons are tappable, note how many blocks were measured,
+ * and take the shot from the top of each scroller (or with `view` scrolled into sight).
+ */
+async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view = null) {
+  await page.waitForTimeout(350); // a dialog's entrance
+  await toasts(page, false);
+  const { out, n } = await fitProblems(page, root, texts, boxes);
+  rec.problems.push(...out.map((p) => `${tag}: ${p}`));
+  rec.problems.push(...(await tapProblems(page, buttons)).map((p) => `${tag}: ${p}`));
+  rec.notes.push(`${tag} ${n} blocks`);
+  await page.evaluate(([root, view]) => {
+    for (const n of document.querySelector(root)?.querySelectorAll('*') ?? []) if (n.scrollTop) n.scrollTop = 0;
+    if (view) document.querySelector(view)?.scrollIntoView({ block: 'end' });
+  }, [root, view]);
+  await shot(tag);
+  await toasts(page, true);
+}
+
+/** Open Missions as a player does: Squad, then ⋯ ▸ Missions. */
+async function openMissions(page) {
+  await openNav(page, 'club');
+  await openNav(page, 'squad');
+  await squadMenu(page, '[data-squad-missions]');
+  await page.locator(SCREEN).waitFor();
+}
+
+/** Put the offers, the Scout Office and the Smarts on the live career (nothing out). */
+function scene(page, { offers = ['roundabout', 'bushBus'], scout = true, smarts = 40 } = {}) {
+  return page.evaluate(({ offers, scout, smarts }) => {
+    const s = window.__nrlState();
+    const now = s.competitions.calendar.elapsedIntervals;
+    s.clubLoop.smarts = smarts;
+    s.clubLoop.missions.offers = offers.map((missionId) => ({ missionId, offeredAt: now, lapsesAfter: now + 2, why: 'random' }));
+    const office = s.facilities.find((f) => f.defId === 'scoutOffice') ?? window.__nrlOffice;
+    if (office) window.__nrlOffice = office;
+    s.facilities = s.facilities.filter((f) => f.defId !== 'scoutOffice').concat(scout && office ? [office] : []);
+  }, { offers, scout, smarts });
+}
+
+const missions = (page) => page.evaluate(() => {
+  const s = window.__nrlState();
+  return { smarts: s.clubLoop.smarts, out: s.clubLoop.missions.out, offers: s.clubLoop.missions.offers.map((o) => o.missionId), log: s.clubLoop.missions.log.length };
+});
+
+/** The player step for the bus, the longest-named player who can go, the ask and the confirm, at one size. Ends with Cancel. */
+async function sendFlow(page, rec, shot, tag) {
+  await scene(page);
+  await openMissions(page);
+  await page.locator(`${SCREEN} [data-mission-send="bushBus"]`).tap();
+  await page.locator(PICK).waitFor();
+  const blocked = await page.locator(`${PICK} [data-mission-block]`).count();
+  if (!blocked) rec.problems.push(`${tag}: no player is shown blocked`);
+  if (!(await page.locator(`${PICK} [data-mission-block="not-first-grade"]`).count())) rec.problems.push(`${tag}: the cones line is not shown`);
+  await look(page, rec, shot, `${tag}-player`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`]);
+  const goer = await page.locator(`${PICK} [data-mission-player]:not([data-mission-block])`).evaluateAll((rows) =>
+    rows.map((r) => ({ id: r.getAttribute('data-mission-player'), name: r.querySelector('.nrl-drills-pname').textContent })).sort((a, b) => b.name.length - a.name.length)[0]);
+  if (!goer) throw new Error(`${tag}: nobody can go`);
+  await page.locator(`${PICK} [data-mission-player="${goer.id}"]`).tap();
+  await page.locator(ASK).waitFor();
+  const groups = await page.locator(`${ASK} [data-mission-ask-group]`).count();
+  if (groups !== 4) rec.problems.push(`${tag}: the ask has ${groups} groups`);
+  await look(page, rec, shot, `${tag}-ask`, ASK, DIALOG_TEXT, DIALOG_BOX, [`${ASK} [data-mission-ask-group="outside-backs"]`, `${ASK} [data-mission-cancel]`]);
+  await page.locator(`${ASK} [data-mission-ask-group="outside-backs"]`).tap();
+  await page.locator(CONFIRM).waitFor();
+  const read = await page.evaluate((d) => {
+    const box = document.querySelector(d);
+    return { matches: [...box.querySelectorAll('[data-confirm-match]')].map((n) => n.textContent), back: box.querySelector('[data-confirm-back]').textContent,
+      price: box.querySelector('[data-confirm-price] [data-currency="smarts"] .nrl-num')?.textContent, left: box.querySelector('[data-confirm-left] [data-currency="smarts"] .nrl-num')?.textContent,
+      reward: box.querySelector('[data-confirm-reward]').textContent, stars: box.querySelector('[data-confirm-reward] [data-stars]')?.getAttribute('data-stars'), text: box.textContent };
+  }, CONFIRM);
+  if (read.matches.length !== 2) rec.problems.push(`${tag}: the confirm lists ${read.matches.length} matches missed (${read.matches.join(' / ')}), want two`);
+  if (read.price !== '16' || read.left !== '24') rec.problems.push(`${tag}: the confirm reads price ${read.price}, left ${read.left}`);
+  if (!/^Back forWeek \d+$/.test(read.back)) rec.problems.push(`${tag}: the confirm's back reads "${read.back}"`);
+  if (!/^Brings backAn outside back, about ★+, give or take/.test(read.reward) || !read.stars) rec.problems.push(`${tag}: the confirm's reward reads "${read.reward}" (stars ${read.stars})`);
+  if (/\d+–\d+/.test(read.reward)) rec.problems.push(`${tag}: the confirm shows a rating range`);
+  const named = await page.evaluate((d) => window.__nrlState().freeAgents.map((p) => p.name).filter((n) => document.querySelector(d).textContent.includes(n)), CONFIRM);
+  if (named.length) rec.problems.push(`${tag}: the confirm names ${named.join(', ')}`);
+  rec.notes.push(`${tag} confirm: ${goer.name}; ${read.matches.join(' / ')}; ${read.back.replace('Back for', 'back ')}`);
+  await look(page, rec, shot, `${tag}-confirm`, CONFIRM, DIALOG_TEXT, DIALOG_BOX, [`${CONFIRM} [data-mission-confirm]`, `${CONFIRM} [data-mission-cancel]`]);
+  await page.locator(`${CONFIRM} [data-mission-cancel]`).tap();
+  await page.locator(CONFIRM).waitFor({ state: 'detached' });
+  const after = await missions(page);
+  if (after.smarts !== 40 || after.out || after.offers.length !== 2) rec.problems.push(`${tag}: Cancel left ${JSON.stringify(after)}`);
+  return goer;
+}
+
+/** The player step with a reason that names a match: everyone but 13 fit, so a first-grader would leave them short. */
+async function noCover(page, rec, shot, tag) {
+  const saved = await page.evaluate(() => {
+    const s = window.__nrlState();
+    const was = s.squad.map((p) => [p.id, p.injuredWeeks]);
+    // Injure from the bottom of the squad list until 13 are fit.
+    let fit = s.squad.filter((p) => p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0)).length;
+    for (const p of [...s.squad].reverse()) { if (fit <= 13) break; if (p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0)) { p.injuredWeeks = 4; fit--; } }
+    return was;
+  });
+  await openMissions(page);
+  await page.locator(`${SCREEN} [data-mission-send="roundabout"]`).tap();
+  await page.locator(PICK).waitFor();
+  const why = await page.locator(`${PICK} [data-mission-block="no-cover"] [data-mission-player-why]`).first().textContent().catch(() => null);
+  if (!why || !/^Leaves you one short for .+ v .+\.$/.test(why)) rec.problems.push(`${tag}: the no-cover reason reads "${why}"`);
+  else rec.notes.push(`${tag}: "${why}"`);
+  await look(page, rec, shot, `${tag}-player-nocover`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`]);
+  await page.locator(`${PICK} [data-mission-cancel]`).tap();
+  await page.evaluate((was) => { const s = window.__nrlState(); for (const [id, w] of was) s.squad.find((p) => p.id === id).injuredWeeks = w; }, saved);
+}
+
+export async function runMissions(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'missions');
+  mkdirSync(out, { recursive: true });
+  const rec = { tag: 'missions', problems: [], notes: [] };
+  const [w0, h0] = SIZES[1];
+  const ctx = await browser.newContext({ viewport: { width: w0, height: h0 }, hasTouch: true, serviceWorkers: 'block' });
+  await ctx.addInitScript(closeWeekSummary);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => rec.problems.push(e.message));
+  let at = `${w0}x${h0}`;
+  const shot = (name) => page.waitForTimeout(250).then(() => page.screenshot({ path: join(out, `${at}-${name}.png`) }));
+  /** Run `fn` at each phone size and text size. */
+  const everySize = async (fn) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      at = `${width}x${height}`;
+      for (const size of ['normal', 'large']) {
+        await textSize(page, size);
+        await fn(size);
+      }
+    }
+    await textSize(page, 'normal');
+  };
+  try {
+    await page.goto(BASE);
+    await setupStep(page, 2);
+    await page.locator('[data-nrl-clubname]').fill('Mission Club');
+    await setupStep(page, 3);
+    await page.locator('[data-nrl-start]').tap();
+    await confirmStartingLeague(page);
+    await page.locator('[data-expansion-work]').tap();
+    await page.locator('.nrl-tutorial-skip').tap();
+    // A Scout Office (opened early, as scouts.mjs does; the unlock is not what this checks).
+    await page.evaluate(() => {
+      const s = window.__nrlState();
+      if (s.unlocks && !s.unlocks.facilities.includes('scoutOffice')) s.unlocks = { ...s.unlocks, facilities: [...s.unlocks.facilities, 'scoutOffice'] };
+      s.money += 50000;
+    });
+    await openNav(page, 'club');
+    await openNav(page, 'build');
+    const office = page.locator('[data-screen-key="build"] [data-facility="scoutOffice"]');
+    if (!/the scouts: 4 new faces · the Bush Bus/.test(await office.textContent())) rec.problems.push('the Scout Office tile does not name the Bush Bus');
+    await office.tap();
+    await page.waitForSelector('.nrl-placebar:not([hidden])');
+    await page.locator('.nrl-placebar [data-place-go]').tap();
+    await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'scoutOffice'));
+    // Play to Round 1: jobs start there.
+    await openNav(page, 'club');
+    for (let i = 0; i < 8 && (await page.evaluate(() => window.__nrlState().week)) < 5; i++) await playSkippedWeek(page);
+    const week = await page.evaluate(() => window.__nrlState().week);
+    if (week !== 5) throw new Error(`reached Week ${week}, not Week 5`);
+
+    // The screen with two offers, then the bus blocked: no Scout Office, then short of Smarts.
+    await everySize(async (size) => {
+      await scene(page);
+      await openMissions(page);
+      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-send="bushBus"]`, `${SCREEN} [data-back]`]);
+      // The second offer, scrolled to: the Bush Bus with every term showing.
+      await look(page, rec, shot, `${size}-offers-bus`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="bushBus"]`);
+      for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Smarts.', { smarts: 10 }]]) {
+        await scene(page, opts);
+        await openMissions(page);
+        const said = (await page.locator(`${SCREEN} [data-mission-offer="bushBus"] [data-mission-why]`).textContent())?.trim();
+        if (said !== why) rec.problems.push(`${at} ${size}: the bus says "${said}", want "${why}"`);
+        if (!(await page.locator(`${SCREEN} [data-mission-send="bushBus"]`).isDisabled())) rec.problems.push(`${at} ${size}: the bus can be sent (${why})`);
+        await look(page, rec, shot, `${size}-blocked-${opts.scout === false ? 'office' : 'smarts'}`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`], `${SCREEN} [data-mission-offer="bushBus"]`);
+      }
+    });
+
+    // The send flow to the confirm, and Cancel; then a no-cover reason with its match.
+    let goer = null;
+    await everySize(async (size) => {
+      goer = await sendFlow(page, rec, shot, size);
+      await noCover(page, rec, shot, size);
+    });
+
+    // Send him for real: away, the bus offer gone, the Roundabout says one at a time.
+    await scene(page);
+    await openMissions(page);
+    await page.locator(`${SCREEN} [data-mission-send="bushBus"]`).tap();
+    await page.locator(`${PICK} [data-mission-player="${goer.id}"]`).tap();
+    await page.locator(`${ASK} [data-mission-ask-group="outside-backs"]`).tap();
+    await page.locator(`${CONFIRM} [data-mission-confirm]`).tap();
+    await page.locator(CONFIRM).waitFor({ state: 'detached' });
+    const sent = await missions(page);
+    if (sent.out?.playerId !== goer.id || sent.out?.missionId !== 'bushBus' || sent.smarts !== 24 || sent.offers.join() !== 'roundabout')
+      rec.problems.push(`after the confirm: ${JSON.stringify(sent)}`);
+    if (!(await page.locator(`${SCREEN} [data-mission-away="${goer.id}"]`).count())) rec.problems.push('the screen does not show him away');
+    const roundabout = (await page.locator(`${SCREEN} [data-mission-offer="roundabout"] [data-mission-why]`).textContent())?.trim();
+    if (roundabout !== 'Two Weeks on the Bush Bus is still out. One at a time, coach.') rec.problems.push(`the Roundabout says "${roundabout}"`);
+    // Squad's list names the trip and the week he is back for.
+    await openNav(page, 'club');
+    await openNav(page, 'squad');
+    const line = await page.locator(`[data-mission-absence="${goer.id}"] .nrl-row-note`).textContent().catch(() => null);
+    if (!/^Two Weeks on the Bush Bus · back Week 7$/.test(line ?? '')) rec.problems.push(`Squad's line for him reads "${line}"`);
+    rec.notes.push(`squad line: "${line}"`);
+    await toasts(page, false);
+    await page.locator(`[data-mission-absence="${goer.id}"]`).scrollIntoViewIfNeeded();
+    await shot('squad-away');
+    await toasts(page, true);
+    // A reload keeps him away.
+    await page.reload();
+    await page.locator('[data-nrl-continue-1]').tap();
+    await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+    const reloaded = await missions(page);
+    if (reloaded.out?.playerId !== goer.id || reloaded.smarts !== 24) rec.problems.push(`after the reload: ${JSON.stringify(reloaded)}`);
+    await page.evaluate(() => { window.__nrlState().clubLoop.missions.offers = []; });
+
+    // Away with CALL HOME, the call-home confirm and its Cancel, at every size.
+    await everySize(async (size) => {
+      await openMissions(page);
+      if (!(await page.locator(`${SCREEN} [data-mission-away="${goer.id}"]`).count())) rec.problems.push(`${at} ${size}: not shown away`);
+      await look(page, rec, shot, `${size}-away`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-call-home]`]);
+      await page.locator(`${SCREEN} [data-mission-call-home]`).tap();
+      await page.locator(CALL).waitFor();
+      await look(page, rec, shot, `${size}-callhome`, CALL, DIALOG_TEXT, DIALOG_BOX, [`${CALL} [data-mission-call-confirm]`, `${CALL} [data-mission-cancel]`]);
+      await page.locator(`${CALL} [data-mission-cancel]`).tap();
+      await page.locator(CALL).waitFor({ state: 'detached' });
+      const still = await missions(page);
+      if (still.out?.playerId !== goer.id || still.smarts !== 24) rec.problems.push(`${at} ${size}: Cancel left ${JSON.stringify(still)}`);
+    });
+
+    // Call him home: back, nothing comes back, the Smarts not refunded, and a receipt.
+    await openMissions(page);
+    await page.locator(`${SCREEN} [data-mission-call-home]`).tap();
+    await page.locator(`${CALL} [data-mission-call-confirm]`).tap();
+    await page.locator(CALL).waitFor({ state: 'detached' });
+    const home = await missions(page);
+    if (home.out || home.smarts !== 24 || home.log !== 1) rec.problems.push(`after calling him home: ${JSON.stringify(home)}`);
+    // A second, longer receipt (the Roundabout's fee) so the list has two.
+    await page.evaluate(() => {
+      const s = window.__nrlState();
+      const now = s.competitions.calendar.elapsedIntervals;
+      const p = [...s.squad].sort((a, b) => b.name.length - a.name.length)[0];
+      s.clubLoop.missions.log.unshift({ missionId: 'roundabout', playerId: p.id, playerName: p.name, season: s.season, leftAt: now - 1, backAt: now, calledHome: false, reward: { kind: 'cash', amount: 3000 } });
+    });
+    await everySize(async (size) => {
+      await openMissions(page);
+      const n = await page.locator(`${SCREEN} [data-mission-receipt]`).count();
+      if (n !== 2) rec.problems.push(`${at} ${size}: ${n} receipts`);
+      await look(page, rec, shot, `${size}-receipts`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-missions-receipts]`);
+    });
+  } catch (e) {
+    rec.problems.push(e.stack ?? String(e));
+    await shot('failure').catch(() => {});
+  } finally { await ctx.close(); }
+  log(`${rec.problems.length ? 'FAIL' : 'ok '} missions${rec.problems.length ? `: ${rec.problems.join('; ')}` : `: ${rec.notes.join('; ')}`}`);
+  writeFileSync(join(out, 'report.json'), JSON.stringify(rec, null, 2));
+  return rec.problems.length;
+}
