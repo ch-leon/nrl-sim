@@ -107,7 +107,7 @@ describe('three-season progression report (#541)', () => {
     expect(report.drills[1]!.buildings).toEqual([{ defId: 'trainingPaddock', level: 1 }]);
     expect(report.drills[2]!.buildings.map(b => b.defId).sort()).toEqual(producing);
     expect(report.drills[3]!.buildings.every(b => b.level === 3)).toBe(true);
-    expect(report.drills.map(d => [d.weekly.electrolytes, d.weekly.smarts, d.weekly.snags])).toEqual([[0, 0, 0], [4, 0, 0], [13, 16, 0], [25, 32, 0]]);
+    expect(report.drills.map(d => [d.weekly.electrolytes, d.weekly.smarts, d.weekly.snags])).toEqual([[0, 0, 0], [4, 0, 0], [13, 16, 4 + 5 + 3], [25, 32, 8 + 9 + 7]]);
     for (const d of report.drills) {
       expect(d.weekly).toEqual(weeklyProduction(d.buildings));
       for (const y of d.seasons) {

@@ -171,13 +171,14 @@ export function facilityUpkeep(def: FacilityDef, level: 1 | 2 | 3): number {
   return Math.round(def.upkeep * UPKEEP_LEVEL_MULT[level - 1]);
 }
 
-/** Stage 1 keeps Snags in the save and in the table but pays none until Stage 2 (#963). */
-export const SNAGS_PAY = false;
+/** Stage 1 kept Snags in the save and in the table and paid none (#963); Stage 2 pays them (#986). */
+export const SNAGS_PAY = true;
 
 /**
  * Weekly club loop production (#963): each building type makes its best placed
  * level's amount, and extra copies add nothing. The one read model slot
- * settlement and the screens share. With `snags` off (Stage 1) Snags read zero.
+ * settlement and the screens share (with the supporters' share, `weeklyClubIncome`).
+ * With `snags` off Snags read zero.
  */
 export function weeklyProduction(facilities: readonly { defId: FacilityDefId; level: 1 | 2 | 3 }[],
   snags: boolean = SNAGS_PAY): Record<ClubCurrency, number> {

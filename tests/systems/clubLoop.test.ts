@@ -32,11 +32,11 @@ describe('who the club loop runs for', () => {
 });
 
 describe('payClubLoopSlot', () => {
-  it('pays one week of Electrolytes and Smarts for the next slot and marks it paid; never Snags', () => {
+  it('pays one week of all three currencies for the next slot and marks it paid', () => {
     const s = league();
-    // Paddock L3 8 + Weights Room L1 4 Electrolytes; Video Room L2 6 Smarts; the Canteen's Snags stay unpaid.
+    // Paddock L3 8 + Weights Room L1 4 Electrolytes; Video Room L2 6 Smarts; Canteen L1 4 + 1,200 supporters 4 Snags (#986).
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop)
-      .toEqual({ electrolytes: 15, smarts: 7, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
+      .toEqual({ electrolytes: 15, smarts: 7, snags: 8, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
   });
 
   it('pays the marked slot or an earlier one nothing', () => {
@@ -48,7 +48,7 @@ describe('payClubLoopSlot', () => {
   it('pays one week however far behind the marker is (no back-pay)', () => {
     const s = league({ clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 }, ...stage3a } });
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 9 }).clubLoop)
-      .toEqual({ electrolytes: 12, smarts: 6, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 9 }, ...stage3a });
+      .toEqual({ electrolytes: 12, smarts: 6, snags: 8, lastPaidSlot: { season: 1, elapsedIntervals: 9 }, ...stage3a });
   });
 
   it('pays the first slot of a new season after the last slot of the old one', () => {
