@@ -9,6 +9,7 @@
 /// <reference types="vite/client" />
 import { browserStorage } from '../core/storage/local';
 import { LABS_KEY } from '../core/storageKeys';
+import type { CommentaryMode } from '../fx/voiceCommentary';
 import { isFieldLength, type FieldLength } from './fieldLength';
 
 /** The playtest career in use on this browser (#519): what it was set up as, and the slot of the career put away. */
@@ -28,6 +29,8 @@ export interface LabsState {
   overrides?: Record<string, boolean>;
   /** Physical field experiment, applied by restarting between matches. */
   fieldLength?: FieldLength;
+  /** Spoken match commentary, off when absent. */
+  commentary?: Exclude<CommentaryMode, 'off'>;
   /** Set while the playtest career is the one being played (#519). */
   testCareer?: TestCareerMarker;
 }
@@ -58,6 +61,7 @@ export function readLabs(raw: unknown): LabsState {
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
     if (isFieldLength(s.fieldLength) && s.fieldLength !== 100) out.fieldLength = s.fieldLength;
+    if (s.commentary === 'stock' || s.commentary === 'phone') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
     if (marker) out.testCareer = marker;
     return out;
@@ -120,6 +124,15 @@ export function experimentOn(id: string): boolean {
   return (s.visible || devSettingsBuildOn()) && s.on[id] === true;
 }
 export function setExperiment(id: string, on: boolean): void { state().on[id] = on; persist(); }
+export function commentaryMode(): CommentaryMode {
+  return devSettingsEntryVisible() ? state().commentary ?? 'off' : 'off';
+}
+export function setCommentaryMode(mode: CommentaryMode): void {
+  const s = state();
+  if (mode === 'off') delete s.commentary;
+  else s.commentary = mode;
+  persist();
+}
 export function fieldLengthPreference(): FieldLength {
   const s = state();
   return (s.visible || s.testCareer !== undefined || devSettingsBuildOn()) ? s.fieldLength ?? 100 : 100;
@@ -147,7 +160,7 @@ function developerChangesOn(): boolean {
   if (s.testCareer !== undefined) return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
   if (Object.values(s.on).some((v) => v === true)) return true;
-  return fieldLengthPreference() !== 100;
+  return fieldLengthPreference() !== 100 || commentaryMode() !== 'off';
 }
 
 /**
@@ -215,6 +228,7 @@ export function developerSession(): DeveloperSession | null {
   const s = state();
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
   const experiments = on(s.on);
+  if (commentaryMode() !== 'off') experiments.push('spoken-commentary');
   if (fieldLengthPreference() !== 100) experiments.push(`field-${fieldLengthPreference()}m`);
   return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: experiments.sort() };
 }

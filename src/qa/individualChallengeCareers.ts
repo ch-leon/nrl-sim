@@ -28,7 +28,7 @@ import { captureCampAction, confirmCampAction } from '../systems/playerAssignmen
 import { currentSkillsCamp } from '../systems/playerAssignments';
 import { awayPlayerIds, clubReservations } from '../systems/playerAvailability';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
-import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode,
+import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
   setSpendPointsMyself, spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
 import type { AssignmentQARole } from './playerAssignments';
 import { advanceWeekAsTapped, checkState, emptyTally, measuredMatch, registerAllSystems, tallyNet } from './soak';
@@ -262,7 +262,7 @@ function checkStayXp(run: WeekRun, stay: ReturnType<typeof branchReport>, player
   const baseMatchXp = role === 'reserve' ? 0 : (role === 'starter' ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
     + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
     + (potm?.teamId === run.start.clubId && potm.name === player.name ? PROGRESSION.POTM_XP : 0);
-  const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(run.start.facilities);
+  const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(xpBonusFacilities(run.start));
   requireThat(close(stay.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * multiplier)
     && close(stay.development.matchXp, baseMatchXp * multiplier), 'stay XP did not match weekly training and actual participation');
 }

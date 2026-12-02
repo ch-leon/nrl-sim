@@ -1,22 +1,15 @@
 // The club loop's saved balances (#963): new careers, the v53 migration, the save
-// boundary, and no payout during play yet.
+// boundary, and the payout as League slots settle (#965; clubLoopPayout.test.ts has every case).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { preparePack } from '../../src/content';
-import { bus, type Events } from '../../src/core/events';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { CLUB_LOOP_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, openClubLoop, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
-import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
 import { addFacility } from '../../src/data/club';
-import { registerAllSystems } from '../../src/qa/soak';
-import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { withoutClubLoop } from '../helpers/clubLoop';
+import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
@@ -24,38 +17,6 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-
-/** A League career that has entered the bottom league and declined the Open Cup. */
-async function leagueCareer(seed = 42): Promise<void> {
-  await preparePack('au');
-  const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
-  if (!started.ok) throw Error(started.message);
-  const s = getState();
-  const preview = previewLeagueEntry(s, s.competitions!.world!.divisions[0]!.id);
-  if (!preview.ok) throw Error(preview.message);
-  const entered = confirmLeagueEntry(preview.preview);
-  if (!entered.ok) throw Error(entered.message);
-  registerAllSystems();
-  const offer = captureOpenCupEntryPreview();
-  if (!offer.ok) throw Error(offer.message);
-  const declined = confirmOpenCupChoice({ ...offer.preview, choice: 'decline' });
-  if (!declined.ok) throw Error(declined.message);
-}
-
-/** Settle one League slot, finishing the player's match with a fixed score. */
-function playSlot(): void {
-  const before = getState();
-  let match: Events['match:started'] | undefined;
-  const off = bus.on('match:started', m => { match = m; });
-  advanceWeek();
-  off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: {
-    homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
-  expect(failedIntervalProblem()).toBeNull();
-  expect(weekHeld()).toBe(false);
-  expect(getState().competitions!.calendar!.elapsedIntervals).toBe(before.competitions!.calendar!.elapsedIntervals + 1);
-}
 
 describe('a new career', () => {
   it('starts with nothing banked and its opening slot marked as paid', () => {
@@ -156,14 +117,16 @@ describe('the balances and marker survive the save boundary', () => {
   });
 });
 
-it('pays nothing while League slots settle (Stage 1)', async () => {
+// #963 asserted Stage 1 paid nothing while slots settled. #965 switches the payout on:
+// each settled slot pays one week, and the balance saves with its marker.
+it('pays each settled League slot once, saved with its marker (#965)', async () => {
   await leagueCareer(43);
   expect(addFacility('trainingPaddock', 0, 0, 3)).not.toBeNull();
   expect(addFacility('videoRoom', 3, 0, 2)).not.toBeNull();
   setState({ clubLoop: { ...getState().clubLoop, electrolytes: 9 } });
-  const before = getState().clubLoop;
   for (let i = 0; i < 4; i++) playSlot();
-  expect(getState().clubLoop).toEqual(before);
-  // The settled slots were autosaved with the balances as they were.
-  expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(before);
+  const paid = { electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
+  expect(getState().clubLoop).toEqual(paid);
+  // The settled slots were autosaved with the balances and the marker together.
+  expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(paid);
 });

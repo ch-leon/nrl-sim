@@ -2,13 +2,14 @@
 // In Settings when VITE_DEV_SETTINGS is on (the default), after ?labs=1, or in a playtest career.
 // Finding it is not security: nothing here unlocks anything paid for.
 import { EXPERIMENTS } from './experiments';
-import { devSettingsBuildOn, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
+import { commentaryMode, setCommentaryMode, devSettingsBuildOn, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
 import { FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
 import { syncDevMarker } from './marker';
 import { FIELD_LENGTH } from '../match/core/field';
-import { button, el, openModal, closeModal } from '../ui/dom';
+import { unlockPhoneVoice, type CommentaryMode } from '../fx/voiceCommentary';
+import { button, el, openModal, closeModal, segmented } from '../ui/dom';
 
 export const DEV_SETTINGS_TITLE = 'Developer settings';
 
@@ -113,6 +114,23 @@ function fieldSelectionRow(): HTMLElement {
     el('small', { text: model.note, attrs: { id: 'nrl-dev-field-note' } }), smallPrint, status);
 }
 
+function commentaryRow(): HTMLElement {
+  const label = 'Spoken match commentary';
+  const control = segmented<CommentaryMode>([
+    { id: 'off', label: 'Off' },
+    { id: 'stock', label: 'Stock clips' },
+    { id: 'phone', label: 'Phone voice' },
+  ], commentaryMode(), mode => {
+    setCommentaryMode(mode);
+    control.set(mode);
+    if (mode === 'phone') unlockPhoneVoice();
+    syncDevMarker();
+  }, { label });
+  return el('div', { class: 'nrl-dev-section' },
+    el('b', { text: label }), control.el,
+    el('small', { text: 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
+}
+
 export function openLabsPanel(onRemove?: () => void): void {
   ensurePanelStyles();
   const inTest = testCareer() !== null;
@@ -150,7 +168,7 @@ export function openLabsPanel(onRemove?: () => void): void {
 
   const experiments = labsPanelModel(experimentOn).map((e) => toggleRow('data-experiment', e.id, e.label, e.note, e.smallPrint, e.on,
     (on) => { setExperiment(e.id, on); syncDevMarker(); }));
-  content.append(section('nrl-dev-experiments', 'Experiments', ...experiments, fieldSelectionRow()));
+  content.append(section('nrl-dev-experiments', 'Experiments', ...experiments, fieldSelectionRow(), commentaryRow()));
 
   const resetWhy = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
   const off = button('Reset all', () => {

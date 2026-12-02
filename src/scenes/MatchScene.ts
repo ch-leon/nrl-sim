@@ -18,7 +18,7 @@ import { halfTimeNumbers } from '../ui/matchupRead';
 //   < particles (10 000) < FG near terraces < front crowd.
 //
 // Pure geometry lives in ./matchField and src/art/match (Phaser-free, tested).
-import { experimentOn } from '../labs/flags';
+import { commentaryMode, experimentOn } from '../labs/flags';
 import { ControlsLayer } from '../match/view/controlsLayer';
 import Phaser from 'phaser';
 import { CameraController } from '../world/camera';
@@ -52,6 +52,8 @@ import { CALL_LABEL, CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callI
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { initAudio } from '../fx/audio';
+import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
 import { DEPTH_GLOW, attachMatchAtmosphere } from '../fx/atmosphere';
 import { windDirection, type WindDirection } from '../match/league/weather';
@@ -612,7 +614,9 @@ export class MatchScene extends Phaser.Scene {
         ...(live.coachSide ?? live.planSide ? { mine: live.coachSide ?? live.planSide } : {}),
         ...(live.goldenPoint ? { occasion: 'final' as const } : this.isDerby() ? { occasion: 'derby' as const } : {}),
       });
+      const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
+        ...(voiceMode === 'off' ? {} : { voice: new VoiceCommentary(voiceMode, initAudio()) }),
         home: this.home,
         away: this.away,
         seed: live.seed,
