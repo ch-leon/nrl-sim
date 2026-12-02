@@ -30,7 +30,7 @@ import { drillsFor } from '../../data/drills';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
-import { PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
+import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
@@ -330,7 +330,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Finals',
         bullets: [
           `The top ${LOCAL.finalsSize} play the finals: two semi finals, then a grand final at a neutral ground. A final level at full time goes to golden point: ${NINES.goldenPointMinutes} more minutes, and the next score wins (a try needs no conversion). Still level after that, the saved tie draw decides who goes through.`,
-          `The finals title unlocks the next league and is worth ${supporterChangeText(PREMIERSHIP_REP_BONUS)}; a title in a league below your highest unlocked one is worth half.`,
+          `The finals title unlocks the next league and is worth ${supporterChangeText(PREMIERSHIP_REP_BONUS)}; a title in a league below your highest unlocked one is worth ${signedSupporters(LOWER_LEAGUE_TITLE_REP_BONUS)}.`,
           titleCashRule,
         ],
       },
@@ -456,7 +456,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   if (page.id === 'ladder') return { ...page, sections: [
     { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
     { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied knockout plays ${rules.goldenPointMinutes} minutes of golden point; if still tied, ${tie}.` },
-    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth half the usual supporters. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
+    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
     { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
     page.sections[page.sections.length - 1]!,

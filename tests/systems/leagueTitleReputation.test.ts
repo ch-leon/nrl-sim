@@ -1,5 +1,5 @@
 // Stepping down a league (#833): a title below the club's highest unlocked
-// league is worth half the usual reputation.
+// league is worth half the usual reputation, rounded down.
 import { describe, expect, it } from 'vitest';
 import { leagueTitleReputation } from '../../src/systems/leagueCareer';
 import { PREMIERSHIP_REP_BONUS, recordSeasonHonours } from '../../src/systems/fixtures';

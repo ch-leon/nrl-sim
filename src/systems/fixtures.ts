@@ -60,6 +60,8 @@ let GF_ROUND = SEASON_ROUNDS + 3; // 27
 
 /** Reputation granted for winning the premiership (grand final). */
 export const PREMIERSHIP_REP_BONUS = 15;
+/** A League title in a league below the club's highest unlocked one (#833): half, rounded down. */
+export const LOWER_LEAGUE_TITLE_REP_BONUS = Math.floor(PREMIERSHIP_REP_BONUS / 2);
 
 // ── Fixture generation (circle / round-robin method) ─────────────────────────
 
