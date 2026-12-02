@@ -105,6 +105,9 @@ export async function runRoguelite(browser) {
     assert.equal(await academy.isEnabled(), true);
     await academy.tap();
     assert.equal(await academy.getAttribute('aria-pressed'), 'true');
+    const silverCity = page.locator('[data-nrl-mick-preset]');
+    assert.equal(await silverCity.isDisabled(), true);
+    assert.equal(await silverCity.inputValue(), 'local');
     await page.locator('[data-nrl-start]').tap();
     await page.locator(PACK).first().waitFor();
     assert.deepEqual(await page.evaluate(() => {

@@ -992,8 +992,21 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       silverCity.appendChild(mickPreset);
       silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
       silverCity.hidden = true;
+      // Silver City is a Local preset, so it never pairs with the Academy Club.
+      const refreshSilverCity = (): void => {
+        if (startingClub === 'academy') mickPreset.value = 'local';
+        mickPreset.disabled = startingClub === 'academy';
+      };
+      localClub.addEventListener('click', refreshSilverCity);
+      academyClub.addEventListener('click', refreshSilverCity);
+      mickPreset.addEventListener('change', () => {
+        if (mickPreset.value === 'thin' || mickPreset.value === 'ready') startingClub = 'local';
+        refreshClubs();
+        refreshSilverCity();
+      });
       const refreshVeteranLabel = (): void => {
         refreshClubs();
+        refreshSilverCity();
         silverCity.hidden = !roguelite.checked;
         veteranLabel.textContent = cardWeek.checked || roguelite.checked
           ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
