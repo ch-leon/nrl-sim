@@ -1,11 +1,14 @@
 // src/systems/sponsors.ts — the club loop's named sponsors (Stage 3b,
-// docs/specs/club-loop-stage-3b-sponsors.md). For now only the read models later
-// issues use; the sit-down rules join them in #1019. Pure. Not Card Week's sponsor
-// deals (sponsorDeals.ts).
-import type { GameState } from '../core/state';
-import { SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorId } from '../data/sponsors';
-import { sponsorQuestDone } from './sponsorQuests';
-import { supporterMilestoneReached } from './supporters';
+// docs/specs/club-loop-stage-3b-sponsors.md). The read models, and the sit-down
+// rules (#1019, Approaching a sponsor): pure, no store and no dice, no cash, and
+// nothing the match engine reads. Preview and confirm share previewSitDown, so a
+// confirmed sit-down applies exactly what was previewed. sponsorCommit.ts saves one
+// through the active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
+import type { CalendarSlot, GameState } from '../core/state';
+import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
+import { clubLoopOn, slotAfter } from './clubLoop';
+import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
+import { fmtSupporters, supporterCount, supporterMilestoneReached } from './supporters';
 
 /** The best Sponsor Board placed, as a level 1 to 3; 0 with none. */
 export function sponsorBoardLevel(state: Pick<GameState, 'facilities'>): number {
@@ -69,4 +72,198 @@ export function sponsorPayments(ids: readonly SponsorId[], matchBase: number,
 /** Is `id` the id of one of the eight sponsors that pays cash? For save validation. */
 export function isCashSponsorId(id: unknown): id is SponsorId {
   return typeof id === 'string' && (SPONSOR_IDS as readonly string[]).includes(id) && SPONSORS[id as SponsorId].pay !== null;
+}
+
+// ---- The sit-down (#1019) ----
+
+/** What a locked sponsor still wants: supporters to go to its milestone, or its quest's count. */
+export type SponsorMissing =
+  | { kind: 'supporters'; supporters: number; need: number }
+  | { kind: 'quest'; quest: SponsorQuestId; progress: SponsorQuestProgress };
+
+/** Why a sponsor can't be approached now. */
+export type SponsorBlock =
+  | { reason: 'signed' }
+  | { reason: 'no-board' }
+  | { reason: 'locked'; missing: SponsorMissing }
+  /** The Sponsor Board level that adds a free space, or null when no level does. */
+  | { reason: 'no-space'; boardLevel: number | null }
+  | { reason: 'too-soon' }
+  | { reason: 'short'; need: number };
+
+export interface SponsorOption {
+  sponsor: SponsorDef;
+  signed: boolean;
+  unlocked: boolean;
+  /** Steps of its bar filled: 0 before the first sit-down, its full bar once signed. */
+  steps: number;
+  block: SponsorBlock | null;
+}
+
+export interface SitDownPreview {
+  sponsorId: SponsorId;
+  /** The slot the sit-down runs in: the week's marker. */
+  at: CalendarSlot;
+  price: number;
+  snagsBefore: number;
+  snagsAfter: number;
+  /** The bar before and after, out of `sitDowns`. */
+  stepsBefore: number;
+  stepsAfter: number;
+  sitDowns: number;
+  /** This step signs the sponsor, with what it then pays (null for no cash) and gives. */
+  signs: { pay: SponsorDef['pay']; perk: SponsorPerk } | null;
+}
+
+export type SitDownRefusalReason = 'off' | 'unknown' | SponsorBlock['reason'];
+export interface SitDownRefusal { ok: false; reason: SitDownRefusalReason; message: string; block?: SponsorBlock }
+
+/** The slot the career is on, as `lastSitDown` keeps it. */
+export function sponsorNow(state: Pick<GameState, 'season' | 'competitions'>): CalendarSlot {
+  return { season: state.season, elapsedIntervals: state.competitions?.calendar?.elapsedIntervals ?? 0 };
+}
+
+/** Steps of the sponsor's bar filled: its full bar once signed. */
+export function sponsorSteps(state: Pick<GameState, 'clubLoop'>, id: SponsorId): number {
+  return sponsorSigned(state, id) ? SPONSORS[id].sitDowns : state.clubLoop.sponsors.steps[id] ?? 0;
+}
+
+/** A sign space is free for one more sponsor. */
+export function signSpaceFree(state: Pick<GameState, 'clubLoop' | 'facilities'>): boolean {
+  return state.clubLoop.sponsors.signed.length < signSpaces(state);
+}
+
+/** This week's sit-down has run: no League slot has settled since the last one (decision 3). */
+export function sitDownUsed(state: Pick<GameState, 'clubLoop' | 'season' | 'competitions'>): boolean {
+  const last = state.clubLoop.sponsors.lastSitDown;
+  return last !== undefined && !slotAfter(sponsorNow(state), last);
+}
+
+function sponsorMissing(state: GameState, def: SponsorDef): SponsorMissing | null {
+  const unlock = def.unlock;
+  if (unlock.kind === 'board' || sponsorUnlocked(state, def.id)) return null;
+  if (unlock.kind === 'quest') return { kind: 'quest', quest: unlock.quest, progress: sponsorQuestProgress(state, unlock.quest) };
+  // A count past the milestone waits for the slot that marks it: nothing to go.
+  return { kind: 'supporters', supporters: unlock.supporters, need: Math.max(0, unlock.supporters - supporterCount(state.reputation)) };
+}
+
+/** Why this sponsor can't be approached now, or null when it can. Checked in this order. */
+export function sponsorBlock(state: GameState, id: SponsorId): SponsorBlock | null {
+  const def = SPONSORS[id];
+  if (sponsorSigned(state, id)) return { reason: 'signed' };
+  const level = sponsorBoardLevel(state);
+  if (level === 0) return { reason: 'no-board' };
+  const missing = sponsorMissing(state, def);
+  if (missing) return { reason: 'locked', missing };
+  if (!signSpaceFree(state)) {
+    const next = SIGN_SPACES.findIndex((spaces, l) => l > level && spaces > state.clubLoop.sponsors.signed.length);
+    return { reason: 'no-space', boardLevel: next < 0 ? null : next };
+  }
+  if (sitDownUsed(state)) return { reason: 'too-soon' };
+  if (state.clubLoop.snags < def.price) return { reason: 'short', need: def.price - state.clubLoop.snags };
+  return null;
+}
+
+/** Every sponsor, in the list's order, with its state and why it can't be approached (or null). */
+export function sponsorOptions(state: GameState): SponsorOption[] {
+  return SPONSOR_IDS.map(id => ({ sponsor: SPONSORS[id], signed: sponsorSigned(state, id), unlocked: sponsorUnlocked(state, id),
+    steps: sponsorSteps(state, id), block: sponsorBlock(state, id) }));
+}
+
+/** A block as the coach reads it. */
+export function sponsorBlockText(block: SponsorBlock): string {
+  switch (block.reason) {
+    case 'signed': return 'Signed';
+    case 'no-board': return 'Needs a Sponsor Board';
+    case 'locked': {
+      const m = block.missing;
+      if (m.kind === 'quest') return `${m.progress.name}: ${m.progress.count} of ${m.progress.target}`;
+      return `Needs ${fmtSupporters(m.supporters)} supporters${m.need > 0 ? `, ${fmtSupporters(m.need)} to go` : ''}`;
+    }
+    case 'no-space': return block.boardLevel === null ? 'The board is full'
+      : `The board is full. A level ${block.boardLevel} board holds ${SIGN_SPACES[block.boardLevel]} signs`;
+    case 'too-soon': return 'One sit-down a week. Next one after this week\'s footy';
+    case 'short': return `Need ${block.need} more Snags`;
+  }
+}
+
+/**
+ * The one calculation behind preview and confirm: the price, the Snags left, the
+ * bar before and after, and whether this step signs the sponsor. Refuses outside
+ * the club loop or when the sponsor can't be approached, and changes nothing.
+ */
+export function previewSitDown(state: GameState, id: SponsorId): { ok: true; preview: SitDownPreview } | SitDownRefusal {
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
+  if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
+  const block = sponsorBlock(state, id);
+  if (block) return { ok: false, reason: block.reason, message: `${def.name}: ${sponsorBlockText(block)}.`, block };
+  const stepsBefore = sponsorSteps(state, id);
+  const stepsAfter = stepsBefore + 1;
+  const snagsBefore = state.clubLoop.snags;
+  return { ok: true, preview: {
+    sponsorId: id, at: sponsorNow(state), price: def.price, snagsBefore, snagsAfter: snagsBefore - def.price,
+    stepsBefore, stepsAfter, sitDowns: def.sitDowns,
+    signs: stepsAfter >= def.sitDowns ? { pay: def.pay, perk: def.perk } : null,
+  } };
+}
+
+/** Two previews promise the same sit-down: same price, balance, bar, signing and week. */
+export function sameSitDownPreview(a: SitDownPreview, b: SitDownPreview): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The bar at `steps`: part-filled, or signed (last in the signing order) when `sign`. */
+function withSponsorSteps(state: GameState, id: SponsorId, steps: number, sign: boolean): GameState {
+  const sponsors = state.clubLoop.sponsors;
+  const others = { ...sponsors.steps };
+  delete others[id];
+  return { ...state, clubLoop: { ...state.clubLoop, sponsors: sign
+    ? { ...sponsors, steps: others, signed: [...sponsors.signed, id] }
+    : { ...sponsors, steps: { ...others, [id]: steps } } } };
+}
+
+/** Apply a preview taken from this same career: the Snags, the step, the signing and the week's marker, together. */
+export function applySitDown(state: GameState, preview: SitDownPreview): GameState {
+  const next = withSponsorSteps(state, preview.sponsorId, preview.stepsAfter, preview.signs !== null);
+  return { ...next, clubLoop: { ...next.clubLoop, snags: preview.snagsAfter,
+    sponsors: { ...next.clubLoop.sponsors, lastSitDown: { ...preview.at } } } };
+}
+
+/**
+ * Fill steps of a sponsor's bar without Snags and without using the week's
+ * sit-down: what The Long Lunch does when the player returns (#1002). It signs the
+ * sponsor if it finishes the bar and a sign space is free; with no space the bar
+ * stops one step short and waits. Steps past the end of the bar are lost. A signed
+ * sponsor, a Card Week career and a step count below one change nothing.
+ */
+export function addSponsorSteps(state: GameState, id: SponsorId, steps: number): GameState {
+  if (!clubLoopOn(state) || sponsorSigned(state, id) || !(steps >= 1)) return state;
+  const total = SPONSORS[id].sitDowns;
+  const before = sponsorSteps(state, id);
+  const filled = Math.min(total, before + Math.floor(steps));
+  const sign = filled >= total && signSpaceFree(state);
+  const after = sign ? total : Math.min(filled, total - 1);
+  return sign || after !== before ? withSponsorSteps(state, id, after, sign) : state;
+}
+
+/**
+ * The sponsor a Long Lunch would be offered for (#1002), or null. A sponsor is
+ * ready when it is unlocked, not signed, has not had a lunch, a sign space is free,
+ * and its bar is at least half full with two or more steps still to go: the four
+ * longer bars only. The largest share of its bar filled wins; a tie goes to the one
+ * earlier in the list. When an offer may be posted is #1002's.
+ */
+export function sponsorReadyForLunch(state: GameState): SponsorId | null {
+  if (!clubLoopOn(state) || !signSpaceFree(state)) return null;
+  let best: SponsorId | null = null;
+  let bestShare = 0;
+  for (const id of LUNCH_SPONSOR_IDS) {
+    const total = SPONSORS[id].sitDowns;
+    const steps = sponsorSteps(state, id);
+    if (sponsorSigned(state, id) || state.clubLoop.sponsors.lunched.includes(id) || !sponsorUnlocked(state, id)
+      || steps * 2 < total || total - steps < 2) continue;
+    if (steps / total > bestShare) { best = id; bestShare = steps / total; }
+  }
+  return best;
 }
