@@ -364,8 +364,9 @@ And, outside `clubLoop`, the sponsors paying at each match on its kick-off recor
 
 ### Version and migration
 
-Save v57 (`SPONSORS_SAVE_VERSION`), the next free version when
-[#1017](https://github.com/ch-leon/nrl-sim/issues/1017) was built. It migrates from v56.
+Save v58 (`SPONSORS_SAVE_VERSION`), the next free version when
+[#1017](https://github.com/ch-leon/nrl-sim/issues/1017) was built. It migrates from v57
+(Stage 4's kit bag, #1006).
 Built there: `SponsorsState` and `openSponsors` in `src/core/state.ts`; the eight
 sponsors, three quests, the four lunch sponsors and the sign-space table in
 `src/data/sponsors.ts` (`SPONSORS`, `SPONSOR_QUESTS`, `LUNCH_SPONSOR_IDS`,
