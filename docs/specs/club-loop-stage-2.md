@@ -310,8 +310,9 @@ replaces the card (`fanDay` → `sausageSizzle`, `councilClinics` → `chaosHour
   gift. "1,350 supporters. The Hill Has Regulars. The supporters' club passed the
   hat: 20 Snags."
 - **Build and the facility card.** The Canteen, Grandstand and Sponsor Board say
-  what they make a week and the outreach day they unlock, as Stage 1's buildings do
-  for drills.
+  what they make a week on the Build tile and the facility card, and the card names
+  the outreach day they unlock. The tile leaves the day off so the Build list keeps
+  four whole rows on a phone (#987).
 - **The Guide.** "Reputation and the board" becomes "Supporters and the board", and
   gains outreach, milestones and Snags. The Grounds page gains the three Snags
   buildings.

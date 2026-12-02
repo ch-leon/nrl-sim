@@ -9,8 +9,10 @@ import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek } from '../../src/core/time';
 import { gearDef, type GearId } from '../../src/data/gear';
 import { registerAllSystems } from '../../src/qa/soak';
+import { agePlayerPopulation } from '../../src/systems/aging';
+import { payClubLoopSlot } from '../../src/systems/clubLoop';
 import { releasePlayer } from '../../src/systems/freeagency';
-import { grantGear, previewGear, wornGear } from '../../src/systems/gear';
+import { applyGear, grantGear, previewGear, wornGear } from '../../src/systems/gear';
 import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -266,6 +268,88 @@ describe('gear stays at the club when a player leaves', () => {
     expectReturn(player.id, news);
     reload();
     expect(getState().clubLoop.gear.worn).toEqual({});
+  });
+});
+
+describe("Old Bluey's Scrum Cap at rollover", () => {
+  function career(age: number, rngSeed = 7) {
+    const s = installFixture('v32-au-next-season-choice.json');
+    const player = { ...s.squad[0]!, age };
+    const competitions = s.competitions!;
+    const calendar = competitions.calendar!;
+    const before = grantGear({ ...s, rngSeed, squad: [player, ...s.squad.slice(1)], competitions: {
+      ...competitions, calendar: { ...calendar, elapsedIntervals: calendar.elapsedIntervals - 1 },
+    } }, 'scrumCap', 'leagueTitle').state;
+    const fit = previewGear(before, 'scrumCap', player.id);
+    if (!fit.ok) throw Error(fit.message);
+    const unworn = payClubLoopSlot({ ...before, competitions }, calendar);
+    const wornIn = applyGear(unworn, fit.preview);
+    const freshFit = previewGear(unworn, 'scrumCap', player.id);
+    if (!freshFit.ok) throw Error(freshFit.message);
+    return { player, unworn, wornIn, fresh: applyGear(unworn, freshFit.preview) };
+  }
+
+  it.each([34, 35, 36, 37])('keeps a wearer turning %i after a retirement roll without changing the other rolls', age => {
+    const { player, unworn, wornIn } = career(age - 1);
+    const baseline = agePlayerPopulation(unworn);
+    const actual = agePlayerPopulation(wornIn);
+    expect(baseline.state.playerPopulation.retired.map(p => p.id)).toContain(player.id);
+    expect(actual.state.squad.find(p => p.id === player.id)?.age).toBe(age);
+    expect(actual.state.squad.filter(p => p.id !== player.id)).toEqual(baseline.state.squad);
+    expect(actual.state.freeAgents).toEqual(baseline.state.freeAgents);
+    expect(actual.state.playerPopulation.retired).toEqual(baseline.state.playerPopulation.retired.filter(p => p.id !== player.id));
+    expect(actual.state.rngSeed).toBe(baseline.state.rngSeed);
+    expect(actual.notices.filter(n => n.text.includes(gearDef('scrumCap').name)))
+      .toEqual([{ text: `${player.name} is going around again thanks to Old Bluey's Scrum Cap.`, kind: 'info' }]);
+  });
+
+  it('keeps the unworn, newly fitted and Card Week careers on the same retirement results', () => {
+    const { player, unworn, wornIn, fresh } = career(33);
+    const baseline = agePlayerPopulation(unworn);
+    const noGear = agePlayerPopulation({ ...unworn, clubLoop: {
+      ...unworn.clubLoop, gear: { ...unworn.clubLoop.gear, owned: [] },
+    } });
+    expect(baseline.state.squad.some(p => p.id === player.id)).toBe(false);
+    for (const actual of [noGear, agePlayerPopulation(fresh),
+      agePlayerPopulation({ ...wornIn, cardWeek: newCardWeek(wornIn.rngSeed) })]) {
+      expect(actual.state.squad).toEqual(baseline.state.squad);
+      expect(actual.state.freeAgents).toEqual(baseline.state.freeAgents);
+      expect(actual.state.playerPopulation.retired).toEqual(baseline.state.playerPopulation.retired);
+      expect(actual.state.rngSeed).toBe(baseline.state.rngSeed);
+      expect(actual.notices.some(n => n.text.includes('going around again'))).toBe(false);
+    }
+  });
+
+  it('does not announce the cap if the wearer would have played on anyway', () => {
+    const { player, wornIn } = career(33, 42);
+    const actual = agePlayerPopulation(wornIn);
+    expect(actual.state.squad.find(p => p.id === player.id)?.age).toBe(34);
+    expect(actual.notices.some(n => n.text.includes(gearDef('scrumCap').name))).toBe(false);
+  });
+
+  it.each([37, 38])('saves the annual entry and publishes the right gear notice when the wearer turns %i', age => {
+    const { player, wornIn } = career(age - 1);
+    setState(wornIn);
+    const news = vi.fn();
+    bus.on('ui:notify', news);
+    const quote = previewLeagueEntry(getState(), wornIn.competitions!.leagueCareer!.access[0]!.leagueId);
+    if (!quote.ok) throw Error(quote.message);
+    const result = confirmLeagueEntry(quote.preview);
+    if (!result.ok) throw Error(result.message);
+    reload();
+    const saved = getState();
+    const lines = news.mock.calls.map(([notice]) => notice.text).filter(text => text.includes(gearDef('scrumCap').name));
+    expect(lines).toHaveLength(1);
+    expect(saved.clubLoop.gear.owned).toEqual(wornIn.clubLoop.gear.owned);
+    if (age === 38) {
+      expect(saved.squad.some(p => p.id === player.id)).toBe(false);
+      expect(saved.clubLoop.gear.worn).toEqual({});
+      expect(lines[0]).toContain('back in the kit bag');
+    } else {
+      expect(saved.squad.find(p => p.id === player.id)?.age).toBe(age);
+      expect(worn(player.id)?.wornIn).toBe(true);
+      expect(lines[0]).toContain(`${player.name} is going around again`);
+    }
   });
 });
 
