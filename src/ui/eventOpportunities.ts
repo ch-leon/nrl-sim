@@ -1,6 +1,6 @@
 import { bus } from '../core/events';
 import { getState, stateInstallation } from '../core/state';
-import { eventOpportunities, type OpportunityId, type EventOpportunity } from '../systems/eventOpportunities';
+import { eventOpportunities, type ClosingOpportunity, type OpportunityId } from '../systems/eventOpportunities';
 import { button, closeModal, el, openModal } from './dom';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { openSkillsCamp } from './screens/playerAssignments';
@@ -43,7 +43,7 @@ export function openEvents(): HTMLElement {
 }
 
 /** No preference is persisted: continuing acknowledges only this advance's rows. */
-export function remindClosingEvents(events: readonly EventOpportunity[], proceed: () => void): void {
+export function remindClosingEvents(events: readonly ClosingOpportunity[], proceed: () => void): void {
   const installation = stateInstallation();
   const { week, season } = getState();
   const current = (): boolean => stateInstallation() === installation && getState().week === week && getState().season === season;

@@ -17,6 +17,11 @@ export function slotAfter(slot: PaidSlot, paid: PaidSlot): boolean {
   return slot.season > paid.season || (slot.season === paid.season && slot.elapsedIntervals > paid.elapsedIntervals);
 }
 
+/** The club loop has not yet settled `slot`: it is on, and the slot comes after the paid marker. */
+export function clubLoopSlotDue(state: GameState, slot: PaidSlot): boolean {
+  return clubLoopOn(state) && slotAfter(slot, state.clubLoop.lastPaidSlot);
+}
+
 /**
  * Pay one week's production for the slot that just settled (`slot`: its season,
  * and the calendar's elapsedIntervals once it has settled) and mark it paid. One
@@ -25,7 +30,7 @@ export function slotAfter(slot: PaidSlot, paid: PaidSlot): boolean {
  * building or upgrading changes the next payout. Snags stay unpaid in Stage 1.
  */
 export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
-  if (!clubLoopOn(state) || !slotAfter(slot, state.clubLoop.lastPaidSlot)) return state;
+  if (!clubLoopSlotDue(state, slot)) return state;
   const made = weeklyProduction(state.facilities);
   return { ...state, clubLoop: {
     ...state.clubLoop,

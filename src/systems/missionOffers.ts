@@ -1,0 +1,154 @@
+// src/systems/missionOffers.ts — how a mission turns up, and lapses (#996,
+// docs/specs/club-loop-stage-3a.md: How a mission turns up). Pure: time.ts settles
+// offers for the slot that just settled inside the same state change that pays it,
+// so a failed settlement offers nothing and a reload offers the same again. The dice
+// are the career's own seed, the season, the week and the mission: never `rngSeed`,
+// so no match changes. Playtest defaults: #547 owns the chances and gaps.
+import type { Events } from '../core/events';
+import type { GameState, MissionOffer } from '../core/state';
+import {
+  MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSION_LONG_INJURY_WEEKS, MISSION_OFFER_RULES, MISSION_OFFER_WEEKS,
+  MISSION_IDS, MISSIONS, type MissionId, type MissionOfferReason,
+} from '../data/missions';
+import { makeRng } from '../utils/rng';
+import { clubLoopOn } from './clubLoop';
+import { missionOptionBlock } from './missions';
+import { hashString } from './rivals';
+
+/** The week's roll for `missionId`, in [0, 1): the same career, season and week always roll the same. */
+export function missionOfferRoll(seed: number, season: number, week: number, missionId: MissionId): number {
+  return makeRng(hashString(`mission-offer:${seed}:${season}:${week}:${missionId}`)).next();
+}
+
+/** The last week `missionId` can leave and still be back before the finals. */
+function lastLeaveWeek(missionId: MissionId): number {
+  return MISSION_LAST_AWAY_WEEK - MISSIONS[missionId].weeks + 1;
+}
+
+/** The calendar count the career is on: the slots settled so far. */
+function calendarCount(state: GameState): number {
+  return state.competitions?.calendar?.elapsedIntervals ?? 0;
+}
+
+/** Why `missionId` can't turn up in the week the career is on, or null when it can. */
+export function missionOfferProblem(state: GameState, missionId: MissionId): string | null {
+  const mission = MISSIONS[missionId];
+  if (!mission) return 'unknown mission';
+  if (!clubLoopOn(state) || state.competitions?.leagueCareer?.phase !== 'active') return 'closed';
+  if (state.week < MISSION_FIRST_WEEK) return 'too early';
+  if (state.week > lastLeaveWeek(missionId)) return 'too late';
+  if (mission.building && !state.facilities.some(f => f.defId === mission.building)) return 'no building';
+  const m = state.clubLoop.missions;
+  if (m.offers.some(o => o.missionId === missionId)) return 'already on offer';
+  if (m.out?.missionId === missionId) return 'out';
+  // The gap counts within one season, as save validation reads calendar counts.
+  const last = m.lastOffered[missionId];
+  if (last && last.season === state.season && calendarCount(state) - last.elapsedIntervals < MISSION_OFFER_RULES[missionId].gapWeeks)
+    return 'too soon';
+  return null;
+}
+
+/**
+ * Put `missionId` on offer from the week the career is on, for `why`. Any stage's
+ * trigger posts through here (the hook in Hooks for other stages), so the offer
+ * follows every rule: from Week 5, one that can be back before the finals, needs its
+ * building, one of each, and not within its gap of the last. Returns `state` itself
+ * when it can't turn up. It stays open three weeks, or until the last week it could
+ * leave, whichever is sooner.
+ */
+export function postMissionOffer(state: GameState, missionId: MissionId, why: MissionOfferReason): GameState {
+  if (missionOfferProblem(state, missionId)) return state;
+  const now = calendarCount(state);
+  const open = Math.min(MISSION_OFFER_WEEKS - 1, lastLeaveWeek(missionId) - state.week);
+  const offer: MissionOffer = { missionId, offeredAt: now, lapsesAfter: now + open, why };
+  const m = state.clubLoop.missions;
+  return { ...state, clubLoop: { ...state.clubLoop, missions: {
+    ...m,
+    offers: [...m.offers, offer],
+    lastOffered: { ...m.lastOffered, [missionId]: { season: state.season, elapsedIntervals: now } },
+  } } };
+}
+
+/** A squad player picked up an injury of three weeks or more between `before` and `after` (one slot). */
+export function longInjuryIn(before: Pick<GameState, 'squad'>, after: Pick<GameState, 'squad'>): boolean {
+  const was = new Map(before.squad.map(p => [p.id, p.injuredWeeks]));
+  // Recovery only ever takes weeks off, so a count that went up is a new injury.
+  return after.squad.some(p => p.injuredWeeks >= MISSION_LONG_INJURY_WEEKS && p.injuredWeeks > (was.get(p.id) ?? 0));
+}
+
+/** The week the offer's last open slot falls in, with the career on `state`. */
+export function offerLastWeek(state: GameState, offer: MissionOffer): number {
+  return state.week + offer.lapsesAfter - calendarCount(state);
+}
+
+export interface MissionOfferChanges {
+  state: GameState;
+  posted: MissionOffer[];
+  lapsed: MissionOffer[];
+}
+
+/**
+ * Lapse the offers past their time and post the week's new ones, for the slot that
+ * has just settled. `state` is the career after the slot: on the next week, with the
+ * calendar counted (or the season just closed, `final`, when every offer lapses, so
+ * none carries into the next season). `longInjury`:
+ * a squad player picked up a long injury in that slot (`longInjuryIn`). Running it
+ * twice on the same slot changes nothing more: an offer just posted is open and
+ * within its gap. time.ts calls it once per slot, beside `payClubLoopSlot`.
+ */
+export function settleMissionOffers(state: GameState, opts: { final: boolean; longInjury: boolean }): MissionOfferChanges {
+  const m = state.clubLoop.missions;
+  const now = calendarCount(state);
+  const gone = (o: MissionOffer): boolean => opts.final || now > o.lapsesAfter || state.week > lastLeaveWeek(o.missionId);
+  const lapsed = m.offers.filter(gone);
+  let next = lapsed.length ? { ...state, clubLoop: { ...state.clubLoop, missions: { ...m, offers: m.offers.filter(o => !gone(o)) } } } : state;
+  const seed = state.competitions?.leagueCareer?.scheduleSeed;
+  if (!opts.final && seed !== undefined) {
+    for (const missionId of MISSION_IDS) {
+      const why: MissionOfferReason | null = missionId === 'bushBus' && opts.longInjury ? 'longInjury'
+        : missionOfferRoll(seed, state.season, state.week, missionId) < MISSION_OFFER_RULES[missionId].chance ? 'random' : null;
+      if (why) next = postMissionOffer(next, missionId, why);
+    }
+  }
+  const before = new Set(m.offers.map(o => o.missionId));
+  const posted = next.clubLoop.missions.offers.filter(o => !before.has(o.missionId));
+  return { state: next, posted, lapsed };
+}
+
+const OFFER_LINES: Readonly<Record<MissionId, string>> = {
+  roundabout: 'The council\'s built a roundabout and wants a first-grader to open it. There\'s a fee, a sash and a sausage roll in it.',
+  bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
+};
+const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
+  roundabout: 'The roundabout opened itself. Nobody noticed.',
+  bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
+};
+
+/** The News line and toast for an offer that has just turned up. */
+export function missionOfferText(state: GameState, offer: MissionOffer): string {
+  const line = offer.missionId === 'bushBus' && offer.why === 'longInjury'
+    ? 'A bush club heard we\'re short. They\'ll put one of ours on the bus for a fortnight and reckon he won\'t come home alone.'
+    : OFFER_LINES[offer.missionId];
+  return `${MISSIONS[offer.missionId].name}: ${line} Take it by Week ${offerLastWeek(state, offer)}.`;
+}
+
+/** The News line and toast for an offer that lapsed untaken. */
+export function missionLapseText(offer: MissionOffer): string {
+  return `${MISSIONS[offer.missionId].name} has lapsed. ${LAPSE_LINES[offer.missionId]}`;
+}
+
+/** One News line and toast for each offer that turned up or lapsed, with the career on `state`. */
+export function missionOfferNotices(state: GameState, changes: Pick<MissionOfferChanges, 'posted' | 'lapsed'>): Events['ui:notify'][] {
+  return [
+    ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const })),
+    ...changes.posted.map(o => ({ text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const })),
+  ];
+}
+
+/** The open offers in their last week by the end of a `span`-week advance that could still be taken. */
+export function closingMissionOffers(state: GameState, span: number): { offer: MissionOffer; lastWeek: number }[] {
+  // A raw older save read before migration has no missions part: nothing to remind.
+  if (span <= 0 || !clubLoopOn(state)) return [];
+  return (state.clubLoop?.missions?.offers ?? []).map(offer => ({ offer, lastWeek: offerLastWeek(state, offer) }))
+    .filter(({ offer, lastWeek }) => state.week + span > lastWeek && !missionOptionBlock(state, offer.missionId));
+}
