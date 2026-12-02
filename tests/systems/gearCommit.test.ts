@@ -275,13 +275,14 @@ describe("Old Bluey's Scrum Cap at rollover", () => {
   function career(age: number, rngSeed = 7) {
     const s = installFixture('v32-au-next-season-choice.json');
     const player = { ...s.squad[0]!, age };
-    const calendar = s.competitions!.calendar!;
+    const competitions = s.competitions!;
+    const calendar = competitions.calendar!;
     const before = grantGear({ ...s, rngSeed, squad: [player, ...s.squad.slice(1)], competitions: {
-      ...s.competitions, calendar: { ...calendar, elapsedIntervals: calendar.elapsedIntervals - 1 },
+      ...competitions, calendar: { ...calendar, elapsedIntervals: calendar.elapsedIntervals - 1 },
     } }, 'scrumCap', 'leagueTitle').state;
     const fit = previewGear(before, 'scrumCap', player.id);
     if (!fit.ok) throw Error(fit.message);
-    const unworn = payClubLoopSlot({ ...before, competitions: s.competitions }, calendar);
+    const unworn = payClubLoopSlot({ ...before, competitions }, calendar);
     const wornIn = applyGear(unworn, fit.preview);
     const freshFit = previewGear(unworn, 'scrumCap', player.id);
     if (!freshFit.ok) throw Error(freshFit.message);
