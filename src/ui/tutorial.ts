@@ -126,14 +126,14 @@ export const TAP_COUNT = Math.max(...STEPS.map((s) => s.tap));
  * screen's nav key. They carry what the old tour's steps for these screens said.
  */
 export const HINTS: Readonly<Record<string, string>> = {
-  lineup: 'Set your nine, kicker, captain and game plan in Lineup; you can change the plan at half-time.',
-  news: 'Keep an eye on News for results and warnings; decisions also show on the grounds and as a red count on Play Week.',
-  finance: "Check each line of money in and out here; the board's season goals are on Staff & Board.",
-  contracts: 'Watch the expiry dates; renew before a player walks, or sell him for a fee.',
+  lineup: 'Pick your nine, kicker, captain and game plan in Lineup, with a chance to tweak the plan at half-time.',
+  news: 'Check News for results and warnings, with decisions on the grounds and a red count on Play Week.',
+  finance: "See where every dollar comes and goes here, and find the board's season goals in Staff & Board.",
+  contracts: 'Keep an eye on expiry dates so you can re-sign a bloke before he walks or sell him for a fee.',
 };
 
 /** The end of a completed run (#370): what the old wrap step said, as a club toast. */
-export const TUTORIAL_END_TEXT = "That is the weekly job done. The Guide in Office covers the rest.";
+export const TUTORIAL_END_TEXT = "That's the weekly job done. The Guide in Office has the rest when you want it.";
 
 // ── Pure logic (unit-tested; no DOM) ───────────────────────────────────────
 

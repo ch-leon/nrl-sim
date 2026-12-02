@@ -1,0 +1,182 @@
+// src/systems/drills.ts — the club loop's drill rules (#964,
+// docs/specs/club-loop-stage-1.md). Pure: no store, no dice, no XP or level
+// points, and nothing the match engine reads. Preview and confirm share
+// previewDrill, so a confirmed session applies exactly what was previewed.
+// drillCommit.ts saves a session through the active slot.
+import type { GameState, Player, PlayerStats } from '../core/state';
+import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
+import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
+import { shownStats } from '../data/player';
+import { awayPlayerIds } from './playerAvailability';
+import { ageMod, focusLabel } from './training';
+
+/** What a drill reads from the career: the squad, the buildings, the balances and who is away. */
+export interface DrillClub {
+  squad: readonly Player[];
+  facilities: readonly { defId: FacilityDefId }[];
+  balance: Readonly<Record<ClubCurrency, number>>;
+  away: ReadonlySet<string>;
+}
+
+export function drillClub(state: GameState): DrillClub {
+  const { electrolytes, smarts, snags } = state.clubLoop;
+  return { squad: state.squad, facilities: state.facilities, balance: { electrolytes, smarts, snags }, away: awayPlayerIds(state) };
+}
+
+/** Why a player can't be picked for a drill. A match suspension never stops training. */
+export type DrillBlock = 'away' | 'injured' | 'not-shown' | 'at-ceiling' | 'not-injured';
+
+export interface DrillPlayerPreview {
+  playerId: string;
+  name: string;
+  /** The stat trained; null for Ice baths, where before and after are injury weeks. */
+  stat: keyof PlayerStats | null;
+  before: number;
+  after: number;
+  /** Stat points added, or injury weeks taken off. */
+  gain: number;
+}
+
+export interface DrillPreview {
+  drillId: DrillId;
+  players: readonly DrillPlayerPreview[];
+  cost: Readonly<Record<ClubCurrency, number>>;
+  balanceAfter: Readonly<Record<ClubCurrency, number>>;
+}
+
+export type DrillRefusalReason = 'unknown' | 'locked' | 'selection' | 'ineligible' | 'funds';
+export interface DrillRefusal {
+  ok: false;
+  reason: DrillRefusalReason;
+  message: string;
+  /** For `ineligible`: each chosen player who can't train, and why. */
+  blocked?: readonly { playerId: string; block: DrillBlock }[];
+}
+
+export const CURRENCY_LABEL: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Electrolytes', smarts: 'Smarts', snags: 'Snags' };
+
+/** A drill unlocks while any copy of its building is placed, at any level. */
+export function drillUnlocked(facilities: DrillClub['facilities'], drill: DrillDef): boolean {
+  return facilities.some(f => f.defId === drill.building);
+}
+
+/** The session price in every currency (zero where the drill takes none). */
+export function drillCost(drill: DrillDef): Record<ClubCurrency, number> {
+  return Object.fromEntries(CLUB_CURRENCIES.map(c => [c, drill.cost[c] ?? 0])) as Record<ClubCurrency, number>;
+}
+
+export function canAfford(balance: DrillClub['balance'], drill: DrillDef): boolean {
+  return CLUB_CURRENCIES.every(c => balance[c] >= (drill.cost[c] ?? 0));
+}
+
+const room = (p: Pick<Player, 'stats' | 'ceilings'>, stat: keyof PlayerStats): number =>
+  Math.max(0, (p.ceilings[stat] ?? p.stats[stat]) - p.stats[stat]);
+
+/**
+ * A stat drill's gain: base × ageMod × the smaller of 1 and room ÷ 8, rounded to
+ * hundredths, at least 0.01 while there is room, and never past the ceiling.
+ * Zero at the ceiling.
+ */
+export function drillGain(p: Pick<Player, 'age' | 'stats' | 'ceilings'>, stat: keyof PlayerStats, base: number): number {
+  const left = room(p, stat);
+  if (left <= 0) return 0;
+  const raw = base * ageMod(p.age) * Math.min(1, left / DRILL_FULL_ROOM);
+  return Math.min(left, Math.max(DRILL_MIN_GAIN, Math.round(raw * 100) / 100));
+}
+
+/** Why `p` can't take `drill`, or null when he can. */
+export function drillBlock(club: Pick<DrillClub, 'away'>, drill: DrillDef, p: Player): DrillBlock | null {
+  if (club.away.has(p.id)) return 'away';
+  if (drill.effect.kind === 'recovery') return p.injuredWeeks > 0 ? null : 'not-injured';
+  if (p.injuredWeeks > 0) return 'injured';
+  if (!shownStats(p.position).includes(drill.effect.stat)) return 'not-shown';
+  return room(p, drill.effect.stat) > 0 ? null : 'at-ceiling';
+}
+
+/** Every squad player, in squad order, with the reason he can't be picked (null when he can). */
+export function drillCandidates(club: DrillClub, drillId: DrillId): { player: Player; block: DrillBlock | null }[] {
+  const drill = drillDef(drillId);
+  return drill ? club.squad.map(player => ({ player, block: drillBlock(club, drill, player) })) : [];
+}
+
+export function drillBlockText(block: DrillBlock, drill: DrillDef): string {
+  const stat = drill.effect.kind === 'stat' ? focusLabel(drill.effect.stat) : '';
+  switch (block) {
+    case 'away': return 'Away from the club';
+    case 'injured': return 'Injured';
+    case 'not-shown': return `${stat} isn't one of his four stats`;
+    case 'at-ceiling': return `At his ${stat} ceiling`;
+    case 'not-injured': return 'Not injured';
+  }
+}
+
+const refuse = (reason: DrillRefusalReason, message: string, blocked?: DrillRefusal['blocked']): DrillRefusal =>
+  blocked ? { ok: false, reason, message, blocked } : { ok: false, reason, message };
+
+/**
+ * The one calculation behind preview and confirm: one drill, one to three
+ * different squad players, one price. Refuses a locked drill, a bad selection,
+ * an ineligible player or too little currency, and changes nothing.
+ */
+export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: readonly string[]): { ok: true; preview: DrillPreview } | DrillRefusal {
+  const drill = drillDef(drillId);
+  if (!drill) return refuse('unknown', 'There is no such drill.');
+  if (!drillUnlocked(club.facilities, drill)) return refuse('locked', `Build a ${FACILITY_CATALOG[drill.building].name} to unlock ${drill.name}.`);
+  if (playerIds.length < 1 || playerIds.length > DRILL_MAX_PLAYERS || new Set(playerIds).size !== playerIds.length)
+    return refuse('selection', `Pick one to ${DRILL_MAX_PLAYERS} different players.`);
+  const chosen = playerIds.map(id => club.squad.find(p => p.id === id));
+  if (chosen.some(p => !p)) return refuse('selection', 'A chosen player is no longer in the squad.');
+  const players = chosen as Player[];
+  const blocked = players.flatMap(p => { const block = drillBlock(club, drill, p); return block ? [{ playerId: p.id, block }] : []; });
+  if (blocked.length) return refuse('ineligible', players.filter(p => blocked.some(b => b.playerId === p.id))
+    .map(p => `${p.name}: ${drillBlockText(blocked.find(b => b.playerId === p.id)!.block, drill)}.`).join(' '), blocked);
+  const cost = drillCost(drill);
+  if (!canAfford(club.balance, drill)) return refuse('funds', `${drill.name} costs ${costText(cost)}.`);
+  return {
+    ok: true,
+    preview: {
+      drillId,
+      players: players.map(p => drillPlayerPreview(drill, p)),
+      cost,
+      balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, club.balance[c] - cost[c]])) as Record<ClubCurrency, number>,
+    },
+  };
+}
+
+/** One player's change from a drill: his stat (or injury weeks) before and after. The Drills screen shows it per player. */
+export function drillPlayerPreview(drill: DrillDef, p: Player): DrillPlayerPreview {
+  const effect = drill.effect;
+  if (effect.kind === 'recovery') {
+    const after = Math.max(0, p.injuredWeeks - effect.weeks);
+    return { playerId: p.id, name: p.name, stat: null, before: p.injuredWeeks, after, gain: p.injuredWeeks - after };
+  }
+  const before = p.stats[effect.stat];
+  const gain = drillGain(p, effect.stat, effect.gain);
+  return { playerId: p.id, name: p.name, stat: effect.stat, before, after: Math.min(p.ceilings[effect.stat]!, before + gain), gain };
+}
+
+export function costText(cost: Readonly<Record<ClubCurrency, number>>): string {
+  return CLUB_CURRENCIES.filter(c => cost[c] > 0).map(c => `${cost[c]} ${CURRENCY_LABEL[c]}`).join(' and ');
+}
+
+/** Two previews promise the same session: same drill, players, amounts and balances. */
+export function samePreview(a: DrillPreview, b: DrillPreview): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Apply a preview taken from this same career: the debit and every player's
+ * change together. Stats and injury weeks are set to the previewed `after`.
+ */
+export function applyDrill<S extends Pick<GameState, 'squad' | 'clubLoop'>>(state: S, preview: DrillPreview): S {
+  const byId = new Map(preview.players.map(p => [p.playerId, p]));
+  return {
+    ...state,
+    clubLoop: { ...state.clubLoop, ...preview.balanceAfter },
+    squad: state.squad.map(p => {
+      const change = byId.get(p.id);
+      if (!change) return p;
+      return change.stat ? { ...p, stats: { ...p.stats, [change.stat]: change.after } } : { ...p, injuredWeeks: change.after };
+    }),
+  };
+}

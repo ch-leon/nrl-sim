@@ -365,7 +365,7 @@ export function openSeasonBooks(entry: SeasonHistoryEntry, opts: { back?: () => 
  * screen; the toast with ladder position / premiership where there is no
  * document (headless). Called once from main.ts. Returns unsubscribe.
  */
-export function initSeasonEndFeedback(opts: { onChooseLeague?: () => HTMLElement } = {}): () => void {
+export function initSeasonEndFeedback(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
   return initSeasonReview(opts);
 }
 

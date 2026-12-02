@@ -8,15 +8,16 @@ import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer'
 import { structuralAdvanceProblem } from '../../src/systems/competitionCalendar';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { competitions, progress } from '../data/leagueCareerFixtures';
+import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 afterEach(() => {__setStorage(null); setCareerNamespace(null); clearHeldWeek(); clearTickHooks();});
 describe('v50 League title prize save boundary', () => {
   it('does not infer title prize fields or mutate a v49 original', () => {
-    const old = { ...clone(createNewGame('v49 club', 50)), version: 49 };
+    const old = { ...withoutClubLoop(clone(createNewGame('v49 club', 50))), version: 49 };
     const original = JSON.stringify(old);
     expect(MIGRATIONS.find(m => m.from === 49)?.to).toBe(50);
-    expect(migrateState(old)).toMatchObject({ok: true, repairs: [], state: {...old, version: SAVE_VERSION}});
+    expect(migrateState(old)).toMatchObject({ok: true, repairs: [], state: asCurrent(old)});
     expect(JSON.stringify(old)).toBe(original);
   });
 
@@ -47,8 +48,8 @@ describe('v31 additive progression save boundary', () => {
     expect(SAVE_VERSION).toBeGreaterThanOrEqual(31); expect(LAST_PRE_FINANCE_VERSION).toBe(27);
   });
   it('migrates normal v30 bytes without constructing or inferring progression', () => {
-    createNewGame('Existing', 30); const {competitionRewards: _, ...legacy} = clone(getState()); const old = {...legacy, version: 30}; const original = JSON.stringify(old);
-    const result = migrateState(old); expect(result).toMatchObject({ok: true, repairs: [], state: {...old, version: SAVE_VERSION}});
+    createNewGame('Existing', 30); const {competitionRewards: _, clubLoop: _clubLoop, ...legacy} = clone(getState()); const old = {...legacy, version: 30}; const original = JSON.stringify(old);
+    const result = migrateState(old); expect(result).toMatchObject({ok: true, repairs: [], state: asCurrent(old)});
     expect(JSON.stringify(old)).toBe(original);
     if (!result.ok) throw new Error(result.message);
     expect(result.state.competitions).toBeUndefined();
@@ -68,10 +69,10 @@ describe('v31 additive progression save boundary', () => {
     setCareerNamespace(DEV_TEST_PREFIX); createNewGame('Existing DEV', 573);
     const dev = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573);
     for (const dormant of [false, true]) {
-      const {competitionRewards: _, ...legacy} = clone(dev); const old = {...legacy, version: 30};
+      const {competitionRewards: _, clubLoop: _clubLoop, ...legacy} = clone(dev); const old = {...legacy, version: 30};
       if (dormant) { delete old.competitions!.calendar; delete old.competitions!.world; }
       const original = JSON.stringify(old); const result = migrateState(old);
-      expect(result).toMatchObject({ok: true, state: {...old, version: SAVE_VERSION}, repairs: []});
+      expect(result).toMatchObject({ok: true, state: asCurrent(old), repairs: []});
       expect(result.ok && result.state.competitions).not.toHaveProperty('leagueCareer');
       expect(JSON.stringify(old)).toBe(original);
     }

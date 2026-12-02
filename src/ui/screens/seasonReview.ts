@@ -53,9 +53,10 @@ export function fmtMovers(movers: NonNullable<SeasonReview['movers']>): string {
  * (no document) the season still ends in the toast it always did. Returns the
  * listener's unsubscribe.
  */
-export function initSeasonReview(opts: { onChooseLeague?: () => HTMLElement } = {}): () => void {
+export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
   registerSeasonReview();
-  return bus.on('season:ended', ({ season, ladderPosition, premiership }) => {
+  let lastInvitation: string | undefined;
+  return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => {
     // The event carries enough for the toast on its own (a listener must not throw).
     let state: GameState | null = null;
     try { state = getState(); } catch { /* no game loaded */ }
@@ -67,7 +68,21 @@ export function initSeasonReview(opts: { onChooseLeague?: () => HTMLElement } = 
     // The sacked screen is up and says its piece; the review waits in History.
     if (state?.sacked?.season === season) return;
     const installation = stateInstallation();
-    whenNoMatch(() => { if (stateInstallation() === installation && !getState().sacked) openSeasonReview(entry, opts); });
+    const invitation = unlockedLeagueId && opts.onChooseLeague && entry.league?.closeId
+      ? `${installation}:${entry.league.closeId}` : undefined;
+    if (invitation && invitation === lastInvitation) return;
+    if (invitation) lastInvitation = invitation;
+    whenNoMatch(() => {
+      if (stateInstallation() !== installation) return;
+      const current = getState();
+      if (current.sacked) return;
+      const progress = current.competitions?.leagueCareer;
+      if (invitation && progress?.phase === 'next-season-choice' && progress.close?.id === entry.league?.closeId) {
+        opts.onChooseLeague!(unlockedLeagueId);
+      } else {
+        openSeasonReview(entry, opts);
+      }
+    });
   });
 }
 

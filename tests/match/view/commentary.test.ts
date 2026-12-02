@@ -41,6 +41,14 @@ const nobody = (kind: string, extra: Partial<SimEvent> = {}): SimEvent => {
 /** One event per kind and detail the sim emits, as live.ts makes them (who it names, what detail it carries). */
 const SAMPLES: SimEvent[] = [
   ev('kickoff'), ev('drop-out'),
+  ...(['carry', 'no-release', 'breakdown', 'incomplete', 'spill', 'intercept', 'recalled'] as const)
+    .map(outcome => ev('card-week-play', { cardWeekPlay: { play: 'offload', outcome, matched: true, turnover: false,
+      passer: { key: 'p', slot: 7, name: 'Lee King' }, target: { key: 'f', slot: 0, name: 'Jack West' },
+      receiver: { key: 'f', slot: 0, name: 'Jack West' }, metres: 8 } })),
+  ...(['out-of-range', 'unavailable', 'tackled', 'interrupted'] as const)
+    .map(noReleaseReason => ev('card-week-play', { cardWeekPlay: { play: 'cut-out-winger', outcome: 'no-release',
+      noReleaseReason, matched: true, turnover: false, passer: { key: 'h', slot: 5, name: 'Lee King' },
+      target: { key: 'w', slot: 1, name: 'Jack West' } } })),
   ...['long', 'bomb', 'grubber', 'chip', 'cross-field'].map((d) => ev('kick', { detail: d })),
   ev('set-start'), ev('regather'), ev('drop'), ev('40-20'), ev('on-full'),
   // Kick contests (#99).
@@ -75,6 +83,15 @@ const SAMPLES: SimEvent[] = [
   nobody('half-time', { side: 'home' }), nobody('golden-point', { side: 'home' }),
   nobody('full-time', { side: 'home' }), nobody('full-time', { side: 'home', detail: 'golden-point' }),
 ];
+
+it('keeps a called prop carry without a named pair out of the ticker', () => {
+  const c = new Commentator(1, { home: 'Home', away: 'Away' });
+  const e = ev('card-week-play', { cardWeekPlay: { play: 'offload', outcome: 'no-release',
+    matched: false, turnover: false, passer: { key: 'p', slot: 7, name: 'Lee King' } } });
+  expect(c.said(e)).toEqual([]);
+  e.cardWeekPlay!.support = { key: 'f', slot: 0, name: 'Jack West' };
+  expect(c.line(e)).not.toBe('');
+});
 
 describe('the lines', () => {
   it('uses explicit catch/pickup detail even when the previous ball frame suggests the opposite', () => {
@@ -276,7 +293,7 @@ describe('the ticker at 844×390', () => {
 
   it('holds every line, filled with the longest names', () => {
     const play = longest(PLAY_LIST.map((p) => playShortTitle(p)));
-    const fill = { player, team: club, other: club, leader: club, winner: club, hi: 48, lo: 44, margin: 4, call, plan, play, n: 'three', m: 'three' };
+    const fill = { player, from: longest(SURNAMES), to: longest(SURNAMES), gain: '-100', team: club, other: club, leader: club, winner: club, hi: 48, lo: 44, margin: 4, call, plan, play, n: 'three', m: 'three' };
     const over = Object.entries(LINES)
       .flatMap(([key, lines]) => lines.map((l) => [key, fillLine(l, fill)!] as const))
       .filter(([, l]) => l.length > TICKER_FIT_CHARS)

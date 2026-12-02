@@ -17,6 +17,7 @@
 // time in the Worker ends on the line it would have ended on.
 //
 // The match report's summary (matchReport.ts) takes its first lines from here too.
+import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
@@ -102,6 +103,17 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'dead-ball:held': ['{player} is held up in his own in-goal.', "{player} can't get it out — drop-out.", 'Held in-goal: goal-line drop-out.'],
   'dead-ball': ['Dead ball.', 'The ball goes dead.', "That's dead."],
   'charge-down': ['{player} charges down the field goal!', 'Charged down by {player}!', '{player} gets a hand to it — charged down!'],
+  'card-week-play:carry': ['{from} to {to}, {gain} m.', '{to} takes it from {from}: {gain} m.', '{from} finds {to} for {gain} m.'],
+  'card-week-play:no-release': ['No offload from {from}.', '{from} cannot offload.', 'The offload stays in hand.'],
+  'card-week-play:out-of-range': ['{to} is too far out.', 'Beyond reach for {from}.', '{from} cannot reach {to}.'],
+  'card-week-play:unavailable': ['{to} cannot take the pass.', 'No pass on for {from}.', '{to} is unavailable on the edge.'],
+  'card-week-play:tackled': ['{from} is caught before the pass.', 'They wrap up {from}.', 'Tackled before the cut-out.'],
+  'card-week-play:interrupted': ['The cut-out never leaves the hands.', 'No cut-out this time.', 'The move ends before the pass.'],
+  'card-week-play:breakdown': ['The cut-out breaks down.', '{from} cannot find the wing.', 'The wing play comes to nothing.'],
+  'card-week-play:spill': ['{to} spills the pass.', 'Knock-on from {to}.', '{to} cannot hold the ball.'],
+  'card-week-play:intercept': ['{to} picks it off!', 'Intercepted by {to}!', '{to} reads the pass!'],
+  'card-week-play:incomplete': ['The pass to {to} goes loose.', 'The ball goes to ground.', '{from} cannot complete the pass.'],
+  'card-week-play:recalled': ['Back for the penalty.', 'The referee recalls the play.', 'Play comes back for the whistle.'],
   // ── The set ──
   handover: ['Tackled on the last — handover to {other}.', 'Handover. {other} take over.', 'Five tackles done — {other} ball.'],
   'six-again': ['Six again! {other} get a fresh set.', 'Six again — the ref calls it on {team}.', 'The ref waves six again.'],
@@ -331,6 +343,7 @@ function scoreline(score: Readonly<Record<Side, number>>): { leader?: Side; hi: 
 export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record<Side, number>>): string {
   const d = e.detail;
   switch (e.kind) {
+    case 'card-week-play': return `card-week-play:${e.cardWeekPlay?.noReleaseReason ?? e.cardWeekPlay?.outcome ?? 'incomplete'}`;
     case 'kick':
       return `kick:${d && LINES[`kick:${d}`] ? d : 'long'}`;
     case 'set-start':
@@ -411,6 +424,9 @@ export function variantIndex(n: number, seed: number, key: string, tick: number,
 
 /** The values a line can name. */
 export interface LineFill {
+  from?: string;
+  to?: string;
+  gain?: string;
   player?: string;
   team?: string;
   other?: string;
@@ -528,6 +544,7 @@ export class Commentator {
    * Each says whether the strip should hold it.
    */
   said(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): Said[] {
+    if (e.cardWeekPlay && !showCardWeekPlay(e.cardWeekPlay)) return [];
     const main = this.main(e, score, minute, ballY);
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];
@@ -556,7 +573,11 @@ export class Commentator {
     const side = e.side;
     const plan = e.kind === 'plan' ? planLabel(e.detail) : undefined;
     const setPlay = e.kind === 'set-play' || e.kind === 'play-breaks-down' || e.kind === 'coach-call' ? playOfDetail(e.detail) : play.paid;
+    const pairing = e.cardWeekPlay;
+    const runner = pairing?.receiver ?? pairing?.spilledBy ?? pairing?.target;
     const f: LineFill = {
+      ...(pairing ? { from: pairing.passer.name.split(' ').pop()!, gain: String(pairing.metres ?? 0) } : {}),
+      ...(runner ? { to: runner.name.split(' ').pop()! } : {}),
       ...(e.player ? { player: e.player } : {}),
       ...(side ? { team: this.words[side], other: this.words[side === 'home' ? 'away' : 'home'] } : {}),
       ...(isCoachCall(e.detail) ? { call: CALL_LABEL[e.detail].toLowerCase() } : {}),

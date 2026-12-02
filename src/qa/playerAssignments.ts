@@ -17,7 +17,7 @@ import { reconcileMatchIncome } from '../systems/matchIncome';
 import { captureCampAction, confirmCampAction } from '../systems/playerAssignmentCommit';
 import { awayPlayerIds, currentSkillsCamp, projectCampDeparture } from '../systems/playerAssignments';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
-import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode,
+import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
   setSpendPointsMyself, trainPlayer, traitMult } from '../systems/training';
 import { advanceWeekAsTapped, checkState, emptyTally, registerAllSystems, tallyNet } from './soak';
 
@@ -290,7 +290,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     const { id, name, age, position, traits, ceilings } = player;
     result.player = { id, name, age, position, traits, ceilings, ageMultiplier: ageMod(age), traitMultiplier: traitMult(player) };
     result.facilities = declineTrial.after.facilities;
-    result.facilitiesXpMultiplier = facilityXpMultiplier(result.facilities);
+    result.facilitiesXpMultiplier = facilityXpMultiplier(xpBonusFacilities(declineTrial.after));
     stage = 'decline branch, Week 5 opening match';
     const declineOpen = playWeek();
     roundTrip(bytes);

@@ -95,6 +95,11 @@ export function traitLevel(traits: readonly TraitInstance[] | undefined, id: Tra
   return traits?.find((t) => t.id === id)?.level ?? 0;
 }
 
+/** Either trait can finish the Card Week cut-out on its open edge. */
+export function hasWingFinish(traits: readonly TraitInstance[] | undefined): boolean {
+  return traitLevel(traits, 'finisher') > 0 || traitLevel(traits, 'jets') > 0;
+}
+
 /** The level multiplier for a trait the player has, or 0. */
 export function traitBoost(traits: readonly TraitInstance[] | undefined, id: TraitId): number {
   const l = traitLevel(traits, id);

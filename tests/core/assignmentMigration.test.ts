@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, setActiveSlot } from '../../src/core/save';
-import { SAVE_VERSION, getState, loadState } from '../../src/core/state';
+import { getState, loadState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import {
   advanceWeek,
@@ -16,6 +16,7 @@ import {
 import { registerAllSystems, advanceWeekAsTapped } from '../../src/qa/soak';
 import { LIVE_MATCH_EXPORT_FIELD } from '../../src/systems/liveMatchRecord';
 import { MATCH_ENGINE_REVISION, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
+import { withoutClubLoop } from '../helpers/clubLoop';
 
 const capture = (name: string) =>
   readFileSync(new URL('../fixtures/saves/v33-assignments/' + name + '.json', import.meta.url), 'utf8');
@@ -109,7 +110,8 @@ it.each(['au', 'uk'] as const)(
     loadState(first.state);
     registerAllSystems();
     advanceWeekAsTapped();
-    const replayed = { ...getState(), version: 33 } as unknown as Save;
+    const played = getState();
+    const replayed = { ...withoutClubLoop(played), version: 33 } as unknown as Save;
     // Migration, Skills Camp, the cup offer, money and the calendar: exact on any engine.
     // The five-eighth option draws the captured player trial. That exhibition draw is a result.
     expect(withoutMatchResults(replayed)).toEqual(withoutMatchResults(w5));
@@ -120,12 +122,12 @@ it.each(['au', 'uk'] as const)(
     const capturedUnlocks = w5.unlocks as { facilities: string[]; screens: string[] };
     expect(capturedUnlocks.facilities.filter(id => id !== 'scoutOffice' && id !== 'medicalBay')).toEqual((replayed.unlocks as { facilities: string[] }).facilities);
     // The slot holds what was played, in the current save version.
-    expect(bytes.get(slotKey(1))).toBe(JSON.stringify({ ...replayed, version: SAVE_VERSION }));
+    expect(bytes.get(slotKey(1))).toBe(JSON.stringify(played));
     if (sameEngine) {
       const { eventDeck: _replayedDeck, unlocks: _replayedUnlocks, ...replayedRest } = replayed;
       const { eventDeck: _capturedDeck, unlocks: _capturedUnlocks, ...capturedRest } = w5;
       expect(replayedRest).toEqual(capturedRest);
-      expect(bytes.get(slotKey(1))).toBe(JSON.stringify({ ...replayed, version: SAVE_VERSION }));
+      expect(bytes.get(slotKey(1))).toBe(JSON.stringify(played));
     }
     const parked = installImportedSave(JSON.stringify({ ...w5, [LIVE_MATCH_EXPORT_FIELD]: live }), 1);
     if (!parked.ok) throw Error(parked.message);

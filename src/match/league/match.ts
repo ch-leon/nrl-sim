@@ -142,6 +142,7 @@ export function tallyStats(events: readonly MatchEvent[], homeId: string): Match
   const tackles: [number, number] = [0, 0];
   let prevBigHit = false;
   for (const ev of events) {
+    if (ev.kind === 'card-week-play') continue; // A recap adds no new contest.
     const i = ev.teamId === homeId ? 0 : 1;
     const them = i === 0 ? 1 : 0;
     if (ev.kind === 'try') tries[i]++;

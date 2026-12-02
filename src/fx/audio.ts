@@ -14,7 +14,8 @@
 
 import { openAllUnlocks } from '../systems/unlocks';
 import { setSpendPointsMyself } from '../systems/training';
-import { devSettingsEntryVisible } from '../labs/flags';
+import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
+import { unlockPhoneVoice } from './voiceCommentary';
 import { bus } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
@@ -603,6 +604,8 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   /** Music runs through this so the crowd can sit over it during play. */
   private musicBus: GainNode | null = null;
+  private crowdBus: GainNode | null = null;
+  private commentaryDucking = false;
   private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
   /** Steady crowd level from where the ball is and the momentum; swells ride on top of it. */
   private crowdBase = CROWD_BASE;
@@ -713,6 +716,44 @@ export class AudioEngine {
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
   }
 
+  get commentaryVolume(): number {
+    return masterGainFor(getState().settings);
+  }
+
+  async loadCommentaryClip(url: string, signal: AbortSignal): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    try {
+      const response = await fetch(url, { signal });
+      return response.ok ? await this.ctx.decodeAudioData(await response.arrayBuffer()) : null;
+    } catch {
+      return null; // Missing media and interrupted loads leave the ticker on its own.
+    }
+  }
+
+  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void): (() => void) | null {
+    if (!this.ctx || !this.master || !this.running || !this.commentaryVolume) return null;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.master);
+    source.onended = onEnd;
+    source.start();
+    return () => {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+    };
+  }
+
+  /** Leave the match's crowd swells and fades running underneath the gain change. */
+  duckCrowdForCommentary(on: boolean): void {
+    this.commentaryDucking = on;
+    if (!this.ctx || !this.crowdBus) return;
+    const gain = this.crowdBus.gain;
+    const now = this.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(on ? 0.25 : 1, now, on ? 0.04 : 0.16);
+  }
+
   /** Play a one-shot SFX. No-op if muted, unavailable, or context suspended. */
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
@@ -791,7 +832,12 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0, now);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    if (!this.crowdBus) {
+      this.crowdBus = this.ctx.createGain();
+      this.crowdBus.gain.value = this.commentaryDucking ? 0.25 : 1;
+      this.crowdBus.connect(this.master);
+    }
+    gain.connect(this.crowdBus);
     src.start(now);
     this.crowd = { src, filter, gain };
     this.setMusicDuck(true);
@@ -1121,6 +1167,7 @@ export class AudioEngine {
 // ── Singleton orchestration entry points ───────────────────────────────────
 
 let engine: AudioEngine | null = null;
+let removeUnlockListeners: (() => void) | undefined;
 
 /** The gestures that can unlock audio. touchend and click are the ones iOS accepts; pointerdown alone is not enough there. */
 export const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
@@ -1194,13 +1241,22 @@ export function initAudio(): AudioEngine {
   engine = new AudioEngine();
   engine.subscribeBus();
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined' && engine.available) {
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const eng = engine;
-    installAudioUnlock(eng, window, document, () => {
+    const removeAudioUnlock = eng.available ? installAudioUnlock(eng, window, document, () => {
       // The gesture may itself have triggered a match (Advance Week click);
       // don't crossfade grounds music over a track that already started.
       if (!eng.musicPlaying) eng.playMusic('grounds');
-    });
+    }) : undefined;
+    const unlockSpeech = (): void => {
+      if (commentaryMode() === 'phone') unlockPhoneVoice();
+    };
+    const speechGestures = UNLOCK_EVENTS.filter(event => event !== 'pointerdown');
+    for (const event of speechGestures) window.addEventListener(event, unlockSpeech, true);
+    removeUnlockListeners = () => {
+      removeAudioUnlock?.();
+      for (const event of speechGestures) window.removeEventListener(event, unlockSpeech, true);
+    };
   }
 
   return engine;
@@ -1208,6 +1264,8 @@ export function initAudio(): AudioEngine {
 
 /** Test/reset helper: dispose the singleton so a fresh one can be created. */
 export function _resetAudioForTest(): void {
+  removeUnlockListeners?.();
+  removeUnlockListeners = undefined;
   if (engine) engine.dispose();
   engine = null;
 }

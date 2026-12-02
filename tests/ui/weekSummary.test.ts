@@ -14,8 +14,9 @@ import {
 import { createNewGame, getState, newCardWeek, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
 import { applyMatchWeeklyFatigue, recoverWeeklyFatigue } from '../../src/systems/weeklyFatigue';
 import { initLeague } from '../../src/systems/fixtures';
+import { awardXp } from '../../src/systems/training';
 import { bus } from '../../src/core/events';
-import { BOARD } from '../../src/config';
+import { BOARD, PROGRESSION } from '../../src/config';
 
 beforeEach(() => bus.clear());
 
@@ -23,7 +24,7 @@ const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({ speed: 50, st
 const lines = (over: Partial<Record<FinanceLine, number>> = {}): Record<FinanceLine, number> =>
   ({ ...(Object.fromEntries(FINANCE_LINES.map((l) => [l, 0])) as Record<FinanceLine, number>), ...over });
 const man = (id: string, over: Partial<WeekSnapshot['squad'][number]> = {}): WeekSnapshot['squad'][number] =>
-  ({ id, name: `Player ${id}`, stats: stats(), injuredWeeks: 0, suspendedWeeks: 0, ...over });
+  ({ id, name: `Player ${id}`, age: 23, xp: 0, level: 1, stats: stats(), injuredWeeks: 0, suspendedWeeks: 0, ...over });
 
 const snap = (over: Partial<WeekSnapshot> = {}): WeekSnapshot => ({
   season: 1, week: 5, squad: [], finance: [{ season: 1, lines: lines() }], boardPatience: BOARD.MAX_PATIENCE, board: null, ...over,
@@ -48,8 +49,63 @@ describe('weekSummary: training (#368)', () => {
   });
 
   it('skips men signed since the last card and gains that round to nothing', () => {
-    const v = weekSummary(snap({ squad: [man('a')] }), snap({ week: 6, squad: [man('a', { stats: stats({ speed: 50.04 }) }), man('new', { stats: stats({ speed: 90 }) })] }));
+    const v = weekSummary(snap({ squad: [man('a')] }), snap({ week: 6, squad: [
+      man('a', { stats: stats({ speed: 50.04 }) }), man('new', { xp: 80, level: 5, stats: stats({ speed: 90 }) }),
+    ] }));
     expect(v.gains).toEqual([]);
+    expect(v.topXp).toBeUndefined();
+  });
+});
+
+describe('weekly Training XP (#951)', () => {
+  afterEach(() => { closeModal(); vi.unstubAllGlobals(); });
+
+  function trainingLines(v: ReturnType<typeof weekSummary>): string[] {
+    coachDocument();
+    const card = openWeekSummary(v, { onAdvance: vi.fn() }) as unknown as StubNode;
+    const training = card.querySelectorAll('.nrl-summary-sec').find(n => n.textContent.startsWith('Training'))!;
+    return training.children.filter(n => n.tagName === 'P').map(n => n.textContent);
+  }
+
+  it('names the highest XP earner without a stat gain, choosing the youngest on a tie', () => {
+    const squad = [man('old', { xp: 30 }), man('young', { age: 20, xp: 60 }), man('younger', { age: 19, xp: 85 })];
+    const before = snap({ squad });
+    const after = snap({ week: 6, squad: squad.map((p, i) => ({ ...p, xp: p.xp + (i === 2 ? 8 : 12.6) })) });
+    const v = weekSummary(before, after);
+    expect(v.gains).toEqual([]);
+    expect(trainingLines(v)).toEqual(['Player young +12.6 XP · 60 → 72.6']);
+  });
+
+  it('counts XP through a level-up and names the stat alongside the existing gain line', () => {
+    const before = snap({ squad: [man('a', { xp: 94 })] });
+    const after = snap({ week: 6, squad: [man('a', { xp: 6, level: 2, stats: stats({ speed: 51 }) })] });
+    expect(trainingLines(weekSummary(before, after))).toEqual([
+      'Player a +12 XP · 94 → 6', 'Levelled up · Lv 2 · Speed up', 'Player a +1 speed',
+    ]);
+  });
+
+  it('reports a level-up with no stat increase when the point is banked', () => {
+    const before = snap({ squad: [man('a', { xp: 94 })] });
+    const after = snap({ week: 6, squad: [man('a', { xp: 6, level: 2 })] });
+    expect(trainingLines(weekSummary(before, after))).toEqual([
+      'Player a +12 XP · 94 → 6', 'Levelled up · Lv 2 · No stat increases.',
+    ]);
+  });
+
+  it('adds XP across the whole fast-forward, including more than one level', () => {
+    const state = createNewGame('Test Club', 1);
+    const player = { ...state.squad[0]!, name: 'Player a', age: 23, traits: [], xp: 90, level: 1 };
+    const start = { ...state, week: 5, squad: [player] };
+    const end = [60, 60, 60].reduce((p, weeklyXp) => awardXp(p, weeklyXp), player);
+    const v = weekSummary(weekSnapshot(start), weekSnapshot({ ...start, week: start.week + 3, squad: [end] }));
+    expect(v.weeks).toBe(3);
+    expect(v.topXp).toMatchObject({ name: 'Player a', earned: 180, before: 90, after: 270 % PROGRESSION.XP_PER_LEVEL });
+  });
+
+  it('shows the empty line when the only new XP balance belongs to a mid-period signing', () => {
+    const before = snap({ squad: [man('a', { xp: 20 })] });
+    const after = snap({ week: 6, squad: [...before.squad, man('new', { xp: 92, level: 4 })] });
+    expect(trainingLines(weekSummary(before, after))).toEqual(['No gains to speak of.']);
   });
 });
 
@@ -142,6 +198,7 @@ describe('weekSnapshot (#368)', () => {
     expect(a.season).toBe(s.season);
     expect(a.week).toBe(s.week);
     expect(a.squad).toHaveLength(s.squad.length);
+    expect(a.squad[0]).toMatchObject({ age: s.squad[0]!.age, xp: s.squad[0]!.xp, level: s.squad[0]!.level });
     a.squad[0]!.stats.speed = -1;
     expect(getState().squad[0]!.stats.speed).not.toBe(-1);
     expect(weekSummary(weekSnapshot(s), weekSnapshot(s)).money).toEqual([]);

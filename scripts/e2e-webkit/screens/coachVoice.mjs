@@ -105,7 +105,7 @@ export async function runCoachVoice(browser) {
       await openNav(page, 'news');
       await shot('news', '.nrl-news');
       const news = await page.locator('.nrl-news').textContent();
-      if (!news.includes("the board's objectives") || !news.includes('That is the weekly job done')) rec.problems.push('board/tutorial coach news missing');
+      if (!news.includes("what the board wants") || !news.includes("That's the weekly job done")) rec.problems.push('board/tutorial coach news missing');
       await home();
       await page.evaluate(() => window.__nrlShowCard('fanDay'));
       await openNav(page, 'news');

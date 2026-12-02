@@ -9,6 +9,7 @@ import { resolveLineup } from '../../src/systems/lineup';
 import { preparePack, selectPack } from '../../src/content';
 import { setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, recoveryKey, slotKey } from '../../src/core/storageKeys';
+import { withoutClubLoop } from '../helpers/clubLoop';
 
 let bytes: Map<string, string>;
 let storage: StorageLike;
@@ -363,7 +364,7 @@ describe('card week (#846, v36)', () => {
     const s = await league();
     const classic = { ...fresh(), cardWeek: s.cardWeek };
     expect(validateInput(classic as never, SAVE_VERSION)).toBe('Invalid save data: card week.');
-    expect(validateInput({ ...s } as never, 35)).toBe('Invalid save data: card week.');
+    expect(validateInput(withoutClubLoop(s) as never, 35)).toBe('Invalid save data: card week.');
     expect(migrateState({ ...JSON.parse(JSON.stringify(s)), version: 35 })).toMatchObject({ ok: false, message: expect.stringMatching(/card week/i) });
   });
 });

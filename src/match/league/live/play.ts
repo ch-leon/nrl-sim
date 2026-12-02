@@ -65,6 +65,7 @@ export abstract class LivePlay extends LiveKicks {
       this.turnover();
       return;
     }
+    this.recordPropCarry(h);
     // Try: over the line with the ball. With nobody near him he goes round
     // under the posts for the five-point bonus try first (Nines).
     if (inGoal(h.body.pos, this.dir) || (this.dir > 0 ? h.body.pos.x >= FIELD_LENGTH : h.body.pos.x <= 0)) {
@@ -326,6 +327,7 @@ export abstract class LivePlay extends LiveKicks {
     if (s.outcome !== 'ok') {
       const toward = this.playTarget(s);
       if (s.outcome === 'intercept' && toward && this.interceptThrow(h, toward)) {
+        this.recordWingRelease(h, toward);
         this.scripted = null;
         this.playsRun.intercepted[s.side]++;
         return 'done';
@@ -334,7 +336,9 @@ export abstract class LivePlay extends LiveKicks {
       return 'carry';
     }
     const next = this.players[s.men[s.step]!]!;
-    if (!this.onField(next) || this.locked(next) || dist(next.body.pos, h.body.pos) > (play.reachM ?? PLAYS.reachM)) {
+    const available = this.onField(next) && !this.locked(next);
+    if (!available || dist(next.body.pos, h.body.pos) > (play.reachM ?? PLAYS.reachM)) {
+      this.recordCutOutStop(h, available ? 'out-of-range' : 'unavailable');
       this.scripted = null;
       h.decided = false;
       return 'fall';
@@ -344,6 +348,7 @@ export abstract class LivePlay extends LiveKicks {
       this.events[this.events.length - 1]!.toSlot = next.slot;
     }
     this.pass(h, next, 0, play.cutOut ? PLAYS.cutOutRead : 0);
+    this.recordWingRelease(h, next);
     s.step++;
     return 'done';
   }

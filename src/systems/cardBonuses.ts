@@ -39,16 +39,16 @@ export function withCardAttackBonus(stats: PlayerStats, attack: number): PlayerS
   return adjusted;
 }
 
-export function cardSheetBonuses(state: GameState, fixture: Fixture, selection?: Selection): CardSheetBonuses {
+export function cardSheetBonuses(state: GameState, fixture: Fixture | undefined, selection?: Selection): CardSheetBonuses {
   const ratingByPlayer = new Map<string, number>();
   const strengthByPlayer = new Map<string, number>();
   const cw = state.cardWeek;
-  if (!cw || (fixture.homeId !== state.clubId && fixture.awayId !== state.clubId)) return { ratingByPlayer, strengthByPlayer, attack: 0, plays: [], playRating: 0 };
+  if (!cw || (fixture && fixture.homeId !== state.clubId && fixture.awayId !== state.clubId)) return { ratingByPlayer, strengthByPlayer, attack: 0, plays: [], playRating: 0 };
   const picked = selection ?? resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
   const plays = validPlays(picked.plays ?? state.lineup.plays, state.playbook.owned);
-  const instance = state.competitions?.instances.find(i => i.id === fixture.competitionId);
-  const neutral = instance?.fixtures.find(f => f.id === fixture.id)?.neutral;
-  const home = fixture.homeId === state.clubId && !neutral;
+  const instance = state.competitions?.instances.find(i => i.id === fixture?.competitionId);
+  const neutral = instance?.fixtures.find(f => f.id === fixture?.id)?.neutral;
+  const home = fixture?.homeId === state.clubId && !neutral;
   const decree = currentDecree(state);
   const attack = decree === 'width' && plays.some(id => PLAYS_BY_ID[id].family === 'width') ? CARD_WEEK.WIDTH_ATTACK : 0;
 

@@ -7,7 +7,7 @@ import { acknowledgeNativeCheckpoint, nativeCheckpointRequired } from '../core/s
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import type { ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeEngines } from '../data/individualChallenges';
-import { challengeActionProblem, challengeCover, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
+import { derbyDecisionDue, challengeActionProblem, challengeCover, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
   refuseChallenge, type ChallengeAction, type ChallengeRefusal, type ChallengeResult } from './individualChallenges';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
@@ -96,6 +96,7 @@ export async function confirmChallengeAction(selection:ChallengeSelection):Promi
 
 /** Only consulted before taking ownership of an interval, never during match release/structural validation. */
 export function challengeAdvanceProblem(state:GameState):string|null {
+  if (derbyDecisionDue(state)) return 'Decide whether to send Finn Marlow to camp or keep him for the derby.';
   const r = dueIndividualChallenge(state);
   if (!r) return null;
   if (r.status==='booked') return 'Start the booked contest or withdraw before advancing the club week.';

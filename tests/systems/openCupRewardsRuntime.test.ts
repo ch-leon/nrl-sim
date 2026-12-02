@@ -15,6 +15,7 @@ import { commitMatchState, freezeMatchEffects, reconcileMatchEffects } from '../
 import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
 import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, received, setup } from '../helpers/openCupCareer';
+import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 installCupTestHooks();
 
@@ -540,10 +541,10 @@ describe('isolated developer accepted-result recovery',()=>{
     const fixture = getCurrentFixture(start, start.clubId)!;
     const { homeScore, awayScore } = playerWin(fixture);
     const settled = finaliseCalendarFixture(start, fixture, { homeScore, awayScore });
-    bytes.set(saveKey, JSON.stringify({ ...settled, version: 48 }));
+    bytes.set(saveKey, JSON.stringify({ ...withoutClubLoop(settled), version: 48 }));
     const loaded = loadSlot();
     if (loaded.status !== 'ok') throw Error('v48 save refused');
-    expect(loaded.state).toEqual(settled);
+    expect(loaded.state).toEqual({ ...settled, clubLoop: migratedClubLoop(settled) });
     expect(prizes.competitionHonours(loaded.state, start.clubId)).toHaveLength(1);
   });
 
