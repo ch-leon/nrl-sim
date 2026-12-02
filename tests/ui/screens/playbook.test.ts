@@ -38,14 +38,14 @@ afterEach(() => {
 });
 
 describe('Staff & Board: the attack coach’s row', () => {
-  it('four Hire buttons at their wages, Razzle locked under reputation 50; a hire turns it into the holder and Release', () => {
+  it('four Hire buttons at their wages, Razzle locked under 1,800 supporters (reputation 50); a hire turns it into the holder and Release', () => {
     setState({ reputation: 30 });
     const rows = staffRows(getState()) as unknown as StubNode[];
     expect(rows.map((r) => r.attrs['data-staff'])).toEqual(['assistantCoach', 'analyst', 'welfare', 'attackCoach']);
     const row = attackCoachRow(getState()) as unknown as StubNode;
     const hires = row.querySelectorAll('[data-hire-attack]');
     expect(hires.map((b) => b.attrs['data-hire-attack'])).toEqual(['direct', 'width', 'kicking', 'razzle']);
-    expect(hires.map((b) => b.textContent)).toEqual(['Hire Direct$800/wk$16,000 once', 'Hire Width$950/wk$19,000 once', 'Hire Kicking$900/wk$18,000 once', 'Hire RazzleNeeds reputation 50']);
+    expect(hires.map((b) => b.textContent)).toEqual(['Hire Direct$800/wk$16,000 once', 'Hire Width$950/wk$19,000 once', 'Hire Kicking$900/wk$18,000 once', 'Hire RazzleNeeds 1,800 supporters.You have 1,200.']);
     expect(hires.map((b) => b.disabled)).toEqual([false, false, false, true]);
     expect(row.words()).toContain('Plays you buy stay if he goes.');
 
@@ -240,7 +240,8 @@ describe('the half-time card’s read-only line and the words', () => {
   it('the Guide’s set-plays bullets come from the staff table and the catalogue', () => {
     const text = setPlaysBullets().join(' ');
     expect(text).toContain('Direct ($16,000 upfront), Width ($19,000 upfront), Kicking ($18,000 upfront), Razzle ($25,000 upfront)');
-    expect(text).toContain('reputation 50');
+    expect(text).toContain('needs 1,800 supporters');
+    expect(text).not.toMatch(/reputation/i);
     for (const id of PLAY_IDS) expect(text).toContain(PLAYS_BY_ID[id].name);
     expect(text).toContain('Take up to 3');
   });

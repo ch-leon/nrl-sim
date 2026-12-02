@@ -28,6 +28,9 @@ import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { drillsFor } from '../../data/drills';
 import { clubLoopOn } from '../../systems/clubLoop';
+import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
+import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
+import { PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
@@ -87,7 +90,7 @@ export function setPlaysBullets(): string[] {
   const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} upfront)`).join(', ');
   const families = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short}: ${playsOfFamily(sp).map((p) => p.name).join(', ')}`).join('. ');
   return [
-    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs reputation ${PLAYS.razzleRep}. Each opens a family of plays to buy once on Office ▸ Playbook; plays you buy stay if he goes.`,
+    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Office ▸ Playbook; plays you buy stay if he goes.`,
     `${families}.`,
     `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. Your half calls them himself when one is on, in your order, from the play-the-ball or a tap restart, at most ${PLAYS.auto.perHalf} a half.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept.`,
@@ -163,7 +166,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         // A getter, so the Sponsor Board line quotes the club's reputation each time the page is shown (N12).
         get bullets(): string[] {
           return [
-            `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of reputation and form, not an extra ticket payment.`,
+            `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
             `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
             `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
@@ -211,7 +214,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Contracts',
         bullets: [
           'A new signing covers the rest of this season and needs both the cash for the fee and room under the salary cap. You are warned at 8, 4 and 1 weeks, unless a renewal is already queued. When the deal ends he is unsigned unless you have renewed. Renewing queues one new season after this deal, and a second renewal in the same season does nothing. The board does not lend.',
-          'The renewal ask follows his ability now, with a small change for age and potential. It does not move because he is unhappy, and the club’s reputation does not inflate it. A signed salary stays fixed until that deal ends.',
+          'The renewal ask follows his ability now, with a small change for age and potential. It does not move because he is unhappy, and the club’s supporter count does not inflate it. A signed salary stays fixed until that deal ends.',
           'Sell previews a real buying club, its fee and the existing contract before you confirm. The buyer must have cash, squad space and salary-cap room. With no eligible buyer, nothing moves. Release costs the payout shown and is refused when cash is short. Neither action can take the squad below 13.',
         ],
       },
@@ -228,7 +231,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Recruiting',
         bullets: [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs one year’s wage up front (a quarter for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
-          `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. Reputation, a Scout Office and an Academy lift it.`,
+          `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
           `At season rollover, expiry or retirement can leave fewer than ${SQUAD_MIN} registered players. Emergency scholarships fill only those vacancies up to the minimum; injuries and bans do not create replacements. A scholarship lasts one season and cannot be sold or released during that term.`,
         ],
@@ -327,15 +330,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Finals',
         bullets: [
           `The top ${LOCAL.finalsSize} play the finals: two semi finals, then a grand final at a neutral ground. A final level at full time goes to golden point: ${NINES.goldenPointMinutes} more minutes, and the next score wins (a try needs no conversion). Still level after that, the saved tie draw decides who goes through.`,
-          'The finals title unlocks the next league and is worth 15 reputation; a title in a league below your highest unlocked one is worth half.',
+          `The finals title unlocks the next league and is worth ${supporterChangeText(PREMIERSHIP_REP_BONUS)}; a title in a league below your highest unlocked one is worth half.`,
           titleCashRule,
         ],
       },
       {
-        heading: 'Reputation and the board',
+        heading: 'Supporters and the board',
         bullets: [
-          'Reputation moves with the finish: the top four gain (+4 for first, down to +1), the bottom four lose (−1 to −4), each finals win adds 1 and a lost grand final 3. It then settles 10% of the way back toward 30, so a club has to keep earning it.',
-          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table, and a premiership season is never a sacking. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${BOARD.REP_PER_MET} reputation. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}.`,
+          `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Supporters move with the finish: the top four gain (${signedSupporters(4)} for first, down to ${signedSupporters(1)}), the bottom four lose (${signedSupporters(-1)} to ${signedSupporters(-4)}), each finals win adds ${fmtSupporters(supporterDelta(REP_FINALS_WIN))} and a lost grand final ${fmtSupporters(supporterDelta(REP_GRAND_FINAL_LOSS))}. The count then settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}, so a club has to keep earning them.`,
+          `The board sets objectives each season (a ladder finish, beating a rival, or building) and keeps 5 points of patience: a missed objective costs one, a clean sweep earns one back, and zero means the sack. Reaching the grand final, or winning the premiership, meets the ladder finish from any place on the table, and a premiership season is never a sacking. Cash is not an objective. A building goal asks only for facilities the cash can pay for when the goals are set, at the cheapest build price, and it is left off when the cash cannot buy one. Each one met pays ${fmtMoney(BOARD.GRANT_PER_MET)} and ${supporterChangeText(BOARD.REP_PER_MET)}. Easy pays ${percent(DIFFICULTY.easy.prize)} of the grant and Hard ${percent(DIFFICULTY.hard.prize)}.`,
         ],
       },
       {
@@ -453,8 +456,8 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   if (page.id === 'ladder') return { ...page, sections: [
     { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
     { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied knockout plays ${rules.goldenPointMinutes} minutes of golden point; if still tied, ${tie}.` },
-    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth half the usual reputation. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
-    { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results affect reputation and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
+    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth half the usual supporters. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
+    { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
     { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
     page.sections[page.sections.length - 1]!,
   ] };

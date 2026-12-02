@@ -36,6 +36,8 @@ import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName, summaryLines } from '../../match/view/commentary';
 import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/league/presets';
+import { supporterChangeText, supportersText } from '../../systems/supporters';
+import { REP_MAX } from '../../systems/league';
 
 export { shortName };
 
@@ -599,7 +601,7 @@ function paymentSections({ ordinary, cup }: MatchReportIncome): HTMLElement[] {
     ...(ordinary.sponsor ? [line('Sponsor', fmtMoney(ordinary.sponsor))] : [])));
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
-    ...(cup.advertisedReputation ? [line('Reputation gained', `+${cup.reputation}${cup.reputation < cup.advertisedReputation ? ' (limited by reputation cap)' : ''}`)] : []),
+    ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),
     ...(cup.title ? [line('Trophy', cup.title)] : []),
     line('Base payment for this match', fmtMoney(cup.matchBase)),
     line('Win prize offered', fmtMoney(cup.quotedCash))));

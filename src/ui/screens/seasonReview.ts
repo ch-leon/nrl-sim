@@ -24,6 +24,7 @@ import { ordinal } from '../hud';
 import { whenNoMatch } from '../updatePrompt';
 import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
+import { signedSupporters, supportersText } from '../../systems/supporters';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -203,7 +204,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
   }
   if (r.reputation) {
     const d = r.reputation.to - r.reputation.from;
-    season.append(line('Reputation', `${r.reputation.from} → ${r.reputation.to}${d === 0 ? '' : ` (${d > 0 ? '+' : ''}${d})`}`, d < 0 ? 'nrl-review-bad' : d > 0 ? 'nrl-review-good' : ''));
+    // The saved reputation, shown as supporters (#983).
+    season.append(line('Supporters', `${supportersText(r.reputation.from)} → ${supportersText(r.reputation.to)}${d === 0 ? '' : ` (${signedSupporters(d)})`}`, d < 0 ? 'nrl-review-bad' : d > 0 ? 'nrl-review-good' : ''));
   }
   if (r.money) {
     // The closing balance from the books (N14, #262), where they were kept.
