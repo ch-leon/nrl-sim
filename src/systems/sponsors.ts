@@ -4,6 +4,8 @@
 // deals (sponsorDeals.ts).
 import type { GameState } from '../core/state';
 import { SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorId } from '../data/sponsors';
+import { sponsorQuestDone } from './sponsorQuests';
+import { supporterMilestoneReached } from './supporters';
 
 /** The best Sponsor Board placed, as a level 1 to 3; 0 with none. */
 export function sponsorBoardLevel(state: Pick<GameState, 'facilities'>): number {
@@ -13,6 +15,17 @@ export function sponsorBoardLevel(state: Pick<GameState, 'facilities'>): number 
 /** Is the sponsor signed? True from the moment it signs, whatever happens to the board. */
 export function sponsorSigned(state: Pick<GameState, 'clubLoop'>, id: SponsorId): boolean {
   return state.clubLoop.sponsors.signed.includes(id);
+}
+
+/**
+ * Has the sponsor seen what it wanted (#1018)? Its supporter milestone is reached
+ * or its quest is done; both stay so. Dazza's Discount Utes wants neither and is
+ * always unlocked: needing a Sponsor Board is the sit-down's own check (#1019).
+ */
+export function sponsorUnlocked(state: Pick<GameState, 'clubLoop'>, id: SponsorId): boolean {
+  const unlock = SPONSORS[id].unlock;
+  return unlock.kind === 'board' || (unlock.kind === 'quest' ? sponsorQuestDone(state, unlock.quest)
+    : supporterMilestoneReached(state, unlock.milestone));
 }
 
 /** How many signs the Sponsor Board holds: 0, 3, 5 or 8 by its level. */

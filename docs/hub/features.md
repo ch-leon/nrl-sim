@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Club loop: sponsor quests are counted.** In a League career with Card Week off, the three sponsor quests now count from the start of the career, each in the same save as the thing counted. Win the derby: a played league or finals win over the nearest club in the club's own division, so a Sydney or Brisbane club in the Local League has a rival it meets twice a season. A forfeit, a trial and a Cup tie don't count, and a club with no rival in its division needs three league wins instead. Three outreach days: counted when a day is confirmed. A Physio Centre: done when a week settles with one placed, and it stays done if the building goes. Nothing shows a quest yet: the Sponsors screen comes in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023) and sit-downs in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019). What the rest of the game calls a derby is unchanged, Card Week careers count nothing, and no match changes. Spec: `docs/specs/club-loop-stage-3b-sponsors.md` (Quests). [#1018](https://github.com/ch-leon/nrl-sim/issues/1018)
 
 - **Club loop: QA coaches book outreach, and the season table is measured.** The scripted persona coaches in League careers with Card Week off now book the cheapest outreach day that can run each week, and the League persona report gives each season's supporters, Snags banked and outreach days. A test plays the spec's three clubs for 25 slots: no Snags buildings runs 2 days (+60, 28 Snags left), two level-1 buildings 8 days (+240, 55 left, The Hill Has Regulars in slot 16), and a built-up club 8 days (+240, 600 left); the spec's season table now carries those figures. No numbers changed. Spec: `docs/specs/club-loop-stage-2.md` (Season table). [#989](https://github.com/ch-leon/nrl-sim/issues/989)
 

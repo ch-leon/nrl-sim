@@ -80,13 +80,26 @@ export interface SponsorQuestDef {
   name: string;
   /** The count that completes it. */
   target: number;
+  /** What it becomes for a club with no derby rival in its division: another ask, with its own target. */
+  noRival?: { name: string; target: number };
 }
 
 export const SPONSOR_QUESTS: Readonly<Record<SponsorQuestId, SponsorQuestDef>> = {
-  winDerby: { id: 'winDerby', sponsor: 'dummyHalfPizza', name: 'Win the derby', target: 1 },
+  winDerby: { id: 'winDerby', sponsor: 'dummyHalfPizza', name: 'Win the derby', target: 1,
+    noRival: { name: 'Win three league matches', target: 3 } },
   outreachDays: { id: 'outreachDays', sponsor: 'shedsFm', name: 'Get on the radio\'s good side', target: 3 },
   physioCentre: { id: 'physioCentre', sponsor: 'crackinBacks', name: 'Show them a treatment table', target: 1 },
 };
+
+/**
+ * The highest count a quest saves, and the count at which it is done. For the derby
+ * quest that is the no-rival target (3): a derby win fills the count in one go, so
+ * the quest stays done whether the club's division later has a rival or not.
+ */
+export function sponsorQuestFull(id: SponsorQuestId): number {
+  const q = SPONSOR_QUESTS[id];
+  return Math.max(q.target, q.noRival?.target ?? 0);
+}
 
 /** Sign spaces by Sponsor Board level: none, then 3, 5 and 8 (decision 1). */
 export const SIGN_SPACES: readonly number[] = [0, 3, 5, 8];

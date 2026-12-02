@@ -16,6 +16,7 @@ import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
 import { isOpenCupInstance, openCupProblem } from './openCup';
 import { validateInput } from '../core/saveValidation';
 import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeals';
+import { countSponsorQuestFixture } from './sponsorQuests';
 import { bus } from '../core/events';
 import { nextSeasonFixture } from './leagueSeasonView';
 
@@ -273,7 +274,8 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
   const committed = reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
     ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
-  return settleSponsorFixture(committed, updated, played, youngStarters);
+  // Card Week's deal or the club loop's derby quest (#1018): a career has one or the other.
+  return countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {

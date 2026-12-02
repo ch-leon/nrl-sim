@@ -23,7 +23,7 @@ import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
 import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
-import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, SPONSOR_QUESTS, SPONSORS } from '../data/sponsors';
+import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, sponsorQuestFull, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
@@ -573,7 +573,7 @@ function clubLoopSponsorsProblem(state: GameState): string | null {
     && !signed.includes(id))) return 'sponsor steps';
   const quests = p.quests;
   if (!record(quests) || !sameKeys(quests, SPONSOR_QUEST_IDS)
-    || !SPONSOR_QUEST_IDS.every(q => integer(quests[q], 0, SPONSOR_QUESTS[q].target))) return 'sponsor quests';
+    || !SPONSOR_QUEST_IDS.every(q => integer(quests[q], 0, sponsorQuestFull(q)))) return 'sponsor quests';
   const lunched = p.lunched;
   if (!Array.isArray(lunched) || !lunched.every(id => oneOf(id, LUNCH_SPONSOR_IDS)) || !unique(lunched)) return 'sponsor lunches';
   if ('lastSitDown' in p) {

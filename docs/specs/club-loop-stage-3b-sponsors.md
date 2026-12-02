@@ -123,7 +123,7 @@ a new rate.
 
 | Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
-| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 |
+| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league wins for a club with no rival) |
 | Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
 | Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
@@ -149,7 +149,35 @@ a new rate.
   derby is not changed.
 - A club with no rival in its division gets "win three league matches" as the
   pizza quest. That is any club whose own ground, or every other ground in its
-  division, has no map location, which today is every UK career.
+  division, has no map location, which today is every UK career. A played league
+  or finals win in its own league counts, against anyone.
+
+Built in [#1018](https://github.com/ch-leon/nrl-sim/issues/1018), in
+`src/systems/sponsorQuests.ts`. Nothing shows or announces a quest until #1023.
+
+- **The rival.** `questDerbyRival(state)` runs `derbyRival` over the clubs of the
+  division the club is in this season, and gives null when there is none.
+- **The derby.** `countSponsorQuestFixture` is called from `commitFixtureResult`
+  after Card Week's `settleSponsorFixture`; a career has one or the other. The
+  match commit (`commitMatchState`) installs the count with the result, so a
+  result that is not accepted or not saved counts nothing.
+- **Outreach.** `applyOutreach` counts the day in the candidate career the
+  confirm saves, so a refused or failed save counts nothing.
+- **The Physio Centre.** `payClubLoopSlot` marks it with the slot's payout, when
+  any Physio Centre is placed.
+- **The pizza quest's saved count runs 0 to 3** (`sponsorQuestFull`), and the quest
+  is done at 3. A derby win writes 3 in one go; a club with no rival adds 1 for
+  each league win. So a done quest stays done if the club's division later has
+  no rival, and league wins banked without a rival are not a derby win if the
+  division later has one: the row then reads 0 of 1. The other two quests are
+  done at their targets.
+- **Read models.** `sponsorQuestProgress(state, id)` gives the row its name
+  ("Win the derby", or "Win three league matches"), count, target, done and the
+  rival's id. `sponsorQuestDone(state, id)` is the plain question.
+  `sponsorUnlocked(state, id)` in `src/systems/sponsors.ts` is true when the
+  sponsor's milestone is reached or its quest is done, and always for Dazza's;
+  needing a Sponsor Board is the sit-down's own check.
+- A Card Week career counts nothing.
 
 ## Approaching a sponsor
 
@@ -369,7 +397,8 @@ two players aged 21 or under for four matches) and a single cash payout.
   `settleSponsorFixture` (`commitFixtureResult`, `src/systems/competitionCalendar.ts`),
   which is the one place a result is seen exactly once; the derby quest counts
   there. Its checks for "our fixture", "a league or finals match" and "played, not
-  forfeited" move to a shared helper both use.
+  forfeited" are in a shared helper both use (`src/systems/sponsorFixture.ts`,
+  #1018).
 - **Not reused:** its saved deal (it lives in `cardWeek`, holds one deal and
   records a pass or fail) and its targets as written, because a quest here cannot
   fail.
@@ -387,7 +416,7 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
 | `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count starts again each season). The key is absent until one has run |
-| `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target. A quest at its target is done and stays done |
+| `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, which a derby win fills; see Quests). A quest at the top of its count is done and stays done |
 | `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch. Empty until #1002 is built |
 
 And, outside `clubLoop`, the sponsors paying at each match on its kick-off record
@@ -410,7 +439,7 @@ sponsors, three quests, the four lunch sponsors and the sign-space table in
 - Save validation refuses an unknown sponsor or quest id, a repeated signed id, a
   sponsor both signed and part-courted, a step count that is zero, fractional or
   at or past the sponsor's total, a quest count that is negative, fractional or
-  past its target, a missing quest, an unknown key, and a `lastSitDown` from a
+  past its target (past 3 for `winDerby`, from #1018), a missing quest, an unknown key, and a `lastSitDown` from a
   later season or later than the career's calendar in its own season. It refuses a
   `lunched` id that is repeated or is not one of the four lunch sponsors, and a
   Long Lunch that is out while `lunched` is empty (from #1002). It accepts more
