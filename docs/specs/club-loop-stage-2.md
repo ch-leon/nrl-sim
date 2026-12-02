@@ -274,7 +274,9 @@ Four News cards touch supporters today. Two become outreach days; two stay
   cost $5,000 and lifted morale, the junior clinics paid $3,000 and cost a little
   morale.
 - The deck has its own dice. Taking two cards out changes which News cards a career
-  draws from then on. It does not change any match.
+  draws from then on. The match dice never move, but a different card can change
+  morale, a ban or the cash, and so who takes the field, so a career's later
+  results can differ (#988 re-pins one seed's match fingerprint for this reason).
 - The deck's voice was rewritten in
   [#980](https://github.com/ch-leon/nrl-sim/pull/980). Stage 2 changes which cards
   are drawn and how a supporter change is written ("+30 supporters"), not the
@@ -360,8 +362,9 @@ For scale, a league title is +450 (+210 in a league below your highest).
   buildings, the wait between days is the limit, not Snags.
 - The cheapest day is never Bring Your Nan Day, so the built-up club's eight days
   are four Karaoke Nights and four Sausage Sizzles at +30 each. Booking Nan Day for
-  the four Sizzles instead, home games allowing, would make it +360 with 540 Snags
-  left (arithmetic, not tested: Nan Day needs a home game that slot).
+  the four Sizzles instead, home games allowing, would make it +360 with 546 Snags
+  left (arithmetic, not tested: Nan Day needs a home game that slot; the count passes
+  2,700 on the seventh day, so supporters pay 9 Snags a week from then).
 - **Known gap.** A built-up club banks far more Snags than Stage 2 can spend, and
   levels 2 and 3 of the Snags buildings add little until Stage 3's sponsor
   approaches arrive.

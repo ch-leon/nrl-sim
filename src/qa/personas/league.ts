@@ -314,7 +314,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         if (cardPolicy && afterOffers.unlocks?.facilities !== before.unlocks?.facilities) observeBlueprints(afterOffers);
         fatigueObserver?.capture('afterOffers',afterOffers);
         manager.weekly();
-        if (manager.takeLog().outreach) outreachDays++;
+        const week = manager.takeLog();
+        if (week.outreach) outreachDays++;
+        if (week.outreachRefused) result.problems.push(`${stage}: outreach refused (${week.outreachRefused})`);
         if (cardPolicy && getState().facilities !== afterOffers.facilities) observeBlueprints(getState());
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();

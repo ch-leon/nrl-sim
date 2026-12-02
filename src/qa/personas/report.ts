@@ -210,12 +210,6 @@ function weeklyMean(rows: DiaryRow[][]): { elapsed: number; season: number; week
   }
   return out;
 }
-/** One line per club loop season (#989): supporters and Snags banked at the season's end, and outreach days booked. */
-export function clubLoopNotes(seasons: readonly CareerSeason[]): string[] {
-  return seasons.flatMap(s => s.clubLoop
-    ? [`- S${s.season}${s.completed ? '' : ' (unfinished)'}: ${s.clubLoop.supporters.toLocaleString('en-AU')} supporters, ${s.clubLoop.snags} Snags banked, ${s.clubLoop.outreachDays} outreach day${s.clubLoop.outreachDays === 1 ? '' : 's'}.`]
-    : []);
-}
 /** One line per season that has a judged board, so a sacking can be read from the report. */
 export function boardNotes(seasons: readonly CareerSeason[]): string[] {
   const lines: string[] = [];
@@ -316,11 +310,9 @@ export function personaReport(runs: readonly SoakResult[], comparison: ReturnTyp
     const c = r.career;
     const single = summarisePersonas([r])[0]!;
     const notes = boardNotes(c.seasons);
-    const loop = clubLoopNotes(c.seasons);
     lines.push(`### ${r.persona.id} / ${r.difficulty ?? 'normal'} / ${r.pack ?? 'au'} / seed ${r.seed}`, '',
       `Regular: ${pct(single.regularWinRate)} wins / ${single.regularGames} games; finals: ${pct(single.finalsWinRate)} wins / ${single.finalsGames} games; finals share: ${pct(single.finalsShare)} / ${single.completedSeasons} completed seasons. Weeks: ${c.weeks}; to 70/80/90: ${Object.values(c.weeksToOverall).map(w => w ?? 'unreached').join(' / ')}; broke: ${c.broke}; weeks in debt: ${c.debtWeeks}. Opening players gaining a star: ${c.stars.gained}/${c.stars.tracked}.`, '',
       table(['Season', 'Completed', 'End cash', 'Minimum cash', ...FINANCE_LINES], c.seasons.map(s => [s.season, String(s.completed), fmt(s.money, 0), fmt(s.minMoney, 0), ...FINANCE_LINES.map(k => fmt(s.finance[k], 0))])), '',
-      ...(loop.length ? ['Club loop at each season\'s end.', '', ...loop, ''] : []),
       ...(notes.length ? ['Board objectives. A sacking names every goal that was missed.', '', ...notes, ''] : []),
       `Save round-trips: ${c.saves.length}; repairs: ${c.saves.reduce((n, s) => n + s.repairs.length, 0)}; unrecoverable: ${c.saves.filter(s => !s.ok).length}. Stability: ${JSON.stringify(c.stability)}.`, '',
       ...c.saves.flatMap(s => [...s.repairs.map(p => `- S${s.season} repair ${p.field}: ${p.problem} → ${p.repair}`), ...(!s.ok ? [`- S${s.season} unloadable: ${s.message}`] : [])]),

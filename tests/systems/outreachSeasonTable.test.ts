@@ -74,7 +74,6 @@ describe('the season table, 25 slots on outreach alone', () => {
       ['regulars', 'standingRoom', 'gotASong', 'awayBus']));
     expect(new Set(r.snagsAWeek)).toEqual(new Set([32]));
     expect(r.days).toEqual(Array.from({ length: 4 }, () => ['karaoke', 'sausageSizzle']).flat());
-    expect(r.days).not.toContain('nanDay');
     expect(r.gained).toBe(240);
     expect(r.snagsLeft).toBe(25 * 32 - 4 * 20 - 4 * 30);
     expect(r.snagsLeft).toBe(600);

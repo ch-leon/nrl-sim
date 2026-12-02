@@ -111,18 +111,24 @@ function spendRandom(player: Player, hold: number, rng: { next: () => number; in
   return { ...player, stats, unspentPoints: points };
 }
 
-/** A private decision RNG. Never consumes or replaces the game's random stream. */
-/** Book the cheapest outreach day that can run now, in a club loop career (#989). The day booked, or null. */
-export function bookCheapestOutreach(): OutreachDayId | null {
+/**
+ * Book the cheapest outreach day that can run now, in a club loop career (#989).
+ * The day booked, null when none can run (or not a club loop career), or a refusal
+ * when the preview or confirm turned down a day the rules said could run: the
+ * League run reports that as a problem.
+ */
+export function bookCheapestOutreach(): { booked: OutreachDayId } | { refused: string } | null {
   const s = getState();
   if (!clubLoopOn(s)) return null;
   const day = cheapestOutreach(s);
   if (!day) return null;
   const captured = captureOutreachPreview(day.id);
-  if (!captured.ok) return null;
-  return confirmOutreach(captured.preview).ok ? day.id : null;
+  if (!captured.ok) return { refused: `${day.id} preview: ${captured.message}` };
+  const done = confirmOutreach(captured.preview);
+  return done.ok ? { booked: day.id } : { refused: `${day.id} confirm: ${done.message}` };
 }
 
+/** A private decision RNG. Never consumes or replaces the game's random stream. */
 export function createPersonaManager(config: PersonaConfig, seed: number, ops: SoakOperations) {
   const rng = makeRng(seed ^ 0x534a1);
   const decisions = { considered: 0, mistakes: 0 };
@@ -246,8 +252,9 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     }
     // Club loop careers (#989): book the cheapest outreach day that can run. No dice, so
     // every other decision's rolls are untouched.
-    const day = bookCheapestOutreach();
-    if (day) log.outreach = day;
+    const outreach = bookCheapestOutreach();
+    if (outreach && 'booked' in outreach) log.outreach = outreach.booked;
+    if (outreach && 'refused' in outreach) log.outreachRefused = outreach.refused;
     return out;
   }
   function prepareMatch(): void {
