@@ -10,7 +10,7 @@ live gameplay change; work still open below has not shipped.
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
   1. Currencies and drills, built ([spec](../specs/club-loop-stage-1.md); balances and weekly production in [#963](https://github.com/ch-leon/nrl-sim/issues/963), drill rules in [#964](https://github.com/ch-leon/nrl-sim/issues/964), payout, the Drills screen and no building XP bonus in [#965](https://github.com/ch-leon/nrl-sim/issues/965)). Next: playtest one season with light and heavy drill use, compare growth with the rival rating gap, and record it on [#547](https://github.com/ch-leon/nrl-sim/issues/547) before Stage 2.
-  2. Supporters and outreach
+  2. Supporters and outreach, approved and not built ([spec](../specs/club-loop-stage-2.md); issues [#983](https://github.com/ch-leon/nrl-sim/issues/983) to [#989](https://github.com/ch-leon/nrl-sim/issues/989), in order). #983 can be built now; the rest wait for the Stage 1 playtest.
   3. Missions and sponsors
   4. Gear (boots and headgear, unparked for the League career)
 

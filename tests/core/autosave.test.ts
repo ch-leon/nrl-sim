@@ -55,6 +55,36 @@ afterEach(() => {
 });
 
 describe('enableAutosave (QA finding 21)', () => {
+  it('does not rewrite settled bytes, but still saves a later week listener edit', () => {
+    asLeague();
+    off = enableAutosave({});
+    const event = { season: getState().season, week: getState().week };
+    const key = slotKey(getActiveSlot());
+    save(getState());
+    const settledBytes = store.get(key);
+    writes = 0;
+    bus.emit('week:advanced', event);
+    expect(writes).toBe(0);
+    expect(store.get(key)).toBe(settledBytes);
+    setState({ money: getState().money + 1 });
+    bus.emit('week:advanced', event);
+    expect(writes).toBe(1);
+    expect(JSON.parse(store.get(key)!).money).toBe(getState().money);
+  });
+
+  it('does not overwrite bytes replaced externally before the week event', () => {
+    asLeague();
+    off = enableAutosave({});
+    save(getState());
+    const key = slotKey(getActiveSlot());
+    const other = JSON.stringify({ ...getState(), clubName: 'Other career' });
+    store.set(key, other);
+    writes = 0;
+    bus.emit('week:advanced', { season: getState().season, week: getState().week });
+    expect(writes).toBe(0);
+    expect(store.get(key)).toBe(other);
+  });
+
   it('saves a change made between weeks when the page is hidden or unloaded', () => {
     const page = fakePage();
     off = enableAutosave({ doc: page.doc, win: page.win });
