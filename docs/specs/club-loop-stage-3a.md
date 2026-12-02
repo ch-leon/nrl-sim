@@ -6,8 +6,9 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#992](https://github.com/ch-leon/nrl-sim/issues/992)), the scouts' rules
 ([#993](https://github.com/ch-leon/nrl-sim/issues/993)), the Send the Scouts button
 ([#994](https://github.com/ch-leon/nrl-sim/issues/994)), the mission rules
-([#995](https://github.com/ch-leon/nrl-sim/issues/995)) and offers
-([#996](https://github.com/ch-leon/nrl-sim/issues/996)).
+([#995](https://github.com/ch-leon/nrl-sim/issues/995)), offers
+([#996](https://github.com/ch-leon/nrl-sim/issues/996)) and send and return
+([#997](https://github.com/ch-leon/nrl-sim/issues/997)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -298,6 +299,40 @@ and the action in `src/systems/missionCommit.ts`.
 - **The Bush Bus recruit** is made when the mission returns, from a seed of the
   career's seed, the mission and the slot it left in. It never touches the shared
   dice, so no match changes, and a reload gets the same recruit.
+
+Built in [#997](https://github.com/ch-leon/nrl-sim/issues/997) (`applyMission`,
+`settleMissions`, `callMissionHome` and the News lines in `src/systems/missions.ts`;
+`captureMissionPreview`, `confirmMission`, `captureCallHomePreview` and
+`confirmCallHome` in `src/systems/missionCommit.ts`):
+
+- **Sending.** `confirmMission` reruns `previewMission` and compares it whole with the
+  preview the coach saw; anything different hands back the new preview (`changed`).
+  The out record's `leftAt` is the calendar count the career is on when he leaves (the
+  count after the last settled slot, as #996 counts `offeredAt`), with all the
+  mission's weeks to go. The lineup is not touched: he keeps his seat and cover fills
+  in at kick-off.
+- **The weekly count.** `settleMissions` runs on the career as it moves to the next
+  week, under the same marker as the pay (`clubLoopSlotDue`), and before
+  `settleMissionOffers`. It takes one off `weeksToGo`; when the last week settles, the
+  receipt's `backAt` is the count after that slot (so a one-week trip has
+  `backAt = leftAt + 1`). The reward goes on the money and on the season's books in
+  the same change, and after the slot saves a `money:changed` (reason
+  `mission: roundabout`, already booked, stamped with the week that settled) feeds the
+  weekly ledger. That reason falls on the books' Other line.
+- **Calling home.** The receipt's `backAt` is the count the career is on, so one
+  called home in the week he left has `backAt = leftAt`. Refused (`none`) when nobody
+  is out. Mick posts one line ("{player} is back before the ribbon's cut. The council
+  keeps its fee and its sausage roll.").
+- **The Bush Bus can't be sent yet.** Its reward is a recruit, which
+  [#998](https://github.com/ch-leon/nrl-sim/issues/998) builds, so `confirmMission`
+  refuses it (`not-built`) and nothing is spent. Its offers still turn up and lapse
+  as #996 built them.
+- **Guards.** `campDisposalProblem` now checks cover in every week a trip covers (one
+  for the camp and contests, one or two for a mission), whether or not that week has a
+  match.
+- **No screen.** Until [#999](https://github.com/ch-leon/nrl-sim/issues/999), the
+  `?e2e` build exposes `window.__nrlMissions` (`send(missionId, playerId, ask)` and
+  `callHome()`), which run the same preview and confirm in one step.
 
 ### Hooks for other stages
 
