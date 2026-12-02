@@ -2,7 +2,9 @@
 
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
 the eight choices listed under Decisions. The catalogue and saved kit bag (#1006),
-the wearing rules (#1007) and Old Bluey's Scrum Cap at rollover (#1010) are built.
+the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
+four injury, ban and drill effects (#1008) and the Kit bag screen and wearer
+displays (#1011) are built.
 Gear enters play in #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
@@ -122,8 +124,13 @@ raises an XP or drill gain (decision 4). The board's first draft had two that di
 Both are held back.
 
 The Moon Boot is the one item near growth. It does not raise any gain: it lets one
-injured player keep drilling at his usual rate, under his usual ceilings. #1008 adds
-it to `npm run qa:progression` so #547 has the figure.
+injured player keep drilling at his usual rate, under his usual ceilings. For
+[#547](https://github.com/ch-leon/nrl-sim/issues/547), the seed 541 progression report
+(`npm run qa:progression -- --seed 541`) gives the same 25-year-old prop one
+Milk Crate Max-Out attempt per week of a three-week injury. A level-3 Weights
+Room funds the attempt each week. He completes **three sessions for +1.50 strength**
+with the worn-in boot, versus **zero sessions and +0.00** without it. Both setups
+use the same prices, ceilings and ordinary recovery.
 
 Held back until #547 has tuned drills: any item that multiplies a drill gain or XP,
 adds a fourth player to a session, cuts a drill's price, or pays Electrolytes or
@@ -171,8 +178,8 @@ anything.
   and Tell turn up is Stage 2's to decide. If the playtest shows the scarf is too
   rare, Stage 2's free `awayBus` milestone can post the offer
   (`postMissionOffer`).
-- The Moon Boot and Stage 3a's Bush Bus share a trigger, a three-week injury. Both
-  happen.
+- The Moon Boot and Stage 3a's Bush Bus share a trigger, a player ruled out for
+  three weeks. The Noggin Bucket can shorten a match injury before that check.
 - The Open Cup entry, the two Mick's contests and the title invitation each gain a
   line naming the gear on offer, so the reward is known before entry.
 - [#954](https://github.com/ch-leon/nrl-sim/issues/954) (a guaranteed unlock for
@@ -248,7 +255,7 @@ code that already owns that rule; none is in `src/match`.
 
 Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
 for a given squad is the same with gear on or off, and nothing under `src/match`
-reads gear. #1008 adds a test for both.
+reads gear. #1008 tests both and compares seeded match results on those sheets.
 
 Gear still changes who is fit, banned or drilled, as drills, Ice baths and the
 Physio Centre do. That changes later matches through the squad, not through the
@@ -291,7 +298,8 @@ source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
 
 ### Version and migration
 
-Save v57 introduced the kit bag in #1006. The wearing rules in #1007 use those same fields.
+Save v57 introduced the kit bag in #1006. The wearing rules and the first four effects
+use those same fields.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.
@@ -319,7 +327,8 @@ Save v57 introduced the kit bag in #1006. The wearing rules in #1007 use those s
   ("Kit bag 3 of 8"). The screen (`src/ui/screens/kitBag.ts`) shows all eight
   items. One the club owns has its picture, what it does and who wears it. One it
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
-  Line"). A mission or sponsor item says "Not yet" until #1013 or #1014.
+  Line"). The catalogue shows each effect and source, including for items the club
+  hasn’t earned. A mission or sponsor item says "Not yet" until #1013 or #1014.
 - **Giving gear out.** Pick an item, then a player. The confirm shows what he wears
   now, what moves where, and "Works from next week". Cancel changes nothing.
 - **The player card** has a gear line, with the item, its effect, and CHANGE. An

@@ -1,3 +1,5 @@
+import { gearDef, type GearId } from './data/gear';
+import { grantGear } from './systems/gear';
 import Phaser from 'phaser';
 import { preparePack } from './content';
 import './ui/fonts';
@@ -296,11 +298,17 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
+      __nrlGrantGear?: (id: GearId) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
+    // Plant gear for the Kit bag journey until its rewards are wired (#1012).
+    w.__nrlGrantGear = (id) => {
+      const { state } = grantGear(getState(), id, gearDef(id).source);
+      setState({ clubLoop: state.clubLoop });
+    };
     // #846: put a card-week card first in the pick on show and open it; the refusal when it can't be.
     w.__nrlShowCardWeek = (cardId) => {
       const next = plantCard(getState(), cardId);

@@ -17,6 +17,8 @@ import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { MISSIONS, type MissionId } from '../../../src/data/missions';
 import { starsForOverall } from '../../../src/data/player';
 import { firstGradeIds, missionBlockText, previewMission } from '../../../src/systems/missions';
+import { applyGear, grantGear, previewGear } from '../../../src/systems/gear';
+import { SQUAD_CSS } from '../../../src/ui/screens/squad';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
@@ -399,6 +401,28 @@ describe('calling him home', () => {
 });
 
 describe('who is away, elsewhere', () => {
+  it('a gear wearer away on a mission keeps the icon on his name line in Squad (#1011)', () => {
+    install();
+    const goer = ace();
+    const granted = grantGear(getState(), 'nogginBucket', 'openCupTie').state;
+    const preview = previewGear(granted, 'nogginBucket', goer.id);
+    if (!preview.ok) throw new Error(preview.message);
+    setState(applyGear(granted, preview.preview));
+    open();
+    send('roundabout');
+    pick(goer.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    closeScreen();
+    openSquadScreen('list');
+    const row = q(`[data-mission-absence="${goer.id}"]`)!;
+    const who = row.querySelector('[data-trip-mission]')!;
+    expect(who).not.toBeNull();
+    expect(who.querySelector('[data-worn-gear="nogginBucket"]')).not.toBeNull();
+    expect(row.attrs['aria-label']).toContain('wearing The Noggin Bucket');
+    expect(SQUAD_CSS).toContain('[data-trip-mission] > .nrl-gear-icon + .nrl-row-name');
+    closeScreen();
+  });
+
   it('Lineup, Squad and the player page name the mission and the week he is back for', () => {
     install();
     open();

@@ -13,21 +13,25 @@
 import type { GameState } from '../core/state';
 import type { BanSource } from '../data/events';
 import type { Rng } from '../utils/rng';
+import { wornGear } from './gear';
 
 /** What a ban is for. The lawyer (#328) will branch on this. */
 export interface SuspensionReview {
   weeks: number;
+  playerId?: string | undefined;
   source: BanSource;
   /** The ledger-style cause, e.g. "event: <card title>", so a later appeal can name it. */
   cause: string;
 }
 
-/**
- * The weeks a ban will actually cost. Today this is `weeks` unchanged (never
- * below 0). #328 shortens it here.
- */
-export function reviewSuspension(_state: GameState, review: SuspensionReview, _rng: Rng): number {
-  return Math.max(0, Math.round(review.weeks));
+/** The weeks a ban will cost, with any gear that changed the ruling. */
+export function reviewSuspension(state: GameState, review: SuspensionReview, _rng: Rng): { weeks: number; mouthguard?: string } {
+  const weeks = Math.max(0, Math.round(review.weeks));
+  const worn = review.playerId && wornGear(state, review.playerId);
+  if (weeks > 0 && worn && worn.wornIn && worn.item.id === 'quietMouthguard') {
+    return { weeks: weeks - 1, mouthguard: worn.item.name };
+  }
+  return { weeks };
 }
 
 /**
