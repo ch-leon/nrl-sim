@@ -149,7 +149,7 @@ What's in the game, with the PR that added each.
 
 - **League career is the only mode.** A new club no longer asks Classic or League: it starts a League career in Local. An old Classic save is no longer loadable: its slot shows as empty, and the title says “Classic mode has been retired. Start a new League career.” once per launch. Nothing is deleted automatically; the Classic save is overwritten when you start a League career in that slot. League saves are not touched. Import of a Classic file is refused with the same message. A home game still opens Finance and the coach's office, and a derby against the neighbour is still called on the match and in the news, including a trial. On a phone the ladder column scrolls so the table stays reachable under the event cards. [#819](https://github.com/ch-leon/nrl-sim/issues/819) [#834](https://github.com/ch-leon/nrl-sim/issues/834).
 
-- **Stepping down a league.** In a League career, a title won in a league below the club's highest unlocked league is worth half the usual title reputation (7 instead of 15). The League guide's Ladder page says so.
+- **Stepping down a league.** In a League career, a title won in a league below the club's highest unlocked league is worth half the usual title reputation, rounded down (7 instead of 15, so +210 supporters instead of +450). The League guide's Ladder page gives both figures.
 
 - **Guide prices match the game.** The Grounds page reads every facility price from the facility list, so the Grandstand now shows $30,000 and the Sponsor Board its match-based income instead of an old weekly figure. The Events page no longer says story cards are off in a League career. The board stops setting a building goal once every facility is at level 3.
 

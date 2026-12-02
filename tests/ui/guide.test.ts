@@ -243,6 +243,25 @@ describe('League career guide pages (#836)', () => {
     expect(text).not.toMatch(/\bgrey\b/i);
   });
 
+  it('quotes what a title pays in supporters, in the top league and below it (#833)', async () => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const { leagueTitleReputation } = await import('../../src/systems/leagueCareer');
+    const { supporterChangeText, signedSupporters } = await import('../../src/systems/supporters');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
+    const world = state.competitions!.world!;
+    const [local, championship] = [...world.divisions].sort((a, b) => a.rank - b.rank).map(d => d.id) as [string, string];
+    const access = [{ leagueId: local }, { leagueId: championship }];
+    const full = leagueTitleReputation(world, access, championship);
+    const lower = leagueTitleReputation(world, access, local);
+    expect([supporterChangeText(full), supporterChangeText(lower)]).toEqual(['+450 supporters', '+210 supporters']);
+    const ladder = CLUB_PAGES.find(p => p.id === 'ladder')!;
+    const text = (page: typeof ladder) => page.sections.flatMap(s => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
+    expect(text(ladder)).toContain(`is worth ${supporterChangeText(full)}; a title in a league below your highest unlocked one is worth ${signedSupporters(lower)}.`);
+    const career = text(guidePageForCareer(ladder, state));
+    expect(career).toContain(`A title in a league below your highest unlocked one is worth ${supporterChangeText(lower)}, not the usual ${signedSupporters(full)}.`);
+    expect(`${text(ladder)} ${career}`).not.toMatch(/worth half/);
+  });
+
   it('says story cards run in a League career', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
