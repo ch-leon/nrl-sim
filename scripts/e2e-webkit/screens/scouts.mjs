@@ -6,7 +6,9 @@
 // line inside its box and the screen, nothing cut, nothing under 10px, the buttons tappable.
 // The line under the header ends with the count: whole at Normal, the bank whole at Large.
 // Cancel spends nothing. Last it confirms, finds the four new faces marked New and the Smarts
-// spent, reloads the slot and finds both kept. Screenshots go to e2e-output/webkit/scouts/.
+// spent, reloads the slot and finds both kept. Then (#998) a Bush Bus recruit is pinned at the
+// top of the list marked "Found by" the player, whole at both sizes. Screenshots go to
+// e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, setupStep } from '../common.mjs';
@@ -214,6 +216,48 @@ export async function runScouts(browser) {
       const reloaded = await page.evaluate(() => ({ smarts: window.__nrlState().clubLoop.smarts, ids: window.__nrlState().freeAgents.map((p) => p.id), shortlist: window.__nrlState().playerPopulation.shortlistIds }));
       if (reloaded.smarts !== 12 || !after.fresh.every((id) => reloaded.ids.includes(id) && reloaded.shortlist.includes(id))) throw new Error(`the scouts did not survive the reload: ${JSON.stringify({ smarts: reloaded.smarts, fresh: after.fresh })}`);
       rec.notes.push(`sent: ${after.fresh.join(', ')}; kept after reload`);
+      // #998: a Bush Bus recruit pinned at the top, marked "Found by" the player who went. The
+      // receipt is put straight on the live career (the bus itself is tested in vitest); the
+      // finder is the squad's longest name, so the chip is as wide as a real one gets.
+      const pin = await page.evaluate(() => {
+        const s = window.__nrlState();
+        const finder = [...s.squad].sort((a, b) => b.name.split(' ').pop().length - a.name.split(' ').pop().length)[0];
+        const him = s.freeAgents.find((p) => !s.playerPopulation.shortlistIds.includes(p.id) && !p.junior);
+        const now = s.competitions.calendar.elapsedIntervals;
+        s.clubLoop.missions.log.push({ missionId: 'bushBus', playerId: finder.id, playerName: finder.name, season: s.season,
+          leftAt: now, backAt: now, calledHome: false, reward: { kind: 'recruit', playerId: him.id, playerName: him.name } });
+        return { id: him.id, finder: finder.name };
+      });
+      await openNav(page, 'recruit');
+      await page.locator(BUTTON).waitFor();
+      const row = `${SCREEN} [data-row-player="${pin.id}"]`;
+      for (const size of ['normal', 'large']) {
+        await textSize(page, size);
+        await reopen(page);
+        const first = await page.locator(`${SCREEN} [data-row-player]`).first().getAttribute('data-row-player');
+        if (first !== pin.id) rec.problems.push(`${size} found: the first row is ${first}, not the Bush Bus recruit ${pin.id}`);
+        const chip = (await page.locator(`${row} [data-recruit-found]`).textContent())?.trim();
+        if (chip !== `Found by ${pin.finder.split(' ').pop()}`) rec.problems.push(`${size} found: the chip reads "${chip}"`);
+        // The chip may cut with an ellipsis (checked against its cell below), so fitProblems reads the rest.
+        rec.problems.push(...(await fitProblems(page, row, '[data-age], .nrl-row-action')).map((p) => `${size} found: ${p}`));
+        // The name gives way to the chip, but keeps at least its 3em.
+        const name = await page.locator(`${row} .nrl-row-name`).evaluate((n) => ({ w: n.clientWidth, em: parseFloat(getComputedStyle(n).fontSize), cut: n.scrollWidth > n.clientWidth + 1, text: n.textContent }));
+        if (name.w < 3 * name.em - 1) rec.problems.push(`${size} found: the name is squeezed to ${name.w}px`);
+        // The chip stays inside the name cell and never reaches the POS cell (it may cut with an ellipsis).
+        const box = await page.locator(row).evaluate((r) => {
+          const rect = (n) => { const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+          const c = r.querySelector('[data-recruit-found]');
+          return { chip: rect(c), cell: rect(r.querySelector('.nrl-recruit-who')), pos: rect(r.querySelector('.nrl-row-pos')), cut: c.scrollWidth > c.clientWidth + 1 };
+        });
+        const r1 = (n) => Math.round(n * 10) / 10;
+        const overlaps = box.chip.left < box.pos.right && box.chip.right > box.pos.left && box.chip.top < box.pos.bottom && box.chip.bottom > box.pos.top;
+        if (box.chip.right > box.cell.right + 0.5) rec.problems.push(`${size} found: the chip ends at ${r1(box.chip.right)}, past the name cell's ${r1(box.cell.right)}`);
+        // The chip cuts only once the name has given all it can (its 3em).
+        if (box.cut && name.w > 3 * name.em + 1) rec.problems.push(`${size} found: the chip is cut while the name still has ${name.w}px`);
+        if (overlaps) rec.problems.push(`${size} found: the chip (${r1(box.chip.left)}–${r1(box.chip.right)}) overlaps the POS cell (${r1(box.pos.left)}–${r1(box.pos.right)})`);
+        rec.notes.push(`${size} found: "${chip}"${box.cut ? ' (cut)' : ''} ${r1(box.chip.left)}–${r1(box.chip.right)}, name cell ends ${r1(box.cell.right)}, POS from ${r1(box.pos.left)}; name "${name.text}" ${name.cut ? 'cut' : 'whole'} at ${name.w}px`);
+        await shot(`${size}-found`);
+      }
     } catch (e) {
       rec.problems.push(e.stack ?? String(e));
       await shot('failure').catch(() => {});
