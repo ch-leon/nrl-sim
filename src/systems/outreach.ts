@@ -1,0 +1,171 @@
+// src/systems/outreach.ts — the outreach rules (#985, docs/specs/club-loop-stage-2.md,
+// Outreach). Pure: no store and no dice, nothing the match engine reads, and no cash,
+// morale, XP or absent player. A day moves GameState.reputation, which the coach sees
+// as supporters (30 a point). Preview and confirm share previewOutreach, so a confirmed
+// day applies exactly what was previewed. outreachCommit.ts saves a day through the
+// active slot. Playtest defaults: #547 owns the numbers.
+import type { GameState } from '../core/state';
+import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId } from '../data/outreach';
+import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone, type SupporterMilestoneId } from '../data/supporters';
+import { FACILITY_CATALOG } from '../data/facility';
+import { clubLoopOn } from './clubLoop';
+import { leagueFixtureActivity, leagueSeasonView } from './leagueSeasonView';
+import { SUPPORTERS_PER_REP, supporterCount, supporterMilestoneReached } from './supporters';
+import { REP_MAX } from './league';
+
+/** Why a day can't run now. */
+export type OutreachBlock =
+  | { reason: 'locked' }
+  | { reason: 'too-soon'; weeks: number }
+  | { reason: 'resting'; weeks: number }
+  | { reason: 'no-home-game' }
+  | { reason: 'short'; need: number }
+  | { reason: 'full' };
+
+export interface OutreachOption { day: OutreachDayDef; block: OutreachBlock | null }
+
+export interface OutreachPreview {
+  dayId: OutreachDayId;
+  /** The calendar count of the slot the day runs in: its marker. */
+  at: number;
+  cost: number;
+  /** Snags before, and after the price and any milestone gift. */
+  snagsBefore: number;
+  snagsAfter: number;
+  supportersBefore: number;
+  supportersAfter: number;
+  /** GameState.reputation after the day (capped at the top). */
+  reputationAfter: number;
+  /** Milestones the day reaches, in ladder order, each with its gift. */
+  milestones: readonly SupporterMilestone[];
+  gift: number;
+}
+
+export type OutreachRefusalReason = 'off' | 'unknown' | OutreachBlock['reason'];
+export interface OutreachRefusal { ok: false; reason: OutreachRefusalReason; message: string; block?: OutreachBlock }
+
+/** The calendar count of the slot the career is on (it carries on across seasons). */
+export function outreachNow(state: Pick<GameState, 'competitions'>): number {
+  return state.competitions?.calendar?.elapsedIntervals ?? 0;
+}
+
+/** A day's opener is in place: always, its building placed (any copy, any level), or its milestone reached. */
+export function outreachUnlocked(state: Pick<GameState, 'facilities' | 'clubLoop'>, day: OutreachDayDef): boolean {
+  const u = day.unlock;
+  return u.kind === 'always' || (u.kind === 'building' ? state.facilities.some(f => f.defId === u.building)
+    : supporterMilestoneReached(state, u.milestone));
+}
+
+/** The club plays at its own ground in the slot it is on: a scheduled League, cup or trial fixture, not at a neutral venue. */
+export function homeGameThisWeek(state: GameState): boolean {
+  const view = leagueSeasonView(state);
+  if (!view || view.choiceRequired || view.calendar.status !== 'active') return false;
+  return view.currentFixtures.some(f => leagueFixtureActivity(f) && f.status === 'scheduled'
+    && f.fixture.homeId === view.clubId && !f.fixture.neutral);
+}
+
+/** Weeks until the next outreach day can run after the last one, 0 when it can. */
+export function outreachWaitWeeks(state: Pick<GameState, 'clubLoop' | 'competitions'>): number {
+  const runs = Object.values(state.clubLoop.outreach.lastRun);
+  if (!runs.length) return 0;
+  return Math.max(0, OUTREACH_GAP_SLOTS - (outreachNow(state) - Math.max(...runs)));
+}
+
+/** Weeks this day still rests, 0 when it can run again. */
+export function outreachRestWeeks(state: Pick<GameState, 'clubLoop' | 'competitions'>, id: OutreachDayId): number {
+  const last = state.clubLoop.outreach.lastRun[id];
+  return last === undefined ? 0 : Math.max(0, OUTREACH_REST_SLOTS - (outreachNow(state) - last));
+}
+
+/** Why this day can't run now, or null when it can. Checked in this order. */
+export function outreachBlock(state: GameState, day: OutreachDayDef): OutreachBlock | null {
+  if (supporterCount(state.reputation) >= SUPPORTERS_TOP) return { reason: 'full' };
+  if (!outreachUnlocked(state, day)) return { reason: 'locked' };
+  const wait = outreachWaitWeeks(state);
+  if (wait > 0) return { reason: 'too-soon', weeks: wait };
+  const rest = outreachRestWeeks(state, day.id);
+  if (rest > 0) return { reason: 'resting', weeks: rest };
+  if (day.needsHomeGame && !homeGameThisWeek(state)) return { reason: 'no-home-game' };
+  if (state.clubLoop.snags < day.cost) return { reason: 'short', need: day.cost - state.clubLoop.snags };
+  return null;
+}
+
+/** Every day, in catalogue order, with why it can't run (or null). */
+export function outreachOptions(state: GameState): OutreachOption[] {
+  return OUTREACH_DAY_IDS.map(id => ({ day: OUTREACH_DAYS[id], block: outreachBlock(state, OUTREACH_DAYS[id]) }));
+}
+
+/** What opens a day, as the coach reads it: "Needs a Canteen", "Needs 1,800 supporters". */
+export function outreachLockText(day: OutreachDayDef): string {
+  const u = day.unlock;
+  if (u.kind === 'always') return 'Always open';
+  if (u.kind === 'building') return `Needs a ${FACILITY_CATALOG[u.building].name}`;
+  const m = SUPPORTER_MILESTONES.find(x => x.id === u.milestone)!;
+  return `Needs ${m.supporters.toLocaleString('en-US')} supporters`;
+}
+
+/** A block as the coach reads it. */
+export function outreachBlockText(day: OutreachDayDef, block: OutreachBlock): string {
+  const weeks = (n: number): string => `${n} more week${n === 1 ? '' : 's'}`;
+  switch (block.reason) {
+    case 'locked': return outreachLockText(day);
+    case 'too-soon': return `Next outreach day in ${weeks(block.weeks)}`;
+    case 'resting': return `Resting ${weeks(block.weeks)}`;
+    case 'no-home-game': return 'Needs a home game this week';
+    case 'short': return `Need ${block.need} more Snags`;
+    case 'full': return 'The whole town already comes';
+  }
+}
+
+/** Milestone ids in ladder order: those kept plus those newly passed. */
+function ladderOrder(ids: readonly SupporterMilestoneId[]): SupporterMilestoneId[] {
+  return SUPPORTER_MILESTONE_IDS.filter(id => ids.includes(id));
+}
+
+/**
+ * The one calculation behind preview and confirm: the price, the count before and
+ * after (capped at 3,300), any milestone the day reaches with its gift, and the Snags
+ * left. Refuses outside the club loop or when the day can't run, and changes nothing.
+ */
+export function previewOutreach(state: GameState, dayId: OutreachDayId): { ok: true; preview: OutreachPreview } | OutreachRefusal {
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Outreach days run in League careers with Card Week off.' };
+  const day = (OUTREACH_DAYS as Partial<Record<string, OutreachDayDef>>)[dayId];
+  if (!day) return { ok: false, reason: 'unknown', message: 'That outreach day does not exist.' };
+  const block = outreachBlock(state, day);
+  if (block) return { ok: false, reason: block.reason, message: `${day.name}: ${outreachBlockText(day, block)}.`, block };
+  const supportersBefore = supporterCount(state.reputation);
+  const reputationAfter = Math.min(REP_MAX, state.reputation + day.supporters / SUPPORTERS_PER_REP);
+  const supportersAfter = supporterCount(reputationAfter);
+  const reached = state.clubLoop.supporters.reached;
+  const fresh = milestonesPassed(supportersAfter).filter(id => !reached.includes(id));
+  const milestones = SUPPORTER_MILESTONES.filter(m => fresh.includes(m.id));
+  const gift = milestones.reduce((n, m) => n + m.giftSnags, 0);
+  const snagsBefore = state.clubLoop.snags;
+  return { ok: true, preview: {
+    dayId, at: outreachNow(state), cost: day.cost, snagsBefore, snagsAfter: snagsBefore - day.cost + gift,
+    supportersBefore, supportersAfter, reputationAfter, milestones, gift,
+  } };
+}
+
+/** Two previews promise the same day: same price, counts, milestones and balance. */
+export function sameOutreachPreview(a: OutreachPreview, b: OutreachPreview): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Apply a preview taken from this same career: the debit and gift, the supporters,
+ * the milestones marked and the day's marker, together.
+ */
+export function applyOutreach(state: GameState, preview: OutreachPreview): GameState {
+  const loop = state.clubLoop;
+  return {
+    ...state,
+    reputation: preview.reputationAfter,
+    clubLoop: {
+      ...loop,
+      snags: preview.snagsAfter,
+      supporters: { ...loop.supporters, reached: ladderOrder([...loop.supporters.reached, ...preview.milestones.map(m => m.id)]) },
+      outreach: { ...loop.outreach, lastRun: { ...loop.outreach.lastRun, [preview.dayId]: preview.at } },
+    },
+  };
+}
