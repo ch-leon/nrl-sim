@@ -8,6 +8,7 @@ import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefI
 import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
 import { shownStats } from '../data/player';
 import { awayPlayerIds } from './playerAvailability';
+import { wornGear } from './gear';
 import { ageMod, focusLabel } from './training';
 
 /** What a drill reads from the career: the squad, the buildings, the balances and who is away. */
@@ -16,11 +17,17 @@ export interface DrillClub {
   facilities: readonly { defId: FacilityDefId }[];
   balance: Readonly<Record<ClubCurrency, number>>;
   away: ReadonlySet<string>;
+  moonBootWearerId?: string;
 }
 
 export function drillClub(state: GameState): DrillClub {
   const { electrolytes, smarts, snags } = state.clubLoop;
-  return { squad: state.squad, facilities: state.facilities, balance: { electrolytes, smarts, snags }, away: awayPlayerIds(state) };
+  const wearer = state.clubLoop.gear.worn.moonBoot;
+  const boot = wearer && wornGear(state, wearer.playerId);
+  return {
+    squad: state.squad, facilities: state.facilities, balance: { electrolytes, smarts, snags }, away: awayPlayerIds(state),
+    ...(boot?.wornIn && boot.item.id === 'moonBoot' ? { moonBootWearerId: boot.assignment.playerId } : {}),
+  };
 }
 
 /** Why a player can't be picked for a drill. A match suspension never stops training. */
@@ -35,6 +42,7 @@ export interface DrillPlayerPreview {
   after: number;
   /** Stat points added, or injury weeks taken off. */
   gain: number;
+  moonBoot?: true;
 }
 
 export interface DrillPreview {
@@ -85,10 +93,10 @@ export function drillGain(p: Pick<Player, 'age' | 'stats' | 'ceilings'>, stat: k
 }
 
 /** Why `p` can't take `drill`, or null when he can. */
-export function drillBlock(club: Pick<DrillClub, 'away'>, drill: DrillDef, p: Player): DrillBlock | null {
+export function drillBlock(club: Pick<DrillClub, 'away' | 'moonBootWearerId'>, drill: DrillDef, p: Player): DrillBlock | null {
   if (club.away.has(p.id)) return 'away';
   if (drill.effect.kind === 'recovery') return p.injuredWeeks > 0 ? null : 'not-injured';
-  if (p.injuredWeeks > 0) return 'injured';
+  if (p.injuredWeeks > 0 && p.id !== club.moonBootWearerId) return 'injured';
   if (!shownStats(p.position).includes(drill.effect.stat)) return 'not-shown';
   return room(p, drill.effect.stat) > 0 ? null : 'at-ceiling';
 }
@@ -136,7 +144,11 @@ export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: reado
     ok: true,
     preview: {
       drillId,
-      players: players.map(p => drillPlayerPreview(drill, p)),
+      players: players.map(p => {
+        const preview = drillPlayerPreview(drill, p);
+        return preview.stat && p.injuredWeeks > 0 && p.id === club.moonBootWearerId
+          ? { ...preview, moonBoot: true } : preview;
+      }),
       cost,
       balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, club.balance[c] - cost[c]])) as Record<ClubCurrency, number>,
     },
