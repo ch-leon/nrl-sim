@@ -1,8 +1,8 @@
 // src/systems/missions.ts — the club loop's mission rules (#995,
 // docs/specs/club-loop-stage-3a.md: Missions, Who can go, Time away). Pure: no
-// store, no dice, nothing saved and nothing the match engine reads. Offers arrive
-// in #996; sending and returning (missionCommit.ts) in #997, which confirms the
-// same previewMission the coach was shown.
+// store, no dice, nothing saved and nothing the match engine reads. Offers turn up
+// and lapse in missionOffers.ts (#996); sending and returning (missionCommit.ts) in
+// #997, which confirms the same previewMission the coach was shown.
 import type { GameState, MissionOffer, Player } from '../core/state';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';

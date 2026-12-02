@@ -7,6 +7,8 @@ import { challengeFixture } from '../data/individualChallenges';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar } from '../data/playerAssignments';
 import { currentSkillsCamp } from './playerAssignments';
 import { closedDerbyCamp, challengeQualified, currentIndividualChallenge } from './individualChallenges';
+import { MISSIONS, type MissionId } from '../data/missions';
+import { closingMissionOffers } from './missionOffers';
 
 export type OpportunityId = ChallengeEditionId | 'skills-camp' | 'open-cup';
 export type OpportunityStatus = 'available' | 'upcoming' | 'locked' | 'registered' | 'declined' | 'completed' | 'missed' | 'closed';
@@ -92,8 +94,22 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
   return rows.sort((a, b) => priority(a) - priority(b) || a.closesWeek - b.closesWeek);
 }
 
-/** Only currently open opportunities: a run checks again before each later tick. */
-export function closingEventOpportunities(state: GameState, span: number, acknowledged: ReadonlySet<string> = new Set()): EventOpportunity[] {
+/** A mission offer in the closing reminder (#996). The Missions screen (#999) lists them. */
+export type MissionOpportunityId = `mission:${MissionId}`;
+export type ClosingOpportunity = Omit<EventOpportunity, 'id'> & { id: OpportunityId | MissionOpportunityId };
+
+/**
+ * Only currently open opportunities: a run checks again before each later tick. A
+ * mission offer that would lapse in the advance, and could be taken now, joins them
+ * (#996); its key names the offer, so a later offer of the same mission asks again.
+ */
+export function closingEventOpportunities(state: GameState, span: number, acknowledged: ReadonlySet<string> = new Set()): ClosingOpportunity[] {
   if (span <= 0) return [];
-  return eventOpportunities(state).filter(e => e.status === 'available' && state.week + span > e.closesWeek && !acknowledged.has(e.key));
+  const missions: ClosingOpportunity[] = closingMissionOffers(state, span).map(({ offer, lastWeek }) => ({
+    id: `mission:${offer.missionId}`, key: `${state.season}:${state.clubId}:mission:${offer.missionId}:${offer.offeredAt}`,
+    name: MISSIONS[offer.missionId].name, status: 'available',
+    detail: lastWeek === state.week ? 'Offer lapses this week' : `Offer lapses after Week ${lastWeek}`, closesWeek: lastWeek,
+  }));
+  return [...eventOpportunities(state).filter(e => e.status === 'available' && state.week + span > e.closesWeek), ...missions]
+    .filter(e => !acknowledged.has(e.key));
 }
