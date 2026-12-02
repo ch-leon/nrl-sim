@@ -270,6 +270,37 @@ This needs one saved addition outside `clubLoop`: each match's kick-off record
 (`GameState.matchIncome`) keeps which sponsors were paying, and its receipt keeps
 what each paid.
 
+Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
+`src/systems/matchIncome.ts` (with `payingSponsors` and `sponsorPayments` in
+`src/systems/sponsors.ts`):
+
+- **Kick-off.** `freezeMatchIncome` writes `sponsors` on the record: the ids from
+  `payingSponsors` (signed, inside the sign spaces, with a cash rule, in signing
+  order). Only a played match of a club loop career that the player's club is in
+  gets the field; a trial, a match between two other clubs, a Card Week career and
+  a career without sponsors leave it off. Sheds FM has no cash rule, so it is
+  never on the list. A kick-off that is retried keeps the list it first recorded.
+- **Result.** `reconcileMatchIncome` writes `receipt.sponsors`: one
+  `{ id, amount }` for each sponsor that paid, in the same order, with `amount` the
+  sponsor's percentage of the record's `matchBase`, whole dollars. A forfeit or a
+  cancelled match pays none; a drawn or lost match pays no "each win" sponsor;
+  "each home game" pays only at the club's own ground, not at a neutral one. The
+  field is left off when none paid. The `home` and `away` quotes are exactly what
+  `matchCashQuote` gives, so the Sponsor Board's own cash is not touched.
+- **Cash.** The sponsors' total is added to the player's cash and to the season
+  books' sponsor line in the change that settles the receipt, and announced with
+  the match's other cash (one `sponsor` movement, so the ledger puts it on the
+  sponsor line). Rival clubs' cash does not change.
+- **Report.** The match report's "Ordinary match income" block lists each payment
+  under the sponsor's name, and "Total received" includes them.
+- **No save version.** Both fields are optional, so v58 and every older save load as
+  they are: an absent field means no sponsor paid. Validation accepts them and
+  refuses malformed ones: a record list that is empty, repeated, not made of the
+  seven cash sponsors, on a trial, in a Card Week or unmarked career, or on a match
+  the club is not in; and a receipt payment for a sponsor not on the record, repeated,
+  with an amount that is not a positive whole number, with unknown keys, or (in a
+  club loop career) not exactly what the rule owes for the saved result.
+
 ## Perks
 
 One read model, `sponsorPerkOn(state, id)`: the sponsor is signed and has a sign
