@@ -100,6 +100,15 @@ export const OFFICE_LABEL = 'Office';
  * an existing id replaces that entry in place (preserving order); a new id is
  * appended. The registry preserves insertion order for rendering.
  */
+/** An Office tile shows unless its `shown` says no, or throws (no game loaded yet). */
+export function navTileShown(s: { shown?: () => boolean }): boolean {
+  try {
+    return s.shown?.() ?? true;
+  } catch {
+    return false;
+  }
+}
+
 export class ScreenRegistry {
   private order: string[] = [];
   private map = new Map<string, NavScreen>();
@@ -375,13 +384,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       }
       const reason = s.locked?.() ?? null;
       const btn = buttons.get(s.id)!;
-      let shown = true;
-      try {
-        shown = s.shown?.() ?? true;
-      } catch {
-        shown = false; // no game loaded yet
-      }
-      btn.hidden = !shown;
+      btn.hidden = !navTileShown(s);
       btn.classList.toggle('nrl-office-locked', reason !== null);
       if (reason) btn.setAttribute('aria-disabled', 'true');
       else btn.removeAttribute('aria-disabled');
