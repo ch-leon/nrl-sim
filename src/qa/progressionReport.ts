@@ -2,7 +2,7 @@
 // #964 adds the club loop's drill setups: the matchday 13's growth from XP and drills.
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
-import type { PlacedFacility, Player } from '../core/state';
+import { openClubLoop, type PlacedFacility, type Player } from '../core/state';
 import { DRILLS } from '../data/drills';
 import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { generatePlayerAround, overallRating, shownStats } from '../data/player';
@@ -237,7 +237,7 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
   const sheet: TeamSheet = { ...fixture.home, bench: bench.map(({ id, name, position }) => ({ id, name, position })) };
   return drillSetups().map(({ setup, facilities }) => {
     const weekly = weeklyProduction(facilities);
-    let career = { squad: matchday, clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } } };
+    let career = { squad: matchday, clubLoop: openClubLoop(1) };
     const seasons = fixture.seasons.map((matches, index): DrillSeason => {
       if (index > 0) career = { ...career, squad: career.squad.map(agePlayer) };
       let xpPoints = 0, drillPoints = 0, sessions = 0;

@@ -250,8 +250,9 @@ and left empty:
 | `postMissionOffer(state, missionId, why)` | Any stage | When its own events put a mission on offer |
 | A returned mission's receipt (`missionId`, who went) | Gear found on a mission (Stage 4) | What drops and when |
 
-Neither waiting mission needs a new save format beyond 3a's: a receipt already holds
-any reward kind. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a
+Neither waiting mission needs a new part of the save: when Stage 2 and 3b build them,
+each adds its mission id to `MISSION_IDS` and its reward kind to the receipt and its
+check, and decides then whether that takes a new save version. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a
 supporter mission"; that hook is still free.
 
 ## Send the scouts
@@ -301,10 +302,16 @@ Stage 3a adds two parts to `GameState.clubLoop`.
 | Key | Holds |
 | --- | --- |
 | `missions.offers` | The offers open now: for each, the mission's id, the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) it turned up at, the count it lapses after, and why it turned up (`random`, or a trigger's name) |
-| `missions.lastOffered` | For each mission that has ever turned up: the calendar count it last turned up at |
-| `missions.out` | The mission that is away now, or none: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group), and the Smarts paid |
-| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (cash and the amount; a recruit's id and name; later kinds) |
+| `missions.lastOffered` | For each mission that has ever turned up: the slot it last turned up in, as `{ season, elapsedIntervals }` (the calendar count starts again each season) |
+| `missions.out` | The mission that is away now, or `null`: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group, or `null`), and the Smarts paid |
+| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `null` when called home) |
 | `recruitRefresh` | `{ season, used }`: how many times the scouts have gone out in that season |
+
+Built in [#992](https://github.com/ch-leon/nrl-sim/issues/992): the types are `MissionsState` and its parts in
+`src/core/state.ts`, and the ids the save accepts are in `src/data/missions.ts`
+(`MISSION_IDS`: `roundabout`, `bushBus`; offer reasons `random`, `longInjury`;
+reward kinds `cash`, `recruit`). Offers are this season's: an offer still open when
+the season rolls over would fail the calendar check, so [#996](https://github.com/ch-leon/nrl-sim/issues/996) lapses them first.
 
 The Bush Bus recruit is an ordinary player in the open pool. He is pinned to the
 Recruit list while a receipt from the current season names him; no new field goes on
@@ -317,8 +324,8 @@ asks who is away (match day, training, lineup, drills, sales) then follows.
 
 ### Version and migration
 
-The next free save version when [#992](https://github.com/ch-leon/nrl-sim/issues/992) is built. This spec does not pick one: other
-stages are being planned at the same time.
+Save v56 (`MISSIONS_SAVE_VERSION`), the next free version when [#992](https://github.com/ch-leon/nrl-sim/issues/992) was built.
+It migrates from v55.
 
 - A new career starts with no offers, nothing out, an empty log, and
   `recruitRefresh` at season 1, none used.
@@ -327,10 +334,12 @@ stages are being planned at the same time.
   nothing is paid.
 - Save validation refuses: an unknown mission id, reward kind or offer reason; two
   offers for one mission, or an offer for the mission that is out; a mission out for
-  a player not in the squad, or one also away at a camp or contest; a mission out
-  from another season, or one that could not be back before the finals; a
+  a player not in the squad, or one also away at a camp or contest or booked on one
+  in a week the mission covers; a mission out from another season, or one that could
+  not be back before the finals (still away after Week 23); a
   weeks-to-go that is not 1 or 2; any calendar count that is negative, fractional or
-  later than the career's calendar; a `used` that is negative or fractional, or a
+  later than the career's calendar (an offer's lapse is the one count in the future,
+  and it can't come before the offer); a `used` that is negative or fractional, or a
   `season` later than the career's; and any of these keys in a save that claims an
   older format. Load, import and export use the same checks.
 
