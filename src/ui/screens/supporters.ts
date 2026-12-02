@@ -12,7 +12,8 @@ import { getState, type GameState } from '../../core/state';
 import { divisionForClub } from '../../data/competitionDivisions';
 import { OUTREACH_DAYS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId } from '../../data/outreach';
 import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/supporters';
-import { leagueAskStepUp } from '../../systems/board';
+import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
+import { REP_BASELINE, REP_DECAY } from '../../systems/league';
 import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome } from '../../systems/clubLoop';
 import { outreachBlockText, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
@@ -51,28 +52,38 @@ export function nextMilestone(state: Pick<GameState, 'reputation' | 'clubLoop'>)
   return m ? { milestone: m, short: Math.max(0, m.supporters - count) } : null;
 }
 
-/** "The board asks for top 4 this season. At 1,980 supporters the ask steps up to top 3." */
+/**
+ * "The board asks for top 4 this season. At 1,980 supporters the ask steps up to top 3."
+ * When the count has already passed a step since the season's ask was set, it says so:
+ * "…At today's count it would be top 4, and at 1,980 supporters top 3."
+ */
 export function boardAskText(state: GameState): string {
   const finals = state.objectives.find(o => o.kind === 'finals');
   const now = finals ? `The board asks for top ${finals.target} this season.` : 'The board sets its ladder ask when a season starts.';
   const c = state.competitions;
   const membership = c?.world ? divisionForClub(c.world, c.instances, state.clubId) : undefined;
-  const step = membership ? leagueAskStepUp(state, membership.instance.entrantIds) : null;
+  if (!membership) return now;
+  const field = membership.instance.entrantIds;
+  const today = leagueFinalsTop(state, field);
+  const step = leagueAskStepUp(state, field);
+  if (finals?.target !== undefined && today < finals.target)
+    return `${now} At today's count it would be top ${today}${step ? `, and at ${supportersText(step.reputation)} supporters top ${step.top}` : ''}.`;
   return step ? `${now} At ${supportersText(step.reputation)} supporters the ask steps up to top ${step.top}.` : now;
 }
 
 /** The count's lines: what moves it, then what it already does. */
+const OUTREACH_GAINS = [...new Set(Object.values(OUTREACH_DAYS).map(d => d.supporters))].sort((a, b) => a - b);
 export const SUPPORTERS_MOVES = [
   'Results move them: a title, a top-four finish, finals wins, the board\'s objectives and cup wins bring them in; a bottom-four finish sends some home.',
   'News choices can win or lose a few.',
-  'Each off-season the count settles a tenth of the way back toward 1,200.',
-  'An outreach day brings 30 or 60.',
+  `Each off-season the count settles ${Math.round(REP_DECAY * 100)}% of the way back toward ${supportersText(REP_BASELINE)}.`,
+  `An outreach day brings ${OUTREACH_GAINS.map(n => fmtSupporters(n)).join(' or ')}.`,
 ];
 
 function alreadyDoes(state: GameState): string[] {
   return [
     'The crowd: home crowds and the fans on the grounds follow the count. Match cash does not.',
-    'Recruits: the free-agent list is about one rating point better for every 300 supporters above 1,200, each time it refreshes.',
+    `Recruits: the free-agent list is about one rating point better for every 300 supporters above ${supportersText(REP_BASELINE)}, each time it refreshes.`,
     `The board: ${boardAskText(state)}`,
   ];
 }
@@ -89,7 +100,7 @@ export function openSupportersScreen(): HTMLElement | null {
   let message = '';
 
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank', attrs: { 'data-supporters-sub': '' } });
-  const info = el('div', { class: 'nrl-sup-info', attrs: { 'data-supporters-info': '' } });
+  const info = el('div', { class: 'nrl-sup-info', attrs: { 'data-supporters-info': '', tabindex: '0', 'aria-label': 'Supporters' } });
   const daysCol = el('div', { class: 'nrl-drills-list', attrs: { role: 'radiogroup', 'aria-label': 'Outreach days' } });
   const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', 'data-supporters-status': '' } });
   const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-supporters-summary': '' } });
@@ -102,7 +113,8 @@ export function openSupportersScreen(): HTMLElement | null {
     const locked = block?.reason === 'locked';
     const tile = el('button', {
       class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}`,
-      attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-outreach-day': day.id, ...(block ? { 'data-outreach-block': block.reason } : {}) },
+      attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-outreach-day': day.id, ...(block ? { 'data-outreach-block': block.reason } : {}),
+        ...(locked ? { 'aria-disabled': 'true' } : {}) },
     },
     el('span', { class: 'nrl-drills-name', text: day.name }),
     el('span', { class: 'nrl-drills-effect', text: `+${day.supporters} supporters${day.needsHomeGame ? ' · home weeks' : ''}` }),
@@ -130,7 +142,9 @@ export function openSupportersScreen(): HTMLElement | null {
       el('h3', { class: 'nrl-sup-h', text: 'Milestones' }),
       next
         ? el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-next': next.milestone.id } },
-          `Next: ${next.milestone.name} at ${fmtSupporters(next.milestone.supporters)}, ${fmtSupporters(next.short)} short. Brings ${milestoneBrings(next.milestone)}.`)
+          next.short > 0
+            ? `Next: ${next.milestone.name} at ${fmtSupporters(next.milestone.supporters)}, ${fmtSupporters(next.short)} short. Brings ${milestoneBrings(next.milestone)}.`
+            : `${next.milestone.name}: ${fmtSupporters(next.milestone.supporters)} reached. It lands when the week settles, and brings ${milestoneBrings(next.milestone)}.`)
         : el('p', { class: 'nrl-sup-line', text: 'Every milestone reached. The whole town knows the song.', attrs: { 'data-supporters-next': '' } }),
       el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-reached': '' } },
         reached.length ? `Reached: ${reached.map(m => m.name).join(', ')}.` : 'None reached yet.'),

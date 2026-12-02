@@ -97,7 +97,7 @@ export function generateLeagueObjectives(state: GameState, fieldIds: readonly st
 export function leagueFinalsTop(state: Pick<GameState, 'reputation' | 'settings' | 'clubId' | 'competitions'>, fieldIds: readonly string[]): number {
   const size = new Set(fieldIds).size;
   const bigThree = bigThreeOf(state.competitions?.world);
-  const giants = fieldIds.filter(id => id !== state.clubId && bigThree.has(id)).length;
+  const giants = [...new Set(fieldIds)].filter(id => id !== state.clubId && bigThree.has(id)).length;
   const scaled = Math.round(finalsTarget(state) * size / 16);
   return Math.max(1, Math.min(size - 1, Math.max(scaled, giants + 1)));
 }
