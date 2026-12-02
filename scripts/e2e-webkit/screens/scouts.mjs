@@ -238,11 +238,24 @@ export async function runScouts(browser) {
         if (first !== pin.id) rec.problems.push(`${size} found: the first row is ${first}, not the Bush Bus recruit ${pin.id}`);
         const chip = (await page.locator(`${row} [data-recruit-found]`).textContent())?.trim();
         if (chip !== `Found by ${pin.finder.split(' ').pop()}`) rec.problems.push(`${size} found: the chip reads "${chip}"`);
-        rec.problems.push(...(await fitProblems(page, row, '[data-recruit-found], [data-age], .nrl-row-action')).map((p) => `${size} found: ${p}`));
+        // The chip may cut with an ellipsis (checked against its cell below), so fitProblems reads the rest.
+        rec.problems.push(...(await fitProblems(page, row, '[data-age], .nrl-row-action')).map((p) => `${size} found: ${p}`));
         // The name gives way to the chip, but keeps at least its 3em.
         const name = await page.locator(`${row} .nrl-row-name`).evaluate((n) => ({ w: n.clientWidth, em: parseFloat(getComputedStyle(n).fontSize), cut: n.scrollWidth > n.clientWidth + 1, text: n.textContent }));
         if (name.w < 3 * name.em - 1) rec.problems.push(`${size} found: the name is squeezed to ${name.w}px`);
-        rec.notes.push(`${size} found: "${chip}", name "${name.text}" ${name.cut ? 'cut' : 'whole'} at ${name.w}px`);
+        // The chip stays inside the name cell and never reaches the POS cell (it may cut with an ellipsis).
+        const box = await page.locator(row).evaluate((r) => {
+          const rect = (n) => { const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+          const c = r.querySelector('[data-recruit-found]');
+          return { chip: rect(c), cell: rect(r.querySelector('.nrl-recruit-who')), pos: rect(r.querySelector('.nrl-row-pos')), cut: c.scrollWidth > c.clientWidth + 1 };
+        });
+        const r1 = (n) => Math.round(n * 10) / 10;
+        const overlaps = box.chip.left < box.pos.right && box.chip.right > box.pos.left && box.chip.top < box.pos.bottom && box.chip.bottom > box.pos.top;
+        if (box.chip.right > box.cell.right + 0.5) rec.problems.push(`${size} found: the chip ends at ${r1(box.chip.right)}, past the name cell's ${r1(box.cell.right)}`);
+        // The chip cuts only once the name has given all it can (its 3em).
+        if (box.cut && name.w > 3 * name.em + 1) rec.problems.push(`${size} found: the chip is cut while the name still has ${name.w}px`);
+        if (overlaps) rec.problems.push(`${size} found: the chip (${r1(box.chip.left)}–${r1(box.chip.right)}) overlaps the POS cell (${r1(box.pos.left)}–${r1(box.pos.right)})`);
+        rec.notes.push(`${size} found: "${chip}"${box.cut ? ' (cut)' : ''} ${r1(box.chip.left)}–${r1(box.chip.right)}, name cell ends ${r1(box.cell.right)}, POS from ${r1(box.pos.left)}; name "${name.text}" ${name.cut ? 'cut' : 'whole'} at ${name.w}px`);
         await shot(`${size}-found`);
       }
     } catch (e) {

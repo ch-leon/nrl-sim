@@ -179,8 +179,11 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-scouts-price[hidden] { display: none; }
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
-/* A Bush Bus recruit (#998): who found him, by surname so the name keeps its room. */
-.nrl-chip-found { color: var(--nrl-accent); white-space: nowrap; }
+/* A Bush Bus recruit (#998): who found him, by surname so the name keeps its room. The name gives way
+   first (to its 3em); then the chip cuts with an ellipsis rather than leave the name cell. */
+.nrl-recruit-name > .nrl-chip-found { color: var(--nrl-accent); white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* So large the chip's share is under a layout unit until the name is at its floor (a share would cut it). */
+.nrl-recruit-name-found > .nrl-row-name { flex-shrink: 100000; }
 .nrl-scouts-line { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-text-2); flex: 0 0 auto; }
 /* 956×330: the column heads (decorative; each cell says what it is) give their line to a fourth row. */
 @media (max-height: 340px) {
@@ -711,7 +714,7 @@ export function openRecruitScreen(): void {
         ...(grows ? [el('span', { class: 'nrl-recruit-grows', text: grows, attrs: { title: `Potential: ${starsLabel(potentialStars(agent))}` } })] : []),
         ...chips);
       const who = el('span', { class: 'nrl-recruit-who' },
-        el('span', { class: 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
+        el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (reach) {
         const income = structural ? 0 : weeklyIncome(s);
         const reason = overCap
