@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Club loop: the scouts' rules.** With a Scout Office placed, a League career (Card Week off) can send the scouts out mid-season for 40 Smarts, then 80, 120 and so on, back to 40 in a new season. They bring 4, 6 or 8 new players by Scout Office level, at the same quality as the yearly list, and the Recruit list of 12 is rebuilt with the new faces first. The new faces come from the scouts' own dice, so no match changes, and a reload gives the same players. Rules only: the button on the Recruit screen comes in [#994](https://github.com/ch-leon/nrl-sim/issues/994). Spec: `docs/specs/club-loop-stage-3a.md` (Send the scouts). [#993](https://github.com/ch-leon/nrl-sim/issues/993)
+
 - **Club loop: missions and the scouts' count saved.** Save v56 keeps Stage 3a's missions (the offers open now, when each last turned up, the one away now and a receipt for each that ended) and how many times the scouts have gone out this season. New and older careers start with none of either and play on as before. No rule reads them yet and nothing shows on screen; the scouts and the missions follow from [#993](https://github.com/ch-leon/nrl-sim/issues/993). Spec: `docs/specs/club-loop-stage-3a.md` (Save section). [#992](https://github.com/ch-leon/nrl-sim/issues/992)
 
 - **Three-player scrums in Nines.** Knock-ons and forward passes can give the other side a feed after advantage. Call The Rambo or The long ball from a retained feed, leave the decision to your half, or counterattack after a steal. Career rivals can run scrum plays on every difficulty. [PR #1004](https://github.com/ch-leon/nrl-sim/pull/1004)

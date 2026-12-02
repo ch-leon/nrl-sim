@@ -295,6 +295,20 @@ screen: SEND THE SCOUTS.
 A refresh adds no stat growth. It can lift a squad's rating by signing better
 players, limited as always by cash, the cap and squad size; #547 should watch it.
 
+Built in [#993](https://github.com/ch-leon/nrl-sim/issues/993): the rules are in
+`src/systems/recruitRefresh.ts` (`previewRefresh`, `applyRefresh`, the price and
+new-face tables) and the action in `src/systems/recruitRefreshCommit.ts`
+(`captureRefreshPreview`, `confirmRefresh`). The preview carries the new players
+themselves and the rebuilt list, so a confirm installs exactly what was previewed;
+if the Smarts, the Scout Office or the pool moved in between, confirm hands back the
+new preview instead. The count is not reset by a hook at the rollover: a saved
+`recruitRefresh.season` older than the career's season reads as none used, and the
+next refresh writes the new season. The new players take the next free
+`career-person` ids, as the yearly intake's do; if those ever ran out the scouts
+would be refused and nothing spent. Refused outside a League career with Card Week
+off, without a Scout Office, with too little Smarts, while a week is settling or a
+match is parked, or when the save fails.
+
 ## Save section
 
 Stage 3a adds two parts to `GameState.clubLoop`.
