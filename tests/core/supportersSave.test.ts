@@ -69,7 +69,7 @@ describe('a new career', () => {
   it('gives each career its own records', () => {
     const a = openClubLoop(1);
     a.supporters.reached.push('regulars');
-    a.outreach.lastRun.chaosHour = { season: 1, elapsedIntervals: 2 };
+    a.outreach.lastRun.chaosHour = 2;
     expect(openClubLoop(1)).toMatchObject(fresh);
   });
 
@@ -169,6 +169,7 @@ describe('the season start', () => {
     const s = getState();
     expect(s.season).toBe(installed.state.season + 1);
     expect(s.clubLoop.supporters.seasonStart).toBe(savedSupporterCount(s.reputation));
+    expect(s.clubLoop.supporters.seasonStart).toBe(300 + 30 * s.reputation);
     expect(validateInput(clone(s) as unknown as Loose, SAVE_VERSION)).toBeNull();
   });
 
@@ -198,8 +199,7 @@ describe('save validation', () => {
     const now = s.competitions!.calendar!.elapsedIntervals;
     expect(validateInput(clone(s) as unknown as Loose, SAVE_VERSION)).toBeNull();
     const full = withParts(s, { reached: ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'], seasonStart: 3300 },
-      { lastRun: { chaosHour: { season: 1, elapsedIntervals: 0 }, sausageSizzle: { season: 1, elapsedIntervals: now },
-        autographs: { season: 1, elapsedIntervals: now - 1 }, nanDay: { season: 1, elapsedIntervals: 1 }, karaoke: { season: 1, elapsedIntervals: 2 } } });
+      { lastRun: { chaosHour: 0, sausageSizzle: now, autographs: now - 1, nanDay: 1, karaoke: 2 } });
     expect(validateInput(full, SAVE_VERSION)).toBeNull();
   });
 
@@ -211,13 +211,6 @@ describe('save validation', () => {
     expect(validateInput(withParts(s, { seasonStart: 330 }), SAVE_VERSION)).toBeNull();
   });
 
-  it('accepts last season\'s run later than this season\'s calendar', () => {
-    const next = { ...clone(createNewGame('Next FC', 12)), season: 2 };
-    expect(validateInput(withParts(next, null, { lastRun: { karaoke: { season: 1, elapsedIntervals: 20 } } }), SAVE_VERSION)).toBeNull();
-    expect(validateInput(withParts(next, null, { lastRun: { karaoke: { season: 2, elapsedIntervals: 1 } } }), SAVE_VERSION))
-      .toBe('Invalid save data: outreach last run.');
-  });
-
   it('needs both parts from v59', async () => {
     const s = await career();
     for (const part of ['supporters', 'outreach'] as const) {
@@ -227,7 +220,6 @@ describe('save validation', () => {
   });
 
   type Case = [string, (s: GameState) => Loose, string];
-  const run = (season: number, elapsedIntervals: number): Loose => ({ season, elapsedIntervals });
   const cases: Case[] = [
     ['an unknown milestone id', s => withParts(s, { reached: ['bigCrowd'] }), 'supporter milestones'],
     ['a repeated milestone', s => withParts(s, { reached: ['regulars', 'regulars'] }), 'supporter milestones order'],
@@ -240,12 +232,11 @@ describe('save validation', () => {
     ['a missing season start', s => ({ ...clone(s), clubLoop: { ...s.clubLoop, supporters: { reached: [] } } }), 'supporters'],
     ['an extra supporters key', s => withParts(s, { count: 1200 }), 'supporters'],
     ['supporters that is not a record', s => ({ ...clone(s), clubLoop: { ...s.clubLoop, supporters: [] } }), 'supporters'],
-    ['an unknown outreach id', s => withParts(s, null, { lastRun: { fanDay: run(1, 1) } }), 'outreach last run'],
-    ['a negative last run', s => withParts(s, null, { lastRun: { chaosHour: run(1, -1) } }), 'outreach last run'],
-    ['a fractional last run', s => withParts(s, null, { lastRun: { chaosHour: run(1, 1.5) } }), 'outreach last run'],
-    ['a last run later than the calendar', s => withParts(s, null, { lastRun: { chaosHour: run(1, 99) } }), 'outreach last run'],
-    ['a last run in a later season', s => withParts(s, null, { lastRun: { chaosHour: run(2, 0) } }), 'outreach last run'],
-    ['a bare-number last run', s => withParts(s, null, { lastRun: { chaosHour: 2 } }), 'outreach last run'],
+    ['an unknown outreach id', s => withParts(s, null, { lastRun: { fanDay: 1 } }), 'outreach last run'],
+    ['a negative last run', s => withParts(s, null, { lastRun: { chaosHour: -1 } }), 'outreach last run'],
+    ['a fractional last run', s => withParts(s, null, { lastRun: { chaosHour: 1.5 } }), 'outreach last run'],
+    ['a last run later than the calendar', s => withParts(s, null, { lastRun: { chaosHour: 99 } }), 'outreach last run'],
+    ['a slot-shaped last run', s => withParts(s, null, { lastRun: { chaosHour: { season: 1, elapsedIntervals: 1 } } }), 'outreach last run'],
     ['an extra outreach key', s => withParts(s, null, { days: 1 }), 'outreach'],
     ['outreach that is not a record', s => ({ ...clone(s), clubLoop: { ...s.clubLoop, outreach: [] } }), 'outreach'],
   ];
@@ -278,7 +269,7 @@ describe('the records survive the save boundary', () => {
   it('through save, reload, export and import', async () => {
     const s = await career();
     const full = withParts(s, { reached: ['regulars'], seasonStart: 1380 },
-      { lastRun: { chaosHour: { season: 1, elapsedIntervals: 1 }, sausageSizzle: { season: 1, elapsedIntervals: 2 } } }) as unknown as GameState;
+      { lastRun: { chaosHour: 1, sausageSizzle: 2 } }) as unknown as GameState;
     expect(writeSlot(1, full)).toBe(true);
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw Error(JSON.stringify(loaded));

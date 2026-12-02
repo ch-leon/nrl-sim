@@ -169,8 +169,9 @@ export interface SupportersState {
 
 /** Stage 2's outreach days (docs/specs/club-loop-stage-2.md, Save section). */
 export interface OutreachState {
-  /** For each outreach day that has run: the slot it last ran in. */
-  lastRun: Partial<Record<OutreachDayId, CalendarSlot>>;
+  /** For each outreach day that has run: the calendar count (`elapsedIntervals`) of the
+   *  slot it last ran in. The count carries on across seasons, as `lastPaidSlot`'s does. */
+  lastRun: Partial<Record<OutreachDayId, number>>;
 }
 
 /** A new club's supporters: nothing reached, and the season started at 1,200. */

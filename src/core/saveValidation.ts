@@ -589,7 +589,8 @@ function clubLoopSponsorsProblem(state: GameState): string | null {
  * Stage 2's supporters and outreach (#984, docs/specs/club-loop-stage-2.md, Version and
  * migration). Milestones are kept in ladder order, each once. A count that has passed a
  * milestone not yet marked is fine: milestones are marked when a slot settles. A day's
- * last run, like a mission's slot, belongs to its own season.
+ * last run is a calendar count, which carries on across seasons, so it can be no later
+ * than the career's calendar.
  */
 function clubLoopSupportersProblem(state: GameState): string | null {
   const loop = state.clubLoop as unknown as Record<string, unknown>;
@@ -604,9 +605,8 @@ function clubLoopSupportersProblem(state: GameState): string | null {
   if (!record(out) || !sameKeys(out, ['lastRun'])) return 'outreach';
   const lastRun = out.lastRun;
   const now = state.competitions?.calendar?.elapsedIntervals ?? 0;
-  if (!record(lastRun) || !Object.entries(lastRun).every(([id, slot]) => oneOf(id, OUTREACH_DAY_IDS) && record(slot)
-    && sameKeys(slot, ['season', 'elapsedIntervals']) && integer(slot.season, 1, state.season) && integer(slot.elapsedIntervals)
-    && (slot.season !== state.season || slot.elapsedIntervals <= now))) return 'outreach last run';
+  if (!record(lastRun) || !Object.entries(lastRun).every(([id, n]) => oneOf(id, OUTREACH_DAY_IDS) && integer(n, 0, now)))
+    return 'outreach last run';
   return null;
 }
 
