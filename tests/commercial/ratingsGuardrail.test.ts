@@ -26,7 +26,7 @@ const footyResult = String.raw`(?:(?:the|this|that|a) )?(?:game|match|result|foo
 const gamblingActions = [
   /\bplace (?:a |your )?(?:bet|wager)\b|\b(?:bet|wager) (?:on\b|[$€£\d])/,
   // A punt is also a kick ("punt 40 metres") and a hunch ("takes a punt on the kid").
-  new RegExp(String.raw`\bpunt (?:${stake} )?on ${footyResult}|\bpunt ${stake} on\b`),
+  new RegExp(String.raw`\bpunt (?:${stake} )?on ${footyResult}|\bpunt ${stake} on\b|\bpunt \d[\d,.]* on\b|\bpunt [$€£]\d|\bpunt (?:${stake} )?on (?:the )?(?:horses?|dogs?|races?|first try ?scorer|who wins|winner|odds|favou?rites?)\b`),
   new RegExp(String.raw`\bput .{1,40} on ${footyResult}`),
   /\bspin (?:the |a )?wheel\b|\bspin for (?:a |the )?(?:prize|reward)\b/,
   /\b(?:play|open|visit|go to|hit) (?:the |a )?(?:pokies|casino|sportsbook|slots)\b/,
@@ -135,6 +135,10 @@ describe('ratings guardrail fixtures', () => {
     'Put a few hundred on the game',
     'Put fifty bucks on Souths',
     'Have a punt on the Broncos',
+    'Have a punt on the horses',
+    'Punt 50 on the Storm',
+    'Punt $20 each way',
+    'Punt on who wins',
     'Punt $20 on the first try',
     'Have a punt on the result',
     'Bet $50 on the Storm',
