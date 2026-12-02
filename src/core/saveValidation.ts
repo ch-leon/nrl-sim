@@ -5,7 +5,7 @@ import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
-import { POSITIONS, shownStats } from '../data/player';
+import { POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
 import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
@@ -18,7 +18,9 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from './saveVersions';
+import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS } from '../data/missions';
+import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import { individualChallengeOwnerProblem } from '../systems/individualChallengeEvidence';
 import type { RunningCamp } from '../data/playerAssignments';
@@ -422,13 +424,76 @@ export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
       record(row) && record(row.league) && 'titlePrize' in row.league));
 }
 
-/** Whole-number balances and a paid-slot marker no later than the career's season (#963). */
-function validClubLoop(v: unknown, season: unknown): boolean {
-  if (!record(v) || !Object.keys(v).every(k => k === 'lastPaidSlot' || CLUB_CURRENCIES.some(c => c === k))
-    || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
+/** A club loop holding Stage 3a's missions or the scouts' count (#992). */
+export function hasMissionFields(v: Record<string, unknown>): boolean {
+  return record(v.clubLoop) && ('missions' in v.clubLoop || 'recruitRefresh' in v.clubLoop);
+}
+
+/** Exactly these keys, each present. */
+const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
+  Object.keys(v).length === keys.length && keys.every(k => k in v);
+
+/** Whole-number balances and a paid-slot marker no later than the career's season
+ *  (#963). From v56 the missions and the scouts' count are there too (#992); the
+ *  rest of their checks need the squad and calendar (`clubLoopMissionsProblem`). */
+function validClubLoop(v: unknown, season: unknown, version: number): boolean {
+  const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : [])];
+  if (!record(v) || !sameKeys(v, keys) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
   const paid = v.lastPaidSlot;
   return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
     && integer(season) && paid.season <= season;
+}
+
+const POSITION_GROUP_IDS: readonly unknown[] = [...new Set(Object.values(POSITION_GROUPS))];
+
+/**
+ * Stage 3a's missions and the scouts' count (#992, docs/specs/club-loop-stage-3a.md,
+ * Version and migration). Calendar counts belong to their own season: this season's
+ * can be no later than the career's calendar. Only an offer's lapse is in the future.
+ */
+function clubLoopMissionsProblem(state: GameState): string | null {
+  const loop = state.clubLoop as unknown as Record<string, unknown>;
+  const refresh = loop.recruitRefresh;
+  if (!record(refresh) || !sameKeys(refresh, ['season', 'used']) || !integer(refresh.season, 1, state.season) || !integer(refresh.used))
+    return 'club loop scouts';
+  const m = loop.missions;
+  if (!record(m) || !sameKeys(m, ['offers', 'lastOffered', 'out', 'log'])) return 'club loop missions';
+  const now = state.competitions?.calendar?.elapsedIntervals ?? 0;
+  const mission = (id: unknown): boolean => oneOf(id, MISSION_IDS);
+  const season = (v: unknown): v is number => integer(v, 1, state.season);
+  const count = (v: unknown, inSeason: unknown = state.season): v is number => integer(v) && (inSeason !== state.season || v <= now);
+  const lastOffered = m.lastOffered;
+  if (!record(lastOffered) || !Object.entries(lastOffered).every(([id, slot]) => mission(id) && record(slot)
+    && sameKeys(slot, ['season', 'elapsedIntervals']) && season(slot.season) && count(slot.elapsedIntervals, slot.season)))
+    return 'mission last offered';
+  const out = m.out;
+  if (out !== null) {
+    if (!record(out) || !sameKeys(out, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'weeksToGo', 'ask', 'smartsPaid'])
+      || !mission(out.missionId) || !text(out.playerId) || !text(out.playerName) || !oneOf(out.weeksToGo, [1, 2])
+      || !(out.ask === null || oneOf(out.ask, POSITION_GROUP_IDS)) || !integer(out.smartsPaid)) return 'mission out';
+    if (out.season !== state.season || !count(out.leftAt)) return 'mission out date';
+    const lastWeek = state.week + (out.weeksToGo as number) - 1;
+    if (lastWeek > MISSION_LAST_AWAY_WEEK) return 'mission back before the finals';
+    if (!state.squad.some(p => p.id === out.playerId)) return 'mission player';
+    if (clubReservations(state).some(r => r.playerId === out.playerId && (r.away || (r.week >= state.week && r.week <= lastWeek))))
+      return 'mission player booked';
+  }
+  const offers = m.offers;
+  if (!Array.isArray(offers) || !offers.every(o => record(o) && sameKeys(o, ['missionId', 'offeredAt', 'lapsesAfter', 'why'])
+    && mission(o.missionId) && oneOf(o.why, MISSION_OFFER_REASONS) && count(o.offeredAt) && integer(o.lapsesAfter, o.offeredAt as number)))
+    return 'mission offers';
+  const offered = offers.map(o => (o as Record<string, unknown>).missionId);
+  if (!unique(offered) || (out !== null && offered.includes(out.missionId))) return 'mission offers';
+  const reward = (r: unknown): boolean => record(r) && oneOf(r.kind, MISSION_REWARD_KINDS)
+    && (r.kind === 'cash' ? sameKeys(r, ['kind', 'amount']) && integer(r.amount)
+      : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
+  if (!Array.isArray(m.log) || !m.log.every(e => record(e)
+    && sameKeys(e, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'backAt', 'calledHome', 'reward'])
+    && mission(e.missionId) && text(e.playerId) && text(e.playerName) && season(e.season)
+    && count(e.leftAt, e.season) && count(e.backAt, e.season) && e.backAt >= e.leftAt && typeof e.calledHome === 'boolean'
+    && (e.calledHome ? e.reward === null : reward(e.reward))))
+    return 'mission log';
+  return null;
 }
 
 /** Validate structures a migration reads before it can spread/map/dereference
@@ -502,7 +567,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
   if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
-  if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season)) return fail('club loop');
+  if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season, version)) return fail('club loop');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');
@@ -576,6 +641,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (!Array.isArray(v.history) || !v.history.every(record)) return fail('history');
   const assignmentProblem = assignmentOwnerProblem(v as unknown as GameState) ?? individualChallengeOwnerProblem(v as unknown as GameState,runningChallenge);
   if (assignmentProblem) return fail(assignmentProblem);
+  if (version >= MISSIONS_SAVE_VERSION) {
+    const missions = clubLoopMissionsProblem(v as unknown as GameState);
+    if (missions) return fail(missions);
+  }
 
   if (version >= 5 && (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record))) return fail('board');
   if (version >= 7 && (!record(v.eventDeck) || !integer(v.eventDeck.rng, 0, 0xffffffff) || !Array.isArray(v.eventDeck.pending) || !v.eventDeck.pending.every(record) || !Array.isArray(v.eventDeck.modifiers) || !v.eventDeck.modifiers.every(isActiveModifier) || !record(v.eventDeck.cooldowns) || !integer(v.eventDeck.lastDrawn))) return fail('eventDeck');

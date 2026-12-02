@@ -28,6 +28,7 @@ export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
   if (!clubLoopOn(state) || !slotAfter(slot, state.clubLoop.lastPaidSlot)) return state;
   const made = weeklyProduction(state.facilities);
   return { ...state, clubLoop: {
+    ...state.clubLoop,
     electrolytes: state.clubLoop.electrolytes + made.electrolytes,
     smarts: state.clubLoop.smarts + made.smarts,
     snags: state.clubLoop.snags + made.snags,

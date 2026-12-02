@@ -9,10 +9,11 @@ import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import { bus } from './events';
-import { ACADEMY_CLUB_SAVE_VERSION } from './saveVersions';
+import { MISSIONS_SAVE_VERSION } from './saveVersions';
+import type { MissionId, MissionOfferReason } from '../data/missions';
 import { activePack, packForCountry, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
-import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS } from '../data/player';
+import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
 import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { BOARD, LEAGUE, DEFAULT_DIFFICULTY, difficultyMultipliers, type Difficulty } from '../config';
 import { FINANCE_STARTING_CASH } from '../data/financeRules';
@@ -86,20 +87,61 @@ export interface PlacedFacility {
   x: number; y: number; // grid origin (top-left of footprint)
 }
 
+/** A League slot: the season and the calendar's elapsedIntervals at that slot. */
+export interface CalendarSlot { season: number; elapsedIntervals: number }
+
+/** A mission on offer now (#992): it turned up at `offeredAt` and lapses after
+ *  `lapsesAfter`, both this season's calendar counts. */
+export interface MissionOffer { missionId: MissionId; offeredAt: number; lapsesAfter: number; why: MissionOfferReason }
+
+/** The mission away now: who went, when, the weeks still to go, what was asked
+ *  for (a position group, or nothing) and the Smarts paid. */
+export interface MissionOut {
+  missionId: MissionId; playerId: string; playerName: string; season: number;
+  leftAt: number; weeksToGo: 1 | 2; ask: PositionGroup | null; smartsPaid: number;
+}
+
+/** What a returned mission brought. Stage 2 and 3b add their kinds. */
+export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string };
+
+/** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
+export interface MissionReceipt {
+  missionId: MissionId; playerId: string; playerName: string; season: number;
+  leftAt: number; backAt: number; calledHome: boolean; reward: MissionReward | null;
+}
+
+/** Stage 3a's missions (docs/specs/club-loop-stage-3a.md, Save section). */
+export interface MissionsState {
+  offers: MissionOffer[];
+  /** For each mission that has ever turned up: the slot it last turned up in. */
+  lastOffered: Partial<Record<MissionId, CalendarSlot>>;
+  out: MissionOut | null;
+  log: MissionReceipt[];
+}
+
 /**
  * The club loop (#963, docs/specs/club-loop-stage-1.md): the whole-number
  * currencies the buildings make each League slot, owned by the career. Stage 1
- * only keeps them; nothing pays out or spends yet. Later stages add their parts.
+ * keeps the balances; Stage 3a (#992) adds missions and the scouts' count.
  */
 export type ClubLoopState = Record<ClubCurrency, number> & {
-  /** The last League slot already paid: the season and the calendar's
-   *  elapsedIntervals at that slot. A new or migrated career marks its current one. */
-  lastPaidSlot: { season: number; elapsedIntervals: number };
+  /** The last League slot already paid. A new or migrated career marks its current one. */
+  lastPaidSlot: CalendarSlot;
+  missions: MissionsState;
+  /** How many times the scouts have gone out in `season`. */
+  recruitRefresh: { season: number; used: number };
 };
 
-/** Nothing banked, and the slot the career is on marked as paid so it is never paid twice. */
+/** No offers, nothing out and an empty log. */
+export function openMissions(): MissionsState {
+  return { offers: [], lastOffered: {}, out: null, log: [] };
+}
+
+/** Nothing banked, the slot the career is on marked as paid so it is never paid
+ *  twice, no missions and no refreshes used this season. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
-  return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals } };
+  return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
+    missions: openMissions(), recruitRefresh: { season, used: 0 } };
 }
 
 export interface LadderRow {
@@ -148,8 +190,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = ACADEMY_CLUB_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = MISSIONS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';

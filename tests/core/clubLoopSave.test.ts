@@ -20,9 +20,9 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('a new career', () => {
   it('starts with nothing banked and its opening slot marked as paid', () => {
-    expect(SAVE_VERSION).toBe(ACADEMY_CLUB_SAVE_VERSION);
-    expect(CLUB_LOOP_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
-    expect(createNewGame('Loop FC', 7).clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
+    expect(CLUB_LOOP_SAVE_VERSION).toBeLessThan(ACADEMY_CLUB_SAVE_VERSION);
+    expect(ACADEMY_CLUB_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
+    expect(createNewGame('Loop FC', 7).clubLoop).toMatchObject({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
   });
 
   it('starts a League career the same way', async () => {
@@ -50,8 +50,7 @@ describe('v53 migration', () => {
     const old = { ...withoutClubLoop(clone(s)), version: 50 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
-    expect(result.state.clubLoop).toEqual({ electrolytes: 0, smarts: 0, snags: 0,
-      lastPaidSlot: { season: s.season, elapsedIntervals: 3 } });
+    expect(result.state.clubLoop).toEqual(openClubLoop(s.season, 3));
     expect(withoutClubLoop(result.state)).toEqual(withoutClubLoop(s));
   });
 
@@ -91,7 +90,7 @@ describe('save validation', () => {
 });
 
 describe('the balances and marker survive the save boundary', () => {
-  const banked = { electrolytes: 37, smarts: 12, snags: 5, lastPaidSlot: { season: 1, elapsedIntervals: 0 } };
+  const banked = { ...openClubLoop(1), electrolytes: 37, smarts: 12, snags: 5 };
 
   it('through save and reload', async () => {
     const s = { ...(await leagueSlotState()), clubLoop: banked };
@@ -125,7 +124,7 @@ it('pays each settled League slot once, saved with its marker (#965)', async () 
   expect(addFacility('videoRoom', 3, 0, 2)).not.toBeNull();
   setState({ clubLoop: { ...getState().clubLoop, electrolytes: 9 } });
   for (let i = 0; i < 4; i++) playSlot();
-  const paid = { electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
+  const paid = { ...openClubLoop(1), electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
   expect(getState().clubLoop).toEqual(paid);
   // The settled slots were autosaved with the balances and the marker together.
   expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(paid);
