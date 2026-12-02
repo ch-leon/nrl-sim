@@ -1,7 +1,8 @@
 import { careerActionClock } from '../core/season';
 // Real club-to-club transfers: quote without writes, then revalidate and commit once.
 import { getState, setState, stateInstallation, type GameState, type Player } from '../core/state';
-import { bus } from '../core/events';
+import { bus, type Events } from '../core/events';
+import { returnDepartingGear } from './gear';
 import { getActiveSlot } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
@@ -22,7 +23,7 @@ export interface SaleOffer {
 }
 type Refusal = { ok: false; reason: string; message: string };
 export type SalePreview = { ok: true; offer: SaleOffer; buyerCommitments: { season: number; used: number; cap: number }[] } | Refusal;
-export type SaleTransition = { ok: true; state: GameState; offer: SaleOffer } | Refusal;
+export type SaleTransition = { ok: true; state: GameState; offer: SaleOffer; notices: Events['ui:notify'][] } | Refusal;
 const refuse = (reason: string, message: string): Refusal => ({ ok: false, reason, message });
 const validMoney = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
 function fingerprint(p: Player): string {
@@ -140,7 +141,8 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
       captain: state.lineup.captain === playerId ? null : state.lineup.captain,
       kicker: state.lineup.kicker === playerId ? null : state.lineup.kicker } } : {}) };
   if (ownSeller || ownBuyer) next = bookPlayerMovement(next, ownSeller ? fee : -fee, 'transfers', clock);
-  return { ok: true, state: next, offer };
+  const returned = returnDepartingGear(next, ownSeller ? [p] : []);
+  return { ok: true, ...returned, offer };
 }
 export function applyPlayerSale(state: GameState, offer: SaleOffer): SaleTransition {
   const clock = careerActionClock(state);
@@ -159,6 +161,7 @@ export function confirmPlayerSale(offer: SaleOffer): SignResult {
     return refuse('stale-offer','The career changed. Review the sale again.');
   const result = applyPlayerSale(state, offer); if (!result.ok) return result;
   setState(result.state);
+  for (const notice of result.notices) bus.emit('ui:notify', notice);
   bus.emit('money:changed', { delta: offer.fee, reason: `sell:${offer.playerId}`, balance: result.state.money, booked: true, stamp: { season: offer.season, week: offer.week } });
   const buyer = result.state.league.clubs.find(c => c.id === offer.buyerId)!;
   const player = buyer.squad!.find(p => p.id === offer.playerId)!;
