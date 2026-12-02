@@ -144,8 +144,9 @@ a new rate.
   club met twice a season. The row names it ("Beat the Scorpions in the league").
   It can change when the club changes division. What the rest of the game calls a
   derby is not changed.
-- A club with no rival in its division (no ground location) gets "win three league
-  matches" as the pizza quest.
+- A club with no rival in its division gets "win three league matches" as the
+  pizza quest. That is any club whose own ground, or every other ground in its
+  division, has no map location, which today is every UK career.
 
 ## Approaching a sponsor
 
@@ -224,7 +225,7 @@ it once Stage 3b's sit-downs exist.
 - **While the offer is open**, sit-downs with that sponsor carry on. The lunch's
   preview says how many steps it will add: two, or one if only one is left. Steps
   never run past the end of the bar. If the sponsor signs first, the lunch can't be
-  taken and the offer lapses in its own time.
+  taken (reason `signed`) and the offer lapses in its own time.
 - **Too few Snags** is the lunch's "can't afford" reason, counted in Snags (Stage
   3a's other missions count Smarts).
 - **While he is at lunch**, sit-downs with that sponsor are closed (`at-lunch`:
@@ -369,8 +370,10 @@ one: other stages are being planned at the same time.
 - Save validation refuses an unknown sponsor or quest id, a repeated signed id, a
   sponsor both signed and part-courted, a step count that is zero, fractional or
   at or past the sponsor's total, a quest count that is negative, fractional or
-  past its target, and a `lastSitDown` later than the career's calendar. It accepts
-  more signed sponsors than sign spaces, because a board can be removed. Load,
+  past its target, and a `lastSitDown` later than the career's calendar. It refuses a
+  `lunched` id that is repeated or is not one of the four lunch sponsors, and a
+  Long Lunch that is out while `lunched` is empty (from #1002). It accepts more
+  signed sponsors than sign spaces, because a board can be removed. Load,
   import and export use the same checks.
 
 ## On screen
@@ -453,9 +456,9 @@ pay more on top and are left out. These are estimates; #1025 replaces them with 
   and Stage 2's outreach can use about 10 of them, so early on a sit-down is a
   choice against an outreach day. A built-up club makes about 32 a week and
   outreach uses about 11, so sponsors soak up Stage 2's spare Snags for a couple
-  of seasons. The whole list is about four seasons' work: Snags are the wait
-  early, supporters late. Once it is signed the spare comes back, and the Dim Sim
-  adds 50 a season to it.
+  of seasons. A rough count puts the whole list at about four seasons (#1025
+  reports the real figure): Snags are the wait early, supporters late. Once it is
+  signed the spare comes back, and the Dim Sim adds 50 a season to it.
 - Bolts & All's 10% is worth $9,000 on a level-3 Grandstand and nothing to a club
   that has finished building.
 
