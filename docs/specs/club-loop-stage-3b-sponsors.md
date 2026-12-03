@@ -6,7 +6,9 @@ The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 20
 the hardware discount (#1022), the Sponsors screen with its News lines (#1023), the
 News deck change (#1024) and the QA coaches with the checked season table (#1025)
 are built. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
-the missions half is [Stage 3a](club-loop-stage-3a.md).
+the missions half is [Stage 3a](club-loop-stage-3a.md). Taking a sign down
+([#1062](https://github.com/ch-leon/nrl-sim/issues/1062), approved 4 December 2026)
+came after play-testing.
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter
 milestone or a quest (the first needs only a Sponsor Board), is won over by
@@ -42,7 +44,7 @@ Leon's choices on 2 December 2026. A section that depends on one cites its numbe
 | 1 | How sponsors sit beside the Sponsor Board | The board is where the signs hang: 3, 5 or 8 sign spaces by level. Its own cash stays as it is |
 | 2 | How much a full list pays | About 15% on top of a season's match income |
 | 3 | How fast a sponsor can be courted | One sit-down a week, across all sponsors |
-| 4 | Do sponsors stay? | Yes, for good |
+| 4 | Do sponsors stay? | Yes, until the coach takes the sign down (changed by Leon on 4 December 2026, [#1062](https://github.com/ch-leon/nrl-sim/issues/1062); see Taking a sign down). Nothing renews or expires on its own |
 | 5 | Which News cards become named sponsors | The car yard, the food truck and the pizza shorts. The jumper deal and the two "sponsor's upset" cards stay |
 | 6 | How a quest works | Always on, shown on the sponsor's row, no deadline and no way to fail |
 | 7 | The sports store before gear exists | Ship it now, paying cash, with its gear line marked as coming. Stage 4's #1014 has since landed: the line names the boots |
@@ -196,6 +198,7 @@ sit-down, built the way Stage 1's drill action and Stage 2's outreach action are
 - The last step signs the sponsor. It takes a sign space and pays from the next
   match that kicks off. Its perk starts at once.
 - Signed sponsors stay signed (decision 4). Nothing renews and nothing expires.
+  The coach can take a sign down (#1062, Taking a sign down, below).
 - A part-filled bar is kept for as long as it takes.
 
 `sponsorOptions` gives every sponsor its state, and the reason it can't be
@@ -254,6 +257,48 @@ Built in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019), in
   preview is refused as `too-soon`, or `signed` if it signed.
 - A Card Week career is refused (`off`). No dice, no cash, and no stat, XP, morale
   or supporter change.
+
+### Taking a sign down
+
+Approved by Leon on 4 December 2026
+([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)), after play-testing found
+Sheds FM could hold a level-1 sign space for good (For Leon, item 2). Early-season
+sponsor money did not change.
+
+- **Who.** Any signed sponsor: one with a sign space, one past the last space, and
+  one whose board is gone.
+- **Free, any week.** No Snags, no cash and no cooldown. It does not use the week's
+  sit-down, and a sit-down the same week (before or after) is allowed: freeing a
+  space for someone else is the point.
+- **What changes.** The id leaves `sponsors.signed`; the rest keep their order. Its
+  `sponsors.steps` entry is cleared, so its bar reads 0. Nothing else is written.
+- **What follows, by the rules already here.** Its cash stops from the next
+  kick-off and its perk at once (`payingSponsors`, `sponsorPerkOn`). If a signed
+  sponsor was waiting past the last space, the first of them, in signing order,
+  now holds a space and pays and gives its perk.
+- **What stays.** Gear it handed over stays in the kit bag. Its unlock stays done
+  (a milestone reached or a quest done is never undone), so it can be approached
+  again at once. A Long Lunch already had with it stays had (`lunched` keeps the
+  id), so it never asks again. `lastSitDown`, the quests and what it paid this
+  season (on the season's match receipts) are unchanged; the Sponsors screen's
+  season total still counts it, and its row no longer reads "Signed".
+- **Signing again.** Sit-downs fill its bar from 0 and the last step signs it as
+  before, at the end of the signing order. Its gear is not handed over a second
+  time: `sponsorGearOnSigning` gives null and `grantGear` adds nothing for an
+  item the club owns.
+- **Preview and confirm.** `previewSignDown(state, id)` in `src/systems/sponsors.ts`
+  is the one calculation: the signing order and sign spaces it was taken on,
+  whether the sponsor held a space, who goes up in its place (`slidesIn`), whether
+  a space comes free (`freesSpace`), and the gear that stays (`gearKept`).
+  `dropSponsor(state, id)` applies it. `captureSignDownPreview` and
+  `confirmSignDown` in `src/systems/sponsorCommit.ts` save it the way a sit-down is
+  saved: the drill holds refuse it (`held`, "Finish the current match and week
+  before taking a sign down."), a preview from another order or board, or not
+  captured here, comes back as `changed` with the new one, a sponsor no longer
+  signed is `not-signed`, and a failed save changes nothing (`storage`). A Card
+  Week career is refused (`off`).
+- **No save change.** No new field and no new save version: a career with the
+  sign down is a career that never signed it, apart from what stays above.
 
 ## The Long Lunch
 
@@ -621,8 +666,10 @@ sponsors, three quests, the four lunch sponsors and the sign-space table in
 - **A sit-down.** Pick a sponsor, see the price, the Snags left and the bar before
   and after, then confirm or cancel. The step that signs shows what the sponsor
   pays and gives.
-- **News lines and toasts** when a sponsor unlocks (milestone or quest), and when
-  one signs.
+- **Taking a sign down** (#1062). Pick a signed sponsor and take its sign down,
+  after a confirm with Cancel.
+- **News lines and toasts** when a sponsor unlocks (milestone or quest), when
+  one signs, and when a sign comes down.
 - **Match report.** Each sponsor's payment by name, under the match's cash.
 - **Supporters screen.** A milestone's "what it brings" line names its sponsor.
 - **Build and the facility card.** The Sponsor Board says its sign spaces now and
@@ -693,6 +740,20 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   third, and the match result that wins the derby (`sponsorUnlockNotices`, which
   compares the career before and after). Dazza's opens with the board and posts
   nothing. The lines are in `src/data/sponsorCopy.ts`.
+- **Taking a sign down** ([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)).
+  With a signed sponsor picked (with a space, without one, or with the board gone),
+  TAKE SIGN DOWN stands in SIT DOWN's place in the header. Its confirm, "Take the
+  Sheds FM sign down?", says "Their cash and their perk stop now. It costs nothing
+  to take it down." ("Their perk stops now." for Sheds FM), "Want them back later?
+  Sit-downs again, from an empty bar.", and, when they hold true, "The Sports
+  Store Specials they handed over stays in the kit bag.", "<name> has been waiting
+  for a space. Their sign goes up in its place.", "That frees a space on the
+  board." or "Their sign had no space on the board, so no space comes free."
+  Cancel changes nothing; "Take it down" saves it and the screen shows the board
+  as it now is. News and a toast say "The Sheds FM sign is down. No hard feelings.
+  Mostly." with " A space is free on the board." or " <name> goes up in its
+  place." The season's "paid" line keeps counting what a sponsor paid before its
+  sign came down. The lines are in `SIGN_DOWN_COPY` in `src/data/sponsorCopy.ts`.
 - **Supporters screen.** A milestone's line ends "…, and The Wandering Dim Sim
   will take a sit-down" for the four milestones that open a sponsor.
 - **Build and the facility card.** In a club loop career the Sponsor Board's tile
@@ -702,14 +763,16 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
 - **The Guide.** The Money page gets a Sponsors section in a club loop career: the
   board and its sign spaces, sit-downs, quests, every sponsor with how it opens,
   its bar, its pay and its perk, what pays when, and what happens when the board
-  goes. It says the drill prices and outreach gains quoted elsewhere in the Guide
+  goes, and taking a sign down (#1062). It says the drill prices and outreach gains quoted elsewhere in the Guide
   are the usual ones, before any perk.
 - **Office.** Sponsors is the thirteenth tile in a club loop career, which is a
   fourth row. On a phone on its side the four rows sit closer (50px tiles, no
   OFFICE heading) so Save & quit still shows whole; other careers are as before.
 - **Phone.** `scripts/e2e-webkit/screens/sponsors.mjs` (`--sponsors-only`, in the
   screens group) plays the issue's "done when" at 667×375 and 844×390, at normal
-  and large text.
+  and large text. Since #1062 it also takes Sheds FM's sign down from a full
+  level-1 board (Cancel first, then confirm), sees the space free, finds Dazza's
+  open to a sit-down, and reloads to find the board as it was left.
 
 ## Season table
 
@@ -947,7 +1010,10 @@ decision:
 2. **Sheds FM can take a level-1 sign space for good.** It pays no cash, sponsors
    stay signed, and a level-1 board holds three. A coach who signs it third (the
    scripted clubs do) shuts the Dim Sim out until a level-2 board: $5,040 a season
-   in Local, not $7,280.
+   in Local, not $7,280. Answered by
+   [#1062](https://github.com/ch-leon/nrl-sim/issues/1062): the coach can take a
+   sign down (Taking a sign down). The money here is unchanged until Leon has
+   play-tested it.
 3. **The first season pays about 2% at a new club**: $2,880 to $3,040 in Local.
    The three News cards these sponsors replaced paid $5,000, $2,000 and up to
    $8,000 when they turned up.
