@@ -7,7 +7,7 @@
 // likely to move in step. "How Nines works" is its own file, nines.ts, so the
 // match session can update it alone. No Phaser, no DOM.
 
-import { GEAR } from '../../data/gear';
+import { GEAR, gearDef } from '../../data/gear';
 import { gearSourceText } from '../gearCopy';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/league/presets';
 import { NINES } from '../../match/league/rules';
@@ -412,6 +412,7 @@ export const CLUB_LOOP_GUIDE = {
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
     const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell;
+    const SCARF = gearDef('nansScarf');
     const tellSupporters = t.reward.kind === 'supporters' ? t.reward.amount : 0;
     const lunchNames = LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name.replace(/'/g, '’')).join(', ');
     const lunchSteps = l.reward.kind === 'sponsorProgress' ? l.reward.steps : 0;
@@ -423,6 +424,7 @@ export const CLUB_LOOP_GUIDE = {
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Smarts (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
+        `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
       ],
     };
   },

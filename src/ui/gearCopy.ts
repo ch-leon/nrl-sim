@@ -1,13 +1,11 @@
 import type { GameState } from '../core/state';
-import { gearDef, GEAR_SOURCE_TEXT, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { gearDef, GEAR_SOURCE_TEXT, type GearDef, type GearId } from '../data/gear';
 import { clubLoopOn } from '../systems/clubLoop';
 import type { GearPreview } from '../systems/gear';
 
-// Keep this marked until the gear reward in #1013 is connected. The two sponsors hand theirs over (#1014).
-const pendingSources: readonly GearSource[] = ['showAndTell'];
-
+// Every source hands its item out: the sponsors since #1014, Show and Tell since #1013.
 export function gearSourceText(item: GearDef): string {
-  return `${GEAR_SOURCE_TEXT[item.source]}${pendingSources.includes(item.source) ? ' · Not yet' : ''}`;
+  return GEAR_SOURCE_TEXT[item.source];
 }
 
 export function gearPrizeText(state: GameState, id: GearId, condition: string): string | null {

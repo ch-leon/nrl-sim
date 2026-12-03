@@ -5,8 +5,8 @@ the eight choices listed under Decisions. The catalogue and saved kit bag (#1006
 the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
 four injury, ban and drill effects (#1008), the Kit bag screen and wearer
 displays (#1011) and the boot deal and White Boots payouts (#1009) are built.
-The first five gear rewards are available through #1012, and the two sponsor
-items through #1014. Nan's Scarf (#1013) is the one still to come.
+The first five gear rewards are available through #1012, the two sponsor
+items through #1014, and Nan's Scarf, the last, through #1013. All nine issues are built.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
@@ -28,12 +28,12 @@ spec also pointed the roadmap and the two older gear specs at it.
 | [#1010](https://github.com/ch-leon/nrl-sim/issues/1010) | Old Bluey's Scrum Cap at the season rollover | What gear does |
 | [#1011](https://github.com/ch-leon/nrl-sim/issues/1011) | The Kit bag screen, and gear on Squad, the player card and Lineup | On screen |
 | [#1012](https://github.com/ch-leon/nrl-sim/issues/1012) | Gear handed out by things already in the game. This switches gear on | Where gear comes from |
-| [#1013](https://github.com/ch-leon/nrl-sim/issues/1013) | Nan's Scarf, found on the Show and Tell mission (waits for [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) | Hooks |
+| [#1013](https://github.com/ch-leon/nrl-sim/issues/1013) | Nan's Scarf, found on the Show and Tell mission (built, after [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) | Hooks |
 | [#1014](https://github.com/ch-leon/nrl-sim/issues/1014) | Gear handed out by sponsors (built, after Stage 3b) | Hooks |
 
 #1006 to #1012 use only what is already in the game and can be built now, in
-order (decision 8). #1014 followed once Stage 3b's sponsors were built. #1013 is
-filed and marked as waiting.
+order (decision 8). #1014 followed once Stage 3b's sponsors were built, and #1013
+once Show and Tell (#1001) was.
 
 **Sponsor names.** This spec was written before Stage 3b and called the two gear
 sponsors "the Sports Store" and "the Physio Clinic", from the first-draft board.
@@ -173,14 +173,14 @@ anything.
 | Win a League title | Old Bluey's Scrum Cap | Yes |
 | Sign Studs & Duds Sports | Sports Store Specials | Yes (#1014) |
 | Sign Crackin' Backs Physio | Industrial Strapping Tape | Yes (#1014) |
-| The Show and Tell mission comes back | Nan's Scarf | #1001, after Stage 2 |
+| The Show and Tell mission comes back | Nan's Scarf | Yes (#1013) |
 
 - A source hands its item out the next time it happens while the club does not own
   the item. Wins from before gear existed do not count, and nothing is back-paid.
 - A source whose item is already owned pays what it pays today and nothing more.
 - Five of the eight come from things already in the game, so gear can be built and
   played before Stage 3 lands (decision 8). The two sponsor items followed in
-  #1014. Nan's Scarf sits in the Kit bag as "not yet" until #1013.
+  #1014, and Nan's Scarf in #1013. No item in the Kit bag says "Not yet" any more.
 - **The two sponsors (#1014).** The last sit-down, or a Long Lunch that finishes the
   bar, signs the sponsor and puts its item in the kit bag in the same save. The
   sponsor's row on Office ▸ Sponsors shows the item and its effect from the start,
@@ -194,7 +194,8 @@ anything.
   nothing, the scarf included. Gear adds no trigger of its own: what makes Show
   and Tell turn up is Stage 2's to decide. If the playtest shows the scarf is too
   rare, Stage 2's free `awayBus` milestone can post the offer
-  (`postMissionOffer`).
+  (`postMissionOffer`). A Show and Tell that came back before #1013 brought
+  nothing; the next one back brings the scarf (#1013, built).
 - The Moon Boot and Stage 3a's Bush Bus share a trigger, a player ruled out for
   three weeks. The Noggin Bucket can shorten a match injury before that check.
 - The Open Cup entry, the two Mick's contests and the League entry preview show
@@ -354,7 +355,7 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
   items. One the club owns has its picture, what it does and who wears it. One it
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
   Line"). The catalogue shows each effect and source, including for items the club
-  hasn’t earned. Nan's Scarf says "Not yet" until #1013. The two sponsor items name
+  hasn’t earned. Nan's Scarf said "Not yet" until #1013; nothing does now. The two sponsor items name
   their sponsor ("Sign Studs & Duds Sports", "Sign Crackin' Backs Physio").
 - **Giving gear out.** Pick an item, then a player. The confirm shows what he wears
   now, what moves where, and "Works from next week". Cancel changes nothing.
@@ -389,7 +390,13 @@ What Stage 4 needs from the stages being planned in other sessions.
 - `supporterMilestoneReached(state, id)`, already in its spec. No first-set item
   hangs on a milestone; `gotASong` leads to gear through Studs & Duds Sports,
   and `wholeTown` stays open for a later item.
-- `weeklyClubIncome` can take a named extra line (Nan's Scarf).
+- `weeklyClubIncome` can take a named extra line (Nan's Scarf). Built in #1013 as
+  the `scarfSnags` line, from `scarfSnags` in `src/systems/gear.ts` (through `wornGear`). It is
+  read when the week pays, on the career as that week settled: a wearer injured in
+  that week's match, or away that week at a camp, contest or mission (the week he
+  comes back included), earns nothing for it. Like every item, the scarf pays
+  only once it has worn in. The Supporters screen's "Each week" line names it
+  while it pays.
 - One helper that changes reputation and writes the "+30 supporters" line, so White
   Boots reads like every other source.
 
@@ -403,9 +410,17 @@ went. Stage 4 uses it as written and asks for nothing new.
 - The scarf is recorded on the club's own side, in `gear.owned[].source`, not on the
   mission receipt. Since #1005 a receipt holds one `reward` of one kind and the
   save check (`saveValidation.ts`) accepts only the kinds Stage 3a lists, so #1013
-  does not touch the missions save.
+  does not touch the missions save. The receipt still says what it brought:
+  `missionGearBrought` reads the kit bag for an item from that mission that
+  arrived in the slot the receipt came back in, so the Missions screen's receipt
+  line ends "and Nan's Scarf", and the return's News line adds "Somebody's nan sent
+  him home with a scarf. Hand-knitted. Wrong colours. Nobody's game to say." The
+  kit bag's own toast and News line ("Mick put Nan's Scarf in the kit bag. …")
+  follow, as for every item.
 - #1013 adds one line to the Show and Tell preview: the scarf and what it does, while
-  the club doesn't own it. After that the preview shows the supporters alone.
+  the club doesn't own it. After that the preview shows the supporters alone. The
+  preview carries it as `gear` on the supporters reward, so a confirm whose scarf
+  went to the kit bag in between asks again.
 - A player away on a mission keeps his gear on, and it can't be changed until he is
   back. Stage 3a already keeps an away player out of drills.
 - Only one of the club's best nine can go on a mission, so the wearer of the boot

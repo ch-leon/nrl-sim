@@ -36,8 +36,9 @@ async function checkGear(page, shot, size) {
   const tiles = bag.locator('[data-kit-item]');
   assert.equal(await tiles.count(), 8);
   assert.equal(await tiles.locator('svg').count(), 8);
-  // Only the Show and Tell scarf still waits (#1013); the two sponsors hand theirs over (#1014).
-  assert.equal(await tiles.locator('[data-kit-source]', { hasText: 'Not yet' }).count(), 1);
+  // Every source hands its item over now: the two sponsors (#1014) and Show and Tell's scarf (#1013).
+  assert.equal(await tiles.locator('[data-kit-source]', { hasText: 'Not yet' }).count(), 0);
+  assert.equal((await bag.locator('[data-kit-item="nansScarf"] [data-kit-source]').textContent()).trim(), 'The Show and Tell mission comes back');
   assert.equal((await bag.locator('[data-kit-item="sportsStoreSpecials"] [data-kit-source]').textContent()).trim(), 'Sign Studs & Duds Sports');
   assert.equal((await bag.locator('[data-kit-item="strappingTape"] [data-kit-source]').textContent()).trim(), "Sign Crackin' Backs Physio");
   const clipped = await tiles.evaluateAll(items => items.flatMap(tile => {
