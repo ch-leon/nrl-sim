@@ -94,8 +94,10 @@ describe('AI personas (#534)', () => {
     const season = loop.seasons[0]!;
     expect(season.clubLoop).toBeDefined();
     // Seed 7919, 12 weeks: 4 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
-    // (36) is the one day it can afford, booked once; its +30 is the only move in the count.
-    expect(season.clubLoop).toEqual({ supporters: 1230, snags: 12, outreachDays: 1 });
+    // (36) is the one day it can afford, booked once, for +30. #1024 took the three sponsor
+    // offers out of this career's deck, so its News moved: "Club cap, jet ski" (photo down,
+    // +1 reputation) and "A spray from across town" (left alone, +2) now add 90 more. Was 1230.
+    expect(season.clubLoop).toEqual({ supporters: 1320, snags: 12, outreachDays: 1 });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} |`);

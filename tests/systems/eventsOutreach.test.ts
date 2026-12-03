@@ -41,7 +41,8 @@ describe('the club loop deck', () => {
       expect(clubLoopOn(s)).toBe(true);
       const card = { ...s, cardWeek: newCardWeek(seed) };
       for (const c of EVENT_CARDS) {
-        if (BOOKED.includes(c.id)) expect(isEligible(c, s, now)).toBe(false);
+        // Stage 3b's three sponsor offers left the same way (#1024, eventsSponsors.test.ts).
+        if (BOOKED.includes(c.id) || c.signedAsSponsor) expect(isEligible(c, s, now)).toBe(false);
         else expect(isEligible(c, s, now)).toBe(isEligible(c, card, now));
       }
       const drawn = new Set<string>();

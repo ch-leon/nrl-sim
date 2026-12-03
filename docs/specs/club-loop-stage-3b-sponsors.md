@@ -3,8 +3,8 @@
 The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
 (work item PP-23) with the ten choices listed under Decisions. The save and list
 (#1017), quests (#1018), sit-downs (#1019), match pay (#1020), the perks (#1021),
-the hardware discount (#1022) and the Sponsors screen with its News lines (#1023) are
-built; the News deck (#1024) and QA (#1025) issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+the hardware discount (#1022), the Sponsors screen with its News lines (#1023) and
+the News deck change (#1024) are built; the QA issue (#1025) is not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
 the missions half is [Stage 3a](club-loop-stage-3a.md).
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter
@@ -467,7 +467,26 @@ Six News cards are about a sponsor today (decision 5).
   signed sponsor in their text is left for a later copy pass; until then
   `sponsorJitters` can say "the jersey sponsor" before Big Reg has signed.
 - The deck has its own dice. Taking cards out changes which News cards a career
-  draws from then on. It does not change any match.
+  draws from then on. The match dice never move, but a different card can change
+  morale, a ban or the cash, and so who takes the field, so a club loop career's
+  later results can differ, as they did in Stage 2. #1024 re-pins one seed's match
+  fingerprint for this reason (seed 577 in `tests/systems/cardWeek.test.ts`; seed
+  911 did not move, and with the three cards left in, 577's old fingerprint still
+  holds). Card Week careers draw the same cards on the same dice as before.
+- Two other pinned figures moved with the News. The League persona check
+  (`tests/qa/personas.test.ts`, seed 7919) ends on 1,320 supporters, not 1,230,
+  because its News now includes two cards that lift reputation. The Skills Camp QA
+  (`src/qa/playerAssignments.ts`) now draws "A week with the fitness guru" in its
+  trial week, a card about the club's youngest player; a booked player is never a
+  card's subject, so the card names somebody else when that player is booked. The
+  QA allows that one difference before departure and checks the card is never
+  about the booked player. The season tables measured in Stages 2 and 3a predate
+  this deck; #1025 measures the season again.
+
+Built in #1024: `signedAsSponsor` on `EventCardDef` names the sponsor that replaces
+the card (`billboardSponsor` → `dazzasUtes`, `foodTruck` → `wanderingDimSim`,
+`shortsSponsor` → `dummyHalfPizza`), and `isEligible` in `src/systems/events.ts`
+refuses such a card while `clubLoopOn`. Tests: `tests/systems/eventsSponsors.test.ts`.
 
 ## Card Week sponsor deals
 

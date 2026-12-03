@@ -278,6 +278,8 @@ export function isEligible(card: EventCardDef, state: GameState, now: number, op
   const deck = state.eventDeck;
   // Booked as an outreach day in the club loop instead (#988): never drawn there.
   if (card.bookedAsOutreach && clubLoopOn(state)) return false;
+  // Signed as a named sponsor in the club loop instead (#1024): never drawn there.
+  if (card.signedAsSponsor && clubLoopOn(state)) return false;
   if ((card.when?.offer === 'rollover') !== (opts?.rollover === true)) return false;
   if ((deck.cooldowns[card.id] ?? 0) > now) return false;
   if (deck.pending.some((p) => p.cardId === card.id)) return false;

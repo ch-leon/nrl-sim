@@ -576,8 +576,12 @@ describe('League career (#820)', () => {
     expect(isEligible(card('preseasonCamp'), atWeek(rich, 2), 2)).toBe(true);
     expect(isEligible(card('preseasonCamp'), atWeek(rich, 4), 4)).toBe(true);
     expect(isEligible(card('preseasonCamp'), atWeek(rich, 5), 5)).toBe(false);
-    expect(isEligible(card('shortsSponsor'), atWeek(s, 19), 19)).toBe(true);
-    expect(isEligible(card('shortsSponsor'), atWeek(s, 20), 20)).toBe(false);
+    // The pizza shorts keep the only 1–20 window, but a club loop career no longer draws them
+    // (#1024), so read the window off the card without its mark.
+    const { signedAsSponsor: _signed, ...shorts } = card('shortsSponsor');
+    expect(isEligible(shorts, atWeek(s, 19), 19)).toBe(true);
+    expect(isEligible(shorts, atWeek(s, 20), 20)).toBe(false);
+    expect(isEligible(card('shortsSponsor'), atWeek(s, 19), 19)).toBe(false);
     expect(isEligible(card('tvFeature'), atWeek(s, 2), 2)).toBe(false);
     expect(isEligible(card('tvFeature'), atWeek(s, 3), 3)).toBe(false);
     expect(isEligible(card('tvFeature'), atWeek(s, 5), 5)).toBe(true);
