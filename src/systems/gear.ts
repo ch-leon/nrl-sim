@@ -31,6 +31,20 @@ export function grantGear<S extends GearCareer>(state: S, gearId: GearId, source
   return { state: { ...state, clubLoop: { ...state.clubLoop, gear: { ...gear, owned } } }, alreadyOwned: false };
 }
 
+/** Club-loop rewards use the catalogue source and leave Card Week careers alone. */
+export function grantClubGear(state: GameState, gearId: GearId): GameState {
+  return clubLoopOn(state) ? grantGear(state, gearId, gearDef(gearId).source).state : state;
+}
+
+/** Announce only items added by this settlement. News listens to the same event. */
+export function gearRewardNotices(before: GameState, after: GameState): Events['ui:notify'][] {
+  const owned = before.clubLoop.gear.owned;
+  return after.clubLoop.gear.owned.filter(item => !owned.some(old => old.gearId === item.gearId)).map(({ gearId }) => {
+    const item = gearDef(gearId);
+    return { text: `Mick put ${item.name} in the kit bag. ${item.effect}`, kind: 'success' };
+  });
+}
+
 export interface WornGearView {
   item: GearDef;
   assignment: WornGear;

@@ -23,7 +23,7 @@ import { closeLeagueSeason } from '../systems/leagueCareer';
 import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
-import { payWhiteBoots } from '../systems/gear';
+import { gearRewardNotices, payWhiteBoots } from '../systems/gear';
 import { hasExecutableCupRewards, commitMatchState, payBootDeal } from '../systems/matchIncome';
 import { fmtMoney } from '../utils/money';
 import { DEV_TEST_PREFIX } from './storageKeys';
@@ -482,6 +482,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
       }, current);
     }
     if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
+    for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     const back = returns.returned;
     if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
       balance: getState().money, booked: true, stamp: {season: back.season, week}});

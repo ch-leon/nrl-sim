@@ -31,10 +31,10 @@ import { hasStaff } from './staff';
 import { applyMatchStats, recordMatchAward } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
-import { wornGear } from './gear';
+import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
+import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { autoPick, describeFills, resolveLineup } from './lineup';
-import { readLeagueMatchGear } from './gear';
 import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
@@ -162,7 +162,11 @@ function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: Re
       ? `${helmet.name} took the worst of it. ${cur.name} is out ${weeks} ${weeks === 1 ? 'week' : 'weeks'} instead of ${inj.weeks}.`
       : `${cur.name} injured — out ${weeks}w`);
   }
-  if (toasts.length > 0) setState({ squad });
+  if (squad !== state.squad) {
+    const injured = { ...state, squad };
+    const next = longInjuryIn(state, injured) ? grantClubGear(injured, 'moonBoot') : injured;
+    setState({ squad, clubLoop: next.clubLoop });
+  }
   return toasts;
 }
 
