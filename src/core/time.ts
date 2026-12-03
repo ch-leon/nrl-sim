@@ -13,7 +13,7 @@ import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { completeCamp, currentSkillsCamp, departForCamp } from '../systems/playerAssignments';
-import { getState, setState, resetForNewSeason, stateInstallation, type GameState } from './state';
+import { getState, setState, resetForNewSeason, stateInstallation, type Fixture, type GameState } from './state';
 import { bus } from './events';
 import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
@@ -23,7 +23,9 @@ import { closeLeagueSeason } from '../systems/leagueCareer';
 import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
-import { hasExecutableCupRewards, commitMatchState } from '../systems/matchIncome';
+import { gearRewardNotices, payWhiteBoots } from '../systems/gear';
+import { hasExecutableCupRewards, commitMatchState, payBootDeal } from '../systems/matchIncome';
+import { fmtMoney } from '../utils/money';
 import { sponsorUnlockNotices } from '../systems/sponsors';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
@@ -188,6 +190,7 @@ interface LeagueInterval extends IntervalCheckpoint {
   published: boolean;
   runningCamp?: RunningCamp;
   runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
+  matchGear?: { fixture: Fixture; bootDeal?: string; whiteBoots?: string };
   afterSaved?: () => void;
 }
 
@@ -195,6 +198,14 @@ let leagueInterval: LeagueInterval | undefined;
 
 function ownsInterval(interval: LeagueInterval): boolean {
   return leagueInterval === interval && interval.installation === stateInstallation();
+}
+
+/** Keep match evidence with the interval that accepted it, until all holds release. */
+export function recordLeagueMatchGear(fixture: Fixture, gear: { bootDeal?: string; whiteBoots?: string }): void {
+  const interval = leagueInterval;
+  if (interval?.kind === 'league' && ownsInterval(interval) && !interval.published && fixture.slot === interval.source.week) {
+    interval.matchGear = { fixture, ...gear };
+  }
 }
 
 export function leagueIntervalInProgress(): boolean {
@@ -417,7 +428,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   // failed settlement pays nothing and the balance saves with its marker.
   const slot = {season: settled.season, elapsedIntervals: calendar.elapsedIntervals + 1};
   const due = clubLoopSlotDue(settled, slot);
-  const paid = payClubLoopSlot(settled, slot);
+  const gear = due ? interval.matchGear : undefined;
+  const boot = gear?.bootDeal ? payBootDeal(settled, gear.fixture) : { state: settled, amount: 0 };
+  const white = payWhiteBoots(boot.state, gear?.whiteBoots);
+  const paid = payClubLoopSlot(white.state, slot);
   // A title's supporters and the off-season drift land in the close, so the club
   // loop checks milestones again on the count after both (#986).
   const closed = final ? closeLeagueSeason(paid) : paid;
@@ -461,6 +475,15 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     }
   }
   try {
+    if (gear?.bootDeal && boot.amount && current()) {
+      bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
+        booked: true, stamp: { season: settled.season, week } });
+      if (current()) bus.emitSettled('ui:notify', {
+        text: `${gear.bootDeal}'s boot deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
+      }, current);
+    }
+    if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
+    for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     const back = returns.returned;
     if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
       balance: getState().money, booked: true, stamp: {season: back.season, week}});

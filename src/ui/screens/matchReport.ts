@@ -14,6 +14,7 @@
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
+import { leagueIntervalInProgress } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
@@ -123,6 +124,7 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
 
 interface MatchReportIncome {
   ordinary?: MatchCashQuote;
+  bootDeal?: number;
   /** Club loop: what each named sponsor paid on top of `ordinary`, in signing order. Absent when none paid. */
   sponsors?: SponsorPayment[];
   cup?: {
@@ -149,6 +151,7 @@ export function readMatchReportIncome(state: GameState, saved: LeagueFixtureView
   const sponsors = receipt?.sponsors;
   return {
     ...(ordinary ? { ordinary: { ...ordinary } } : {}),
+    ...(receipt?.bootDeal ? { bootDeal: receipt.bootDeal } : {}),
     ...(ordinary && sponsors?.length ? { sponsors: sponsors.map(p => ({ ...p })) } : {}),
     ...(extra ? { cup: {
       matchBase: extra.matchBase,
@@ -443,7 +446,8 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
  * week has finished (the rest of the round is played after the whistle); the gate
  * is this home week's, as the books took it.
  */
-export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {}): HTMLElement {
+export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {},
+  readIncome?: () => MatchReportIncome | undefined): HTMLElement {
   injectOverlayStyles();
   ensurePartsStyles();
   ensureReportStyles();
@@ -529,7 +533,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
 
   const report = button('Report', () => {
     wrap.hidden = true;
-    const box = openMatchReport(r, opts);
+    const box = openMatchReport(r, opts, readIncome);
     // It takes this card's place over the same dim: a swap, with no dialog's entrance (#606).
     box.setAttribute('data-swap', '');
     // The report closes (its dimmed edge) back onto this card.
@@ -594,7 +598,7 @@ export interface ReportOpts {
   onReason?: (screen: ReasonScreen) => void;
 }
 
-function paymentSections({ ordinary, sponsors, cup }: MatchReportIncome): HTMLElement[] {
+function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportIncome): HTMLElement[] {
   const line = (label: string, value: string) => el('li', {}, el('span', { text: label }),
     el('strong', { class: 'nrl-num', text: value }));
   const section = (title: string, kind: string, ...rows: HTMLElement[]) =>
@@ -602,13 +606,15 @@ function paymentSections({ ordinary, sponsors, cup }: MatchReportIncome): HTMLEl
       el('h3', { text: title }), el('ul', {}, ...rows));
   const result: HTMLElement[] = [];
   if (ordinary) result.push(section('Ordinary match income', 'ordinary',
-    line('Total received', fmtMoney(ordinary.total + (sponsors ?? []).reduce((sum, p) => sum + p.amount, 0))), line('Base payment', fmtMoney(ordinary.base)),
+    line('Total received', fmtMoney(ordinary.total + bootDeal + (sponsors ?? []).reduce((sum, p) => sum + p.amount, 0))), line('Base payment', fmtMoney(ordinary.base)),
     ...(ordinary.home ? [line('Gate receipts', fmtMoney(ordinary.home))] : []),
     ...(ordinary.performance ? [line('Performance', fmtMoney(ordinary.performance))] : []),
     ...(ordinary.sponsor ? [line('Sponsor', fmtMoney(ordinary.sponsor))] : []),
     // The pizza shop's feed comes with its cash (#1021).
     ...(sponsors ?? []).map(p => { const feed = sponsorMatchElectrolytes([p]);
-      return line(SPONSORS[p.id].name, feed ? `${fmtMoney(p.amount)} and ${feed} ${CURRENCY_LABEL.electrolytes}` : fmtMoney(p.amount)); })));
+      return line(SPONSORS[p.id].name, feed ? `${fmtMoney(p.amount)} and ${feed} ${CURRENCY_LABEL.electrolytes}` : fmtMoney(p.amount)); }),
+
+    ...(bootDeal ? [line('Boot deal', fmtMoney(bootDeal))] : [])));
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
     ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),
@@ -618,7 +624,7 @@ function paymentSections({ ordinary, sponsors, cup }: MatchReportIncome): HTMLEl
   return result;
 }
 
-export function openMatchReport(r: MatchReport, opts: ReportOpts = {}): HTMLElement {
+export function openMatchReport(r: MatchReport, opts: ReportOpts = {}, readIncome?: () => MatchReportIncome | undefined): HTMLElement {
   injectOverlayStyles();
   ensureReportStyles();
   const colours = matchColours(r.home.id, r.away.id);
@@ -630,13 +636,14 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {}): HTMLElem
     : r.changes.length ? [el('details', { class: 'nrl-report-changes' },
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
+  const payments = readIncome?.() ?? r.payments;
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
-    ...(r.payments ? paymentSections(r.payments) : []),
+    ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
     ...(r.cardWeekPlays?.length ? [el('details', { class: 'nrl-report-changes' },
       el('summary', { text: `Card Week plays (${r.cardWeekPlays.length})` }),
@@ -687,7 +694,17 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {}): HTMLElem
       else summary.textContent = r.summary.slice(0, n - 1).join(' ');
     }
   }
-  closeWithMatch(backdrop);
+  // Full time can arrive before the other work in the slot has settled.
+  const offWeek = readIncome && payments?.ordinary && leagueIntervalInProgress() ? bus.on('week:advanced', () => {
+    offWeek?.();
+    if (!backdrop.isConnected) return;
+    const settled = readIncome();
+    if (settled?.bootDeal && settled.bootDeal !== payments.bootDeal) {
+      const updated = paymentSections(settled)[0]!;
+      scroll.querySelector('[data-match-payment="ordinary"]')?.replaceChildren(...updated.children);
+    }
+  }) : undefined;
+  closeWithMatch(backdrop, offWeek);
   return backdrop;
 }
 
@@ -720,10 +737,12 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const actual = instance?.fixtures.find(f => f.id === fixture.id);
     const saved = instance && actual ? leagueFixtureView(instance, actual) : undefined;
     const accepted = saved && sameFixtureIdentity(saved.bridge, fixture) ? saved : undefined;
+    const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
-      accepted ? readMatchReportIncome(state, accepted) : undefined);
-    if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) showFullTime(report, result, fixture, opts);
-    else openMatchReport(report, opts);
+      readIncome?.());
+    if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
+      showFullTime(report, result, fixture, opts, readIncome);
+    } else openMatchReport(report, opts, readIncome);
   };
   const offFinished = bus.on('match:finished', value => { if (!hasStructuralCalendar(getState())) reportFinished(value, false); });
   const offCommitted = bus.on('match:committed', value => reportFinished(value, true));

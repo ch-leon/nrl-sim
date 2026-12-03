@@ -11,6 +11,7 @@ import type { OpenCupEntryPreview } from '../../systems/openCupEntry';
 import { button, closeModal, el, openModal } from '../dom';
 import { signedSupporters, supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
+import { gearPrizeText } from '../gearCopy';
 
 type Offer = Omit<OpenCupOffer, 'draw'>;
 type Action = 'enter' | 'decline' | 'withdraw' | 'confirm-withdrawal' | 'cancel-withdrawal';
@@ -78,12 +79,13 @@ function roundName(round: number, count: number): string {
   return `Round ${round}`;
 }
 
-function terms(offer: OpenCupEntryPreview): HTMLElement {
+function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
   const policies = offer.definition.rewards.filter(isExecutableCompetitionRewardPolicy);
   const cash = policies.filter(policy => policy.kind === 'cash');
   const winRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'round-win');
   const titleRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'title');
   const dates = offer.dates.map(date => `Week ${date}`).join(' · ');
+  const gear = gearPrizeText(state, 'nogginBucket', 'Win a played tie');
   return el('section', { class: 'nrl-cup-panel', attrs: { 'data-open-cup-terms': '' } },
     el('h3', { text: 'Entry and prizes' }),
     el('p', { text: `Free entry through Week ${offer.deadline - 1}. The whole club enters under the same Nines rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
@@ -95,6 +97,7 @@ function terms(offer: OpenCupEntryPreview): HTMLElement {
     ...(winRep?.kind === 'reputation' && titleRep?.kind === 'reputation' ? [
       el('p', { text: `Each played win earns ${supporterChangeText(winRep.amount)}, with ${signedSupporters(titleRep.amount)} more for a played title win, up to ${supportersText(REP_MAX)} supporters.` }),
     ] : []),
+    ...(gear ? [el('p', { text: gear })] : []),
     el('p', { text: 'A played final win earns a trophy for the full registered squad at the final, including reserves. League access comes from league finals titles.' }),
     el('p', { text: 'Byes and forfeits earn no prize. After the draw, withdrawing forfeits your next actual tie on its scheduled date. A bye leaves the withdrawal queued and earlier prizes stay with your club.' }));
 }
@@ -203,7 +206,7 @@ export function openOpenCupEntry(findOpener?: () => HTMLElement | null): HTMLEle
       el('h3', { text: cupStatus(state, offer, cup) }),
       el('p', { text: statusDetail(state, offer, cup) })),
     ...(cup ? [bracket(state, cup)] : []),
-    ...(offer.lifecycle === 'unavailable' ? [] : [terms(offer)]));
+    ...(offer.lifecycle === 'unavailable' ? [] : [terms(state, offer)]));
     if (offer.canChoose) {
       if (state.cardWeek) detail.append(el('p', { text: 'Choose your side and preview player fatigue in Lineup before each Cup tie.' }));
       actions.append(makeAction('Decline cup', 'decline', false, offer.choice === 'decline'),

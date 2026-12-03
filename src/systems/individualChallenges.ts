@@ -7,6 +7,7 @@ import { shownStats } from '../data/player';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import { applyAssignmentAward } from './assignmentTraining';
 import { creditPlayerPrize } from './competitionRewards';
+import { grantClubGear } from './gear';
 import { advanceChallengeProgress, challengeCalls, challengeCheckpoint, challengeClashRoll, challengeEventSeed,
   freezeChallengeActor, initialChallengeProgress, resolveChallengeAction } from './individualChallengeEngine';
 import { CHALLENGE_POLICY_VERSION, createChallengePolicy } from './individualChallengePolicy';
@@ -18,6 +19,8 @@ export type ChallengeAction = { kind: 'book'; participantId: string } | { kind: 
 export type ChallengeRefusal = {ok:false;reason:string;message:string};
 export type ChallengeResult = {ok:true;state:GameState} | ChallengeRefusal;
 export const refuseChallenge = (reason:string,message:string): ChallengeRefusal => ({ok:false,reason,message});
+
+export const CHALLENGE_GEAR = { showground: 'quietMouthguard', invitational: 'whiteBoots' } as const;
 
 export function currentIndividualChallenge(state: GameState, edition: ChallengeEditionId): IndividualChallengeRecord | null {
   return state.competitions?.individualChallenges?.find(r=>r.editionId===edition && r.clubId===state.clubId && r.season===state.season) ?? null;
@@ -216,6 +219,7 @@ export function settleIndividualChallenge(state: GameState): GameState {
   const {player,receipt} = applyAssignmentAward(participant,edition.completionXp+(won ? edition.winnerXp : 0),
     {mode:levelPointSpendMode(state.settings.spendPointsMyself),clubFocus:awardBasis.clubFocus});
   const credited = cash ? creditPlayerPrize(state,r.season,cash) : state;
-  return replace(addBonusEventFatigue({...credited,squad:state.squad.map(p=>p.id===player.id ? player : p)}, [player.id]),
+  const rewarded = won ? grantClubGear(credited, CHALLENGE_GEAR[r.editionId]) : credited;
+  return replace(addBonusEventFatigue({...rewarded,squad:state.squad.map(p=>p.id===player.id ? player : p)}, [player.id]),
     {...r,status:'completed',revision:r.revision+1,awardBasis,award:{cash,honour:won ? edition.honour : null,xp:receipt}});
 }

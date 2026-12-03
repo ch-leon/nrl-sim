@@ -12,7 +12,7 @@ import { CHALLENGE_CALL_COST, CHALLENGE_CALL_NAMES as names, CHALLENGE_EDITIONS,
 import { challengeEngines, challengeFixture, type ChallengeContest } from '../../data/individualChallenges';
 import { challengeCheckpoint, challengeCalls, previewChallengeAction } from '../../systems/individualChallengeEngine';
 import { acknowledgeChallengeOutcome, captureChallengeAction, challengeAdvanceProblem, challengeOutcomeVisible, confirmChallengeAction, type ChallengeSelection } from '../../systems/individualChallengeCommit';
-import { closedDerbyCamp, challengeCover, challengeEntryPreview, challengeQualified, currentIndividualChallenge, type ChallengeAction, type ChallengeResult } from '../../systems/individualChallenges';
+import { CHALLENGE_GEAR, closedDerbyCamp, challengeCover, challengeEntryPreview, challengeQualified, currentIndividualChallenge, type ChallengeAction, type ChallengeResult } from '../../systems/individualChallenges';
 import { isSelectable, POSITION_SHORT } from '../../systems/lineup';
 import { ROTATE_ON_CLASS } from '../orientation';
 import { mountChallengeLane, type LaneControls } from '../challengeLane';
@@ -24,6 +24,7 @@ const editions = Object.values(CHALLENGE_EDITIONS);
 const crewKit = kitFromColors(['#b83e36','#fff2be'],'showground-crew');
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBookingNote } from '../weeklyFatigue';
+import { gearPrizeText } from '../gearCopy';
 
 const inWindow = (week: number, edition: ChallengeEdition) => week >= edition.bookingStartWeek && week <= edition.bookingEndWeek;
 const rivalClub = (s: GameState, id: string) => s.league.clubs.find(c => c.id === id)?.name ?? id;
@@ -257,9 +258,11 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       }
     }
     const locked=edition.requiresFirstTitle && !challengeQualified(s);
+    const gear = gearPrizeText(s, CHALLENGE_GEAR[editionId], 'Win the contest');
     body.append(el('h3',{text:locked ? 'Invitation locked' : 'One player against Mick’s crew'}),
       paragraph(locked ? (branch ? 'Finn earns this invitation by completing derby camp.' : 'Win Break the Line to earn permanent club entry. Any eligible club player can then enter.') : 'Six clashes. Carry and defend against Gaz, Danny and Big Mick. Strong carriers and tacklers suit this physical contest.'),
       paragraph(`Free registration Weeks ${edition.bookingStartWeek}–${edition.bookingEndWeek}. Away Week ${edition.eventWeek}, back before Week ${edition.returnWeek}. ${branch && editionId === 'showground' ? 'Withdrawing closes this camp offer and the personal invitation.' : 'Cancel before departure and rebook while registration is open.'}`),
+      ...(gear ? [paragraph(gear)] : []),
       el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
         el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))),guide(edition));
     if (locked || !inWindow(s.week,edition) || s.competitions?.leagueCareer?.phase!=='active') return;
