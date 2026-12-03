@@ -3,7 +3,8 @@
 // the Snags and this week's sit-down, the eight rows with gag, dollars, perk and state;
 // the greyed list with no board; each reason in plain words; two sit-downs that sign
 // Dazza's, with Cancel, the News line and a reload; what the sponsors have paid and Big
-// Reg's Smarts; Card Week careers with no screen; the Build copy and the Guide.
+// Reg's Smarts; Card Week careers with no screen; the Build copy and the Guide; and
+// taking a sign down (#1062) with Cancel, the space it frees or who goes up, and a reload.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
@@ -348,6 +349,117 @@ describe('a sit-down', () => {
   });
 });
 
+describe('taking a sign down (#1062)', () => {
+  const dropButton = (): HTMLButtonElement => q('[data-sponsor-drop]') as unknown as HTMLButtonElement;
+  const dialogLines = (): Record<string, string> => Object.fromEntries(['stops', 'back', 'gear', 'space']
+    .map(k => [k, q('[data-sponsor-drop-dialog]')!.querySelector(`[data-sponsor-drop-${k}]`)?.textContent]).filter(([, v]) => v !== undefined));
+
+  it('Sheds FM: TAKE SIGN DOWN in SIT DOWN\'s place, Cancel keeps it, confirm frees the space, Dazza\'s can be courted, and a reload keeps it', () => {
+    install({ snags: 30, unlockAll: true, sponsors: { signed: ['wanderingDimSim', 'bigRegs', 'shedsFm'] } });
+    openSponsorsScreen();
+    expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 3 of 3 used, none free.');
+    // Nobody picked, or an unsigned sponsor: SIT DOWN only.
+    expect(dropButton().hidden).toBe(true);
+    row('dazzasUtes').click();
+    expect(dropButton().hidden).toBe(true);
+    expect(sitButton().hidden).toBe(false);
+    expect(why('dazzasUtes')).toBe(`${BOARD_FULL_TEXT} A level 2 board holds 5 signs.`);
+    row('shedsFm').click();
+    expect(dropButton().hidden).toBe(false);
+    expect(dropButton().disabled).toBe(false);
+    expect(dropButton().textContent).toBe('Take sign down');
+    expect(sitButton().hidden).toBe(true);
+    dropButton().click();
+    const dialog = q('[data-sponsor-drop-dialog]')!;
+    expect(dialog.attrs['aria-label']).toBe('Take the Sheds FM sign down?');
+    expect(dialog.textContent.startsWith('Take the Sheds FM sign down?')).toBe(true);
+    expect(dialogLines()).toEqual({
+      stops: 'Their perk stops now. It costs nothing to take it down.',
+      back: 'Want them back later? Sit-downs again, from an empty bar.',
+      space: 'That frees a space on the board.',
+    });
+    expect(q('[data-sponsor-drop-confirm]')!.textContent).toBe('Take it down');
+    q('[data-sponsor-drop-cancel]')!.click();
+    expect(q('[data-sponsor-drop-dialog]')).toBeNull();
+    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'bigRegs', 'shedsFm']);
+    expect(toasts).toEqual([]);
+    dropButton().click();
+    q('[data-sponsor-drop-confirm]')!.click();
+    expect(q('[data-sponsor-drop-dialog]')).toBeNull();
+    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'bigRegs']);
+    expect(getState().clubLoop.snags).toBe(30);
+    expect(toasts).toEqual([{ text: 'The Sheds FM sign is down. No hard feelings. Mostly. A space is free on the board.', kind: 'info' }]);
+    // The screen shows the board as it is now: a space free, Sheds FM back to an empty bar.
+    expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 2 of 3 used, 1 free.');
+    expect(row('shedsFm').attrs['data-sponsor-state']).toBe('open');
+    expect(row('shedsFm').querySelector('[data-sponsor-signed]')).toBeNull();
+    expect(row('shedsFm').querySelector('[data-sponsor-bar]')!.attrs['data-sponsor-bar']).toBe('0/3');
+    expect(dropButton().hidden).toBe(true);
+    expect(sitButton().hidden).toBe(false);
+    expect(sitButton().disabled).toBe(false);
+    // Start courting another sponsor.
+    row('dazzasUtes').click();
+    expect(why('dazzasUtes')).toBeUndefined();
+    sitButton().click();
+    q('[data-sitdown-confirm]')!.click();
+    q('[data-sitdown-done]')!.click();
+    expect(getState().clubLoop.sponsors.steps).toEqual({ dazzasUtes: 1 });
+    reload();
+    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'bigRegs']);
+    expect(getState().clubLoop.sponsors.steps).toEqual({ dazzasUtes: 1 });
+    expect(sponsorsStatus(getState())).toBe('2 of 3 signs up · 15 Snags');
+  });
+
+  it('says who goes up in its place, and that gear handed over stays', () => {
+    install({ unlockAll: true, sponsors: { signed: ['studsAndDuds', 'wanderingDimSim', 'dazzasUtes', 'bigRegs'] } });
+    setState({ clubLoop: { ...getState().clubLoop, gear: { ...getState().clubLoop.gear,
+      owned: [{ gearId: 'sportsStoreSpecials', season: getState().season, elapsedIntervals: 4, source: 'sportsStoreSponsor' }] } } });
+    openSponsorsScreen();
+    row('studsAndDuds').click();
+    dropButton().click();
+    expect(dialogLines()).toEqual({
+      stops: 'Their cash and their perk stop now. It costs nothing to take it down.',
+      back: 'Want them back later? Sit-downs again, from an empty bar.',
+      gear: 'The Sports Store Specials they handed over stays in the kit bag.',
+      space: 'Big Reg\'s Worm Farm has been waiting for a space. Their sign goes up in its place.',
+    });
+    q('[data-sponsor-drop-confirm]')!.click();
+    expect(toasts.map(t => t.text)).toEqual(['The Studs & Duds Sports sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.']);
+    expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 3 Smarts and 2 Snags.');
+    expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
+  });
+
+  it('a signed sponsor with no space, or with the board gone, can come down too, and frees nothing', () => {
+    install({ unlockAll: true, sponsors: { signed: ['wanderingDimSim', 'dazzasUtes', 'dummyHalfPizza', 'shedsFm'] } });
+    openSponsorsScreen();
+    row('shedsFm').click();
+    dropButton().click();
+    expect(dialogLines().space).toBe('Their sign had no space on the board, so no space comes free.');
+    closeModal();
+    closeScreen();
+    setState({ facilities: [] });
+    openSponsorsScreen();
+    row('dazzasUtes').click();
+    expect(dropButton().hidden).toBe(false);
+    dropButton().click();
+    q('[data-sponsor-drop-confirm]')!.click();
+    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'dummyHalfPizza', 'shedsFm']);
+    expect(toasts.map(t => t.text)).toEqual(['The Dazza\'s Discount Utes sign is down. No hard feelings. Mostly.']);
+  });
+
+  it('what a sponsor paid before its sign came down stays on the season\'s total', () => {
+    install({ unlockAll: true, sponsors: { signed: ['dazzasUtes'] } });
+    const s = getState();
+    setState({ matchIncome: [...s.matchIncome, { season: s.season, receipt: { sponsors: [{ id: 'dazzasUtes', amount: 160 }] } }] as unknown as GameState['matchIncome'] });
+    openSponsorsScreen();
+    row('dazzasUtes').click();
+    dropButton().click();
+    q('[data-sponsor-drop-confirm]')!.click();
+    expect(text('[data-sponsors-paid]')).toBe('Signed sponsors have paid $160 this season.');
+  });
+});
+
 describe('what they bring', () => {
   it('totals what the signed sponsors have paid this season, by name, and shows Big Reg\'s Smarts', () => {
     install({ boardLevel: 3, unlockAll: true, sponsors: { signed: ['dazzasUtes', 'dummyHalfPizza', 'bigRegs'] } });
@@ -409,6 +521,10 @@ describe('the copy around it', () => {
     expect(words).toContain('Crackin\' Backs Physio (place a Physio Centre; 4 × 25 Snags; 2% of the match base each match; Ice baths cost 4 Electrolytes, not 8, and Industrial Strapping Tape for the kit bag)');
     expect(words).toContain('Studs & Duds Sports (1,800 supporters; 4 × 30 Snags; 3% of the match base each match; Sports Store Specials for the kit bag)');
     expect(words).toContain('gear a sponsor handed over stays in the kit bag');
+    // #1062: taking a sign down.
+    expect(words).toContain('A signed sponsor stays signed until you take its sign down: pick it and TAKE SIGN DOWN. It\'s free, any week.');
+    expect(words).toContain('Sit-downs again from an empty bar, and no second lot of gear.');
+    expect(words).not.toContain('for good');
     setState({ cardWeek: newCardWeek(5) });
     expect(guidePageForCareer(money, getState()).sections.some(s => s.heading === 'Sponsors')).toBe(false);
   });

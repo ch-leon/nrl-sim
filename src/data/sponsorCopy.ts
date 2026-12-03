@@ -15,6 +15,28 @@ export const SPONSOR_GAGS: Readonly<Record<SponsorId, string>> = {
   bigRegs: 'Nobody asked for worms on the jumper. Reg paid anyway.',
 };
 
+/** Taking a sign down (#1062): what News, the toast and the confirm say. */
+export const SIGN_DOWN_COPY = {
+  /** The news itself: "The Sheds FM sign is down. No hard feelings. Mostly." */
+  down: (name: string) => `The ${name} sign is down. No hard feelings. Mostly.`,
+  /** The confirm's title. */
+  title: (name: string) => `Take the ${name} sign down?`,
+  /** What stops, for a sponsor that pays cash and for one that doesn't. */
+  stops: (cash: boolean) => cash ? 'Their cash and their perk stop now. It costs nothing to take it down.'
+    : 'Their perk stops now. It costs nothing to take it down.',
+  /** They can be courted again. */
+  back: 'Want them back later? Sit-downs again, from an empty bar.',
+  /** Gear they handed over. */
+  gear: (item: string) => `The ${item} they handed over stays in the kit bag.`,
+  /** A signed sponsor left without a space goes up in its place. */
+  slidesIn: (name: string) => `${name} has been waiting for a space. Their sign goes up in its place.`,
+  /** The space comes free. */
+  frees: 'That frees a space on the board.',
+  /** They had no space, so none comes free. */
+  noSpace: 'Their sign had no space on the board, so no space comes free.',
+  confirm: 'Take it down',
+} as const;
+
 export const SPONSOR_SIGNED_LINES: Readonly<Record<SponsorId, string>> = {
   dazzasUtes: 'Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.',
   wanderingDimSim: 'The Dim Sim\'s sign is up by the gate. The truck has already moved.',

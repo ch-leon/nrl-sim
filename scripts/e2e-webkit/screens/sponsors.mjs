@@ -7,6 +7,8 @@
 // saved, and plays on to a league match whose report lists $160 from Dazza's. Last, the
 // two gear sponsors (#1014, checkGear): the item on each row, the store's signing step and
 // its boots in the kit bag, and the physio's tape arriving on reload with a News line.
+// Then (#1062, checkSignDown) Sheds FM's sign comes down from a full board, Cancel first,
+// the space goes to a sit-down with Dazza's, and a reload keeps it.
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -188,6 +190,88 @@ async function checkGear(page, rec, shot) {
   rec.notes.push('the store signed and handed over its boots; the physio\'s tape arrived on reload with a News line');
 }
 
+const DROP = '[data-sponsor-drop-dialog]';
+
+/**
+ * #1062, at Large text: Sheds FM holds the third space of a full level-1 board. Pick it,
+ * TAKE SIGN DOWN stands in for SIT DOWN; Cancel keeps it up; Take it down frees the space
+ * with a News line, Dazza's opens to a sit-down the same week, and a reload keeps the
+ * board as it was left. The store's boots stay in the kit bag. Set up in place, as checkGear is.
+ */
+async function checkSignDown(page, rec, shot) {
+  await page.evaluate(() => {
+    const loop = window.__nrlState().clubLoop;
+    loop.snags = Math.max(loop.snags, 30);
+    loop.supporters.reached = ['regulars', 'standingRoom', 'gotASong'];
+    loop.sponsors.quests.outreachDays = 3;
+    loop.sponsors.steps = {};
+    loop.sponsors.signed = ['crackinBacks', 'studsAndDuds', 'shedsFm'];
+    delete loop.sponsors.lastSitDown;
+  });
+  await openNav(page, 'club');
+  await openNav(page, 'sponsors');
+  await page.locator(SCREEN).waitFor();
+  // The kit bag's toasts from the reload before are not this check's: tap them away.
+  for (const toast of await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').all()) {
+    await toast.click().catch(() => {});
+    await toast.waitFor({ state: 'detached' }).catch(() => {});
+  }
+  const spaces = async () => (await page.locator(`${SCREEN} [data-sponsors-spaces]`).textContent()).trim();
+  if (await spaces() !== 'Sign spaces: 3 of 3 used, none free.') rec.problems.push(`sign down: before, the board reads "${await spaces()}"`);
+  const sheds = page.locator(`${SCREEN} [data-sponsor="shedsFm"]`);
+  await sheds.scrollIntoViewIfNeeded();
+  await sheds.tap();
+  const drop = page.locator(`${SCREEN} [data-sponsor-drop]`);
+  if (!(await drop.isVisible())) throw new Error('TAKE SIGN DOWN does not show for a signed sponsor');
+  if (await page.locator(`${SCREEN} [data-sponsors-sit]`).isVisible()) rec.problems.push('sign down: SIT DOWN still shows beside TAKE SIGN DOWN');
+  rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-sponsor-drop]`])).map((p) => `sign down: ${p}`));
+  await shot('sign-down-picked');
+  await drop.tap();
+  await page.locator(DROP).waitFor();
+  const title = (await page.locator(`${DROP} h2`).textContent()).trim();
+  if (title !== 'Take the Sheds FM sign down?') rec.problems.push(`sign down: the confirm reads "${title}"`);
+  if (!/That frees a space on the board\./.test(await page.locator(DROP).textContent())) rec.problems.push('sign down: the confirm does not say a space comes free');
+  rec.problems.push(...(await reachProblems(page, DROP, [`${DROP} [data-sponsor-drop-confirm]`, `${DROP} [data-sponsor-drop-cancel]`])).map((p) => `sign down confirm: ${p}`));
+  await shot('sign-down-confirm');
+  await page.locator(`${DROP} [data-sponsor-drop-cancel]`).tap();
+  await page.locator(DROP).waitFor({ state: 'detached' });
+  if ((await sponsorsNow(page)).signed.join() !== 'crackinBacks,studsAndDuds,shedsFm') rec.problems.push('sign down: Cancel took the sign down');
+  await drop.tap();
+  await page.locator(`${DROP} [data-sponsor-drop-confirm]`).tap();
+  await page.locator(DROP).waitFor({ state: 'detached' });
+  const after = await sponsorsNow(page);
+  if (after.signed.join() !== 'crackinBacks,studsAndDuds') throw new Error(`after the sign came down: ${JSON.stringify(after)}`);
+  if (await spaces() !== 'Sign spaces: 2 of 3 used, 1 free.') rec.problems.push(`sign down: after, the board reads "${await spaces()}"`);
+  if ((await sheds.getAttribute('data-sponsor-state')) === 'signed') rec.problems.push('sign down: Sheds FM still reads Signed');
+  await readAll(page, rec, 'sign down');
+  await shot('sign-down-done');
+  // News keeps the line (News lives with the page, so it is read before the reload).
+  await openNav(page, 'news');
+  if (!(await page.locator('.nrl-news').textContent()).includes('The Sheds FM sign is down. No hard feelings. Mostly. A space is free on the board.')) rec.problems.push('News has no line for the sign coming down');
+  await shot('sign-down-news');
+  await page.keyboard.press('Escape');
+  await openNav(page, 'club');
+  await openNav(page, 'sponsors');
+  await page.locator(SCREEN).waitFor();
+  // The space is Dazza's to court, this same week.
+  await page.locator(DAZZA).scrollIntoViewIfNeeded();
+  await page.locator(DAZZA).tap();
+  if (await why(page, 'dazzasUtes') !== null) rec.problems.push(`sign down: Dazza's reads "${await why(page, 'dazzasUtes')}"`);
+  await page.locator(`${SCREEN} [data-sponsors-sit]`).tap();
+  await page.locator(`${DIALOG} [data-sitdown-confirm]`).tap();
+  await page.locator(`${APPLIED}[data-sitdown-applied="step"]`).waitFor();
+  await page.locator('[data-sitdown-done]').tap();
+  const courted = await sponsorsNow(page);
+  if (courted.steps.dazzasUtes !== 1) rec.problems.push(`sign down: the sit-down with Dazza's left ${JSON.stringify(courted.steps)}`);
+  await page.reload();
+  await page.locator('[data-nrl-continue-1]').tap();
+  await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+  if (JSON.stringify(await sponsorsNow(page)) !== JSON.stringify(courted)) throw new Error('the board did not survive the reload after the sign came down');
+  const gear = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
+  if (!gear.includes('sportsStoreSpecials')) rec.problems.push(`sign down: the kit bag holds ${gear}`);
+  rec.notes.push('Sheds FM\'s sign came down (Cancel first), the space went to a sit-down with Dazza\'s, and the reload kept it');
+}
+
 /** Slots until the bank has `want` Snags (a level-1 board and the supporters make 7 a week). */
 async function bankSnags(page, want) {
   for (let i = 0; i < 6 && (await sponsorsNow(page)).snags < want; i++) {
@@ -345,6 +429,7 @@ export async function runSponsors(browser) {
       if (kept.signed.join() !== 'dazzasUtes' || kept.paid < 160) throw new Error(`after the last reload: ${JSON.stringify(kept)}`);
       rec.notes.push(`$${kept.paid} from Dazza's so far, on the match report and saved`);
       await checkGear(page, rec, shot);
+      await checkSignDown(page, rec, shot);
     } catch (e) {
       rec.problems.push(e.stack ?? String(e));
       await shot('failure').catch(() => {});
