@@ -22,7 +22,7 @@ import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSI
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
-import { MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, missionReservationId, type MissionId } from '../data/missions';
+import { lunchOfferSponsor, MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, sponsorQuestFull, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
@@ -511,18 +511,24 @@ function clubLoopMissionsProblem(state: GameState): string | null {
   }
   const offers = m.offers;
   if (!Array.isArray(offers) || !offers.every(o => record(o) && sameKeys(o, ['missionId', 'offeredAt', 'lapsesAfter', 'why'])
-    && mission(o.missionId) && oneOf(o.why, MISSION_OFFER_REASONS) && count(o.offeredAt) && integer(o.lapsesAfter, o.offeredAt as number)))
+    && mission(o.missionId) && oneOf(o.why, MISSION_OFFER_REASONS) && count(o.offeredAt) && integer(o.lapsesAfter, o.offeredAt as number)
+    // A Long Lunch's reason names its sponsor (#1002), and only a Long Lunch's does.
+    && (o.missionId === 'longLunch') === (lunchOfferSponsor(o.why) !== null)))
     return 'mission offers';
   const offered = offers.map(o => (o as Record<string, unknown>).missionId);
   if (!unique(offered) || (out !== null && offered.includes(out.missionId))) return 'mission offers';
   const reward = (r: unknown): boolean => record(r) && oneOf(r.kind, MISSION_REWARD_KINDS)
     && (r.kind === 'cash' ? sameKeys(r, ['kind', 'amount']) && integer(r.amount)
-      : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
+      // The Long Lunch's steps (#1002): none to two, on one of the four lunch sponsors.
+      : r.kind === 'sponsorProgress' ? sameKeys(r, ['kind', 'sponsorId', 'steps']) && oneOf(r.sponsorId, LUNCH_SPONSOR_IDS)
+        && integer(r.steps, 0, MISSIONS.longLunch.reward.kind === 'sponsorProgress' ? MISSIONS.longLunch.reward.steps : 0)
+        : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
   if (!Array.isArray(m.log) || !m.log.every(e => record(e)
     && sameKeys(e, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'backAt', 'calledHome', 'reward'])
     && mission(e.missionId) && text(e.playerId) && text(e.playerName) && season(e.season)
     && count(e.leftAt, e.season) && count(e.backAt, e.season) && e.backAt >= e.leftAt && typeof e.calledHome === 'boolean'
-    && (e.calledHome ? e.reward === null : reward(e.reward))))
+    && (e.calledHome ? e.reward === null : reward(e.reward)
+      && ((e.reward as Record<string, unknown>).kind === 'sponsorProgress') === (e.missionId === 'longLunch'))))
     return 'mission log';
   return null;
 }
@@ -580,6 +586,9 @@ function clubLoopSponsorsProblem(state: GameState): string | null {
     || !SPONSOR_QUEST_IDS.every(q => integer(quests[q], 0, sponsorQuestFull(q)))) return 'sponsor quests';
   const lunched = p.lunched;
   if (!Array.isArray(lunched) || !lunched.every(id => oneOf(id, LUNCH_SPONSOR_IDS)) || !unique(lunched)) return 'sponsor lunches';
+  // While a Long Lunch is out its sponsor is the last id in `lunched` (#1002): none there, nobody to be at lunch with.
+  const out = record(loop.missions) ? loop.missions.out : null;
+  if (record(out) && out.missionId === 'longLunch' && !lunched.length) return 'long lunch sponsor';
   if ('lastSitDown' in p) {
     const slot = p.lastSitDown;
     const now = state.competitions?.calendar?.elapsedIntervals ?? 0;
@@ -762,6 +771,11 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (version >= MISSIONS_SAVE_VERSION) {
     const missions = clubLoopMissionsProblem(v as unknown as GameState);
     if (missions) return fail(missions);
+    // The Long Lunch (#1002) needs the sponsors it is for: a format before them never held one.
+    const m = (v as unknown as GameState).clubLoop.missions;
+    if (version < SPONSORS_SAVE_VERSION && ('longLunch' in m.lastOffered
+      || [...m.offers, ...m.log, ...(m.out ? [m.out] : [])].some(e => e.missionId === 'longLunch')))
+      return fail('long lunch before sponsors');
   }
   if (version >= GEAR_SAVE_VERSION) {
     const gear = clubLoopGearProblem(v as unknown as GameState);

@@ -7,13 +7,15 @@
 import type { Events } from '../core/events';
 import type { GameState, MissionOffer } from '../core/state';
 import {
-  MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSION_LONG_INJURY_WEEKS, MISSION_OFFER_RULES, MISSION_OFFER_WEEKS,
-  MISSION_IDS, MISSIONS, type MissionId, type MissionOfferReason,
+  lunchOfferReason, lunchOfferSponsor, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSION_LONG_INJURY_WEEKS, MISSION_OFFER_RULES, MISSION_OFFER_WEEKS,
+  MISSION_IDS, MISSIONS, type LunchSponsorId, type MissionId, type MissionOfferReason,
 } from '../data/missions';
+import { SPONSORS } from '../data/sponsors';
 import { makeRng } from '../utils/rng';
 import { clubLoopOn } from './clubLoop';
 import { missionOptionBlock } from './missions';
 import { hashString } from './rivals';
+import { sponsorReadyForLunch } from './sponsors';
 
 /** The week's roll for `missionId`, in [0, 1): the same career, season and week always roll the same. */
 export function missionOfferRoll(seed: number, season: number, week: number, missionId: MissionId): number {
@@ -57,6 +59,8 @@ export function missionOfferProblem(state: GameState, missionId: MissionId): str
  * leave, whichever is sooner.
  */
 export function postMissionOffer(state: GameState, missionId: MissionId, why: MissionOfferReason): GameState {
+  // A Long Lunch's reason names its sponsor (#1002), and no other mission's does.
+  if ((missionId === 'longLunch') !== (lunchOfferSponsor(why) !== null)) return state;
   if (missionOfferProblem(state, missionId)) return state;
   const now = calendarCount(state);
   const open = Math.min(MISSION_OFFER_WEEKS - 1, lastLeaveWeek(missionId) - state.week);
@@ -105,8 +109,12 @@ export function settleMissionOffers(state: GameState, opts: { final: boolean; lo
   const seed = state.competitions?.leagueCareer?.scheduleSeed;
   if (!opts.final && seed !== undefined) {
     for (const missionId of MISSION_IDS) {
-      const why: MissionOfferReason | null = missionId === 'bushBus' && opts.longInjury ? 'longInjury'
-        : missionOfferRoll(seed, state.season, state.week, missionId) < MISSION_OFFER_RULES[missionId].chance ? 'random' : null;
+      // The Long Lunch (#1002) is never random: a sponsor ready for lunch asks, on the
+      // career as the slot left it (after a lunch that came back with it).
+      const lunch = missionId === 'longLunch' ? sponsorReadyForLunch(next) as LunchSponsorId | null : null;
+      const why: MissionOfferReason | null = missionId === 'longLunch' ? (lunch ? lunchOfferReason(lunch) : null)
+        : missionId === 'bushBus' && opts.longInjury ? 'longInjury'
+          : missionOfferRoll(seed, state.season, state.week, missionId) < MISSION_OFFER_RULES[missionId].chance ? 'random' : null;
       if (why) next = postMissionOffer(next, missionId, why);
     }
   }
@@ -118,14 +126,18 @@ export function settleMissionOffers(state: GameState, opts: { final: boolean; lo
 const OFFER_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The council\'s built a roundabout and wants a first-grader to open it. There\'s a fee, a sash and a sausage roll in it.',
   bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
+  longLunch: 'A sponsor wants lunch with the star. Just him, a long table and the good tablecloth.',
 };
 const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The roundabout opened itself. Nobody noticed.',
   bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
+  longLunch: 'The booking went to someone else. The sponsor ate at their desk.',
 };
 
 /** Mick's line for an open offer, as its News line says it (the Missions screen, #999, repeats it). */
 export function missionOfferLine(offer: Pick<MissionOffer, 'missionId' | 'why'>): string {
+  const sponsor = offer.missionId === 'longLunch' ? lunchOfferSponsor(offer.why) : null;
+  if (sponsor) return `${SPONSORS[sponsor].name} has booked a table. They want to meet the star, and only the star.`;
   return offer.missionId === 'bushBus' && offer.why === 'longInjury'
     ? 'A bush club heard we\'re short. They\'ll put one of ours on the bus for a fortnight and reckon he won\'t come home alone.'
     : OFFER_LINES[offer.missionId];

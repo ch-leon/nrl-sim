@@ -16,6 +16,8 @@
 // - Send the scouts when the Smarts cover the price and still leave the bus fare
 //   while a Bush Bus could turn up this season (Week 22 is the last it can leave).
 //   Once a week at most.
+// - The Long Lunch (#1002) is never taken: no persona sits down with a sponsor, so
+//   no bar gets half full and none turns up.
 // - Never call anyone home.
 import { getState, type GameState, type Player } from '../../core/state';
 import { MISSION_LAST_AWAY_WEEK, MISSIONS, type MissionId } from '../../data/missions';
@@ -66,8 +68,8 @@ export function busReserve(state: Pick<GameState, 'week' | 'facilities'>): numbe
 
 /** One season of a coach's missions and scouts, as the League persona soak reports it. */
 export interface MissionSeasonStats {
-  /** Offers that turned up, by mission and why. */
-  offered: Record<MissionId, { random: number; longInjury: number }>;
+  /** Offers that turned up, by mission and why (`lunch`: a sponsor asked for a Long Lunch, #1002). */
+  offered: Record<MissionId, { random: number; longInjury: number; lunch: number }>;
   taken: Record<MissionId, number>;
   /** Offers that lapsed untaken. */
   lapsed: Record<MissionId, number>;
@@ -88,11 +90,11 @@ export interface MissionSeasonStats {
   failures: string[];
 }
 
-const perMission = <T>(make: () => T): Record<MissionId, T> => ({ roundabout: make(), bushBus: make() });
+const perMission = <T>(make: () => T): Record<MissionId, T> => ({ roundabout: make(), bushBus: make(), longLunch: make() });
 
 export function emptyMissionStats(smarts = 0): MissionSeasonStats {
   return {
-    offered: perMission(() => ({ random: 0, longInjury: 0 })), taken: perMission(() => 0), lapsed: perMission(() => 0),
+    offered: perMission(() => ({ random: 0, longInjury: 0, lunch: 0 })), taken: perMission(() => 0), lapsed: perMission(() => 0),
     roundaboutCash: 0, recruits: 0, recruitsSigned: 0, smartsOnBus: 0, scoutsSent: 0, smartsOnScouts: 0,
     smartsStart: smarts, smartsEnd: smarts, smartsMade: 0, outAtEnd: false, failures: [],
   };
@@ -155,7 +157,7 @@ export function createMissionPolicy(config: Pick<PersonaConfig, 'events'>, seed:
       for (const offer of state.clubLoop.missions.offers) {
         if (seen.has(key(offer))) continue;
         seen.set(key(offer), { missionId: offer.missionId, taken: false });
-        stats.offered[offer.missionId][offer.why]++;
+        stats.offered[offer.missionId][offer.why === 'random' || offer.why === 'longInjury' ? offer.why : 'lunch']++;
       }
       for (const [k, record] of seen) {
         if (open.has(k) || record.taken) continue;

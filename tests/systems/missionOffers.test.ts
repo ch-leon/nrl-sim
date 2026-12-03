@@ -64,7 +64,8 @@ describe('the dice', () => {
   });
 
   it('holds the playtest defaults beside the catalogue', () => {
-    expect(MISSION_OFFER_RULES).toEqual({ roundabout: { chance: 1 / 4, gapWeeks: 4 }, bushBus: { chance: 1 / 8, gapWeeks: 6 } });
+    // The Long Lunch (#1002) is never random: a ready sponsor posts it, four weeks apart at least.
+    expect(MISSION_OFFER_RULES).toEqual({ roundabout: { chance: 1 / 4, gapWeeks: 4 }, bushBus: { chance: 1 / 8, gapWeeks: 6 }, longLunch: { chance: 0, gapWeeks: 4 } });
     expect(MISSION_OFFER_WEEKS).toBe(3);
   });
 });
