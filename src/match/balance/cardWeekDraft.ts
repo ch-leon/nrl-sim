@@ -21,8 +21,8 @@ export interface DraftTrial {
 // These are offer and career seeds, selected before simulating any matches.
 // The two choices in each trial come from a single ordinary five-card draw.
 const FIXTURES = {
-  'cut-out-winger': { career: 384, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop' },
-  offload: { career: 7, offer: 148, common: 'fullbackSigning', alternative: 'rare-signing:second-row' },
+  'cut-out-winger': { career: 203, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop' },
+  offload: { career: 87, offer: 148, common: 'fullbackSigning', alternative: 'rare-signing:second-row' },
 } as const;
 
 export async function prepareDraftTrial(trial: DraftTrial) {
@@ -32,7 +32,7 @@ export async function prepareDraftTrial(trial: DraftTrial) {
   // A normal transfer gives this career an experienced halfback without Playmaker.
   // Both branches inherit his fee, contract and place in the side.
   if (wing) {
-    const incumbent = state.freeAgents.find(p => p.name === 'Flynn Cobbleton' && p.position === 'halfback');
+    const incumbent = state.freeAgents.find(p => p.name === 'Finn Chargeworth' && p.position === 'halfback');
     if (!incumbent || traitLevel(incumbent.traits, 'playmaker')) throw new Error('Missing trial incumbent');
     loadState(state);
     const signing = signPlayer(state, incumbent.id, { intoLineup: true, toast: false });
