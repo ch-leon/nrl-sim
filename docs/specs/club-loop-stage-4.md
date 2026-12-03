@@ -5,14 +5,15 @@ the eight choices listed under Decisions. The catalogue and saved kit bag (#1006
 the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
 four injury, ban and drill effects (#1008), the Kit bag screen and wearer
 displays (#1011) and the boot deal and White Boots payouts (#1009) are built.
-The first five gear rewards are available through #1012.
+The first five gear rewards are available through #1012, and the two sponsor
+items through #1014. Nan's Scarf (#1013) is the one still to come.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
 [Stage 1](club-loop-stage-1.md) (currencies and drills), Stage 2 (supporters and
 outreach, [approved](club-loop-stage-2.md)), Stage 3a (missions,
-[approved](club-loop-stage-3a.md)) and Stage 3b (sponsors, being written
-separately). Scope is League careers with Card
+[approved](club-loop-stage-3a.md)) and Stage 3b (sponsors,
+[approved](club-loop-stage-3b-sponsors.md)). Scope is League careers with Card
 Week off (`clubLoopOn`). The numbers are playtest defaults.
 
 Stage 4 ships in nine issues, built in order. The pull request that landed this
@@ -28,10 +29,19 @@ spec also pointed the roadmap and the two older gear specs at it.
 | [#1011](https://github.com/ch-leon/nrl-sim/issues/1011) | The Kit bag screen, and gear on Squad, the player card and Lineup | On screen |
 | [#1012](https://github.com/ch-leon/nrl-sim/issues/1012) | Gear handed out by things already in the game. This switches gear on | Where gear comes from |
 | [#1013](https://github.com/ch-leon/nrl-sim/issues/1013) | Nan's Scarf, found on the Show and Tell mission (waits for [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) | Hooks |
-| [#1014](https://github.com/ch-leon/nrl-sim/issues/1014) | Gear handed out by sponsors (waits for Stage 3b) | Hooks |
+| [#1014](https://github.com/ch-leon/nrl-sim/issues/1014) | Gear handed out by sponsors (built, after Stage 3b) | Hooks |
 
 #1006 to #1012 use only what is already in the game and can be built now, in
-order (decision 8). #1013 and #1014 are filed and marked as waiting.
+order (decision 8). #1014 followed once Stage 3b's sponsors were built. #1013 is
+filed and marked as waiting.
+
+**Sponsor names.** This spec was written before Stage 3b and called the two gear
+sponsors "the Sports Store" and "the Physio Clinic", from the first-draft board.
+Stage 3b named them, and its names win: the sports store is **Studs & Duds
+Sports** (`studsAndDuds`) and the physio clinic is **Crackin' Backs Physio**
+(`crackinBacks`). The item is still called Sports Store Specials. The saved source
+ids `sportsStoreSponsor` and `physioClinicSponsor` keep their first-draft words,
+because a save holds them.
 
 ## Decisions
 
@@ -94,8 +104,8 @@ of the match. A club can own one of each. The catalogue is `GEAR` in
 | White Boots | Boots | +30 supporters when the wearer scores a try in a home League match, for the first two such matches a season | Win Mick's Invitational |
 | The Moon Boot | Boots | The wearer can run stat drills while he is injured | One of your players is ruled out for three weeks, the longest a match injury runs |
 | Old Bluey's Scrum Cap | Headgear | The wearer does not retire this off-season, until he is 38 | Win a League title |
-| Sports Store Specials | Boots | A boot deal: 2.5% of the league's match base for every League match the wearer starts ($200 in Local) | Sign the Sports Store sponsor (Stage 3b) |
-| Industrial Strapping Tape | Odd | An injured wearer heals one extra week each week | Sign the Physio Clinic sponsor (Stage 3b) |
+| Sports Store Specials | Boots | A boot deal: 2.5% of the league's match base for every League match the wearer starts ($200 in Local) | Sign Studs & Duds Sports (Stage 3b) |
+| Industrial Strapping Tape | Odd | An injured wearer heals one extra week each week | Sign Crackin' Backs Physio (Stage 3b) |
 | Nan's Scarf | Odd | +2 Snags a week while the wearer is fit and at the club. Nan runs the raffle | The Show and Tell mission (the school visit, [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) |
 
 Three boots, two headgear and three odd things. Kind is for the picture and the
@@ -161,16 +171,23 @@ anything.
 | Win Mick's Invitational | White Boots | Yes |
 | A player ruled out for three weeks | The Moon Boot | Yes |
 | Win a League title | Old Bluey's Scrum Cap | Yes |
-| Sign the Sports Store sponsor | Sports Store Specials | Stage 3b |
-| Sign the Physio Clinic sponsor | Industrial Strapping Tape | Stage 3b |
+| Sign Studs & Duds Sports | Sports Store Specials | Yes (#1014) |
+| Sign Crackin' Backs Physio | Industrial Strapping Tape | Yes (#1014) |
 | The Show and Tell mission comes back | Nan's Scarf | #1001, after Stage 2 |
 
 - A source hands its item out the next time it happens while the club does not own
   the item. Wins from before gear existed do not count, and nothing is back-paid.
 - A source whose item is already owned pays what it pays today and nothing more.
 - Five of the eight come from things already in the game, so gear can be built and
-  played before Stage 3 lands (decision 8). The other three sit in the Kit bag as
-  "not yet" until #1013 and #1014.
+  played before Stage 3 lands (decision 8). The two sponsor items followed in
+  #1014. Nan's Scarf sits in the Kit bag as "not yet" until #1013.
+- **The two sponsors (#1014).** The last sit-down, or a Long Lunch that finishes the
+  bar, signs the sponsor and puts its item in the kit bag in the same save. The
+  sponsor's row on Office ▸ Sponsors shows the item and its effect from the start,
+  and the confirm for the step that signs shows them again. The item needs no sign
+  space: if the board goes, or comes back smaller, the sponsor stops paying and
+  its perk stops, and the club keeps the item and its wearer keeps it on.
+  Crackin' Backs Physio hands the tape over on top of its ice-bath perk.
 - **Nan's Scarf can't be earned on demand.** A mission turns up; it is not a menu
   (Stage 3a, decision 5). The scarf comes back with the first Show and Tell that
   returns while the club doesn't own it. A mission called home early brings
@@ -307,9 +324,14 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.
-- When #1014 lands, a career that has already signed a gear sponsor finds that item
+- From #1014, a career that has already signed a gear sponsor finds that item
   waiting in the kit bag, with a News line. A signed sponsor is a standing fact, not
-  a past event. A Show and Tell that returned before #1013 is a past event and hands
+  a past event. As built, this is not a save migration and the save version does
+  not change: when a career is opened from the title screen,
+  `handOverSignedSponsorGear` (`src/systems/sponsors.ts`) hands over the item of
+  any signed gear sponsor whose item the club doesn't own, and posts the usual
+  "Mick put … in the kit bag" line. Owning the item is the receipt, so it happens
+  once; the item is saved with the career's next save. A Show and Tell that returned before #1013 is a past event and hands
   out nothing; the next one does.
 - Save validation refuses an unknown gear id or source, an item owned twice, a worn
   item that is not owned, a wearer who is not a signed squad player, two items on
@@ -332,7 +354,8 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
   items. One the club owns has its picture, what it does and who wears it. One it
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
   Line"). The catalogue shows each effect and source, including for items the club
-  hasn’t earned. A mission or sponsor item says "Not yet" until #1013 or #1014.
+  hasn’t earned. Nan's Scarf says "Not yet" until #1013. The two sponsor items name
+  their sponsor ("Sign Studs & Duds Sports", "Sign Crackin' Backs Physio").
 - **Giving gear out.** Pick an item, then a player. The confirm shows what he wears
   now, what moves where, and "Works from next week". Cancel changes nothing.
 - **The player card** has a gear line, with the item, its effect, and CHANGE. An
@@ -364,7 +387,7 @@ What Stage 4 needs from the stages being planned in other sessions.
 **Stage 2 ([spec](club-loop-stage-2.md)).**
 
 - `supporterMilestoneReached(state, id)`, already in its spec. No first-set item
-  hangs on a milestone; `gotASong` leads to gear through the Sports Store sponsor,
+  hangs on a milestone; `gotASong` leads to gear through Studs & Duds Sports,
   and `wholeTown` stays open for a later item.
 - `weeklyClubIncome` can take a named extra line (Nan's Scarf).
 - One helper that changes reputation and writes the "+30 supporters" line, so White
@@ -389,15 +412,22 @@ went. Stage 4 uses it as written and asks for nothing new.
   deal or White Boots may be the one who goes. He pays nothing for a match he
   misses.
 
-**Stage 3b sponsors (not yet written).**
+**Stage 3b sponsors ([spec](club-loop-stage-3b-sponsors.md), built in #1014).**
 
 - A stable id for each sponsor, and one question gear can ask: is this sponsor
-  signed?
-- A sponsor's perk can name a gear id. The sponsor's card shows the item and its
-  effect before the coach signs.
-- Signing calls `grantGear` in the same change as the signing.
-- If a deal ends, the club keeps the item.
-- The catalogue board has the Sports Store "stocking" boots and headgear. In this
+  signed? Stage 3b's ids are `studsAndDuds` and `crackinBacks`, and the question
+  is `sponsorSigned`.
+- A sponsor can name a gear id: `gear` on its row of `SPONSORS`
+  (`src/data/sponsors.ts`), beside its perk. The sponsor's row shows the item and
+  its effect before the coach signs, and so does the confirm for the step that
+  signs (`signs.gear` on the sit-down preview).
+- Signing calls `grantGear` in the same change as the signing: a sit-down
+  (`applySitDown`) and The Long Lunch (`addSponsorSteps`) both sign through one
+  helper in `src/systems/sponsors.ts`, which hands the item over.
+- If a deal ends, the club keeps the item. Stage 3b's sponsors stay for good
+  (its decision 4), so today "ends" means a sign that has lost its space on the
+  board: the cash and the perk stop, and the item stays.
+- The catalogue board has the sports store "stocking" boots and headgear. In this
   spec it hands over one pair on signing. A shop, even one that takes Snags, is
   decision 3.
 

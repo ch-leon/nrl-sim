@@ -11,6 +11,7 @@
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { drillDef } from '../../data/drills';
+import { gearDef } from '../../data/gear';
 import { FINANCE_TIERS } from '../../data/financeRules';
 import { SPONSOR_GAGS, SPONSOR_SIGNED_LINES } from '../../data/sponsorCopy';
 import { SIGN_SPACES, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk } from '../../data/sponsors';
@@ -76,9 +77,22 @@ export function sponsorPerkText(perk: SponsorPerk): string {
     case 'winElectrolytes': return `A feed after a win: +${perk.amount} ${CURRENCY_LABEL.electrolytes}`;
     case 'outreachSupporters': return `Every outreach day brings ${perk.amount} more supporters`;
     case 'buildDiscount': return `Buildings and upgrades cost ${perk.percent}% less`;
-    // Decision 7: the store ships paying cash, its gear line marked as coming.
-    case 'boots': return 'A pair of boots for the kit bag. They\'re on their way';
+    // The pair itself is the sponsor's gear line (sponsorGearText).
+    case 'boots': return 'A pair of boots for the kit bag';
   }
+}
+
+/** The gear a sponsor hands over when it signs, with what it does: "Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week." Null for a sponsor with none. */
+export function sponsorGearText(def: Pick<SponsorDef, 'gear'>): string | null {
+  if (!def.gear) return null;
+  const item = gearDef(def.gear);
+  return `${item.name} for the kit bag. ${item.effect}`;
+}
+
+/** What a sponsor gives, a line each: its perk, then its gear. The store's perk is its boots, so its gear line stands alone. */
+export function sponsorGivesLines(def: Pick<SponsorDef, 'perk' | 'gear'>): { perk: string | null; gear: string | null } {
+  const gear = sponsorGearText(def);
+  return { perk: def.perk.kind === 'boots' && gear ? null : `${sponsorPerkText(def.perk)}.`, gear };
 }
 
 /** How a locked sponsor unlocks, with what is still to go: supporters, or its quest and count. */
@@ -185,6 +199,7 @@ export function openSponsorsScreen(): HTMLElement | null {
     const noBoard = o.block?.reason === 'no-board';
     const locked = noBoard || o.block?.reason === 'locked';
     const why = sponsorWhyText(s, o);
+    const gives = sponsorGivesLines(def);
     const node = el('button', {
       class: `nrl-drills-drill nrl-spon-tile${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}${o.signed ? ' nrl-spon-signed' : ''}`,
       attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-sponsor': def.id,
@@ -193,7 +208,9 @@ export function openSponsorsScreen(): HTMLElement | null {
     el('span', { class: 'nrl-drills-name', text: def.name }),
     el('span', { class: 'nrl-drills-effect', text: sponsorPayText(def, base), attrs: { 'data-sponsor-pays': '' } }),
     el('span', { class: 'nrl-spon-row nrl-spon-gag', text: SPONSOR_GAGS[def.id] }),
-    el('span', { class: 'nrl-spon-row nrl-spon-perk', text: `${sponsorPerkText(def.perk)}.`, attrs: { 'data-sponsor-perk': '' } }),
+    ...(gives.perk ? [el('span', { class: 'nrl-spon-row nrl-spon-perk', text: gives.perk, attrs: { 'data-sponsor-perk': '' } })] : []),
+    // The item and what it does, before the coach signs (#1014).
+    ...(gives.gear ? [el('span', { class: 'nrl-spon-row nrl-spon-perk', text: gives.gear, attrs: { 'data-sponsor-gear': def.gear! } })] : []),
     ...(o.signed
       ? [el('span', { class: 'nrl-spon-row nrl-spon-state', attrs: { 'data-sponsor-signed': '' } },
         // A signed sponsor past the last sign space pays nothing and gives nothing until there is room.
@@ -275,11 +292,16 @@ export function openSponsorsScreen(): HTMLElement | null {
   function signLines(p: SitDownPreview): HTMLElement[] {
     if (!p.signs) return [];
     const base = clubMatchBase(getState());
+    // The gear it hands over, by name and effect; the store's perk is that pair of boots, so one line says both.
+    const item = p.signs.gear ? gearDef(p.signs.gear) : null;
+    const perk = item && p.signs.perk.kind === 'boots' ? null : sponsorPerkText(p.signs.perk);
     return [
       el('div', { class: 'nrl-drills-dline', attrs: { 'data-sitdown-pays': '' } },
         el('span', { text: 'Pays' }), el('span', { class: 'nrl-num', text: p.signs.pay ? `${sponsorPayText(p.signs, base)}, from the next kick-off` : 'No cash' })),
-      el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gives': '' } },
-        el('span', { text: 'Gives' }), el('span', { text: sponsorPerkText(p.signs.perk) })),
+      ...(perk ? [el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gives': '' } },
+        el('span', { text: 'Gives' }), el('span', { text: perk }))] : []),
+      ...(item ? [el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gear': item.id } },
+        el('span', { text: 'Kit bag' }), el('span', { text: `${item.name}. ${item.effect}` }))] : []),
     ];
   }
 

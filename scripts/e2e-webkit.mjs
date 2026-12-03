@@ -71,7 +71,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --drills-only            (#965 the club loop: a Paddock, two slots, a drill, reload)
 //   npm run e2e:webkit -- --scouts-only            (#994 SEND THE SCOUTS on Recruit: off, on, confirm, reload)
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
-//   npm run e2e:webkit -- --sponsors-only          (#1023 Office ▸ Sponsors: no board, two sit-downs, signed, reload, match report)
+//   npm run e2e:webkit -- --sponsors-only          (#1023 Office ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)

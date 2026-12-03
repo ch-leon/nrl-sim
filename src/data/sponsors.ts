@@ -6,6 +6,7 @@
 // #547 owns tuning. Not Card Week's sponsor deals (systems/sponsorDeals.ts).
 import type { SupporterMilestoneId } from './supporters';
 import type { DrillId } from './drills';
+import type { GearId } from './gear';
 
 /** The eight sponsors, in the spec's table order. */
 export const SPONSOR_IDS = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm',
@@ -33,7 +34,7 @@ export type SponsorPerk =
   | { kind: 'winElectrolytes'; amount: number }
   | { kind: 'outreachSupporters'; amount: number }
   | { kind: 'buildDiscount'; percent: number }
-  /** Stage 4 hands the boots over when the sponsor signs; Stage 3b only names the hook. */
+  /** The store's perk is its boots: the item is the sponsor's `gear` (Stage 4, #1014). */
   | { kind: 'boots' };
 
 export interface SponsorDef {
@@ -48,6 +49,8 @@ export interface SponsorDef {
   /** A percentage of the match's match base, or no cash. */
   pay: { percent: number; when: SponsorPayWhen } | null;
   perk: SponsorPerk;
+  /** The gear it hands over when it signs (Stage 4, #1014). The club keeps it whatever happens to the sign. */
+  gear?: GearId;
 }
 
 export const SPONSORS: Readonly<Record<SponsorId, SponsorDef>> = {
@@ -60,9 +63,9 @@ export const SPONSORS: Readonly<Record<SponsorId, SponsorDef>> = {
   shedsFm: { id: 'shedsFm', name: 'Sheds FM', what: 'Local radio', unlock: { kind: 'quest', quest: 'outreachDays' },
     sitDowns: 3, price: 25, pay: null, perk: { kind: 'outreachSupporters', amount: 30 } },
   crackinBacks: { id: 'crackinBacks', name: 'Crackin\' Backs Physio', what: 'Physio clinic', unlock: { kind: 'quest', quest: 'physioCentre' },
-    sitDowns: 4, price: 25, pay: { percent: 2, when: 'match' }, perk: { kind: 'drillPrice', drill: 'iceBaths', electrolytes: 4 } },
+    sitDowns: 4, price: 25, pay: { percent: 2, when: 'match' }, perk: { kind: 'drillPrice', drill: 'iceBaths', electrolytes: 4 }, gear: 'strappingTape' },
   studsAndDuds: { id: 'studsAndDuds', name: 'Studs & Duds Sports', what: 'Sports store', unlock: { kind: 'supporters', milestone: 'gotASong', supporters: 1800 },
-    sitDowns: 4, price: 30, pay: { percent: 3, when: 'match' }, perk: { kind: 'boots' } },
+    sitDowns: 4, price: 30, pay: { percent: 3, when: 'match' }, perk: { kind: 'boots' }, gear: 'sportsStoreSpecials' },
   boltsAndAll: { id: 'boltsAndAll', name: 'Bolts & All Hardware', what: 'Hardware store', unlock: { kind: 'supporters', milestone: 'awayBus', supporters: 2400 },
     sitDowns: 5, price: 40, pay: { percent: 3, when: 'match' }, perk: { kind: 'buildDiscount', percent: 10 } },
   bigRegs: { id: 'bigRegs', name: 'Big Reg\'s Worm Farm', what: 'Front of the jumper', unlock: { kind: 'supporters', milestone: 'wholeTown', supporters: 3000 },

@@ -5,6 +5,8 @@
 // built in its own issue (#1008 to #1010) in the club code that owns that rule;
 // none is in src/match, and none rolls a dice.
 
+import { SPONSORS } from './sponsors';
+
 export const GEAR_IDS = [
   'nogginBucket', 'quietMouthguard', 'whiteBoots', 'moonBoot',
   'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf',
@@ -14,7 +16,9 @@ export type GearId = typeof GEAR_IDS[number];
 /** For the picture and the shelf it sits on. It changes no rule: a player wears one item. */
 export type GearKind = 'headgear' | 'boots' | 'odd';
 
-/** What hands an item out. A saved item records the source that handed it out. */
+/** What hands an item out. A saved item records the source that handed it out. The two
+ *  sponsor ids are saved, so they keep the first-draft board's words: the sports store is
+ *  Studs & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
 export const GEAR_SOURCES = [
   'openCupTie', 'breakTheLine', 'micksInvitational', 'longInjury',
   'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell',
@@ -28,8 +32,8 @@ export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
   micksInvitational: "Win Mick's Invitational",
   longInjury: 'One of your players is ruled out for three weeks',
   leagueTitle: 'Win a League title',
-  sportsStoreSponsor: 'Sign the Sports Store sponsor',
-  physioClinicSponsor: 'Sign the Physio Clinic sponsor',
+  sportsStoreSponsor: `Sign ${SPONSORS.studsAndDuds.name}`,
+  physioClinicSponsor: `Sign ${SPONSORS.crackinBacks.name}`,
   showAndTell: 'The Show and Tell mission comes back',
 };
 
