@@ -11,7 +11,7 @@ import { getState, loadState, newCardWeek, setState, type GameState, type Placed
 import { slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
-import { milestoneNotices } from '../../../src/systems/clubLoop';
+import { milestoneNotices, payClubLoopSlot } from '../../../src/systems/clubLoop';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { facilityBlurb } from '../../../src/ui/screens/build';
@@ -201,5 +201,64 @@ describe('Build and the Guide', () => {
     expect(words).toContain('1 Snag for every 300');
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, getState()));
     for (const name of ['Canteen', 'Grandstand', 'Sponsor Board']) expect(grounds).toMatch(new RegExp(`${name}[^"]*Snags a week by level`));
+  });
+});
+
+// Sponsor perks on this screen (#1021): the Dim Sim's weekly Snags and Sheds FM's extra
+// supporters. Last in the file, because the screen keeps the day last picked.
+describe('sponsor perks', () => {
+  const signed = (ids: string[]): Partial<GameState> => {
+    const loop = getState().clubLoop;
+    return { clubLoop: { ...loop, snags: 30, sponsors: { ...loop.sponsors, signed: ids as GameState['clubLoop']['sponsors']['signed'] } } };
+  };
+
+  it('with no sponsor signed no gain is struck through and the dialog has no sponsor line', () => {
+    install(30);
+    openSupportersScreen();
+    expect(q('.nrl-loop-was')).toBeNull();
+    q('[data-outreach-day="sausageSizzle"]')!.click();
+    q('[data-supporters-book]')!.click();
+    expect(q('[data-outreach-dialog]')!.querySelector('[data-outreach-sponsor]')).toBeNull();
+  });
+
+  it('with the Dim Sim signed the weekly line has 2 from the sponsors, and the slot pays the figure shown', () => {
+    install(30);
+    install(30, ['canteen', 'sponsorBoard'], signed(['wanderingDimSim']));
+    openSupportersScreen();
+    // Canteen 4 and Sponsor Board 3 from buildings, 4 from 1,200 supporters, 2 from the Dim Sim.
+    expect(text('[data-supporters-weekly]')).toBe('Each week: 7 from buildings, 4 from the supporters (1 for every 300) and 2 from the sponsors, 13 in all.');
+    const s = getState();
+    const paid = payClubLoopSlot(s, { season: s.season, elapsedIntervals: s.clubLoop.lastPaidSlot.elapsedIntervals + 1 });
+    expect(paid.clubLoop.snags - s.clubLoop.snags).toBe(13);
+  });
+
+  it('with the board gone the Dim Sim\'s 2 leave the line', () => {
+    install(30);
+    install(30, ['canteen'], signed(['wanderingDimSim']));
+    openSupportersScreen();
+    expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 4 from the supporters (1 for every 300), 8 in all.');
+  });
+
+  it('with Sheds FM signed each day shows its old gain struck through beside the new, and the booking adds 60', () => {
+    install(30);
+    install(30, ['canteen', 'sponsorBoard'], signed(['shedsFm']));
+    openSupportersScreen();
+    const tile = q('[data-outreach-day="sausageSizzle"]')!;
+    expect(tile.querySelector('[data-outreach-gain]')!.attrs['data-outreach-gain']).toBe('60');
+    expect(tile.querySelector('.nrl-loop-was')!.textContent).toBe('+30');
+    expect(tile.textContent).toContain('+60 supporters');
+    expect(q('[data-outreach-day="nanDay"]')!.textContent).toContain('+90 supporters');
+    tile.click();
+    expect(text('[data-supporters-after]')).toBe('1,200 → 1,260');
+    q('[data-supporters-book]')!.click();
+    const dialog = q('[data-outreach-dialog]')!;
+    expect(dialog.querySelector('[data-outreach-supporters]')!.textContent).toContain('1,200 → 1,260');
+    expect(dialog.querySelector('[data-outreach-sponsor]')!.textContent).toContain('Sheds FM gave it a plug');
+    expect(dialog.querySelector('[data-outreach-sponsor]')!.textContent).toContain('+30');
+    q('[data-outreach-confirm]')!.click();
+    q('[data-outreach-done]')!.click();
+    expect(text('[data-supporters-count]')).toBe('1,260');
+    reload();
+    expect(getState().reputation).toBe(32);
   });
 });

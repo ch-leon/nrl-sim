@@ -9,6 +9,7 @@ import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type Dril
 import { shownStats } from '../data/player';
 import { awayPlayerIds } from './playerAvailability';
 import { wornGear } from './gear';
+import { sponsorDrillPrices } from './sponsors';
 import { ageMod, focusLabel } from './training';
 
 /** What a drill reads from the career: the squad, the buildings, the balances and who is away. */
@@ -18,14 +19,18 @@ export interface DrillClub {
   balance: Readonly<Record<ClubCurrency, number>>;
   away: ReadonlySet<string>;
   moonBootWearerId?: string;
+  /** The Electrolytes a drill costs while a signed sponsor's perk sets its price (Stage 3b, #1021). */
+  perkPrice?: Readonly<Partial<Record<DrillId, number>>>;
 }
 
 export function drillClub(state: GameState): DrillClub {
   const { electrolytes, smarts, snags } = state.clubLoop;
   const wearer = state.clubLoop.gear.worn.moonBoot;
   const boot = wearer && wornGear(state, wearer.playerId);
+  const perkPrice = sponsorDrillPrices(state);
   return {
     squad: state.squad, facilities: state.facilities, balance: { electrolytes, smarts, snags }, away: awayPlayerIds(state),
+    ...(Object.keys(perkPrice).length ? { perkPrice } : {}),
     ...(boot?.wornIn && boot.item.id === 'moonBoot' ? { moonBootWearerId: boot.assignment.playerId } : {}),
   };
 }
@@ -49,6 +54,8 @@ export interface DrillPreview {
   drillId: DrillId;
   players: readonly DrillPlayerPreview[];
   cost: Readonly<Record<ClubCurrency, number>>;
+  /** The usual price, when a sponsor's perk changed it; absent otherwise. */
+  usualCost?: Readonly<Record<ClubCurrency, number>>;
   balanceAfter: Readonly<Record<ClubCurrency, number>>;
 }
 
@@ -68,13 +75,30 @@ export function drillUnlocked(facilities: DrillClub['facilities'], drill: DrillD
   return facilities.some(f => f.defId === drill.building);
 }
 
-/** The session price in every currency (zero where the drill takes none). */
-export function drillCost(drill: DrillDef): Record<ClubCurrency, number> {
-  return Object.fromEntries(CLUB_CURRENCIES.map(c => [c, drill.cost[c] ?? 0])) as Record<ClubCurrency, number>;
+/** What prices a drill beyond its catalogue: a sponsor's perk price for it. */
+type DrillPricing = Pick<DrillClub, 'perkPrice'>;
+
+/**
+ * The session price in every currency (zero where the drill takes none). With
+ * `club`, a signed sponsor's perk sets the Electrolytes: the one price the tile,
+ * the preview, the confirm and the debit all read.
+ */
+export function drillCost(drill: DrillDef, club?: DrillPricing): Record<ClubCurrency, number> {
+  const cost = Object.fromEntries(CLUB_CURRENCIES.map(c => [c, drill.cost[c] ?? 0])) as Record<ClubCurrency, number>;
+  const perk = club?.perkPrice?.[drill.id];
+  return perk === undefined ? cost : { ...cost, electrolytes: perk };
 }
 
-export function canAfford(balance: DrillClub['balance'], drill: DrillDef): boolean {
-  return CLUB_CURRENCIES.every(c => balance[c] >= (drill.cost[c] ?? 0));
+/** The price with the usual one beside it, for the screens that strike the old one through: `was` is null with no perk. */
+export function drillPriceView(drill: DrillDef, club?: DrillPricing): { cost: Record<ClubCurrency, number>; was: Record<ClubCurrency, number> | null } {
+  const cost = drillCost(drill, club);
+  const usual = drillCost(drill);
+  return { cost, was: CLUB_CURRENCIES.some(c => cost[c] !== usual[c]) ? usual : null };
+}
+
+export function canAfford(club: Pick<DrillClub, 'balance' | 'perkPrice'>, drill: DrillDef): boolean {
+  const cost = drillCost(drill, club);
+  return CLUB_CURRENCIES.every(c => club.balance[c] >= cost[c]);
 }
 
 const room = (p: Pick<Player, 'stats' | 'ceilings'>, stat: keyof PlayerStats): number =>
@@ -138,8 +162,8 @@ export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: reado
   const blocked = players.flatMap(p => { const block = drillBlock(club, drill, p); return block ? [{ playerId: p.id, block }] : []; });
   if (blocked.length) return refuse('ineligible', players.filter(p => blocked.some(b => b.playerId === p.id))
     .map(p => `${p.name}: ${drillBlockText(blocked.find(b => b.playerId === p.id)!.block, drill)}.`).join(' '), blocked);
-  const cost = drillCost(drill);
-  if (!canAfford(club.balance, drill)) return refuse('funds', `${drill.name} costs ${costText(cost)}.`);
+  const { cost, was } = drillPriceView(drill, club);
+  if (!canAfford(club, drill)) return refuse('funds', `${drill.name} costs ${costText(cost)}.`);
   return {
     ok: true,
     preview: {
@@ -150,6 +174,7 @@ export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: reado
           ? { ...preview, moonBoot: true } : preview;
       }),
       cost,
+      ...(was ? { usualCost: was } : {}),
       balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, club.balance[c] - cost[c]])) as Record<ClubCurrency, number>,
     },
   };

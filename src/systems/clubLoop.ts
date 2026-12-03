@@ -7,6 +7,7 @@ import type { ClubLoopState, GameState } from '../core/state';
 import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
 import { settleSponsorQuestSlot } from './sponsorQuests';
+import { sponsorWeekly, type SponsorPerkState } from './sponsors';
 import { fmtSupporters, supporterCount } from './supporters';
 import type { Events } from '../core/events';
 
@@ -36,17 +37,29 @@ export function supporterSnags(reputation: number): number {
 }
 
 /** What the club makes a week, split into the buildings and the supporters' share of Snags. */
-export interface WeeklyClubIncome { buildings: Record<ClubCurrency, number>; supporterSnags: number; total: Record<ClubCurrency, number> }
+export interface WeeklyClubIncome {
+  buildings: Record<ClubCurrency, number>;
+  supporterSnags: number;
+  /** The "Sponsors" line (Stage 3b, #1021): signed sponsors' weekly perks, the Dim Sim's Snags and Big Reg's Smarts. */
+  sponsors: Record<ClubCurrency, number>;
+  total: Record<ClubCurrency, number>;
+}
 
 /**
  * The one read model for a week's club loop income (#986): `weeklyProduction` for the
- * buildings placed now, plus 1 Snag for every 300 supporters at the count now. Payout
- * and the screens share it.
+ * buildings placed now, plus 1 Snag for every 300 supporters at the count now, plus
+ * the weekly perks of the sponsors signed and inside the sign spaces now (#1021).
+ * Payout and the screens share it.
  */
-export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'>): WeeklyClubIncome {
+export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'> & SponsorPerkState): WeeklyClubIncome {
   const buildings = weeklyProduction(state.facilities);
   const fromSupporters = supporterSnags(state.reputation);
-  return { buildings, supporterSnags: fromSupporters, total: { ...buildings, snags: buildings.snags + fromSupporters } };
+  const sponsors = sponsorWeekly(state);
+  return { buildings, supporterSnags: fromSupporters, sponsors, total: {
+    electrolytes: buildings.electrolytes + sponsors.electrolytes,
+    smarts: buildings.smarts + sponsors.smarts,
+    snags: buildings.snags + fromSupporters + sponsors.snags,
+  } };
 }
 
 /** Milestones the count is at or above that are not yet marked, in ladder order. */
@@ -81,7 +94,8 @@ export function settleMilestones(state: GameState): GameState {
  * building or upgrading changes the next payout. Snags include the supporters'
  * share at the count when the slot settles (#986), and any milestone that count has
  * reached is marked, with its gift, in the same change. So is the physio's sponsor
- * quest, when a Physio Centre is placed (#1018).
+ * quest, when a Physio Centre is placed (#1018). The sponsors' weekly perks are
+ * part of the week's income (#1021).
  */
 export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
   if (!clubLoopSlotDue(state, slot)) return state;

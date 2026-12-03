@@ -113,6 +113,44 @@ describe('the Drills screen', () => {
     expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('Need 4 more Smarts');
   });
 
+  it('with Dazza\'s signed, Chase the Ute shows 8 struck through beside 6 on the tile, the bar and the confirm, and debits 6 (#1021)', () => {
+    const paddock = { id: 'drill-paddock', defId: 'trainingPaddock' as const, level: 1 as const, x: 0, y: 0 };
+    const board = { id: 'drill-board', defId: 'sponsorBoard' as const, level: 1 as const, x: 4, y: 0 };
+    install({ electrolytes: 20, smarts: 0 });
+    const s = getState();
+    install({ electrolytes: 20, smarts: 0 }, { facilities: [paddock, board],
+      clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 0, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+    const screen = openDrills();
+    const was = (n: StubNode): string | undefined => n.querySelector('.nrl-loop-was')?.textContent;
+    const tile = (id: string) => screen.querySelector(`[data-drill="${id}"]`)!;
+    expect(amount(tile('chaseTheUte'), 'electrolytes')).toBe('6');
+    expect(was(tile('chaseTheUte'))).toBe('8');
+    expect(tile('chaseTheUte').words()).toContain('Usually 8');
+    // Hot Potato is nobody's perk: its price shows alone.
+    expect(amount(tile('hotPotato'), 'electrolytes')).toBe('4');
+    expect(was(tile('hotPotato'))).toBeUndefined();
+    tile('chaseTheUte').click();
+    const summary = screen.querySelector('[data-drills-summary]')!;
+    expect(amount(summary, 'electrolytes')).toBe('6');
+    expect(was(summary)).toBe('8');
+    expect(amount(screen.querySelector('[data-drills-left]')!, 'electrolytes')).toBe('14');
+    screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!.click();
+    screen.querySelector('[data-drills-run]')!.click();
+    const dialog = body().querySelector('[data-drills-dialog]')!;
+    expect(amount(dialog, 'electrolytes')).toBe('6');
+    expect(was(dialog)).toBe('8');
+    body().querySelector('[data-drills-confirm]')!.click();
+    expect(getState().clubLoop.electrolytes).toBe(14);
+    expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(14);
+  });
+
+  it('with no sponsor signed no price is struck through', () => {
+    install({ electrolytes: 20, smarts: 0 });
+    const screen = openDrills();
+    expect(screen.querySelector('.nrl-loop-was')).toBeNull();
+    expect(screen.querySelector('[data-loop-was]')).toBeNull();
+  });
+
   it('says why a player can’t be picked, at his ceiling included', () => {
     install({ electrolytes: 20, smarts: 0 });
     const s = getState();

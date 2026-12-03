@@ -10,6 +10,7 @@ import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, weekHeld } from '../../src/core/time';
 import { addFacility } from '../../src/data/club';
 import type { SponsorId } from '../../src/data/sponsors';
+import { weeklyClubIncome } from '../../src/systems/clubLoop';
 import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -45,6 +46,49 @@ const owed = (s: GameState) => {
   const home = mine(s).find(r => r.receipt)!.fixture.homeId === s.clubId;
   return home ? [160, 320, 400] : [160];
 };
+
+describe('sponsor perks in the League loop (#1021)', () => {
+  it('a settled week pays the pizza shop\'s 3 Electrolytes with its cash and the Dim Sim\'s 2 Snags, once, and the squad is as it was', async () => {
+    await careerWith(THREE);
+    toMatchWeek();
+    // The same week played twice from one saved state: once with the sponsors, once with none signed.
+    const week = JSON.parse(JSON.stringify(getState())) as GameState;
+    playSlot();
+    const paid = getState();
+    loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [] } } });
+    playSlot();
+    const plain = getState();
+    const fed = named(paid).some(p => p.id === 'dummyHalfPizza') ? 3 : 0;
+    expect(paid.clubLoop.electrolytes - plain.clubLoop.electrolytes).toBe(fed);
+    expect(paid.clubLoop.snags - plain.clubLoop.snags).toBe(2);
+    expect(paid.clubLoop.smarts).toBe(plain.clubLoop.smarts);
+    // Prices and currency only: the same result, squad and dice either way.
+    expect(paid.squad).toEqual(plain.squad);
+    expect(paid.league.ladder).toEqual(plain.league.ladder);
+    expect(paid.rngSeed).toBe(plain.rngSeed);
+    // The week with nobody signed saved exactly what it holds.
+    const saved = JSON.parse(bytes.get(slotKey(1))!) as GameState;
+    expect(saved.clubLoop.electrolytes).toBe(plain.clubLoop.electrolytes);
+  });
+
+  it('the pizza shop feeds the club at every win across the weeks, and never twice for one match', async () => {
+    await careerWith(THREE);
+    const start = getState().clubLoop.electrolytes;
+    let made = 0;
+    for (let n = 0; n < 6; n++) {
+      const before = getState();
+      playSlot();
+      made += getState().clubLoop.electrolytes - before.clubLoop.electrolytes;
+    }
+    const wins = named().filter(p => p.id === 'dummyHalfPizza').length;
+    const s = getState();
+    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [] } } };
+    expect(wins).toBeGreaterThan(0);
+    expect(s.clubLoop.electrolytes - start).toBe(made);
+    // Six weeks of what the buildings make, plus 3 for each win the pizza shop paid.
+    expect(made).toBe(3 * wins + 6 * weeklyClubIncome(none).total.electrolytes);
+  });
+});
 
 describe('named sponsors in the League loop', () => {
   it('pay at the first match, once, and the season books hold the cash', async () => {

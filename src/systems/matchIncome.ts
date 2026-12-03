@@ -8,7 +8,7 @@ import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
 import { clubLoopOn } from './clubLoop';
-import { isCashSponsorId, payingSponsors, sponsorPayments, type SponsorPayment } from './sponsors';
+import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
 
@@ -156,7 +156,10 @@ export function reconcileMatchIncome(state: GameState): GameState {
       if (!Object.values(lines).every(Number.isSafeInteger)) throw new Error('Match income exceeds safe season book total');
       return { ...book, ...lines };
     }) : next.finance;
+    // Dummy-Half Pizza's feed (#1021): Electrolytes with its cash, in the change that settles the receipt.
+    const feed = sponsorMatchElectrolytes(named);
     next = { ...next, money, league: { ...next.league, clubs }, finance,
+      ...(feed ? { clubLoop: { ...next.clubLoop, electrolytes: next.clubLoop.electrolytes + feed } } : {}),
       matchIncome: next.matchIncome.map(r => r.id === record.id ? { ...r, receipt } : r),
     };
   }
@@ -265,10 +268,14 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
 export function commitMatchState(next: GameState, extra: Partial<GameState> = {}): void {
   const before = getState();
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
+  // The pizza shop's Electrolytes land with the receipt that paid them (#1021): counted from the
+  // receipts this commit delivers, so a receipt already installed never pays its feed again.
+  const feed = next.matchIncome.reduce((n, r) => n + (r.receipt?.sponsors && !delivered.has(r.id) ? sponsorMatchElectrolytes(r.receipt.sponsors) : 0), 0);
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
     // The derby quest is counted with the result that won it (#1018).
-    ...(next.clubLoop.sponsors !== before.clubLoop.sponsors ? { clubLoop: { ...before.clubLoop, sponsors: next.clubLoop.sponsors } } : {}),
+    ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || feed ? { clubLoop: { ...before.clubLoop, sponsors: next.clubLoop.sponsors,
+      electrolytes: before.clubLoop.electrolytes + feed } } : {}),
     ...matchIncomePatch(next), ...extra });
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {

@@ -2,8 +2,8 @@
 
 The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
 (work item PP-23) with the ten choices listed under Decisions. The save and list
-(#1017), quests (#1018), sit-downs (#1019), match pay (#1020) and the hardware
-discount (#1022) are built; the perks, screen, News and QA issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+(#1017), quests (#1018), sit-downs (#1019), match pay (#1020), the perks (#1021)
+and the hardware discount (#1022) are built; the screen, News and QA issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
 the missions half is [Stage 3a](club-loop-stage-3a.md).
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter
@@ -398,6 +398,40 @@ the board; it is the one gear asks.
   should count these.
 - A perk shows where it applies: the drill's price is struck through with the new
   one, the build tile shows the discount, the outreach preview shows the extra 30.
+
+Built in [#1021](https://github.com/ch-leon/nrl-sim/issues/1021) (all but the
+building discount, which is #1022's). The reads are in `src/systems/sponsors.ts`,
+and each applies only in a club loop career while `sponsorPerkOn` holds, so a perk
+stops when its sponsor is past the last sign space and comes back with space:
+
+- **Drill prices.** `sponsorDrillPrices(state)` gives the Electrolytes a perk sets
+  for a drill. `drillClub` carries them (`perkPrice`), and `drillCost(drill, club)`
+  is the one price: the tile, the "need more" reason, `canAfford`, `previewDrill`,
+  the confirm and the debit read it. `drillPriceView` adds the usual price for the
+  screens to strike through, and a preview keeps it as `usualCost`. A preview taken
+  before the sponsor lost its space is refused as changed, with the new preview at
+  the usual price. Gains are not touched.
+- **Weekly Snags and Smarts.** `sponsorWeekly(state)` is the `sponsors` line of
+  `weeklyClubIncome`, and is in its `total`, which the slot's payout
+  (`payClubLoopSlot`) pays. The Supporters screen's weekly Snags line names the
+  sponsors' share when there is one. No screen shows a week's Smarts total today,
+  so Big Reg's 3 are paid and are on no screen until the Sponsors screen (#1023).
+- **Electrolytes after a win.** No rule of its own: when the match's receipt has a
+  payment from Dummy-Half Pizza, `reconcileMatchIncome` adds the 3 Electrolytes in
+  the change that writes the receipt (`sponsorMatchElectrolytes`). So it follows
+  the cash exactly: fixed at kick-off, on a played win, once. `commitMatchState`
+  installs the Electrolytes of the receipts it delivers. Nothing new is saved. The
+  match report shows them on the pizza shop's line ("$400 and 3 Electrolytes").
+- **Outreach.** `outreachGain(state, day)` is the day's supporters plus
+  `sponsorOutreachSupporters(state)`. `previewOutreach` reads it, so the confirm
+  and the saved count do; the preview keeps the sponsor's share as
+  `sponsorSupporters`. The day's tile strikes the usual gain through beside the new
+  one and the confirm names Sheds FM. The top is still 3,300. The price, the waits
+  and the radio's own quest count are as they were.
+- **Studs & Duds Sports** has no read: its perk does nothing until Stage 4.
+- A Card Week career, and a career with no sponsor signed, read every figure as
+  before: no `perkPrice`, no `usualCost`, no `sponsorSupporters`, and a `sponsors`
+  line of zeros.
 
 ## News cards
 

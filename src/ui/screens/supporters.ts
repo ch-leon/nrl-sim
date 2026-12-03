@@ -15,7 +15,8 @@ import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/suppor
 import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
 import { REP_BASELINE, REP_DECAY } from '../../systems/league';
 import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome } from '../../systems/clubLoop';
-import { outreachBlockText, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
+import { SPONSORS } from '../../data/sponsors';
+import { outreachBlockText, outreachGain, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
@@ -111,13 +112,17 @@ export function openSupportersScreen(): HTMLElement | null {
   function dayTile(day: OutreachDayDef, block: OutreachBlock | null): HTMLElement {
     const on = day.id === selectedDay;
     const locked = block?.reason === 'locked';
+    const gain = outreachGain(getState(), day);
     const tile = el('button', {
       class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}`,
       attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-outreach-day': day.id, ...(block ? { 'data-outreach-block': block.reason } : {}),
         ...(locked ? { 'aria-disabled': 'true' } : {}) },
     },
     el('span', { class: 'nrl-drills-name', text: day.name }),
-    el('span', { class: 'nrl-drills-effect', text: `+${day.supporters} supporters${day.needsHomeGame ? ' · home weeks' : ''}` }),
+    // Sheds FM's 30 (#1021): the day's own figure struck through beside the new one.
+    el('span', { class: 'nrl-drills-effect', attrs: { 'data-outreach-gain': String(gain.supporters) } },
+      ...(gain.was === null ? [] : [el('s', { class: 'nrl-loop-was', text: `+${gain.was}`, attrs: { 'aria-label': `Usually +${gain.was}` } }), ' ']),
+      `+${gain.supporters} supporters${day.needsHomeGame ? ' · home weeks' : ''}`),
     el('span', { class: 'nrl-loop-balance' }, currencyAmount('snags', day.cost)),
     ...(block ? [el('span', { class: 'nrl-drills-why', text: outreachBlockText(day, block), attrs: { 'data-outreach-why': '' } })] : []));
     tile.addEventListener('click', () => {
@@ -151,7 +156,9 @@ export function openSupportersScreen(): HTMLElement | null {
       el('h3', { class: 'nrl-sup-h', text: 'Snags' }),
       el('p', { class: 'nrl-sup-line nrl-sup-snags' }, el('span', { text: 'Bank ' }), currencyAmount('snags', s.clubLoop.snags, { attr: 'data-supporters-snags' })),
       el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-weekly': '' } },
-        `Each week: ${income.buildings.snags} from buildings and ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}), ${income.total.snags} in all.`),
+        income.sponsors.snags > 0
+          ? `Each week: ${income.buildings.snags} from buildings, ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}) and ${income.sponsors.snags} from the sponsors, ${income.total.snags} in all.`
+          : `Each week: ${income.buildings.snags} from buildings and ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}), ${income.total.snags} in all.`),
       el('h3', { class: 'nrl-sup-h', text: 'What moves the count' }),
       el('ul', { class: 'nrl-sup-list' }, ...SUPPORTERS_MOVES.map(t => el('li', { text: t }))),
       el('h3', { class: 'nrl-sup-h', text: 'What it already does' }),
@@ -173,7 +180,7 @@ export function openSupportersScreen(): HTMLElement | null {
       el('span', { class: 'nrl-drills-sumline', attrs: { 'data-supporters-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
         currencyAmount('snags', Math.max(0, s.clubLoop.snags - picked.day.cost))),
       el('span', { class: 'nrl-drills-sumline nrl-num', attrs: { 'data-supporters-after': '' } },
-        `${fmtSupporters(count)} → ${fmtSupporters(Math.min(SUPPORTERS_TOP, count + picked.day.supporters))}`),
+        `${fmtSupporters(count)} → ${fmtSupporters(Math.min(SUPPORTERS_TOP, count + outreachGain(s, picked.day).supporters))}`),
     ] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One outreach day every three weeks. Pick one.' })]));
     const why = held?.message ?? (picked?.block ? outreachBlockText(picked.day, picked.block) : null);
     book.disabled = !picked || !!why;
@@ -194,6 +201,9 @@ export function openSupportersScreen(): HTMLElement | null {
         el('span', { text: 'Supporters' }),
         el('span', { class: 'nrl-num' }, `${fmtSupporters(p.supportersBefore)} → ${fmtSupporters(p.supportersAfter)}`,
           el('span', { class: 'nrl-pos', text: ` +${fmtSupporters(p.supportersAfter - p.supportersBefore)}` }))),
+      // Sheds FM's share of the day (#1021), already in the count above.
+      ...(p.sponsorSupporters ? [el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-sponsor': String(p.sponsorSupporters) } },
+        el('span', { text: `${SPONSORS.shedsFm.name} gave it a plug` }), el('span', { class: 'nrl-num', text: `+${p.sponsorSupporters} of those` }))] : []),
       el('div', { class: 'nrl-drills-dline' }, el('span', { text: done ? 'Paid' : 'Price' }), currencyAmount('snags', p.cost)),
       ...p.milestones.map(m => el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-milestone': m.id } },
         el('span', { text: done ? milestoneNoticeText(m) : `${m.name}: +${m.giftSnags} Snags from the supporters' club` }))),

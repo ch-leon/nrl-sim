@@ -23,7 +23,9 @@ const slot = (n: number) => ({ season: 1, elapsedIntervals: n });
 describe('the weekly read model', () => {
   it('a level-1 Canteen and 1,200 supporters make 8 Snags a slot', () => {
     const s = league({ reputation: repFor(1200) });
+    // No sponsor signed: the Sponsors line (#1021) is zeros.
     expect(weeklyClubIncome(s)).toEqual({ buildings: { electrolytes: 0, smarts: 0, snags: 4 }, supporterSnags: 4,
+      sponsors: { electrolytes: 0, smarts: 0, snags: 0 },
       total: { electrolytes: 0, smarts: 0, snags: 8 } });
     expect(payClubLoopSlot(s, slot(5)).clubLoop.snags).toBe(8);
   });
