@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
+import type { MatchInjury } from '../../src/sim/events';
 import { installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { getState, loadState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
+import { gearDef } from '../../src/data/gear';
 import { advanceWeek, registerTickHook, TICK_ORDER, weekHeld, type WeekRelease } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { calendarFixtureContext } from '../../src/systems/competitionCalendar';
@@ -41,13 +43,13 @@ function kickoff(): Match {
   return match;
 }
 
-function finish(match: Match, scorer?: string): void {
+function finish(match: Match, scorer?: string, injuries: MatchInjury[] = []): void {
   const clubId = getState().clubId;
   const home = match.fixture.homeId === clubId;
   bus.emit('match:finished', { fixture: match.fixture, result: {
     homeScore: home ? 24 : 0, awayScore: home ? 0 : 24,
     events: scorer ? [5, 12].map(t => ({ kind: 'try', t, teamId: clubId, player: scorer })) : [],
-    injuries: [], weather: 'clear', momentumTimeline: [],
+    injuries, weather: 'clear', momentumTimeline: [],
     stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
   } });
 }
@@ -70,8 +72,8 @@ function reload(): GameState {
   return loaded.state;
 }
 
-function equip(gearId: 'sportsStoreSpecials' | 'whiteBoots', playerId: string, wornIn = true): void {
-  const state = grantGear(getState(), gearId, gearId === 'whiteBoots' ? 'micksInvitational' : 'sportsStoreSponsor').state;
+function equip(gearId: 'sportsStoreSpecials' | 'whiteBoots' | 'nogginBucket', playerId: string, wornIn = true): void {
+  const state = grantGear(getState(), gearId, gearDef(gearId).source).state;
   const quote = previewGear(state, gearId, playerId);
   if (!quote.ok) throw Error(quote.message);
   const next = applyGear(state, quote.preview);
@@ -95,6 +97,21 @@ function finishInWhiteBoots(match: Match): void {
 }
 
 describe('gear payouts in the League interval', () => {
+  it('uses the actual injury after the Noggin Bucket, and ignores a rival’s long injury', async () => {
+    await leagueCareer();
+    toFixture('league', true);
+    const [wearer] = starters();
+    equip('nogginBucket', wearer!.id);
+    const match = kickoff();
+    const rival = match.away.roster![0]!;
+    finish(match, undefined, [
+      { teamId: match.home.clubId, playerId: wearer!.id, playerName: wearer!.name, weeks: 3 },
+      { teamId: match.away.clubId, playerId: rival.id!, playerName: rival.name, weeks: 3 },
+    ]);
+    expect(getState().squad.find(p => p.id === wearer!.id)?.injuredWeeks).toBe(2);
+    expect(getState().clubLoop.gear.owned.map(item => item.gearId)).toEqual(['nogginBucket']);
+  });
+
   it('holds both payments until settlement, then saves the match receipt, cash and supporters together', async () => {
     await leagueCareer();
     toFixture('league', true);
@@ -161,28 +178,39 @@ describe('gear payouts in the League interval', () => {
     expect(migrateState({ ...old, version: SUPPORTERS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     const resumed = kickoff();
     expect(resumed.live.resumeAt).toBe(50);
+    const runner = own(resumed).roster![0]!;
+    const finishWithInjury = (match: Match) => finish(match, white!.name, [{
+      teamId: own(match).clubId, playerId: runner.id!, playerName: runner.name, weeks: 3,
+    }]);
+    const notices: string[] = [];
+    bus.on('ui:notify', n => { if (n.text.includes('The Moon Boot')) notices.push(n.text); });
+    expect(getState().clubLoop.gear.owned.some(item => item.gearId === 'moonBoot')).toBe(false);
     let fail = true;
     vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
       if (fail && k === key) throw Error('quota');
       bytes.set(k, v);
     });
-    finishInWhiteBoots(resumed);
+    finishWithInjury(resumed);
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     expect(bytes.get(key)).toBe(checkpoint);
     expect(bootDeals()).toEqual([200]);
     expect(paid()).toBe(1);
     const settled = getState();
+    expect(settled.squad.find(p => p.id === runner.id)?.injuredWeeks).toBe(3);
+    expect(settled.clubLoop.gear.owned.filter(item => item.gearId === 'moonBoot')).toMatchObject([{ source: 'longInjury' }]);
     fail = false;
     expect(retryPendingLeagueSave()).toBeNull();
     expect(reload()).toEqual(settled);
+    expect(notices).toEqual(['Mick put The Moon Boot in the kit bag. The wearer can run stat drills while he is injured.']);
     // The pre-match checkpoint also remains playable and produces the same single payment.
     expect(installImportedSave(checkpoint, 1).ok).toBe(true);
     reload();
-    finishInWhiteBoots(kickoff());
+    finishWithInjury(kickoff());
     expect(bootDeals()).toEqual([200]);
     expect(paid()).toBe(1);
     expect(getState().money).toBe(settled.money);
     expect(getState().reputation).toBe(settled.reputation);
+    expect(getState().clubLoop.gear).toEqual(settled.clubLoop.gear);
   });
 
   it('requires worn-in boots, and only pays the boot deal for starters', async () => {

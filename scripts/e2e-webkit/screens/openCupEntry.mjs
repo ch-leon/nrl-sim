@@ -1,7 +1,7 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep, squadMenu } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -380,6 +380,8 @@ export async function runOpenCupEntry(browser) {
       await inspectKeyboard(page);
       await openCup(page);
       await inspectOffer(page);
+      assert(/The Noggin Bucket.*one week shorter/s.test(await page.locator(DIALOG).innerText()),
+        'Open Cup entry did not show the gear prize and its effect');
       await shot('offer');
       await exerciseFailedSaves(page);
       await page.locator(action('decline')).tap();
@@ -409,6 +411,21 @@ export async function runOpenCupEntry(browser) {
         report.firstPrize = await openReportTwice(page, live, shot);
       } });
       firstWinAu = await saved(page);
+      const earned = JSON.parse(firstWinAu).clubLoop.gear.owned;
+      assert(earned.filter(item => item.gearId === 'nogginBucket' && item.source === 'openCupTie').length === 1,
+        'The first played Cup win did not save the Noggin Bucket');
+      await openNav(page, 'squad');
+      await squadMenu(page, '[data-squad-kit-bag]');
+      const bag = page.locator('[data-kit-bag]');
+      const helmet = bag.locator('button[data-kit-item="nogginBucket"]');
+      await helmet.tap();
+      const wearer = bag.locator('[data-kit-player]').first();
+      const playerId = await wearer.getAttribute('data-kit-player');
+      await wearer.tap();
+      await page.locator('.nrl-kit-dialog').getByRole('button', { name: 'Confirm' }).tap();
+      assert(JSON.parse(await saved(page)).clubLoop.gear.worn.nogginBucket?.playerId === playerId,
+        'Assigning the earned Noggin Bucket did not save the wearer');
+      await bag.locator('[data-back]').tap();
       await advanceTo(page, 19);
       beforeFinalAu = await saved(page);
       await advanceOne(page, { onResult: async live => {
@@ -417,6 +434,8 @@ export async function runOpenCupEntry(browser) {
       } });
       const won = await state(page);
       assert(cup(won).winnerId === won.clubId && same(won.competitions.leagueCareer.access, startingAccess), 'Cup title failed or unlocked a league');
+      assert(same(won.clubLoop.gear.owned.filter(item => item.gearId === 'nogginBucket'),
+        earned.filter(item => item.gearId === 'nogginBucket')), 'A later Cup win changed the first gear receipt');
       await inspectTrophy(page, shot);
       while ((await state(page)).competitions.leagueCareer.phase === 'active') await advanceOne(page);
       const invitation = page.locator('[data-nrl-league-invitation]');

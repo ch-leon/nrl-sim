@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, newCardWeek } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { GEAR, GEAR_SOURCE_TEXT } from '../../src/data/gear';
-import { applyGear, grantGear, previewGear } from '../../src/systems/gear';
-import { gearReviewCopy, gearSourceText } from '../../src/ui/gearCopy';
+import { applyGear, grantClubGear, grantGear, previewGear } from '../../src/systems/gear';
+import { gearPrizeText, gearReviewCopy, gearSourceText } from '../../src/ui/gearCopy';
 import { CLUB_PAGES, guidePageForCareer } from '../../src/ui/guide/pages';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -18,6 +18,17 @@ describe('gear on screen', () => {
       GEAR_SOURCE_TEXT.longInjury, GEAR_SOURCE_TEXT.leagueTitle, 'Sign the Sports Store sponsor · Not yet',
       'Sign the Physio Clinic sponsor · Not yet', 'The Show and Tell mission comes back · Not yet',
     ]);
+  });
+
+  it('shows the name and effect while the prize is available in this career', async () => {
+    await leagueCareer();
+    const state = getState();
+    const cardWeek = { ...state, cardWeek: newCardWeek(state.rngSeed) };
+    const offer = (s: typeof state) => gearPrizeText(s, 'quietMouthguard', 'Win the contest');
+    expect(offer(state)).toBe("Win the contest to earn The Quiet Mouthguard. A ban on the wearer is one week shorter. A one-week ban doesn't stick.");
+    expect(offer(grantClubGear(state, 'quietMouthguard'))).toBeNull();
+    expect(offer(cardWeek)).toBeNull();
+    expect(grantClubGear(cardWeek, 'quietMouthguard')).toBe(cardWeek);
   });
 
   it('shows the current item, both legs of a swap and when each starts working', async () => {

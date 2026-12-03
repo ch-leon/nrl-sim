@@ -6,10 +6,11 @@ import { askBeforeAdvance, advanceUntilAsked } from '../../src/ui/decisions';
 import { createHud } from '../../src/ui/hud';
 import { openIndividualChallenge } from '../../src/ui/screens/individualChallenges';
 import { openEvents } from '../../src/ui/eventOpportunities';
+import { asCurrent } from '../helpers/clubLoop';
 import { StubNode, stubDocument } from './stubDom';
 
 function state(): GameState {
-  return JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8'));
+  return asCurrent(JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8')));
 }
 const body = () => document.body as unknown as StubNode;
 beforeEach(() => { stubDocument(); loadState(state()); });

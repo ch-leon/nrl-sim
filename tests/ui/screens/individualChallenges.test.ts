@@ -52,17 +52,21 @@ it('gives all six calls distinct approach paths and poses using the committed id
 beforeEach(() => stubDocument());
 afterEach(() => { closeModal(); bindChallengeLane(null); beginNativeCheckpointBoot(false); __setStorage(null); vi.unstubAllGlobals(); });
 it('publishes both editions in League, the actual entry comparison and the tie rule', () => {
-  const state: GameState = JSON.parse(readFileSync(new URL('../../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url),'utf8'));
+  const state = challengeCareer(5);
   loadState(state);
   const cards = buildIndividualChallengeCards(state) as unknown as StubNode[];
   expect(cards.map(card => card.words()).join(' ')).toMatch(/Invitational/);
   const page = openIndividualChallenge('showground') as unknown as StubNode;
   expect(page.words()).toMatch(/bonus carry/i);
+  expect(page.words()).toMatch(/The Quiet Mouthguard.*one week shorter/);
   const select = page.querySelector('[data-challenge-player]') as unknown as HTMLSelectElement;
   select.value = state.squad.find(p=> !p.injuredWeeks && !p.suspendedWeeks)!.id;
   select.onchange!(new Event('change'));
   for (const term of ['Strength','Speed','Stamina','Footy IQ','Auto-coach title chance']) expect(page.words()).toContain(term);
   expect(page.querySelector('[data-fatigue-event-preview]')).toBeNull();
+  closeModal();
+  const invitation = openIndividualChallenge('invitational') as unknown as StubNode;
+  expect(invitation.words()).toMatch(/White Boots.*30 supporters/);
 });
 
 function challengeCareer(week: number): GameState {
