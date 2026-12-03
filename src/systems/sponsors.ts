@@ -182,6 +182,8 @@ export type SponsorBlock =
   | { reason: 'signed' }
   | { reason: 'no-board' }
   | { reason: 'locked'; missing: SponsorMissing }
+  /** The club's player is at lunch with this sponsor (#1002). */
+  | { reason: 'at-lunch' }
   /** The Sponsor Board level that adds a free space, or null when no level does. */
   | { reason: 'no-space'; boardLevel: number | null }
   | { reason: 'too-soon' }
@@ -237,6 +239,15 @@ export function sitDownUsed(state: Pick<GameState, 'clubLoop' | 'season' | 'comp
   return last !== undefined && !slotAfter(sponsorNow(state), last);
 }
 
+/**
+ * The sponsor the club's player is at lunch with (#1002), or null: while a Long
+ * Lunch is out, the last id in `sponsors.lunched`. Nothing else is saved about it.
+ */
+export function sponsorAtLunch(state: Pick<GameState, 'clubLoop'>): SponsorId | null {
+  const loop = state.clubLoop;
+  return loop.missions?.out?.missionId === 'longLunch' ? loop.sponsors.lunched[loop.sponsors.lunched.length - 1] ?? null : null;
+}
+
 function sponsorMissing(state: GameState, def: SponsorDef): SponsorMissing | null {
   const unlock = def.unlock;
   if (unlock.kind === 'board' || sponsorUnlocked(state, def.id)) return null;
@@ -253,6 +264,7 @@ export function sponsorBlock(state: GameState, id: SponsorId): SponsorBlock | nu
   if (level === 0) return { reason: 'no-board' };
   const missing = sponsorMissing(state, def);
   if (missing) return { reason: 'locked', missing };
+  if (sponsorAtLunch(state) === id) return { reason: 'at-lunch' };
   if (!signSpaceFree(state)) {
     const next = SIGN_SPACES.findIndex((spaces, l) => l > level && spaces > state.clubLoop.sponsors.signed.length);
     return { reason: 'no-space', boardLevel: next < 0 ? null : next };
@@ -280,6 +292,7 @@ export function sponsorBlockText(block: SponsorBlock): string {
       return m.need > 0 ? `Needs ${fmtSupporters(m.supporters)} supporters, ${fmtSupporters(m.need)} to go`
         : `${fmtSupporters(m.supporters)} supporters reached. Opens when the week settles`;
     }
+    case 'at-lunch': return 'He\'s at lunch with them now';
     case 'no-space': return block.boardLevel === null ? 'The board is full'
       : `The board is full. A level ${block.boardLevel} board holds ${SIGN_SPACES[block.boardLevel]} signs`;
     case 'too-soon': return 'One sit-down a week. Next one once this week settles';
@@ -345,6 +358,13 @@ export function addSponsorSteps(state: GameState, id: SponsorId, steps: number):
   const sign = filled >= total && signSpaceFree(state);
   const after = sign ? total : Math.min(filled, total - 1);
   return sign || after !== before ? withSponsorSteps(state, id, after, sign) : state;
+}
+
+/** What `steps` more would do to a sponsor's bar now (`addSponsorSteps`, the one rule): the bar before and after, and whether it signs. */
+export function sponsorStepsPreview(state: GameState, id: SponsorId, steps: number): { stepsBefore: number; stepsAfter: number; sitDowns: number; signs: boolean } {
+  const after = addSponsorSteps(state, id, steps);
+  return { stepsBefore: sponsorSteps(state, id), stepsAfter: sponsorSteps(after, id), sitDowns: SPONSORS[id].sitDowns,
+    signs: !sponsorSigned(state, id) && sponsorSigned(after, id) };
 }
 
 /**

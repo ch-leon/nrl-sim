@@ -16,7 +16,7 @@ import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { MISSIONS, type MissionId } from '../../../src/data/missions';
 import { starsForOverall } from '../../../src/data/player';
-import { firstGradeIds, missionBlockText, previewMission } from '../../../src/systems/missions';
+import { bestPlayerId, firstGradeIds, missionBlockText, previewMission } from '../../../src/systems/missions';
 import { applyGear, grantGear, previewGear } from '../../../src/systems/gear';
 import { SQUAD_CSS } from '../../../src/ui/screens/squad';
 import { clubReservations } from '../../../src/systems/playerAvailability';
@@ -509,5 +509,83 @@ describe('what the Scout Office and the Guide say about missions', () => {
 
   it('the reasons a player can’t go read as the spec has them', () => {
     expect(missionBlockText({ reason: 'not-first-grade' })).toBe('They asked for a first-grader, not the bloke who carries the cones.');
+  });
+});
+
+describe('The Long Lunch (#1002)', () => {
+  const snagsIn = (n: StubNode): string | undefined => n.querySelector('[data-currency="snags"]')?.querySelector('.nrl-num')?.textContent;
+
+  /** The week-6 career with a Sponsor Board, Bolts & All unlocked and three steps in, its lunch on offer, and `snags`. */
+  function installLunch(snags = 90): void {
+    install({ offers: [], extra: s => {
+      const now = count(s);
+      return {
+        facilities: [...s.facilities, { id: 'lunch-board', defId: 'sponsorBoard', level: 1, x: 0, y: 14 }],
+        clubLoop: { ...s.clubLoop, snags,
+          supporters: { ...s.clubLoop.supporters, reached: ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] },
+          sponsors: { ...s.clubLoop.sponsors, steps: { boltsAndAll: 3 } },
+          missions: { ...s.clubLoop.missions, offers: [{ missionId: 'longLunch', offeredAt: now, lapsesAfter: now + 2, why: 'lunch:boltsAndAll' }],
+            lastOffered: { longLunch: { season: s.season, elapsedIntervals: now } } } },
+      };
+    } });
+  }
+
+  it('the offer names the sponsor, your best player, the Snags and the steps; only the star can be picked', () => {
+    installLunch();
+    open();
+    const card = offerCard('longLunch');
+    expect(card.words()).toContain('The Long Lunch');
+    expect(card.words()).toContain('Bolts & All Hardware has booked a table');
+    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/Your best player/);
+    expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('40');
+    expect(card.querySelector('[data-term-back]')!.words()).toContain('2 steps with Bolts & All Hardware (3 of 5 → 5 of 5 · signs)');
+    send('longLunch');
+    const rows = q('[data-mission-pick]')!.querySelectorAll('[data-mission-player]');
+    const star = bestPlayerId(getState().squad)!;
+    expect(rows.filter(r => !r.getAttribute('data-mission-block')).map(r => r.getAttribute('data-mission-player'))).toEqual([star]);
+    expect(rows.some(r => r.getAttribute('data-mission-block') === 'not-best')).toBe(true);
+    expect(q('[data-mission-pick]')!.words()).toContain('They asked for your best player, and nobody else.');
+  });
+
+  it('the confirm counts Snags, and sending him takes them; CALL HOME says the Snags stay spent', () => {
+    installLunch();
+    open();
+    const star = getState().squad.find(p => p.id === bestPlayerId(getState().squad))!;
+    send('longLunch');
+    pick(star.id);
+    const d = confirm()!;
+    expect(snagsIn(d.querySelector('[data-confirm-price]')!)).toBe('40');
+    expect(snagsIn(d.querySelector('[data-confirm-left]')!)).toBe('50');
+    expect(d.querySelector('[data-confirm-reward]')!.words()).toContain('2 steps with Bolts & All Hardware');
+    d.querySelector('[data-mission-confirm]')!.click();
+    expect(getState().clubLoop.snags).toBe(50);
+    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'longLunch', playerId: star.id });
+    expect(getState().clubLoop.sponsors.lunched).toEqual(['boltsAndAll']);
+    expect(tripLine(clubReservations(getState()).find(r => r.playerId === star.id)!)).toBe('The Long Lunch · back Week 7');
+    q('[data-mission-call-home]')!.click();
+    const call = q('[data-mission-call-dialog]')!;
+    expect(snagsIn(call.querySelector('[data-call-snags]')!)).toBe('40');
+    expect(call.querySelector('[data-call-snags]')!.words()).toContain('paid, not refunded');
+    expect(call.querySelector('[data-call-smarts]')).toBeNull();
+  });
+
+  it('too few Snags blocks the offer in Snags, and with none open it sits under Could turn up with its Sponsor Board', () => {
+    installLunch(39);
+    open();
+    expect(offerCard('longLunch').querySelector('[data-mission-why]')!.words()).toContain('Need 1 more Snags.');
+    closeScreen();
+    install({ offers: [] });
+    const more = missionsView(getState()).more.find(m => m.missionId === 'longLunch')!;
+    expect(more).toMatchObject({ name: 'The Long Lunch', needs: 'Needs a Sponsor Board.', missing: true });
+    expect(more.terms).toContain('Your best player, 1 week away');
+  });
+
+  it('the Guide’s Missions section says what it is and what it costs', () => {
+    install();
+    const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
+    const text = missions.bullets!.join(' ');
+    expect(text).toMatch(/The Long Lunch: once a sponsor with a longer bar \(Crackin’ Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg’s Worm Farm\) is half won over/);
+    expect(text).toMatch(/Your best fit player goes for 1 week, for the Snags of one sit-down with that sponsor, and its bar moves 2 steps/);
+    expect(text).toMatch(/no sooner than 4 weeks after the last lunch offer/);
   });
 });

@@ -29,8 +29,8 @@ Stage 3b ships in nine issues, built in order:
 
 Every issue waits for Stage 2 to be built (#984 to #988), and #1025 also waits
 for Stage 2's QA issue (#989). Stage 3a's
-[#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (The Long Lunch) is already
-filed and waits for [#1019](https://github.com/ch-leon/nrl-sim/issues/1019); this spec gives it its numbers.
+[#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (The Long Lunch) waited
+for [#1019](https://github.com/ch-leon/nrl-sim/issues/1019) and is built; this spec gives it its numbers.
 
 ## Decisions
 
@@ -208,7 +208,7 @@ approached, or none:
 | `too-soon` | A sit-down has already run this week |
 | `short` | Too few Snags (with how many more) |
 | `signed` | Already signed |
-| `at-lunch` | The club's player is at lunch with this sponsor (added by #1002) |
+| `at-lunch` | The club's player is at lunch with this sponsor (#1002) |
 
 ### Preview and confirm
 
@@ -225,8 +225,9 @@ Built in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019), in
 (#1023) is what calls it.
 
 - **The order the reasons are checked.** `signed` first, so a signed sponsor reads
-  as signed even with the board gone; then `no-board`, `locked`, `no-space`,
-  `too-soon` and `short`. A sponsor gets the first that holds (`sponsorBlock`).
+  as signed even with the board gone; then `no-board`, `locked`, `at-lunch`
+  (#1002), `no-space`, `too-soon` and `short`. A sponsor gets the first that holds
+  (`sponsorBlock`).
 - **Each row** of `sponsorOptions` has the sponsor, whether it is signed and
   unlocked, the steps of its bar filled (the full bar once signed) and the reason.
   `locked` carries what is missing: the milestone's supporter count with how many
@@ -306,15 +307,68 @@ it once Stage 3b's sit-downs exist.
   lunch is used up.
 - Taking all four lunches cuts the Snags for the full list from 945 to 800.
 
-`addSponsorSteps(state, id, steps)` is the one rule the return uses. It is built
-with the sit-down (#1019) and nothing calls it until #1002. It takes no Snags and
+`addSponsorSteps(state, id, steps)` is the one rule the return uses. It was built
+with the sit-down (#1019); the lunch's return calls it (#1002). It takes no Snags and
 does not use the week's sit-down. A signed sponsor, a Card Week career and a step
 count below one change nothing.
 
 `sponsorReadyForLunch(state)` is the "ready for lunch" rule above, also built in
-#1019 and not yet called: the sponsor the offer would be for, or none. It looks at
+#1019: the sponsor the offer would be for, or none. It looks at
 the four lunch sponsors (`LUNCH_SPONSOR_IDS`). When an offer may be posted (the
 weeks, one at a time, the four-week gap) is #1002's.
+
+Built in [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (`longLunch` in
+`MISSIONS`, `missionCost` and the lunch reasons in `src/data/missions.ts`; the
+rules in `src/systems/missions.ts` and `src/systems/missionOffers.ts`;
+`sponsorAtLunch` and `sponsorStepsPreview` in `src/systems/sponsors.ts`):
+
+- **The catalogue.** `MISSIONS.longLunch`: one week, `who: 'best'`, needs a
+  Sponsor Board, reward `{ kind: 'sponsorProgress', steps: 2 }`. It has no price of
+  its own: `missionCost('longLunch', sponsor)` is that sponsor's sit-down price in
+  Snags, and `missionPrice(state, missionId)` reads the sponsor from the open offer.
+- **The trigger.** `settleMissionOffers` asks `sponsorReadyForLunch` on the career
+  as the slot leaves it (after a lunch that came back with the slot) and posts
+  through `postMissionOffer` with the sponsor's reason. The Long Lunch never turns
+  up at random: its rule is `{ chance: 0, gapWeeks: 4 }` in `MISSION_OFFER_RULES`.
+  `postMissionOffer` refuses a lunch reason on any other mission, and The Long
+  Lunch with any other reason. Mick's line names the sponsor: "Bolts & All Hardware
+  has booked a table. They want to meet the star, and only the star."
+- **Who goes.** The club's highest-rated fit, unsuspended squad player
+  (`bestPlayerId`: the first of the best nine's order, so ties go to the younger,
+  then squad order). Everyone else is refused `not-best` ("They asked for the star.
+  He isn't it."). If he is away, booked or can't be covered, nobody can go that
+  week. If he is injured or suspended he is not fit, and the next best is the one.
+- **The preview** (`previewMission`) carries the sponsor, the Snags price and the
+  Snags left, and what the lunch would do now by `addSponsorSteps` itself
+  (`sponsorStepsPreview`): the steps added, the bar before and after, and whether
+  it signs. So it reads two steps, or one when one is left or when the board is
+  full and the second step would sign.
+- **Why it can't be taken**, after Stage 3a's own reasons and before `short`:
+  `signed` (its sponsor has signed since the offer turned up), and `no-space`: the
+  bar is one step short and every sign space is taken, so a lunch would move
+  nothing. `no-space` is #1002's own guard and is not in the list above: without it
+  the coach could pay for a lunch whose preview adds no steps.
+- **Taking it** (`applyMission`) takes the Snags, uses up the offer and puts the
+  sponsor's id on the end of `sponsors.lunched`, in the same save as the mission
+  out. The out record's `smartsPaid` is 0; the Snags paid are read back from the
+  sponsor at lunch (`lunchSnagsPaid`) for the call-home confirm.
+- **At lunch.** `sponsorAtLunch` is the last id in `lunched` while a Long Lunch is
+  out. `sponsorBlock` gives that sponsor `at-lunch`, checked after `locked`.
+- **The return** (`settleMissions`) calls `addSponsorSteps` with the two steps and
+  writes the receipt's reward as `{ kind: 'sponsorProgress', sponsorId, steps }`,
+  where `steps` is what was filled: 2, 1 (one was left, or the board filled while
+  he was away) or 0. Mick posts one line ("{player} is back from lunch with a doggy
+  bag and a new nickname. Bolts & All Hardware moved two steps."). If it signed,
+  the sponsor's own signed line and toast follow, as after the last sit-down.
+- **Called home**: `lunched` keeps the id, so that sponsor never asks again.
+- **On screen.** The Missions screen shows the offer with "Your best player", the
+  Snags price and the steps ("2 steps with Bolts & All Hardware (3 of 5 → 5 of 5 ·
+  signs)"); the confirm counts Snags, and CALL HOME says the Snags are not
+  refunded and that sponsor's lunch is used up. Office ▸ Sponsors shows "He's at
+  lunch with them now" on the sponsor at lunch. The Guide's Missions section has
+  the lunch.
+- **QA.** No persona coach sits down with a sponsor yet (#1025), so no lunch turns
+  up in the soak and none is taken.
 
 The first-draft board also had "send a player to open the clinic" as the physio's
 quest. Stage 3a has no such mission and this spec does not ask for one: the quest
@@ -518,7 +572,7 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
 | `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count starts again each season). The key is absent until one has run |
 | `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, which a derby win fills; see Quests). A quest at the top of its count is done and stays done |
-| `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch. Empty until #1002 is built |
+| `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch (#1002) |
 
 And, outside `clubLoop`, the sponsors paying at each match on its kick-off record
 (Match cash, above).
@@ -543,7 +597,10 @@ sponsors, three quests, the four lunch sponsors and the sign-space table in
   past its target (past 3 for `winDerby`, from #1018), a missing quest, an unknown key, and a `lastSitDown` from a
   later season or later than the career's calendar in its own season. It refuses a
   `lunched` id that is repeated or is not one of the four lunch sponsors, and a
-  Long Lunch that is out while `lunched` is empty (from #1002). It accepts more
+  Long Lunch that is out while `lunched` is empty (from #1002, which also checks
+  that a lunch offer reason is on The Long Lunch and nowhere else, that a lunch
+  receipt names a lunch sponsor with none to two steps, and that no save from
+  before v58 names The Long Lunch). #1002 needed no new save version. It accepts more
   signed sponsors than sign spaces, because a board can be removed. Load,
   import and export use the same checks.
 
@@ -693,7 +750,7 @@ pay more on top and are left out. These are estimates; #1025 replaces them with 
 
 ## Not in Stage 3b
 
-- Missions themselves (Stage 3a). The Long Lunch is specified here and built by
+- Missions themselves (Stage 3a). The Long Lunch is specified here and was built by
   [#1002](https://github.com/ch-leon/nrl-sim/issues/1002), after #1019.
 - Gear (Stage 4, `club-loop-stage-4.md`). Stage 3b only names the hook on Studs &
   Duds Sports. Stage 4's [#1014](https://github.com/ch-leon/nrl-sim/issues/1014)

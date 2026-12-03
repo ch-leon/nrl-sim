@@ -105,8 +105,10 @@ export interface MissionOut {
   leftAt: number; weeksToGo: 1 | 2; ask: PositionGroup | null; smartsPaid: number;
 }
 
-/** What a returned mission brought. Stage 2 and 3b add their kinds. */
-export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string };
+/** What a returned mission brought. Stage 2 adds its kind. The Long Lunch (#1002)
+ *  brings steps of a sponsor's bar: the steps it filled, which can be fewer than it promised. */
+export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string }
+  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number };
 
 /** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
 export interface MissionReceipt {
@@ -150,7 +152,7 @@ export interface SponsorsState {
   lastSitDown?: CalendarSlot;
   /** For each quest: its count so far, 0 to `sponsorQuestFull` (its target; 3 for the derby quest, which a derby win fills). */
   quests: Record<SponsorQuestId, number>;
-  /** Sponsors whose Long Lunch has been taken, in the order taken. Empty until #1002. */
+  /** Sponsors whose Long Lunch has been taken, in the order taken (#1002). While a Long Lunch is out, the last is the sponsor at lunch. */
   lunched: SponsorId[];
 }
 

@@ -13,7 +13,8 @@ import { bus } from '../../core/events';
 import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
 import { MISSION_IDS, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
-import { FACILITY_CATALOG } from '../../data/facility';
+import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
+import { SPONSORS } from '../../data/sponsors';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { eventOpportunities, type EventOpportunity } from '../../systems/eventOpportunities';
@@ -22,9 +23,10 @@ import {
 } from '../../systems/missionCommit';
 import { missionOfferLine, offerLastWeek } from '../../systems/missionOffers';
 import {
-  bushBusMaxAge, MISSION_ASKS, missionBlockText, missionCandidates, missionOptions,
+  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionOptions, missionPrice,
   type CallHomePreview, type MissionPlayerBlock, type MissionPreview,
 } from '../../systems/missions';
+import { sponsorStepsPreview } from '../../systems/sponsors';
 import { clubReservations } from '../../systems/playerAvailability';
 import { fmtMoney } from '../../utils/money';
 import { balanceRow, currencyAmount, ensureLoopStyles } from '../clubLoop';
@@ -51,8 +53,11 @@ export interface OfferView {
   name: string;
   /** Mick's line, as the News line had it. */
   line: string;
+  /** "One of your best nine", or for The Long Lunch "Your best player". */
+  who: string;
   away: string;
-  price: { smarts: number } | null;
+  /** Smarts for the bus, Snags for a lunch; null when free. */
+  price: { currency: ClubCurrency; amount: number } | null;
   back: string;
   /** "Week 9 · 3 weeks left", or "This week · last chance". */
   takeBy: string;
@@ -71,9 +76,32 @@ export interface MissionsView {
   receipts: string[];
 }
 
+const stepsText = (n: number): string => `${n} step${n === 1 ? '' : 's'}`;
+
+/** What a mission asks for in who goes. */
+const whoText = (mission: MissionDef): string => (mission.who === 'best' ? 'Your best player' : 'One of your best nine');
+
+/** The first currency a price is in (a mission is priced in one), or null when it is free. */
+function priceOf(cost: Readonly<Record<ClubCurrency, number>>): { currency: ClubCurrency; amount: number } | null {
+  const currency = CLUB_CURRENCIES.find(c => cost[c] > 0);
+  return currency ? { currency, amount: cost[currency] } : null;
+}
+
+/** The Long Lunch's steps as the offer and the confirm say them: "2 steps with Bolts & All Hardware (3 of 5 → 5 of 5 · signs)". */
+export function lunchText(r: Extract<MissionPreview['reward'], { kind: 'sponsorProgress' }>): string {
+  return `${stepsText(r.steps)} with ${SPONSORS[r.sponsorId].name} (${r.stepsBefore} of ${r.sitDowns} → ${r.stepsAfter} of ${r.sitDowns}${r.signs ? ' · signs' : ''})`;
+}
+
 /** What a mission brings back, before anyone is picked. */
 function backText(mission: MissionDef, state: GameState): string {
   if (mission.reward.kind === 'cash') return fmtMoney(mission.reward.amount);
+  if (mission.reward.kind === 'sponsorProgress') {
+    // The steps the open offer would add as the club stands, by the sit-down's own rule; with no offer, the catalogue's.
+    const sponsorId = lunchOfferFor(state);
+    if (!sponsorId) return `${stepsText(mission.reward.steps)} with the sponsor that asks`;
+    const bar = sponsorStepsPreview(state, sponsorId, mission.reward.steps);
+    return lunchText({ kind: 'sponsorProgress', sponsorId, steps: bar.stepsAfter - bar.stepsBefore, ...bar });
+  }
   const young = bushBusMaxAge(state);
   return `A recruit in the position you pick${young === null ? '' : `, ${young} or under`}`;
 }
@@ -95,6 +123,7 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
   const when = r.season === state.season ? `Week ${state.week - (calendarCount(state) - r.backAt)}` : `Season ${r.season}`;
   const what = r.calledHome || !r.reward ? 'called home, came back with nothing'
     : r.reward.kind === 'cash' ? `came back with ${fmtMoney(r.reward.amount)}`
+    : r.reward.kind === 'sponsorProgress' ? `moved ${SPONSORS[r.reward.sponsorId].name} ${stepsText(r.reward.steps)}`
     : `came back with a recruit, ${r.reward.playerName}`;
   return `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}`;
 }
@@ -103,6 +132,7 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
 const HOW: Readonly<Record<MissionId, string>> = {
   roundabout: 'Turns up now and then.',
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
+  longLunch: 'Turns up once a sponsor with a longer bar is half won over.',
 };
 
 /** The last few receipts shown. */
@@ -114,10 +144,9 @@ export function missionsView(state: GameState): MissionsView {
   const offers = missionOptions(state).map(({ offer, mission, block }): OfferView => {
     const last = offerLastWeek(state, offer);
     const left = last - state.week + 1;
-    const smarts = mission.cost.smarts ?? 0;
     return {
-      missionId: mission.id, name: mission.name, line: missionOfferLine(offer),
-      away: weeksText(mission.weeks), price: smarts ? { smarts } : null, back: backText(mission, state),
+      missionId: mission.id, name: mission.name, line: missionOfferLine(offer), who: whoText(mission),
+      away: weeksText(mission.weeks), price: priceOf(missionPrice(state, mission.id)), back: backText(mission, state),
       takeBy: left <= 1 ? 'This week · last chance' : `Week ${last} · ${weeksText(left)} left`,
       why: block ? missionBlockText(block) : held?.message ?? null,
     };
@@ -127,8 +156,11 @@ export function missionsView(state: GameState): MissionsView {
   const more = MISSION_IDS.filter(id => !busy.has(id)).map((id): MoreView => {
     const mission = MISSIONS[id];
     const smarts = mission.cost.smarts ?? 0;
-    return { missionId: id, name: mission.name, how: HOW[id],
-      terms: `${weeksText(mission.weeks)} away · ${smarts ? `${smarts} Smarts` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount) : 'a recruit'}`,
+    // A lunch costs what one sit-down with its sponsor does, so the catalogue has no one price for it.
+    const terms = mission.reward.kind === 'sponsorProgress'
+      ? `Your best player, ${weeksText(mission.weeks)} away · the Snags of one sit-down · ${stepsText(mission.reward.steps)} of that sponsor’s bar`
+      : `${weeksText(mission.weeks)} away · ${smarts ? `${smarts} Smarts` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount) : 'a recruit'}`;
+    return { missionId: id, name: mission.name, how: HOW[id], terms,
       needs: mission.building ? `Needs a ${FACILITY_CATALOG[mission.building].name}.` : null,
       missing: !!mission.building && !state.facilities.some(f => f.defId === mission.building) };
   });
@@ -144,6 +176,7 @@ export function missionsView(state: GameState): MissionsView {
 export function rewardText(preview: MissionPreview): string {
   const r = preview.reward;
   if (r.kind === 'cash') return fmtMoney(r.amount);
+  if (r.kind === 'sponsorProgress') return lunchText(r);
   return `${ASK_ONE[r.group]}, about ${starsLabel(starsForOverall(r.rating.target)).toLowerCase()}, give or take${r.maxAge === null ? '' : ` · ${r.maxAge} or under`}`;
 }
 
@@ -189,9 +222,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: o.name }), send),
       el('p', { class: 'nrl-missions-line', text: o.line }),
       el('div', { class: 'nrl-missions-terms' },
-        term('Who', 'data-term-who', 'One of your best nine'),
+        term('Who', 'data-term-who', o.who),
         term('Away', 'data-term-away', o.away),
-        term('Price', 'data-term-price', ...(o.price ? [currencyAmount('smarts', o.price.smarts)] : ['Free'])),
+        term('Price', 'data-term-price', ...(o.price ? [currencyAmount(o.price.currency, o.price.amount)] : ['Free'])),
         term('Brings back', 'data-term-back', o.back),
         term('Take it by', 'data-term-by', o.takeBy)),
       ...(o.why ? [el('p', { class: 'nrl-missions-why', text: o.why, attrs: { 'data-mission-why': '' } })] : []));
@@ -278,7 +311,7 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
     openModal(dialog(`Who goes on ${mission.name}`, 'data-mission-pick',
       // The heading and its line side by side, so the list keeps three rows on a short phone at large text.
       el('div', { class: 'nrl-missions-dhead' }, el('h2', { text: 'Who goes?' }),
-        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. Only your best nine will do.` })),
+        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. ${mission.who === 'best' ? 'They asked for your best player, and nobody else.' : 'Only your best nine will do.'}` })),
       el('div', { class: 'nrl-drills-dlist' },
         ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can go right now.' })]),
         ...[...free, ...candidates.filter(c => c.block)].map(c => row(c.player, c.block))),
@@ -307,6 +340,7 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
 
   function openConfirm(preview: MissionPreview, notice = ''): void {
     const mission = MISSIONS[preview.missionId];
+    const paid = priceOf(preview.cost);
     const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-mission-confirm-status': '' } });
     const go = button('Send him', () => {
       const result = confirmMission(preview);
@@ -333,8 +367,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
           : ['No matches'])),
         line('Back for', 'data-confirm-back', `Week ${preview.backWeek}`),
         // The price and the Smarts left share a line, so a short phone at large text shows every line at once.
-        line('Price', 'data-confirm-price', ...(preview.cost.smarts ? [currencyAmount('smarts', preview.cost.smarts)] : ['Free']),
-          el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount('smarts', preview.balanceAfter.smarts), ' left')),
+        // A lunch is priced in Snags, so its line counts Snags.
+        line('Price', 'data-confirm-price', ...(paid ? [currencyAmount(paid.currency, paid.amount)] : ['Free']),
+          el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount(paid?.currency ?? 'smarts', preview.balanceAfter[paid?.currency ?? 'smarts']), ' left')),
         line('Brings back', 'data-confirm-reward', ...(preview.reward.kind === 'recruit'
           ? [`${ASK_ONE[preview.reward.group]}, about `, starsEl(starsForOverall(preview.reward.rating.target), { size: 12 }), `, give or take${preview.reward.maxAge === null ? '' : ` · ${preview.reward.maxAge} or under`}`]
           : [rewardText(preview)]))),
@@ -368,7 +403,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
       el('div', { class: 'nrl-drills-dlist nrl-missions-clist' },
         line('Back for', 'data-call-back', `Week ${preview.backWeek}`),
         line('Brings back', 'data-call-reward', 'Nothing'),
-        line('Smarts', 'data-call-smarts', ...(preview.smartsPaid ? [currencyAmount('smarts', preview.smartsPaid), ' paid, not refunded'] : ['None paid']))),
+        preview.snagsPaid
+          ? line('Snags', 'data-call-snags', currencyAmount('snags', preview.snagsPaid), ' paid, not refunded. That sponsor’s lunch is used up')
+          : line('Smarts', 'data-call-smarts', ...(preview.smartsPaid ? [currencyAmount('smarts', preview.smartsPaid), ' paid, not refunded'] : ['None paid']))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancelButton(), go)), { region: true, class: 'nrl-drills-modal' });
     go.focus();

@@ -110,6 +110,7 @@ export function sponsorWhyText(state: Pick<GameState, 'league' | 'facilities'>, 
     // With no board a locked sponsor still says how it unlocks.
     case 'no-board': return o.missing ? sponsorUnlockLine(state, o.missing) : 'Needs a Sponsor Board';
     case 'locked': return sponsorUnlockLine(state, block.missing);
+    case 'at-lunch': return 'He’s at lunch with them now';
     case 'no-space': return block.boardLevel === null ? BOARD_FULL_TEXT
       : `${BOARD_FULL_TEXT} A level ${block.boardLevel} board holds ${SIGN_SPACES[block.boardLevel]} signs.`;
     case 'too-soon': return 'One sit-down a week, coach. Next one once this week settles';
