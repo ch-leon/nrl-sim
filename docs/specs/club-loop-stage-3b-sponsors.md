@@ -1,8 +1,9 @@
 # Club loop — Stage 3b: named sponsors
 
 The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
-(work item PP-23) with the ten choices listed under Decisions. Nothing here is built
-yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+(work item PP-23) with the ten choices listed under Decisions. The save and list
+(#1017), quests (#1018), sit-downs (#1019), match pay (#1020) and the hardware
+discount (#1022) are built; the perks, screen, News and QA issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
 the missions half is [Stage 3a](club-loop-stage-3a.md).
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter
@@ -216,6 +217,37 @@ a drill. The Snags, the bar, the signing and the week's marker go into one
 candidate career, saved through the active slot before it is installed. A failed
 save spends nothing and changes nothing.
 
+Built in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019), in
+`src/systems/sponsors.ts` and `src/systems/sponsorCommit.ts`. Nothing on screen
+calls it until #1023.
+
+- **The order the reasons are checked.** `signed` first, so a signed sponsor reads
+  as signed even with the board gone; then `no-board`, `locked`, `no-space`,
+  `too-soon` and `short`. A sponsor gets the first that holds (`sponsorBlock`).
+- **Each row** of `sponsorOptions` has the sponsor, whether it is signed and
+  unlocked, the steps of its bar filled (the full bar once signed) and the reason.
+  `locked` carries what is missing: the milestone's supporter count with how many
+  are still to go, or the quest's progress (`sponsorQuestProgress`). A count
+  already past a milestone that no settled slot has marked yet has none to go and
+  stays locked until the slot settles. `no-space` carries the first board level
+  with room for one more sign, `short` how many more Snags.
+- **Every step needs a free sign space**, the first as much as the last: there is
+  one when fewer sponsors are signed than the board has spaces.
+- **The week.** `lastSitDown` is the slot the career was on. Another sit-down can
+  run when the career's slot is after it: a later calendar count in the same
+  season, or any slot of a later season (`slotAfter`, as the weekly payout uses).
+- **The preview** (`SitDownPreview`) also carries the slot, so a preview from an
+  earlier week is stale. On the step that signs, `signs` holds the sponsor's cash
+  rule and perk from `SPONSORS`; the screen (#1023) turns the rule into dollars.
+- **Signing** adds the id to the end of `sponsors.signed` and drops its entry from
+  `sponsors.steps`. Paying from the next kick-off is `payingSponsors` (#1020).
+- **Confirm** (`confirmSitDown`) takes only a preview from `captureSitDownPreview`
+  on the same slot and career. It refuses under the drill's holds (a settling
+  slot, a parked match, an unsaved settlement). A second confirm of the same
+  preview is refused as `too-soon`, or `signed` if it signed.
+- A Card Week career is refused (`off`). No dice, no cash, and no stat, XP, morale
+  or supporter change.
+
 ## The Long Lunch
 
 (Decision 10.) [Stage 3a](club-loop-stage-3a.md) names this mission and
@@ -270,7 +302,14 @@ it once Stage 3b's sit-downs exist.
 - Taking all four lunches cuts the Snags for the full list from 945 to 800.
 
 `addSponsorSteps(state, id, steps)` is the one rule the return uses. It is built
-with the sit-down (#1019) and nothing calls it until #1002.
+with the sit-down (#1019) and nothing calls it until #1002. It takes no Snags and
+does not use the week's sit-down. A signed sponsor, a Card Week career and a step
+count below one change nothing.
+
+`sponsorReadyForLunch(state)` is the "ready for lunch" rule above, also built in
+#1019 and not yet called: the sponsor the offer would be for, or none. It looks at
+the four lunch sponsors (`LUNCH_SPONSOR_IDS`). When an offer may be posted (the
+weeks, one at a time, the four-week gap) is #1002's.
 
 The first-draft board also had "send a player to open the clinic" as the physio's
 quest. Stage 3a has no such mission and this spec does not ask for one: the quest
