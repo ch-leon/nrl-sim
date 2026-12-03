@@ -1089,7 +1089,9 @@ describe('a League week with the card week on', () => {
 
   it.each([
     // #988: a club loop career no longer draws the fan day or the junior clinics, so seed 577's News, and its matches, moved.
-    [577, '9cc50d9ae7c5bb4054a689006f70b8622414b9e044cc661c18fbaba8dc9dc6ef'],
+    // #1024: nor the car yard, the food truck or the pizza shorts, so seed 577's News, and its matches, moved again
+    // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
+    [577, '03268b1de40730c142106c79ec8cd4f1dc115069d36629a5793035ef0443d029'],
     [911, 'a5383b08e9b855360c7eb58fe31844d118688c2f20423ded70c1e354af2960bc'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';

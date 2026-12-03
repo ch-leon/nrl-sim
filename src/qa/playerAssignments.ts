@@ -229,6 +229,19 @@ function noAssignments(state: GameState) {
   return { ...state, competitions: competition };
 }
 
+/**
+ * The trial week's state without what a booking is allowed to change before departure:
+ * the camp record, and who a News card drawn that week is about. A booked player is
+ * never a card's subject (`reservedIds` in systems/events.ts), so a card that falls on
+ * the camper in the decline branch names somebody else in the camp branch (#1024: the
+ * week's draw moved to "A week with the fitness guru", about the club's youngest).
+ */
+function beforeDeparture(state: GameState, declineTrial: GameState, camperId: string) {
+  const aboutCamper = new Set(declineTrial.eventDeck.pending.filter(p => p.subjectId === camperId).map(p => p.id));
+  const pending = state.eventDeck.pending.map(p => aboutCamper.has(p.id) ? { ...p, subjectId: undefined, subjectName: undefined } : p);
+  return { ...noAssignments(state), eventDeck: { ...state.eventDeck, pending } };
+}
+
 /** Sequential Node-only QA. The live game store, settlement hooks and save slot are singletons. */
 export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promise<AssignmentQAResult> {
   const { pack, difficulty, role, mode, source: { text, ...provenance } } = options;
@@ -321,7 +334,10 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     roundTrip(bytes);
     stage = 'camp branch, Week 4 trial';
     const campTrial = playWeek();
-    requireThat(same(noAssignments(campTrial.after), noAssignments(declineTrial.after)), 'camp changed the trial, before departure');
+    requireThat(same(beforeDeparture(campTrial.after, declineTrial.after, id), beforeDeparture(declineTrial.after, declineTrial.after, id)),
+      'camp changed the trial, before departure');
+    requireThat(campTrial.after.eventDeck.pending.every(p => p.subjectId !== id || declineStart.eventDeck.pending.some(q => q.id === p.id)),
+      'a News card drawn in the trial week is about the booked player');
     requireThat(currentSkillsCamp(campTrial.after)?.status === 'booked' && awayPlayerIds(campTrial.after).size === 0,
       'camp departed before its Week 5 kickoff');
 

@@ -13,6 +13,7 @@ import { WILDCARDS } from '../config';
 import { activePack, onPackChange } from '../content';
 import type { CardText } from '../content/pack';
 import type { OutreachDayId } from './outreach';
+import type { SponsorId } from './sponsors';
 
 /** The season-end trip's text is the content pack's (#361); its id and flag stay here. */
 
@@ -129,6 +130,13 @@ export interface EventCardDef {
    * is answered as written, and Card Week careers draw it as before.
    */
   bookedAsOutreach?: OutreachDayId;
+  /**
+   * Stage 3b (#1024): the coach signs this business as a named sponsor instead, so a
+   * club loop career never draws it. The card and its id stay, so one already waiting
+   * in a save is answered as written, a payment already running finishes its weeks,
+   * and Card Week careers draw it as before.
+   */
+  signedAsSponsor?: SponsorId;
 }
 
 /** The starter deck. Order is irrelevant; ids must be unique and stable (saves keep them). */
@@ -137,7 +145,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'billboardSponsor',
     title: 'Car yard on the hill',
     text: 'The local car yard has $5,000 for {club} if we give it a billboard on the hill. Reckons it\'ll get a better view than the paying members.',
-    weight: 10, cooldown: 20,
+    weight: 10, cooldown: 20, signedAsSponsor: 'dazzasUtes',
     choices: [
       { label: 'Take the $5k', effects: [{ kind: 'money', amount: 5_000 }], outcome: 'The car yard billboard is up. The cheque cleared before the paint dried.' },
       { label: 'Keep the view', effects: [{ kind: 'reputation', amount: 1 }], outcome: 'The hill\'s still for watching footy. The regulars can still see both corners.' },
@@ -287,7 +295,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'shortsSponsor',
     title: 'Pizza on the shorts',
     text: 'A pizza chain wants its logo on the shorts. For the next 4 weeks, every win puts $2,000 in the tin.',
-    weight: 7, cooldown: 20, when: { weeks: [1, 20] },
+    weight: 7, cooldown: 20, when: { weeks: [1, 20] }, signedAsSponsor: 'dummyHalfPizza',
     choices: [
       { label: 'Wear the logo', effects: [{ kind: 'modifier', label: 'Pizza win bonus', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 2_000 }] }], outcome: 'The pizza logo\'s on the shorts. That\'s $2,000 a win for 4 weeks.' },
       { label: 'Keep the shorts plain', effects: [], outcome: 'The shorts are staying plain. The boys can still order pizza.' },
@@ -309,7 +317,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'foodTruck',
     title: 'A feed by the gate',
     text: 'A food truck wants a spot at home games. It\'ll pay $250 a week for 8 weeks. The canteen\'s already heard.',
-    weight: 6, cooldown: 30, when: { nextMatch: 'home' },
+    weight: 6, cooldown: 30, when: { nextMatch: 'home' }, signedAsSponsor: 'wanderingDimSim',
     choices: [
       { label: 'Give it a spot', effects: [{ kind: 'modifier', label: 'Food truck rent', trigger: 'weekly', weeks: 8, effects: [{ kind: 'money', amount: 250 }] }], outcome: 'Match day has a food truck. That\'s $250 a week for 8 weeks.' },
       { label: 'Back the canteen', effects: [{ kind: 'squadMorale', amount: 1 }], outcome: 'The club canteen kept the match-day trade. The crew behind the counter are chuffed.' },
