@@ -7,21 +7,25 @@
 // how to unlock it, its bar and the next sit-down's price, or Signed. With no Sponsor
 // Board the list shows greyed under a line saying to build one. SIT DOWN in the header
 // (as Supporters' BOOK DAY) asks to confirm with the preview captureSitDownPreview took;
-// Confirm hands it to confirmSitDown, then the bar, or the sign going up, shows.
+// Confirm hands it to confirmSitDown, then the bar, or the sign going up, shows. With a
+// signed sponsor picked, TAKE SIGN DOWN stands in SIT DOWN's place (#1062): a confirm
+// says what stops, the gear that stays and what happens to the space.
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { drillDef } from '../../data/drills';
 import { gearDef } from '../../data/gear';
 import { FINANCE_TIERS } from '../../data/financeRules';
-import { SPONSOR_GAGS, SPONSOR_SIGNED_LINES } from '../../data/sponsorCopy';
+import { SIGN_DOWN_COPY, SPONSOR_GAGS, SPONSOR_SIGNED_LINES } from '../../data/sponsorCopy';
 import { SIGN_SPACES, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk } from '../../data/sponsors';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { matchIncomeTier } from '../../systems/matchIncome';
-import { captureSitDownPreview, confirmSitDown, sitDownHeldProblem } from '../../systems/sponsorCommit';
+import {
+  captureSignDownPreview, captureSitDownPreview, confirmSignDown, confirmSitDown, signDownHeldProblem, sitDownHeldProblem,
+} from '../../systems/sponsorCommit';
 import {
   signSpaces, sitDownUsed, sponsorBoardLevel, sponsorOptions, sponsorPayAmount, sponsorPerkOn, sponsorSeasonPaid, sponsorWeekly,
-  type SitDownPreview, type SponsorMissing, type SponsorOption,
+  type SignDownPreview, type SitDownPreview, type SponsorMissing, type SponsorOption,
 } from '../../systems/sponsors';
 import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
@@ -165,6 +169,23 @@ export function sponsorWeeklyText(state: GameState): string | null {
   return parts.length ? parts.join(' and ') : null;
 }
 
+/**
+ * The confirm's lines for taking a sign down (#1062), each with its test hook: what
+ * stops, that they can be courted again, the gear that stays (if any), and what
+ * happens to the space: who goes up in its place, a space freed, or none.
+ */
+export function signDownLines(p: SignDownPreview): [key: 'stops' | 'back' | 'gear' | 'space', text: string][] {
+  const def = SPONSORS[p.sponsorId];
+  const space = p.slidesIn ? SIGN_DOWN_COPY.slidesIn(SPONSORS[p.slidesIn].name)
+    : p.freesSpace ? SIGN_DOWN_COPY.frees : !p.hadSpace ? SIGN_DOWN_COPY.noSpace : null;
+  return [
+    ['stops', SIGN_DOWN_COPY.stops(def.pay !== null)],
+    ['back', SIGN_DOWN_COPY.back],
+    ...(p.gearKept ? [['gear', SIGN_DOWN_COPY.gear(gearDef(p.gearKept).name)] as ['gear', string]] : []),
+    ...(space ? [['space', space] as ['space', string]] : []),
+  ];
+}
+
 let selected: SponsorId | null = null;
 
 /** Open Office ▸ Sponsors. Returns null (opening nothing) outside the club loop. */
@@ -183,6 +204,10 @@ export function openSponsorsScreen(): HTMLElement | null {
   const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-sponsors-summary': '' } });
   const sit = button('Sit down', () => review(), { class: 'nrl-btn-primary' });
   sit.setAttribute('data-sponsors-sit', '');
+  // In SIT DOWN's place while a signed sponsor is picked (#1062).
+  const drop = button('Take sign down', () => reviewDrop(), { class: 'nrl-btn-outline' });
+  drop.setAttribute('data-sponsor-drop', '');
+  drop.hidden = true;
   const bar = el('div', { class: 'nrl-drills-bar' }, summary, status);
 
   /** The bar as pips and words: "▮▯ 1 of 2 sit-downs". */
@@ -240,12 +265,13 @@ export function openSponsorsScreen(): HTMLElement | null {
       el('p', { class: 'nrl-sup-line', text: sitDownLine(s), attrs: { 'data-sponsors-week': '' } }),
       el('h3', { class: 'nrl-sup-h', text: 'What they bring' }),
       el('p', { class: 'nrl-sup-line', attrs: { 'data-sponsors-paid': '' } },
-        signed.length ? `Signed sponsors have paid ${fmtMoney(season.total)} this season.` : 'Nobody\'s signed yet, so nobody\'s paid.'),
+        // A sign taken down (#1062) keeps what it paid on the season's total.
+        signed.length || season.total ? `Signed sponsors have paid ${fmtMoney(season.total)} this season.` : 'Nobody\'s signed yet, so nobody\'s paid.'),
       ...(season.paid.length > 1 ? [el('ul', { class: 'nrl-sup-list', attrs: { 'data-sponsors-paid-list': '' } },
         ...season.paid.map(p => el('li', { text: `${SPONSORS[p.id].name}: ${fmtMoney(p.amount)}` })))] : []),
       // Big Reg's Smarts are paid with the week and show nowhere else.
       ...(weekly ? [el('p', { class: 'nrl-sup-line', text: `Each week the sponsors add ${weekly}.`, attrs: { 'data-sponsors-weekly': '' } })] : []),
-      el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'A signed sponsor stays signed. It pays from the next match that kicks off, and its perk starts at once.' }));
+      el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'A signed sponsor stays signed until you take its sign down. It pays from the next match that kicks off, and its perk starts at once.' }));
   }
 
   function render(): void {
@@ -273,12 +299,17 @@ export function openSponsorsScreen(): HTMLElement | null {
         `${picked.steps} of ${picked.sponsor.sitDowns} → ${picked.steps + 1} of ${picked.sponsor.sitDowns}${picked.steps + 1 >= picked.sponsor.sitDowns ? ' · signs' : ''}`),
     ] : picked ? [el('span', { class: 'nrl-drills-sumlabel', text: picked.sponsor.name })]
       : [el('span', { class: 'nrl-drills-sumlabel', text: 'One sit-down a week. Pick a sponsor.' })]));
-    const why = picked?.signed ? SPONSOR_SIGNED_LINES[picked.sponsor.id]
+    const dropHeld = picked?.signed ? signDownHeldProblem(s) : null;
+    const why = picked?.signed ? dropHeld?.message ?? SPONSOR_SIGNED_LINES[picked.sponsor.id]
       : picked?.block?.reason === 'no-board' ? NO_BOARD_TEXT
         : (open ? held?.message : null) ?? (picked ? sponsorWhyText(s, picked) : null);
     sit.disabled = !open || !!held;
+    // A signed sponsor picked: TAKE SIGN DOWN in SIT DOWN's place (#1062).
+    sit.hidden = !!picked?.signed;
+    drop.hidden = !picked?.signed;
+    drop.disabled = !!dropHeld;
     status.textContent = message || (why ?? '');
-    status.classList.toggle('nrl-drills-warn', !!message || (!!why && !picked?.signed));
+    status.classList.toggle('nrl-drills-warn', !!message || !!dropHeld || (!!why && !picked?.signed));
   }
 
   function review(): void {
@@ -348,6 +379,42 @@ export function openSponsorsScreen(): HTMLElement | null {
     confirm.focus();
   }
 
+  function reviewDrop(): void {
+    if (!selected) return;
+    const captured = captureSignDownPreview(selected);
+    if (!captured.ok) { message = captured.message; render(); return; }
+    openDropConfirm(captured.preview);
+  }
+
+  /** Taking a sign down (#1062): what stops, that they can come back, the gear that stays, and the space. */
+  function openDropConfirm(preview: SignDownPreview, notice = ''): void {
+    const def = SPONSORS[preview.sponsorId];
+    const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-sponsor-drop-status': '' } });
+    const confirm = button(SIGN_DOWN_COPY.confirm, () => {
+      const result = confirmSignDown(preview);
+      if (result.ok) {
+        message = '';
+        closeModal();
+        render();
+        return;
+      }
+      if (result.reason === 'changed') { openDropConfirm(result.preview, result.message); return; }
+      closeModal();
+      message = result.message;
+      render();
+    }, { class: 'nrl-btn-primary' });
+    confirm.setAttribute('data-sponsor-drop-confirm', '');
+    const cancel = button('Cancel', () => closeModal(), { class: 'nrl-btn-outline' });
+    cancel.setAttribute('data-sponsor-drop-cancel', '');
+    const title = SIGN_DOWN_COPY.title(def.name);
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-sponsor-drop-dialog': '' } },
+      el('h2', { text: title }),
+      el('div', { class: 'nrl-spon-drop-lines' }, ...signDownLines(preview).map(([key, text]) => el('p', { class: 'nrl-drills-status', text, attrs: { [`data-sponsor-drop-${key}`]: '' } }))),
+      note,
+      el('div', { class: 'nrl-drills-actions' }, cancel, confirm)), { region: true, class: 'nrl-drills-modal' });
+    confirm.focus();
+  }
+
   function openApplied(preview: SitDownPreview): void {
     const def = SPONSORS[preview.sponsorId];
     const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
@@ -362,7 +429,7 @@ export function openSponsorsScreen(): HTMLElement | null {
   }
 
   const screen = el('div', { class: 'nrl-screen nrl-drills nrl-sponsors', attrs: { 'data-sponsors-screen': '' } },
-    screenHead(SPONSORS_TITLE, { sub, controls: [sit] }),
+    screenHead(SPONSORS_TITLE, { sub, controls: [sit, drop] }),
     bar,
     el('div', { class: 'nrl-drills-body nrl-spon-body' }, info, list));
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
@@ -407,4 +474,7 @@ export const SPONSORS_CSS = `
 .nrl-spon-note { color: var(--nrl-text-2); font-size: 0.75rem; }
 .nrl-spon-gives { align-items: baseline; }
 .nrl-spon-gives > span:last-child { text-align: right; }
+.nrl-sponsors .nrl-screen-tools > .nrl-btn[hidden] { display: none; }
+.nrl-spon-drop-lines { display: flex; flex-direction: column; gap: 4px; }
+.nrl-spon-drop-lines > p { margin: 0; }
 `;
