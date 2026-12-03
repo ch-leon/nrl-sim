@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Club loop: take a sponsor's sign down.** In a League career with Card Week off, pick a signed sponsor on Office ▸ Sponsors and TAKE SIGN DOWN stands in for SIT DOWN. A confirm, with Cancel, says what stops, what stays and what happens to the space. It is free, any week, with no cooldown. The sponsor's cash and perk stop at once, and a signed sponsor waiting without a space goes up in its place. Gear it handed over stays in the kit bag, its unlock stays done and a Long Lunch already had stays had. It can be courted again from an empty bar, and signing it again hands over no second item. News and a toast say the sign is down. So Sheds FM no longer holds a level-1 space for good. No save change and no new numbers. [#1062](https://github.com/ch-leon/nrl-sim/issues/1062).
 
 - **Club loop gear: two sponsors hand over gear.** In a League career with Card Week off, signing Studs & Duds Sports puts Sports Store Specials in the kit bag, and signing Crackin' Backs Physio puts Industrial Strapping Tape there on top of its cheaper Ice baths. Each sponsor's row on Office ▸ Sponsors shows the item and what it does before anyone signs, and the confirm for the last sit-down shows it again; the item arrives once, in the same save as the signing, with a toast and a News line. The club keeps it if the sign later loses its space on the board. A career that had already signed either sponsor finds the item waiting the next time it is opened, with a News line. The Kit bag names the two sponsors and no longer says "Not yet" for them. Nothing here is inside a match, and no dice move.
 

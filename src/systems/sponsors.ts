@@ -2,13 +2,14 @@
 // docs/specs/club-loop-stage-3b-sponsors.md). The read models, and the sit-down
 // rules (#1019, Approaching a sponsor): pure, no store and no dice, no cash, and
 // nothing the match engine reads. Preview and confirm share previewSitDown, so a
-// confirmed sit-down applies exactly what was previewed. sponsorCommit.ts saves one
-// through the active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
+// confirmed sit-down applies exactly what was previewed; taking a sign down (#1062)
+// works the same way with previewSignDown. sponsorCommit.ts saves both through the
+// active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState } from '../core/state';
 import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
-import { SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
+import { SIGN_DOWN_COPY, SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { gearDef, type GearId } from '../data/gear';
 import { clubLoopOn, slotAfter } from './clubLoop';
@@ -21,7 +22,7 @@ export function sponsorBoardLevel(state: Pick<GameState, 'facilities'>): number 
   return state.facilities.reduce((m, f) => (f.defId === 'sponsorBoard' ? Math.max(m, f.level) : m), 0);
 }
 
-/** Is the sponsor signed? True from the moment it signs, whatever happens to the board. */
+/** Is the sponsor signed? True from the moment it signs, whatever happens to the board, until the coach takes its sign down (#1062). */
 export function sponsorSigned(state: Pick<GameState, 'clubLoop'>, id: SponsorId): boolean {
   return state.clubLoop.sponsors.signed.includes(id);
 }
@@ -403,6 +404,77 @@ export function sponsorStepsPreview(state: GameState, id: SponsorId, steps: numb
   const after = addSponsorSteps(state, id, steps);
   return { stepsBefore: sponsorSteps(state, id), stepsAfter: sponsorSteps(after, id), sitDowns: SPONSORS[id].sitDowns,
     signs: !sponsorSigned(state, id) && sponsorSigned(after, id) };
+}
+
+// ---- Taking a sign down (#1062) ----
+// A signed sponsor leaves the signing order and its bar starts again at 0. It is
+// free and has no cooldown. Everything else stays: gear already handed over, the
+// unlock (milestone or quest), a Long Lunch already used, the week's sit-down and
+// what it has paid this season. Who holds a sign space follows from the signing
+// order, so a sponsor that was waiting past the last space goes up in its place.
+
+export interface SignDownPreview {
+  sponsorId: SponsorId;
+  /** The signing order and sign spaces it was previewed on: a preview from another board or order is stale. */
+  signed: SponsorId[];
+  spaces: number;
+  /** It held a sign space (paying and giving its perk). */
+  hadSpace: boolean;
+  /** The signed sponsor that was waiting past the last space and goes up in its place, or null. */
+  slidesIn: SponsorId | null;
+  /** After it comes down a sign space is free for a new sponsor. */
+  freesSpace: boolean;
+  /** Its gear the club owns, which stays in the kit bag; null for none. */
+  gearKept: GearId | null;
+}
+
+export type SignDownRefusalReason = 'off' | 'unknown' | 'not-signed';
+export interface SignDownRefusal { ok: false; reason: SignDownRefusalReason; message: string }
+
+/** What taking this sponsor's sign down would do now. Refuses outside the club loop, or for a sponsor not signed. */
+export function previewSignDown(state: GameState, id: SponsorId): { ok: true; preview: SignDownPreview } | SignDownRefusal {
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
+  if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
+  if (!sponsorSigned(state, id)) return { ok: false, reason: 'not-signed', message: `${def.name} isn't signed, so there's no sign to take down.` };
+  const after = dropSponsor(state, id);
+  const signed = [...state.clubLoop.sponsors.signed];
+  const hadSpace = sponsorPerkOn(state, id);
+  return { ok: true, preview: {
+    sponsorId: id, signed, spaces: signSpaces(state), hadSpace,
+    slidesIn: signed.find(other => other !== id && !sponsorPerkOn(state, other) && sponsorPerkOn(after, other)) ?? null,
+    freesSpace: signSpaceFree(after),
+    gearKept: def.gear && state.clubLoop.gear.owned.some(o => o.gearId === def.gear) ? def.gear : null,
+  } };
+}
+
+/** Two previews promise the same sign coming down: same sponsor, order, spaces and outcome. */
+export function sameSignDownPreview(a: SignDownPreview, b: SignDownPreview): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Take a signed sponsor's sign down: out of the signing order (the rest keep theirs)
+ * and its bar back to 0. Nothing else moves. An unsigned sponsor or a Card Week
+ * career changes nothing.
+ */
+export function dropSponsor(state: GameState, id: SponsorId): GameState {
+  if (!clubLoopOn(state) || !sponsorSigned(state, id)) return state;
+  const sponsors = state.clubLoop.sponsors;
+  const steps = { ...sponsors.steps };
+  delete steps[id];
+  return { ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, signed: sponsors.signed.filter(s => s !== id), steps } } };
+}
+
+/** The News line and toast when a sign comes down, with the space it frees or who goes up in its place. */
+export function sponsorSignDownText(preview: Pick<SignDownPreview, 'sponsorId' | 'slidesIn' | 'freesSpace'>): string {
+  const tail = preview.slidesIn ? ` ${SPONSORS[preview.slidesIn].name} goes up in its place.`
+    : preview.freesSpace ? ' A space is free on the board.' : '';
+  return `${SIGN_DOWN_COPY.down(SPONSORS[preview.sponsorId].name)}${tail}`;
+}
+
+export function sponsorSignDownNotice(preview: Pick<SignDownPreview, 'sponsorId' | 'slidesIn' | 'freesSpace'>): Events['ui:notify'] {
+  return { text: sponsorSignDownText(preview), kind: 'info' };
 }
 
 /**

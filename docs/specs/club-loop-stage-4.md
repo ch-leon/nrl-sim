@@ -424,9 +424,10 @@ went. Stage 4 uses it as written and asks for nothing new.
 - Signing calls `grantGear` in the same change as the signing: a sit-down
   (`applySitDown`) and The Long Lunch (`addSponsorSteps`) both sign through one
   helper in `src/systems/sponsors.ts`, which hands the item over.
-- If a deal ends, the club keeps the item. Stage 3b's sponsors stay for good
-  (its decision 4), so today "ends" means a sign that has lost its space on the
-  board: the cash and the perk stop, and the item stays.
+- If a deal ends, the club keeps the item. Stage 3b's sponsors stay until the
+  coach takes the sign down (its decision 4, changed by #1062), so "ends" means a
+  sign that has lost its space on the board or been taken down: the cash and the
+  perk stop, and the item stays. Signing the sponsor again hands over nothing more.
 - The catalogue board has the sports store "stocking" boots and headgear. In this
   spec it hands over one pair on signing. A shop, even one that takes Snags, is
   decision 3.
