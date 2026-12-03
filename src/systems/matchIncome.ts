@@ -10,6 +10,7 @@ import { AI_OPENING_CASH } from './cap';
 import { clubLoopOn } from './clubLoop';
 import { isCashSponsorId, payingSponsors, sponsorPayments, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
+import { BOOT_DEAL_RATE } from '../data/gear';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
 
 export function hasExecutableCupRewards(state: GameState): boolean {
@@ -29,9 +30,9 @@ export interface MatchIncomeRecord {
   homeStand: FinanceLevel;
   /** Club loop (#1020): the named sponsors paying at this kick-off, in signing order. Absent when none were. */
   sponsors?: SponsorId[];
-  /** Present together with the cash credit. Reports never create receipts. `sponsors` is what each
-   *  named sponsor paid the player's club on top of `home` / `away`; absent when none paid. */
-  receipt?: { home: MatchCashQuote; away: MatchCashQuote; sponsors?: SponsorPayment[] };
+  /** Present together with the cash credit. Named sponsors and the boot deal are paid
+   *  to the player's club on top of `home` / `away`. */
+  receipt?: { home: MatchCashQuote; away: MatchCashQuote; sponsors?: SponsorPayment[]; bootDeal?: number };
 }
 
 type MatchResultView = { homeScore: number; awayScore: number } | undefined;
@@ -68,6 +69,24 @@ function incomeReceipt(record: MatchIncomeRecord, result: MatchResultView,
 export function incomeIdentity(state: GameState, fixture: Fixture): string {
   return JSON.stringify(['ordinary', state.season, fixture.competitionId ?? 'league', fixture.id ?? '', fixture.round, fixture.homeId, fixture.awayId]);
 }
+
+/** Add the worn-in starter's deal to the completed receipt when the slot settles. */
+export function payBootDeal(state: GameState, fixture: Fixture): { state: GameState; amount: number } {
+  const id = incomeIdentity(state, fixture);
+  const record = state.matchIncome.find(r => r.id === id);
+  if (!record?.receipt || record.receipt.bootDeal !== undefined) return { state, amount: 0 };
+  const amount = record.matchBase * BOOT_DEAL_RATE;
+  const money = state.money + amount;
+  const finance = state.finance.map(book => book.season === state.season ? { ...book, other: book.other + amount } : book);
+  if (!Number.isSafeInteger(money) || finance.some(book => !Number.isSafeInteger(book.other))) {
+    throw new Error('Boot deal exceeds safe cash or season book total');
+  }
+  const receipt = { ...record.receipt, bootDeal: amount };
+  return { amount, state: { ...state, money, finance,
+    matchIncome: state.matchIncome.map(r => r === record ? { ...r, receipt } : r),
+  } };
+}
+
 function level(state: GameState, club: string, def: 'sponsorBoard' | 'grandstand'): FinanceLevel {
   return (club === state.clubId ? Math.max(0, ...state.facilities.filter(f => f.defId === def).map(f => f.level)) : 0) as FinanceLevel;
 }
@@ -220,7 +239,10 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
     }
     if (r.id !== JSON.stringify(['ordinary', r.season, f.competitionId ?? 'league', f.id ?? '', f.round, f.homeId, f.awayId])) return false;
     if (r.receipt !== undefined) {
-      if (!object(r.receipt) || Object.keys(r.receipt).some(k => !['home', 'away', 'sponsors'].includes(k))) return false;
+      if (!object(r.receipt) || Object.keys(r.receipt).some(k => !['home', 'away', 'sponsors', 'bootDeal'].includes(k))) return false;
+      if (r.receipt.bootDeal !== undefined && (!integer(r.receipt.bootDeal, 1) || r.receipt.bootDeal !== Number(r.matchBase) * BOOT_DEAL_RATE
+        || r.kind !== 'played' || !f.competitionId || (state && (!state.competitions?.leagueCareer || state.cardWeek
+          || (state.clubId !== undefined && f.homeId !== state.clubId && f.awayId !== state.clubId))))) return false;
       const named = r.receipt.sponsors;
       if (named !== undefined && (!Array.isArray(named) || named.length < 1 || !Array.isArray(r.sponsors)
         || !named.every(p => object(p) && Object.keys(p).length === 2 && (r.sponsors as unknown[]).includes(p.id) && integer(p.amount, 1))
@@ -241,8 +263,9 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
       if (!actual || actual.neutral !== r.neutral) return false;
       if (r.receipt !== undefined) {
         if (actual.status !== 'completed' && actual.status !== 'cancelled') return false;
-        const expected = incomeReceipt(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId,
-          actual.status === 'cancelled' || actual.result?.decider === 'forfeit');
+        const unplayed = actual.status === 'cancelled' || actual.result?.decider === 'forfeit';
+        if ((r.receipt as Record<string, unknown>).bootDeal !== undefined && (unplayed || instance?.definition.format.kind !== 'league')) return false;
+        const expected = incomeReceipt(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId, unplayed);
         for (const side of ['home', 'away'] as const) {
           const q = (r.receipt as Record<string, unknown>)[side] as Record<string, unknown>;
           if (Object.keys(q).some(k => !['base', 'home', 'performance', 'sponsor', 'total'].includes(k))
@@ -250,7 +273,6 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
         }
         // What each named sponsor paid must be what its rule says for this result, and nothing paid must be missing.
         if (state.clubId !== undefined) {
-          const unplayed = actual.status === 'cancelled' || actual.result?.decider === 'forfeit';
           const owed = receiptSponsors(r as unknown as MatchIncomeRecord, actual.result, actual.result?.winnerId, unplayed, state.clubId);
           if (JSON.stringify(owed) !== JSON.stringify((r.receipt as Record<string, unknown>).sponsors ?? [])) return false;
         }
@@ -267,9 +289,8 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
-    // The derby quest is counted with the result that won it (#1018).
-    ...(next.clubLoop.sponsors !== before.clubLoop.sponsors ? { clubLoop: { ...before.clubLoop, sponsors: next.clubLoop.sponsors } } : {}),
-    ...matchIncomePatch(next), ...extra });
+    // Gear (#1012) and the derby quest (#1018) are saved with the result that earned them.
+    ...(next.clubLoop !== before.clubLoop ? { clubLoop: next.clubLoop } : {}), ...matchIncomePatch(next), ...extra });
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
     bus.emit('money:changed', { reason: `card: ${cardDefById(sponsor.cardId)!.title}`, delta: sponsor.payout,

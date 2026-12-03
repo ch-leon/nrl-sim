@@ -3,9 +3,9 @@
 Stage 4 of the club loop, approved by Leon on 2 December 2026 (work item PP-24) with
 the eight choices listed under Decisions. The catalogue and saved kit bag (#1006),
 the wearing rules (#1007), Old Bluey's Scrum Cap at rollover (#1010),
-four injury, ban and drill effects (#1008) and the Kit bag screen and wearer
-displays (#1011) are built.
-Gear enters play in #1012.
+four injury, ban and drill effects (#1008), the Kit bag screen and wearer
+displays (#1011) and the boot deal and White Boots payouts (#1009) are built.
+The first five gear rewards are available through #1012.
 
 Stage 4 is gear: boots, headgear and odder things that the club earns and the coach
 gives to a player. It is the last stage of the club loop, after
@@ -156,7 +156,7 @@ anything.
 
 | Source | Gear | Built today? |
 | --- | --- | --- |
-| Win an Open Cup tie | The Noggin Bucket | Yes |
+| Win a played Open Cup tie | The Noggin Bucket | Yes |
 | Win Big Mick's Break the Line | The Quiet Mouthguard | Yes |
 | Win Mick's Invitational | White Boots | Yes |
 | A player ruled out for three weeks | The Moon Boot | Yes |
@@ -180,8 +180,9 @@ anything.
   (`postMissionOffer`).
 - The Moon Boot and Stage 3a's Bush Bus share a trigger, a player ruled out for
   three weeks. The Noggin Bucket can shorten a match injury before that check.
-- The Open Cup entry, the two Mick's contests and the title invitation each gain a
-  line naming the gear on offer, so the reward is known before entry.
+- The Open Cup entry, the two Mick's contests and the League entry preview show
+  the item and effect while it is on offer. A title invitation also names the
+  Scrum Cap when that title earned it.
 - [#954](https://github.com/ch-leon/nrl-sim/issues/954) (a guaranteed unlock for
   each title, on hold) may want the Scrum Cap as one of its unlocks. If #954 is
   built first, the title source moves there.
@@ -300,6 +301,9 @@ source ids are `openCupTie`, `breakTheLine`, `micksInvitational`, `longInjury`,
 
 Save v57 introduced the kit bag in #1006. The wearing rules and the first four effects
 use those same fields.
+Save v60 adds the Boot deal to the match income receipt when it pays. Earlier
+receipts load as they were paid. White Boots uses the existing kit bag count.
+The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 
 - A new career starts with an empty kit bag.
 - An older save gets an empty kit bag. Wins and injuries from before do not count.

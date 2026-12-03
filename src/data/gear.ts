@@ -45,6 +45,8 @@ export interface GearDef {
 
 /** White Boots pays for the first this-many home League matches a season in which the wearer scores. */
 export const WHITE_BOOTS_PAYS_A_SEASON = 2;
+/** The boot deal as a share of the league's match base. */
+export const BOOT_DEAL_RATE = 0.025;
 
 /** The first set: three boots, two headgear and three odd things. A club owns one of each at most. */
 export const GEAR: readonly GearDef[] = [

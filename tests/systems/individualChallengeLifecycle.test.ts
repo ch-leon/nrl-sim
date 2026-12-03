@@ -552,11 +552,22 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
     await commit({kind:'finish'});
     const before = getState();
     expect(currentIndividualChallenge(before,edition)!.contest!.progress.result).toBe('won');
+    const gearId = edition === 'showground' ? 'quietMouthguard' : 'whiteBoots';
+    const source = edition === 'showground' ? 'breakTheLine' : 'micksInvitational';
+    const owned = before.clubLoop.gear.owned.find(item => item.gearId === gearId);
+    const notices: string[] = [];
+    const off = bus.on('ui:notify', n => { if (n.text.startsWith('Mick put')) notices.push(n.text); });
     withFastForward(advanceWeek);
+    off();
     const completed = currentIndividualChallenge(getState(),edition)!;
     expect(completed.award?.cash).toBe(edition==='showground' ? 8000 : 16000);
     expect(getState().money-before.money).toBe(completed.award!.cash);
     expect(challengeHonours(getState(),athlete.id)).toContainEqual(completed);
+    const receipts = getState().clubLoop.gear.owned.filter(item => item.gearId === gearId);
+    expect(receipts).toEqual([owned ?? { gearId, source, season: before.season,
+      elapsedIntervals: before.competitions!.calendar!.elapsedIntervals + 1 }]);
+    expect(notices).toHaveLength(owned ? 0 : 1);
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubLoop: getState().clubLoop } });
     expect(settleIndividualChallenge(getState())).toBe(getState());
     return completed;
   }

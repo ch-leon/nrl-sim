@@ -14,7 +14,7 @@ import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
-import { registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
+import { recordLeagueMatchGear, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
@@ -31,7 +31,8 @@ import { hasStaff } from './staff';
 import { applyMatchStats, recordMatchAward } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
-import { wornGear } from './gear';
+import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
+import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { autoPick, describeFills, resolveLineup } from './lineup';
 import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -161,7 +162,11 @@ function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: Re
       ? `${helmet.name} took the worst of it. ${cur.name} is out ${weeks} ${weeks === 1 ? 'week' : 'weeks'} instead of ${inj.weeks}.`
       : `${cur.name} injured — out ${weeks}w`);
   }
-  if (toasts.length > 0) setState({ squad });
+  if (squad !== state.squad) {
+    const injured = { ...state, squad };
+    const next = longInjuryIn(state, injured) ? grantClubGear(injured, 'moonBoot') : injured;
+    setState({ squad, clubLoop: next.clubLoop });
+  }
   return toasts;
 }
 
@@ -241,6 +246,10 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     awayScore: sim.awayScore,
   }, youngStarters);
   if (applied === before) return () => {};
+  if (context?.instance.definition.format.kind === 'league') {
+    const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
+    if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
+  }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
   commitMatchState(withAcademy, {
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
