@@ -97,13 +97,40 @@ describe('AI personas (#534)', () => {
     // (36) is the one day it can afford, booked once, for +30. #1024 took the three sponsor
     // offers out of this career's deck, so its News moved: "Club cap, jet ski" (photo down,
     // +1 reputation) and "A spray from across town" (left alone, +2) now add 90 more. Was 1230.
-    expect(season.clubLoop).toEqual({ supporters: 1320, snags: 12, outreachDays: 1 });
+    // No Sponsor Board, so no sit-down (#1025) touches these.
+    expect(season.clubLoop).toEqual({ supporters: 1320, snags: 12, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
-    expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} |`);
+    expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
     const cards = await runLeaguePersona({ ...spec, weeks: 6, cardWeek: true });
     expect(cards.problems).toEqual([]);
     expect(cards.seasons[0]!.clubLoop).toBeUndefined();
+  }, 60_000);
+
+  it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
+    // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
+    const spec = { seed: 7919, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+      difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
+      buildings: [{ defId: 'sponsorBoard' as const, level: 1 as const }] };
+    const loop = await runLeaguePersona(spec);
+    expect(loop.problems).toEqual([]);
+    const season = loop.seasons[0]!.clubLoop!;
+    // Seed 7919, 12 weeks, 7 Snags a week (4 from 1,200 supporters, 3 from the board): Dazza's
+    // two sit-downs at 15 Snags run in Weeks 4 and 6, the first weeks the bank covers them,
+    // and the second signs. This club then wins its derby, so the next two sit-downs (20 Snags)
+    // are with Dummy-Half Pizza. Sit-downs come first, so no outreach day (30) is ever covered.
+    expect(season).toEqual({ supporters: 1290, snags: 14, outreachDays: 0, sitDowns: 4, sponsors: 1,
+      signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
+    expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'], steps: { dummyHalfPizza: 2 } });
+    expect(12 * 7 - 2 * 15 - 2 * 20).toBe(season.snags);
+    const md = leaguePersonaMarkdown([loop]);
+    expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
+    expect(md).toContain('| 1290 | 14 | 0 | 4 | 1 | dazzasUtes W6 |');
+    // Without a board there is nobody to sit down with, and Card Week has no sponsors.
+    const { buildings: _buildings, ...bare } = spec;
+    const none = await runLeaguePersona(bare);
+    expect(none.seasons[0]!.clubLoop).toMatchObject({ sitDowns: 0, sponsors: 0, signed: [] });
+    expect(leaguePersonaMarkdown([none])).toContain('| 0 | 0 | none |');
   }, 60_000);
 
   it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {

@@ -30,6 +30,9 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { cheapestOutreach } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../systems/outreachCommit';
 import type { OutreachDayId } from '../../data/outreach';
+import type { SponsorId } from '../../data/sponsors';
+import { cheapestSitDown } from '../../systems/sponsors';
+import { captureSitDownPreview, confirmSitDown } from '../../systems/sponsorCommit';
 
 export interface SoakOperations {
   buildFirstFree(id: FacilityDefId): boolean;
@@ -126,6 +129,23 @@ export function bookCheapestOutreach(): { booked: OutreachDayId } | { refused: s
   if (!captured.ok) return { refused: `${day.id} preview: ${captured.message}` };
   const done = confirmOutreach(captured.preview);
   return done.ok ? { booked: day.id } : { refused: `${day.id} confirm: ${done.message}` };
+}
+
+/**
+ * Have a sit-down with the cheapest sponsor one can run with now, in a club loop
+ * career (#1025). The sponsor and whether that step signed it, null when none can
+ * run (or not a club loop career), or a refusal when the preview or confirm turned
+ * down a sit-down the rules said could run: the League run reports that as a problem.
+ */
+export function sitDownWithCheapest(): { sponsor: SponsorId; signed: boolean } | { refused: string } | null {
+  const s = getState();
+  if (!clubLoopOn(s)) return null;
+  const sponsor = cheapestSitDown(s);
+  if (!sponsor) return null;
+  const captured = captureSitDownPreview(sponsor.id);
+  if (!captured.ok) return { refused: `${sponsor.id} preview: ${captured.message}` };
+  const done = confirmSitDown(captured.preview);
+  return done.ok ? { sponsor: sponsor.id, signed: captured.preview.signs !== null } : { refused: `${sponsor.id} confirm: ${done.message}` };
 }
 
 /** A private decision RNG. Never consumes or replaces the game's random stream. */
@@ -250,8 +270,15 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       if ((s.season > 1 || s.week >= config.staff.fromWeek) && !hasStaff(s, role)
         && s.money - staffWage(s, role) * WEEKS_PER_SEASON >= config.staff.reserve && hireStaff(role)) log.staff.push(role);
     }
-    // Club loop careers (#989): book the cheapest outreach day that can run. No dice, so
-    // every other decision's rolls are untouched.
+    // Club loop careers: the week's sit-down first (#1025), with the cheapest sponsor one
+    // can run with, then the cheapest outreach day that can run (#989) on the Snags left.
+    // No dice, so every other decision's rolls are untouched.
+    const sitDown = sitDownWithCheapest();
+    if (sitDown && 'sponsor' in sitDown) {
+      log.sitDown = sitDown.sponsor;
+      if (sitDown.signed) log.sponsorSigned = sitDown.sponsor;
+    }
+    if (sitDown && 'refused' in sitDown) log.sitDownRefused = sitDown.refused;
     const outreach = bookCheapestOutreach();
     if (outreach && 'booked' in outreach) log.outreach = outreach.booked;
     if (outreach && 'refused' in outreach) log.outreachRefused = outreach.refused;

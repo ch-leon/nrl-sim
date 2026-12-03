@@ -12,9 +12,10 @@ import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
-  MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS, missionReservationId,
-  type MissionDef, type MissionId,
+  lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS, missionReservationId,
+  type LunchSponsorId, type MissionDef, type MissionId,
 } from '../data/missions';
+import { SPONSORS, type SponsorId } from '../data/sponsors';
 import { freeAgentRange, generateFreeAgent, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
 import { CAMP_RULES } from '../data/playerAssignments';
 import { clubLoopOn } from './clubLoop';
@@ -27,6 +28,7 @@ import { clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
 import { admitGeneratedPeople } from './playerCareer';
 import { scoutOfficeLevel } from './recruitRefresh';
+import { addSponsorSteps, sponsorAtLunch, sponsorSigned, sponsorSignedNotice, sponsorSteps, sponsorStepsPreview } from './sponsors';
 import { makeRng } from '../utils/rng';
 
 /** The Bush Bus recruit is 21 or under when the Scout Office is at this level. */
@@ -46,6 +48,10 @@ export type MissionOptionBlock =
   | { reason: 'too-early' }
   | { reason: 'too-late' }
   | { reason: 'locked'; building: FacilityDefId }
+  /** The Long Lunch (#1002): its sponsor has signed since the offer turned up. */
+  | { reason: 'signed'; sponsor: SponsorId }
+  /** The Long Lunch: its sponsor's bar is one step short and every sign space is taken, so a lunch would move nothing. */
+  | { reason: 'no-space'; sponsor: SponsorId }
   | { reason: 'short'; currency: ClubCurrency; more: number };
 
 /** Why a player can't go. */
@@ -55,6 +61,8 @@ export type MissionPlayerBlock =
   | { reason: 'suspended' }
   | { reason: 'booked'; title: string; week: number }
   | { reason: 'not-first-grade' }
+  /** The Long Lunch takes the club's highest-rated fit player and nobody else. */
+  | { reason: 'not-best' }
   | { reason: 'no-cover'; match: MissionMatch; cover: number };
 
 export type MissionRefusalReason = 'not-offered' | 'selection' | 'ask' | MissionOptionBlock['reason'] | MissionPlayerBlock['reason'];
@@ -73,7 +81,13 @@ export type MissionRewardPreview =
    * can land on around the yearly list's quality (`target`, as the club stands
    * today), and his age cap at Scout Office level 3 (null: any age).
    */
-  | { kind: 'recruit'; group: PositionGroup; rating: { target: number; low: number; high: number }; maxAge: number | null };
+  | { kind: 'recruit'; group: PositionGroup; rating: { target: number; low: number; high: number }; maxAge: number | null }
+  /**
+   * The Long Lunch (#1002): the sponsor, the steps it adds as the club stands today
+   * (two, or one if only one is left or the board is full), the bar before and
+   * after, and whether that signs the sponsor.
+   */
+  | { kind: 'sponsorProgress'; sponsorId: LunchSponsorId; steps: number; stepsBefore: number; stepsAfter: number; sitDowns: number; signs: boolean };
 
 export interface MissionPreview {
   missionId: MissionId;
@@ -131,13 +145,28 @@ function undrawnCup(state: GameState, weeks: readonly number[]): CompetitionInst
  * (decision 2). Ties go to the younger player, then squad order.
  */
 export function firstGradeIds(squad: readonly Player[]): ReadonlySet<string> {
-  const ranked = squad.map((p, at) => ({ p, at, rating: overallRating(p) })).filter(({ p }) => isFieldable(p))
-    .sort((a, b) => b.rating - a.rating || a.p.age - b.p.age || a.at - b.at);
-  return new Set(ranked.slice(0, MISSION_FIRST_GRADE).map(({ p }) => p.id));
+  return new Set(rankedFit(squad).slice(0, MISSION_FIRST_GRADE).map(p => p.id));
 }
 
-function cost(mission: MissionDef): Record<ClubCurrency, number> {
-  return Object.fromEntries(CLUB_CURRENCIES.map(c => [c, mission.cost[c] ?? 0])) as Record<ClubCurrency, number>;
+/** Fit, unsuspended squad players, best first: by overall rating, then the younger, then squad order. */
+function rankedFit(squad: readonly Player[]): Player[] {
+  return squad.map((p, at) => ({ p, at, rating: overallRating(p) })).filter(({ p }) => isFieldable(p))
+    .sort((a, b) => b.rating - a.rating || a.p.age - b.p.age || a.at - b.at).map(({ p }) => p);
+}
+
+/** The club's highest-rated fit, unsuspended squad player (The Long Lunch's guest), by the best nine's order; null with nobody fit. */
+export function bestPlayerId(squad: readonly Player[]): string | null {
+  return rankedFit(squad)[0]?.id ?? null;
+}
+
+/** The sponsor the open Long Lunch offer is for, read from the offer's reason; null with no such offer. */
+export function lunchOfferFor(state: Pick<GameState, 'clubLoop'>): LunchSponsorId | null {
+  return lunchOfferSponsor(state.clubLoop.missions.offers.find(o => o.missionId === 'longLunch')?.why);
+}
+
+/** What `missionId` costs now: its catalogue price, or for the open Long Lunch one sit-down with its sponsor. */
+export function missionPrice(state: Pick<GameState, 'clubLoop'>, missionId: MissionId): Record<ClubCurrency, number> {
+  return missionCost(missionId, missionId === 'longLunch' ? lunchOfferFor(state) : null);
 }
 
 /** Why `missionId` can't be taken now by anyone, or null when it can (offer aside). */
@@ -149,7 +178,14 @@ export function missionOptionBlock(state: GameState, missionId: MissionId): Miss
   if (state.week < MISSION_FIRST_WEEK) return { reason: 'too-early' };
   if (state.week + mission.weeks - 1 > MISSION_LAST_AWAY_WEEK) return { reason: 'too-late' };
   if (mission.building && !state.facilities.some(f => f.defId === mission.building)) return { reason: 'locked', building: mission.building };
-  const price = cost(mission);
+  // The Long Lunch (#1002): its sponsor may have signed, or run out of room, since the offer turned up.
+  const sponsor = missionId === 'longLunch' ? lunchOfferFor(state) : null;
+  if (sponsor && mission.reward.kind === 'sponsorProgress') {
+    if (sponsorSigned(state, sponsor)) return { reason: 'signed', sponsor };
+    const bar = sponsorStepsPreview(state, sponsor, mission.reward.steps);
+    if (bar.stepsAfter === bar.stepsBefore) return { reason: 'no-space', sponsor };
+  }
+  const price = missionPrice(state, missionId);
   const currency = CLUB_CURRENCIES.find(c => state.clubLoop[c] < price[c]);
   return currency ? { reason: 'short', currency, more: price[currency] - state.clubLoop[currency] } : null;
 }
@@ -171,7 +207,8 @@ export function missionPlayerBlock(state: GameState, missionId: MissionId, playe
   if ((player.suspendedWeeks ?? 0) > 0) return { reason: 'suspended' };
   const booked = trips.find(r => weeks.some(w => reservationCovers(r, w)));
   if (booked) return { reason: 'booked', title: booked.title, week: booked.week };
-  if (!firstGrade.has(player.id)) return { reason: 'not-first-grade' };
+  if (mission.who === 'best' ? bestPlayerId(state.squad) !== player.id : !firstGrade.has(player.id))
+    return mission.who === 'best' ? { reason: 'not-best' } : { reason: 'not-first-grade' };
   // The camp's cover rule, for every match in the weeks the mission covers, counting
   // everyone else away or booked that week (Cover and guards).
   const own = missionReservationId(state.season, missionId);
@@ -198,12 +235,15 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'too-early': return 'Jobs start coming in from Round 1.';
     case 'too-late': return 'He wouldn\'t be back before the finals.';
     case 'locked': return `Needs a ${FACILITY_CATALOG[block.building].name}.`;
+    case 'signed': return `${SPONSORS[block.sponsor].name} signed without the lunch. Nothing left to talk about.`;
+    case 'no-space': return `The board is full, so lunch with ${SPONSORS[block.sponsor].name} would move nothing. Make a sign space first.`;
     case 'short': return `Need ${block.more} more ${CURRENCY_NAME[block.currency]}.`;
     case 'away': return `Away at ${block.title}.`;
     case 'injured': return 'Injured.';
     case 'suspended': return 'Suspended.';
     case 'booked': return `Booked for ${block.title}.`;
     case 'not-first-grade': return 'They asked for a first-grader, not the bloke who carries the cones.';
+    case 'not-best': return 'They asked for the star. He isn\'t it.';
     case 'no-cover': {
       const short = CAMP_RULES.minSquad - block.cover;
       return `Leaves you ${COUNT_WORDS[short] ?? short} short for ${block.match.label}.`;
@@ -234,7 +274,18 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
   const block = missionPlayerBlock(state, missionId, player);
   if (block) return refuse(block.reason, `${player.name}: ${missionBlockText(block)}`, block);
   const weeks = missionWeeks(state.week, mission);
-  const price = cost(mission);
+  const price = missionPrice(state, missionId);
+  let reward: MissionRewardPreview;
+  if (mission.reward.kind === 'cash') reward = { kind: 'cash', amount: mission.reward.amount };
+  else if (mission.reward.kind === 'recruit')
+    reward = { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) }, maxAge: bushBusMaxAge(state) };
+  else {
+    // The sponsor the offer is for; an offer with no sponsor in its reason can't be one the game posted.
+    const sponsorId = lunchOfferFor(state);
+    if (!sponsorId) return refuse('not-offered', 'That job isn\'t on offer.');
+    const bar = sponsorStepsPreview(state, sponsorId, mission.reward.steps);
+    reward = { kind: 'sponsorProgress', sponsorId, steps: bar.stepsAfter - bar.stepsBefore, ...bar };
+  }
   return {
     ok: true,
     preview: {
@@ -247,9 +298,7 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
       ask,
       cost: price,
       balanceAfter: Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - price[c]])) as Record<ClubCurrency, number>,
-      reward: mission.reward.kind === 'cash' ? { kind: 'cash', amount: mission.reward.amount }
-        : { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) },
-          maxAge: bushBusMaxAge(state) },
+      reward,
     },
   };
 }
@@ -282,8 +331,19 @@ export function applyMission(state: GameState, preview: MissionPreview): GameSta
     season: state.season, leftAt: calendarCount(state), weeksToGo: MISSIONS[preview.missionId].weeks, ask: preview.ask,
     smartsPaid: preview.cost.smarts };
   const balances = Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - preview.cost[c]])) as Record<ClubCurrency, number>;
+  // The Long Lunch (#1002): its sponsor goes on the end of `lunched`, which is how the
+  // return (and a sit-down's `at-lunch`) knows who he is with. That lunch is now used up.
+  const sponsors = state.clubLoop.sponsors;
+  const lunch = preview.missionId === 'longLunch' && preview.reward.kind === 'sponsorProgress' ? preview.reward.sponsorId : null;
   return { ...state, clubLoop: { ...state.clubLoop, ...balances,
+    ...(lunch ? { sponsors: { ...sponsors, lunched: [...sponsors.lunched.filter(id => id !== lunch), lunch] } } : {}),
     missions: { ...m, offers: m.offers.filter(o => o.missionId !== preview.missionId), out } } };
+}
+
+/** The Snags a Long Lunch out now was paid for: one sit-down with its sponsor. Nothing is saved; none for any other mission. */
+export function lunchSnagsPaid(state: Pick<GameState, 'clubLoop'>): number {
+  const sponsor = sponsorAtLunch(state);
+  return sponsor ? SPONSORS[sponsor].price : 0;
 }
 
 /** What a call home would end: the mission out now. */
@@ -296,6 +356,8 @@ export interface CallHomePreview {
   weeksToGo: 1 | 2;
   /** The Smarts already paid. Not refunded. */
   smartsPaid: number;
+  /** The Snags a Long Lunch was paid for. Not refunded either. */
+  snagsPaid: number;
   /** The week he is back for: this one. */
   backWeek: number;
 }
@@ -305,7 +367,7 @@ export function previewCallHome(state: GameState): { ok: true; preview: CallHome
   const out = clubLoopOn(state) ? state.clubLoop.missions.out : null;
   if (!out || out.season !== state.season) return { ok: false, reason: 'none', message: 'Nobody is away on a job.' };
   return { ok: true, preview: { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
-    leftAt: out.leftAt, weeksToGo: out.weeksToGo, smartsPaid: out.smartsPaid, backWeek: state.week } };
+    leftAt: out.leftAt, weeksToGo: out.weeksToGo, smartsPaid: out.smartsPaid, snagsPaid: lunchSnagsPaid(state), backWeek: state.week } };
 }
 
 /**
@@ -354,6 +416,16 @@ export function settleMissions(state: GameState): MissionReturn {
         clubLoop: { ...state.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } },
       returned: receipt,
     };
+  }
+  if (mission.reward.kind === 'sponsorProgress') {
+    // The Long Lunch (#1002): the steps go on its sponsor's bar by the sit-down's own
+    // rule, which signs it if they finish the bar and stops one short with no sign
+    // space. The receipt keeps the steps that were filled.
+    const sponsorId = sponsorAtLunch(state);
+    if (!sponsorId) throw Error('A Long Lunch is out with no sponsor at lunch.');
+    const fed = addSponsorSteps(state, sponsorId, mission.reward.steps);
+    const receipt: MissionReceipt = { ...back, reward: { kind: 'sponsorProgress', sponsorId, steps: sponsorSteps(fed, sponsorId) - sponsorSteps(state, sponsorId) } };
+    return { state: { ...fed, clubLoop: { ...fed.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
   }
   const amount = mission.reward.amount;
   const receipt: MissionReceipt = { ...back, reward: { kind: 'cash', amount } };
@@ -405,20 +477,31 @@ const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) 
     + `The council paid up: ${reward}.`,
   bushBus: (player, reward) => `${player} is home with a sunburn, a casserole dish and ${reward}, `
     + `who just kept getting on the bus. He's on the Recruit list.`,
+  longLunch: (player, reward) => `${player} is back from lunch with a doggy bag and a new nickname. ${reward}`,
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
   bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`,
+  longLunch: player => `${player} left before the mains. No progress, the Snags stay spent, and that sponsor won't book lunch twice.`,
 };
+
+/** What a Long Lunch did, as its return line says it: "Bolts & All Hardware moved two steps." */
+function lunchRewardText(r: Extract<MissionReceipt['reward'], { kind: 'sponsorProgress' }>, state?: Pick<GameState, 'clubLoop'>): string {
+  const name = SPONSORS[r.sponsorId].name;
+  if (r.steps < 1) return `${name} enjoyed it, but the bar didn't move.`;
+  const moved = `${name} moved ${COUNT_WORDS[r.steps] ?? r.steps} step${r.steps === 1 ? '' : 's'}`;
+  return state && sponsorSigned(state, r.sponsorId) ? `${moved}, which was all it needed.` : `${moved}.`;
+}
 
 /**
  * The News line and toast for a mission that has come back. The Bush Bus names its
  * recruit's group from `state`, the career he came back to.
  */
-export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameState, 'freeAgents' | 'squad'>): string {
+export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameState, 'freeAgents' | 'squad' | 'clubLoop'>): string {
   const r = receipt.reward;
   let reward = '';
   if (r?.kind === 'cash') reward = fmtMoney(r.amount);
+  else if (r?.kind === 'sponsorProgress') reward = lunchRewardText(r, state);
   else if (r?.kind === 'recruit') {
     const found = [...(state?.freeAgents ?? []), ...(state?.squad ?? [])].find(p => p.id === r.playerId);
     reward = `${found ? GROUP_ONE[POSITION_GROUPS[found.position]] : 'a recruit'} called ${r.playerName}`;
@@ -432,6 +515,10 @@ export function missionCalledHomeText(receipt: Pick<MissionReceipt, 'missionId' 
 }
 
 /** One News line and toast for a mission that came back with the slot. */
-export function missionReturnNotices(returned: MissionReceipt | null, state?: Pick<GameState, 'freeAgents' | 'squad'>): Events['ui:notify'][] {
-  return returned ? [{ text: missionReturnText(returned, state), kind: 'success', from: 'coach' }] : [];
+export function missionReturnNotices(returned: MissionReceipt | null, state?: Pick<GameState, 'freeAgents' | 'squad' | 'clubLoop'>): Events['ui:notify'][] {
+  if (!returned) return [];
+  // A lunch that finished the bar signs the sponsor: its own News line and toast, as the last sit-down posts (#1023).
+  const r = returned.reward;
+  const signed = r?.kind === 'sponsorProgress' && r.steps >= 1 && !!state && sponsorSigned(state, r.sponsorId);
+  return [{ text: missionReturnText(returned, state), kind: 'success', from: 'coach' }, ...(signed ? [sponsorSignedNotice(r.sponsorId)] : [])];
 }

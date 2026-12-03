@@ -39,6 +39,12 @@ export interface WeekLog {
   outreach?: string;
   /** A day the rules said could run but the preview or confirm refused (#989): a League run problem. */
   outreachRefused?: string;
+  /** The sponsor the week's sit-down was with in a club loop career (#1025). */
+  sitDown?: string;
+  /** The sponsor that sit-down signed, when it was the last step of its bar (#1025). */
+  sponsorSigned?: string;
+  /** A sit-down the rules said could run but the preview or confirm refused (#1025): a League run problem. */
+  sitDownRefused?: string;
 }
 export function emptyWeekLog(): WeekLog {
   return { focus: '', signings: [], releases: [], facilities: [], staff: [], events: [], tactics: '', setPlays: [], calling: 'none' };

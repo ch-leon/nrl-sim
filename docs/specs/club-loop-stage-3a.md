@@ -91,7 +91,7 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 | Open the New Roundabout | One player | 1 week | Free | $3,000 | Nothing | 3a |
 | Two Weeks on the Bush Bus | One player | 2 weeks | 16 Smarts | A recruit you can sign, in the position group you ask for | Scout Office | 3a |
 | Show and Tell (school visit) | One player | 1 week | Snags | Supporters | Canteen | After Stage 2 |
-| The Long Lunch (sponsor lunch) | The club's best player | 1 week | Snags | Progress with one sponsor | Sponsor Board | After Stage 3b |
+| The Long Lunch (sponsor lunch) | The club's best player | 1 week | The Snags of one sit-down with that sponsor (25, 30, 40 or 50) | Two steps of that sponsor's bar | Sponsor Board | [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (Stage 3b's numbers) |
 
 - A mission that needs a building can turn up only while a copy of the building is
   placed, at any level.
@@ -116,7 +116,7 @@ for every League slot that settles, in the same change as the weekly pay.
 | Open the New Roundabout | At random: 1 chance in 4 each week, and not within four weeks of the last one |
 | Two Weeks on the Bush Bus | When a squad player picks up an injury of three weeks or more ("a bush club heard you're short"), or at random, 1 chance in 8 each week. Not within six weeks of the last one |
 | Show and Tell | Stage 2 decides (for example, after an outreach day or a milestone) |
-| The Long Lunch | Stage 3b decides (for example, when a sponsor's progress passes a mark) |
+| The Long Lunch | When a sponsor with a longer bar is at least half won over, with two or more steps to go ([Stage 3b](club-loop-stage-3b-sponsors.md), The Long Lunch). Never at random, and not within four weeks of the last one |
 
 - **An offer stays open for three weeks:** the week it turns up and the next two.
   If nobody is sent by then it lapses, with a News line. It will turn up again.
@@ -203,9 +203,11 @@ A mission on offer takes a squad player who is:
 | `too-early` | Before Week 5 (Round 1) |
 | `too-late` | It could not be back before the finals |
 | `locked` | The mission needs a building that is not placed (the Bush Bus's Scout Office) |
-| `short` | Too little Smarts (with how much more) |
+| `signed`, `no-space` | The Long Lunch only (#1002): its sponsor has signed since the offer turned up, or its bar is one step short with every sign space taken, so the lunch would move nothing |
+| `short` | Too little Smarts (with how much more). The Long Lunch counts Snags |
 | `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
 | `not-first-grade` | The player is not one of the best nine |
+| `not-best` | The Long Lunch only: the player is not the club's highest-rated fit player |
 | `no-cover` | Sending him would leave fewer than 13 for a match (naming the match) |
 
 `previewMission` also refuses `not-offered` (no open offer for the mission),
@@ -378,8 +380,9 @@ Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`
 
 ### Hooks for other stages
 
-A mission's reward has a kind. 3a builds `cash` and `recruit`. Two kinds are named
-and left empty:
+A mission's reward has a kind. 3a builds `cash` and `recruit`. Two kinds were named
+and left empty; `sponsorProgress` is now built
+([#1002](https://github.com/ch-leon/nrl-sim/issues/1002)) and `supporters` still waits:
 
 | Hook | Used by | The other stage decides |
 | --- | --- | --- |
@@ -392,6 +395,26 @@ Neither waiting mission needs a new part of the save: when Stage 2 and 3b build 
 each adds its mission id to `MISSION_IDS` and its reward kind to the receipt and its
 check, and decides then whether that takes a new save version. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a
 supporter mission"; that hook is still free.
+
+**The Long Lunch** is built ([#1002](https://github.com/ch-leon/nrl-sim/issues/1002));
+its rules and numbers are in [Stage 3b](club-loop-stage-3b-sponsors.md), The Long
+Lunch. What it changed here:
+
+- `MISSION_IDS` has `longLunch`, the offer reasons have `lunch:crackinBacks`,
+  `lunch:studsAndDuds`, `lunch:boltsAndAll` and `lunch:bigRegs`, and the reward
+  kinds have `sponsorProgress` (on a receipt: `{ kind: 'sponsorProgress',
+  sponsorId, steps }`). No new save version: the saved shape is the same.
+- A mission says who can go (`who` in `MISSIONS`): `first-grade` for the best nine,
+  `best` for The Long Lunch, which takes only the club's highest-rated fit player
+  (`bestPlayerId`) and refuses anyone else as `not-best`.
+- A mission's price can depend on its offer: `missionPrice(state, missionId)` is
+  the catalogue's price, or for The Long Lunch one sit-down with the sponsor its
+  offer's reason names. Its "can't afford" reason counts Snags.
+- Its offer is posted through `postMissionOffer` by a sponsor that is ready, never
+  by the dice, and follows every rule in How a mission turns up.
+- The away player misses the week's match and earns no XP for it, as on any
+  mission. The mission out saves nothing new: its sponsor is the last id in
+  `clubLoop.sponsors.lunched`.
 
 ## Send the scouts
 
@@ -461,13 +484,14 @@ Stage 3a adds two parts to `GameState.clubLoop`.
 | `missions.offers` | The offers open now: for each, the mission's id, the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) it turned up at, the count it lapses after, and why it turned up (`random`, or a trigger's name) |
 | `missions.lastOffered` | For each mission that has ever turned up: the slot it last turned up in, as `{ season, elapsedIntervals }` (save validation reads calendar counts season by season) |
 | `missions.out` | The mission that is away now, or `null`: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group, or `null`), and the Smarts paid |
-| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `null` when called home) |
+| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `{ kind: 'sponsorProgress', sponsorId, steps }` for The Long Lunch; `null` when called home) |
 | `recruitRefresh` | `{ season, used }`: how many times the scouts have gone out in that season |
 
 Built in [#992](https://github.com/ch-leon/nrl-sim/issues/992): the types are `MissionsState` and its parts in
 `src/core/state.ts`, and the ids the save accepts are in `src/data/missions.ts`
 (`MISSION_IDS`: `roundabout`, `bushBus`; offer reasons `random`, `longInjury`;
-reward kinds `cash`, `recruit`). Offers are this season's: [#996](https://github.com/ch-leon/nrl-sim/issues/996)
+reward kinds `cash`, `recruit`; #1002 added `longLunch`, the four `lunch:` reasons
+and `sponsorProgress`, with no new save version). Offers are this season's: [#996](https://github.com/ch-leon/nrl-sim/issues/996)
 lapses every open offer as the season's final slot settles, before the rollover.
 
 The Bush Bus recruit is an ordinary player in the open pool. He is pinned to the
@@ -734,7 +758,7 @@ Missions section of `src/qa/progressionReport.ts`):
   missions are parked until staff have a job worth missing: Certificate III in
   Pointing (the Assistant Coach on a coaching course, back with a set play) and Pub
   Trivia Night (the Welfare Manager, back with supporters and some Smarts).
-- Sponsors, and what the sponsor lunch pays (Stage 3b). Supporters from a mission
+- Sponsors, and what the sponsor lunch pays (Stage 3b; the lunch itself is built, #1002). Supporters from a mission
   (Stage 2 sets the amount). Gear found on a mission (Stage 4).
 - Any change to the Skills Camp or Big Mick's contests, their dates or their XP.
 - New fixed dates on the calendar, or new contest formats.

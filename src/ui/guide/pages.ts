@@ -32,7 +32,7 @@ import { drillsFor } from '../../data/drills';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
 import { SUPPORTER_MILESTONES } from '../../data/supporters';
-import { SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
+import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
 import { sponsorPerkText } from '../screens/sponsors';
 import { outreachLockText } from '../../systems/outreach';
 import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
@@ -40,7 +40,7 @@ import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '.
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
-import { MISSIONS } from '../../data/missions';
+import { MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;
@@ -411,13 +411,16 @@ export const CLUB_LOOP_GUIDE = {
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
-    const r = MISSIONS.roundabout, b = MISSIONS.bushBus;
+    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch;
+    const lunchNames = LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name.replace(/'/g, '’')).join(', ');
+    const lunchSteps = l.reward.kind === 'sponsorProgress' ? l.reward.steps : 0;
     return {
       heading: 'Missions',
       bullets: [
         'Now and then a job turns up for one of your players. Squad ▸ ⋯ ▸ Missions lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
         `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Smarts, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
-        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and the Smarts stay spent.',
+        `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
+        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts (or, for a lunch, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
       ],
     };
   },
