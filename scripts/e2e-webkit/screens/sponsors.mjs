@@ -76,7 +76,12 @@ async function checkScreen(page, rec, shot, tag, snags) {
   const pays = (await page.locator(`${DAZZA} [data-sponsor-pays]`).textContent()).trim();
   if (pays !== '$160 a match') rec.problems.push(`${tag}: Dazza's pays "${pays}"`);
   if (await why(page, 'dazzasUtes') !== null) rec.problems.push(`${tag}: Dazza's says "${await why(page, 'dazzasUtes')}"`);
-  if (await why(page, 'wanderingDimSim') !== 'Opens at 1,350 supporters: 150 to go') rec.problems.push(`${tag}: the Dim Sim reads "${await why(page, 'wanderingDimSim')}"`);
+  // Banking Snags plays weeks, and their results move supporters, so the count to go is read off the
+  // save: a new club's 1,200 is reputation 30, and each point is 30 supporters.
+  const supporters = 1200 + ((await page.evaluate(() => window.__nrlState().reputation)) - 30) * 30;
+  if (!Number.isFinite(supporters)) rec.problems.push(`${tag}: no reputation in the save`);
+  const dimSim = supporters < 1350 ? `Opens at 1,350 supporters: ${(1350 - supporters).toLocaleString('en-AU')} to go` : null;
+  if (dimSim && await why(page, 'wanderingDimSim') !== dimSim) rec.problems.push(`${tag}: the Dim Sim reads "${await why(page, 'wanderingDimSim')}", want "${dimSim}"`);
   if (await why(page, 'shedsFm') !== 'Get on the radio\'s good side: 0 of 3 outreach days') rec.problems.push(`${tag}: Sheds FM reads "${await why(page, 'shedsFm')}"`);
   if (await why(page, 'crackinBacks') !== 'Show them a treatment table: place a Physio Centre (0 of 1)') rec.problems.push(`${tag}: the physio reads "${await why(page, 'crackinBacks')}"`);
   if (!/league or (the )?finals/.test(await why(page, 'dummyHalfPizza') ?? '')) rec.problems.push(`${tag}: the pizza quest reads "${await why(page, 'dummyHalfPizza')}"`);
