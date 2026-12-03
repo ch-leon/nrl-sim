@@ -55,6 +55,12 @@ export interface TeamSheet {
   cardWeekPairings?: true;
   /** The ON_FIELD players, if known (rivals get a generated roster). */
   roster?: RosterEntry[];
+  /**
+   * Men short of the ON_FIELD nine (a club with fewer than nine fit players, which has no
+   * minimum squad). The live sim plays them a man down for the whole match, as if sin-binned
+   * for good, rather than inventing anonymous fill-ins. Absent for a full side.
+   */
+  shortHanded?: number;
   /** How the side plays (BAK-208 §5); the live sim defaults to Balanced / Slide when absent. */
   tactics?: import('../match/league/presets').TeamTactics;
   /** Interchange players (up to 4). The live sim rotates them on (BAK-207 2b); the event-log engine ignores them. */

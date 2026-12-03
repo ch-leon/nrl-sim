@@ -49,15 +49,15 @@ describe('removePlayer', () => {
     expect(removePlayer('does-not-exist')).toBe(false);
   });
 
-  it('fails at exactly SQUAD_MIN (boundary)', () => {
-    // Trim squad down to SQUAD_MIN.
+  it('has no squad floor: a club can release below SQUAD_MIN (4 Dec 2026)', () => {
     while (getState().squad.length > SQUAD_MIN) {
       removePlayer(getState().squad[0]!.id);
     }
     expect(getState().squad).toHaveLength(SQUAD_MIN);
     const id = getState().squad[0]!.id;
-    expect(removePlayer(id)).toBe(false);
-    expect(getState().squad).toHaveLength(SQUAD_MIN);
+    expect(removePlayer(id)).toBe(true);
+    expect(getState().squad).toHaveLength(SQUAD_MIN - 1);
+    expect(getState().squad.some((p) => p.id === id)).toBe(false);
   });
 });
 

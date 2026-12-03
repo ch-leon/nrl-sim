@@ -58,7 +58,7 @@ describe('isolated fresh regional setup', () => {
     expect(currentDivisionClubIds(s, 'missing')).toEqual([]);
     expect(s.objectives).toEqual([]); expect(s.freeAgents).toEqual([]);
     const selected = [...s.lineup.starters, ...s.lineup.bench].filter(Boolean);
-    expect(selected).toHaveLength(13); expect(new Set(selected).size).toBe(13);
+    expect(selected).toHaveLength(10); expect(new Set(selected).size).toBe(10); // a new career starts with 10 (4 Dec 2026; was 13)
     expect(selected.every(id => s.squad.some(p => p.id === id))).toBe(true);
     const leagues = s.competitions!.instances.filter(i => i.definition.format.kind === 'league');
     expect(leagues).toHaveLength(3);

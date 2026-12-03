@@ -68,7 +68,7 @@ it('starts both clubs with identical offers and different legal derby cover', as
     expect(derbyRival(state)).toBe(fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId);
     expect(state.squad.find(p => p.id === branch.participantId)).toMatchObject({name:MICK_NAME,age:18,position:'halfback'});
     expect(challengeCover(state,'showground',branch.participantId)).toMatchObject({role:'starter',reason:null,
-      cover: {position: branch.preset === 'ready' ? 'halfback' : 'hooker'}});
+      cover: {position: branch.preset === 'ready' ? 'halfback' : 'prop'}});
     const kept = command(state,'showground',{kind:'keep'});
     expect(importSave(JSON.stringify(kept))).toMatchObject({ok:true});
     expect(challengeEntryPreview(kept,'showground',branch.participantId).ok).toBe(false);

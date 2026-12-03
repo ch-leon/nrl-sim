@@ -11,7 +11,7 @@ import { reconcileProtection } from './cap';
 import { getState, setState } from '../core/state';
 import type { GameState, Player } from '../core/state';
 import { registerSeasonHook } from '../core/time';
-import { RETIRE_HARD_AGE, RETIRE_SOFT_AGE, SQUAD_MIN } from '../config';
+import { RETIRE_HARD_AGE, RETIRE_SOFT_AGE } from '../config';
 import { hasTrait, withTrait, withoutTrait } from '../data/traits';
 import { makeRng, type Rng } from '../utils/rng';
 
@@ -108,9 +108,6 @@ export function agePlayerPopulation(state: GameState): { state: GameState; notic
   const returned = returnDepartingGear(next, ownRetirees);
   for (const p of ownRetirees) notices.push({ text: `${p.name} retired at ${p.age}.`, kind: 'info', quiet: true });
   notices.push(...returned.notices);
-  if (ownRetirees.length > 0 && result.squad.length < SQUAD_MIN) notices.push({
-    text: `Squad down to ${result.squad.length} after retirements — sign players (need ${SQUAD_MIN}) or forfeit.`, kind: 'danger',
-  });
   return { state: returned.state, notices };
 }
 

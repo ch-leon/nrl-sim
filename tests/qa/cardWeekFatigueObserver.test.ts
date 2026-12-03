@@ -13,8 +13,10 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
   if (!entered.ok) throw new Error(entered.message);
   const starter = entered.state.lineup.starters[0]!;
   const bench = entered.state.lineup.bench[0]!;
-  const reserve = entered.state.squad.find(p=>p.id!==starter && p.id!==bench && !entered.state.lineup.starters.includes(p.id) && !entered.state.lineup.bench.includes(p.id))!.id;
-  const state = {...entered.state,squad:entered.state.squad.map(p=>p.id===reserve?{...p,injuredWeeks:3}:p),
+  // A 10-player start has no spare man outside the lineup, so add one (4 Dec 2026).
+  const spare = {...entered.state.squad.find(p=>p.id!==starter && p.id!==bench)!,id:'qa-reserve',name:'QA Reserve'};
+  const reserve = spare.id;
+  const state = {...entered.state,squad:[...entered.state.squad,{...spare,injuredWeeks:3}],
     cardWeek:{...entered.state.cardWeek!,weeklyFatigue:{[starter]:81,[bench]:35}}};
   const observer = createFatigueObserver();
   observer.begin(state);
@@ -44,8 +46,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // This career holds a Level III centre and plays a Level III halfback within twelve weeks.
-  const common = {seed:87205,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
+  // This career holds and plays a Level III card within twelve weeks. Seed moved 87205 → 87209 on 4 Dec 2026 (10-player start changed the draws).
+  const common = {seed:87209,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});

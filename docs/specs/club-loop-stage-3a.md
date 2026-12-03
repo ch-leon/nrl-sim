@@ -246,11 +246,9 @@ in Week 6 and the Invitational in Week 14, as now.
 
 ### Cover and guards
 
-- **Cover.** The rule is the camp's: for every match in the weeks the mission covers
-  (a league match, or a cup tie the club is still in), at least 13 other squad
-  players must be fit to play, using the existing kickoff projection for known
-  injuries and bans, and counting everyone else who is away or booked that week.
-  Checked at the preview and again at confirm.
+- **Cover.** There is no cover rule (changed 4 Dec 2026, when the minimum squad went).
+  A mission is never refused because it leaves the club short: a short club plays a
+  man down. The player must still be fit, unsuspended, not away or booked.
 - **Lineup.** The away player stays in the squad and keeps his saved seat, captaincy
   and kicking; temporary cover fills in, as it does for a camp.
 - **Sale, release and Undo.** A player on a mission can't be sold or released, and

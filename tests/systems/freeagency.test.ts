@@ -410,23 +410,17 @@ describe('releasePlayer', () => {
     expect(getState().squad.map((p) => p.id)).toEqual(squadBefore);
   });
 
-  it('rejects with squad-min at SQUAD_MIN without mutating', () => {
-    // Trim squad down to SQUAD_MIN.
+  it('has no squad floor: releasing at SQUAD_MIN goes through (4 Dec 2026)', () => {
     while (getState().squad.length > SQUAD_MIN) {
       const s = getState();
       setState({ squad: s.squad.slice(0, -1) });
     }
     expect(getState().squad).toHaveLength(SQUAD_MIN);
-
     const target = getState().squad[0]!;
-    const moneyBefore = getState().money;
-    const faBefore = getState().freeAgents.length;
     const res = releasePlayer(getState(), target.id);
-    expect(res.ok).toBe(false);
-    expect(res.reason).toBe('squad-min');
-    expect(getState().squad).toHaveLength(SQUAD_MIN);
-    expect(getState().money).toBe(moneyBefore);
-    expect(getState().freeAgents).toHaveLength(faBefore);
+    expect(res.ok).toBe(true);
+    expect(getState().squad).toHaveLength(SQUAD_MIN - 1);
+    expect(getState().squad.some((p) => p.id === target.id)).toBe(false);
   });
 });
 

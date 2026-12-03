@@ -1,14 +1,12 @@
-import { careerActionClock } from '../core/season';
 // GitHub #42: Academy junior intake at season rollover. Runs at order 6, right
 // after aging/retirement (order 5). Generates 3-5 prospects aged 17-19 into the
 // free-agent pool (flagged `junior`), on cheap contracts. The Academy level lifts
 // their starting stats, their number and (level 2+) gives them the youngGun
 // training boost. Previous unsigned intakes remain real people.
 //
-// Emergency scholarships only fill registration vacancies left by this year's
-// expiry/retirement, up to the minimum. Injuries and bans never create people.
-// Admissions use the lowest Academy band, capped potential, durable IDs and a
-// source-vacancy receipt; the current scholarship cannot be sold or released.
+// There is no minimum squad and no automatic fill-in signing: the prospects wait in
+// the pool and the coach decides whether to sign any. (Scholarships already on a
+// saved squad still run their term.)
 import { admitGeneratedPeople } from './playerCareer';
 import { createCeilings } from './potential';
 import { bus, type Events } from '../core/events';
@@ -16,11 +14,10 @@ import { getState, setState } from '../core/state';
 import type { GameState, Player } from '../core/state';
 import { withTrait, withoutTrait } from '../data/traits';
 import { registerSeasonHook } from '../core/time';
-import { SQUAD_CAP, SQUAD_MIN, STAT_MAX } from '../config';
+import { STAT_MAX } from '../config';
 import { overallRating, shownStats, withShownStats, generatePlayer, POSITIONS } from '../data/player';
 import type { Rng } from '../utils/rng';
 import { makeRng } from '../utils/rng';
-import { commitPlayer, protectAddedDeals } from './cap';
 
 export const JUNIOR_MIN_AGE = 17;
 export const JUNIOR_MAX_AGE = 19;
@@ -79,64 +76,21 @@ export function generateProspects(rng: Rng, level: number): Player[] {
   return out;
 }
 
-/**
- * Generated candidates to reach SQUAD_MIN registered people, the best
- * of each intake first; never past SQUAD_CAP. Signed at the junior wage until
- * the season's end (`weeksLeft`), no fee. The caller must prove an unavoidable
- * vacancy before admitting them. Pure apart from the rng.
- */
-export function callUpJuniors(
-  rng: Rng,
-  squad: readonly Player[],
-  level: number,
-  season: number,
-  weeksLeft: number,
-): Player[] {
-  const need = Math.min(SQUAD_MIN - squad.length, SQUAD_CAP - squad.length);
-  const out: Player[] = [];
-  while (out.length < need) {
-    const intake = generateProspects(rng, level).sort((a, b) => overallRating(b) - overallRating(a));
-    for (const p of intake.slice(0, need - out.length)) {
-      const { junior: _junior, ...rest } = p;
-      out.push(commitPlayer({ ...rest, contractWeeks: Math.max(1, weeksLeft), joinedSeason: season }, season, 1));
-    }
-  }
-  return out;
-}
-
 export type AnnualYouthResult = { ok: true; state: GameState; notices: Events['ui:notify'][] }
   | { ok: false; state: GameState; notices: []; error: string };
 
 /** Complete annual candidate, including the durable intake receipt. Failed
  * emergency admission rejects the ordinary batch too. No store or primary dice. */
-export function applyAnnualYouth(state: GameState, seasonWeeks = careerActionClock(state).duration): AnnualYouthResult {
+export function applyAnnualYouth(state: GameState): AnnualYouthResult {
   const season = state.season;
   if (state.playerPopulation.lastAcademyIntakeSeason >= season) return { ok: true, state, notices: [] };
   const rng = makeRng((state.rngSeed ^ Math.imul(season, 0x9e3779b1)) >>> 0);
   const admitted = admitGeneratedPeople(state, generateProspects(rng, academyLevel(state.facilities)));
   if (!admitted) return { ok: false, state, notices: [], error: 'Academy birth admission failed' };
   const prospects = admitted.players;
-  // Only genuine losses this rollover can fund minimum-roster scholarships.
-  const expired = state.freeAgents.filter(p => p.clubHistory?.spells.slice(-1)[0]?.clubId === state.clubId
-    && p.clubHistory.spells.slice(-1)[0]?.departure === 'expiry' && p.clubHistory.spells.slice(-1)[0]?.end?.season === season);
-  // Expiry runs before ageing. A player who then retires keeps his truthful
-  // expiry spell in the archive; that same loss still left a registration gap.
-  const retired = state.playerPopulation.retired.filter(p => {
-    const last = p.clubHistory.spells.slice(-1)[0];
-    return p.retiredAt.season === season && last?.clubId === state.clubId && last.end?.season === season
-      && (last.departure === 'retirement' || last.departure === 'expiry');
-  });
-  const used = new Set(state.squad.filter(p => p.emergencyDealEndSeason === season).map(p => p.emergencyForPlayerId));
-  const vacancies = [...new Map([...expired, ...retired].map(p => [p.id, p])).values()]
-    .filter(p => !used.has(p.id)).sort((a, b) => a.id.localeCompare(b.id));
-  let next = { ...state, freeAgents: [...state.freeAgents, ...prospects], playerPopulation: { ...admitted.playerPopulation, lastAcademyIntakeSeason: season } };
-  const generated = callUpJuniors(rng, state.squad, 0, season, seasonWeeks).slice(0, vacancies.length).map((p, i) => ({ ...p,
-    ceilings: Object.fromEntries(shownStats(p.position).map(k => [k, Math.max(p.stats[k], 45)])),
-    emergencyDealEndSeason: season, emergencyForPlayerId: vacancies[i]!.id }));
-  const emergency = admitGeneratedPeople(next, generated, state.clubId, 'emergency');
-  if (!emergency) return { ok: false, state, notices: [], error: 'Emergency scholarship admission failed' };
-  const squad = [...state.squad, ...emergency.players];
-  next = { ...next, squad, playerPopulation: emergency.playerPopulation, capAccount: protectAddedDeals(squad, state.capAccount, season, emergency.players.map(p => p.id)) };
+  // No minimum squad and no automatic fill-ins (Leon, 4 Dec 2026): expiry and retirement leave the
+  // squad as short as it is. The prospects go to the free-agent pool for the coach to sign.
+  const next = { ...state, freeAgents: [...state.freeAgents, ...prospects], playerPopulation: { ...admitted.playerPopulation, lastAcademyIntakeSeason: season } };
   return { ok: true, state: next, notices: [{
     text: `Academy intake: ${prospects.length} prospects (aged ${JUNIOR_MIN_AGE}-${JUNIOR_MAX_AGE}) are in the free-agent pool.`,
     kind: 'info', quiet: true,

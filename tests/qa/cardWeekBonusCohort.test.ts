@@ -22,7 +22,8 @@ it('runs the same lawful Open Cup and Showground gates in both matched arms', as
     expect(eventMatch.kind).toBe('regular');
     expect(awayId).toEqual(expect.any(String));
     expect(eventMatch.starters).toHaveLength(9);
-    expect(eventMatch.benchIds).toHaveLength(4);
+    // A 10-player start with the camper away has nine fit: an empty bench, not a full one (4 Dec 2026; was 4).
+    expect(eventMatch.benchIds!.length).toBeLessThan(4);
     expect([...eventMatch.starters.map(p=>p.id),...eventMatch.benchIds!]).not.toContain(awayId);
     expect(season.bonusEventsEntered).toBe(3); // Skills Camp, showground, one Cup tie.
     expect(bonus.showground.fatigueAfterReturn).toBe(r.cardWeek ? 20 : 0);

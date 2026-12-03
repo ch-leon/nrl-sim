@@ -13,7 +13,7 @@ import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/l
 import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
 import { TRAINING_FOCUS } from '../../src/config';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
-import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES, SQUAD_MIN } from '../../src/config';
+import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES } from '../../src/config';
 import { createNewGame, newCardWeek, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
@@ -187,7 +187,8 @@ describe('the Squad page stays true to the cascade (N14.3)', () => {
   it('says the board does not lend, and quotes the call-up', () => {
     expect(text).toContain('The board does not lend');
     expect(text).not.toContain('finished solvent');
-    expect(text).toContain(`expiry or retirement can leave fewer than ${SQUAD_MIN} registered players`);
+    expect(text).toContain('There is no minimum squad');
+    expect(text).not.toContain('Emergency scholarships fill');
     expect(text).toContain('injuries and bans do not create replacements');
     expect(text).toContain('Sell previews a real buying club');
     expect(text).toContain('it does not replace the people already in the world');

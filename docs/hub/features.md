@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **A small squad to start, and no minimum squad.** A new Local League career begins with 10 players (a star and nine first-graders) instead of 20, so there is less to learn on day one; the tour's sign-a-player step takes you to 11. The game no longer insists on a number of players. You can release or sell down as far as you like, nothing is signed for you when contracts run out, and the Academy no longer adds emergency scholarship players. A club with fewer than nine fit players still plays: each missing place is a man down for the whole match (the same as a sin-bin that never ends), and a bench with nobody on it is just empty. Only a club with nobody fit at all forfeits. Missions and Skills Camp are no longer refused for leaving the club short of cover. Rivals keep their 20-player squads and are still topped up so they stay playable. Existing saves keep their players; Classic careers and the Academy Club start are unchanged.
 
 - **Club loop gear: two sponsors hand over gear.** In a League career with Card Week off, signing Studs & Duds Sports puts Sports Store Specials in the kit bag, and signing Crackin' Backs Physio puts Industrial Strapping Tape there on top of its cheaper Ice baths. Each sponsor's row on Office ▸ Sponsors shows the item and what it does before anyone signs, and the confirm for the last sit-down shows it again; the item arrives once, in the same save as the signing, with a toast and a News line. The club keeps it if the sign later loses its space on the board. A career that had already signed either sponsor finds the item waiting the next time it is opened, with a News line. The Kit bag names the two sponsors and no longer says "Not yet" for them. Nothing here is inside a match, and no dice move.
 

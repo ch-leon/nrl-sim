@@ -267,20 +267,28 @@ describe('forfeit when fit < SQUAD_MIN', () => {
     });
   });
 
-  it('applies a loss and notifies when fit squad is below SQUAD_MIN', () => {
+  it('a short squad still plays: with 3 fit players the match starts a man down, with no forfeit (4 Dec 2026)', () => {
+    const fit = Array.from({ length: 3 }, (_, i) => ({
+      ...generatePlayer(makeRng(200 + i), { age: 24 }),
+      id: `short${i}`,
+      injuredWeeks: 0,
+    }));
+    setState({ squad: fit, week: 1 });
+    const c = collect();
+    advanceWeeks(1);
+    expect(c.toasts.some((t) => t.includes('forfeited'))).toBe(false);
+    expect(c.started.length).toBeGreaterThanOrEqual(1);
+    c.stop();
+  });
+
+  it('applies a loss and notifies only when nobody at all is fit (a short squad plays a man down)', () => {
     const injured = Array.from({ length: SQUAD_MIN }, (_, i) => ({
       ...generatePlayer(makeRng(i + 1), { age: 24 }),
       id: `p${i}`,
       injuredWeeks: 1,
     }));
-    // Leave a few fit but still under the minimum.
-    const fitFew = Array.from({ length: SQUAD_MIN - 2 }, (_, i) => ({
-      ...generatePlayer(makeRng(100 + i), { age: 24 }),
-      id: `fit${i}`,
-      injuredWeeks: 0,
-    }));
-    setState({ squad: [...injured, ...fitFew], week: 1 });
-    expect(fitSquadCount(getState().squad)).toBe(SQUAD_MIN - 2);
+    setState({ squad: injured, week: 1 });
+    expect(fitSquadCount(getState().squad)).toBe(0);
 
     const c = collect();
     const beforePts = getState().league.ladder.find((r) => r.clubId === PLAYER_ID)?.points ?? 0;

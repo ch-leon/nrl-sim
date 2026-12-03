@@ -248,7 +248,7 @@ describe('one-match boosters', () => {
     const opponent = state.league.clubs.find(c => c.id === opponentId)!.name;
     const offered = action(plantCard({ ...state, squad }, 'booster:speed'));
     const face = cardOfferView(offered).cards[0]!;
-    const speed = statsAt(squad.find(p => p.id === starter)!, 'centre').speed;
+    const speed = statsAt(squad.find(p => p.id === starter)!, LINEUP_SLOTS[2]!).speed;
     const label = `Speed ${speed} → ${Math.min(STAT_MAX, speed + 10)} for Round 1 v ${opponent}`;
     const rows = cardTargetRows(offered, face);
     expect(rows.map(r => r.playerId)).not.toContain(injured);
@@ -319,9 +319,16 @@ describe('one-match boosters', () => {
     const next = leagueSeasonView(state)!.next!;
     expect(next.instance.definition.name).toBe('Open Cup');
     if (next.slot! > state.week) advanceWeeks(next.slot! - state.week);
+    const base = getState();
+    const bench = base.lineup.bench[0]!;
+    const unused = base.lineup.starters.find(p => p && p !== bench)!;
+    // A 10-player start has just one bench man, and a suspension would pull him into the nine. Put a slightly
+    // better twin of the suspended starter on the bench too, so he steps up and the booster lands on a bench entry.
+    const sub = base.squad.find(p => p.id === unused)!;
+    const twin = { ...sub, id: 'depth-twin', name: 'Depth Twin',
+      stats: Object.fromEntries(Object.entries(sub.stats).map(([k, v]) => [k, Math.min(STAT_MAX, (v as number) + 8)])) as unknown as typeof sub.stats };
+    setState({ squad: [...base.squad, twin], lineup: { ...base.lineup, bench: [...base.lineup.bench, twin.id] } });
     const current = getState();
-    const bench = current.lineup.bench[0]!;
-    const unused = current.lineup.starters.find(p => p && p !== bench)!;
     const strength = current.squad.find(p => p.id === bench)!.stats.strength;
     const boosted = action(playPickCard(action(plantCard(current, 'booster:strength')), 0, bench)).state;
     const staged = action(playPickCard(action(plantCard(boosted, 'booster:speed')), 0, unused)).state;

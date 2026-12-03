@@ -8,7 +8,7 @@ import { shownStats } from '../../src/data/player';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { WEEKS_PER_SEASON, STAT_MAX } from '../../src/config';
 import { createCeilings } from '../../src/systems/potential';
-import { academyLevel, callUpJuniors, generateProspects, registerYouthSystem } from '../../src/systems/youth';
+import { academyLevel, generateProspects, registerYouthSystem } from '../../src/systems/youth';
 import { makeRng } from '../../src/utils/rng';
 
 const levels = [0, 1, 2, 3];
@@ -49,19 +49,6 @@ describe('Academy arrival potential (#545)', () => {
       expect(generateProspects(makeRng(546), level)).not.toEqual(players);
       // Captured on origin/main 12662ef, before the Academy ceiling bonus.
       expect(rng.state()).toBe([3719497068, 3527673477, 3527673477, 3335849886][level]);
-    }
-  });
-
-  it('gives emergency call-ups the same arrival bonus and deterministic ceilings', () => {
-    for (const level of levels) {
-      const players = callUpJuniors(makeRng(545), [], level, 2, 10);
-      expect(players.length).toBeGreaterThan(0);
-      expect(callUpJuniors(makeRng(545), [], level, 2, 10)).toEqual(players);
-      for (const p of players) {
-        const baseline = createCeilings(p);
-        for (const key of shownStats(p.position)) expect(p.ceilings[key]).toBe(Math.min(STAT_MAX, baseline[key]! + 2 * level));
-        expect(p.junior).toBeUndefined();
-      }
     }
   });
 

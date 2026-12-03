@@ -14,7 +14,7 @@ import { bus } from '../core/events';
 import { signingFeeQuote, type FinanceLevel } from '../data/financeRules';
 import { registerTickHook, TICK_ORDER, type TickContext } from '../core/time';
 import { SPECIAL_MAGNITUDE } from '../data/facility';
-import { LEAGUE, SQUAD_CAP, SQUAD_MIN, WEEKS_PER_SEASON } from '../config';
+import { LEAGUE, SQUAD_CAP, WEEKS_PER_SEASON } from '../config';
 import { capRoomFor, commitment, publishedCap, releaseTerms, salaryDemand, signForRestOfSeason, reconcileProtection } from './cap';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE } from './league';
@@ -197,9 +197,6 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
     return {ok:false,reason:'stale',message:'The squad changed. Review this release again.'};
   const clock = careerActionClock(s);
   if (!s.squad.some((p) => p.id === playerId)) return { ok: false, reason: 'not-found', message: 'Player not found.' };
-  if (s.squad.length <= SQUAD_MIN) {
-    return { ok: false, reason: 'squad-min', message: `The squad cannot drop below ${SQUAD_MIN}.` };
-  }
   const out = releasedState(s, playerId);
   if (!('state' in out)) return out;
   const { state: next, released, expired, terms, notices } = out;

@@ -129,7 +129,7 @@ describe('registerAgingSystem', () => {
     expect(toasts.some((t) => t.includes('Stranger Danger'))).toBe(false);
   });
 
-  it('warns when retirements drop the squad below SQUAD_MIN', () => {
+  it('lets retirements drop the squad below SQUAD_MIN without a warning (no minimum squad, 4 Dec 2026)', () => {
     const toasts: string[] = [];
     bus.on('ui:notify', ({ text }) => toasts.push(text));
     const young = Array.from({ length: SQUAD_MIN - 1 }, (_, i) => ({
@@ -143,6 +143,6 @@ describe('registerAgingSystem', () => {
     registerAgingSystem();
     advanceWeeks(1);
     expect(getState().squad).toHaveLength(SQUAD_MIN - 1);
-    expect(toasts.some((t) => t.includes('after retirements') && t.includes(`need ${SQUAD_MIN}`))).toBe(true);
+    expect(toasts.some((t) => t.includes('after retirements'))).toBe(false);
   });
 });

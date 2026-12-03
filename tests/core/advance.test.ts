@@ -124,16 +124,24 @@ describe('advanceUntil — weeks target', () => {
     expect(toasts[toasts.length - 1]?.kind).toBe('info');
   });
 
-  it('forfeit risk: stops before playing when fewer than SQUAD_MIN players are fit', async () => {
+  it('forfeit risk: stops before playing only when nobody at all is fit (4 Dec 2026: a short club plays a man down)', async () => {
     const s = getState();
-    setState({
-      squad: s.squad.map((p, i) => (i < SQUAD_MIN - 1 ? p : { ...p, injuredWeeks: 2 })),
-    });
+    setState({ squad: s.squad.map((p) => ({ ...p, injuredWeeks: 2 })) });
     const start = getState().week;
     const run = await advanceUntil({ kind: 'weeks', weeks: 4 });
     expect(run.stop.kind).toBe('forfeit');
     expect(run.weeksPlayed).toBe(0);
     expect(getState().week).toBe(start);
+  });
+
+  it('a club with fewer than SQUAD_MIN fit players is not stopped: it plays', async () => {
+    const s = getState();
+    setState({
+      squad: s.squad.map((p, i) => (i < SQUAD_MIN - 1 ? p : { ...p, injuredWeeks: 2 })),
+    });
+    const run = await advanceUntil({ kind: 'weeks', weeks: 1 });
+    expect(run.stop.kind).not.toBe('forfeit');
+    expect(run.weeksPlayed).toBe(1);
   });
 });
 

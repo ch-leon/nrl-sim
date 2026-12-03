@@ -2,8 +2,8 @@
 
 exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
 {
-  "career": "4815bc881ce5bed75ea012f22f6ca7a0db302d4c14f72a7bc17e1c8a0a71f7a6",
-  "match": "193a93c45b0a2c6eb36423777c285089d693ef36700560c6404da9221ef02239",
+  "career": "3e533c5d0aff22a7c5ca5bc68264f5e1b7a67b7a0eccf855c6a1451aae5c1b12",
+  "match": "7ab43046571324bfd9557d279343752cbdd03ad7ba58054e17d77400f2a9a0d2",
 }
 `;
 
@@ -11,8 +11,8 @@ exports[`matches main snapshots for career without Card Week and for a rival she
 
 exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 911) > no cards 1`] = `
 {
-  "career": "21a261e2cbc61b1e4675f0e79ffb66f7d9c5339058cc076ee8d2b0527c5958b4",
-  "match": "c4468e43ea48696342ca988f81c2026370f47b0dad4309540caec5ed5be231a4",
+  "career": "51048070d668d1550f79aa177cce48d1f2ffb23d8ad1f612f18abc030e4af788",
+  "match": "636e1eef5f29c1cceaa09f03873a9ca036183f3e6e6d6772c0a27516499b4213",
 }
 `;
 

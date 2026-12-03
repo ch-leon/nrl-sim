@@ -4,7 +4,7 @@ import { createCeilings, potentialStars, potentialText } from '../../src/systems
 import { generatePlayer, generatePlayerAround, generateFreeAgent, POSITIONS, shownStats, starsForOverall } from '../../src/data/player';
 import { createNewGame, getState } from '../../src/core/state';
 import { makeRng } from '../../src/utils/rng';
-import { generateProspects, callUpJuniors } from '../../src/systems/youth';
+import { generateProspects } from '../../src/systems/youth';
 import { initLeague } from '../../src/systems/fixtures';
 import { trainPlayer } from '../../src/systems/training';
 import { agePlayer } from '../../src/systems/aging';
@@ -20,14 +20,13 @@ describe('stored potential ceilings (#538)', () => {
     const p = { id: 'p_538', age: 19, position: 'halfback' as const, stats: flat(55) };
     expect(createCeilings(p)).toEqual({ handling: 77, kicking: 83, footyIQ: 75, speed: 79 });
   });
-  it('covers every shown stat at creation across all sources, including call-ups and every position', () => {
+  it('covers every shown stat at creation across all sources, including prospects and every position', () => {
     const rng = makeRng(538);
     const s = createNewGame('Ceilings', 538);
     initLeague(s);
     const players = [
       ...s.squad, ...s.freeAgents, ...getState().league.clubs.flatMap(c => c.squad ?? []),
       ...[0, 1, 2, 3].flatMap(level => generateProspects(rng, level)),
-      ...callUpJuniors(rng, [], 0, 1, 20),
       ...POSITIONS.flatMap(position => [generatePlayer(rng, { position }), generatePlayerAround(rng, 95, { position })]),
       ...Array.from({ length: 100 }, () => generateFreeAgent(rng, 60)),
     ];

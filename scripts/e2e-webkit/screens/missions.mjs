@@ -12,8 +12,8 @@
 // confirm line and both buttons inside the dialog and its list's visible box, the player list
 // showing at least three rows with the buttons just under it; and Squad's row for him holds
 // all it has and overlaps neither neighbour. The longest strings are the real ones: the goer is the longest-named
-// first-grader, the player step carries the cones line and a no-cover line with a match
-// name. A Card Week career has no Missions entry: tests/ui/screens/missions.test.ts proves
+// first-grader, the player step carries the cones line (a short squad is never refused for cover).
+// A Card Week career has no Missions entry: tests/ui/screens/missions.test.ts proves
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -336,7 +336,7 @@ async function sendFlow(page, rec, shot, tag) {
  * match (playerAssignments.ts projectCampDeparture): a player one week from fit, or a week from
  * the end of a ban, plays. So the setup does not count on the squad it finds: everyone is made
  * fit and free, then players from the bottom of the squad list are put out for 50 weeks (beyond
- * any recovery) until exactly 13 can play, so any first-grader going leaves them one short.
+ * any recovery) until exactly 13 can play, a short side. None is refused for cover: the club plays a man down.
  * The setup is checked before the reason is read, and a missing reason fails at once.
  */
 async function noCover(page, rec, shot, tag) {
@@ -358,13 +358,10 @@ async function noCover(page, rec, shot, tag) {
   await page.locator(PICK).waitFor();
   const blocks = await page.locator(`${PICK} [data-mission-block]`).evaluateAll((rows) => rows.map((r) => r.getAttribute('data-mission-block')));
   const free = await page.locator(`${PICK} [data-mission-player]:not([data-mission-block])`).count();
-  const why = blocks.includes('no-cover')
-    ? await page.locator(`${PICK} [data-mission-block="no-cover"] [data-mission-player-why]`).first().textContent({ timeout: 2000 }).catch(() => null)
-    : null;
-  if (!blocks.includes('no-cover'))
-    rec.problems.push(`${tag}: no first-grader shows the no-cover reason with ${setup.fit} of ${setup.squad} fit (${free} free; blocks: ${[...new Set(blocks)].map((b) => `${b} ×${blocks.filter((x) => x === b).length}`).join(', ')})`);
-  else if (!why || !/^Leaves you one short for .+ v .+\.$/.test(why)) rec.problems.push(`${tag}: the no-cover reason reads "${why}"`);
-  else rec.notes.push(`${tag}: "${why}"`);
+  // There is no minimum squad: a short club is never refused a mission for cover, it plays a man down.
+  if (blocks.includes('no-cover')) rec.problems.push(`${tag}: a mission was refused for cover with ${setup.fit} of ${setup.squad} fit`);
+  else if (free === 0) rec.problems.push(`${tag}: nobody can go with ${setup.fit} of ${setup.squad} fit (blocks: ${[...new Set(blocks)].join(', ')})`);
+  else rec.notes.push(`${tag}: ${free} can go with ${setup.fit} of ${setup.squad} fit, none refused for cover`);
   await look(page, rec, shot, `${tag}-player-nocover`, PICK, PICK_TEXT, PICK_BOX, [`${PICK} [data-mission-cancel]`], null, PICK_OPEN);
   await page.locator(`${PICK} [data-mission-cancel]`).tap();
   await page.evaluate((was) => {
@@ -442,7 +439,7 @@ export async function runMissions(browser) {
       }
     });
 
-    // The send flow to the confirm, and Cancel; then a no-cover reason with its match.
+    // The send flow to the confirm, and Cancel; then a short squad is still allowed to send.
     let goer = null;
     await everySize(async (size) => {
       goer = await sendFlow(page, rec, shot, size);

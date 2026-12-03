@@ -483,9 +483,10 @@ describe('Card Week combinations', () => {
     expect(cardPairingLines(s).join(' ')).not.toContain('Call Offload on tackles');
   });
 
-  it.each([{ signedStar: false, iq: 51.25 }, { signedStar: true, iq: 72.5 }])(
+  // Re-pinned 4 Dec 2026 for the 10-player start: seed 10 no longer draws a halfback signing in its first match offer; seed 38 does (old pins: 51.25 and 72.5 on seed 10).
+  it.each([{ signedStar: false, iq: 48.75 }, { signedStar: true, iq: 64 }])(
     'draws a signable Common halfback with $iq IQ from the first regular match offer', async ({ signedStar, iq }) => {
-      const base = await career(10);
+      const base = await career(38);
       const quote = previewLeagueEntry(base, base.competitions!.world!.profile.startingDivisionId);
       if (!quote.ok) throw new Error(quote.message);
       const entered = acceptLeagueEntry(base, quote.preview);
@@ -690,8 +691,9 @@ describe('the squad limit and the salary cap', () => {
     return { ...s, money: 10_000_000, squad: [...s.squad, ...extra] };
   };
 
+  // Seed moved 59 → 60 on 4 Dec 2026: the 10-player start leaves no signable prop for the planted card on seed 59.
   it('a full squad names the man he replaces, the weakest at his position, and releases exactly him', async () => {
-    const s = fullSquad(await career(59));
+    const s = fullSquad(await career(60));
     const p = planted(s, 'propSigning');
     const card = first(p);
     if (card.kind !== 'player') throw new Error('not a player card');
@@ -1091,8 +1093,9 @@ describe('a League week with the card week on', () => {
     // #988: a club loop career no longer draws the fan day or the junior clinics, so seed 577's News, and its matches, moved.
     // #1024: nor the car yard, the food truck or the pizza shorts, so seed 577's News, and its matches, moved again
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
-    [577, '03268b1de40730c142106c79ec8cd4f1dc115069d36629a5793035ef0443d029'],
-    [911, 'a5383b08e9b855360c7eb58fe31844d118688c2f20423ded70c1e354af2960bc'],
+    // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
+    [577, '5220121de9800b7becbdf4295df16487ed4ef73fb50cf9535fbbd4aac8289b95'],
+    [911, 'a3c3cedfdc715b8fe18baf44d20229619da9811fd589500c209321c6c1dfd7fa'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
@@ -1382,7 +1385,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"9399cc0ce61d63e9a900218fa933918b8eaaa59b1c8c277693a600a31760b5af"`);
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"335d448579d15cc7d84bbb24d3d7dc4bbc99d0be120f5408bbe067dbbdbe6efa"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {

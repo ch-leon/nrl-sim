@@ -12,18 +12,16 @@ import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
-  lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS, missionReservationId,
+  lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS,
   type LunchSponsorId, type MissionDef, type MissionId,
 } from '../data/missions';
 import { SPONSORS, type SponsorId } from '../data/sponsors';
 import { freeAgentRange, generateFreeAgent, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
-import { CAMP_RULES } from '../data/playerAssignments';
 import { clubLoopOn } from './clubLoop';
 import { fixtureText, type FatigueFixture } from './fatiguePreview';
 import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
 import { drawOpenCup } from './openCup';
-import { projectCampDeparture } from './playerAssignments';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
 import { admitGeneratedPeople } from './playerCareer';
@@ -62,8 +60,7 @@ export type MissionPlayerBlock =
   | { reason: 'booked'; title: string; week: number }
   | { reason: 'not-first-grade' }
   /** The Long Lunch takes the club's highest-rated fit player and nobody else. */
-  | { reason: 'not-best' }
-  | { reason: 'no-cover'; match: MissionMatch; cover: number };
+  | { reason: 'not-best' };
 
 export type MissionRefusalReason = 'not-offered' | 'selection' | 'ask' | MissionOptionBlock['reason'] | MissionPlayerBlock['reason'];
 
@@ -209,13 +206,6 @@ export function missionPlayerBlock(state: GameState, missionId: MissionId, playe
   if (booked) return { reason: 'booked', title: booked.title, week: booked.week };
   if (mission.who === 'best' ? bestPlayerId(state.squad) !== player.id : !firstGrade.has(player.id))
     return mission.who === 'best' ? { reason: 'not-best' } : { reason: 'not-first-grade' };
-  // The camp's cover rule, for every match in the weeks the mission covers, counting
-  // everyone else away or booked that week (Cover and guards).
-  const own = missionReservationId(state.season, missionId);
-  for (const match of clubMatchesIn(state, weeks)) {
-    const cover = projectCampDeparture(state, { participantId: player.id }, match.week, undefined, own, mission.name).coverCount;
-    if (cover < CAMP_RULES.minSquad) return { reason: 'no-cover', match, cover };
-  }
   return null;
 }
 
@@ -244,10 +234,6 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'booked': return `Booked for ${block.title}.`;
     case 'not-first-grade': return 'They asked for a first-grader, not the bloke who carries the cones.';
     case 'not-best': return 'They asked for the star. He isn\'t it.';
-    case 'no-cover': {
-      const short = CAMP_RULES.minSquad - block.cover;
-      return `Leaves you ${COUNT_WORDS[short] ?? short} short for ${block.match.label}.`;
-    }
   }
 }
 
