@@ -86,7 +86,7 @@ export interface SponsorQuestDef {
 
 export const SPONSOR_QUESTS: Readonly<Record<SponsorQuestId, SponsorQuestDef>> = {
   winDerby: { id: 'winDerby', sponsor: 'dummyHalfPizza', name: 'Win the derby', target: 1,
-    noRival: { name: 'Win three league matches', target: 3 } },
+    noRival: { name: 'Win three league or finals matches', target: 3 } },
   outreachDays: { id: 'outreachDays', sponsor: 'shedsFm', name: 'Get on the radio\'s good side', target: 3 },
   physioCentre: { id: 'physioCentre', sponsor: 'crackinBacks', name: 'Show them a treatment table', target: 1 },
 };

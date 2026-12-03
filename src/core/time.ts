@@ -24,6 +24,7 @@ import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones } 
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { hasExecutableCupRewards, commitMatchState } from '../systems/matchIncome';
+import { sponsorUnlockNotices } from '../systems/sponsors';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
 import { getActiveSlot, saveIfChanged, saveSettledLeagueMatch, retryPendingLeagueSave } from './save';
@@ -467,6 +468,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
     // A milestone the slot (or the season close) reached: a News line and a toast (#987).
     for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+    // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
+    for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
     if (final && current()) {
       if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
       if (current()) {

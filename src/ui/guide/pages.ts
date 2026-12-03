@@ -32,6 +32,8 @@ import { drillsFor } from '../../data/drills';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
 import { SUPPORTER_MILESTONES } from '../../data/supporters';
+import { SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorDef } from '../../data/sponsors';
+import { sponsorPerkText } from '../screens/sponsors';
 import { outreachLockText } from '../../systems/outreach';
 import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
@@ -428,7 +430,7 @@ export const CLUB_LOOP_GUIDE = {
         'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
         ...makers.map(loopBuildingLine),
         'Spend Electrolytes and Smarts from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
-        `Snags buy outreach days on Office ▸ Supporters. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
+        `Snags buy outreach days on Office ▸ Supporters and sit-downs on Office ▸ Sponsors. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
       ],
     };
   },
@@ -445,6 +447,26 @@ export const CLUB_LOOP_GUIDE = {
       ],
     };
   },
+  /** The money page's Sponsors (#1023): the board's sign spaces, sit-downs, quests, what pays when and each perk. */
+  get sponsors(): GuideSection {
+    const all = SPONSOR_IDS.map(id => SPONSORS[id]);
+    const pays = (d: SponsorDef): string => d.pay ? `${d.pay.percent}% of the match base each ${d.pay.when === 'home' ? 'home game' : d.pay.when}` : 'no cash';
+    const unlock = (d: SponsorDef): string => d.unlock.kind === 'board' ? 'open with the board'
+      : d.unlock.kind === 'supporters' ? `${fmtSupporters(d.unlock.supporters)} supporters`
+        : d.unlock.quest === 'winDerby' ? 'beat your derby rival, the nearest club in your league, in a league or finals match (three league or finals wins if you have no rival)'
+          : d.unlock.quest === 'outreachDays' ? `run ${SPONSOR_QUESTS.outreachDays.target} outreach days` : 'place a Physio Centre';
+    return {
+      heading: 'Sponsors',
+      bullets: [
+        `Office ▸ Sponsors lists eight local businesses. The Sponsor Board is where their signs hang: ${SIGN_SPACES.slice(1).join(' / ')} sign spaces at levels 1 / 2 / 3, on top of the board's own match cash. No board, no sponsors.`,
+        'A sit-down costs Snags and fills one step of a sponsor\'s bar; the last step signs it for good. One sit-down a week across all of them, and every step needs a free sign space. There\'s no cash cost and it can\'t fail. A part-filled bar keeps.',
+        'Some open at a supporter milestone and three want to see something first. A quest has no deadline and can\'t be failed, and its row shows the count.',
+        `Who, how they open, the bar, what they pay and the perk: ${all.map(d => `${d.name} (${unlock(d)}; ${d.sitDowns} × ${d.price} Snags; ${pays(d)}; ${sponsorPerkText(d.perk)})`).join('. ')}.`,
+        'A signed sponsor pays from the next match that kicks off: league rounds, finals and Open Cup ties, not trials, byes or forfeits. The match report names each payment and the Sponsors screen totals the season. Perks start at once, and the drill prices and outreach gains quoted elsewhere in this Guide are the usual ones, before any perk.',
+        'The first sponsors signed hold the sign spaces. If the board goes, or comes back smaller, the ones past the last space stop paying and their perks stop until there\'s room again. Nobody is lost.',
+      ],
+    };
+  },
 };
 
 /** Saved season facts replace legacy timing/rewards only for an opted-in League career; the club loop's pages replace the XP copy. */
@@ -454,6 +476,7 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
   if (career.id === 'squad') return { ...career, sections: [...career.sections.map(section => section.heading === 'Training and age'
     ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
     : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section), CLUB_LOOP_GUIDE.missions, CLUB_LOOP_GUIDE.gear] };
+  if (career.id === 'money') return { ...career, sections: [...career.sections, CLUB_LOOP_GUIDE.sponsors] };
   if (career.id === 'ladder') {
     const at = Math.max(0, career.sections.length - 1);
     return { ...career, sections: [...career.sections.slice(0, at), CLUB_LOOP_GUIDE.supporters, ...career.sections.slice(at)] };

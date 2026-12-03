@@ -44,6 +44,7 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
+import { SIGN_SPACES } from '../../data/sponsors';
 import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import {
@@ -122,6 +123,18 @@ export function bushBusCopy(def: Pick<FacilityDef, 'id'>): string | null {
 }
 
 /**
+ * The Sponsor Board's sign spaces in the club loop (#1023): "Holds 3 sponsors' signs
+ * (Office ▸ Sponsors); 5 at level 2", or at level 3 the 8 alone. Null for any other building.
+ */
+export function signSpacesCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3, brief = false): string | null {
+  if (def.id !== 'sponsorBoard') return null;
+  const now = SIGN_SPACES[level]!;
+  const next = SIGN_SPACES[level + 1];
+  if (brief) return `${now} sign spaces${next === undefined ? '' : `, ${next} at L${level + 1}`}`;
+  return `Holds ${now} sponsors' signs (Office ▸ Sponsors)${next === undefined ? '' : `; ${next} at level ${level + 1}`}`;
+}
+
+/**
  * The Coach's Office's line (N9.6): morale, and the coach calls it unlocks, with
  * what the club's next level unlocks ("Level 2 unlocks Kick early, Run it, …"), or
  * that every call is unlocked. The calls come from CALLS.unlocks.
@@ -152,9 +165,9 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
     const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
     const bushBus = def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null;
     // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
-    const loopLine = [made, drills || null, scouts, bushBus].filter(Boolean).join(' · ');
+    const loopLine = [made, drills || null, scouts, bushBus, signSpacesCopy(def, ctx.level, true)].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
-  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), signSpacesCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';

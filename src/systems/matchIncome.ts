@@ -8,7 +8,7 @@ import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
 import { clubLoopOn } from './clubLoop';
-import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, type SponsorPayment } from './sponsors';
+import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, sponsorUnlockNotices, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
 
@@ -277,6 +277,8 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || feed ? { clubLoop: { ...before.clubLoop, sponsors: next.clubLoop.sponsors,
       electrolytes: before.clubLoop.electrolytes + feed } } : {}),
     ...matchIncomePatch(next), ...extra });
+  // The derby won: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
+  for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
     bus.emit('money:changed', { reason: `card: ${cardDefById(sponsor.cardId)!.title}`, delta: sponsor.payout,

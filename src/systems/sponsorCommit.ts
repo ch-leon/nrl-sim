@@ -3,12 +3,13 @@
 // run. The Snags, the bar, the signing and the week's marker save together through
 // the active slot before they are installed, so a refused or failed save spends
 // nothing and changes nothing.
+import { bus } from '../core/events';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { getState, loadState, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import type { SponsorId } from '../data/sponsors';
 import { drillHeldProblem } from './drillCommit';
-import { applySitDown, previewSitDown, sameSitDownPreview, type SitDownPreview, type SitDownRefusal } from './sponsors';
+import { applySitDown, previewSitDown, sameSitDownPreview, sponsorSignedNotice, type SitDownPreview, type SitDownRefusal } from './sponsors';
 
 export type SitDownConfirmResult =
   | { ok: true; state: GameState; preview: SitDownPreview }
@@ -56,5 +57,7 @@ export function confirmSitDown(preview: SitDownPreview): SitDownConfirmResult {
     return { ok: false, reason: 'storage', message: 'The sit-down could not be saved. Nothing was spent.' };
   owners.delete(preview);
   loadState(candidate);
+  // The step that signs: a News line and a toast (#1023), once the save holds.
+  if (fresh.preview.signs) bus.emit('ui:notify', sponsorSignedNotice(fresh.preview.sponsorId));
   return { ok: true, state: candidate, preview: fresh.preview };
 }

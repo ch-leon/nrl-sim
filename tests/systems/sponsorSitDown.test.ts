@@ -109,7 +109,7 @@ describe('why a sponsor can\'t be approached', () => {
     setup();
     setState({ reputation: 40 });
     expect(blockOf('wanderingDimSim')).toEqual({ reason: 'locked', missing: { kind: 'supporters', supporters: 1350, need: 0 } });
-    expect(sponsorBlockText(blockOf('wanderingDimSim')!)).toBe('Needs 1,350 supporters');
+    expect(sponsorBlockText(blockOf('wanderingDimSim')!)).toBe('1,350 supporters reached. Opens when the week settles');
   });
 
   it('a milestone or a done quest unlocks its sponsor', () => {

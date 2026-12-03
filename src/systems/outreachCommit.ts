@@ -9,6 +9,7 @@ import { careerNamespace } from '../core/storage/local';
 import type { OutreachDayId } from '../data/outreach';
 import { milestoneNotices } from './clubLoop';
 import { drillHeldProblem } from './drillCommit';
+import { sponsorUnlockNotices } from './sponsors';
 import { applyOutreach, previewOutreach, sameOutreachPreview, type OutreachPreview, type OutreachRefusal } from './outreach';
 
 export type OutreachConfirmResult =
@@ -59,5 +60,7 @@ export function confirmOutreach(preview: OutreachPreview): OutreachConfirmResult
   loadState(candidate);
   // A milestone the day reached: a News line and a toast, as the weekly payout posts (#987).
   for (const notice of milestoneNotices(source, candidate)) bus.emit('ui:notify', notice);
+  // A sponsor the day unlocked: its milestone, or the radio's third outreach day (#1023).
+  for (const notice of sponsorUnlockNotices(source, candidate)) bus.emit('ui:notify', notice);
   return { ok: true, state: candidate, preview: fresh.preview };
 }
