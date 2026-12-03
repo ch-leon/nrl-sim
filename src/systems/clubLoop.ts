@@ -8,6 +8,7 @@ import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
 import { settleSponsorQuestSlot } from './sponsorQuests';
 import { sponsorWeekly, type SponsorPerkState } from './sponsors';
+import { scarfSnags } from './gear';
 import { fmtSupporters, supporterCount } from './supporters';
 import type { Events } from '../core/events';
 
@@ -42,23 +43,31 @@ export interface WeeklyClubIncome {
   supporterSnags: number;
   /** The "Sponsors" line (Stage 3b, #1021): signed sponsors' weekly perks, the Dim Sim's Snags and Big Reg's Smarts. */
   sponsors: Record<ClubCurrency, number>;
+  /** Nan's Scarf's Snags (Stage 4, #1013), while a worn-in wearer is fit and at the club. */
+  scarfSnags: number;
   total: Record<ClubCurrency, number>;
 }
 
 /**
  * The one read model for a week's club loop income (#986): `weeklyProduction` for the
  * buildings placed now, plus 1 Snag for every 300 supporters at the count now, plus
- * the weekly perks of the sponsors signed and inside the sign spaces now (#1021).
+ * the weekly perks of the sponsors signed and inside the sign spaces now (#1021),
+ * plus Nan's Scarf while its wearer is fit and at the club now (#1013).
  * Payout and the screens share it.
  */
-export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'> & SponsorPerkState): WeeklyClubIncome {
+export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputation'> & SponsorPerkState
+  & Partial<Pick<GameState, 'squad' | 'season' | 'clubId' | 'week'>>): WeeklyClubIncome {
   const buildings = weeklyProduction(state.facilities);
   const fromSupporters = supporterSnags(state.reputation);
   const sponsors = sponsorWeekly(state);
-  return { buildings, supporterSnags: fromSupporters, sponsors, total: {
+  // The scarf needs a whole career to read its wearer; a bare buildings-and-supporters read has none.
+  const { squad, clubLoop, competitions, season, clubId, week, cardWeek } = state;
+  const scarf = squad && clubLoop?.gear && competitions && season !== undefined && clubId !== undefined
+    ? scarfSnags({ squad, clubLoop, competitions, season, clubId, ...(week === undefined ? {} : { week }), ...(cardWeek ? { cardWeek } : {}) }) : 0;
+  return { buildings, supporterSnags: fromSupporters, sponsors, scarfSnags: scarf, total: {
     electrolytes: buildings.electrolytes + sponsors.electrolytes,
     smarts: buildings.smarts + sponsors.smarts,
-    snags: buildings.snags + fromSupporters + sponsors.snags,
+    snags: buildings.snags + fromSupporters + sponsors.snags + scarf,
   } };
 }
 

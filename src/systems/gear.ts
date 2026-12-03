@@ -1,11 +1,11 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { gearDef, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
 import type { MatchEvent, TeamSheet } from '../sim/events';
 import { clubLoopOn, slotAfter } from './clubLoop';
 import { REP_MAX } from './league';
-import { awayPlayerIds } from './playerAvailability';
+import { awayPlayerIds, type ClubRoster } from './playerAvailability';
 import { foldEvents } from './stats';
 import { supporterChangeText } from './supporters';
 
@@ -51,14 +51,30 @@ export interface WornGearView {
   wornIn: boolean;
 }
 
+/** What `wornGear` reads: whether the club loop is on, the squad and the kit bag. */
+export type GearReadState = Pick<GameState, 'competitions' | 'cardWeek' | 'squad' | 'clubLoop'>;
+
 /** The saved assignment and whether a League slot has settled since it went on. */
-export function wornGear(state: GameState, playerId: string): WornGearView | null {
+export function wornGear(state: GearReadState, playerId: string): WornGearView | null {
   if (!clubLoopOn(state) || !state.squad.some(p => p.id === playerId && !p.junior && !p.departed)) return null;
   const { owned, worn } = state.clubLoop.gear;
   const item = owned.find(o => worn[o.gearId]?.playerId === playerId);
   if (!item) return null;
   const assignment = worn[item.gearId]!;
   return { item: { ...gearDef(item.gearId) }, assignment: { ...assignment }, wornIn: slotAfter(state.clubLoop.lastPaidSlot, assignment) };
+}
+
+/**
+ * Nan's Scarf's line in the week's club income (#1013): its Snags while a worn-in
+ * wearer is fit (no injury weeks; a ban doesn't count) and at the club (not away at
+ * a camp, contest or mission). Unworn, it pays nothing. Read as the week pays.
+ */
+export function scarfSnags(state: GearReadState & ClubRoster): number {
+  const playerId = clubLoopOn(state) ? state.clubLoop.gear.worn.nansScarf?.playerId : undefined;
+  const gear = playerId ? wornGear(state, playerId) : null;
+  if (!playerId || !gear?.wornIn || gear.item.id !== 'nansScarf') return 0;
+  const wearer = state.squad.find(p => p.id === playerId);
+  return !wearer || wearer.injuredWeeks > 0 || awayPlayerIds(state).has(playerId) ? 0 : NANS_SCARF_SNAGS;
 }
 
 /** The names from the played sheet, checked before this slot wears anything in. */

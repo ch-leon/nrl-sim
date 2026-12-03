@@ -22,6 +22,8 @@ import { milestonesPassed, SUPPORTER_MILESTONES, type SupporterMilestone } from 
 import { SUPPORTERS_TOP } from '../data/outreach';
 import { clubLoopOn, settleMilestones } from './clubLoop';
 import { fixtureText, type FatigueFixture } from './fatiguePreview';
+import { grantGear } from './gear';
+import { gearDef, type GearId } from '../data/gear';
 import { REP_MAX } from './league';
 import { fmtSupporters, SUPPORTERS_PER_REP, supporterCount } from './supporters';
 import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
@@ -97,9 +99,10 @@ export type MissionRewardPreview =
   /**
    * Show and Tell (#1001): the supporters it adds as the club stands today (90, or
    * fewer at the 3,300 top), the count before and after, and each milestone that
-   * count reaches with the supporters' club's Snags for it.
+   * count reaches with the supporters' club's Snags for it. `gear` is Nan's Scarf
+   * while the club doesn't own it (#1013), otherwise null.
    */
-  | ({ kind: 'supporters' } & SupporterGain);
+  | ({ kind: 'supporters'; gear: GearId | null } & SupporterGain);
 
 /** What `amount` supporters do to the club now, by Stage 2's rules: the count capped at the top, any milestone reached, its gift. */
 export interface SupporterGain {
@@ -319,7 +322,7 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
     // Show and Tell (#1001): the count, any milestone and its gift as they would land today.
     const gain = supporterGain(state, mission.reward.amount);
     reward = { kind: 'supporters', amount: gain.amount, supportersBefore: gain.supportersBefore, supportersAfter: gain.supportersAfter,
-      milestones: gain.milestones, gift: gain.gift };
+      milestones: gain.milestones, gift: gain.gift, gear: missionGearOnOffer(state, missionId) };
   } else if (mission.reward.kind === 'recruit')
     reward = { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) }, maxAge: bushBusMaxAge(state) };
   else {
@@ -476,11 +479,14 @@ export function settleMissions(state: GameState): MissionReturn {
     // Show and Tell (#1001): the supporters land by Stage 2's rules, as an outreach
     // day's do: on reputation, capped at the top, with every milestone the new count
     // reaches marked and its gift paid in this same change. The receipt keeps the
-    // supporters it added.
+    // supporters it added. The first one back while the club doesn't own Nan's Scarf
+    // brings it too (#1013), in this same change; owning it is the receipt, so the
+    // missions save is untouched and a second Show and Tell brings no second scarf.
     const gain = supporterGain(state, mission.reward.amount);
     const receipt: MissionReceipt = { ...back, reward: { kind: 'supporters', amount: gain.amount } };
     const lifted = settleMilestones({ ...state, reputation: gain.reputationAfter });
-    return { state: { ...lifted, clubLoop: { ...lifted.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
+    const scarfed = out.missionId === 'showAndTell' ? grantGear(lifted, 'nansScarf', 'showAndTell').state : lifted;
+    return { state: { ...scarfed, clubLoop: { ...scarfed.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
   }
   const amount = mission.reward.amount;
   const receipt: MissionReceipt = { ...back, reward: { kind: 'cash', amount } };
@@ -547,6 +553,33 @@ function supportersRewardText(amount: number): string {
   return amount < 1 ? 'The whole town already comes, so nobody new.' : `+${fmtSupporters(amount)} supporters.`;
 }
 
+/** The gear a mission can bring home (Stage 4): Show and Tell, Nan's Scarf (#1013). */
+const MISSION_GEAR: Readonly<Partial<Record<MissionId, GearId>>> = { showAndTell: 'nansScarf' };
+
+/** The gear a mission sent now would bring home: its item while the club doesn't own it, otherwise null. */
+export function missionGearOnOffer(state: Pick<GameState, 'clubLoop'>, missionId: MissionId): GearId | null {
+  const gearId = MISSION_GEAR[missionId];
+  return gearId && !state.clubLoop.gear.owned.some(o => o.gearId === gearId) ? gearId : null;
+}
+
+/**
+ * The gear this receipt brought home, read from the kit bag: the item arrived from
+ * this mission in the slot the receipt came back in. The receipt itself saves no
+ * gear (Stage 4, Hooks), so the kit bag's record is the one answer.
+ */
+export function missionGearBrought(state: Pick<GameState, 'clubLoop'>, receipt: MissionReceipt): GearId | null {
+  const gearId = MISSION_GEAR[receipt.missionId];
+  if (!gearId || receipt.calledHome) return null;
+  const owned = state.clubLoop.gear.owned.find(o => o.gearId === gearId);
+  return owned && owned.source === gearDef(gearId).source && owned.season === receipt.season && owned.elapsedIntervals === receipt.backAt
+    ? gearId : null;
+}
+
+/** The scarf on the end of Show and Tell's return line. */
+const GEAR_BROUGHT_LINES: Readonly<Partial<Record<GearId, string>>> = {
+  nansScarf: "Somebody's nan sent him home with a scarf. Hand-knitted. Wrong colours. Nobody's game to say.",
+};
+
 /** What a Long Lunch did, as its return line says it: "Bolts & All Hardware moved two steps." */
 function lunchRewardText(r: Extract<MissionReceipt['reward'], { kind: 'sponsorProgress' }>, state?: Pick<GameState, 'clubLoop'>): string {
   const name = SPONSORS[r.sponsorId].name;
@@ -569,7 +602,9 @@ export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameStat
     const found = [...(state?.freeAgents ?? []), ...(state?.squad ?? [])].find(p => p.id === r.playerId);
     reward = `${found ? GROUP_ONE[POSITION_GROUPS[found.position]] : 'a recruit'} called ${r.playerName}`;
   }
-  return `${MISSIONS[receipt.missionId].name}: ${RETURN_LINES[receipt.missionId](receipt.playerName, reward)}`;
+  const gear = state?.clubLoop ? missionGearBrought(state, receipt) : null;
+  const extra = gear && GEAR_BROUGHT_LINES[gear] ? ` ${GEAR_BROUGHT_LINES[gear]}` : '';
+  return `${MISSIONS[receipt.missionId].name}: ${RETURN_LINES[receipt.missionId](receipt.playerName, reward)}${extra}`;
 }
 
 /** The News line and toast for a mission called home. */

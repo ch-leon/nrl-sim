@@ -49,6 +49,8 @@ export interface GearDef {
 
 /** White Boots pays for the first this-many home League matches a season in which the wearer scores. */
 export const WHITE_BOOTS_PAYS_A_SEASON = 2;
+/** Nan's Scarf's Snags a week while the wearer is fit and at the club (#1013). */
+export const NANS_SCARF_SNAGS = 2;
 /** The boot deal as a share of the league's match base. */
 export const BOOT_DEAL_RATE = 0.025;
 
