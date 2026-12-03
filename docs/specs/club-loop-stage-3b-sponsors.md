@@ -44,7 +44,7 @@ Leon's choices on 2 December 2026. A section that depends on one cites its numbe
 | 4 | Do sponsors stay? | Yes, for good |
 | 5 | Which News cards become named sponsors | The car yard, the food truck and the pizza shorts. The jumper deal and the two "sponsor's upset" cards stay |
 | 6 | How a quest works | Always on, shown on the sponsor's row, no deadline and no way to fail |
-| 7 | The sports store before gear exists | Ship it now, paying cash, with its gear line marked as coming |
+| 7 | The sports store before gear exists | Ship it now, paying cash, with its gear line marked as coming. Stage 4's #1014 has since landed: the line names the boots |
 | 8 | The list itself | The eight below |
 | 9 | When to start | After Stage 2 is built and Leon has played it |
 | 10 | What The Long Lunch does | Two steps with the sponsor that asked, for the price of one sit-down. Offered once a longer bar is half full |
@@ -60,8 +60,8 @@ and fills one step of the sponsor's bar.
 | The Wandering Dim Sim | Food truck | 1,350 supporters (`regulars`) | 3 × 20 Snags | 4% each home game | +2 Snags a week |
 | Dummy-Half Pizza | Pizza shop | Quest: win the derby | 3 × 20 Snags | 5% each win | A feed after a win: +3 Electrolytes |
 | Sheds FM | Local radio | Quest: run three outreach days | 3 × 25 Snags | No cash | Every outreach day brings 30 more supporters |
-| Crackin' Backs Physio | Physio clinic | Quest: place a Physio Centre | 4 × 25 Snags | 2% each match | Ice baths cost 4 Electrolytes, not 8 |
-| Studs & Duds Sports | Sports store | 1,800 supporters (`gotASong`) | 4 × 30 Snags | 3% each match | A pair of boots for the kit bag (the gear hook, Stage 4) |
+| Crackin' Backs Physio | Physio clinic | Quest: place a Physio Centre | 4 × 25 Snags | 2% each match | Ice baths cost 4 Electrolytes, not 8. Stage 4 adds Industrial Strapping Tape for the kit bag |
+| Studs & Duds Sports | Sports store | 1,800 supporters (`gotASong`) | 4 × 30 Snags | 3% each match | A pair of boots for the kit bag: Sports Store Specials (Stage 4) |
 | Bolts & All Hardware | Hardware store | 2,400 supporters (`awayBus`) | 5 × 40 Snags | 3% each match | Buildings and upgrades cost 10% less |
 | Big Reg's Worm Farm | Front of the jumper | 3,000 supporters (`wholeTown`) | 6 × 50 Snags | 6% each match | Reg's accountant does the books: +3 Smarts a week |
 
@@ -388,7 +388,7 @@ the board; it is the one gear asks.
 | +3 Electrolytes after a win | Paid with the match's sponsor cash, on the same matches |
 | +30 supporters on every outreach day | The outreach preview. The 3,300 top still holds |
 | Buildings and upgrades cost 10% less | One build-price read model, `buildPrice(state, def, level)` in `src/systems/buildPrice.ts` ([#1022](https://github.com/ch-leon/nrl-sim/issues/1022)): the usual `upgradeCost`, less the percentage in `SPONSORS.boltsAndAll.perk` while `sponsorPerkOn(state, 'boltsAndAll')` holds in a club-loop career, rounded to the nearest $100. Read by the Build screen (the usual price struck through beside the new one), the facility card, the placement bar, the "can't afford" reason, the purchase (`buildFacility`) and the upgrade. The Undo is handed the price paid, so it refunds that even after the perk stops, and an upgrade records what it paid in `constructionSpend`: no new saved data. Not staff, set plays, signing fees, cap upgrades, Card Week blueprints, the move fee or the demolish refund |
-| A pair of boots for the kit bag | Nothing in Stage 3b; the row says the boots are on their way. Stage 4 hands the item over when the sponsor signs and asks `sponsorSigned(state, 'studsAndDuds')` ([#1014](https://github.com/ch-leon/nrl-sim/issues/1014)). The club keeps it whatever happens to the board |
+| A pair of boots for the kit bag | Nothing in Stage 3b. Stage 4 ([#1014](https://github.com/ch-leon/nrl-sim/issues/1014)) hands over the sponsor's `gear` when it signs, in the same save: Sports Store Specials from Studs & Duds Sports, and Industrial Strapping Tape from Crackin' Backs Physio on top of its ice baths. The item needs no sign space, and the club keeps it whatever happens to the board ([Stage 4](club-loop-stage-4.md), Where gear comes from) |
 
 - No perk reaches into a match, touches morale or XP, or rolls dice, so adding
   them reshuffles no seed.
@@ -603,8 +603,11 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   cash"), the perk, and its state: how it unlocks, or its bar as pips with "1 of
   2 sit-downs" and the next price, or "Signed" with what it has paid this season.
   A signed sponsor past the last sign space reads "Signed. No sign space: no cash
-  and no perk until the board has room". Studs & Duds' perk reads "A pair of
-  boots for the kit bag. They're on their way" (decision 7).
+  and no perk until the board has room". Studs & Duds' perk read "A pair of
+  boots for the kit bag. They're on their way" (decision 7) until Stage 4's #1014.
+  Its row now reads "Sports Store Specials for the kit bag." with the boots'
+  effect, and Crackin' Backs' row has a second line for its Industrial Strapping
+  Tape.
 - **Why not, in plain words.** "Opens at 1,350 supporters: 150 to go"; a count
   already there that no slot has marked, "1,350 supporters reached. Opens when
   the week settles"; a quest by its ask and count ("Get on the radio's good side:
@@ -619,7 +622,9 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
 - **The sit-down.** Pick a row and SIT DOWN in the header. The bar under the header
   has the price, the Snags left and the bar before and after. The confirm repeats
   them, and on the step that signs adds "signs them", what it pays ("$160 a match,
-  from the next kick-off") and what it gives. Cancel spends nothing. After Confirm
+  from the next kick-off") and what it gives. For a gear sponsor it adds a "Kit
+  bag" line with the item and its effect (#1014), and a second News line and toast
+  when the item arrives. Cancel spends nothing. After Confirm
   the bar, or the sign going up, shows with the sponsor's own line.
 - **News and toasts.** A signing posts "Dazza's Discount Utes signed." and the
   sponsor's line, from `confirmSitDown` once the save holds. An unlock posts
@@ -696,9 +701,10 @@ pay more on top and are left out. These are estimates; #1025 replaces them with 
 - Missions themselves (Stage 3a). The Long Lunch is specified here and built by
   [#1002](https://github.com/ch-leon/nrl-sim/issues/1002), after #1019.
 - Gear (Stage 4, `club-loop-stage-4.md`). Stage 3b only names the hook on Studs &
-  Duds Sports. Stage 4's [#1014](https://github.com/ch-leon/nrl-sim/issues/1014)
-  also has Crackin' Backs Physio hand over an item when it signs, on top of its
-  ice-bath perk; that item and its rules belong to Stage 4. Stage 3b kept "injuries
+  Duds Sports. Stage 4's [#1014](https://github.com/ch-leon/nrl-sim/issues/1014),
+  now built, has Studs & Duds hand over Sports Store Specials when it signs, and
+  Crackin' Backs Physio hand over Industrial Strapping Tape on top of its
+  ice-bath perk; the items and their rules belong to Stage 4. Stage 3b kept "injuries
   heal faster" off the physio so it would not stack with the Physio Centre and the
   Medical Bay. Whether Stage 4's strapping tape should is Stage 4's call. Stage 4's
   boot deal also pays cash outside the season table here.

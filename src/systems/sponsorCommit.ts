@@ -9,6 +9,7 @@ import { getState, loadState, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import type { SponsorId } from '../data/sponsors';
 import { drillHeldProblem } from './drillCommit';
+import { gearRewardNotices } from './gear';
 import { applySitDown, previewSitDown, sameSitDownPreview, sponsorSignedNotice, type SitDownPreview, type SitDownRefusal } from './sponsors';
 
 export type SitDownConfirmResult =
@@ -59,5 +60,7 @@ export function confirmSitDown(preview: SitDownPreview): SitDownConfirmResult {
   loadState(candidate);
   // The step that signs: a News line and a toast (#1023), once the save holds.
   if (fresh.preview.signs) bus.emit('ui:notify', sponsorSignedNotice(fresh.preview.sponsorId));
+  // Its gear, as the kit bag announces any item that arrives (#1014).
+  for (const notice of gearRewardNotices(source, candidate)) bus.emit('ui:notify', notice);
   return { ok: true, state: candidate, preview: fresh.preview };
 }

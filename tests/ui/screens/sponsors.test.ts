@@ -118,7 +118,13 @@ describe('the screen', () => {
     expect(perk('crackinBacks')).toBe('Ice baths cost 4 Electrolytes, not 8.');
     expect(perk('wanderingDimSim')).toBe('+2 Snags a week.');
     expect(perk('bigRegs')).toBe('+3 Smarts a week.');
-    expect(perk('studsAndDuds')).toBe('A pair of boots for the kit bag. They\'re on their way.');
+    // #1014: the two gear sponsors show the item and what it does before anyone signs. The store's perk is its boots.
+    const gear = (id: string): string | undefined => row(id).querySelector('[data-sponsor-gear]')?.textContent;
+    expect(row('studsAndDuds').querySelector('[data-sponsor-perk]')).toBeNull();
+    expect(gear('studsAndDuds')).toBe('Sports Store Specials for the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    expect(gear('crackinBacks')).toBe('Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week.');
+    expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'studsAndDuds']);
+    expect(row('studsAndDuds').textContent).not.toContain('on their way');
     // Dazza's is open: its bar and the next sit-down's price.
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('open');
     expect(row('dazzasUtes').querySelector('[data-sponsor-bar]')!.attrs['data-sponsor-bar']).toBe('0/2');
@@ -290,6 +296,55 @@ describe('a sit-down', () => {
     sitButton().click();
     expect(q('[data-sitdown-pays]')!.textContent).toContain('No cash');
     expect(q('[data-sitdown-gives]')!.textContent).toContain('Every outreach day brings 30 more supporters');
+    expect(q('[data-sitdown-gear]')).toBeNull();
+  });
+
+  it('the step that signs a gear sponsor shows the item first, then puts it in the kit bag with a News line', () => {
+    install({ snags: 60, unlockAll: true, sponsors: { steps: { studsAndDuds: 3, crackinBacks: 2 } } });
+    openSponsorsScreen();
+    // A step short of signing says nothing about the kit bag.
+    row('crackinBacks').click();
+    sitButton().click();
+    expect(q('[data-sitdown-signs]')).toBeNull();
+    expect(q('[data-sitdown-gear]')).toBeNull();
+    q('[data-sitdown-cancel]')!.click();
+    row('studsAndDuds').click();
+    sitButton().click();
+    const signing = q('[data-sitdown-dialog]')!;
+    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$240 a match, from the next kick-off');
+    // The store's perk is the boots: one line, by name and effect.
+    expect(signing.querySelector('[data-sitdown-gives]')).toBeNull();
+    expect(signing.querySelector('[data-sitdown-gear]')!.attrs['data-sitdown-gear']).toBe('sportsStoreSpecials');
+    expect(signing.querySelector('[data-sitdown-gear]')!.textContent).toBe('Kit bagSports Store Specials. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    // Cancel hands over nothing.
+    q('[data-sitdown-cancel]')!.click();
+    expect(getState().clubLoop.gear.owned).toEqual([]);
+    sitButton().click();
+    toasts = [];
+    q('[data-sitdown-confirm]')!.click();
+    expect(q('[data-sitdown-applied]')!.attrs['data-sitdown-applied']).toBe('signed');
+    expect(q('[data-sitdown-applied]')!.querySelector('[data-sitdown-gear]')!.textContent).toContain('Sports Store Specials');
+    expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source])).toEqual([['sportsStoreSpecials', 'sportsStoreSponsor']]);
+    expect(toasts.map(t => t.text)).toEqual([
+      'Studs & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.',
+      'Mick put Sports Store Specials in the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.',
+    ]);
+    q('[data-sitdown-done]')!.click();
+    // Signed, the row still names the item.
+    expect(row('studsAndDuds').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(row('studsAndDuds').querySelector('[data-sponsor-gear]')!.textContent).toContain('Sports Store Specials for the kit bag');
+    reload();
+    expect(getState().clubLoop.sponsors.signed).toEqual(['studsAndDuds']);
+    expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
+  });
+
+  it('the physio\'s signing step shows its ice baths and its tape', () => {
+    install({ snags: 25, unlockAll: true, sponsors: { steps: { crackinBacks: 3 } } });
+    openSponsorsScreen();
+    row('crackinBacks').click();
+    sitButton().click();
+    expect(q('[data-sitdown-gives]')!.textContent).toContain('Ice baths cost 4 Electrolytes, not 8');
+    expect(q('[data-sitdown-gear]')!.textContent).toBe('Kit bagIndustrial Strapping Tape. An injured wearer heals one extra week each week.');
   });
 });
 
@@ -350,6 +405,10 @@ describe('the copy around it', () => {
     expect(words).toContain('Sheds FM (run 3 outreach days; 3 × 25 Snags; no cash; Every outreach day brings 30 more supporters)');
     expect(words).toContain('Big Reg\'s Worm Farm (3,000 supporters; 6 × 50 Snags; 6% of the match base each match; +3 Smarts a week)');
     expect(words).toContain('are the usual ones, before any perk');
+    // #1014: the two that hand over gear, and that the club keeps it.
+    expect(words).toContain('Crackin\' Backs Physio (place a Physio Centre; 4 × 25 Snags; 2% of the match base each match; Ice baths cost 4 Electrolytes, not 8, and Industrial Strapping Tape for the kit bag)');
+    expect(words).toContain('Studs & Duds Sports (1,800 supporters; 4 × 30 Snags; 3% of the match base each match; Sports Store Specials for the kit bag)');
+    expect(words).toContain('gear a sponsor handed over stays in the kit bag');
     setState({ cardWeek: newCardWeek(5) });
     expect(guidePageForCareer(money, getState()).sections.some(s => s.heading === 'Sponsors')).toBe(false);
   });

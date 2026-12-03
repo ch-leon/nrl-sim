@@ -10,7 +10,9 @@ import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
 import { SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
+import { gearDef, type GearId } from '../data/gear';
 import { clubLoopOn, slotAfter } from './clubLoop';
+import { gearRewardNotices, grantGear } from './gear';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
 import { fmtSupporters, supporterCount, supporterMilestoneReached } from './supporters';
 
@@ -170,6 +172,34 @@ export function isCashSponsorId(id: unknown): id is SponsorId {
   return typeof id === 'string' && (SPONSOR_IDS as readonly string[]).includes(id) && SPONSORS[id as SponsorId].pay !== null;
 }
 
+// ---- Gear (Stage 4, #1014) ----
+// Studs & Duds Sports hands over Sports Store Specials and Crackin' Backs Physio
+// hands over Industrial Strapping Tape, each when it signs. The item is the club's
+// from then on: it does not need a sign space, and nothing takes it back.
+
+/** The gear this sponsor would hand over on signing: its item while the club doesn't own it, else null. */
+export function sponsorGearOnSigning(state: Pick<GameState, 'clubLoop'>, id: SponsorId): GearId | null {
+  const gear = SPONSORS[id].gear;
+  return gear && !state.clubLoop.gear.owned.some(o => o.gearId === gear) ? gear : null;
+}
+
+/** Put a sponsor's item in the kit bag. Owning it is the receipt, so a second call adds nothing. */
+function withSponsorGear(state: GameState, id: SponsorId): GameState {
+  const gear = SPONSORS[id].gear;
+  return gear ? grantGear(state, gear, gearDef(gear).source).state : state;
+}
+
+/**
+ * A signed sponsor is a standing fact, not a past event: a career that signed a
+ * gear sponsor before #1014 gets the item when it is opened, with the kit bag's
+ * usual News line. A career with nothing owed comes back as it was, with no lines.
+ */
+export function handOverSignedSponsorGear(state: GameState): { state: GameState; notices: Events['ui:notify'][] } {
+  if (!clubLoopOn(state)) return { state, notices: [] };
+  const next = state.clubLoop.sponsors.signed.reduce(withSponsorGear, state);
+  return { state: next, notices: next === state ? [] : gearRewardNotices(state, next) };
+}
+
 // ---- The sit-down (#1019) ----
 
 /** What a locked sponsor still wants: supporters to go to its milestone, or its quest's count. */
@@ -209,8 +239,8 @@ export interface SitDownPreview {
   stepsBefore: number;
   stepsAfter: number;
   sitDowns: number;
-  /** This step signs the sponsor, with what it then pays (null for no cash) and gives. */
-  signs: { pay: SponsorDef['pay']; perk: SponsorPerk } | null;
+  /** This step signs the sponsor, with what it then pays (null for no cash) and gives, and the gear it hands over (null for none). */
+  signs: { pay: SponsorDef['pay']; perk: SponsorPerk; gear: GearId | null } | null;
 }
 
 export type SitDownRefusalReason = 'off' | 'unknown' | SponsorBlock['reason'];
@@ -304,7 +334,7 @@ export function previewSitDown(state: GameState, id: SponsorId): { ok: true; pre
   return { ok: true, preview: {
     sponsorId: id, at: sponsorNow(state), price: def.price, snagsBefore, snagsAfter: snagsBefore - def.price,
     stepsBefore, stepsAfter, sitDowns: def.sitDowns,
-    signs: stepsAfter >= def.sitDowns ? { pay: def.pay, perk: def.perk } : null,
+    signs: stepsAfter >= def.sitDowns ? { pay: def.pay, perk: def.perk, gear: sponsorGearOnSigning(state, id) } : null,
   } };
 }
 
@@ -313,14 +343,16 @@ export function sameSitDownPreview(a: SitDownPreview, b: SitDownPreview): boolea
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The bar at `steps`: part-filled, or signed (last in the signing order) when `sign`. */
+/**
+ * The bar at `steps`: part-filled, or signed (last in the signing order) when `sign`.
+ * A signing puts the sponsor's gear in the kit bag in the same change (#1014).
+ */
 function withSponsorSteps(state: GameState, id: SponsorId, steps: number, sign: boolean): GameState {
   const sponsors = state.clubLoop.sponsors;
   const others = { ...sponsors.steps };
   delete others[id];
-  return { ...state, clubLoop: { ...state.clubLoop, sponsors: sign
-    ? { ...sponsors, steps: others, signed: [...sponsors.signed, id] }
-    : { ...sponsors, steps: { ...others, [id]: steps } } } };
+  if (!sign) return { ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, steps: { ...others, [id]: steps } } } };
+  return withSponsorGear({ ...state, clubLoop: { ...state.clubLoop, sponsors: { ...sponsors, steps: others, signed: [...sponsors.signed, id] } } }, id);
 }
 
 /** Apply a preview taken from this same career: the Snags, the step, the signing and the week's marker, together. */

@@ -4,11 +4,13 @@
 // the sign spaces, the Snags and the eight sponsors read whole, that a sponsor that can't be
 // approached says why, and that Cancel spends nothing. Then it sits down with Dazza's, plays
 // on until it has 15 again, sits down a second time and sees it signed, reloads and finds it
-// saved, and plays on to a league match whose report lists $160 from Dazza's.
+// saved, and plays on to a league match whose report lists $160 from Dazza's. Last, the
+// two gear sponsors (#1014, checkGear): the item on each row, the store's signing step and
+// its boots in the kit bag, and the physio's tape arriving on reload with a News line.
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const DIALOG = '[data-sitdown-dialog]';
@@ -92,6 +94,93 @@ async function checkScreen(page, rec, shot, tag, snags) {
   await page.locator(DIALOG).waitFor({ state: 'detached' });
   const now = await sponsorsNow(page);
   if (now.snags !== snags || Object.keys(now.steps).length) rec.problems.push(`${tag}: Cancel spent Snags or filled the bar`);
+}
+
+const SPECIALS = 'A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.';
+const TAPE = 'An injured wearer heals one extra week each week.';
+
+/**
+ * #1014, at Large text: the two gear sponsors show the item and what it does on their
+ * rows; the store's last sit-down shows the boots before Confirm and puts them in the
+ * kit bag; and a physio signed before its tape existed hands the tape over when the
+ * career is next opened, with a News line. The career is set up for it in place: the
+ * store one sit-down from signing, the physio signed with no tape, 30 Snags.
+ */
+async function checkGear(page, rec, shot) {
+  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
+  await page.evaluate(() => {
+    const loop = window.__nrlState().clubLoop;
+    loop.snags = Math.max(loop.snags, 30);
+    loop.supporters.reached = ['regulars', 'standingRoom', 'gotASong'];
+    loop.sponsors.quests.physioCentre = 1;
+    loop.sponsors.steps = { studsAndDuds: 3 };
+    loop.sponsors.signed = ['dazzasUtes', 'crackinBacks'];
+  });
+  await openNav(page, 'club');
+  await openNav(page, 'sponsors');
+  await page.locator(SCREEN).waitFor();
+  const gearLine = async (id) => (await page.locator(`${SCREEN} [data-sponsor="${id}"] [data-sponsor-gear]`).textContent()).trim();
+  if (await gearLine('studsAndDuds') !== `Sports Store Specials for the kit bag. ${SPECIALS}`) rec.problems.push(`the store's gear reads "${await gearLine('studsAndDuds')}"`);
+  if (await gearLine('crackinBacks') !== `Industrial Strapping Tape for the kit bag. ${TAPE}`) rec.problems.push(`the physio's gear reads "${await gearLine('crackinBacks')}"`);
+  if (await page.locator(`${SCREEN} [data-sponsor-gear]`).count() !== 2) rec.problems.push('not two sponsors with gear');
+  await readAll(page, rec, 'gear rows');
+  const store = page.locator(`${SCREEN} [data-sponsor="studsAndDuds"]`);
+  await store.scrollIntoViewIfNeeded();
+  await shot('gear-rows');
+  await store.tap();
+  await page.locator(`${SCREEN} [data-sponsors-sit]`).tap();
+  await page.locator(DIALOG).waitFor();
+  const line = (await page.locator(`${DIALOG} [data-sitdown-gear]`).textContent()).trim();
+  if (line !== `Kit bagSports Store Specials. ${SPECIALS}`) rec.problems.push(`the signing step's gear reads "${line}"`);
+  rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-sitdown-confirm]`, `${DIALOG} [data-sitdown-cancel]`])).map((p) => `gear signing confirm: ${p}`));
+  // What it pays and hands over show without scrolling the dialog, and the item's line is whole.
+  rec.problems.push(...(await page.evaluate(([dialog]) => {
+    const list = document.querySelector(`${dialog} .nrl-drills-dlist`).getBoundingClientRect();
+    return ['[data-sitdown-pays]', '[data-sitdown-gear]'].flatMap((sel) => {
+      const node = document.querySelector(`${dialog} ${sel}`);
+      const r = node.getBoundingClientRect();
+      return [
+        ...(r.top >= list.top - 1 && r.bottom <= list.bottom + 1 ? [] : [`gear signing confirm: ${sel} is below the fold (${Math.round(r.top)}–${Math.round(r.bottom)} in ${Math.round(list.top)}–${Math.round(list.bottom)})`]),
+        ...(r.left >= list.left - 1 && r.right <= list.right + 1 && node.scrollWidth <= node.clientWidth + 1 ? [] : [`gear signing confirm: ${sel} is cut`]),
+      ];
+    });
+  }, [DIALOG])));
+  await shot('gear-signing');
+  if ((await gearNow()).length) rec.problems.push('gear arrived before Confirm');
+  await page.locator(`${DIALOG} [data-sitdown-confirm]`).tap();
+  await page.locator(`${APPLIED}[data-sitdown-applied="signed"]`).waitFor();
+  rec.problems.push(...(await reachProblems(page, APPLIED, ['[data-sitdown-done]'])).map((p) => `gear signed: ${p}`));
+  await shot('gear-signed');
+  await page.locator('[data-sitdown-done]').tap();
+  // The store's own item only: the physio's waits for the career to be opened.
+  if ((await gearNow()).join() !== 'sportsStoreSpecials') throw new Error(`after the store signed the kit bag holds: ${await gearNow()}`);
+  await readAll(page, rec, 'gear signed');
+  await page.reload();
+  await page.locator('[data-nrl-continue-1]').tap();
+  await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+  if ((await gearNow()).join() !== 'sportsStoreSpecials,strappingTape') throw new Error(`after the reload the kit bag holds: ${await gearNow()}`);
+  await openNav(page, 'news');
+  const news = await page.locator('.nrl-news').textContent();
+  if (!news.includes(`Mick put Industrial Strapping Tape in the kit bag. ${TAPE}`)) rec.problems.push('News has no line for the tape');
+  await shot('gear-news');
+  await page.keyboard.press('Escape');
+  // The Kit bag: both owned, each under its sponsor's name, neither marked "Not yet".
+  await openNav(page, 'squad');
+  await page.locator('[data-squad-more]').tap();
+  const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
+  if (!/Kit bag 2 of 8/.test(count)) rec.problems.push(`the Kit bag count reads "${count}"`);
+  await squadMenu(page, '[data-squad-kit-bag]');
+  await page.locator('[data-kit-bag]').waitFor();
+  for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {
+    const tile = page.locator(`[data-kit-bag] [data-kit-item="${id}"]`);
+    await tile.scrollIntoViewIfNeeded();
+    if (await tile.getAttribute('aria-pressed') === null) rec.problems.push(`${id} is not owned in the Kit bag`);
+    const text = (await tile.locator('[data-kit-source]').textContent()).trim();
+    if (text !== source) rec.problems.push(`${id} comes from "${text}"`);
+    if ((await tile.locator('[data-kit-wearer]').textContent()).trim() !== 'In the kit bag') rec.problems.push(`${id} is not waiting in the kit bag`);
+  }
+  await shot('gear-kit-bag');
+  rec.notes.push('the store signed and handed over its boots; the physio\'s tape arrived on reload with a News line');
 }
 
 /** Slots until the bank has `want` Snags (a level-1 board and the supporters make 7 a week). */
@@ -250,6 +339,7 @@ export async function runSponsors(browser) {
       const kept = await page.evaluate(() => { const s = window.__nrlState(); return { signed: s.clubLoop.sponsors.signed, paid: s.matchIncome.flatMap((r) => r.receipt?.sponsors ?? []).reduce((n, p) => n + p.amount, 0) }; });
       if (kept.signed.join() !== 'dazzasUtes' || kept.paid < 160) throw new Error(`after the last reload: ${JSON.stringify(kept)}`);
       rec.notes.push(`$${kept.paid} from Dazza's so far, on the match report and saved`);
+      await checkGear(page, rec, shot);
     } catch (e) {
       rec.problems.push(e.stack ?? String(e));
       await shot('failure').catch(() => {});

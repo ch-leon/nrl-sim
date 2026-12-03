@@ -3,8 +3,8 @@ import { gearDef, GEAR_SOURCE_TEXT, type GearDef, type GearId, type GearSource }
 import { clubLoopOn } from '../systems/clubLoop';
 import type { GearPreview } from '../systems/gear';
 
-// Keep these marked until the gear rewards in #1013 and #1014 are connected.
-const pendingSources: readonly GearSource[] = ['showAndTell', 'sportsStoreSponsor', 'physioClinicSponsor'];
+// Keep this marked until the gear reward in #1013 is connected. The two sponsors hand theirs over (#1014).
+const pendingSources: readonly GearSource[] = ['showAndTell'];
 
 export function gearSourceText(item: GearDef): string {
   return `${GEAR_SOURCE_TEXT[item.source]}${pendingSources.includes(item.source) ? ' · Not yet' : ''}`;

@@ -1,5 +1,6 @@
 import { gearDef, type GearId } from './data/gear';
 import { grantGear } from './systems/gear';
+import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
 import { preparePack } from './content';
 import './ui/fonts';
@@ -185,7 +186,10 @@ async function boot(): Promise<void> {
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
       await preparePack(loaded.state.pack ?? 'au');
-      loadState(loaded.state);
+      // #1014: a gear sponsor signed before its item existed hands it over now, with a News line.
+      const kitted = handOverSignedSponsorGear(loaded.state);
+      loadState(kitted.state);
+      for (const notice of kitted.notices) bus.emit('ui:notify', notice);
       break;
     }
     if (choice.mode !== 'new') {
