@@ -125,7 +125,7 @@ a new rate.
 
 | Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
-| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league wins for a club with no rival) |
+| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league or finals wins, as Leon confirmed on 3 December, for a club with no rival) |
 | Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
 | Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
@@ -422,12 +422,15 @@ stops when its sponsor is past the last sign space and comes back with space:
   sponsors' share when there is one. No screen shows a week's Smarts total today,
   so Big Reg's 3 are on the Sponsors screen (#1023): his row, and "Each week the
   sponsors add 3 Smarts".
+  Until then the 3 Smarts were paid unlabelled, which Leon accepted on 3 December.
 - **Electrolytes after a win.** No rule of its own: when the match's receipt has a
   payment from Dummy-Half Pizza, `reconcileMatchIncome` adds the 3 Electrolytes in
   the change that writes the receipt (`sponsorMatchElectrolytes`). So it follows
   the cash exactly: fixed at kick-off, on a played win, once. `commitMatchState`
   installs the Electrolytes of the receipts it delivers. Nothing new is saved. The
   match report shows them on the pizza shop's line ("$400 and 3 Electrolytes").
+  Leon confirmed on 3 December: a sponsor that loses its sign space after kick-off
+  still pays that match's Electrolytes with its cash, and the report line stays.
 - **Outreach.** `outreachGain(state, day)` is the day's supporters plus
   `sponsorOutreachSupporters(state)`. `previewOutreach` reads it, so the confirm
   and the saved count do; the preview keeps the sponsor's share as

@@ -89,7 +89,7 @@ of the match. A club can own one of each. The catalogue is `GEAR` in
 
 | Gear | Kind | What it does | Comes from |
 | --- | --- | --- | --- |
-| The Noggin Bucket | Headgear | A match injury to the wearer is one week shorter, never less than one | Win an Open Cup tie |
+| The Noggin Bucket | Headgear | A match injury to the wearer is one week shorter, never less than one | Win a played Open Cup tie (a walkover earns nothing; Leon, 3 December) |
 | The Quiet Mouthguard | Odd | A ban on the wearer is one week shorter. A one-week ban doesn't stick | Win Big Mick's Break the Line |
 | White Boots | Boots | +30 supporters when the wearer scores a try in a home League match, for the first two such matches a season | Win Mick's Invitational |
 | The Moon Boot | Boots | The wearer can run stat drills while he is injured | One of your players is ruled out for three weeks, the longest a match injury runs |
