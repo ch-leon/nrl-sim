@@ -10,6 +10,7 @@ import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type S
 import { FACILITY_CATALOG } from '../data/facility';
 import { clubLoopOn } from './clubLoop';
 import { leagueFixtureActivity, leagueSeasonView } from './leagueSeasonView';
+import { countSponsorQuestOutreach } from './sponsorQuests';
 import { SUPPORTERS_PER_REP, supporterCount, supporterMilestoneReached } from './supporters';
 import { REP_MAX } from './league';
 
@@ -160,11 +161,12 @@ export function sameOutreachPreview(a: OutreachPreview, b: OutreachPreview): boo
 
 /**
  * Apply a preview taken from this same career: the debit and gift, the supporters,
- * the milestones marked and the day's marker, together.
+ * the milestones marked, the day's marker and the radio's quest count, together.
  */
 export function applyOutreach(state: GameState, preview: OutreachPreview): GameState {
   const loop = state.clubLoop;
-  return {
+  // The radio's quest counts the day in the same change (#1018).
+  return countSponsorQuestOutreach({
     ...state,
     reputation: preview.reputationAfter,
     clubLoop: {
@@ -173,5 +175,5 @@ export function applyOutreach(state: GameState, preview: OutreachPreview): GameS
       supporters: { ...loop.supporters, reached: ladderOrder([...loop.supporters.reached, ...preview.milestones.map(m => m.id)]) },
       outreach: { ...loop.outreach, lastRun: { ...loop.outreach.lastRun, [preview.dayId]: preview.at } },
     },
-  };
+  });
 }

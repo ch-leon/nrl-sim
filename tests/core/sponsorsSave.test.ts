@@ -101,8 +101,11 @@ describe('v58 migration', () => {
     const fromOriginal = play(s);
     const fromMigrated = play(migrated.state);
     expect(fromMigrated).toEqual(fromOriginal);
-    // Nothing changes during play: no sponsor signs, no bar starts, no quest moves.
-    expect(fromMigrated.clubLoop.sponsors).toEqual(empty);
+    // No sponsor signs and no bar starts during play. Quests are counted from #1018: this
+    // club has no map location, so its league wins count toward the pizza quest's three.
+    const { winDerby, ...otherQuests } = fromMigrated.clubLoop.sponsors.quests;
+    expect({ ...fromMigrated.clubLoop.sponsors, quests: { ...otherQuests, winDerby: 0 } }).toEqual(empty);
+    expect(winDerby).toBeLessThanOrEqual(3);
     expect(fromMigrated.rngSeed).toBe(fromOriginal.rngSeed);
   });
 
@@ -183,7 +186,9 @@ describe('save validation', () => {
     ['a missing quest', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0 } }), 'sponsor quests'],
     ['a negative quest count', s => withSponsors(s, { quests: { winDerby: -1, outreachDays: 0, physioCentre: 0 } }), 'sponsor quests'],
     ['a fractional quest count', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0.5, physioCentre: 0 } }), 'sponsor quests'],
-    ['a quest count past its target', s => withSponsors(s, { quests: { winDerby: 2, outreachDays: 0, physioCentre: 0 } }), 'sponsor quests'],
+    // The derby quest saves up to 3: three league wins for a club with no rival (#1018).
+    ['a derby count past three', s => withSponsors(s, { quests: { winDerby: 4, outreachDays: 0, physioCentre: 0 } }), 'sponsor quests'],
+    ['a quest count past its target', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0, physioCentre: 2 } }), 'sponsor quests'],
     ['an outreach count past three', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 4, physioCentre: 0 } }), 'sponsor quests'],
     ['a repeated lunched id', s => withSponsors(s, { lunched: ['bigRegs', 'bigRegs'] }), 'sponsor lunches'],
     ['a lunched id that is not a lunch sponsor', s => withSponsors(s, { lunched: ['dazzasUtes'] }), 'sponsor lunches'],

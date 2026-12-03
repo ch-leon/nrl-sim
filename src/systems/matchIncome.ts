@@ -289,6 +289,7 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
+    // Gear (#1012) and the derby quest (#1018) are saved with the result that earned them.
     ...(next.clubLoop !== before.clubLoop ? { clubLoop: next.clubLoop } : {}), ...matchIncomePatch(next), ...extra });
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {

@@ -175,7 +175,9 @@ describe('running a day', () => {
     // Supporters only: no cash, morale, players, Electrolytes or Smarts.
     expect(after.money).toBe(before.money);
     expect(after.squad).toEqual(before.squad);
-    expect({ ...after.clubLoop, snags: 0, outreach: null }).toEqual({ ...before.clubLoop, snags: 0, outreach: null });
+    // The radio's sponsor quest counts the day (#1018).
+    const counted = { ...before.clubLoop.sponsors, quests: { ...before.clubLoop.sponsors.quests, outreachDays: 1 } };
+    expect({ ...after.clubLoop, snags: 0, outreach: null }).toEqual({ ...before.clubLoop, snags: 0, outreach: null, sponsors: counted });
     expect(after.rngSeed).toBe(before.rngSeed);
     expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
     const reloaded = loadSlot(1);

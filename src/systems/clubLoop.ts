@@ -6,6 +6,7 @@
 import type { ClubLoopState, GameState } from '../core/state';
 import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
+import { settleSponsorQuestSlot } from './sponsorQuests';
 import { fmtSupporters, supporterCount } from './supporters';
 import type { Events } from '../core/events';
 
@@ -79,18 +80,19 @@ export function settleMilestones(state: GameState): GameState {
  * before the marker pays nothing. The buildings are the ones placed now, so
  * building or upgrading changes the next payout. Snags include the supporters'
  * share at the count when the slot settles (#986), and any milestone that count has
- * reached is marked, with its gift, in the same change.
+ * reached is marked, with its gift, in the same change. So is the physio's sponsor
+ * quest, when a Physio Centre is placed (#1018).
  */
 export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
   if (!clubLoopSlotDue(state, slot)) return state;
   const made = weeklyClubIncome(state).total;
-  return settleMilestones({ ...state, clubLoop: {
+  return settleSponsorQuestSlot(settleMilestones({ ...state, clubLoop: {
     ...state.clubLoop,
     electrolytes: state.clubLoop.electrolytes + made.electrolytes,
     smarts: state.clubLoop.smarts + made.smarts,
     snags: state.clubLoop.snags + made.snags,
     lastPaidSlot: { season: slot.season, elapsedIntervals: slot.elapsedIntervals },
-  } });
+  } }));
 }
 
 /** Milestones `after` has marked that `before` had not, in ladder order (#987). */

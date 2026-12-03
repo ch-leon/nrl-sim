@@ -62,12 +62,19 @@ describe('each settled League slot pays once', () => {
     await builtCareer();
     const kinds = new Set<string>();
     let snags = 0;
+    let derby = 0;
     for (let n = 1; n <= 7; n++) {
       kinds.add(slotKind(getState().week));
       playSlot();
       // A result can move reputation before the slot pays, so each slot's Snags read the count it settled at.
       snags += 4 + supporterSnags(getState().reputation);
-      expect(loop()).toEqual({ ...paidFor(n), snags, lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a });
+      // A league win counts toward the pizza quest (#1018), with the result and not with the payout.
+      // The count only climbs, and stops at the quest's target of 3.
+      expect(loop().sponsors.quests.winDerby).toBeGreaterThanOrEqual(derby);
+      expect(loop().sponsors.quests.winDerby).toBeLessThanOrEqual(3);
+      derby = loop().sponsors.quests.winDerby;
+      const sponsors = { ...stage3a.sponsors, quests: { ...stage3a.sponsors.quests, winDerby: loop().sponsors.quests.winDerby } };
+      expect(loop()).toEqual({ ...paidFor(n), snags, lastPaidSlot: { season: 1, elapsedIntervals: n }, ...stage3a, sponsors });
       expect(saved().clubLoop).toEqual(loop());
     }
     expect([...kinds].sort()).toEqual(['bye', 'match', 'rest', 'trial']);

@@ -1,31 +1,16 @@
 import type { GameState, SponsorDeal, SponsorResult } from '../core/state';
 import { CARD_SPONSOR, cardDefById, type SponsorDealId } from '../data/cards';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
-import { divisionForClub } from '../data/competitionDivisions';
 import { fmtMoney } from '../utils/money';
 import { bookPlayerMovement } from './playerCareer';
+import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from './sponsorFixture';
 
 const matchCount = (n: number): string => `${n} ${n === 1 ? 'match' : 'matches'}`;
 const title = (id: SponsorDealId): string => cardDefById(id)!.title;
 const active = (instance: CompetitionInstance): boolean => instance.status === 'scheduled' || instance.status === 'active';
 
-function ownsFixture(state: GameState, fixture: CompetitionFixture): boolean {
-  return fixture.homeId === state.clubId || fixture.awayId === state.clubId;
-}
-
 function scheduledForClub(state: GameState, fixture: CompetitionFixture): boolean {
   return ownsFixture(state, fixture) && fixture.status === 'scheduled' && fixture.slot != null && fixture.slot >= state.week;
-}
-
-function ownLeague(state: GameState): CompetitionInstance | undefined {
-  const c = state.competitions;
-  const membership = c?.world && divisionForClub(c.world, c.instances, state.clubId);
-  return membership?.instance.season === state.season ? membership.instance : undefined;
-}
-
-function isLeagueMatch(instance: CompetitionInstance, fixture: CompetitionFixture): boolean {
-  const kind = instance.definition.stages.find(stage => stage.id === fixture.stageId)?.kind;
-  return kind === 'league' || kind === 'knockout';
 }
 
 function leagueMatchesLeft(state: GameState): number {
@@ -102,7 +87,7 @@ export function settleSponsorFixture(state: GameState, instance: CompetitionInst
   const deal = cw?.sponsorDeal;
   const result = fixture.result;
   if (!cw || !deal || deal.season !== instance.season || !ownsFixture(state, fixture) || fixture.status !== 'completed' || !result) return state;
-  const played = result.decider !== 'forfeit';
+  const played = playedResult(result);
   const won = played && result.winnerId === state.clubId;
   if (deal.cardId === 'cupNight') {
     if (instance.id !== state.competitions?.openCupEntry?.current.instanceId || !played) return state;

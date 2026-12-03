@@ -148,7 +148,7 @@ export interface SponsorsState {
   steps: Partial<Record<SponsorId, number>>;
   /** The slot the last sit-down ran in. Absent until one has run. */
   lastSitDown?: CalendarSlot;
-  /** For each quest: its count so far, 0 to its target. */
+  /** For each quest: its count so far, 0 to `sponsorQuestFull` (its target; 3 for the derby quest, which a derby win fills). */
   quests: Record<SponsorQuestId, number>;
   /** Sponsors whose Long Lunch has been taken, in the order taken. Empty until #1002. */
   lunched: SponsorId[];
