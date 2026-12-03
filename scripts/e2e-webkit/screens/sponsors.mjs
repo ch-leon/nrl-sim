@@ -175,7 +175,7 @@ export async function runSponsors(browser) {
       // Build a Sponsor Board: its tile says its Snags and its sign spaces now and at the next level.
       await openNav(page, 'build');
       const board = page.locator('[data-screen-key="build"] [data-facility="sponsorBoard"]');
-      if (!/3 Snags a week · 3 sign spaces, 5 at L2/.test(await board.textContent())) rec.problems.push(`the Sponsor Board tile reads "${(await board.textContent()).replace(/\s+/g, ' ')}"`);
+      if (!/3 Snags a week · 3 signs, 5 at L2\. \+\$240 a played match/.test(await board.textContent())) rec.problems.push(`the Sponsor Board tile reads "${(await board.textContent()).replace(/\s+/g, ' ')}"`);
       await shot('build');
       await board.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');

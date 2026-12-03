@@ -610,13 +610,17 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
 - **Supporters screen.** A milestone's line ends "…, and The Wandering Dim Sim
   will take a sit-down" for the four milestones that open a sponsor.
 - **Build and the facility card.** In a club loop career the Sponsor Board's tile
-  reads "3 Snags a week · 3 sign spaces, 5 at L2", and each level box on its card
+  reads "3 Snags a week · 3 signs, 5 at L2. +$240 a played match. One only" (its
+  cash in brief, so four tiles still show whole on a phone), and each level box on its card
   "Holds 3 sponsors' signs (Office ▸ Sponsors); 5 at level 2".
 - **The Guide.** The Money page gets a Sponsors section in a club loop career: the
   board and its sign spaces, sit-downs, quests, every sponsor with how it opens,
   its bar, its pay and its perk, what pays when, and what happens when the board
   goes. It says the drill prices and outreach gains quoted elsewhere in the Guide
   are the usual ones, before any perk.
+- **Office.** Sponsors is the thirteenth tile in a club loop career, which is a
+  fourth row. On a phone on its side the four rows sit closer (50px tiles, no
+  OFFICE heading) so Save & quit still shows whole; other careers are as before.
 - **Phone.** `scripts/e2e-webkit/screens/sponsors.mjs` (`--sponsors-only`, in the
   screens group) plays the issue's "done when" at 667×375 and 844×390, at normal
   and large text.

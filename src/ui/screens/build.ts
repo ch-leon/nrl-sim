@@ -130,7 +130,7 @@ export function signSpacesCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3, b
   if (def.id !== 'sponsorBoard') return null;
   const now = SIGN_SPACES[level]!;
   const next = SIGN_SPACES[level + 1];
-  if (brief) return `${now} sign spaces${next === undefined ? '' : `, ${next} at L${level + 1}`}`;
+  if (brief) return `${now} signs${next === undefined ? '' : `, ${next} at L${level + 1}`}`;
   return `Holds ${now} sponsors' signs (Office ▸ Sponsors)${next === undefined ? '' : `; ${next} at level ${level + 1}`}`;
 }
 
@@ -146,8 +146,10 @@ function officeCopy({ officeLevel = 0 }: BlurbContext): string {
 /**
  * Sponsor Board's fixed per-match return at this tier and level.
  */
-function sponsorCopy({ level, reputation, tier = 'premier' }: BlurbContext): string {
+function sponsorCopy({ level, reputation, tier = 'premier', loop, tile }: BlurbContext): string {
   const now = fmtMoney(sponsorReturn(level, reputation, tier));
+  // A club loop tile also carries Snags and sign spaces (#1023), so its cash is brief; the card has the long form.
+  if (loop && tile) return `+${now} a played match. One only`;
   return `+${now} per played non-trial match at L${level}. No income while idle. One only`;
 }
 

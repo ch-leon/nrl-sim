@@ -334,7 +334,7 @@ describe('the copy around it', () => {
     expect(signSpacesCopy(board, 3)).toBe('Holds 8 sponsors\' signs (Office ▸ Sponsors)');
     expect(signSpacesCopy(FACILITY_CATALOG.canteen, 1)).toBeNull();
     expect(facilityBlurb(board, { level: 2, reputation: 30, loop: true })).toContain('Holds 5 sponsors\' signs (Office ▸ Sponsors); 8 at level 3');
-    expect(facilityBlurb(board, { level: 1, reputation: 30, loop: true, tile: true })).toContain('3 Snags a week · 3 sign spaces, 5 at L2');
+    expect(facilityBlurb(board, { level: 1, reputation: 30, loop: true, tile: true })).toBe('3 Snags a week · 3 signs, 5 at L2. +$540 a played match. One only');
     // A Card Week career's board has no sign spaces to talk about.
     expect(facilityBlurb(board, { level: 1, reputation: 30 })).not.toContain('sign');
   });

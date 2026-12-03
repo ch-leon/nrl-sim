@@ -94,6 +94,9 @@ export interface NavOptions {
 /** The label Office's tab reads: "OFFICE ▴" while its sheet is up. */
 export const OFFICE_LABEL = 'Office';
 
+/** The most Office tiles that fit in three rows of four; one more is a fourth row. */
+export const OFFICE_THREE_ROWS = 12;
+
 /**
  * Pure, DOM-free screen registry with id-keyed replace semantics. Extracted so
  * registration/replacement logic is unit-testable without the DOM. Registering
@@ -391,6 +394,10 @@ export function createNav(opts: NavOptions = {}): Nav {
       line.textContent = reason ?? st?.text ?? '';
       line.toggleAttribute('data-attn', !reason && st?.attn === true);
     }
+    // A club loop career shows a thirteenth tile (Sponsors, #1023), which is a fourth row:
+    // the tiles sit closer on a phone on its side so Save & quit still shows whole.
+    const showing = registry.list().filter((s) => s.more && !s.hidden && navTileShown(s)).length;
+    sheet.classList.toggle('nrl-nav-sheet-four', showing > OFFICE_THREE_ROWS);
   }
 
   function paintBadge(id: string): void {
