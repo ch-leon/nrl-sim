@@ -275,7 +275,7 @@ describe('forfeit when fit < SQUAD_MIN', () => {
     }));
     setState({ squad: fit, week: 1 });
     const c = collect();
-    advanceWeeks(1);
+    advanceWeek();
     expect(c.toasts.some((t) => t.includes('forfeited'))).toBe(false);
     expect(c.started.length).toBeGreaterThanOrEqual(1);
     c.stop();

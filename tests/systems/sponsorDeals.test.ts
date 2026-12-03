@@ -268,7 +268,10 @@ describe('sponsor deals', () => {
   it('uses the frozen nine on replay, excluding a late unavailable starter and young interchange', async () => {
     install(play(await career(), 'youngGuns'));
     advanceWeeks(ownLeagueFixture().slot! - getState().week);
-    const state = getState();
+    // A 10-player start has one bench man, who would step into the nine for the suspended starter; give the club two spare men on the bench.
+    const base = getState();
+    const spare = base.squad.slice(0, 2).map((p, n) => ({ ...p, id: `depth-${n}`, name: `Depth ${n}` }));
+    const state = { ...base, squad: [...base.squad, ...spare], lineup: { ...base.lineup, bench: [...base.lineup.bench, ...spare.map(p => p.id)] } };
     const [starter, late] = state.lineup.starters;
     const available = state.squad.map(p => p.id === late ? { ...p, suspendedWeeks: 1 } : p);
     const lineup = { ...state.lineup, rotation: 'heavy' as const };
