@@ -5,6 +5,8 @@
 // confirmed sit-down applies exactly what was previewed. sponsorCommit.ts saves one
 // through the active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
 import type { CalendarSlot, GameState } from '../core/state';
+import type { DrillId } from '../data/drills';
+import type { ClubCurrency } from '../data/facility';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { clubLoopOn, slotAfter } from './clubLoop';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
@@ -40,6 +42,55 @@ export function signSpaces(state: Pick<GameState, 'facilities'>): number {
 export function sponsorPerkOn(state: Pick<GameState, 'clubLoop' | 'facilities'>, id: SponsorId): boolean {
   const place = state.clubLoop.sponsors.signed.indexOf(id);
   return place >= 0 && place < signSpaces(state);
+}
+
+// ---- The perks (#1021) ----
+// Each is read by the calculation its rule already uses: the drill price
+// (drills.ts), the weekly income (clubLoop.ts), the outreach preview (outreach.ts)
+// and the match's sponsor cash (matchIncome.ts). Prices and currency only: nothing
+// here reaches a match, morale, stats or XP, and there are no dice.
+
+/** The slice of the career a perk reads; every part optional so a bare test state reads as no perk. */
+export interface SponsorPerkState {
+  clubLoop?: GameState['clubLoop'] | undefined;
+  facilities?: GameState['facilities'] | undefined;
+  competitions?: GameState['competitions'] | undefined;
+  cardWeek?: GameState['cardWeek'] | undefined;
+}
+
+/** The perks that apply now, in list order: a club loop career, each sponsor signed and inside the sign spaces. */
+function perksOn(state: SponsorPerkState): SponsorPerk[] {
+  const { clubLoop, facilities } = state;
+  if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return [];
+  return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities }, id)).map(id => SPONSORS[id].perk);
+}
+
+/** The Electrolytes a drill costs while a sponsor's perk sets its price: Chase the Ute for Dazza's, Ice baths for Crackin' Backs. */
+export function sponsorDrillPrices(state: SponsorPerkState): Partial<Record<DrillId, number>> {
+  const out: Partial<Record<DrillId, number>> = {};
+  for (const perk of perksOn(state)) if (perk.kind === 'drillPrice') out[perk.drill] = perk.electrolytes;
+  return out;
+}
+
+/** What the sponsors add to a week's club loop income: the Dim Sim's Snags and Big Reg's Smarts. */
+export function sponsorWeekly(state: SponsorPerkState): Record<ClubCurrency, number> {
+  const out: Record<ClubCurrency, number> = { electrolytes: 0, smarts: 0, snags: 0 };
+  for (const perk of perksOn(state)) if (perk.kind === 'weekly') out[perk.currency] += perk.amount;
+  return out;
+}
+
+/** The extra supporters every outreach day brings: Sheds FM's 30. */
+export function sponsorOutreachSupporters(state: SponsorPerkState): number {
+  return perksOn(state).reduce((n, perk) => n + (perk.kind === 'outreachSupporters' ? perk.amount : 0), 0);
+}
+
+/**
+ * The Electrolytes that come with a match's sponsor payments: Dummy-Half Pizza's
+ * feed, on the matches its cash is paid. The sponsors paying are fixed at kick-off
+ * and the pizza shop pays on a win only, so this needs no rule of its own.
+ */
+export function sponsorMatchElectrolytes(paid: readonly Pick<SponsorPayment, 'id'>[]): number {
+  return paid.reduce((n, p) => { const perk = SPONSORS[p.id].perk; return n + (perk.kind === 'winElectrolytes' ? perk.amount : 0); }, 0);
 }
 
 /** One named sponsor's payment for one match, as kept on the match's receipt. */

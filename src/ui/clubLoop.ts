@@ -129,9 +129,12 @@ export function currencyIcon(currency: ClubCurrency): HTMLElement {
 }
 
 /** "12 Electrolytes" with its icon, for a balance, a price or a week's production. */
-export function currencyAmount(currency: ClubCurrency, amount: number, opts: { suffix?: string; attr?: string } = {}): HTMLElement {
-  return el('span', { class: 'nrl-loop-amount', attrs: { 'data-currency': currency, ...(opts.attr ? { [opts.attr]: '' } : {}) } },
+export function currencyAmount(currency: ClubCurrency, amount: number, opts: { suffix?: string; attr?: string; was?: number | null } = {}): HTMLElement {
+  const was = opts.was ?? null;
+  return el('span', { class: 'nrl-loop-amount', attrs: { 'data-currency': currency, ...(opts.attr ? { [opts.attr]: '' } : {}), ...(was === null ? {} : { 'data-loop-was': String(was) }) } },
     currencyIcon(currency),
+    // A sponsor's perk changed the figure (#1021): the usual one struck through, then the new one.
+    ...(was === null ? [] : [el('s', { class: 'nrl-loop-was', text: String(was), attrs: { 'aria-label': `Usually ${was}` } }), ' ']),
     el('span', { class: 'nrl-num', text: String(amount) }),
     el('span', { class: 'nrl-loop-label', text: ` ${CURRENCY_LABEL[currency]}${opts.suffix ?? ''}` }));
 }
@@ -157,6 +160,8 @@ export const LOOP_CSS = `
 .nrl-pcard-name .nrl-gear-icon, .nrl-lineup-row-name .nrl-gear-icon { margin-inline-end: 0.25em; }
 .nrl-loop-icon svg { width: 100%; height: 100%; display: block; }
 .nrl-loop-amount { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* The usual figure, where a sponsor's perk changed it (#1021). */
+.nrl-loop-was { font-family: var(--nrl-f-num); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--nrl-muted, inherit); opacity: 0.7; text-decoration: line-through; }
 .nrl-loop-balance { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 /* Squad's ⋯: Drills across the tray, the bank beside it. */
 .nrl-squad-more-tray > .nrl-btn.nrl-squad-drills { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: normal; }

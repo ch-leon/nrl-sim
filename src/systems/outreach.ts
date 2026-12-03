@@ -11,6 +11,7 @@ import { FACILITY_CATALOG } from '../data/facility';
 import { clubLoopOn } from './clubLoop';
 import { leagueFixtureActivity, leagueSeasonView } from './leagueSeasonView';
 import { countSponsorQuestOutreach } from './sponsorQuests';
+import { sponsorOutreachSupporters, type SponsorPerkState } from './sponsors';
 import { SUPPORTERS_PER_REP, supporterCount, supporterMilestoneReached } from './supporters';
 import { REP_MAX } from './league';
 
@@ -40,6 +41,8 @@ export interface OutreachPreview {
   /** Milestones the day reaches, in ladder order, each with its gift. */
   milestones: readonly SupporterMilestone[];
   gift: number;
+  /** The supporters a sponsor's perk adds to the day (Sheds FM, #1021), before the top; absent with none. */
+  sponsorSupporters?: number;
 }
 
 export type OutreachRefusalReason = 'off' | 'unknown' | OutreachBlock['reason'];
@@ -124,6 +127,16 @@ export function outreachBlockText(day: OutreachDayDef, block: OutreachBlock): st
   }
 }
 
+/**
+ * The supporters a day brings before the 3,300 top: its own, plus Sheds FM's 30
+ * while that perk is on (#1021). `was` is the day's own figure when the perk
+ * changed it, else null. The tile, the preview and the confirm all read it.
+ */
+export function outreachGain(state: SponsorPerkState, day: OutreachDayDef): { supporters: number; was: number | null } {
+  const extra = sponsorOutreachSupporters(state);
+  return { supporters: day.supporters + extra, was: extra > 0 ? day.supporters : null };
+}
+
 /** Milestone ids in ladder order: those kept plus those newly passed. */
 function ladderOrder(ids: readonly SupporterMilestoneId[]): SupporterMilestoneId[] {
   return SUPPORTER_MILESTONE_IDS.filter(id => ids.includes(id));
@@ -141,7 +154,8 @@ export function previewOutreach(state: GameState, dayId: OutreachDayId): { ok: t
   const block = outreachBlock(state, day);
   if (block) return { ok: false, reason: block.reason, message: `${day.name}: ${outreachBlockText(day, block)}.`, block };
   const supportersBefore = supporterCount(state.reputation);
-  const reputationAfter = Math.min(REP_MAX, state.reputation + day.supporters / SUPPORTERS_PER_REP);
+  const gain = outreachGain(state, day);
+  const reputationAfter = Math.min(REP_MAX, state.reputation + gain.supporters / SUPPORTERS_PER_REP);
   const supportersAfter = supporterCount(reputationAfter);
   const reached = state.clubLoop.supporters.reached;
   const fresh = milestonesPassed(supportersAfter).filter(id => !reached.includes(id));
@@ -151,6 +165,7 @@ export function previewOutreach(state: GameState, dayId: OutreachDayId): { ok: t
   return { ok: true, preview: {
     dayId, at: outreachNow(state), cost: day.cost, snagsBefore, snagsAfter: snagsBefore - day.cost + gift,
     supportersBefore, supportersAfter, reputationAfter, milestones, gift,
+    ...(gain.was === null ? {} : { sponsorSupporters: gain.supporters - gain.was }),
   } };
 }
 

@@ -16,7 +16,7 @@ import { FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
 import {
-  canAfford, CURRENCY_LABEL, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillUnlocked,
+  canAfford, CURRENCY_LABEL, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillPriceView, drillUnlocked,
   type DrillBlock, type DrillPlayerPreview, type DrillPreview,
 } from '../../systems/drills';
 import { focusLabel } from '../../systems/training';
@@ -38,8 +38,8 @@ export function drillEffectText(drill: DrillDef): string {
 export function drillLockText(state: Parameters<typeof drillClub>[0], drill: DrillDef): string | null {
   const club = drillClub(state);
   if (!drillUnlocked(club.facilities, drill)) return `Needs a ${FACILITY_CATALOG[drill.building].name}`;
-  if (canAfford(club.balance, drill)) return null;
-  const cost = drillCost(drill);
+  if (canAfford(club, drill)) return null;
+  const cost = drillCost(drill, club);
   return `Need ${SHOWN_CURRENCIES.filter(c => club.balance[c] < cost[c]).map(c => `${cost[c] - club.balance[c]} more ${CURRENCY_LABEL[c]}`).join(' and ')}`;
 }
 
@@ -48,8 +48,10 @@ function changeText(p: DrillPlayerPreview): string {
   return p.stat ? `${one(p.before)} → ${one(p.after)}` : `Out ${p.before} wk → ${p.after ? `${p.after} wk` : 'fit'}`;
 }
 
-function priceRow(cost: Readonly<Record<string, number>>): HTMLElement {
-  return el('span', { class: 'nrl-loop-balance' }, ...SHOWN_CURRENCIES.filter(c => (cost[c] ?? 0) > 0).map(c => currencyAmount(c, cost[c]!)));
+/** The price; where a sponsor's perk changed it (#1021), the usual figure struck through beside the new one. */
+function priceRow(cost: Readonly<Record<string, number>>, was?: Readonly<Record<string, number>> | null): HTMLElement {
+  return el('span', { class: 'nrl-loop-balance' }, ...SHOWN_CURRENCIES.filter(c => (cost[c] ?? 0) > 0)
+    .map(c => currencyAmount(c, cost[c]!, { was: was && was[c] !== cost[c] ? was[c]! : null })));
 }
 
 let selectedDrill: DrillId | null = null;
@@ -81,13 +83,14 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     const unlocked = drillUnlocked(s.facilities, drill);
     const why = drillLockText(s, drill);
     const on = drill.id === selectedDrill;
+    const price = drillPriceView(drill, drillClub(s));
     const tile = el('button', {
       class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${unlocked ? '' : ' nrl-drills-locked'}`,
       attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-drill': drill.id, ...(unlocked ? {} : { 'aria-disabled': 'true', 'data-drill-locked': '' }) },
     },
     el('span', { class: 'nrl-drills-name', text: drill.name }),
     el('span', { class: 'nrl-drills-effect', text: drillEffectText(drill) }),
-    priceRow(drillCost(drill)),
+    priceRow(price.cost, price.was),
     ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-drill-why': '' } })] : []));
     tile.addEventListener('click', () => {
       if (!unlocked) { message = `${drill.name}: build a ${FACILITY_CATALOG[drill.building].name} to unlock it.`; render(); return; }
@@ -150,11 +153,12 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
         ...[...free, ...candidates.filter(c => c.block !== null)].map(c => playerRow(c.player, c.block, drill)));
     }
     // The bar: price and what is left, or what stops the session.
-    const cost = drill ? drillCost(drill) : null;
+    const price = drill ? drillPriceView(drill, club) : null;
+    const cost = price?.cost ?? null;
     const held = drillHeldProblem(s);
     const lock = drill ? drillLockText(s, drill) : null;
     summary.replaceChildren(...(drill && cost ? [
-      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(cost)),
+      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(cost, price!.was)),
       el('span', { class: 'nrl-drills-sumline', attrs: { 'data-drills-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
         balanceRow({ electrolytes: s.clubLoop.electrolytes - cost.electrolytes, smarts: s.clubLoop.smarts - cost.smarts, snags: s.clubLoop.snags })),
     ] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One drill, one to three players, one price.' })]));
@@ -202,7 +206,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
         el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
           el('span', { class: 'nrl-pos', text: p.stat ? ` ${gainText(p.gain)}` : '' }))))),
       el('div', { class: 'nrl-drills-summary' },
-        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(preview.cost)),
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(preview.cost, preview.usualCost)),
         el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }), balanceRow(preview.balanceAfter))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm));

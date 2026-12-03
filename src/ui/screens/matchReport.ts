@@ -18,7 +18,8 @@ import { leagueIntervalInProgress } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
-import type { SponsorPayment } from '../../systems/sponsors';
+import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/sponsors';
+import { CURRENCY_LABEL } from '../../systems/drills';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
 import { PLAYER_ID, ladderPosition } from '../../systems/fixtures';
@@ -609,7 +610,10 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
     ...(ordinary.home ? [line('Gate receipts', fmtMoney(ordinary.home))] : []),
     ...(ordinary.performance ? [line('Performance', fmtMoney(ordinary.performance))] : []),
     ...(ordinary.sponsor ? [line('Sponsor', fmtMoney(ordinary.sponsor))] : []),
-    ...(sponsors ?? []).map(p => line(SPONSORS[p.id].name, fmtMoney(p.amount))),
+    // The pizza shop's feed comes with its cash (#1021).
+    ...(sponsors ?? []).map(p => { const feed = sponsorMatchElectrolytes([p]);
+      return line(SPONSORS[p.id].name, feed ? `${fmtMoney(p.amount)} and ${feed} ${CURRENCY_LABEL.electrolytes}` : fmtMoney(p.amount)); }),
+
     ...(bootDeal ? [line('Boot deal', fmtMoney(bootDeal))] : [])));
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),

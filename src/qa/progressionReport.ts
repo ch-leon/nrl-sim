@@ -218,7 +218,7 @@ function bestSession(club: DrillClub): DrillPreview | null {
   let best: DrillPreview | null = null;
   let bestGain = 0;
   for (const drill of DRILLS) {
-    if (drill.effect.kind !== 'stat' || !drillUnlocked(club.facilities, drill) || !canAfford(club.balance, drill)) continue;
+    if (drill.effect.kind !== 'stat' || !drillUnlocked(club.facilities, drill) || !canAfford(club, drill)) continue;
     const stat = drill.effect.stat, base = drill.effect.gain;
     const picks = club.squad.filter(p => drillBlock(club, drill, p) === null)
       .map((p, i) => ({ id: p.id, gain: drillGain(p, stat, base), i }))

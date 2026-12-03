@@ -382,6 +382,15 @@ describe('named sponsors on the match report (#1020)', () => {
       expect(text).toContain('$320');
       expect(text).toContain('$' + (quote.total + 480).toLocaleString('en-US'));
     } finally { closeModal(); vi.unstubAllGlobals(); }
+    // The pizza shop's line carries its feed (#1021); the others are cash alone.
+    stubDocument();
+    try {
+      const fed = { ...income!, sponsors: [...sponsors, { id: 'dummyHalfPizza' as const, amount: 400 }] };
+      const modal = openMatchReport(buildMatchReport(result, accepted, names, null, [], saved, fed)) as unknown as StubNode;
+      const text = modal.querySelector('[data-match-payment="ordinary"]')!.words();
+      expect(text).toContain('$400 and 3 Electrolytes');
+      expect(text.match(/Electrolytes/g)).toHaveLength(1);
+    } finally { closeModal(); vi.unstubAllGlobals(); }
     // A receipt without sponsors, as every older save has, shows none.
     state.matchIncome = [{ ...record, receipt: { home: quote, away: other } }];
     expect(readMatchReportIncome(state, saved)?.sponsors).toBeUndefined();

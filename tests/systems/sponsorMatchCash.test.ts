@@ -264,6 +264,76 @@ describe('paid once', () => {
   });
 });
 
+// Dummy-Half Pizza's perk (#1021, Perks): +3 Electrolytes after a win, on the matches its cash is paid.
+describe('the pizza shop\'s feed', () => {
+  const gained = (opts: Setup, outcome: Outcome) => { const { state, paid } = play(opts, outcome); return paid.clubLoop.electrolytes - state.clubLoop.electrolytes; };
+
+  it('a win pays 3 Electrolytes with the pizza shop\'s cash, home, away or neutral', () => {
+    expect(gained({ home: true }, 'win')).toBe(3);
+    expect(gained({ home: false }, 'win')).toBe(3);
+    expect(gained({ neutral: true }, 'win')).toBe(3);
+  });
+
+  it('a loss, a draw, a trial, a forfeit and a cancelled match pay none', () => {
+    expect(gained({}, 'loss')).toBe(0);
+    expect(gained({}, 'draw')).toBe(0);
+    expect(gained({ trial: true }, 'win')).toBe(0);
+    const { state, fixture } = setup();
+    const frozen = freezeMatchIncome(state, fixture);
+    expect(settle(frozen, fixture, 'win', 'forfeit').clubLoop).toEqual(state.clubLoop);
+    expect(cancel(frozen, fixture).clubLoop).toEqual(state.clubLoop);
+  });
+
+  it('only the pizza shop feeds the club: every other sponsor pays cash alone', () => {
+    expect(gained({ signed: ['dazzasUtes', 'wanderingDimSim', 'crackinBacks'] }, 'win')).toBe(0);
+    expect(gained({ signed: SPONSOR_IDS.filter(id => id !== 'dummyHalfPizza'), boardLevel: 3 }, 'win')).toBe(0);
+    expect(gained({ signed: [] }, 'win')).toBe(0);
+  });
+
+  it('stops with the cash when the pizza shop is outside the sign spaces, and comes back with space', () => {
+    const signed: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'crackinBacks', 'dummyHalfPizza'];
+    expect(gained({ signed, boardLevel: 1 }, 'win')).toBe(0);
+    expect(gained({ signed, boardLevel: 2 }, 'win')).toBe(3);
+    expect(gained({ signed, boardLevel: 0 }, 'win')).toBe(0);
+  });
+
+  it('a Card Week career gets none', () => {
+    expect(gained({ cardWeek: true }, 'win')).toBe(0);
+  });
+
+  it('nothing else in the club loop moves, and a second reconcile pays no more', () => {
+    const { state, paid } = play({}, 'win');
+    expect(paid.clubLoop).toEqual({ ...state.clubLoop, electrolytes: state.clubLoop.electrolytes + 3 });
+    expect(reconcileMatchIncome(paid)).toEqual(paid);
+    expect(reconcileMatchIncome(JSON.parse(JSON.stringify(paid)) as GameState).clubLoop.electrolytes).toBe(paid.clubLoop.electrolytes);
+  });
+
+  it('committing the settled state installs the 3 once, however often it is committed', () => {
+    const { state, fixture } = setup();
+    const paid = settle(freezeMatchIncome(state, fixture), fixture, 'win');
+    bus.clear();
+    loadState(state);
+    commitMatchState(paid);
+    expect(getState().clubLoop.electrolytes).toBe(state.clubLoop.electrolytes + 3);
+    commitMatchState(paid);
+    commitMatchState(reconcileMatchIncome(getState()));
+    expect(getState().clubLoop.electrolytes).toBe(state.clubLoop.electrolytes + 3);
+    // Electrolytes spent since the result are not handed back by a late commit.
+    loadState({ ...getState(), clubLoop: { ...getState().clubLoop, electrolytes: 1 } });
+    commitMatchState(paid);
+    expect(getState().clubLoop.electrolytes).toBe(1);
+  });
+
+  it('committing a loss leaves the Electrolytes alone', () => {
+    const { state, fixture } = setup();
+    const lost = settle(freezeMatchIncome(state, fixture), fixture, 'loss');
+    bus.clear();
+    loadState(state);
+    commitMatchState(lost);
+    expect(getState().clubLoop.electrolytes).toBe(state.clubLoop.electrolytes);
+  });
+});
+
 describe('what does not change', () => {
   it('a career with no sponsors gets the cash it did before, with no new fields', () => {
     const { paid, usual, state } = play({ signed: [] }, 'win');
