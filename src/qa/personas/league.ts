@@ -77,8 +77,12 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   startersAbove60: number;
   fixtures: LeagueMatchSample[];
   blueprints?: { progress: Partial<Record<FacilityDefId, BlueprintProgress>>; built: FacilityDefId[] };
-  /** Club loop careers only (#989): supporters and Snags banked at the endpoint, and outreach days booked this season. */
-  clubLoop?: { supporters: number; snags: number; outreachDays: number };
+  /**
+   * Club loop careers only: supporters and Snags banked at the endpoint and outreach days booked
+   * this season (#989); sit-downs run this season, the sponsors it signed with the week each
+   * signed, and how many are signed at the endpoint (#1025).
+   */
+  clubLoop?: { supporters: number; snags: number; outreachDays: number; sitDowns: number; sponsors: number; signed: { sponsor: string; week: number }[] };
   /** #1000: the coach's missions and scouts this season (only with `missions`). */
   missions?: MissionSeasonStats;
 }
@@ -154,6 +158,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   let injuryWeeksLost = 0;
   let cashRound7: number | null = null;
   let outreachDays = 0;
+  let sitDowns = 0;
+  let signed: { sponsor: string; week: number }[] = [];
   const kickoffs = new Map<string,Kickoff>();
   function check(label: string): void {
     const errors = checkState(getState());
@@ -260,7 +266,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         intervals:fatigueObserver.snapshot(),
         levelIII:cardPolicy?.progressionDiagnostics() ?? {held:[],activated:[]},
       }} : {}),
-      ...(clubLoopOn(state) ? { clubLoop: { supporters: supporterCount(state.reputation), snags: state.clubLoop.snags, outreachDays } } : {}),
+      ...(clubLoopOn(state) ? { clubLoop: { supporters: supporterCount(state.reputation), snags: state.clubLoop.snags, outreachDays,
+        sitDowns, sponsors: state.clubLoop.sponsors.signed.length, signed } } : {}),
       ...(cardPolicy ? { blueprints: { progress: structuredClone(blueprintProgress),
         built: BLUEPRINT_CARDS.map(c => c.facility).filter(id => state.facilities.some(f => f.defId === id)) } } : {}),
       startersAtKickoff: starters.length, startersAbove60: starters.filter(p => p.fatigue > injuryLine).length, fixtures,
@@ -314,6 +321,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       injuryWeeksLost = 0;
       cashRound7 = null;
       outreachDays = 0;
+      sitDowns = 0;
+      signed = [];
       kickoffs.clear();
       cardPolicy?.newSeason();
       bonusPolicy?.newSeason();
@@ -333,6 +342,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         const week = manager.takeLog();
         if (week.outreach) outreachDays++;
         if (week.outreachRefused) result.problems.push(`${stage}: outreach refused (${week.outreachRefused})`);
+        if (week.sitDown) sitDowns++;
+        if (week.sponsorSigned) signed.push({ sponsor: week.sponsorSigned, week: before.week });
+        if (week.sitDownRefused) result.problems.push(`${stage}: sit-down refused (${week.sitDownRefused})`);
         if (cardPolicy && getState().facilities !== afterOffers.facilities) observeBlueprints(getState());
         missionPolicy?.weekly();
         const next = leagueSeasonView(getState())?.next;
@@ -381,7 +393,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
 }
 
 export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): string {
-  const header = 'Pack | Persona | Difficulty | Seed | Card Week | Season | Endpoint | League W-D-L | Ladder | Strikes | Patience | Injuries | Hurt player-weeks | Tired starters/total | Bonus entries | Kept by kind | Played by kind | Recoveries | New level III | Rd 7 cash | Close cash | Supporters | Snags banked | Outreach days';
+  const header = 'Pack | Persona | Difficulty | Seed | Card Week | Season | Endpoint | League W-D-L | Ladder | Strikes | Patience | Injuries | Hurt player-weeks | Tired starters/total | Bonus entries | Kept by kind | Played by kind | Recoveries | New level III | Rd 7 cash | Close cash | Supporters | Snags banked | Outreach days | Sit-downs | Sponsors signed | Signed this season';
   const lines = ['# League persona soak', 'Normal-slot League starts. Classic persona baselines do not apply to this calendar.', '',
     `| ${header} |`, `| ${header.split('|').map(() => '---').join(' | ')} |`];
   const kinds = (counts: Record<string, number>) => Object.entries(counts).sort(([a],[b]) => a.localeCompare(b)).map(([kind,n]) => `${kind}: ${n}`).join(', ') || '0';
@@ -390,7 +402,9 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
       `${s.wins}-${s.draws}-${s.losses}`, s.ladderPosition ?? 'n/a', s.strikes, s.patience, s.injuries, s.injuryWeeksLost,
       `${s.startersAbove60}/${s.startersAtKickoff}`, s.bonusEventsEntered, kinds(s.cardsKept), kinds(s.cardsPlayed),
       s.recoveriesPlayed, s.reachedLevelIII, s.cashRound7 ?? 'n/a', s.cash,
-      s.clubLoop?.supporters ?? 'n/a', s.clubLoop?.snags ?? 'n/a', s.clubLoop?.outreachDays ?? 'n/a'].join(' | ')} |`);
+      s.clubLoop?.supporters ?? 'n/a', s.clubLoop?.snags ?? 'n/a', s.clubLoop?.outreachDays ?? 'n/a',
+      s.clubLoop?.sitDowns ?? 'n/a', s.clubLoop?.sponsors ?? 'n/a',
+      s.clubLoop ? s.clubLoop.signed.map(x => `${x.sponsor} W${x.week}`).join(', ') || 'none' : 'n/a'].join(' | ')} |`);
   }
   const cohortResults = results.filter(r => r.bonusEvents);
   if (cohortResults.length) {

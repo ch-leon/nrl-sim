@@ -16,7 +16,9 @@ import { migrateState } from '../../src/core/save';
 import { advanceWeek, weekHeld, withFastForward } from '../../src/core/time';
 import { applyTuning } from '../../src/match/league/tuning';
 import { weeklyProduction } from '../../src/data/facility';
-import { runLeaguePersona } from '../../src/qa/personas/league';
+import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
+import { TABLE_CLUBS } from '../../src/qa/sponsorSeasonTable';
+import { SIGN_SPACES } from '../../src/data/sponsors';
 import { missionSeasonMarkdown, missionSeasonRow, type MissionSeasonRow, type MissionSeasonStats } from '../../src/qa/personas/missions';
 import type { SoakOptions } from '../../src/qa/soak';
 
@@ -564,4 +566,45 @@ describe('missions in the League soak (#1000)', () => {
     expect(r.seasons.reduce((n, s) => n + s.missions!.taken.bushBus, 0)).toBeGreaterThan(0);
     expect(r.seasons.reduce((n, s) => n + s.missions!.scoutsSent, 0)).toBeGreaterThan(0);
   }, 300_000);
+});
+
+// #1025: sponsors in the League soak. The scripted season table is
+// tests/systems/sponsorSeasonTable.test.ts; this plays the same three clubs as real
+// careers (min-maxer, AU Normal, seed 7919, three seasons, the buildings placed free),
+// the coach having a sit-down whenever one can run. docs/specs/club-loop-stage-3b-sponsors.md
+// (Season table, "In real careers") quotes this run. No QA coach builds a Sponsor Board,
+// so without `buildings` none signs a sponsor.
+describe('sponsors in the League soak (#1025)', () => {
+  it('QA coaches court sponsors for three seasons: three at a level-1 board, more when fully built', async () => {
+    const held: Record<string, number[]> = {};
+    const results = [];
+    for (const club of TABLE_CLUBS) {
+      const r = await runLeaguePersona({ seed: 7919, seasons: 3, mode: 'persona', persona: 'min-maxer',
+        difficulty: 'normal', pack: 'au', careerMode: 'league', buildings: club.facilities.map(f => ({ ...f })) });
+      // A refused sit-down or outreach day, or a save that fails its round trip, is a problem.
+      expect(r.problems, club.name).toEqual([]);
+      expect(r.seasons.map(s => s.status), club.name).toEqual(['complete', 'complete', 'complete']);
+      const spaces = SIGN_SPACES[club.facilities.find(f => f.defId === 'sponsorBoard')!.level]!;
+      let before = 0;
+      for (const s of r.seasons) {
+        const loop = s.clubLoop!;
+        expect(loop.sponsors, club.name).toBeLessThanOrEqual(spaces);
+        expect(loop.sponsors, club.name).toBe(before + loop.signed.length);
+        expect(loop.sitDowns).toBeLessThanOrEqual(25);
+        expect(loop.sitDowns).toBeGreaterThanOrEqual(loop.signed.length);
+        before = loop.sponsors;
+      }
+      // Dazza's needs only the board and is the cheapest, so it always signs first.
+      expect(r.seasons[0]!.clubLoop!.signed[0]?.sponsor, club.name).toBe('dazzasUtes');
+      held[club.id] = r.seasons.map(s => s.clubLoop!.sponsors);
+      results.push(r);
+    }
+    console.info(`Sponsors in real careers (#1025):\n${leaguePersonaMarkdown(results)}`);
+    // A level-1 board fills its three spaces by the end of season two and stays full;
+    // the fully built club holds five by then and is past six a season later.
+    expect(held.boardOnly!.slice(1)).toEqual([3, 3]);
+    expect(held.canteenAndBoard!.slice(1)).toEqual([3, 3]);
+    expect(held.built![1]).toBeGreaterThanOrEqual(5);
+    expect(held.built![2]).toBeGreaterThanOrEqual(6);
+  }, 600_000);
 });

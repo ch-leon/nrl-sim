@@ -341,7 +341,8 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 Figures from `tests/systems/outreachSeasonTable.test.ts` (#989), for a club that opens
 the season with no Snags banked, books the cheapest day that can run as soon as it can
-(what the QA coaches do) and collects each slot's Snags when the slot settles.
+(what the QA coaches did before #1025; with a Sponsor Board they now have a sit-down first,
+see the Stage 3b Season table) and collects each slot's Snags when the slot settles.
 Supporters from results, cups and News are left out. A season is 25 slots.
 
 | Club | Snags a week | Days run | Supporters from outreach | Snags left over |

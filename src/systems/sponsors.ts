@@ -268,6 +268,12 @@ export function sponsorOptions(state: GameState): SponsorOption[] {
     steps: sponsorSteps(state, id), block: sponsorBlock(state, id), missing: sponsorMissing(state, SPONSORS[id]) }));
 }
 
+/** The cheapest sponsor a sit-down can run with now (ties in the list's order), or null: who the QA coaches sit down with (#1025). */
+export function cheapestSitDown(state: GameState): SponsorDef | null {
+  return sponsorOptions(state).filter(o => o.block === null).map(o => o.sponsor)
+    .reduce<SponsorDef | null>((best, d) => (best === null || d.price < best.price ? d : best), null);
+}
+
 /** A block as the coach reads it. */
 export function sponsorBlockText(block: SponsorBlock): string {
   switch (block.reason) {
