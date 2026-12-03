@@ -11,8 +11,8 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 
-/** A League career that has entered the bottom league and declined the Open Cup. */
-export async function leagueCareer(seed = 42): Promise<void> {
+/** A League career in the bottom league, with the Open Cup choice confirmed. */
+export async function leagueCareer(seed = 42, cupChoice: 'enter' | 'decline' = 'decline'): Promise<void> {
   await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
   if (!started.ok) throw Error(started.message);
@@ -24,8 +24,8 @@ export async function leagueCareer(seed = 42): Promise<void> {
   registerAllSystems();
   const offer = captureOpenCupEntryPreview();
   if (!offer.ok) throw Error(offer.message);
-  const declined = confirmOpenCupChoice({ ...offer.preview, choice: 'decline' });
-  if (!declined.ok) throw Error(declined.message);
+  const chosen = confirmOpenCupChoice({ ...offer.preview, choice: cupChoice });
+  if (!chosen.ok) throw Error(chosen.message);
 }
 
 /** The player's match result the tests play: a clean 24–0 with no moments. */

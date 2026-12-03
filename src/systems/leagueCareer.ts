@@ -13,6 +13,7 @@ import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
 import { academySeasonReview } from './academyClub';
 import { expireSponsorDeal } from './sponsorDeals';
+import { grantClubGear } from './gear';
 
 /** Reputation a League title is worth (#833): the full premiership bonus in the
  * club's highest unlocked league, half of it (rounded down) in any league below. */
@@ -64,6 +65,7 @@ export function closeLeagueSeason(state: GameState): GameState {
     : undefined;
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
+  if (outcome.premiership) next = grantClubGear(next, 'scrumCap');
   const academy = academySeasonReview(next);
   const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next),
     ...(academy ? { academy } : {}) };

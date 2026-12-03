@@ -19,6 +19,7 @@ import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeal
 import { countSponsorQuestFixture } from './sponsorQuests';
 import { bus } from '../core/events';
 import { nextSeasonFixture } from './leagueSeasonView';
+import { grantClubGear } from './gear';
 
 export const hasStructuralCalendar = (state: Pick<GameState, 'competitions'>): boolean => state.competitions?.calendar?.mode === 'structural';
 export const structuralRuntimeAllowed = (): boolean => careerNamespace() === DEV_TEST_PREFIX;
@@ -275,7 +276,10 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
     ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
   // Card Week's deal or the club loop's derby quest (#1018): a career has one or the other.
-  return countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
+  const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
+  // Earlier careers can still have a live Cup with no cash reward policies.
+  return !forfeit && isOpenCupInstance(instance) && result.winnerId === state.clubId
+    ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {

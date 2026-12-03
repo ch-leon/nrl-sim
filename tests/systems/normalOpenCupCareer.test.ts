@@ -15,6 +15,8 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal } from '../../src/systems/openCupEntryCommit';
 import { competitionHonours } from '../../src/systems/competitionRewards';
 import { openCupByes } from '../../src/systems/openCup';
+import { createOpenCupOffer } from '../../src/systems/openCupEntry';
+import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
 import { bytes, firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 
@@ -91,6 +93,8 @@ function until(week: number) {
 
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
   await start('au', firstTieSeed(), 'enter');
+  const gearNotices: string[] = [];
+  bus.on('ui:notify', n => { if (n.text.startsWith('Mick put')) gearNotices.push(n.text); });
   const template = offer().definition,
     ids: string[] = [];
   for (const season of [1, 2]) {
@@ -100,6 +104,20 @@ it('wins two normal Australian cups across a league change and preserves both ho
     }
     until(7);
     expect(cup().entrantIds).toHaveLength(24);
+    if (season === 1) {
+      expect(getState().clubLoop.gear.owned).toEqual([]);
+      play();
+      const loaded = loadSlot();
+      if (loaded.status !== 'ok') throw Error('Expected a saved first Cup win');
+      expect(loaded.state.clubLoop.gear.owned).toEqual([
+        { gearId: 'nogginBucket', source: 'openCupTie', season: 1, elapsedIntervals: 6 },
+      ]);
+      const player = getState().squad[0]!;
+      const captured = captureGearPreview('nogginBucket', player.id);
+      if (!captured.ok) throw Error(captured.message);
+      expect(confirmGear(captured.preview).ok).toBe(true);
+      expect(getState().clubLoop.gear.worn.nogginBucket?.playerId).toBe(player.id);
+    }
     ids.push(cup().id);
     const unlocks = structuredClone(getState().competitions!.leagueCareer!.access);
     const cap = structuredClone(getState().capAccount);
@@ -151,6 +169,13 @@ it('wins two normal Australian cups across a league change and preserves both ho
     expect(getState().competitions!.calendar!.elapsedIntervals).toBe(25 * season);
   }
   expect(new Set(ids).size).toBe(2);
+  expect(gearNotices).toEqual([
+    'Mick put The Noggin Bucket in the kit bag. A match injury to the wearer is one week shorter, never less than one.',
+    "Mick put Old Bluey's Scrum Cap in the kit bag. The wearer does not retire this off-season, until he is 38.",
+  ]);
+  expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source, o.season])).toEqual([
+    ['nogginBucket', 'openCupTie', 1], ['scrumCap', 'leagueTitle', 1],
+  ]);
   expect(competitionHonours(getState(), getState().clubId)).toHaveLength(2);
   expect(getState().competitions!.openCupEntry!.retained.map(o => o.instanceId)).toEqual(ids.slice(-1));
   // Season three returns to Local while retaining the Championship salary capacity.
@@ -173,6 +198,31 @@ it('wins two normal Australian cups across a league change and preserves both ho
   badVersion.competitionRewards.find(r => r.season === 1)!.definitionVersion++;
   expect(migrateState(badVersion).ok).toBe(false);
 }, 90000);
+
+it('earns gear on the next played win in a legacy Cup without back-paying a past win', async () => {
+  await start('au', firstTieSeed(), 'enter');
+  until(7);
+  const legacy = structuredClone(getState());
+  legacy.competitions!.instances.find(i => i.id === cup().id)!.definition.rewards = [];
+  delete legacy.competitions!.openCupEntry;
+  loadState(createOpenCupOffer(legacy));
+  expect(offer().resolution).toBe('legacy-cup');
+  play();
+  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie' }]);
+  expect(getState().competitionRewards).toEqual([]);
+
+  const old = structuredClone(getState());
+  old.clubLoop.gear.owned = [];
+  const loaded = migrateState(old);
+  if (!loaded.ok) throw Error(loaded.message);
+  expect(loaded.state.clubLoop.gear.owned).toEqual([]);
+  loadState(loaded.state);
+  until(10);
+  expect(getState().clubLoop.gear.owned).toEqual([]);
+  play();
+  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie', elapsedIntervals: 9 }]);
+  expect(getState().competitionRewards).toEqual([]);
+}, 30000);
 
 it('completes a declined British cup with the AI champion and leaves the player league active', async () => {
   await start('uk', 573, 'decline');
@@ -222,6 +272,7 @@ it.each([false, true])(
       away: { total: 0 }
     });
     expect(getState().competitionRewards).toEqual(expect.arrayContaining(earlier));
+    expect(getState().clubLoop.gear.owned.map(item => item.gearId)).toEqual(bye ? [] : ['nogginBucket']);
     expect(getState().squad.map(p => p.seasonStats?.games)).toEqual(before.squad.map(p => p.seasonStats?.games));
     expect(offer().canWithdraw).toBe(false);
     until(20);
