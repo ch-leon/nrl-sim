@@ -23,7 +23,7 @@ export type GearSource = typeof GEAR_SOURCES[number];
 
 /** Each source as the coach reads it. */
 export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
-  openCupTie: 'Win an Open Cup tie',
+  openCupTie: 'Win a played Open Cup tie',
   breakTheLine: "Win Big Mick's Break the Line",
   micksInvitational: "Win Mick's Invitational",
   longInjury: 'One of your players is ruled out for three weeks',

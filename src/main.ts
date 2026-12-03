@@ -56,6 +56,7 @@ import { COACH_CALLS_TITLE, coachCallsStatus, openCoachCallsScreen } from './ui/
 import { PLAYBOOK_TITLE, openPlaybookScreen, playbookStatus } from './ui/screens/playbook';
 import { clubLoopOn } from './systems/clubLoop';
 import { SUPPORTERS_TITLE, openSupportersScreen, supportersStatus } from './ui/screens/supporters';
+import { SPONSORS_TITLE, openSponsorsScreen, sponsorsStatus } from './ui/screens/sponsors';
 import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
@@ -442,6 +443,12 @@ async function boot(): Promise<void> {
     more: true,
     shown: () => clubLoopOn(getState()),
     status: () => ({ text: supportersStatus(getState()) }),
+  });
+  // Office ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
+  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: sponsorsStatus(getState()) }),
   });
   nav.registerScreen('news', 'News', () => openInboxScreen(), {
     more: true,

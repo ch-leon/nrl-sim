@@ -15,7 +15,7 @@ import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/suppor
 import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
 import { REP_BASELINE, REP_DECAY } from '../../systems/league';
 import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome } from '../../systems/clubLoop';
-import { SPONSORS } from '../../data/sponsors';
+import { SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { outreachBlockText, outreachGain, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
@@ -41,9 +41,11 @@ export function seasonChangeText(state: Pick<GameState, 'reputation' | 'clubLoop
 /** What a milestone brings in Stage 2: its gift, and the doors it opens. */
 export function milestoneBrings(m: SupporterMilestone): string {
   const gift = `${m.giftSnags} Snags from the supporters' club`;
+  // The sponsor the milestone opens (Stage 3b, #1023): it will take a sit-down on Office ▸ Sponsors.
+  const sponsor = SPONSOR_IDS.map(id => SPONSORS[id]).find(d => d.unlock.kind === 'supporters' && d.unlock.milestone === m.id)?.name;
   if (m.id === 'standingRoom') return `${gift}, and the Grandstand opens`;
-  if (m.id === 'gotASong') return `${gift}. The Razzle coach will take the job, and Club Song Karaoke Night opens`;
-  return gift;
+  if (m.id === 'gotASong') return `${gift}. The Razzle coach will take the job, Club Song Karaoke Night opens${sponsor ? `, and ${sponsor} will take a sit-down` : ''}`;
+  return sponsor ? `${gift}, and ${sponsor} will take a sit-down` : gift;
 }
 
 /** The next milestone and how many short, or null when every one is reached. */

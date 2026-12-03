@@ -1298,6 +1298,13 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 /* A tile for another kind of career (Supporters outside the club loop, #987). */
 .nrl-nav-sheet > .nrl-btn[hidden] { display: none; }
 .nrl-office-locked .nrl-office-status { white-space: normal; }
+/* Four rows of tiles (a club loop career's Sponsors is the thirteenth, #1023) on a phone on its side:
+   closer and a little shorter, still over 44px, so the last row shows whole above the dock. */
+@media (max-height: 420px) and (min-width: 561px) {
+  .nrl-nav-sheet.nrl-nav-sheet-four { gap: 6px; padding: 8px 12px; }
+  .nrl-nav-sheet.nrl-nav-sheet-four > .nrl-btn { min-height: 50px; gap: 0; }
+  .nrl-nav-sheet.nrl-nav-sheet-four .nrl-office-head { display: none; }
+}
 @media (max-width: 560px) { .nrl-nav-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The rise every sheet, popup and match card comes in on (the match and report stylesheets use it too). */
 @keyframes nrl-sheet-up { from { opacity: 0; transform: translateY(var(--nrl-rise)); } }

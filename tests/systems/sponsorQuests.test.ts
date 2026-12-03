@@ -92,8 +92,8 @@ describe('the quest\'s derby rival', () => {
   it('is none when the grounds have no map location, and the quest asks for three league wins', async () => {
     const s = unmapped(await career());
     expect(questDerbyRival(s)).toBeNull();
-    expect(sponsorQuestProgress(s, 'winDerby')).toEqual({ id: 'winDerby', name: 'Win three league matches', count: 0, target: 3, done: false, rivalId: null });
-    expect(SPONSOR_QUESTS.winDerby.noRival).toEqual({ name: 'Win three league matches', target: 3 });
+    expect(sponsorQuestProgress(s, 'winDerby')).toEqual({ id: 'winDerby', name: 'Win three league or finals matches', count: 0, target: 3, done: false, rivalId: null });
+    expect(SPONSOR_QUESTS.winDerby.noRival).toEqual({ name: 'Win three league or finals matches', target: 3 });
   });
 });
 
@@ -292,8 +292,15 @@ describe('the derby quest in the League loop', () => {
     const start = await career();
     const rival = questDerbyRival(start)!;
     toHomeDerby(rival);
+    // The pizza shop says so once, in News and a toast (#1023).
+    const notices: string[] = [];
+    const offNotices = bus.on('ui:notify', n => { if (n.text.includes('Dummy-Half Pizza')) notices.push(n.text); });
     playSlot();
     expect(sponsorQuestDone(getState(), 'winDerby')).toBe(true);
+    expect(notices).toEqual(['Dummy-Half Pizza will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.']);
+    playSlot();
+    expect(notices).toHaveLength(1);
+    offNotices();
     const saved = loadSlot(1);
     if (saved.status !== 'ok') throw Error('expected the career');
     expect(sponsorQuestDone(saved.state, 'winDerby')).toBe(true);

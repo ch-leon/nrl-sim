@@ -33,7 +33,8 @@ describe('Sponsor Board displays use the actual sporting income basis', () => {
         openBuildScreen(null);
         const row = body().querySelector('[data-facility="sponsorBoard"]');
         expect(row).not.toBeNull();
-        expect(row!.querySelector('.nrl-build-blurb')!.textContent).toContain(`+${amount} per played non-trial match at L1`);
+        // A club loop career's tile carries Snags and sign spaces too, so its cash is brief (#1023).
+        expect(row!.querySelector('.nrl-build-blurb')!.textContent).toContain(marked ? `+${amount} a played match` : `+${amount} per played non-trial match at L1`);
       });
 
       it('quotes the placed board on its facility card', () => {

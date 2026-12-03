@@ -79,7 +79,7 @@ describe('the screen', () => {
     expect(openSupportersScreen()).not.toBeNull();
     expect(text('[data-supporters-count]')).toBe('1,200');
     expect(text('[data-supporters-change]')).toBe('Level with the start of the season');
-    expect(text('[data-supporters-next]')).toBe('Next: The Hill Has Regulars at 1,350, 150 short. Brings 20 Snags from the supporters\' club.');
+    expect(text('[data-supporters-next]')).toBe('Next: The Hill Has Regulars at 1,350, 150 short. Brings 20 Snags from the supporters\' club, and The Wandering Dim Sim will take a sit-down.');
     expect(text('[data-supporters-reached]')).toBe('None reached yet.');
     expect(q('[data-supporters-snags]')!.querySelector('.nrl-num')!.textContent).toBe('30');
     expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 4 from the supporters (1 for every 300), 8 in all.');
@@ -155,7 +155,9 @@ describe('booking a day', () => {
     q('[data-outreach-confirm]')!.click();
     expect(q('[data-outreach-applied]')!.querySelector('[data-outreach-milestone="regulars"]')!.textContent)
       .toBe('1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.');
-    expect(toasts).toEqual([{ text: '1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.', kind: 'success' }]);
+    // The milestone, then the sponsor it opens (#1023).
+    expect(toasts).toEqual([{ text: '1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.', kind: 'success' },
+      { text: 'The Wandering Dim Sim will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.', kind: 'success', from: 'coach' }]);
     expect(getState().clubLoop.snags).toBe(20);
     q('[data-outreach-done]')!.click();
     expect(text('[data-supporters-reached]')).toBe('Reached: The Hill Has Regulars.');

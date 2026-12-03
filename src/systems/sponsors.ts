@@ -4,9 +4,11 @@
 // nothing the match engine reads. Preview and confirm share previewSitDown, so a
 // confirmed sit-down applies exactly what was previewed. sponsorCommit.ts saves one
 // through the active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
+import type { Events } from '../core/events';
 import type { CalendarSlot, GameState } from '../core/state';
 import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
+import { SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { clubLoopOn, slotAfter } from './clubLoop';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
@@ -120,6 +122,49 @@ export function sponsorPayments(ids: readonly SponsorId[], matchBase: number,
   return out;
 }
 
+/** What a sponsor pays at one match on a match base, in whole dollars as `sponsorPayments` rounds it; null for no cash. */
+export function sponsorPayAmount(def: Pick<SponsorDef, 'pay'>, matchBase: number): number | null {
+  return def.pay ? Math.round(matchBase * def.pay.percent / 100) : null;
+}
+
+/** What the named sponsors have paid the club this season (#1023): the receipts of the season's matches, in all and by sponsor in list order. */
+export function sponsorSeasonPaid(state: Pick<GameState, 'matchIncome' | 'season'>): { total: number; paid: SponsorPayment[] } {
+  const by = new Map<SponsorId, number>();
+  for (const r of state.matchIncome) {
+    if (r.season !== state.season) continue;
+    for (const p of r.receipt?.sponsors ?? []) by.set(p.id, (by.get(p.id) ?? 0) + p.amount);
+  }
+  const paid = SPONSOR_IDS.filter(id => by.has(id)).map(id => ({ id, amount: by.get(id)! }));
+  return { total: paid.reduce((n, p) => n + p.amount, 0), paid };
+}
+
+// ---- News lines and toasts (#1023) ----
+
+/** Sponsors `after` has unlocked that `before` had not, in list order: a milestone marked or a quest done. */
+export function sponsorsNewlyUnlocked(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop'>): SponsorDef[] {
+  if (before.clubLoop.sponsors === after.clubLoop.sponsors && before.clubLoop.supporters === after.clubLoop.supporters) return [];
+  return SPONSOR_IDS.filter(id => SPONSORS[id].unlock.kind !== 'board' && sponsorUnlocked(after, id) && !sponsorUnlocked(before, id)).map(id => SPONSORS[id]);
+}
+
+/** An unlock as News and the toast write it. */
+export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>): string {
+  return `${def.name} will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.`;
+}
+
+/** The News line and toast for each sponsor unlocked between two states. */
+export function sponsorUnlockNotices(before: Pick<GameState, 'clubLoop'>, after: Pick<GameState, 'clubLoop'>): Events['ui:notify'][] {
+  return sponsorsNewlyUnlocked(before, after).map(def => ({ text: sponsorUnlockText(def), kind: 'success' as const, from: 'coach' as const }));
+}
+
+/** A signing as News and the toast write it: "Dazza's Discount Utes signed. Dazza's sign is up on the hill. He's put the phone number on it twice." */
+export function sponsorSignedText(id: SponsorId): string {
+  return `${SPONSORS[id].name} signed. ${SPONSOR_SIGNED_LINES[id]}`;
+}
+
+export function sponsorSignedNotice(id: SponsorId): Events['ui:notify'] {
+  return { text: sponsorSignedText(id), kind: 'success' };
+}
+
 /** Is `id` the id of one of the eight sponsors that pays cash? For save validation. */
 export function isCashSponsorId(id: unknown): id is SponsorId {
   return typeof id === 'string' && (SPONSOR_IDS as readonly string[]).includes(id) && SPONSORS[id as SponsorId].pay !== null;
@@ -149,6 +194,8 @@ export interface SponsorOption {
   /** Steps of its bar filled: 0 before the first sit-down, its full bar once signed. */
   steps: number;
   block: SponsorBlock | null;
+  /** What it still wants before it unlocks, whatever else blocks it: with no board the list still says how to unlock each one (#1023). */
+  missing: SponsorMissing | null;
 }
 
 export interface SitDownPreview {
@@ -218,7 +265,7 @@ export function sponsorBlock(state: GameState, id: SponsorId): SponsorBlock | nu
 /** Every sponsor, in the list's order, with its state and why it can't be approached (or null). */
 export function sponsorOptions(state: GameState): SponsorOption[] {
   return SPONSOR_IDS.map(id => ({ sponsor: SPONSORS[id], signed: sponsorSigned(state, id), unlocked: sponsorUnlocked(state, id),
-    steps: sponsorSteps(state, id), block: sponsorBlock(state, id) }));
+    steps: sponsorSteps(state, id), block: sponsorBlock(state, id), missing: sponsorMissing(state, SPONSORS[id]) }));
 }
 
 /** A block as the coach reads it. */
@@ -229,11 +276,13 @@ export function sponsorBlockText(block: SponsorBlock): string {
     case 'locked': {
       const m = block.missing;
       if (m.kind === 'quest') return `${m.progress.name} (${m.progress.count} of ${m.progress.target})`;
-      return `Needs ${fmtSupporters(m.supporters)} supporters${m.need > 0 ? `, ${fmtSupporters(m.need)} to go` : ''}`;
+      // A count already past the milestone waits for the slot that marks it.
+      return m.need > 0 ? `Needs ${fmtSupporters(m.supporters)} supporters, ${fmtSupporters(m.need)} to go`
+        : `${fmtSupporters(m.supporters)} supporters reached. Opens when the week settles`;
     }
     case 'no-space': return block.boardLevel === null ? 'The board is full'
       : `The board is full. A level ${block.boardLevel} board holds ${SIGN_SPACES[block.boardLevel]} signs`;
-    case 'too-soon': return 'One sit-down a week. Next one after this week\'s footy';
+    case 'too-soon': return 'One sit-down a week. Next one once this week settles';
     case 'short': return `Need ${block.need} more Snags`;
   }
 }

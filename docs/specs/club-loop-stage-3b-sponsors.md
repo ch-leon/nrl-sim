@@ -2,8 +2,9 @@
 
 The sponsors half of Stage 3 of the club loop, approved by Leon on 2 December 2026
 (work item PP-23) with the ten choices listed under Decisions. The save and list
-(#1017), quests (#1018), sit-downs (#1019), match pay (#1020), the perks (#1021)
-and the hardware discount (#1022) are built; the screen, News and QA issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
+(#1017), quests (#1018), sit-downs (#1019), match pay (#1020), the perks (#1021),
+the hardware discount (#1022) and the Sponsors screen with its News lines (#1023) are
+built; the News deck (#1024) and QA (#1025) issues are not yet. It follows [Stage 1](club-loop-stage-1.md) and [Stage 2](club-loop-stage-2.md);
 the missions half is [Stage 3a](club-loop-stage-3a.md).
 
 The coach courts a list of named local businesses. Each one unlocks by a supporter
@@ -124,7 +125,7 @@ a new rate.
 
 | Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
-| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league wins for a club with no rival) |
+| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league or finals wins, as Leon confirmed on 3 December, for a club with no rival) |
 | Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
 | Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
@@ -145,16 +146,18 @@ a new rate.
   Sydney club in the Local League has a Premier League club as its nearest. The
   quest runs the same rule over the division's clubs only, the way the board's
   objectives narrow their field (`generateLeagueObjectives`), so the rival is a
-  club met twice a season. The row names it ("Beat the Scorpions in the league").
+  club met twice a season. The row names it ("Win the derby: beat the Scorpions
+  in the league or the finals (0 of 1)"), because a finals win over them counts too.
   It can change when the club changes division. What the rest of the game calls a
   derby is not changed.
-- A club with no rival in its division gets "win three league matches" as the
-  pizza quest. That is any club whose own ground, or every other ground in its
+- A club with no rival in its division gets "win three league or finals matches"
+  as the pizza quest. That is any club whose own ground, or every other ground in its
   division, has no map location, which today is every UK career. A played league
   or finals win in its own league counts, against anyone.
 
 Built in [#1018](https://github.com/ch-leon/nrl-sim/issues/1018), in
-`src/systems/sponsorQuests.ts`. Nothing shows or announces a quest until #1023.
+`src/systems/sponsorQuests.ts`. The Sponsors screen shows each quest on its row, and
+News says when one is done (#1023, On screen).
 
 - **The rival.** `questDerbyRival(state)` runs `derbyRival` over the clubs of the
   division the club is in this season, and gives null when there is none.
@@ -173,7 +176,7 @@ Built in [#1018](https://github.com/ch-leon/nrl-sim/issues/1018), in
   division later has one: the row then reads 0 of 1. The other two quests are
   done at their targets.
 - **Read models.** `sponsorQuestProgress(state, id)` gives the row its name
-  ("Win the derby", or "Win three league matches"), count, target, done and the
+  ("Win the derby", or "Win three league or finals matches"), count, target, done and the
   rival's id. `sponsorQuestDone(state, id)` is the plain question.
   `sponsorUnlocked(state, id)` in `src/systems/sponsors.ts` is true when the
   sponsor's milestone is reached or its quest is done, and always for Dazza's;
@@ -218,8 +221,8 @@ candidate career, saved through the active slot before it is installed. A failed
 save spends nothing and changes nothing.
 
 Built in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019), in
-`src/systems/sponsors.ts` and `src/systems/sponsorCommit.ts`. Nothing on screen
-calls it until #1023.
+`src/systems/sponsors.ts` and `src/systems/sponsorCommit.ts`. Office ▸ Sponsors
+(#1023) is what calls it.
 
 - **The order the reasons are checked.** `signed` first, so a signed sponsor reads
   as signed even with the board gone; then `no-board`, `locked`, `no-space`,
@@ -230,7 +233,9 @@ calls it until #1023.
   are still to go, or the quest's progress (`sponsorQuestProgress`). A count
   already past a milestone that no settled slot has marked yet has none to go and
   stays locked until the slot settles. `no-space` carries the first board level
-  with room for one more sign, `short` how many more Snags.
+  with room for one more sign, `short` how many more Snags. Each row also carries
+  `missing` on its own (#1023), whatever the reason: with no board the reason is
+  `no-board`, and the greyed list still says how each sponsor unlocks.
 - **Every step needs a free sign space**, the first as much as the last: there is
   one when fewer sponsors are signed than the board has spaces.
 - **The week.** `lastSitDown` is the slot the career was on. Another sit-down can
@@ -415,13 +420,17 @@ stops when its sponsor is past the last sign space and comes back with space:
   `weeklyClubIncome`, and is in its `total`, which the slot's payout
   (`payClubLoopSlot`) pays. The Supporters screen's weekly Snags line names the
   sponsors' share when there is one. No screen shows a week's Smarts total today,
-  so Big Reg's 3 are paid and are on no screen until the Sponsors screen (#1023).
+  so Big Reg's 3 are on the Sponsors screen (#1023): his row, and "Each week the
+  sponsors add 3 Smarts".
+  Until then the 3 Smarts were paid unlabelled, which Leon accepted on 3 December.
 - **Electrolytes after a win.** No rule of its own: when the match's receipt has a
   payment from Dummy-Half Pizza, `reconcileMatchIncome` adds the 3 Electrolytes in
   the change that writes the receipt (`sponsorMatchElectrolytes`). So it follows
   the cash exactly: fixed at kick-off, on a played win, once. `commitMatchState`
   installs the Electrolytes of the receipts it delivers. Nothing new is saved. The
   match report shows them on the pizza shop's line ("$400 and 3 Electrolytes").
+  Leon confirmed on 3 December: a sponsor that loses its sign space after kick-off
+  still pays that match's Electrolytes with its cash, and the report line stays.
 - **Outreach.** `outreachGain(state, day)` is the day's supporters plus
   `sponsorOutreachSupporters(state)`. `previewOutreach` reads it, so the confirm
   and the saved count do; the preview keeps the sponsor's share as
@@ -560,6 +569,64 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 - Signed: "Dazza's sign is up on the hill. He's put the phone number on it twice."
 - No space: "The board's full, coach. Either buy a bigger board or stop being so
   popular."
+
+Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
+
+- **The screen** is `src/ui/screens/sponsors.ts`, an Office tile shown only in a
+  club loop career ("1 of 3 signs up · 14 Snags"). It is laid out as Supporters
+  is. The left column has Mick's line, the board (spaces used and free, any signed
+  sponsor left without a space, and what the next level holds), the Snags bank,
+  whether this week's sit-down can still run, what the signed sponsors have paid
+  this season (in all, and by name once two have paid) and what they add each week
+  (the Dim Sim's Snags and Big Reg's Smarts). The right column is the eight rows.
+- **A row** has the name, the gag, the pay in dollars at the match base of the
+  league the club is in ("$160 a match", "$320 a home game", "$400 a win", "No
+  cash"), the perk, and its state: how it unlocks, or its bar as pips with "1 of
+  2 sit-downs" and the next price, or "Signed" with what it has paid this season.
+  A signed sponsor past the last sign space reads "Signed. No sign space: no cash
+  and no perk until the board has room". Studs & Duds' perk reads "A pair of
+  boots for the kit bag. They're on their way" (decision 7).
+- **Why not, in plain words.** "Opens at 1,350 supporters: 150 to go"; a count
+  already there that no slot has marked, "1,350 supporters reached. Opens when
+  the week settles"; a quest by its ask and count ("Get on the radio's good side:
+  1 of 3 outreach days", "Show them a treatment table: place a Physio Centre (0
+  of 1)", and the pizza quest as under Quests); "Need 6 more Snags"; the full
+  board's line above with "A level 2 board holds 5 signs."; and, after the week's
+  sit-down, "One sit-down a week, coach. Next one once this week settles", which
+  is true in a week with no match too. `sponsorBlockText` keeps plain versions for
+  the refusal messages.
+- **No board.** The list is greyed under the line above and SIT DOWN is off. Each
+  locked row still says how it unlocks; Dazza's says "Needs a Sponsor Board".
+- **The sit-down.** Pick a row and SIT DOWN in the header. The bar under the header
+  has the price, the Snags left and the bar before and after. The confirm repeats
+  them, and on the step that signs adds "signs them", what it pays ("$160 a match,
+  from the next kick-off") and what it gives. Cancel spends nothing. After Confirm
+  the bar, or the sign going up, shows with the sponsor's own line.
+- **News and toasts.** A signing posts "Dazza's Discount Utes signed." and the
+  sponsor's line, from `confirmSitDown` once the save holds. An unlock posts
+  "<name> will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of
+  snags." once, from wherever it happened: the slot that marks a milestone or sees
+  the Physio Centre, the outreach day that reaches a milestone or is the radio's
+  third, and the match result that wins the derby (`sponsorUnlockNotices`, which
+  compares the career before and after). Dazza's opens with the board and posts
+  nothing. The lines are in `src/data/sponsorCopy.ts`.
+- **Supporters screen.** A milestone's line ends "…, and The Wandering Dim Sim
+  will take a sit-down" for the four milestones that open a sponsor.
+- **Build and the facility card.** In a club loop career the Sponsor Board's tile
+  reads "3 Snags a week · 3 signs, 5 at L2. +$240 a played match. One only" (its
+  cash in brief, so four tiles still show whole on a phone), and each level box on its card
+  "Holds 3 sponsors' signs (Office ▸ Sponsors); 5 at level 2".
+- **The Guide.** The Money page gets a Sponsors section in a club loop career: the
+  board and its sign spaces, sit-downs, quests, every sponsor with how it opens,
+  its bar, its pay and its perk, what pays when, and what happens when the board
+  goes. It says the drill prices and outreach gains quoted elsewhere in the Guide
+  are the usual ones, before any perk.
+- **Office.** Sponsors is the thirteenth tile in a club loop career, which is a
+  fourth row. On a phone on its side the four rows sit closer (50px tiles, no
+  OFFICE heading) so Save & quit still shows whole; other careers are as before.
+- **Phone.** `scripts/e2e-webkit/screens/sponsors.mjs` (`--sponsors-only`, in the
+  screens group) plays the issue's "done when" at 667×375 and 844×390, at normal
+  and large text.
 
 ## Season table
 
