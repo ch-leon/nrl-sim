@@ -422,7 +422,7 @@ stops when its sponsor is past the last sign space and comes back with space:
   sponsors' share when there is one. No screen shows a week's Smarts total today,
   so Big Reg's 3 are on the Sponsors screen (#1023): his row, and "Each week the
   sponsors add 3 Smarts".
-  Until then the 3 Smarts were paid unlabelled, which Leon accepted on 3 December.
+  Before #1023 the 3 Smarts were paid unlabelled, which Leon accepted on 3 December.
 - **Electrolytes after a win.** No rule of its own: when the match's receipt has a
   payment from Dummy-Half Pizza, `reconcileMatchIncome` adds the 3 Electrolytes in
   the change that writes the receipt (`sponsorMatchElectrolytes`). So it follows

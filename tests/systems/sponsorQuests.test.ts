@@ -89,7 +89,7 @@ describe('the quest\'s derby rival', () => {
     expect(questDerbyRival(s)).not.toBe(derby);
   });
 
-  it('is none when the grounds have no map location, and the quest asks for three league wins', async () => {
+  it('is none when the grounds have no map location, and the quest asks for three league or finals wins', async () => {
     const s = unmapped(await career());
     expect(questDerbyRival(s)).toBeNull();
     expect(sponsorQuestProgress(s, 'winDerby')).toEqual({ id: 'winDerby', name: 'Win three league or finals matches', count: 0, target: 3, done: false, rivalId: null });
