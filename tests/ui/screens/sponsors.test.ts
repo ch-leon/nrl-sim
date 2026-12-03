@@ -115,7 +115,7 @@ describe('the screen', () => {
     expect(SPONSOR_IDS.map(pays)).toEqual(['$160 a match', '$320 a home game', '$400 a win', 'No cash', '$160 a match', '$240 a match', '$240 a match', '$480 a match']);
     const perk = (id: string): string => row(id).querySelector('[data-sponsor-perk]')!.textContent;
     expect(perk('dazzasUtes')).toBe('Chase the Ute costs 6 Electrolytes, not 8.');
-    expect(perk('crackinBacks')).toBe('Ice baths costs 4 Electrolytes, not 8.');
+    expect(perk('crackinBacks')).toBe('Ice baths cost 4 Electrolytes, not 8.');
     expect(perk('wanderingDimSim')).toBe('+2 Snags a week.');
     expect(perk('bigRegs')).toBe('+3 Smarts a week.');
     expect(perk('studsAndDuds')).toBe('A pair of boots for the kit bag. They\'re on their way.');

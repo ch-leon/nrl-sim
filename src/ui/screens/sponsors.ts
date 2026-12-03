@@ -67,7 +67,10 @@ export function sponsorPerkText(perk: SponsorPerk): string {
     case 'drillPrice': {
       const drill = drillDef(perk.drill);
       const usual = drill?.cost.electrolytes;
-      return `${drill?.name ?? 'A drill'} costs ${perk.electrolytes} ${CURRENCY_LABEL.electrolytes}${usual === undefined ? '' : `, not ${usual}`}`;
+      const name = drill?.name ?? 'A drill';
+      // "Ice baths cost", "Chase the Ute costs".
+      const verb = /[^s]s$/.test(name) ? 'cost' : 'costs';
+      return `${name} ${verb} ${perk.electrolytes} ${CURRENCY_LABEL.electrolytes}${usual === undefined ? '' : `, not ${usual}`}`;
     }
     case 'weekly': return `+${perk.amount} ${CURRENCY_LABEL[perk.currency]} a week`;
     case 'winElectrolytes': return `A feed after a win: +${perk.amount} ${CURRENCY_LABEL.electrolytes}`;
