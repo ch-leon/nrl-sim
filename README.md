@@ -31,6 +31,10 @@ Run `npm run qa:progression -- --seed 541 --out e2e-output/progression` to compa
 three seasons of player XP across ages, potential and training facilities. See
 [how the progression report works](docs/specs/541-progression-report.md).
 
+Run `npm run qa:sponsors` to print the sponsors' season table: what three clubs earn
+from named sponsors in each league, their Snags, and when each sponsor signs. See
+[the sponsors spec](docs/specs/club-loop-stage-3b-sponsors.md) (Season table).
+
 ## Match lab
 
 The live match simulation (`docs/specs/BAK-207-live-match-sim.md`) is being

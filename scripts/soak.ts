@@ -20,6 +20,9 @@
 //                                        coaches taking missions and sending the scouts (#1000)
 //   npm run soak -- --personas casual-weekly --career-mode league --missions --buildings scoutOffice:1,videoRoom:1
 //                                        the same, from a club with those buildings placed free before season 1
+//   npm run soak -- --personas min-maxer --career-mode league --seasons 3 --seeds 2 --buildings sponsorBoard:1
+//                                        coaches courting sponsors from a level-1 Sponsor Board (#1025); no coach
+//                                        builds one, so without --buildings none ever signs a sponsor
 //
 // Since the switch-over to the live match sim (BAK-207 Phase 4) every match the
 // player's club plays is a whole live match, about 15 s a season headless, so the
@@ -81,7 +84,8 @@ const observeFatigue = args.includes('--observe-fatigue');
 const missions = args.includes('--missions');
 if (missions && (careerMode !== 'league' || cardWeek)) throw new Error('--missions requires --career-mode league without --card-week');
 const buildingsArg = str('buildings');
-if (args.includes('--buildings') && (!missions || !buildingsArg)) throw new Error('--buildings requires --missions and a list such as scoutOffice:1,videoRoom:3');
+// #1025: the buildings also set up a club for sponsors, so they need only the club loop.
+if (args.includes('--buildings') && (careerMode !== 'league' || cardWeek || !buildingsArg)) throw new Error('--buildings requires --career-mode league without --card-week and a list such as scoutOffice:1,videoRoom:3');
 const buildings = buildingsArg?.split(',').map((entry) => {
   const [defId, level] = entry.split(':');
   if (!defId || !(defId in FACILITY_CATALOG) || !['1', '2', '3'].includes(level ?? '')) throw new Error(`--buildings: bad entry ${entry}`);
