@@ -296,7 +296,9 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
     // Gear (#1012), the derby quest (#1018) and the pizza shop's feed (#1021) are saved with the result that earned them.
-    ...(next.clubLoop !== before.clubLoop || feed ? { clubLoop: { ...next.clubLoop, electrolytes: next.clubLoop.electrolytes + feed } } : {}),
+    // Only those parts move: a late commit never hands back Electrolytes spent since the result.
+    ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || next.clubLoop.gear !== before.clubLoop.gear || feed ? { clubLoop: { ...before.clubLoop,
+      sponsors: next.clubLoop.sponsors, gear: next.clubLoop.gear, electrolytes: before.clubLoop.electrolytes + feed } } : {}),
     ...matchIncomePatch(next), ...extra });
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
