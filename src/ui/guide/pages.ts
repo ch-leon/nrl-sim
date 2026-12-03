@@ -411,7 +411,8 @@ export const CLUB_LOOP_GUIDE = {
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
-    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch;
+    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell;
+    const tellSupporters = t.reward.kind === 'supporters' ? t.reward.amount : 0;
     const lunchNames = LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name.replace(/'/g, '’')).join(', ');
     const lunchSteps = l.reward.kind === 'sponsorProgress' ? l.reward.steps : 0;
     return {
@@ -420,7 +421,8 @@ export const CLUB_LOOP_GUIDE = {
         'Now and then a job turns up for one of your players. Squad ▸ ⋯ ▸ Missions lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
         `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Smarts, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
-        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts (or, for a lunch, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
+        `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. Unlike the other jobs, he can go even if it leaves you short for the match.`,
+        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
       ],
     };
   },

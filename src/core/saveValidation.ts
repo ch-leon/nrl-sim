@@ -513,7 +513,9 @@ function clubLoopMissionsProblem(state: GameState): string | null {
   if (!Array.isArray(offers) || !offers.every(o => record(o) && sameKeys(o, ['missionId', 'offeredAt', 'lapsesAfter', 'why'])
     && mission(o.missionId) && oneOf(o.why, MISSION_OFFER_REASONS) && count(o.offeredAt) && integer(o.lapsesAfter, o.offeredAt as number)
     // A Long Lunch's reason names its sponsor (#1002), and only a Long Lunch's does.
-    && (o.missionId === 'longLunch') === (lunchOfferSponsor(o.why) !== null)))
+    && (o.missionId === 'longLunch') === (lunchOfferSponsor(o.why) !== null)
+    // Show and Tell turns up after an outreach day (#1001), and only Show and Tell does.
+    && (o.missionId === 'showAndTell') === (o.why === 'afterOutreach')))
     return 'mission offers';
   const offered = offers.map(o => (o as Record<string, unknown>).missionId);
   if (!unique(offered) || (out !== null && offered.includes(out.missionId))) return 'mission offers';
@@ -522,13 +524,17 @@ function clubLoopMissionsProblem(state: GameState): string | null {
       // The Long Lunch's steps (#1002): none to two, on one of the four lunch sponsors.
       : r.kind === 'sponsorProgress' ? sameKeys(r, ['kind', 'sponsorId', 'steps']) && oneOf(r.sponsorId, LUNCH_SPONSOR_IDS)
         && integer(r.steps, 0, MISSIONS.longLunch.reward.kind === 'sponsorProgress' ? MISSIONS.longLunch.reward.steps : 0)
-        : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
+        // Show and Tell's supporters (#1001): none up to its 90, fewer only at the top.
+        : r.kind === 'supporters' ? sameKeys(r, ['kind', 'amount'])
+          && integer(r.amount, 0, MISSIONS.showAndTell.reward.kind === 'supporters' ? MISSIONS.showAndTell.reward.amount : 0)
+          : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
   if (!Array.isArray(m.log) || !m.log.every(e => record(e)
     && sameKeys(e, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'backAt', 'calledHome', 'reward'])
     && mission(e.missionId) && text(e.playerId) && text(e.playerName) && season(e.season)
     && count(e.leftAt, e.season) && count(e.backAt, e.season) && e.backAt >= e.leftAt && typeof e.calledHome === 'boolean'
     && (e.calledHome ? e.reward === null : reward(e.reward)
-      && ((e.reward as Record<string, unknown>).kind === 'sponsorProgress') === (e.missionId === 'longLunch'))))
+      && ((e.reward as Record<string, unknown>).kind === 'sponsorProgress') === (e.missionId === 'longLunch')
+      && ((e.reward as Record<string, unknown>).kind === 'supporters') === (e.missionId === 'showAndTell'))))
     return 'mission log';
   return null;
 }
@@ -776,6 +782,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (version < SPONSORS_SAVE_VERSION && ('longLunch' in m.lastOffered
       || [...m.offers, ...m.log, ...(m.out ? [m.out] : [])].some(e => e.missionId === 'longLunch')))
       return fail('long lunch before sponsors');
+    // Show and Tell (#1001) follows an outreach day: a format before outreach never held one.
+    if (version < SUPPORTERS_SAVE_VERSION && ('showAndTell' in m.lastOffered
+      || [...m.offers, ...m.log, ...(m.out ? [m.out] : [])].some(e => e.missionId === 'showAndTell')))
+      return fail('show and tell before outreach');
   }
   if (version >= GEAR_SAVE_VERSION) {
     const gear = clubLoopGearProblem(v as unknown as GameState);

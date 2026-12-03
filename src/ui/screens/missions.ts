@@ -12,7 +12,7 @@
 import { bus } from '../../core/events';
 import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { MISSION_IDS, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
+import { MISSION_IDS, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { SPONSORS } from '../../data/sponsors';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
@@ -23,10 +23,12 @@ import {
 } from '../../systems/missionCommit';
 import { missionOfferLine, offerLastWeek } from '../../systems/missionOffers';
 import {
-  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionOptions, missionPrice,
+  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionOptions, missionPrice, supporterGain,
   type CallHomePreview, type MissionPlayerBlock, type MissionPreview,
 } from '../../systems/missions';
 import { sponsorStepsPreview } from '../../systems/sponsors';
+import { fmtSupporters } from '../../systems/supporters';
+import { CURRENCY_LABEL } from '../../systems/drills';
 import { clubReservations } from '../../systems/playerAvailability';
 import { fmtMoney } from '../../utils/money';
 import { balanceRow, currencyAmount, ensureLoopStyles } from '../clubLoop';
@@ -92,9 +94,17 @@ export function lunchText(r: Extract<MissionPreview['reward'], { kind: 'sponsorP
   return `${stepsText(r.steps)} with ${SPONSORS[r.sponsorId].name} (${r.stepsBefore} of ${r.sitDowns} → ${r.stepsAfter} of ${r.sitDowns}${r.signs ? ' · signs' : ''})`;
 }
 
+/** Show and Tell's supporters as the offer and the confirm say them: "+90 supporters (1,290 → 1,380 · The Hill Has Regulars, +20 Snags)". */
+export function supportersText(r: Omit<Extract<MissionPreview['reward'], { kind: 'supporters' }>, 'kind'>): string {
+  const reached = r.milestones.length ? ` · ${r.milestones.map(m => m.name).join(', ')}, +${r.gift} Snags` : '';
+  return `+${fmtSupporters(r.amount)} supporters (${fmtSupporters(r.supportersBefore)} → ${fmtSupporters(r.supportersAfter)}${reached})`;
+}
+
 /** What a mission brings back, before anyone is picked. */
 function backText(mission: MissionDef, state: GameState): string {
   if (mission.reward.kind === 'cash') return fmtMoney(mission.reward.amount);
+  // Show and Tell (#1001): the supporters it would add as the club stands, milestones included.
+  if (mission.reward.kind === 'supporters') return supportersText(supporterGain(state, mission.reward.amount));
   if (mission.reward.kind === 'sponsorProgress') {
     // The steps the open offer would add as the club stands, by the sit-down's own rule; with no offer, the catalogue's.
     const sponsorId = lunchOfferFor(state);
@@ -124,6 +134,7 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
   const what = r.calledHome || !r.reward ? 'called home, came back with nothing'
     : r.reward.kind === 'cash' ? `came back with ${fmtMoney(r.reward.amount)}`
     : r.reward.kind === 'sponsorProgress' ? `moved ${SPONSORS[r.reward.sponsorId].name} ${stepsText(r.reward.steps)}`
+    : r.reward.kind === 'supporters' ? `came back with +${fmtSupporters(r.reward.amount)} supporters`
     : `came back with a recruit, ${r.reward.playerName}`;
   return `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}`;
 }
@@ -133,6 +144,7 @@ const HOW: Readonly<Record<MissionId, string>> = {
   roundabout: 'Turns up now and then.',
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
   longLunch: 'Turns up once a sponsor with a longer bar is half won over.',
+  showAndTell: 'Turns up the week after an outreach day.',
 };
 
 /** The last few receipts shown. */
@@ -155,11 +167,12 @@ export function missionsView(state: GameState): MissionsView {
   const busy = new Set<MissionId>([...m.offers.map(o => o.missionId), ...(m.out ? [m.out.missionId] : [])]);
   const more = MISSION_IDS.filter(id => !busy.has(id)).map((id): MoreView => {
     const mission = MISSIONS[id];
-    const smarts = mission.cost.smarts ?? 0;
+    const price = priceOf(missionCost(id));
     // A lunch costs what one sit-down with its sponsor does, so the catalogue has no one price for it.
     const terms = mission.reward.kind === 'sponsorProgress'
       ? `Your best player, ${weeksText(mission.weeks)} away · the Snags of one sit-down · ${stepsText(mission.reward.steps)} of that sponsor’s bar`
-      : `${weeksText(mission.weeks)} away · ${smarts ? `${smarts} Smarts` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount) : 'a recruit'}`;
+      : `${weeksText(mission.weeks)} away · ${price ? `${price.amount} ${CURRENCY_LABEL[price.currency]}` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount)
+        : mission.reward.kind === 'supporters' ? `+${fmtSupporters(mission.reward.amount)} supporters` : 'a recruit'}`;
     return { missionId: id, name: mission.name, how: HOW[id], terms,
       needs: mission.building ? `Needs a ${FACILITY_CATALOG[mission.building].name}.` : null,
       missing: !!mission.building && !state.facilities.some(f => f.defId === mission.building) };
@@ -177,6 +190,7 @@ export function rewardText(preview: MissionPreview): string {
   const r = preview.reward;
   if (r.kind === 'cash') return fmtMoney(r.amount);
   if (r.kind === 'sponsorProgress') return lunchText(r);
+  if (r.kind === 'supporters') return supportersText(r);
   return `${ASK_ONE[r.group]}, about ${starsLabel(starsForOverall(r.rating.target)).toLowerCase()}, give or take${r.maxAge === null ? '' : ` · ${r.maxAge} or under`}`;
 }
 
@@ -367,7 +381,7 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
           : ['No matches'])),
         line('Back for', 'data-confirm-back', `Week ${preview.backWeek}`),
         // The price and the Smarts left share a line, so a short phone at large text shows every line at once.
-        // A lunch is priced in Snags, so its line counts Snags.
+        // A lunch and Show and Tell are priced in Snags, so their line counts Snags.
         line('Price', 'data-confirm-price', ...(paid ? [currencyAmount(paid.currency, paid.amount)] : ['Free']),
           el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount(paid?.currency ?? 'smarts', preview.balanceAfter[paid?.currency ?? 'smarts']), ' left')),
         line('Brings back', 'data-confirm-reward', ...(preview.reward.kind === 'recruit'
@@ -404,7 +418,8 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
         line('Back for', 'data-call-back', `Week ${preview.backWeek}`),
         line('Brings back', 'data-call-reward', 'Nothing'),
         preview.snagsPaid
-          ? line('Snags', 'data-call-snags', currencyAmount('snags', preview.snagsPaid), ' paid, not refunded. That sponsor’s lunch is used up')
+          ? line('Snags', 'data-call-snags', currencyAmount('snags', preview.snagsPaid),
+            preview.missionId === 'longLunch' ? ' paid, not refunded. That sponsor’s lunch is used up' : ' paid, not refunded')
           : line('Smarts', 'data-call-smarts', ...(preview.smartsPaid ? [currencyAmount('smarts', preview.smartsPaid), ' paid, not refunded'] : ['None paid']))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancelButton(), go)), { region: true, class: 'nrl-drills-modal' });

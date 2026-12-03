@@ -161,11 +161,13 @@ describe('save validation', () => {
 
   type Case = [string, (s: GameState) => Loose, string];
   const cases: Case[] = [
-    ['an unknown mission id on an offer', s => withMissions(s, { offers: [offer({ missionId: 'showAndTell' })] }), 'mission offers'],
+    ['an unknown mission id on an offer', s => withMissions(s, { offers: [offer({ missionId: 'schoolFete' })] }), 'mission offers'],
     ['an unknown mission id out', s => withMissions(s, { out: out(s, { missionId: 'staffCourse' }) }), 'mission out'],
     ['an unknown mission id in the log', s => withMissions(s, { log: [receipt(s, { missionId: 'pubTrivia' })] }), 'mission log'],
-    ['an unknown mission id last offered', s => withMissions(s, { lastOffered: { showAndTell: { season: 1, elapsedIntervals: 1 } } }), 'mission last offered'],
-    ['an unknown reward kind', s => withMissions(s, { log: [receipt(s, { reward: { kind: 'supporters', amount: 40 } })] }), 'mission log'],
+    ['an unknown mission id last offered', s => withMissions(s, { lastOffered: { schoolFete: { season: 1, elapsedIntervals: 1 } } }), 'mission last offered'],
+    ['an unknown reward kind', s => withMissions(s, { log: [receipt(s, { reward: { kind: 'gear', amount: 40 } })] }), 'mission log'],
+    // Supporters are Show and Tell's (#1001), and no other mission's.
+    ['a supporters reward on another mission', s => withMissions(s, { log: [receipt(s, { reward: { kind: 'supporters', amount: 40 } })] }), 'mission log'],
     ['an unknown offer reason', s => withMissions(s, { offers: [offer({ why: 'vibes' })] }), 'mission offers'],
     ['two offers for one mission', s => withMissions(s, { offers: [offer(), offer({ offeredAt: 2 })] }), 'mission offers'],
     ['an offer for the mission that is out', s => withMissions(s, { offers: [offer({ missionId: 'bushBus' })], out: out(s) }), 'mission offers'],

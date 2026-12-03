@@ -105,10 +105,11 @@ export interface MissionOut {
   leftAt: number; weeksToGo: 1 | 2; ask: PositionGroup | null; smartsPaid: number;
 }
 
-/** What a returned mission brought. Stage 2 adds its kind. The Long Lunch (#1002)
- *  brings steps of a sponsor's bar: the steps it filled, which can be fewer than it promised. */
+/** What a returned mission brought. The Long Lunch (#1002) brings steps of a sponsor's
+ *  bar: the steps it filled, which can be fewer than it promised. Show and Tell (#1001)
+ *  brings supporters: those it added, fewer than promised only at the 3,300 top. */
 export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string }
-  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number };
+  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number };
 
 /** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
 export interface MissionReceipt {

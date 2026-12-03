@@ -6,8 +6,8 @@
 import type { ClubCurrency, FacilityDefId } from './facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from './sponsors';
 
-/** The missions a save may name. Show and Tell joins when Stage 2 builds it; The Long Lunch is Stage 3b's (#1002). */
-export const MISSION_IDS = ['roundabout', 'bushBus', 'longLunch'] as const;
+/** The missions a save may name. The Long Lunch is Stage 3b's (#1002); Show and Tell is Stage 2's (#1001). */
+export const MISSION_IDS = ['roundabout', 'bushBus', 'longLunch', 'showAndTell'] as const;
 export type MissionId = typeof MISSION_IDS[number];
 
 /** A sponsor that can ask for a Long Lunch, and the offer reason that names it: `lunch:bigRegs`. */
@@ -16,8 +16,9 @@ export type LunchOfferReason = `lunch:${LunchSponsorId}`;
 export const LUNCH_OFFER_REASONS: readonly LunchOfferReason[] = LUNCH_SPONSOR_IDS.map(id => `lunch:${id}` as const);
 
 /** Why an offer turned up: at random, or a trigger's name (the Bush Bus's three-week
- *  injury; a Long Lunch's sponsor, which is all the offer saves about who it is for). */
-export const MISSION_OFFER_REASONS: readonly ('random' | 'longInjury' | LunchOfferReason)[] = ['random', 'longInjury', ...LUNCH_OFFER_REASONS];
+ *  injury; a Long Lunch's sponsor, which is all the offer saves about who it is for;
+ *  for Show and Tell, an outreach day in the week before, #1001). */
+export const MISSION_OFFER_REASONS: readonly ('random' | 'longInjury' | 'afterOutreach' | LunchOfferReason)[] = ['random', 'longInjury', 'afterOutreach', ...LUNCH_OFFER_REASONS];
 export type MissionOfferReason = typeof MISSION_OFFER_REASONS[number];
 
 /** The reason a Long Lunch offer for `id` carries. */
@@ -30,8 +31,8 @@ export function lunchOfferSponsor(why: unknown): LunchSponsorId | null {
   return LUNCH_SPONSOR_IDS.find(id => why === `lunch:${id}`) ?? null;
 }
 
-/** What a mission can bring back. Stage 2 adds `supporters`; `sponsorProgress` is The Long Lunch's (#1002). */
-export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress'] as const;
+/** What a mission can bring back. `sponsorProgress` is The Long Lunch's (#1002); `supporters` is Show and Tell's (#1001). */
+export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress', 'supporters'] as const;
 
 /** The first week a mission can leave: Round 1. */
 export const MISSION_FIRST_WEEK = 5;
@@ -51,7 +52,9 @@ export const MISSION_LONG_INJURY_WEEKS = 3;
 
 /** How a mission turns up at random (#996): its chance each week, and the weeks after
  *  it last turned up before it can turn up again. Playtest defaults: #547 owns them.
- *  The Long Lunch never turns up at random: a sponsor ready for lunch posts it. */
+ *  The Long Lunch never turns up at random: a sponsor ready for lunch posts it. Nor
+ *  does Show and Tell: an outreach day posts it for the week after (#1001), with no
+ *  gap of its own, so every outreach day can bring one. */
 export interface MissionOfferRule {
   chance: number;
   gapWeeks: number;
@@ -61,11 +64,13 @@ export const MISSION_OFFER_RULES: Readonly<Record<MissionId, MissionOfferRule>> 
   roundabout: { chance: 1 / 4, gapWeeks: 4 },
   bushBus: { chance: 1 / 8, gapWeeks: 6 },
   longLunch: { chance: 0, gapWeeks: 4 },
+  showAndTell: { chance: 0, gapWeeks: 0 },
 };
 
 /** What a mission brings back: a fixed sum, one recruit in the position group the coach
- *  asks for, or steps of a sponsor's bar (the sponsor its offer is for). */
-export type MissionRewardDef = { kind: 'cash'; amount: number } | { kind: 'recruit' } | { kind: 'sponsorProgress'; steps: number };
+ *  asks for, steps of a sponsor's bar (the sponsor its offer is for), or supporters. */
+export type MissionRewardDef = { kind: 'cash'; amount: number } | { kind: 'recruit' } | { kind: 'sponsorProgress'; steps: number }
+  | { kind: 'supporters'; amount: number };
 
 export interface MissionDef {
   id: MissionId;
@@ -88,6 +93,8 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
   bushBus: { id: 'bushBus', name: 'Two Weeks on the Bush Bus', short: 'Bush Bus', weeks: 2, who: 'first-grade', cost: { smarts: 16 }, reward: { kind: 'recruit' }, building: 'scoutOffice' },
   // Stage 3b (docs/specs/club-loop-stage-3b-sponsors.md, The Long Lunch): two steps with the sponsor that asked, for one of its sit-downs.
   longLunch: { id: 'longLunch', name: 'The Long Lunch', short: 'Long Lunch', weeks: 1, who: 'best', cost: {}, reward: { kind: 'sponsorProgress', steps: 2 }, building: 'sponsorBoard' },
+  // Stage 2 (docs/specs/club-loop-stage-2.md, Show and Tell; Leon, 4 December 2026): a school visit, the week after an outreach day.
+  showAndTell: { id: 'showAndTell', name: 'Show and Tell', short: 'Show & Tell', weeks: 1, who: 'first-grade', cost: { snags: 45 }, reward: { kind: 'supporters', amount: 90 }, building: 'canteen' },
 };
 
 /** What `missionId` costs. A Long Lunch costs one sit-down with the sponsor it is for (25, 30, 40 or 50 Snags); with no sponsor named, nothing. */
