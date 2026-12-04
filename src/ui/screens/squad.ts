@@ -405,6 +405,9 @@ function ensureSquadStyles(): void {
 
 /** The list's stylesheet (SuperCOOKED 31). */
 export const SQUAD_CSS = `
+/* On phones, shorten the summary before squeezing any tap target off the row. */
+.nrl-squad .nrl-screen-titles:has([data-squad-training]) > .nrl-screen-sub { min-width: 0; }
+.nrl-squad [data-squad-training] { flex: 0 0 auto; }
 /* Sized for a notched phone on its side too (844 less its safe bands): the name gives way first. */
 .nrl-squad .nrl-squad-list { --nrl-squad-cols: 36px minmax(7rem, 1fr) 2.75rem 5rem repeat(4, 2.5rem) 4.5rem 3.75rem; }
 .nrl-squad-list > .nrl-row, .nrl-squad-group { display: grid; grid-template-columns: var(--nrl-squad-cols); align-items: center; column-gap: 8px; }
