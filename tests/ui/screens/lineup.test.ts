@@ -29,6 +29,31 @@ describe('Lineup bench tiles (#600)', () => {
   });
 });
 
+describe('Reserves empty state (#1078)', () => {
+  it('explains an empty reserves list and leaves the bench usable', () => {
+    const s = getState();
+    const bench = s.lineup.bench.filter((id): id is string => id !== null).slice(0, 2);
+    expect(bench).toHaveLength(2);
+    const picked = new Set([...s.lineup.starters, ...bench]);
+    const squad = s.squad.filter((p) => picked.has(p.id));
+    expect(squad).toHaveLength(11);
+    setState({ squad, lineup: { ...s.lineup, bench } });
+
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const reserves = body.querySelector('[data-side-tab="reserves"]')!;
+    expect(reserves.textContent).toBe('Reserves 0');
+    reserves.click();
+    try {
+      expect(body.querySelector('.nrl-side-cards')!.textContent).toContain('No reserves. Everyone in the squad is in the nine or on the bench.');
+    } finally {
+      body.querySelector('[data-side-tab="bench"]')!.click();
+    }
+    expect(body.querySelector('[data-spot="b0"]')).not.toBeNull();
+    expect(body.querySelector('.nrl-side-cards')!.textContent).not.toContain('No reserves');
+  });
+});
+
 describe('Long press to swap on touch (#731 review)', () => {
   /** Fire `ev`'s listeners on a stub node, as the browser would. */
   const fire = (node: StubNode, ev: string): void => {
