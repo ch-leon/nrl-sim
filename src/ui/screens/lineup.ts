@@ -33,8 +33,7 @@ import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, positionFit,
   resolveLineup, sameSpot, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
-import { clubLoopOn } from '../../systems/clubLoop';
-import { squadMore, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
+import { squadMore, squadTabs, squadViewSeg } from './squad';
 import { ensureScreenStyles } from './recruit';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
@@ -625,7 +624,7 @@ export function openLineupScreen(): void {
   swapBtn.setAttribute('data-swap-start', '');
   swapBtn.title = 'Tap Swap, then the card to swap (or hold a card)';
 
-  const head = screenHead('', { lead: [squadTabs('lineup')], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, ...(clubLoopOn(getState()) ? [squadTrainingButton()] : []), squadMore()] });
+  const head = screenHead('', { lead: [squadTabs('lineup')], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
