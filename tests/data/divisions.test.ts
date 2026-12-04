@@ -8,7 +8,8 @@ import { createNewGame, getState, SAVE_VERSION } from '../../src/core/state';
 import { validateInput, isPlayer } from '../../src/core/saveValidation';
 import { validateCompetitions } from '../../src/data/competition';
 import { createDivisionWorld, divisionPairings, validateRegionalCareerProfile, type RegionalCareerProfile } from '../../src/data/divisions';
-import { overallRating, POSITIONS, shownStats } from '../../src/data/player';
+import { overallRating, shownStats } from '../../src/data/player';
+import { LINEUP_SLOTS } from '../../src/systems/lineup';
 
 beforeAll(async () => { await preparePack('uk'); });
 afterEach(() => { selectPack('au'); });
@@ -64,7 +65,7 @@ describe('authored regional career profiles', () => {
     ['impossible finals', (p: RegionalCareerProfile) => ({ ...p, divisions: p.divisions.map(d => ({ ...d, finalsSize: 16 })) })],
     ['short calendar', (p: RegionalCareerProfile) => ({ ...p, slotCount: 15 })],
     ['infinite target', (p: RegionalCareerProfile) => ({ ...p, divisions: p.divisions.map(d => ({ ...d, ratingMean: Infinity })) })],
-    ['invalid squad size', (p: RegionalCareerProfile) => ({ ...p, startingSquad: { ...p.startingSquad, size: 13 } })],
+    ['invalid squad size', (p: RegionalCareerProfile) => ({ ...p, startingSquad: { ...p.startingSquad, size: 9 } })],
   ])('rejects %s before generating a world', (_name, change) => {
     const p = change(copy());
     expect(validateRegionalCareerProfile(p, AU_PACK).length).toBeGreaterThan(0);
@@ -117,14 +118,15 @@ describe('dormant regional world construction', () => {
     selectPack(pack.id);
     const world = createDivisionWorld(profile, pack, 573, player);
     expect(world.clubs).toHaveLength(24);
-    expect(world.squad).toHaveLength(20);
+    // A new Local career starts small (Leon, 4 Dec 2026): a star and one first-grader for each place in the nine.
+    expect(world.squad).toHaveLength(10);
     expect(world.clubs.find(c => c.id === 'player')).not.toHaveProperty('squad');
     // The Big Three (#840) carry 18-player squads; every other rival carries 20.
     expect(Object.keys(world.bigThree!)).toHaveLength(3);
     expect(world.clubs.filter(c => c.id !== 'player').every(c => c.squad?.length === (c.id in world.bigThree! ? 18 : 20))).toBe(true);
     const allPlayers = [...world.squad, ...world.clubs.flatMap(c => c.squad ?? [])];
-    expect(allPlayers).toHaveLength(474);
-    expect(new Set(allPlayers.map(p => p.id)).size).toBe(474);
+    expect(allPlayers).toHaveLength(464);
+    expect(new Set(allPlayers.map(p => p.id)).size).toBe(464);
     expect(allPlayers.every(p => isPlayer(p))).toBe(true);
     expect(allPlayers.every(p => p.xp === 0 && p.level === 1 && p.unspentPoints === 0)).toBe(true);
     expect(allPlayers.every(p => shownStats(p.position).every(key => p.ceilings[key]! >= p.stats[key]))).toBe(true);
@@ -133,7 +135,7 @@ describe('dormant regional world construction', () => {
       expect(pack.names.first).toContain(first);
       expect(pack.names.last).toContain(last);
     }
-    for (const position of POSITIONS) expect(world.squad.filter(p => p.position === position).length).toBeGreaterThanOrEqual(2);
+    for (const position of new Set(LINEUP_SLOTS)) expect(world.squad.filter(p => p.position === position).length).toBeGreaterThanOrEqual(LINEUP_SLOTS.filter(x => x === position).length);
     expect(world.divisions.map(d => d.rank)).toEqual([0, 1, 2]);
     expect(world.instances).toHaveLength(3);
     expect(world.instances.flatMap(i => i.fixtures)).toHaveLength(168);

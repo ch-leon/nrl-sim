@@ -19,14 +19,14 @@ function squad(): Mem[] {
 }
 
 describe('forfeitRisk', () => {
-  it('stops when the next player fixture would be forfeited (fit < SQUAD_MIN)', () => {
-    const r = forfeitRisk({ fitCount: SQUAD_MIN - 1, playerFixturePending: true });
+  it('stops only when nobody is fit, so the match would be forfeited', () => {
+    const r = forfeitRisk({ fitCount: 0, playerFixturePending: true });
     expect(r?.kind).toBe('forfeit');
-    expect(r?.text).toContain(`need ${SQUAD_MIN}`);
+    expect(r?.text).toContain('No fit players');
   });
 
-  it('does not stop at exactly SQUAD_MIN fit players', () => {
-    expect(forfeitRisk({ fitCount: SQUAD_MIN, playerFixturePending: true })).toBeNull();
+  it('does not stop for a short squad: no minimum, the club plays a man down', () => {
+    for (const fitCount of [1, 5, 8, SQUAD_MIN - 1, SQUAD_MIN]) expect(forfeitRisk({ fitCount, playerFixturePending: true })).toBeNull();
   });
 
   it('does not stop when there is no pending player fixture', () => {

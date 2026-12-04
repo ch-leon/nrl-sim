@@ -7,7 +7,7 @@ import { acknowledgeNativeCheckpoint, nativeCheckpointRequired } from '../core/s
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import type { ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeEngines } from '../data/individualChallenges';
-import { derbyDecisionDue, challengeActionProblem, challengeCover, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
+import { derbyDecisionDue, challengeActionProblem, changeChallenge, currentIndividualChallenge, dueIndividualChallenge,
   refuseChallenge, type ChallengeAction, type ChallengeRefusal, type ChallengeResult } from './individualChallenges';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
@@ -103,6 +103,5 @@ export function challengeAdvanceProblem(state:GameState):string|null {
   if (!challengeOutcomeVisible(state,r.editionId)) return 'Confirm the saved contest checkpoint on this device before advancing.';
   if (r.status==='coaching') return r.contest && challengeEngines[r.contest.engineVersion]?.status==='retired'
     ? 'Resolve the interrupted contest before advancing.' : 'Resume coaching the contest before advancing the club week.';
-  const projection = challengeCover(state,r.editionId,r.participantId);
-  return projection.coverCount < 13 ? 'Arrange enough legal club cover before advancing the contest week.' : null;
+  return null;
 }

@@ -102,6 +102,8 @@ export interface PlayerSnap {
   legs?: number;
   /** In the sin bin (#71): standing on the touchline, out of the play. */
   binned?: boolean;
+  /** A place the side has no man for (a short-handed squad): counted as binned, but not drawn at all. */
+  absent?: boolean;
   /** Jogging toward the touchline on spent legs to be interchanged. */
   interchanging?: boolean;
 }

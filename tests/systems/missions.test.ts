@@ -214,12 +214,15 @@ describe('who can go', () => {
     const ranked = [...s.squad].sort((a, b) => overallRating(b) - overallRating(a));
     expect(firstGradeIds(s.squad)).toEqual(new Set(ranked.slice(0, 9).map(p => p.id)));
     // Everyone rated the same: the nine youngest, then squad order.
-    const same = s.squad.map((p, i) => ({ ...p, position: s.squad[0]!.position, stats: s.squad[0]!.stats, age: i === 15 ? 19 : 25 }));
-    expect([...firstGradeIds(same)]).toEqual([same[15]!.id, ...same.slice(0, 8).map(p => p.id)]);
+    // (A new career starts with 10 players, so the youngest is the last man.)
+    const youngest = s.squad.length - 1;
+    const same = s.squad.map((p, i) => ({ ...p, position: s.squad[0]!.position, stats: s.squad[0]!.stats, age: i === youngest ? 19 : 25 }));
+    const nine = (ps: typeof same) => [ps[youngest]!.id, ...ps.filter((_, i) => i !== youngest).map(p => p.id)].slice(0, 9);
+    expect([...firstGradeIds(same)]).toEqual(nine(same));
     // An injured or suspended player gives up his place.
     same[0]!.injuredWeeks = 2;
     same[1]!.suspendedWeeks = 1;
-    expect([...firstGradeIds(same)]).toEqual([same[15]!.id, ...same.slice(2, 10).map(p => p.id)]);
+    expect([...firstGradeIds(same)]).toEqual([same[youngest]!.id, ...same.slice(2, youngest).map(p => p.id)].slice(0, 9));
   });
 
   it('refuses a player outside the best nine', async () => {
@@ -296,7 +299,7 @@ describe('who can go', () => {
     expect(missionOptions(out).map(o => o.block)).toEqual([{ reason: 'out', missionId: 'roundabout' }]);
   });
 
-  it('refuses cover when a camper and a mission together would leave 12 for a match', async () => {
+  it('does not refuse for cover: a camper and a mission together may leave 12 or fewer for a match (4 Dec 2026)', async () => {
     await leagueCareer();
     const s = until(4);
     const camp = currentSkillsCamp(s)!;
@@ -314,15 +317,13 @@ describe('who can go', () => {
       next.squad = next.squad.map(p => keep.has(p.id) ? { ...p, injuredWeeks: 0, suspendedWeeks: 0 } : { ...p, injuredWeeks: 9 });
       return next;
     };
-    // 15 fit: 13 left once the camper and the goer are away.
-    expect(previewMission(leave(15), 'roundabout', goer.id).ok).toBe(true);
-    // 14 fit: 12 left.
-    const short = leave(14);
-    const refused = previewMission(short, 'roundabout', goer.id);
-    expect(refused).toMatchObject({ ok: false, reason: 'no-cover', block: { reason: 'no-cover', cover: 12, match: { week: 5 } },
-      message: expect.stringMatching(/one short for Round 1 v /) });
-    // The camp's own projection counts the same 12 for that week.
-    expect(projectCampDeparture(short, { participantId: goer.id }, 5, undefined, 'none').coverCount).toBe(12);
+    // A new career has 10 players: with the camper and the goer away, 8 are left for the match. There is no
+    // cover rule (4 Dec 2026), so the mission still goes; the club plays a man down.
+    const short = leave(15);
+    expect(short.squad.length).toBeLessThan(13);
+    expect(previewMission(short, 'roundabout', goer.id)).toMatchObject({ ok: true });
+    // The camp's own projection still counts who would be left for that week.
+    expect(projectCampDeparture(short, { participantId: goer.id }, 5, undefined, 'none').coverCount).toBe(short.squad.length - 2);
   });
 
   it('counts a mission that is out against a later camp or contest cover check in every week it covers', async () => {

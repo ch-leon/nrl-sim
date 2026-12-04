@@ -58,7 +58,8 @@ function checkSeller(state: GameState, sellerId: string, playerId: string, fee: 
   const agreement = contractActionView(state, p!).deal;
   if (!agreement || (careerActionClock(state).structural && agreement.startSeason > season) || agreement.endSeason < season || !p!.clubHistory) return refuse('no-contract', 'There is no current agreement to transfer.');
   if ((p!.emergencyDealEndSeason ?? 0) >= season) return refuse('scholarship', 'An emergency scholarship cannot generate transfer proceeds.');
-  if (seller.squad.length <= SQUAD_MIN) return refuse('squad-min', `The selling squad cannot drop below ${SQUAD_MIN}.`);
+  // Your own club has no minimum squad: a coach may sell down and live with it. A rival keeps a playable side.
+  if (sellerId !== state.clubId && seller.squad.length <= SQUAD_MIN) return refuse('squad-min', `The selling squad cannot drop below ${SQUAD_MIN}.`);
   // Receiving proceeds may reduce an existing negative balance. Only the buyer
   // spends cash, and that side must still fund the entire fee without debt.
   if (!validMoney(fee) || !Number.isSafeInteger(seller.cash) || !Number.isSafeInteger(seller.cash + fee)) return refuse('invalid-funds', 'The selling balance or transfer fee is invalid.');

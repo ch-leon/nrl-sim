@@ -255,10 +255,10 @@ describe('soak columns (N12.1)', () => {
     expect(s2).toMatchObject({ season: 2, runs: 2, finals: 0.5, finalsAppearances: 1.5, premierships: 0.5, nearRivalGames: 9, nearRivalWinRate: 0.11 });
   });
 
-  it('counts the rounds forfeited short of 13 fit, per season and in the summary (finding 20)', () => {
-    // A club short of 13 fit forfeits. Since #285 the Academy calls up juniors first, but never
-    // past SQUAD_CAP: a full squad with all but 12 hurt (and money enough that nobody is sold)
-    // forfeits until they heal. The soak said "No problems" over whole seasons of 0-0-24.
+  it('counts the rounds forfeited with nobody fit, per season and in the summary (finding 20)', () => {
+    // A club with nobody fit forfeits (4 Dec 2026: a club with 1-12 fit now plays a man down instead).
+    // A full squad all hurt (and money enough that nobody is sold) forfeits until they heal.
+    // The soak said "No problems" over whole seasons of 0-0-24.
     const shortAtTheCap = (hurtWeeks: number): SoakResult => {
       createNewGame('Short', 12);
       initLeague(getState());
@@ -266,7 +266,7 @@ describe('soak columns (N12.1)', () => {
       const squad = Array.from({ length: SQUAD_CAP }, (_, i) => {
         const p = s0.squad[i % s0.squad.length]!;
         const copy = i < s0.squad.length ? p : { ...p, id: `${p.id}-${i}`, name: `${p.name} ${i}` };
-        return { ...copy, injuredWeeks: i < 12 ? 0 : hurtWeeks };
+        return { ...copy, injuredWeeks: hurtWeeks };
       });
       return runSoak({ seed: 12, seasons: 1, mode: 'idle', fromSave: { ...s0, squad, money: 10_000_000 } });
     };

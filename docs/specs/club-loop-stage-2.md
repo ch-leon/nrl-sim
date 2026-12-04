@@ -277,7 +277,7 @@ the range outreach days give (20 to 45 Snags for +30 or +60).
   toast come with the slot, as the weekly payout's do. The preview names the count
   before and after and any milestone it reaches; the receipt keeps the supporters it
   added (90, or fewer only at the top).
-- **Small squads.** Unlike the other missions, Show and Tell has no cover rule: a
+- **Small squads.** No mission has a cover rule (there is no minimum squad): a
   squad with fewer than 13 fit can still send one of its best nine (all of them, with
   fewer than nine fit), and play the week's match short. Managing that is the
   coach's job; nobody is filled in. Only a squad with nobody fit can't send anyone.

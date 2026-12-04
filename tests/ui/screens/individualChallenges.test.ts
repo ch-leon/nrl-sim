@@ -225,7 +225,7 @@ it('withholds watched and batch results after a failed native acknowledgement, t
 });
 
 
-it('explains insufficient club cover in the finished report and decision chip', () => {
+it('does not hold the contest week for club cover: a short club is not blocked (no cover rule, 4 Dec 2026)', () => {
   installCoaching();
   const finished = changeChallenge(getState(),'showground',{kind:'finish'});
   if (!finished.ok) throw Error(finished.message);
@@ -234,9 +234,8 @@ it('explains insufficient club cover in the finished report and decision chip', 
   loadState({...finished.state, squad:finished.state.squad.map(p=>p.id===participantId ? p : {...p,injuredWeeks:++available <= 12 ? 0 : 2,suspendedWeeks:0})});
   expect(record().status).toBe('ready-for-interval');
   const d = opened();
-  expect(d.words()).toContain('Arrange enough legal club cover before advancing the contest week.');
-  expect(decisionChipItems(getState())[0]!.note).toContain('club cover');
-  expect(decisionChipItems(getState())[0]!.note).not.toContain('coaching decision');
+  expect(d.words()).not.toContain('club cover');
+  expect(decisionChipItems(getState())[0]?.note ?? '').not.toContain('club cover');
 });
 
 it.each([[71.99999999999999,'72'],[71.125,'71.13']])('formats settled XP %s without floating-point tails', (effectiveXp,shown) => {

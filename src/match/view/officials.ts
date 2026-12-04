@@ -232,10 +232,10 @@ export function binSeat(side: Side, n = 0): { x: number; y: number } {
  * side's sin-bin seat by the bench. Anyone else (and a binned man still walking off): null.
  */
 export function binnedSpot(p: PlayerSnap, s: Snapshot): { x: number; y: number } | null {
-  if (!p.binned) return null;
+  if (!p.binned || p.absent) return null;
   if (Math.min(p.y, FIELD_WIDTH - p.y) > BENCH.arrivedM) return null;
   // The second man of a side in the bin takes the next seat along.
   let n = 0;
-  for (const q of s.players) if (q.binned && q.side === p.side && q.slot < p.slot) n++;
+  for (const q of s.players) if (q.binned && !q.absent && q.side === p.side && q.slot < p.slot) n++;
   return binSeat(p.side, n);
 }

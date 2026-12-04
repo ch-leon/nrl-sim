@@ -17,7 +17,7 @@ const big = BIG_THREE['au-career-3x8']!;
 export const AU_CAREER_PROFILE: RegionalCareerProfile = {
   id: 'au-career-3x8', version: 1, pack: 'au', slotCount: 25,
   calendarSlots: INITIAL_CALENDAR, trialSlots: INITIAL_TRIAL_SLOTS,
-  startingDivisionId: 'au-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 20 },
+  startingDivisionId: 'au-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 10 },
   clubs: [
     ...AU_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string], ...(c.home ? { home: { ...c.home } } : {}) })),
     { id: 'rival-au-bellbirds', name: 'Bendigo Bellbirds', colors: ['#365c52', '#f1c870'] },

@@ -48,7 +48,7 @@ it('expiry closes a spell while activating renewal preserves it', () => {
 
 import { clearSeasonHooks, clearTickHooks, advanceWeeks } from '../../src/core/time';
 import { registerAgingSystem } from '../../src/systems/aging';
-import { registerYouthSystem, callUpJuniors } from '../../src/systems/youth';
+import { registerYouthSystem } from '../../src/systems/youth';
 import { WEEKS_PER_SEASON } from '../../src/config';
 import { makeRng } from '../../src/utils/rng';
 it('archives retirees and retains older unsigned Academy people across annual intakes', () => {
@@ -62,10 +62,6 @@ it('archives retirees and retains older unsigned Academy people across annual in
   expect(getState().freeAgents.find(p => p.id === unsigned.id)?.age).toBe(unsigned.age + 1);
   expect(validatePlayerPopulation(getState())).toBeNull();
   clearSeasonHooks(); clearTickHooks();
-});
-it('injuries and bans never create new people', () => {
-  const s = getState();
-  expect(callUpJuniors(makeRng(1), s.squad.map(p => ({ ...p, injuredWeeks: 9, suspendedWeeks: 9 })), 3, 1, 10)).toEqual([]);
 });
 
 import { rolloverRivalPopulation, rivalSigningTick } from '../../src/systems/rivals';
@@ -128,7 +124,7 @@ it('reserves every queued rival promise before making discretionary renewals', (
     expect(next.capAccount!.protectedIds).toEqual([]);
   }
 });
-it('repairs one expiry vacancy even when that unsigned player retires in the same rollover', () => {
+it('leaves an expiry vacancy empty, even when that unsigned player retires in the same rollover (no fill-in)', () => {
   clearSeasonHooks(); clearTickHooks();
   registerEconomySystem(); registerAgingSystem(); registerYouthSystem();
   const s = getState(), lost = s.squad[0]!;
@@ -140,10 +136,8 @@ it('repairs one expiry vacancy even when that unsigned player retires in the sam
   const archived = after.playerPopulation.retired.find(p => p.id === lost.id)!;
   expect(archived.age).toBe(38);
   expect(archived.clubHistory.spells.slice(-1)[0]).toMatchObject({ departure: 'expiry', end: { season: 2, week: 1 } });
-  expect(after.squad).toHaveLength(13);
-  const scholarship = after.squad.filter(p => p.emergencyForPlayerId === lost.id);
-  expect(scholarship).toHaveLength(1);
-  expect(scholarship[0]!.emergencyDealEndSeason).toBe(2);
+  expect(after.squad).toHaveLength(12);
+  expect(after.squad.some(p => p.emergencyForPlayerId !== undefined)).toBe(false);
   expect(validatePlayerPopulation(after)).toBeNull();
   expect(importSave(JSON.stringify(after)).ok).toBe(true);
   clearSeasonHooks(); clearTickHooks();

@@ -5,7 +5,7 @@
 // loop that gathers these inputs lives in ./advance.ts.
 
 import { activeLeague, onPackChange } from '../content';
-import { ECON, MORALE, ON_FIELD, SEASON_ROUNDS, WEEKS_PER_SEASON, SQUAD_MIN } from '../config';
+import { ECON, MORALE, ON_FIELD, SEASON_ROUNDS, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney } from '../utils/money';
 
 /** How far a multi-advance runs. */
@@ -44,20 +44,19 @@ const EXPIRING_WEEKS = MORALE.EXPIRING_WEEKS;
 // ── Pre-week: forfeit risk ─────────────────────────────────────────────────
 
 /**
- * Stop before a week whose player fixture is short of fit men. The tick calls up
- * Academy juniors to make SQUAD_MIN (N14.3; a forfeit only when the squad is
- * full), so checking before the tick is the only point where the player can
- * sign someone better instead.
+ * Stop before a week whose player fixture has nobody fit to play it. There is no
+ * minimum squad (a short club plays a man down), so only an empty fit list
+ * stops the week: that match would be forfeited.
  */
 export function forfeitRisk(input: {
   fitCount: number;
   playerFixturePending: boolean;
 }): StopReason | null {
   if (!input.playerFixturePending) return null;
-  if (input.fitCount >= SQUAD_MIN) return null;
+  if (input.fitCount > 0) return null;
   return {
     kind: 'forfeit',
-    text: `Only ${input.fitCount} fit (need ${SQUAD_MIN}) — the Academy will call up juniors unless you sign players.`,
+    text: 'No fit players — this week\'s match would be forfeited. Sign someone or wait for a player to heal.',
   };
 }
 

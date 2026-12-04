@@ -171,8 +171,8 @@ export interface SeasonSample extends GapSample {
   /** The games behind nearRivalWinRate (each rival is met once or twice in 24 rounds). */
   nearRivalGames: number;
   /**
-   * Rounds the player forfeited, short of SQUAD_MIN fit at kick-off (QA finding 20):
-   * a squad run down by expiries or sales that cannot sign forfeits every round, 0-0-24.
+   * Rounds the player forfeited, with nobody fit at kick-off (QA finding 20; a short
+   * squad now plays a man down, so only a club with no fit player forfeits, 0-0-24).
    */
   forfeits: number;
   // bestNine / rivalMean / rivalRange (GapSample), madeFinals and the near-rival

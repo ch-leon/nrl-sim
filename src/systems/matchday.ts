@@ -18,7 +18,7 @@ import { recordLeagueMatchGear, registerTickHook, weekHeld, TICK_ORDER, type Wee
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
-import { FORFEIT_SCORE, SQUAD_MIN, SEASON_ROUNDS, difficultyMultipliers } from '../config';
+import { FORFEIT_SCORE, SEASON_ROUNDS, difficultyMultipliers } from '../config';
 import { recordAcademyStart } from './academyClub';
 import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixtures';
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
@@ -138,7 +138,7 @@ export function resumePlayerMatch(): boolean {
  * return the toast lines to announce. Only the player's own side is applied —
  * rivals have no GameState Player rows. The caller emits the toasts so they can
  * be held until playback reaches full-time (same no-spoiler rule as the result).
- * Does not touch forfeit / SQUAD_MIN / bankruptcy flows.
+ * Does not touch forfeit / bankruptcy flows.
  */
 function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: ReadonlySet<string>): string[] {
   const own = injuries.filter((inj) => inj.teamId === PLAYER_ID);
@@ -189,7 +189,7 @@ export function fitSquadCount(squad: readonly { injuredWeeks: number; suspendedW
 }
 
 /**
- * Forfeit result when the player cannot field SQUAD_MIN fit players.
+ * Forfeit result when the player has no fit players at all.
  * Opponent is awarded FORFEIT_SCORE; player scores 0.
  */
 export function forfeitResult(
@@ -313,15 +313,15 @@ export function registerPlayerMatchSystem(): void {
 
     const absent = awayPlayerIds(state);
     const fit = fitSquadCount(state.squad.filter(p => !absent.has(p.id)));
-    if (fit < SQUAD_MIN) {
+    // No minimum squad (Leon, 4 Dec 2026): a short club plays short, a man down or with an empty
+    // bench. Only a club with nobody fit at all cannot take the field and forfeits.
+    if (fit === 0) {
       const result = forfeitResult(fixture);
       const applied = hasStructuralCalendar(state) ? finaliseCalendarFixture(getState(), fixture, result, true) : applyResult(getState(), { ...fixture, unplayed: true }, result);
       commitMatchState(applied);
       bus.emit('ui:notify', {
         text:
-          fit === 0
-            ? `No fit players — ${fixtureNoticeLabel(state, fixture)} forfeited (${result.homeScore}–${result.awayScore}).`
-            : `Only ${fit} fit (need ${SQUAD_MIN}) — ${fixtureNoticeLabel(state, fixture)} forfeited (${result.homeScore}–${result.awayScore}).`,
+          `No fit players — ${fixtureNoticeLabel(state, fixture)} forfeited (${result.homeScore}–${result.awayScore}).`,
         kind: 'danger',
       });
       return;

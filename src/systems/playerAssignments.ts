@@ -94,10 +94,8 @@ export function projectCampDeparture(
   else if (others.has(id)) reason = 'The player already has a commitment for this week.';
   else if (player.injuredWeeks > 0) reason = 'The player is injured and must be fit before departure.';
   else if ((player.suspendedWeeks ?? 0) > 0) reason = `The player is suspended and cannot attend ${title}.`;
-  const minimum = CAMP_RULES.minSquad;
+  // No minimum squad: a short club plays a man down, so the trip is never refused for cover.
   const remaining = fit.filter((p) => p.id !== id).length;
-  if (!reason && remaining < minimum)
-    reason = `Only ${remaining} players can cover the fixture. ${title} requires ${minimum}.`;
   const side = reason ? selected : resolveLineup(state.lineup, squad, new Set([...others, id]));
   const cover = reason
     ? null
@@ -182,13 +180,6 @@ export function campDisposalProblem(state: GameState, playerId: string): string 
   for (const r of clubReservations(state)) {
     if (r.away && r.title === CAMP_RULES.title) return 'Finish the Skills Camp interval before changing the squad.';
     if (playerId === r.playerId) return r.away ? `This player is away at ${r.title}.` : `Cancel this player’s ${r.title} booking before moving him.`;
-    // Every week the trip covers: one for the camp and the contests, one or two for a mission (#997).
-    for (let week = r.week; week <= r.lastWeek; week++) {
-      const projection = (outgoingId?: string) => projectCampDeparture(state,{participantId:r.playerId},week,outgoingId,r.id,r.title);
-      const after = projection(playerId);
-      if (after.coverCount < CAMP_RULES.minSquad && after.coverCount < projection().coverCount)
-        return `Arrange enough cover for ${r.title} before moving this player.`;
-    }
   }
   return null;
 }

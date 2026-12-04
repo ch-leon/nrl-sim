@@ -10,12 +10,13 @@ import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer'
 beforeAll(async () => { await preparePack('uk'); });
 afterEach(() => { setCareerNamespace(null); selectPack('au'); });
 // Captured from immutable main 03812a1618b80fbc1348bd6b0966b3df704e9b7a, then
-// re-captured once when the Premier Big Three changed the authored world (#840).
+// re-captured once when the Premier Big Three changed the authored world (#840), and again on 4 Dec 2026
+// when a new career's own club started with 10 players (au was 54aa6992…, uk was 7ee60842…).
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
 // The save format version, the new, empty reward ledger and the club loop are checked separately.
 const baseline = {
-  au: '54aa6992461b37b97d2df6f1185b504a8cb73b0e92196187602130d1e9d7071f',
-  uk: '7ee60842d46827c978eeca8c2085f037888a7e327e4901c6a32a43f90a6c8a70',
+  au: '1d3c1623a937e3f8bb47320f5c208e88c8468e39cfc04a5205c14e61e7086e76',
+  uk: '489097758958db9ada0d96d512549e34ba34d21566eebadd3dd5f6b5e5f3b44c',
 };
 it.each(['au', 'uk'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   selectPack(pack); setCareerNamespace(DEV_TEST_PREFIX);

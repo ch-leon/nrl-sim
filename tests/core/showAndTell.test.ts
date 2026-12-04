@@ -240,8 +240,7 @@ describe('small squads', () => {
     const s = offered(squadOf(armed(getState()), 10, 1));
     const free = missionCandidates(s, 'showAndTell').filter(c => !c.block);
     expect(free).toHaveLength(9);
-    // The other missions keep the camp's cover rule; Show and Tell does not (#1001).
-    expect(missionCandidates(s, 'roundabout').find(c => c.block)?.block?.reason).toBe('no-cover');
+    // No mission has a cover rule since the minimum squad went (4 Dec 2026).
     const preview = previewMission(s, 'showAndTell', free[0]!.player.id);
     if (!preview.ok) throw Error(preview.message);
     expect(preview.preview.matches.length).toBeGreaterThan(0);
