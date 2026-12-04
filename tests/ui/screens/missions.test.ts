@@ -197,6 +197,20 @@ describe('the screen lists', () => {
     expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
   });
 
+  it('shows the earliest school visit and whether the Canteen is in place', () => {
+    install({ offers: [], extra: s => ({ facilities: s.facilities.filter(f => f.defId !== 'canteen') }) });
+    open();
+    const tell = () => q('[data-missions-more-row="showAndTell"]')!;
+    expect(tell().words()).toContain('from Week 5');
+    expect(tell().querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Canteen.');
+    closeScreen();
+    install({ offers: [], extra: s => ({ facilities: [...s.facilities.filter(f => f.defId !== 'canteen'),
+      { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 }] }) });
+    open();
+    expect(tell().words()).toContain('In place: Canteen.');
+    expect(tell().querySelector('[data-mission-needs]')).toBeNull();
+  });
+
   it('the last few receipts, newest first', () => {
     install({ offers: [], extra: s => {
       const now = count(s);
@@ -614,6 +628,7 @@ describe('Show and Tell (#1001)', () => {
     expect(card.words()).toContain('The local primary wants a first-grader for Show and Tell.');
     expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
+    expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');
     expect(card.querySelector('[data-term-back]')!.words()).toContain('+90 supporters (1,200 → 1,290)');
     send('showAndTell');
     expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
