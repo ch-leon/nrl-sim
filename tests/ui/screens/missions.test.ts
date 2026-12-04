@@ -634,6 +634,16 @@ describe('Show and Tell (#1001)', () => {
     expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
   });
 
+  it('shows a 26-Snag bank and 19-Snag shortfall on the school visit offer', () => {
+    installTell(26);
+    open();
+    const card = offerCard('showAndTell');
+    expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
+    expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('26');
+    expect(card.querySelector('[data-mission-why]')!.textContent).toBe('Need 19 more Snags.');
+    expect((card.querySelector('[data-mission-send="showAndTell"]') as unknown as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('the confirm counts Snags and supporters; sending him takes 45 Snags; CALL HOME says they stay spent', () => {
     installTell();
     open();
