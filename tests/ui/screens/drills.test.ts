@@ -98,15 +98,37 @@ describe('Squad opens Drills', () => {
     install({ electrolytes: 4, smarts: 0 });
     const paddock = getState().facilities[0]!;
     openFacilityPopup(paddock);
-    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute costs 8 Electrolytes per player. Bank: 4.');
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute costs 8 Electrolytes per session. Bank: 4.');
     closeModal();
     setState({ clubLoop: { ...getState().clubLoop, electrolytes: 8 } });
     openFacilityPopup(paddock);
-    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute is ready: 8 Electrolytes per player.');
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 8 Electrolytes per session.');
     body().querySelector('[data-paddock-drills]')!.click();
     const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
     expect(tile.attrs['aria-checked']).toBe('true');
     expect(tile.querySelector('[data-drill-why]')).toBeNull();
+  });
+
+  it('quotes the sponsor price at the Paddock and charges once for two players', () => {
+    install({ electrolytes: 6, smarts: 0 });
+    const s = getState();
+    const paddock = s.facilities[0]!;
+    const board = { id: 'drill-board', defId: 'sponsorBoard' as const, level: 1 as const, x: 4, y: 0 };
+    install({ electrolytes: 6, smarts: 0 }, { facilities: [paddock, board],
+      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+    openFacilityPopup(paddock);
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Electrolytes per session.');
+    body().querySelector('[data-paddock-drills]')!.click();
+    const screen = body().querySelector('[data-drills-screen]')!;
+    const players = screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs)).slice(0, 2);
+    expect(players).toHaveLength(2);
+    for (const player of players) player.click();
+    screen.querySelector('[data-drills-run]')!.click();
+    const dialog = body().querySelector('[data-drills-dialog]')!;
+    expect(amount(dialog, 'electrolytes')).toBe('6');
+    dialog.querySelector('[data-drills-confirm]')!.click();
+    expect(getState().clubLoop.electrolytes).toBe(0);
+    expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(0);
   });
 
   it('a Card Week career has no Drills', () => {
