@@ -265,8 +265,8 @@ export function openSupportersScreen(): HTMLElement | null {
     cancel.setAttribute('data-outreach-cancel', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Book ${day.name}`, 'data-outreach-dialog': '' } },
       el('h2', { text: `Book ${day.name}?` }),
-      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, false)),
-      el('p', { class: 'nrl-drills-status', text: outreachMissionForecast(getState(), preview.snagsAfter), attrs: { 'data-outreach-mission-forecast': '' } }),
+      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, false),
+        el('p', { class: 'nrl-drills-status', text: outreachMissionForecast(getState(), preview.snagsAfter), attrs: { 'data-outreach-mission-forecast': '' } })),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm)), { region: true, class: 'nrl-drills-modal' });
     confirm.focus();
