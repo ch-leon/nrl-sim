@@ -33,7 +33,7 @@ describe('annual population owners', () => {
     const state = careerFixture();
     const input = {...state, season: 2, week: 1, squad: state.squad.slice(0, 8)};
     const before = structuredClone(input);
-    const youth = applyAnnualYouth(input, 26);
+    const youth = applyAnnualYouth(input);
     expect(youth.ok).toBe(true); if (!youth.ok) return;
     expect(youth.state.squad).toEqual(input.squad);
     expect(youth.state.freeAgents.length - input.freeAgents.length).toBe(3);
@@ -41,18 +41,6 @@ describe('annual population owners', () => {
     expect(youth.state.playerPopulation.lastAcademyIntakeSeason).toBe(2);
     expect(applyAnnualYouth(youth.state)).toEqual({ok: true, state: youth.state, notices: []});
     expect(input).toEqual(before);
-  });
-  it('rejects the complete youth candidate if emergency birth admission exhausts IDs', () => {
-    const s = careerFixture();
-    const input = {...s, season: 2, week: 1, squad: s.squad.slice(0, 8),
-      playerPopulation: {...s.playerPopulation, nextPlayerOrdinal: Number.MAX_SAFE_INTEGER - 4}};
-    // An expiring player supplies a genuine vacancy; ordinary intake fits but
-    // the scholarship cannot get a durable ID, so neither batch can commit.
-    const expired = expirePlayerDeals({...input, squad: [...input.squad, {...s.squad[8]!, deal: {...s.squad[8]!.deal!, endSeason: 1}}]}).state;
-    const before = structuredClone(expired);
-    const youth = applyAnnualYouth(expired);
-    expect(youth).toMatchObject({ok: false, state: expired, notices: []});
-    expect(expired).toEqual(before);
   });
   it('reports rival market admission exhaustion and preserves input, store and primary RNG', () => {
     const s = careerFixture();
@@ -76,17 +64,17 @@ describe('annual population owners', () => {
     expect(legacyRng.next()).toBe(makeRng(checked.rngSeed).next());
     expect(checkedRng.state()).toBe(456); expect(input).toEqual(before);
   });
-  it('uses the supplied annual interval for a genuine scholarship and never repeats its receipt', () => {
+  it('makes no fill-in signing when a deal expires: the squad stays as short as it is', () => {
     const s = careerFixture();
-    const lost = s.squad[0]!;
     const input = {...s, season: 2, week: 1, squad: s.squad.slice(0, 13).map((p, i) => ({...p,
       deal: {salary: 1000, startSeason: 1, endSeason: i === 0 ? 1 : 3}}))};
     const expired = expirePlayerDeals(input).state;
-    const youth = applyAnnualYouth(expired, 26);
+    expect(expired.squad).toHaveLength(12);
+    const youth = applyAnnualYouth(expired);
     expect(youth.ok).toBe(true); if (!youth.ok) return;
-    expect(youth.state.squad.filter(p => p.emergencyForPlayerId === lost.id)).toHaveLength(1);
-    expect(youth.state.squad.find(p => p.emergencyForPlayerId === lost.id)?.contractWeeks).toBe(26);
-    expect(applyAnnualYouth(youth.state, 26).state).toBe(youth.state);
+    expect(youth.state.squad).toEqual(expired.squad);
+    expect(youth.state.squad.some(p => p.emergencyForPlayerId !== undefined)).toBe(false);
+    expect(applyAnnualYouth(youth.state).state).toBe(youth.state);
   });
 
   it('rejects ordinary youth birth admission without changing state or intake receipts', () => {

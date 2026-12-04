@@ -31,9 +31,20 @@ export function scrumPack(onField: readonly PackMember[]): ScrumPack {
   const covers = [3, 1, 2, FULLBACK].flatMap(slot => active(slot) ?? [])
     .sort((a, b) => shoveOf(b) - shoveOf(a));
   const half = active(KICKER)?.slot ?? FIVE_EIGHTH;
-  const hooker = active(HOOKER)?.slot ?? active(PROP)?.slot ?? covers.shift()!.slot;
-  const prop = hooker !== PROP && active(PROP) ? PROP : covers.shift()!.slot;
-  const secondRow = active(8)?.slot ?? covers.shift()!.slot;
+  // A side that is short (a man down for the match, or several: a club with no minimum squad) can run out of
+  // cover. The pack then takes the next empty slot, whose absent man shoves at half strength at most.
+  const taken = new Set<number>();
+  const next = (): number => {
+    const slot = covers.shift()?.slot ?? [HOOKER, PROP, 8, 3, 1, 2, FULLBACK, 0, 4, 5, 6, 7].find(s => !taken.has(s))!;
+    taken.add(slot);
+    return slot;
+  };
+  const hooker = active(HOOKER)?.slot ?? active(PROP)?.slot ?? next();
+  taken.add(hooker);
+  const prop = hooker !== PROP && active(PROP) ? PROP : next();
+  taken.add(prop);
+  const secondRow = active(8)?.slot ?? next();
+  taken.add(secondRow);
   return { prop, hooker, secondRow, half };
 }
 

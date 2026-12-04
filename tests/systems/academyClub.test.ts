@@ -70,7 +70,7 @@ it.each(['AU', 'GB'])('uses the same cards and cap in %s but gives Academy the p
   const local = await prepareLeagueCareer(request);
   const academy = await prepareLeagueCareer({ ...request, startingClub: 'academy' });
   expect(academy.roguelite!.opening).toEqual(local.roguelite!.opening);
-  expect(local.squad).toHaveLength(20);
+  expect(local.squad).toHaveLength(10); // Local Club starts with 10 (4 Dec 2026; was 20). The Academy preset keeps 17.
   expect(academy.squad).toHaveLength(17);
   expect(academy.lineup.bench).toHaveLength(4);
   const juniors = academy.squad.filter(player => player.age <= 21);

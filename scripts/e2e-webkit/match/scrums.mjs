@@ -57,7 +57,7 @@ export async function runScrums(browser) {
     await page.evaluate(plays => {
       window.restoreScrumClock();
       const s = window.__nrlState();
-      s.rngSeed = 475;
+      s.rngSeed = 479; // 4 Dec 2026: was 475; the 10-player start changed which match and scrum seed 475 plays
       s.playbook.owned = [...plays];
       s.lineup.plays = [...plays];
       s.settings.keyMoments = false;

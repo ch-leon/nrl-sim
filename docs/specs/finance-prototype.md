@@ -233,6 +233,11 @@ That allowance shrinks when protected contracts end or depart; it cannot be
 spent on stronger new deals. A renewal is a new promise and must fit the base
 plus normal purchased/earned allowances. Display protected excess separately.
 
+**Superseded 4 Dec 2026:** the player's club has no registration minimum and gets
+no emergency scholarships (a short club plays a man down; see
+`docs/hub/features.md`). Rivals are still topped up to 13 so they stay playable.
+The text below is kept as the history of the old rule.
+
 Maintain the current 13-player registration minimum and pack squad cap (currently
 30), not a newly assumed limit. If unavoidable retirement/expiry leaves fewer
 than 13, permit only enough low-grade one-season Academy/emergency deals to

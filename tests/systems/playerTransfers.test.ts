@@ -65,9 +65,11 @@ describe('funded player transfers', () => {
       expect(getState()).toBe(before);
     } finally {setActiveSlot(originalSlot);}
   });
-  it('refuses minimum squads and restricted emergency grants', () => {
+  it('does not refuse a thin squad (no minimum, 4 Dec 2026) but still refuses restricted emergency grants', () => {
     const { s, p } = fixture(); s.squad = s.squad.slice(0, 13);
-    expect(quotePlayerSale(s, p.id)).toMatchObject({ ok: false, reason: 'squad-min' });
+    expect(quotePlayerSale(s, p.id)).toMatchObject({ ok: true });
+    const thin = fixture(); thin.s.squad = thin.s.squad.slice(0, 11);
+    expect(quotePlayerSale(thin.s, thin.p.id)).toMatchObject({ ok: true });
     const f = fixture(); f.p.emergencyDealEndSeason = f.s.season;
     expect(quotePlayerSale(f.s, f.p.id)).toMatchObject({ ok: false, reason: 'scholarship' });
   });

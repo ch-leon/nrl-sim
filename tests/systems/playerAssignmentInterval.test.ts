@@ -361,11 +361,14 @@ it('retains the report when a camper retires and an older season’s draw is pru
     expect(migrateState(altered).ok, suffix).toBe(false);
   }
 }, 30000);
-it('refuses sale, direct release and even a previously captured Undo for both the booked participant and necessary cover', () => {
+it('refuses sale, direct release and even a previously captured Undo for the booked participant, and holds nobody else back (no cover rule)', () => {
   const { player, start } = setup();
   const others = start.squad.filter((p) => p.id !== player.id).slice(0, 13);
   setState({ squad: [player, ...others].map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 })) });
-  for (const person of getState().squad.slice(0, 2)) {
+  // There is no cover rule (4 Dec 2026): only the booked participant is held; a squad-mate is free to be sold.
+  expect(quotePlayerSale(getState(), getState().squad[1]!.id)).not.toMatchObject({ ok: false, reason: 'assignment' });
+  expect(releasePlayer(getState(), getState().squad[1]!.id)).not.toMatchObject({ ok: false, reason: 'assignment' });
+  for (const person of getState().squad.slice(0, 1)) {
     const live = getState();
     expect(quotePlayerSale(live, person.id)).toMatchObject({ ok: false, reason: 'assignment' });
     expect(releasePlayer(live, person.id)).toMatchObject({ ok: false, reason: 'assignment' });

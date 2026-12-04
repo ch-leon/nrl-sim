@@ -23,7 +23,9 @@ export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 
 
 /** Screens reached from the dock: what shows its content, and what must stay on screen. */
 const NAV_SCREENS = [
-  { id: 'squad', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['[data-squad-more]', '[data-sort-menu]'], more: '.nrl-grid-body' },
+  { id: 'squad', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['[data-squad-more]', '[data-sort-menu]'], more: '.nrl-grid-body',
+    // A 10-player start (4 Dec 2026) spreads the list across four group headings, so a short landscape phone shows three whole player rows in the first screenful rather than four.
+    minRows: 3 },
   { id: 'lineup', box: '.nrl-screen-region', rows: '.nrl-lineup-field .nrl-pcard', card: '.nrl-lineup-field', primary: ['[data-auto-pick]', '[data-swap-start]', '[data-squad-more]'] },
   { id: 'recruit', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['.nrl-grid-body > :first-child .nrl-row-action'] },
   // The league sheet shares the phone with the events column, so two whole rows is the bar.
@@ -1059,6 +1061,11 @@ export async function runLongNames(browser) {
         const picked = new Set([...s.lineup.starters, ...s.lineup.bench]);
         const startersAndBench = s.squad.filter((p) => picked.has(p.id));
         s.squad = [...startersAndBench, ...s.squad.filter((p) => !picked.has(p.id)).slice(0, 16 - startersAndBench.length)];
+        // A 10-player start has no spare reserves: clone up to 16 so the summary still reads 16/16 fit.
+        while (s.squad.length < 16) {
+          const src = startersAndBench[s.squad.length % startersAndBench.length];
+          s.squad.push({ ...src, id: `long-reserve-${s.squad.length}`, name: `Reserve ${s.squad.length}`, deal: src.deal ? { ...src.deal } : src.deal });
+        }
         const positions = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'];
         for (const [slot, id] of s.lineup.starters.entries()) {
           const player = s.squad.find((p) => p.id === id);
@@ -1089,6 +1096,7 @@ export async function runLongNames(browser) {
           const labels = await page.evaluate(() => {
             const summary = document.querySelector('.nrl-lineup-summary');
             const range = document.createRange();
+            if (!summary) return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length, fit: false, names: ['', ''] };
             range.selectNodeContents(summary);
             const r = range.getBoundingClientRect();
             const sub = summary.parentElement.getBoundingClientRect();

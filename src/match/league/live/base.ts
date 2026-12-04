@@ -1,7 +1,7 @@
 import type { ControlInput } from '../controls';
 import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
-import { FIELD_LENGTH, MID_X, MID_Y, clampToGround, inGoal } from '../../core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround, inGoal } from '../../core/field';
 import { makeBody, maxSpeedFor } from '../../core/body';
 import { flightAt, type BallState } from '../../core/ball';
 import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
@@ -369,6 +369,7 @@ export abstract class LiveBase {
     this.players = [...this.buildSide(home, 'home', energy), ...this.buildSide(away, 'away', energy)];
     this.homeOn = this.players.slice(0, PLAYERS);
     this.awayOn = this.players.slice(PLAYERS);
+    this.refreshOnField();
     // A tired start in the lab finds the bench rested unless the sheet sets his legs.
     const benchEnergy = energy < 1 ? Math.max(energy, BENCH.recoverCap) : 1;
     this.bench = { home: benchOf(home, benchEnergy), away: benchOf(away, benchEnergy) };
@@ -414,12 +415,36 @@ export abstract class LiveBase {
   private buildSide(sheet: TeamSheet, side: Side, defaultEnergy: number): Player[] {
     const roster = sheet.roster ?? [];
     const used = new Set<number>();
+    // A short roster (fewer than nine fit) must leave empty the places the lineup left empty: match every
+    // slot by position first, and only then give the leftover men to the slots still unfilled. A full roster
+    // keeps the original single pass, so full-strength matches are untouched.
+    const chosen: number[] = [];
+    if (roster.length < ROLES.length) {
+      ROLES.forEach((role, slot) => {
+        const k = roster.findIndex((r, j) => !used.has(j) && r.position === role.name);
+        chosen[slot] = k;
+        if (k >= 0) used.add(k);
+      });
+      ROLES.forEach((_, slot) => {
+        if (chosen[slot]! >= 0) return;
+        const k = roster.findIndex((_r, j) => !used.has(j));
+        chosen[slot] = k;
+        if (k >= 0) used.add(k);
+      });
+      used.clear();
+    }
     return ROLES.map((role, slot) => {
-      let i = roster.findIndex((r, k) => !used.has(k) && r.position === role.name);
-      if (i < 0) i = roster.findIndex((_, k) => !used.has(k));
-      if (i >= 0) used.add(i);
+      let i: number;
+      if (roster.length < ROLES.length) i = chosen[slot]!;
+      else {
+        i = roster.findIndex((r, k) => !used.has(k) && r.position === role.name);
+        if (i < 0) i = roster.findIndex((_, k) => !used.has(k));
+        if (i >= 0) used.add(i);
+      }
       const entry = roster[i];
-      const energy = entry?.startingEnergy ?? defaultEnergy;
+      // A short-handed side (fewer than nine fit, no minimum squad) plays the empty slots a man down all match.
+      const absent = entry === undefined && (sheet.shortHanded ?? 0) > 0;
+      const energy = absent ? 0 : entry?.startingEnergy ?? defaultEnergy;
       const stats = statsOf(entry);
       const traits = entry?.traits ? [...entry.traits] : [];
       const stamina = entry?.stats?.stamina ?? 50;
@@ -438,7 +463,7 @@ export abstract class LiveBase {
         energy,
         drain: drainRate(stamina, traits),
         gassed: energy < FATIGUE.spentAt,
-        body: makeBody({ x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
+        body: makeBody(absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: MID_Y }, maxSpeedFor(stats.speed), { x: this.dirOf(side), y: 0 }),
         odometer: 0,
         react: null, // set at build so every player has one shape: added later it slowed the whole sim by a third
         pose: 'idle',
@@ -467,8 +492,8 @@ export abstract class LiveBase {
         subSpot: { x: MID_X, y: 1 },
         subFresh: false,
         impact: null,
-        binUntilS: -1,
-        binSpot: { x: MID_X, y: 1 },
+        binUntilS: absent ? Infinity : -1,
+        binSpot: absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: 1 },
       };
     });
   }

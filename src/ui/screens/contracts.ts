@@ -12,7 +12,7 @@ import { careerActionClock } from '../../core/season';
 import { bus } from '../../core/events';
 import { getState, type Player } from '../../core/state';
 import { overallRating, playerStars } from '../../data/player';
-import { DEFAULT_PLAYER_COLORS, SQUAD_MIN } from '../../config';
+import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { POSITION_SHORT } from '../../systems/lineup';
@@ -40,7 +40,6 @@ const REASONS: Record<string, string> = {
   'over-cap': 'Not enough salary-cap room.',
   'already-renewed': 'A renewal is already queued.',
   'not-final-season': 'A renewal waits until the last season of his deal.',
-  'squad-min': `Squad can't go below ${SQUAD_MIN}.`,
   'not-found': 'Player not found.',
   'no-buyer': 'No club has bought him. Nothing was changed.',
 };

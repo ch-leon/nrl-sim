@@ -51,7 +51,8 @@ it('projects medical recovery before kickoff and expiry of bans after it, with t
   s.squad[1]!.injuredWeeks = 1;
   expect(projectCampDeparture(s, { participantId })).toMatchObject({ reason: null, fitCount: 13 });
   s.squad[1]!.suspendedWeeks = 1;
-  expect(projectCampDeparture(s, { participantId }).reason).toBeTruthy();
+  // No cover rule (4 Dec 2026): a short side is not a reason to refuse the camp.
+  expect(projectCampDeparture(s, { participantId }).reason).toBeNull();
   s.squad[1]!.suspendedWeeks = 0;
   s.squad[0]!.injuredWeeks = 1;
   expect(projectCampDeparture(s, { participantId })).toMatchObject({ fitCount: 14 });

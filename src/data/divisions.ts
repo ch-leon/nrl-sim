@@ -98,7 +98,7 @@ export function validateRegionalCareerProfile(profile: RegionalCareerProfile, pa
   if (profile.divisions.length === 0 || assigned.size !== clubIds.size + 1 || !assigned.has('player') || [...clubIds].some(id => !assigned.has(id))) problems.push('career club coverage');
   const s = profile.startingSquad;
   if (!rating(s.firstGrade) || !integer(s.depthGap, 0) || s.firstGrade - s.depthGap < 1 || !integer(s.heroes, 0)
-    || !integer(s.size, pack.league.squadMin, pack.league.squadCap) || s.size < s.heroes + 2 * POSITIONS.length) problems.push('starting squad');
+    || !integer(s.size, 1, pack.league.squadCap) || s.size < s.heroes + LINEUP_SLOTS.length) problems.push('starting squad');
   return problems;
 }
 
@@ -153,12 +153,15 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   const starting = profile.startingSquad;
   const firstGrade = starting.firstGrade + difficultyMultipliers(difficulty).startRating;
   const depth = firstGrade - starting.depthGap;
+  // The nine who start first (a star, then one first-grade man for each place in the nine),
+  // then depth: one of each position, then spares. A small squad is just the front of this list.
   const plan: { target?: number; position?: Position }[] = [
     ...Array.from({ length: starting.heroes }, () => ({})),
-    ...POSITIONS.map(position => ({ target: firstGrade, position })),
+    ...LINEUP_SLOTS.map(position => ({ target: firstGrade, position })),
     ...POSITIONS.map(position => ({ target: depth, position })),
   ];
   while (plan.length < starting.size) plan.push({ target: depth });
+  plan.length = starting.size;
   const generated = rng.shuffle(plan).map(slot => ({
     ...(slot.target === undefined ? generatePlayer(rng, { quality: 'star' }) : generatePlayerAround(rng, slot.target, slot.position ? { position: slot.position } : {})),
     career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1,

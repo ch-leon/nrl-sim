@@ -43,7 +43,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const clock = careerActionClock(next);
   const expiry = expirePlayerDeals(next, clock.duration);
   const aging = agePlayerPopulation(expiry.state);
-  const youth = applyAnnualYouth(aging.state, clock.duration);
+  const youth = applyAnnualYouth(aging.state);
   if (!youth.ok) throw new Error(youth.error);
   const rivals = rolloverRivalPopulationChecked(youth.state);
   if (!rivals.ok) throw new Error(rivals.error);

@@ -23,7 +23,7 @@ import { getState, setState, type GameState, type Player, type PlayerStats, type
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip } from '../../data/traits';
-import { PROGRESSION, MORALE, SQUAD_CAP, SQUAD_MIN } from '../../config';
+import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
 import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
@@ -181,8 +181,6 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
   const start = queued?.startSeason ?? (p.deal && p.deal.endSeason >= clock.season ? p.deal.endSeason + 1 : clock.season);
   const changed = p.deal && ask.salary !== p.deal.salary ? ` ${ask.why}.` : '';
   const blocked = renewalRefusal(state, p);
-  const atMin = state.squad.length <= SQUAD_MIN;
-  const minWhy = `Squad at the minimum (${SQUAD_MIN})`;
   const terms = releaseTerms(p, clock.season, clock.week, clock.duration);
   const short = state.money < terms.payout;
   const sale = quotePlayerSale(state, p.id);
@@ -209,10 +207,10 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
       id: 'release',
       label: `Release · ${fmtMoney(terms.payout)}`,
       detail: `Frees ${fmtMoney(terms.capFreed)} of this season's cap${terms.nextCapFreed ? ` and ${fmtMoney(terms.nextCapFreed)} next season` : ''}. No signing fee back.`,
-      enabled: !atMin && !short && !campReleaseBlock,
+      enabled: !short && !campReleaseBlock,
       danger: true,
       confirm: 'Really release?',
-      ...(campReleaseBlock ? { why: campReleaseBlock } : atMin ? { why: minWhy } : short ? { why: `Not enough cash. Releasing him costs ${fmtMoney(terms.payout)}.` } : {}),
+      ...(campReleaseBlock ? { why: campReleaseBlock } : short ? { why: `Not enough cash. Releasing him costs ${fmtMoney(terms.payout)}.` } : {}),
     },
   ];
 }
@@ -495,7 +493,6 @@ const FAILURE: Record<string, string> = {
   'already-renewed': 'A renewal is already queued.',
   'not-final-season': 'A renewal waits until the last season of his deal.',
   'no-buyer': 'No club has bought him. Nothing was changed.',
-  'squad-min': `Squad can't go below ${SQUAD_MIN}.`,
 };
 
 /** Run an action through the system function that owns it. */

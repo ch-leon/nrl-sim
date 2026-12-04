@@ -25,7 +25,7 @@ export interface LeagueShape {
   setTackles: number;
   /** Points awarded to the non-forfeiting side (config FORFEIT_SCORE). */
   forfeitScore: number;
-  /** Fit players needed to field a side (config SQUAD_MIN). */
+  /** A full match-day side, nine and a bench of four (config SQUAD_MIN). Not enforced on the player's club; rivals are kept at or above it. */
   squadMin: number;
   /** Most players a squad may hold (config SQUAD_CAP). */
   squadCap: number;

@@ -106,7 +106,7 @@ Behaviour:
     not "solvent" on borrowed money), on the same line (`board loan
     repaid`). The Contracts screen says "on a board loan"; the Finance P&L notes it
     under the board's row.
-  - N14.3: before a round the club would forfeit (fewer than `SQUAD_MIN` fit), the
+  - N14.3 (superseded 4 Dec 2026: there is no minimum squad, `callUpJuniors` is gone and a short side plays a man down; a forfeit is only for nobody fit): before a round the club would forfeit (fewer than `SQUAD_MIN` fit), the
     Academy **calls up** juniors to make the side (`systems/youth.ts`,
     `callUpJuniors`). They are generated at the Academy's level (no Academy: the lowest
     band) and signed at the junior wage to the season's end; there is no fee. A
@@ -247,7 +247,7 @@ The Build menu, the facility popup and the Guide's Money page quote it at the cl
 reputation. Nothing in the soak builds a Sponsor Board, so the soak does not see it.
 
 **The cascade (N14.3).** One forced sale a week, a board loan for a renewal in debt (up to
-$50,000 a season, repaid at the rollover), and an Academy call-up before a forfeit. In the
+$50,000 a season, repaid at the rollover), and an Academy call-up before a forfeit (the call-up was removed on 4 Dec 2026). In the
 matrix soak (20 seeds × 5 seasons) forfeits went from up to 16 a season (idle Hard season
 3) to none in any mode. Most had not been debt: expiries and retirements left fewer than
 13 fit. The numbers are in `docs/status/2026-10-living.md` (N14.3).

@@ -54,8 +54,12 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     let reserveId: string | undefined;
     if (preset) {
       const halves = world.squad.filter(p => p.position === 'halfback').sort((a,b) => overallRating(b)-overallRating(a));
-      const [starter, reserve] = halves;
-      if (!starter || !reserve) throw new Error('The derby squad needs two halfbacks.');
+      // A small opening squad may hold fewer than two halfbacks: the derby takes the weakest other men
+      // for the missing places (their stats and position are replaced below, their id and name kept).
+      const weakest = world.squad.filter(p => !halves.includes(p)).sort((a,b) => overallRating(a)-overallRating(b));
+      const starter = halves[0] ?? weakest.shift();
+      const reserve = halves[1] ?? weakest.shift();
+      if (!starter || !reserve) throw new Error('The derby squad needs two players for the halfback places.');
       participantId = starter.id;
       reserveId = reserve.id;
       world.squad = world.squad.map(p => {

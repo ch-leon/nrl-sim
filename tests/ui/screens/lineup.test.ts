@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubDocument, type StubNode } from '../stubDom';
-import { createNewGame, getState } from '../../../src/core/state';
+import { createNewGame, getState, setState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
 import { overallRating, playerStars } from '../../../src/data/player';
 import { starsLabel } from '../../../src/ui/parts';
@@ -82,5 +82,25 @@ describe('Pitch tile names', () => {
     const labels = lineup.starters.slice(0, 4).map((_, slot) =>
       body.querySelector(`[data-spot="s${slot}"]`)!.querySelector('.nrl-pcard-name')!.textContent);
     expect(labels).toEqual(['FB · A. Trescothick', 'W1 · A. Trescothick', 'W2 · A. Trescothick', 'B. Trescothick']);
+  });
+});
+
+
+describe('a short bench with a free reserve', () => {
+  it('still shows nine pitch tiles and the summary when the saved bench is topped up on open', () => {
+    const s = getState();
+    const starters = s.lineup.starters.filter((id): id is string => id !== null);
+    const benchKeep = s.lineup.bench[0]!;
+    expect(s.squad.some((p) => !starters.includes(p.id) && p.id !== benchKeep)).toBe(true);
+    setState({ lineup: { ...s.lineup, bench: [benchKeep] } });
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    for (let slot = 0; slot < 9; slot++) {
+      expect(body.querySelector(`[data-spot="s${slot}"]`), `starter tile s${slot}`).not.toBeNull();
+    }
+    const summary = body.querySelector('.nrl-lineup-summary');
+    expect(summary).not.toBeNull();
+    expect(summary!.textContent).toMatch(/9\/9 picked/);
+    expect(summary!.textContent).toMatch(/fit/);
   });
 });

@@ -208,7 +208,7 @@ A mission on offer takes a squad player who is:
 | `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
 | `not-first-grade` | The player is not one of the best nine |
 | `not-best` | The Long Lunch only: the player is not the club's highest-rated fit player |
-| `no-cover` | Sending him would leave fewer than 13 for a match (naming the match) |
+| ~~`no-cover`~~ | Removed 4 Dec 2026: there is no minimum squad, so a mission never refuses for cover; a short side plays a man down |
 
 `previewMission` also refuses `not-offered` (no open offer for the mission),
 `selection` (the player is not in the squad) and `ask` (the Bush Bus needs a position
@@ -246,11 +246,9 @@ in Week 6 and the Invitational in Week 14, as now.
 
 ### Cover and guards
 
-- **Cover.** The rule is the camp's: for every match in the weeks the mission covers
-  (a league match, or a cup tie the club is still in), at least 13 other squad
-  players must be fit to play, using the existing kickoff projection for known
-  injuries and bans, and counting everyone else who is away or booked that week.
-  Checked at the preview and again at confirm.
+- **Cover.** There is no cover rule (changed 4 Dec 2026, when the minimum squad went).
+  A mission is never refused because it leaves the club short: a short club plays a
+  man down. The player must still be fit, unsuspended, not away or booked.
 - **Lineup.** The away player stays in the squad and keeps his saved seat, captaincy
   and kicking; temporary cover fills in, as it does for a camp.
 - **Sale, release and Undo.** A player on a mission can't be sold or released, and
@@ -562,8 +560,8 @@ that open their existing booking screens.
   when someone's out for three weeks. Needs a Scout Office"); and the last few
   receipts.
 - **Sending one.** Pick the offer, pick the player (each shows why he can't go:
-  "Not a first-grader", "Booked for Skills Camp", "Leaves you one short for Round
-  6"), make the ask (a position group), then a confirm with every match missed, the
+  "Not a first-grader", "Booked for Skills Camp"; since 4 Dec 2026 there is no
+  "leaves you one short" refusal), make the ask (a position group), then a confirm with every match missed, the
   week he is back for, the price and the Smarts left. Cancel spends nothing.
 - **An offer turning up, or lapsing.** A News line and a toast. The grounds' Events
   list shows open offers with the weeks left, and whoever is out.

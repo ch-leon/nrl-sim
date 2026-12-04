@@ -354,7 +354,7 @@ describe('nothing is paid twice', () => {
 });
 
 describe('while he is away', () => {
-  it('he can\'t be sold, released or drilled, and nobody whose leaving breaks his cover can be sold or released', async () => {
+  it('he can\'t be sold, released or drilled; nobody else is held back, as there is no cover rule', async () => {
     await careerAt(6);
     testMission({ weeks: 2 });
     offerRoundabout();
@@ -367,14 +367,14 @@ describe('while he is away', () => {
       expect(quotePlayerSale(s, goer.id)).toMatchObject({ ok: false, reason: 'assignment' });
       expect(releasePlayer(s, goer.id)).toMatchObject({ ok: false, reason: 'assignment' });
       expect(drillCandidates(drillClub(s), 'chaseTheUte').find(c => c.player.id === goer.id)!.block).toBe('away');
-      // Leave 13 fit besides him: any of them leaving would leave 12.
-      const fit = s.squad.filter(p => p.id !== goer.id).slice(0, 13).map(p => p.id);
-      const tight: GameState = { ...s, squad: s.squad.map(p => p.id === goer.id || fit.includes(p.id)
-        ? { ...p, injuredWeeks: 0, suspendedWeeks: 0 } : { ...p, injuredWeeks: 9 }) };
-      expect(campDisposalProblem(tight, fit[0]!)).toBe('Arrange enough cover for Open the New Roundabout before moving this player.');
-      expect(quotePlayerSale(tight, fit[0]!)).toMatchObject({ ok: false, reason: 'assignment' });
+      // There is no cover rule (4 Dec 2026): with everyone else fit bar one crock, any of them may leave.
+      const others = s.squad.filter(p => p.id !== goer.id);
+      const crock = others[others.length - 1]!;
+      const tight: GameState = { ...s, squad: s.squad.map(p => p.id === crock.id ? { ...p, injuredWeeks: 9 }
+        : { ...p, injuredWeeks: 0, suspendedWeeks: 0 }) };
+      expect(campDisposalProblem(tight, others[0]!.id)).toBeNull();
+      expect(quotePlayerSale(tight, others[0]!.id)).not.toMatchObject({ ok: false, reason: 'assignment' });
       // An injured man's leaving breaks nothing.
-      const crock = tight.squad.find(p => p.injuredWeeks > 0)!;
       expect(campDisposalProblem(tight, crock.id)).toBeNull();
       playWeek();
     }

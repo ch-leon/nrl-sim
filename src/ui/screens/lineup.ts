@@ -452,8 +452,10 @@ export function openLineupScreen(): void {
     const trips = clubReservations(s);
     const today = resolveLineup(s.lineup, s.squad, away);
     if (today.changed) {
-      commitLineup(today.lineup);
-      return; // state:changed renders again
+      // Subscribe first (openLineupScreen): a short bench topped up from a reserve used to
+      // commit and return here before any listener was attached, leaving the pitch blank.
+      if (commitLineup(today.lineup)) return; // state:changed renders again
+      // Commit refused (a camp replay, or an away man): still draw today's side.
     }
     const lineup = s.lineup;
     fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
@@ -628,8 +630,8 @@ export function openLineupScreen(): void {
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
     head, ...(fatigueHead ? [fatigueHead] : []), body);
   openScreen(screen, onLineupClosed, 'lineup');
-  render();
   unsub = bus.on('state:changed', render);
+  render();
 }
 
 /** "J. Mere": the first initial and the surname, for a card (SuperCOOKED 30). */

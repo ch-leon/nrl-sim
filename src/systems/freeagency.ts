@@ -14,7 +14,7 @@ import { bus } from '../core/events';
 import { signingFeeQuote, type FinanceLevel } from '../data/financeRules';
 import { registerTickHook, TICK_ORDER, type TickContext } from '../core/time';
 import { SPECIAL_MAGNITUDE } from '../data/facility';
-import { LEAGUE, SQUAD_CAP, SQUAD_MIN, WEEKS_PER_SEASON } from '../config';
+import { LEAGUE, SQUAD_CAP, WEEKS_PER_SEASON } from '../config';
 import { capRoomFor, commitment, publishedCap, releaseTerms, salaryDemand, signForRestOfSeason, reconcileProtection } from './cap';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE } from './league';
@@ -180,12 +180,12 @@ export function signPlayer(state: GameState, playerId: string, opts: { toast?: b
 
 /**
  * Release a squad player. Pays a quarter of the salary still to run, and never
- * more than one year's salary. Refuses when the cash is short or the squad
- * would drop below the minimum, and then changes nothing. The signing fee is
+ * more than one year's salary. Refuses when the cash is short (there is no
+ * minimum squad), and then changes nothing. The signing fee is
  * not refunded. He returns to the pool without the deal, and without the
  * Academy rate.
  *
- * Reasons: 'not-found', 'squad-min', 'insufficient-funds'.
+ * Reasons: 'not-found', 'insufficient-funds'.
  */
 export function releasePlayer(state: GameState, playerId: string): SignResult {
   const s = getState();
@@ -197,9 +197,6 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
     return {ok:false,reason:'stale',message:'The squad changed. Review this release again.'};
   const clock = careerActionClock(s);
   if (!s.squad.some((p) => p.id === playerId)) return { ok: false, reason: 'not-found', message: 'Player not found.' };
-  if (s.squad.length <= SQUAD_MIN) {
-    return { ok: false, reason: 'squad-min', message: `The squad cannot drop below ${SQUAD_MIN}.` };
-  }
   const out = releasedState(s, playerId);
   if (!('state' in out)) return out;
   const { state: next, released, expired, terms, notices } = out;
@@ -216,8 +213,8 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
 
 /**
  * The release itself (pure): he leaves the squad for the pool with his payout
- * booked, and his salary leaves this season's cap. The squad minimum, a camp
- * booking and a held week are the caller's checks. Refuses (changing nothing)
+ * booked, and his salary leaves this season's cap. A camp
+ * booking and a held week are the caller's checks (there is no squad minimum). Refuses (changing nothing)
  * when he isn't in the squad, holds an unfinished emergency scholarship, or the
  * cash is short. The card week's swaps (#846) use it as well.
  */

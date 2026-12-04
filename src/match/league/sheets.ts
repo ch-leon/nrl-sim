@@ -154,6 +154,7 @@ export function teamSheetFromSquad(
     fitness,
     colors,
     roster: best.map(toRosterEntry),
+    ...(best.length < ON_FIELD ? { shortHanded: ON_FIELD - best.length } : {}),
     ...(bench.length > 0 ? { bench: bench.map(toRosterEntry) } : {}),
     ...(selection && picked.length > 0 ? { rotation: selection.rotation } : {}),
     // The coach's presets (N11): what this side plays; Balanced / Slide when he hasn't picked.

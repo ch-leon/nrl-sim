@@ -264,6 +264,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         ...(ph.kind === 'try' && scorer?.side === p.side ? { celebrationTick: ph.t0 } : {}),
         ...(p.react !== null && this.tick - p.react.tick < REACT_SNAP_TICKS ? { reactTick: p.react.tick, react: p.react.kind } : {}),
         ...(p.binUntilS >= 0 ? { binned: true } : {}),
+        ...(p.binUntilS === Infinity ? { absent: true } : {}),
         ...(BENCH.impact.on > 0 && p.subFor !== null && !p.hurt ? { interchanging: true } : {}),
       };
     });

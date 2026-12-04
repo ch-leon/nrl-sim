@@ -14,7 +14,7 @@ const big = BIG_THREE['uk-career-3x8']!;
 export const UK_CAREER_PROFILE: RegionalCareerProfile = {
   id: 'uk-career-3x8', version: 1, pack: 'uk', slotCount: 25,
   calendarSlots: INITIAL_CALENDAR, trialSlots: INITIAL_TRIAL_SLOTS,
-  startingDivisionId: 'uk-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 20 },
+  startingDivisionId: 'uk-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 10 },
   clubs: [
     ...UK_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string], ...(c.home ? { home: { ...c.home } } : {}) })),
     { id: 'rival-uk-buntings', name: 'Mossford Buntings', colors: ['#4c6144', '#e6d29e'] },

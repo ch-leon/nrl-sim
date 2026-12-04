@@ -15,8 +15,10 @@ export let SEASON_ROUNDS = league.seasonRounds;  // AU: 24, home & away vs 15 ri
 export let FINALS_WEEKS = league.finalsWeeks;    // AU: 3, weeks 25-27 if qualified
 export let WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
 export let SQUAD_CAP = league.squadCap;
-export let SQUAD_MIN = league.squadMin;          // cannot play a match below this (club management)
-/** Points awarded to the non-forfeiting side (fit squad < SQUAD_MIN). */
+// A full match-day side (nine and a bench of four). NOT a rule for the player's club: there is no
+// minimum squad, a short club plays a man down. Rivals are kept at or above it so they stay playable.
+export let SQUAD_MIN = league.squadMin;
+/** Points awarded to the non-forfeiting side when a club has nobody fit to play. */
 export let FORFEIT_SCORE = league.forfeitScore;
 /** Soft retirement age — chance ramps from here to RETIRE_HARD_AGE (GitHub #5). */
 export const RETIRE_SOFT_AGE = 34;
