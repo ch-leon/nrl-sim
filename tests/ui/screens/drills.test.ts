@@ -79,6 +79,36 @@ describe('Squad opens Drills', () => {
     expect(body().querySelector('[data-drills-screen]')).toBeNull();
   });
 
+  it('gives Squad a named Training route and separates free focus from paid Drills', () => {
+    install({ electrolytes: 8, smarts: 0 });
+    openSquadScreen('list');
+    const entry = body().querySelector('[data-squad-training]')!;
+    expect(entry.textContent).toBe('Training');
+    entry.click();
+    const dialog = body().querySelector('[data-squad-training-dialog]')!;
+    expect(dialog.words()).toContain('Free; changes what the squad works on each week.');
+    expect(dialog.words()).toContain('spend Electrolytes or Smarts');
+    expect(dialog.querySelectorAll('[data-training-focus]').some(b => b.attrs['aria-pressed'] === 'true')).toBe(true);
+    dialog.querySelector('[data-training-drills]')!.click();
+    expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
+    expect(getState().clubLoop.electrolytes).toBe(8);
+  });
+
+  it('points from the first Paddock to Chase the Ute before and after the bank reaches 8', () => {
+    install({ electrolytes: 4, smarts: 0 });
+    const paddock = getState().facilities[0]!;
+    openFacilityPopup(paddock);
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute costs 8 Electrolytes per player. Bank: 4.');
+    closeModal();
+    setState({ clubLoop: { ...getState().clubLoop, electrolytes: 8 } });
+    openFacilityPopup(paddock);
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute is ready: 8 Electrolytes per player.');
+    body().querySelector('[data-paddock-drills]')!.click();
+    const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
+    expect(tile.attrs['aria-checked']).toBe('true');
+    expect(tile.querySelector('[data-drill-why]')).toBeNull();
+  });
+
   it('a Card Week career has no Drills', () => {
     install({ electrolytes: 12, smarts: 5 });
     setState({ cardWeek: newCardWeek(5) });
