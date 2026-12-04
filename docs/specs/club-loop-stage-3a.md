@@ -10,8 +10,10 @@ and the sponsors spec (Stage 3b), which is written separately. Built so far: the
 ([#996](https://github.com/ch-leon/nrl-sim/issues/996)), send and return
 ([#997](https://github.com/ch-leon/nrl-sim/issues/997)), the Bush Bus with its
 recruit ([#998](https://github.com/ch-leon/nrl-sim/issues/998)), the Missions screen
-([#999](https://github.com/ch-leon/nrl-sim/issues/999)) and the QA coaches' missions with
-the checked season table ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)).
+([#999](https://github.com/ch-leon/nrl-sim/issues/999)), the QA coaches' missions with
+the checked season table ([#1000](https://github.com/ch-leon/nrl-sim/issues/1000)), Show and
+Tell ([#1001](https://github.com/ch-leon/nrl-sim/issues/1001)) and The Long Lunch
+([#1002](https://github.com/ch-leon/nrl-sim/issues/1002)).
 
 Stage 3a is missions and the scouts' mid-season list. Now and then a job turns up
 for one of the players: a ribbon to cut, a bus tour of the bush clubs. The coach can
@@ -20,9 +22,9 @@ without him. Separately, the coach can spend Smarts to send the scouts out for a
 recruit list mid-season, and it costs more each time in a season.
 
 It follows [Stage 1](club-loop-stage-1.md) and needs only Stage 1's currencies. Two
-more missions are named here that wait for [Stage 2](club-loop-stage-2.md)
+more missions are named here that waited for [Stage 2](club-loop-stage-2.md)
 (supporters) and Stage 3b (sponsors); this spec names their hooks and leaves what
-they pay to those stages. Scope is League careers with Card Week off (`clubLoopOn`).
+they pay to those stages. Both are now built. Scope is League careers with Card Week off (`clubLoopOn`).
 Nothing here touches the match engine. The numbers are playtest defaults;
 [#547](https://github.com/ch-leon/nrl-sim/issues/547) owns tuning.
 
@@ -75,7 +77,7 @@ A mission sends one player away and brings something back.
 - **Skills Camp and Big Mick's two contests are missions.** Their rules, dates and
   rewards do not change ([player assignments](player-assignments.md),
   [individual challenges](individual-challenges.md)). They are listed on the
-  Missions screen and counted in every cover check.
+  Missions screen.
 - Missions change no match input other than who is available, and stay out of the
   match engine.
 
@@ -90,7 +92,7 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 | Mick's Invitational (built) | One player | Week 14 | Free | XP, and cash and an honour for a win | Win Break the Line once | Shipped |
 | Open the New Roundabout | One player | 1 week | Free | $3,000 | Nothing | 3a |
 | Two Weeks on the Bush Bus | One player | 2 weeks | 16 Smarts | A recruit you can sign, in the position group you ask for | Scout Office | 3a |
-| Show and Tell (school visit) | One player | 1 week | Snags | Supporters | Canteen | After Stage 2 |
+| Show and Tell (school visit) | One player | 1 week | 45 Snags | 90 supporters | Canteen | [#1001](https://github.com/ch-leon/nrl-sim/issues/1001) (Stage 2's numbers) |
 | The Long Lunch (sponsor lunch) | The club's best player | 1 week | The Snags of one sit-down with that sponsor (25, 30, 40 or 50) | Two steps of that sponsor's bar | Sponsor Board | [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (Stage 3b's numbers) |
 
 - A mission that needs a building can turn up only while a copy of the building is
@@ -115,7 +117,7 @@ for every League slot that settles, in the same change as the weekly pay.
 | --- | --- |
 | Open the New Roundabout | At random: 1 chance in 4 each week, and not within four weeks of the last one |
 | Two Weeks on the Bush Bus | When a squad player picks up an injury of three weeks or more ("a bush club heard you're short"), or at random, 1 chance in 8 each week. Not within six weeks of the last one |
-| Show and Tell | Stage 2 decides (for example, after an outreach day or a milestone) |
+| Show and Tell | The week after an outreach day ([Stage 2](club-loop-stage-2.md), Show and Tell). Never at random, and no gap of its own. Not at 3,300 supporters |
 | The Long Lunch | When a sponsor with a longer bar is at least half won over, with two or more steps to go ([Stage 3b](club-loop-stage-3b-sponsors.md), The Long Lunch). Never at random, and not within four weeks of the last one |
 
 - **An offer stays open for three weeks:** the week it turns up and the next two.
@@ -204,7 +206,8 @@ A mission on offer takes a squad player who is:
 | `too-late` | It could not be back before the finals |
 | `locked` | The mission needs a building that is not placed (the Bush Bus's Scout Office) |
 | `signed`, `no-space` | The Long Lunch only (#1002): its sponsor has signed since the offer turned up, or its bar is one step short with every sign space taken, so the lunch would move nothing |
-| `short` | Too little Smarts (with how much more). The Long Lunch counts Snags |
+| `full` | Show and Tell only (#1001): supporters are at 3,300, so the visit would bring nobody |
+| `short` | Too little Smarts (with how much more). The Long Lunch and Show and Tell count Snags |
 | `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
 | `not-first-grade` | The player is not one of the best nine |
 | `not-best` | The Long Lunch only: the player is not the club's highest-rated fit player |
@@ -251,9 +254,8 @@ in Week 6 and the Invitational in Week 14, as now.
   man down. The player must still be fit, unsuspended, not away or booked.
 - **Lineup.** The away player stays in the squad and keeps his saved seat, captaincy
   and kicking; temporary cover fills in, as it does for a camp.
-- **Sale, release and Undo.** A player on a mission can't be sold or released, and
-  nobody whose leaving would break a mission's cover can be (`campDisposalProblem`,
-  widened).
+- **Sale, release and Undo.** A player on a mission can't be sold or released
+  (`campDisposalProblem`, widened). Nobody else is held back: there is no cover rule.
 - **Drills.** An away player can't be drilled (the existing `away` reason).
 - **Injuries and bans.** A mission rolls no injury or ban. The one recovery and
   discipline clock keeps running for an away player as it does today.
@@ -379,20 +381,42 @@ Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`
 ### Hooks for other stages
 
 A mission's reward has a kind. 3a builds `cash` and `recruit`. Two kinds were named
-and left empty; `sponsorProgress` is now built
-([#1002](https://github.com/ch-leon/nrl-sim/issues/1002)) and `supporters` still waits:
+and left empty; both are now built: `sponsorProgress`
+([#1002](https://github.com/ch-leon/nrl-sim/issues/1002)) and `supporters`
+([#1001](https://github.com/ch-leon/nrl-sim/issues/1001)).
 
 | Hook | Used by | The other stage decides |
 | --- | --- | --- |
-| Reward kind `supporters` | Show and Tell | How many supporters, the Snags price, and what makes it turn up (Stage 2's outreach numbers are the guide) |
+| Reward kind `supporters` | Show and Tell | How many supporters, the Snags price, and what makes it turn up ([Stage 2](club-loop-stage-2.md), Show and Tell: 45 Snags, 90 supporters, the week after an outreach day) |
 | Reward kind `sponsorProgress` | The Long Lunch | Which sponsor, how much progress, the Snags price, and what makes it turn up (Stage 3b) |
 | `postMissionOffer(state, missionId, why)` | Any stage | When its own events put a mission on offer |
 | A returned mission's receipt (`missionId`, who went) | Gear found on a mission (Stage 4) | What drops and when |
 
-Neither waiting mission needs a new part of the save: when Stage 2 and 3b build them,
-each adds its mission id to `MISSION_IDS` and its reward kind to the receipt and its
-check, and decides then whether that takes a new save version. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a
-supporter mission"; that hook is still free.
+Neither waiting mission needed a new part of the save: each added its mission id to
+`MISSION_IDS` and its reward kind to the receipt and its check, with no new save
+version. Stage 2 names its 2,400-supporter milestone (`awayBus`) for "a supporter
+mission"; Show and Tell turns up after an outreach day instead, so that hook is still
+free.
+
+**Show and Tell** is built ([#1001](https://github.com/ch-leon/nrl-sim/issues/1001));
+its numbers are in [Stage 2](club-loop-stage-2.md), Show and Tell. What it changed
+here:
+
+- `MISSION_IDS` has `showAndTell`, the offer reasons have `afterOutreach` (only Show
+  and Tell's, and Show and Tell's only), and the reward kinds have `supporters` (on a
+  receipt: `{ kind: 'supporters', amount }`, the supporters added, 0 to 90). No new
+  save version: the saved shape is the same, and a save from before outreach days
+  (v59) can't name it.
+- Its offer is posted through `postMissionOffer` as the slot settles, when an
+  outreach day ran in the slot just settled (`outreachDayLastWeek`, read off
+  `outreach.lastRun`), never by the dice.
+- One of the best nine goes for one week for 45 Snags. The preview names the
+  supporters before and after and any milestone they reach. On return the 90 land
+  by Stage 2's rule, as an outreach day's do (`supporterGain`, then
+  `settleMilestones`), in the slot's own change, so a milestone's News line comes
+  with it. At 3,300 an open offer can't be taken (`full`).
+- No mission has a cover rule (Cover and guards). Called home, the Snags stay spent; the
+  call-home confirm shows them, as for a lunch.
 
 **The Long Lunch** is built ([#1002](https://github.com/ch-leon/nrl-sim/issues/1002));
 its rules and numbers are in [Stage 3b](club-loop-stage-3b-sponsors.md), The Long
@@ -482,14 +506,15 @@ Stage 3a adds two parts to `GameState.clubLoop`.
 | `missions.offers` | The offers open now: for each, the mission's id, the calendar count (`elapsedIntervals`, counted as `lastPaidSlot` counts it) it turned up at, the count it lapses after, and why it turned up (`random`, or a trigger's name) |
 | `missions.lastOffered` | For each mission that has ever turned up: the slot it last turned up in, as `{ season, elapsedIntervals }` (save validation reads calendar counts season by season) |
 | `missions.out` | The mission that is away now, or `null`: the mission's id, the player's id and name, the season, the calendar count it left at, the weeks still to go (1 or 2), what was asked for (a position group, or `null`), and the Smarts paid |
-| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `{ kind: 'sponsorProgress', sponsorId, steps }` for The Long Lunch; `null` when called home) |
+| `missions.log` | A receipt for each mission that has ended: the mission, who went (id and the name at the time), the season, the counts it left and came back at, whether it was called home, and what it brought (`{ kind: 'cash', amount }`; `{ kind: 'recruit', playerId, playerName }`; `{ kind: 'sponsorProgress', sponsorId, steps }` for The Long Lunch; `{ kind: 'supporters', amount }` for Show and Tell; `null` when called home) |
 | `recruitRefresh` | `{ season, used }`: how many times the scouts have gone out in that season |
 
 Built in [#992](https://github.com/ch-leon/nrl-sim/issues/992): the types are `MissionsState` and its parts in
 `src/core/state.ts`, and the ids the save accepts are in `src/data/missions.ts`
 (`MISSION_IDS`: `roundabout`, `bushBus`; offer reasons `random`, `longInjury`;
 reward kinds `cash`, `recruit`; #1002 added `longLunch`, the four `lunch:` reasons
-and `sponsorProgress`, with no new save version). Offers are this season's: [#996](https://github.com/ch-leon/nrl-sim/issues/996)
+and `sponsorProgress`, and #1001 added `showAndTell`, `afterOutreach` and `supporters`,
+each with no new save version). Offers are this season's: [#996](https://github.com/ch-leon/nrl-sim/issues/996)
 lapses every open offer as the season's final slot settles, before the rollover.
 
 The Bush Bus recruit is an ordinary player in the open pool. He is pinned to the
@@ -756,8 +781,8 @@ Missions section of `src/qa/progressionReport.ts`):
   missions are parked until staff have a job worth missing: Certificate III in
   Pointing (the Assistant Coach on a coaching course, back with a set play) and Pub
   Trivia Night (the Welfare Manager, back with supporters and some Smarts).
-- Sponsors, and what the sponsor lunch pays (Stage 3b; the lunch itself is built, #1002). Supporters from a mission
-  (Stage 2 sets the amount). Gear found on a mission (Stage 4).
+- Sponsors, and what the sponsor lunch pays (Stage 3b; the lunch itself is built, #1002). What Show
+  and Tell pays (Stage 2; the mission itself is built, #1001). Gear found on a mission (Stage 4).
 - Any change to the Skills Camp or Big Mick's contests, their dates or their XP.
 - New fixed dates on the calendar, or new contest formats.
 - Longer recruitment talks or persuading a recruit with Snags.

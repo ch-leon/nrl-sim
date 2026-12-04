@@ -17,8 +17,12 @@ import {
 } from '../data/missions';
 import { SPONSORS, type SponsorId } from '../data/sponsors';
 import { freeAgentRange, generateFreeAgent, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
-import { clubLoopOn } from './clubLoop';
+import { milestonesPassed, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
+import { SUPPORTERS_TOP } from '../data/outreach';
+import { clubLoopOn, settleMilestones } from './clubLoop';
 import { fixtureText, type FatigueFixture } from './fatiguePreview';
+import { REP_MAX } from './league';
+import { fmtSupporters, SUPPORTERS_PER_REP, supporterCount } from './supporters';
 import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
 import { drawOpenCup } from './openCup';
@@ -50,6 +54,8 @@ export type MissionOptionBlock =
   | { reason: 'signed'; sponsor: SponsorId }
   /** The Long Lunch: its sponsor's bar is one step short and every sign space is taken, so a lunch would move nothing. */
   | { reason: 'no-space'; sponsor: SponsorId }
+  /** Show and Tell (#1001): the count is at the 3,300 top, so a school visit would bring nobody. */
+  | { reason: 'full' }
   | { reason: 'short'; currency: ClubCurrency; more: number };
 
 /** Why a player can't go. */
@@ -84,7 +90,34 @@ export type MissionRewardPreview =
    * (two, or one if only one is left or the board is full), the bar before and
    * after, and whether that signs the sponsor.
    */
-  | { kind: 'sponsorProgress'; sponsorId: LunchSponsorId; steps: number; stepsBefore: number; stepsAfter: number; sitDowns: number; signs: boolean };
+  | { kind: 'sponsorProgress'; sponsorId: LunchSponsorId; steps: number; stepsBefore: number; stepsAfter: number; sitDowns: number; signs: boolean }
+  /**
+   * Show and Tell (#1001): the supporters it adds as the club stands today (90, or
+   * fewer at the 3,300 top), the count before and after, and each milestone that
+   * count reaches with the supporters' club's Snags for it.
+   */
+  | ({ kind: 'supporters' } & SupporterGain);
+
+/** What `amount` supporters do to the club now, by Stage 2's rules: the count capped at the top, any milestone reached, its gift. */
+export interface SupporterGain {
+  amount: number;
+  supportersBefore: number;
+  supportersAfter: number;
+  milestones: readonly SupporterMilestone[];
+  gift: number;
+}
+
+/** `amount` supporters on top of the club's count, as an outreach day adds them (30 a reputation point, capped at the top). */
+export function supporterGain(state: Pick<GameState, 'reputation' | 'clubLoop'>, amount: number): SupporterGain & { reputationAfter: number } {
+  const supportersBefore = supporterCount(state.reputation);
+  const reputationAfter = Math.min(REP_MAX, state.reputation + amount / SUPPORTERS_PER_REP);
+  const supportersAfter = supporterCount(reputationAfter);
+  const reached = state.clubLoop.supporters.reached;
+  const fresh = milestonesPassed(supportersAfter).filter(id => !reached.includes(id));
+  const milestones = SUPPORTER_MILESTONES.filter(m => fresh.includes(m.id));
+  return { amount: Math.round(supportersAfter - supportersBefore), supportersBefore, supportersAfter, reputationAfter,
+    milestones, gift: milestones.reduce((n, m) => n + m.giftSnags, 0) };
+}
 
 export interface MissionPreview {
   missionId: MissionId;
@@ -182,6 +215,8 @@ export function missionOptionBlock(state: GameState, missionId: MissionId): Miss
     const bar = sponsorStepsPreview(state, sponsor, mission.reward.steps);
     if (bar.stepsAfter === bar.stepsBefore) return { reason: 'no-space', sponsor };
   }
+  // Show and Tell (#1001): at the top the whole town already comes, as for an outreach day.
+  if (mission.reward.kind === 'supporters' && supporterCount(state.reputation) >= SUPPORTERS_TOP) return { reason: 'full' };
   const price = missionPrice(state, missionId);
   const currency = CLUB_CURRENCIES.find(c => state.clubLoop[c] < price[c]);
   return currency ? { reason: 'short', currency, more: price[currency] - state.clubLoop[currency] } : null;
@@ -227,6 +262,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'locked': return `Needs a ${FACILITY_CATALOG[block.building].name}.`;
     case 'signed': return `${SPONSORS[block.sponsor].name} signed without the lunch. Nothing left to talk about.`;
     case 'no-space': return `The board is full, so lunch with ${SPONSORS[block.sponsor].name} would move nothing. Make a sign space first.`;
+    case 'full': return 'The whole town already comes. The kids will have to settle for the telly.';
     case 'short': return `Need ${block.more} more ${CURRENCY_NAME[block.currency]}.`;
     case 'away': return `Away at ${block.title}.`;
     case 'injured': return 'Injured.';
@@ -263,7 +299,12 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
   const price = missionPrice(state, missionId);
   let reward: MissionRewardPreview;
   if (mission.reward.kind === 'cash') reward = { kind: 'cash', amount: mission.reward.amount };
-  else if (mission.reward.kind === 'recruit')
+  else if (mission.reward.kind === 'supporters') {
+    // Show and Tell (#1001): the count, any milestone and its gift as they would land today.
+    const gain = supporterGain(state, mission.reward.amount);
+    reward = { kind: 'supporters', amount: gain.amount, supportersBefore: gain.supportersBefore, supportersAfter: gain.supportersAfter,
+      milestones: gain.milestones, gift: gain.gift };
+  } else if (mission.reward.kind === 'recruit')
     reward = { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) }, maxAge: bushBusMaxAge(state) };
   else {
     // The sponsor the offer is for; an offer with no sponsor in its reason can't be one the game posted.
@@ -342,7 +383,7 @@ export interface CallHomePreview {
   weeksToGo: 1 | 2;
   /** The Smarts already paid. Not refunded. */
   smartsPaid: number;
-  /** The Snags a Long Lunch was paid for. Not refunded either. */
+  /** The Snags a Long Lunch or Show and Tell was paid for. Not refunded either. */
   snagsPaid: number;
   /** The week he is back for: this one. */
   backWeek: number;
@@ -353,7 +394,9 @@ export function previewCallHome(state: GameState): { ok: true; preview: CallHome
   const out = clubLoopOn(state) ? state.clubLoop.missions.out : null;
   if (!out || out.season !== state.season) return { ok: false, reason: 'none', message: 'Nobody is away on a job.' };
   return { ok: true, preview: { missionId: out.missionId, playerId: out.playerId, playerName: out.playerName, season: out.season,
-    leftAt: out.leftAt, weeksToGo: out.weeksToGo, smartsPaid: out.smartsPaid, snagsPaid: lunchSnagsPaid(state), backWeek: state.week } };
+    leftAt: out.leftAt, weeksToGo: out.weeksToGo, smartsPaid: out.smartsPaid,
+    // Show and Tell's Snags are the catalogue's (#1001); nothing is saved for them either.
+    snagsPaid: out.missionId === 'longLunch' ? lunchSnagsPaid(state) : MISSIONS[out.missionId].cost.snags ?? 0, backWeek: state.week } };
 }
 
 /**
@@ -413,6 +456,16 @@ export function settleMissions(state: GameState): MissionReturn {
     const receipt: MissionReceipt = { ...back, reward: { kind: 'sponsorProgress', sponsorId, steps: sponsorSteps(fed, sponsorId) - sponsorSteps(state, sponsorId) } };
     return { state: { ...fed, clubLoop: { ...fed.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
   }
+  if (mission.reward.kind === 'supporters') {
+    // Show and Tell (#1001): the supporters land by Stage 2's rules, as an outreach
+    // day's do: on reputation, capped at the top, with every milestone the new count
+    // reaches marked and its gift paid in this same change. The receipt keeps the
+    // supporters it added.
+    const gain = supporterGain(state, mission.reward.amount);
+    const receipt: MissionReceipt = { ...back, reward: { kind: 'supporters', amount: gain.amount } };
+    const lifted = settleMilestones({ ...state, reputation: gain.reputationAfter });
+    return { state: { ...lifted, clubLoop: { ...lifted.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
+  }
   const amount = mission.reward.amount;
   const receipt: MissionReceipt = { ...back, reward: { kind: 'cash', amount } };
   // Booked once, as income on this season's books (`mission: roundabout` falls on the Other line).
@@ -464,12 +517,19 @@ const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) 
   bushBus: (player, reward) => `${player} is home with a sunburn, a casserole dish and ${reward}, `
     + `who just kept getting on the bus. He's on the Recruit list.`,
   longLunch: (player, reward) => `${player} is back from lunch with a doggy bag and a new nickname. ${reward}`,
+  showAndTell: (player, reward) => `${player} is back from the school. He signed a pile of lunchboxes and lost a handball contest to a Year 2. ${reward}`,
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
   bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`,
   longLunch: player => `${player} left before the mains. No progress, the Snags stay spent, and that sponsor won't book lunch twice.`,
+  showAndTell: player => `${player} left before the bell. No new supporters, and the Snags stay spent.`,
 };
+
+/** What Show and Tell did, as its return line says it: "+90 supporters." */
+function supportersRewardText(amount: number): string {
+  return amount < 1 ? 'The whole town already comes, so nobody new.' : `+${fmtSupporters(amount)} supporters.`;
+}
 
 /** What a Long Lunch did, as its return line says it: "Bolts & All Hardware moved two steps." */
 function lunchRewardText(r: Extract<MissionReceipt['reward'], { kind: 'sponsorProgress' }>, state?: Pick<GameState, 'clubLoop'>): string {
@@ -488,6 +548,7 @@ export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameStat
   let reward = '';
   if (r?.kind === 'cash') reward = fmtMoney(r.amount);
   else if (r?.kind === 'sponsorProgress') reward = lunchRewardText(r, state);
+  else if (r?.kind === 'supporters') reward = supportersRewardText(r.amount);
   else if (r?.kind === 'recruit') {
     const found = [...(state?.freeAgents ?? []), ...(state?.squad ?? [])].find(p => p.id === r.playerId);
     reward = `${found ? GROUP_ONE[POSITION_GROUPS[found.position]] : 'a recruit'} called ${r.playerName}`;

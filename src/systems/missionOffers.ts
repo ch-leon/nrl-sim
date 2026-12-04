@@ -11,6 +11,8 @@ import {
   MISSION_IDS, MISSIONS, type LunchSponsorId, type MissionId, type MissionOfferReason,
 } from '../data/missions';
 import { SPONSORS } from '../data/sponsors';
+import { SUPPORTERS_TOP } from '../data/outreach';
+import { supporterCount } from './supporters';
 import { makeRng } from '../utils/rng';
 import { clubLoopOn } from './clubLoop';
 import { missionOptionBlock } from './missions';
@@ -61,6 +63,8 @@ export function missionOfferProblem(state: GameState, missionId: MissionId): str
 export function postMissionOffer(state: GameState, missionId: MissionId, why: MissionOfferReason): GameState {
   // A Long Lunch's reason names its sponsor (#1002), and no other mission's does.
   if ((missionId === 'longLunch') !== (lunchOfferSponsor(why) !== null)) return state;
+  // Show and Tell turns up after an outreach day (#1001), and nothing else does.
+  if ((missionId === 'showAndTell') !== (why === 'afterOutreach')) return state;
   if (missionOfferProblem(state, missionId)) return state;
   const now = calendarCount(state);
   const open = Math.min(MISSION_OFFER_WEEKS - 1, lastLeaveWeek(missionId) - state.week);
@@ -78,6 +82,16 @@ export function longInjuryIn(before: Pick<GameState, 'squad'>, after: Pick<GameS
   const was = new Map(before.squad.map(p => [p.id, p.injuredWeeks]));
   // Recovery only ever takes weeks off, so a count that went up is a new injury.
   return after.squad.some(p => p.injuredWeeks >= MISSION_LONG_INJURY_WEEKS && p.injuredWeeks > (was.get(p.id) ?? 0));
+}
+
+/**
+ * An outreach day ran in the slot that has just settled (#1001): `state` is the career
+ * after it, on the next week with the calendar counted, and a day's marker is the
+ * calendar count of the slot it ran in (`outreachNow`), so no new stamp is saved.
+ */
+export function outreachDayLastWeek(state: GameState): boolean {
+  const runs = Object.values(state.clubLoop.outreach?.lastRun ?? {});
+  return runs.length > 0 && Math.max(...runs) === calendarCount(state) - 1;
 }
 
 /** The week the offer's last open slot falls in, with the career on `state`. */
@@ -112,7 +126,10 @@ export function settleMissionOffers(state: GameState, opts: { final: boolean; lo
       // The Long Lunch (#1002) is never random: a sponsor ready for lunch asks, on the
       // career as the slot left it (after a lunch that came back with it).
       const lunch = missionId === 'longLunch' ? sponsorReadyForLunch(next) as LunchSponsorId | null : null;
+      // Show and Tell (#1001) is never random either: the school heard about last week's
+      // outreach day. At the 3,300 top there is nobody left for it to bring.
       const why: MissionOfferReason | null = missionId === 'longLunch' ? (lunch ? lunchOfferReason(lunch) : null)
+        : missionId === 'showAndTell' ? (outreachDayLastWeek(next) && supporterCount(next.reputation) < SUPPORTERS_TOP ? 'afterOutreach' : null)
         : missionId === 'bushBus' && opts.longInjury ? 'longInjury'
           : missionOfferRoll(seed, state.season, state.week, missionId) < MISSION_OFFER_RULES[missionId].chance ? 'random' : null;
       if (why) next = postMissionOffer(next, missionId, why);
@@ -127,11 +144,13 @@ const OFFER_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The council\'s built a roundabout and wants a first-grader to open it. There\'s a fee, a sash and a sausage roll in it.',
   bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
   longLunch: 'A sponsor wants lunch with the star. Just him, a long table and the good tablecloth.',
+  showAndTell: 'Word got round after the outreach day. The local primary wants a first-grader for Show and Tell.',
 };
 const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The roundabout opened itself. Nobody noticed.',
   bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
   longLunch: 'The booking went to someone else. The sponsor ate at their desk.',
+  showAndTell: 'The school got a fireman instead. He brought the truck.',
 };
 
 /** Mick's line for an open offer, as its News line says it (the Missions screen, #999, repeats it). */

@@ -589,3 +589,61 @@ describe('The Long Lunch (#1002)', () => {
     expect(text).toMatch(/no sooner than 4 weeks after the last lunch offer/);
   });
 });
+
+describe('Show and Tell (#1001)', () => {
+  const snagsIn = (n: StubNode): string | undefined => n.querySelector('[data-currency="snags"]')?.querySelector('.nrl-num')?.textContent;
+
+  /** The week-6 career with a Canteen, Show and Tell on offer, and `snags`. */
+  function installTell(snags = 90): void {
+    install({ offers: [], extra: s => {
+      const now = count(s);
+      return {
+        facilities: [...s.facilities.filter(f => f.defId !== 'canteen'), { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 }],
+        clubLoop: { ...s.clubLoop, snags,
+          missions: { ...s.clubLoop.missions, offers: [{ missionId: 'showAndTell', offeredAt: now, lapsesAfter: now + 2, why: 'afterOutreach' }],
+            lastOffered: { showAndTell: { season: s.season, elapsedIntervals: now } } } },
+      };
+    } });
+  }
+
+  it('the offer names the school, one of your best nine, 45 Snags and the supporters', () => {
+    installTell();
+    open();
+    const card = offerCard('showAndTell');
+    expect(card.words()).toContain('Show and Tell');
+    expect(card.words()).toContain('The local primary wants a first-grader for Show and Tell.');
+    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
+    expect(card.querySelector('[data-term-back]')!.words()).toContain('+90 supporters (1,200 → 1,290)');
+    send('showAndTell');
+    expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
+  });
+
+  it('the confirm counts Snags and supporters; sending him takes 45 Snags; CALL HOME says they stay spent', () => {
+    installTell();
+    open();
+    const goer = ace();
+    send('showAndTell');
+    pick(goer.id);
+    const d = confirm()!;
+    expect(snagsIn(d.querySelector('[data-confirm-price]')!)).toBe('45');
+    expect(snagsIn(d.querySelector('[data-confirm-left]')!)).toBe('45');
+    expect(d.querySelector('[data-confirm-reward]')!.words()).toMatch(/\+90 supporters/);
+    d.querySelector('[data-mission-confirm]')!.click();
+    expect(getState().clubLoop.snags).toBe(45);
+    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'showAndTell', playerId: goer.id });
+    q('[data-mission-call-home]')!.click();
+    const call = q('[data-mission-call-dialog]')!;
+    expect(snagsIn(call.querySelector('[data-call-snags]')!)).toBe('45');
+    expect(call.querySelector('[data-call-snags]')!.words()).toContain('paid, not refunded');
+    expect(call.querySelector('[data-call-snags]')!.words()).not.toContain('lunch');
+  });
+
+  it('the Guide’s Missions section says what it is, what it costs and what turns it up', () => {
+    install();
+    const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
+    const text = missions.bullets!.join(' ');
+    expect(text).toMatch(/Show and Tell: the week after an outreach day, the local primary asks for a first-grader/);
+    expect(text).toMatch(/goes for 1 week for 45 Snags and brings back 90 supporters, with any milestone they reach\. It needs a Canteen\./);
+  });
+});

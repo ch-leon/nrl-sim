@@ -65,7 +65,9 @@ describe('the dice', () => {
 
   it('holds the playtest defaults beside the catalogue', () => {
     // The Long Lunch (#1002) is never random: a ready sponsor posts it, four weeks apart at least.
-    expect(MISSION_OFFER_RULES).toEqual({ roundabout: { chance: 1 / 4, gapWeeks: 4 }, bushBus: { chance: 1 / 8, gapWeeks: 6 }, longLunch: { chance: 0, gapWeeks: 4 } });
+    // Nor is Show and Tell (#1001): an outreach day posts it the week after, with no gap of its own.
+    expect(MISSION_OFFER_RULES).toEqual({ roundabout: { chance: 1 / 4, gapWeeks: 4 }, bushBus: { chance: 1 / 8, gapWeeks: 6 }, longLunch: { chance: 0, gapWeeks: 4 },
+      showAndTell: { chance: 0, gapWeeks: 0 } });
     expect(MISSION_OFFER_WEEKS).toBe(3);
   });
 });

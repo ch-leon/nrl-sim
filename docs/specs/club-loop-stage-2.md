@@ -173,7 +173,7 @@ Stage 4 hang their own unlocks on. The ladder is `SUPPORTER_MILESTONES` in
 | `regulars` | 1,350 | The Hill Has Regulars | +20 Snags | First supporter sponsor (Stage 3) |
 | `standingRoom` | 1,500 | Standing Room Only | +20 Snags. The Grandstand opens | Buildings |
 | `gotASong` | 1,800 | They've Got a Song Now | +30 Snags. The Razzle coach will take the job. Club Song Karaoke Night opens | Second supporter sponsor, and gear through it (Stages 3 and 4) |
-| `awayBus` | 2,400 | The Away Bus Is Full | +40 Snags | A supporter mission, third supporter sponsor (Stage 3) |
+| `awayBus` | 2,400 | The Away Bus Is Full | +40 Snags | Third supporter sponsor (Stage 3); still free for a supporter mission (Show and Tell turns up after an outreach day instead) |
 | `wholeTown` | 3,000 | The Whole Town's Here | +50 Snags | Open |
 
 The hook column names where a later stage may attach. What it attaches is that
@@ -251,6 +251,39 @@ drill (a settling slot, a parked match, a failed or unsaved settlement). The deb
 the supporters, the milestone, the gift and the day's marker go into one candidate
 career, saved through the active slot before it is installed. A failed save spends
 nothing and changes nothing.
+
+### Show and Tell
+
+The school visit, Stage 3a's supporter mission
+([#1001](https://github.com/ch-leon/nrl-sim/issues/1001); the mission rules are in
+[Stage 3a](club-loop-stage-3a.md)). Numbers set by Leon on 4 December 2026, inside
+the range outreach days give (20 to 45 Snags for +30 or +60).
+
+| Price | Brings back | Who goes | Away | Needs | Turns up |
+| ---: | ---: | --- | --- | --- | --- |
+| 45 Snags | +90 supporters | One of the best nine | 1 week | A placed Canteen | The week after an outreach day |
+
+- **Turns up** when an outreach day ran in the slot that has just settled, so the
+  week after the day. Never at random, and no gap of its own (`MISSION_OFFER_RULES`
+  has `chance: 0, gapWeeks: 0`): outreach days are already three weeks apart, so
+  every one can bring an offer. It follows every other offer rule (from Week 5, last
+  leave Week 23, a Canteen placed, not while one is open or out, three weeks open).
+  At 3,300 supporters it does not turn up; an open offer at 3,300 can't be taken
+  (`full`). The trigger reads the outreach days' markers (`outreach.lastRun`), which
+  already name the slot each day ran in, so nothing new is saved.
+- **The supporters land on his return** by the same rule as an outreach day:
+  reputation moves by 90 ÷ 30 = 3 points, capped at 100, and every milestone the new
+  count reaches is marked, with its gift, in that same change. Its News line and
+  toast come with the slot, as the weekly payout's do. The preview names the count
+  before and after and any milestone it reaches; the receipt keeps the supporters it
+  added (90, or fewer only at the top).
+- **Small squads.** No mission has a cover rule (there is no minimum squad): a
+  squad with fewer than 13 fit can still send one of its best nine (all of them, with
+  fewer than nine fit), and play the week's match short. Managing that is the
+  coach's job; nobody is filled in. Only a squad with nobody fit can't send anyone.
+- Called home early, he brings nothing and the 45 Snags stay spent.
+- Sheds FM's outreach perk does not apply: Show and Tell is a mission, not an
+  outreach day, and it does not count toward the radio's outreach quest.
 
 ## News cards
 
@@ -375,7 +408,7 @@ For scale, a league title is +450 (+210 in a league below your highest).
 
 - A home-ground lift in matches. Set aside by Leon on 1 December 2026.
 - Sponsors, missions and persuading a recruit (Stage 3), and gear (Stage 4). Stage 2
-  only names the milestone hooks.
+  only names the milestone hooks, and sets what Show and Tell pays (Show and Tell).
 - Anything that speeds player growth, and any tuning of drills or XP
   ([#547](https://github.com/ch-leon/nrl-sim/issues/547)).
 - New crowd art for milestones (flags, banners). The crowd already grows with the
