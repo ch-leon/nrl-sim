@@ -1,12 +1,12 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
 // Paddock, plays two slots (a trial and a rest week, 4 Electrolytes each), opens Drills from
-// Squad's ⋯, and at Normal and then Large text checks that the costs and the before → after
+// Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that the locked and unaffordable drills say why, and that Cancel spends
 // nothing. Then it confirms a three-player Chase the Ute, reads the gains applied, reloads the
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-drills-screen]';
 const DIALOG = '[data-drills-dialog]';
@@ -136,6 +136,7 @@ export async function runDrills(browser) {
       if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
       await shot('squad-menu');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
+      await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
       for (const size of ['normal', 'large']) {
         await textSize(page, size);
         const training = '.nrl-screen-region [data-squad-training]';
