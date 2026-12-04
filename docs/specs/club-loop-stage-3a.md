@@ -77,7 +77,7 @@ A mission sends one player away and brings something back.
 - **Skills Camp and Big Mick's two contests are missions.** Their rules, dates and
   rewards do not change ([player assignments](player-assignments.md),
   [individual challenges](individual-challenges.md)). They are listed on the
-  Missions screen and counted in every cover check.
+  Missions screen.
 - Missions change no match input other than who is available, and stay out of the
   match engine.
 
@@ -254,9 +254,8 @@ in Week 6 and the Invitational in Week 14, as now.
   man down. The player must still be fit, unsuspended, not away or booked.
 - **Lineup.** The away player stays in the squad and keeps his saved seat, captaincy
   and kicking; temporary cover fills in, as it does for a camp.
-- **Sale, release and Undo.** A player on a mission can't be sold or released, and
-  nobody whose leaving would break a mission's cover can be (`campDisposalProblem`,
-  widened).
+- **Sale, release and Undo.** A player on a mission can't be sold or released
+  (`campDisposalProblem`, widened). Nobody else is held back: there is no cover rule.
 - **Drills.** An away player can't be drilled (the existing `away` reason).
 - **Injuries and bans.** A mission rolls no injury or ban. The one recovery and
   discipline clock keeps running for an away player as it does today.
