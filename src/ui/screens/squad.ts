@@ -167,7 +167,7 @@ export function squadMore(): HTMLButtonElement {
 }
 
 /** Named route from Squad List: choose the weekly emphasis or spend on a drill. */
-export function squadTrainingButton(): HTMLButtonElement {
+function squadTrainingButton(): HTMLButtonElement {
   const open = (): void => {
     ensureDrillStyles();
     const current = getState().training?.focus ?? 'balanced';
@@ -375,7 +375,7 @@ function openSquadList(): void {
   let fitted = 0;
   const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
-  const head = screenHead('', { lead: [squadTabs('squad')], sub, controls: [squadViewSeg('list'), ...(clubLoopOn(getState()) ? [squadTrainingButton()] : []), sort.button, squadMore()] });
+  const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton()] : [])], sub, controls: [squadViewSeg('list'), sort.button, squadMore()] });
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-squad' }, head,
     ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list);
   // openScreen closes any other open screen (running its teardown) first.
