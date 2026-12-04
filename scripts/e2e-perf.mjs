@@ -40,8 +40,10 @@
 //   npm run e2e:perf -- --dpr 3               (a 3× screen; the default is a 2× phone, #627)
 //   CHROMIUM_PATH=/path/to/chrome npm run e2e:perf
 //   E2E_URL=http://localhost:5173/ npm run e2e:perf
+// Diagnostic branch only. Tracing adds overhead; use untraced main/PR runs for the budget.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -86,7 +88,7 @@ async function startServer() {
   if (EXTERNAL) return;
   log('building…');
   await new Promise((res, rej) => {
-    const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
+    const b = spawn('npx', ['vite', 'build', '--sourcemap', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
   server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
@@ -106,6 +108,7 @@ let page;
 // Return only the fields the driver checks. CDP's serialization of a whole
 // career was itself a renderer long task inside the measured advance window.
 const state = () => page.evaluate(() => {
+  performance.mark('nrl-qa-state-read');
   const s = window.__nrlState?.();
   if (!s) return null;
   const { season, week, preseason, money, weather, competitions } = s;
@@ -156,12 +159,81 @@ const longestTask = (from, to) => page.evaluate(([a, b]) => {
 
 /** The longest click handler timed by clickTimed during the current moment. */
 let handlerMax = 0;
+let perfCdp;
+let traceEvents = [];
+const traceName = name => /^to season end \(call \d+\)$/.test(name);
+async function startTrace() {
+  traceEvents = [];
+  await perfCdp.send('Tracing.start', {categories:'devtools.timeline,disabled-by-default-devtools.timeline,toplevel,blink.user_timing', transferMode:'ReportEvents'});
+  await perfCdp.send('Profiler.start');
+  await page.evaluate(() => performance.mark('nrl-advance-trace-start'));
+}
+async function stopTrace(name, blockMs) {
+  await page.evaluate(() => performance.mark('nrl-advance-trace-end'));
+  const { profile } = await perfCdp.send('Profiler.stop');
+  const complete = new Promise(resolve => perfCdp.once('Tracing.tracingComplete', resolve));
+  await perfCdp.send('Tracing.end');
+  await complete;
+  const start = traceEvents.find(e => e.name === 'nrl-advance-trace-start');
+  const end = traceEvents.findLast(e => e.name === 'nrl-advance-trace-end');
+  if (!start || !end || start.pid !== end.pid || start.tid !== end.tid) {
+    log('Advance trace has no matched renderer marks: ' + name);
+    return;
+  }
+  const local = traceEvents.filter(e => e.pid === start.pid && e.tid === start.tid && e.ts >= start.ts && e.ts < end.ts && e.ph === 'X' && e.dur > 0);
+  const tasks = local.filter(e => /^(RunTask|ThreadControllerImpl::RunTask|TaskQueueManager::ProcessTaskFromWorkQueue)$/.test(e.name)).sort((a,b)=>b.dur-a.dur);
+  const markers = traceEvents.filter(e => e.pid === start.pid && e.tid === start.tid && e.name === 'nrl-qa-state-read' && e.ts >= start.ts && e.ts < end.ts).map(e => (e.ts-start.ts)/1000);
+  const primary = (tasks.length ? tasks : local.sort((a,b)=>b.dur-a.dur)).slice(0,6).map(t => {
+    const within = local.filter(e => e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur);
+    const largest = within.sort((a,b)=>b.dur-a.dur).slice(0,24).map(e => ({name:e.name, offsetMs:(e.ts-t.ts)/1000, durationMs:e.dur/1000}));
+    return {name:t.name, startMs:(t.ts-start.ts)/1000, durationMs:t.dur/1000, largest};
+  });
+  const maps = new Map();
+  const label = ({ callFrame: {url,functionName,lineNumber,columnNumber} }) => {
+    const f = url.split('/').at(-1);
+    if (url.startsWith('http') && !maps.has(f)) {
+      try { maps.set(f, new TraceMap(JSON.parse(readFileSync(join(DIST,'assets',f+'.map'),'utf8')))); } catch { maps.set(f,null); }
+    }
+    const m = maps.get(f);
+    const o = m && lineNumber >= 0 ? originalPositionFor(m,{line:lineNumber+1,column:Math.max(0,columnNumber)}) : null;
+    return o?.source ? (o.name||functionName||'(anonymous)')+'@'+o.source.replace(/^(?:.*?)(src\/|node_modules\/)/,'$1')+':'+o.line : functionName || '(unlabelled)';
+  };
+  const byId = new Map(profile.nodes.map(n=>[n.id,n]));
+  const parent = new Map(profile.nodes.flatMap(n=>(n.children??[]).map(id=>[id,n.id])));
+  let at = profile.startTime;
+  const windowTask = primary[0];
+  const top = new Map();
+  if (windowTask) {
+    const from = start.ts + 1000*windowTask.startMs;
+    const to = from + 1000*windowTask.durationMs;
+    for (let i=0; i<(profile.samples?.length??0);i++) {
+      const dt = profile.timeDeltas[i]; at += dt;
+      if (at<from || at>to || dt>30000) continue;
+      const stack = [];
+      for (let id = profile.samples[i]; id && stack.length < 16; id = parent.get(id)) {
+        const node = byId.get(id);
+        if (!node) break;
+        stack.push(label(node));
+      }
+      const key = stack.join(' < ');
+      top.set(key, (top.get(key)??0)+dt/1000);
+    }
+  }
+  const sampled = [...top.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15);
+  log('Advance CPU '+name+': '+JSON.stringify({profileLengthMs:(profile.endTime-profile.startTime)/1000,clockAlignmentMs:(start.ts-profile.startTime)/1000,sampled}));
+  const kind = name.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '').toLowerCase();
+  writeFileSync(join(OUT, kind+'-trace-summary.json'), JSON.stringify({name,blockMs,markers,primary,sampled}, null, 2));
+  log('Advance trace ' + name + ': ' + JSON.stringify({blockMs, markers, primary:primary.slice(0,2).map(t=>({...t,largest:t.largest.slice(0,8)}))}));
+}
+
 
 /**
  * Time `fn` (ms, wall clock); record it under `name` with any notes and the moment's
  * longest main-thread block. A number returned by `fn` replaces the wall clock.
  */
 async function timed(name, fn) {
+  const tracing = perfCdp && traceName(name);
+  if (tracing) await startTrace();
   const t0 = Date.now();
   handlerMax = 0;
   const p0 = await pageNow();
@@ -176,6 +248,7 @@ async function timed(name, fn) {
   const from = p0 && p1 && p0[0] === p1[0] ? p0[1] : 0;
   const blockMs = Math.max(handlerMax, p1 === null ? 0 : await longestTask(from, p1[1]).catch(() => 0));
   result.timings[name] = { ms, blockMs, ...(notes ? { notes } : {}) };
+  if (tracing) await stopTrace(name, blockMs);
   log(`${String(ms).padStart(6)} ms  ${name}  [block ${blockMs} ms]${notes ? `  (${notes})` : ''}`);
   return ms;
 }
@@ -353,6 +426,12 @@ async function run() {
   page.on('pageerror', (e) => result.errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') result.errors.push(`console: ${m.text()}`); });
   const cdp = await ctx.newCDPSession(page);
+  perfCdp = cdp;
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const e of value) traceEvents.push({ name: e.name, pid: e.pid, tid: e.tid, ts: e.ts, ph: e.ph, dur: e.dur });
+  });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
   await timed('load → title', async () => {
