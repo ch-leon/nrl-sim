@@ -1,6 +1,6 @@
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
 import { teamSheetFromSquad } from '../../match/league/sheets';
-import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup, validTactics } from '../../systems/lineup';
+import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
 import { awayPlayerIds } from '../../systems/playerAssignments';
 // src/ui/screens/rivalSquad.ts — read-only view of a rival club's squad, opened
 // from the Ladder (GitHub #74). A sheet over the League (Broadcast Quiet, like
@@ -311,7 +311,8 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
     const rows = rivalSquadRows(club);
     const state = getState();
     const away = awayPlayerIds(state);
-    const ours = teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? [];
+    // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
+    const ours = state.squad.some((p) => isSelectable(p, away)) ? (teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? []) : [];
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(club, context);
     const theirs = rivalSheet(club, context).roster ?? [];

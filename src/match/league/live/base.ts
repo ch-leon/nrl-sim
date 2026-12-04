@@ -415,10 +415,32 @@ export abstract class LiveBase {
   private buildSide(sheet: TeamSheet, side: Side, defaultEnergy: number): Player[] {
     const roster = sheet.roster ?? [];
     const used = new Set<number>();
+    // A short roster (fewer than nine fit) must leave empty the places the lineup left empty: match every
+    // slot by position first, and only then give the leftover men to the slots still unfilled. A full roster
+    // keeps the original single pass, so full-strength matches are untouched.
+    const chosen: number[] = [];
+    if (roster.length < ROLES.length) {
+      ROLES.forEach((role, slot) => {
+        const k = roster.findIndex((r, j) => !used.has(j) && r.position === role.name);
+        chosen[slot] = k;
+        if (k >= 0) used.add(k);
+      });
+      ROLES.forEach((_, slot) => {
+        if (chosen[slot]! >= 0) return;
+        const k = roster.findIndex((_r, j) => !used.has(j));
+        chosen[slot] = k;
+        if (k >= 0) used.add(k);
+      });
+      used.clear();
+    }
     return ROLES.map((role, slot) => {
-      let i = roster.findIndex((r, k) => !used.has(k) && r.position === role.name);
-      if (i < 0) i = roster.findIndex((_, k) => !used.has(k));
-      if (i >= 0) used.add(i);
+      let i: number;
+      if (roster.length < ROLES.length) i = chosen[slot]!;
+      else {
+        i = roster.findIndex((r, k) => !used.has(k) && r.position === role.name);
+        if (i < 0) i = roster.findIndex((_, k) => !used.has(k));
+        if (i >= 0) used.add(i);
+      }
       const entry = roster[i];
       // A short-handed side (fewer than nine fit, no minimum squad) plays the empty slots a man down all match.
       const absent = entry === undefined && (sheet.shortHanded ?? 0) > 0;

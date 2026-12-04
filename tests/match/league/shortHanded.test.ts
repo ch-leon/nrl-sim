@@ -9,6 +9,8 @@ import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { scrumPack } from '../../../src/match/league/scrum';
 import { autoPick, resolveLineup } from '../../../src/systems/lineup';
+import { ROLES } from '../../../src/match/league/roles';
+import { binnedSpot } from '../../../src/match/view/officials';
 
 const rival = teamSheetFromRival({ id: 'rival-gulls', name: 'Gulls', strength: 55, colors: ['#222', '#ddd'] } as never);
 
@@ -55,6 +57,38 @@ describe('a short-handed side', () => {
       if (r.homeScore > r.awayScore) wins++;
     }
     expect(wins).toBeLessThanOrEqual(2);
+  });
+
+  it('the places the lineup left empty are the ones played a man down: every man plays the slot he was picked in', () => {
+    const full = ownSheet(13);
+    const empty = new Set(['five-eighth', 'hooker']);
+    const sheet = { ...full, roster: full.roster!.filter((r) => !empty.has(r.position!)), shortHanded: empty.size };
+    expect(sheet.roster).toHaveLength(ON_FIELD - 2);
+    const sim = new LiveSim(sheet, rival, 5);
+    const home = (sim as unknown as { players: { side: string; slot: number; id?: string; binUntilS: number }[] }).players
+      .filter((p) => p.side === 'home');
+    ROLES.forEach((role, slot) => {
+      const man = home[slot]!;
+      if (empty.has(role.name)) {
+        expect(man.id).toBeUndefined();
+        expect(man.binUntilS).toBe(Infinity);
+      } else {
+        const picked = sheet.roster!.find((r) => r.position === role.name && !home.slice(0, slot).some((h) => h.id === r.id));
+        expect(man.id).toBe(picked!.id);
+        expect(man.binUntilS).not.toBe(Infinity);
+      }
+    });
+  });
+
+  it('an empty place is marked absent in the snapshot, so the view draws no figure for it and seats nobody in the bin', () => {
+    const sheet = ownSheet(6);
+    const sim = new LiveSim(sheet, rival, 9);
+    const snap = sim.snapshot();
+    const mine = snap.players.filter((p) => p.side === 'home');
+    expect(mine.filter((p) => p.absent)).toHaveLength(ON_FIELD - 6);
+    expect(mine.filter((p) => p.absent).every((p) => p.binned)).toBe(true);
+    expect(snap.players.filter((p) => p.side === 'away').some((p) => p.absent)).toBe(false);
+    for (const p of mine.filter((q) => q.absent)) expect(binnedSpot(p, snap)).toBeNull();
   });
 
   it('a scrum pack can be named with almost nobody on the field', () => {

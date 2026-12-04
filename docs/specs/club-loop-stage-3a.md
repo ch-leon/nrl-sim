@@ -208,7 +208,7 @@ A mission on offer takes a squad player who is:
 | `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
 | `not-first-grade` | The player is not one of the best nine |
 | `not-best` | The Long Lunch only: the player is not the club's highest-rated fit player |
-| `no-cover` | Sending him would leave fewer than 13 for a match (naming the match) |
+| ~~`no-cover`~~ | Removed 4 Dec 2026: there is no minimum squad, so a mission never refuses for cover; a short side plays a man down |
 
 `previewMission` also refuses `not-offered` (no open offer for the mission),
 `selection` (the player is not in the squad) and `ask` (the Bush Bus needs a position
@@ -560,8 +560,8 @@ that open their existing booking screens.
   when someone's out for three weeks. Needs a Scout Office"); and the last few
   receipts.
 - **Sending one.** Pick the offer, pick the player (each shows why he can't go:
-  "Not a first-grader", "Booked for Skills Camp", "Leaves you one short for Round
-  6"), make the ask (a position group), then a confirm with every match missed, the
+  "Not a first-grader", "Booked for Skills Camp"; since 4 Dec 2026 there is no
+  "leaves you one short" refusal), make the ask (a position group), then a confirm with every match missed, the
   week he is back for, the price and the Smarts left. Cancel spends nothing.
 - **An offer turning up, or lapsing.** A News line and a toast. The grounds' Events
   list shows open offers with the weeks left, and whoever is out.

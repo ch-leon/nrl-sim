@@ -336,7 +336,7 @@ async function sendFlow(page, rec, shot, tag) {
  * match (playerAssignments.ts projectCampDeparture): a player one week from fit, or a week from
  * the end of a ban, plays. So the setup does not count on the squad it finds: everyone is made
  * fit and free, then players from the bottom of the squad list are put out for 50 weeks (beyond
- * any recovery) until exactly 13 can play, a short side. None is refused for cover: the club plays a man down.
+ * any recovery) until exactly 9 can play (the nine starters, no bench: a short side). None is refused for cover: the club plays a man down.
  * The setup is checked before the reason is read, and a missing reason fails at once.
  */
 async function noCover(page, rec, shot, tag) {
@@ -345,14 +345,14 @@ async function noCover(page, rec, shot, tag) {
     const was = s.squad.map((p) => [p.id, p.injuredWeeks, p.suspendedWeeks ?? 0]);
     for (const p of s.squad) { p.injuredWeeks = 0; p.suspendedWeeks = 0; }
     let fit = s.squad.length;
-    for (const p of [...s.squad].reverse()) { if (fit <= 13) break; p.injuredWeeks = 50; fit--; }
+    for (const p of [...s.squad].reverse()) { if (fit <= 9) break; p.injuredWeeks = 50; fit--; }
     return was;
   });
   const setup = await page.evaluate(() => {
     const s = window.__nrlState();
     return { fit: s.squad.filter((p) => p.injuredWeeks === 0 && !p.suspendedWeeks).length, squad: s.squad.length, out: s.clubLoop.missions.out?.playerId ?? null };
   });
-  if (setup.fit !== 13 || setup.out) rec.problems.push(`${tag}: the no-cover setup left ${setup.fit} of ${setup.squad} fit (want 13) and ${setup.out ?? 'nobody'} away`);
+  if (setup.fit !== 9 || setup.out) rec.problems.push(`${tag}: the short-squad setup left ${setup.fit} of ${setup.squad} fit (want 9) and ${setup.out ?? 'nobody'} away`);
   await openMissions(page);
   await page.locator(`${SCREEN} [data-mission-send="roundabout"]`).tap();
   await page.locator(PICK).waitFor();

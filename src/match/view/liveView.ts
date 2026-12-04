@@ -32,6 +32,7 @@ export interface ActorView {
   /** Draw him this opaque (a substitute fades in), 1 once he has. */
   fade?(alpha: number): void;
   setSpriteVisible?(visible: boolean): void;
+  setAbsent?(absent: boolean): void;
 }
 
 /** Where the ball is heading on screen, per tick (world px, the climb included), and the tick it is drawn at (fractional): the flying ball turns to its heading and spins by it. */
@@ -234,7 +235,8 @@ export class LiveView {
       }
       // Feet y is the iso sort key; a tiny per-slot bias stops z-fighting flicker.
       actor.place(w.x, w.y, w.y + 1 + c.slot * 0.001 + (c.side === 'away' ? 0.0005 : 0));
-      actor.setSpriteVisible?.(true);
+      actor.setSpriteVisible?.(!c.absent);
+      actor.setAbsent?.(!!c.absent);
       points.push({ player: { side: c.side, slot: c.slot, who: c.who ?? `${c.side}/${c.slot}` }, ...w });
       const faceLeft = screenFacing(c, p, this.screenDir).left;
       const cadence = c.pose === 'run' ? Math.max(0.45, Math.min(1.7, c.speed / CADENCE_SPEED)) : 1;

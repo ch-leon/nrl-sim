@@ -245,7 +245,7 @@ describe('player matchday injuries (GitHub #7)', () => {
   });
 });
 
-describe('forfeit when fit < SQUAD_MIN', () => {
+describe('forfeit only when nobody is fit (a short squad plays a man down)', () => {
   beforeEach(() => {
     clearTickHooks();
     clearSeasonHooks();
