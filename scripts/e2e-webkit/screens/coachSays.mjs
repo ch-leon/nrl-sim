@@ -59,6 +59,14 @@ export async function runCoachSays(browser) {
           s.squad.forEach((p) => { p.injuredWeeks = 0; p.suspendedWeeks = 0; });
           s.money = 1000;
           s.objectives = [];
+          // A 10-player start leaves empty bench spots, and that tip would outrank the money line this check pins.
+          const on = new Set([...s.lineup.starters, ...s.lineup.bench].filter(Boolean));
+          while (s.lineup.bench.length < 4) {
+            const src = s.squad[s.lineup.bench.length % s.squad.length];
+            const id = `coach-depth-${s.lineup.bench.length}`;
+            s.squad.push({ ...structuredClone(src), id, name: `Depth ${s.lineup.bench.length}`, injuredWeeks: 0, suspendedWeeks: 0 });
+            s.lineup.bench.push(id);
+          }
         });
         await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
         await page.waitForSelector('[data-week-summary]');
