@@ -42,7 +42,7 @@ import { openCoachCallsScreen } from './coachCalls';
 import { drillDef, drillsFor } from '../../data/drills';
 import { openDrillsScreen } from './drills';
 import { clubLoopOn } from '../../systems/clubLoop';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL, drillClub, drillPriceView } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
 import { SIGN_SPACES } from '../../data/sponsors';
@@ -357,10 +357,12 @@ function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean
 /** Point the first Paddock drill at the bank the coach actually has. */
 function paddockDrill(): HTMLElement {
   const drill = drillDef('chaseTheUte')!;
-  const cost = drill.cost.electrolytes ?? 0;
-  const bank = getState().clubLoop.electrolytes;
-  const text = bank >= cost ? `${drill.name} is ready: ${cost} Electrolytes per player.`
-    : `${drill.name} costs ${cost} Electrolytes per player. Bank: ${bank}.`;
+  const club = drillClub(getState());
+  const { cost } = drillPriceView(drill, club);
+  const bank = club.balance.electrolytes;
+  const price = `${cost.electrolytes} Electrolytes per session`;
+  const text = bank >= cost.electrolytes ? `Bank covers ${drill.name}: ${price}.`
+    : `${drill.name} costs ${price}. Bank: ${bank}.`;
   const link = button('Open Drills', () => { closeModal(); openDrillsScreen(undefined, drill.id); }, { class: 'nrl-btn-outline nrl-build-calls' });
   link.setAttribute('data-paddock-drills', '');
   return el('div', { attrs: { 'data-paddock-training': '' } }, el('p', { class: 'nrl-facility-box-text', text }), link);
