@@ -15,6 +15,7 @@ import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individu
 import { MISSION_IDS, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { SPONSORS } from '../../data/sponsors';
+import { gearDef } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { eventOpportunities, type EventOpportunity } from '../../systems/eventOpportunities';
@@ -23,7 +24,8 @@ import {
 } from '../../systems/missionCommit';
 import { missionOfferLine, offerLastWeek } from '../../systems/missionOffers';
 import {
-  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionOptions, missionPrice, supporterGain,
+  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionGearBrought, missionGearOnOffer, missionOptions,
+  missionPrice, supporterGain,
   type CallHomePreview, type MissionPlayerBlock, type MissionPreview,
 } from '../../systems/missions';
 import { sponsorStepsPreview } from '../../systems/sponsors';
@@ -94,17 +96,23 @@ export function lunchText(r: Extract<MissionPreview['reward'], { kind: 'sponsorP
   return `${stepsText(r.steps)} with ${SPONSORS[r.sponsorId].name} (${r.stepsBefore} of ${r.sitDowns} → ${r.stepsAfter} of ${r.sitDowns}${r.signs ? ' · signs' : ''})`;
 }
 
-/** Show and Tell's supporters as the offer and the confirm say them: "+90 supporters (1,290 → 1,380 · The Hill Has Regulars, +20 Snags)". */
+/**
+ * Show and Tell's supporters as the offer and the confirm say them: "+90 supporters
+ * (1,290 → 1,380 · The Hill Has Regulars, +20 Snags)", then Nan's Scarf and what it
+ * does while the club doesn't own it (#1013).
+ */
 export function supportersText(r: Omit<Extract<MissionPreview['reward'], { kind: 'supporters' }>, 'kind'>): string {
   const reached = r.milestones.length ? ` · ${r.milestones.map(m => m.name).join(', ')}, +${r.gift} Snags` : '';
-  return `+${fmtSupporters(r.amount)} supporters (${fmtSupporters(r.supportersBefore)} → ${fmtSupporters(r.supportersAfter)}${reached})`;
+  const gear = r.gear ? ` and ${gearDef(r.gear).name}. ${gearDef(r.gear).effect}` : '';
+  return `+${fmtSupporters(r.amount)} supporters (${fmtSupporters(r.supportersBefore)} → ${fmtSupporters(r.supportersAfter)}${reached})${gear}`;
 }
 
 /** What a mission brings back, before anyone is picked. */
 function backText(mission: MissionDef, state: GameState): string {
   if (mission.reward.kind === 'cash') return fmtMoney(mission.reward.amount);
-  // Show and Tell (#1001): the supporters it would add as the club stands, milestones included.
-  if (mission.reward.kind === 'supporters') return supportersText(supporterGain(state, mission.reward.amount));
+  // Show and Tell (#1001): the supporters it would add as the club stands, milestones included, and the scarf while it's on offer.
+  if (mission.reward.kind === 'supporters')
+    return supportersText({ ...supporterGain(state, mission.reward.amount), gear: missionGearOnOffer(state, mission.id) });
   if (mission.reward.kind === 'sponsorProgress') {
     // The steps the open offer would add as the club stands, by the sit-down's own rule; with no offer, the catalogue's.
     const sponsorId = lunchOfferFor(state);
@@ -136,7 +144,9 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
     : r.reward.kind === 'sponsorProgress' ? `moved ${SPONSORS[r.reward.sponsorId].name} ${stepsText(r.reward.steps)}`
     : r.reward.kind === 'supporters' ? `came back with +${fmtSupporters(r.reward.amount)} supporters`
     : `came back with a recruit, ${r.reward.playerName}`;
-  return `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}`;
+  // The scarf is kept in the kit bag, not on the receipt (#1013); the receipt line still says it came back.
+  const gear = missionGearBrought(state, r);
+  return `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gear ? ` and ${gearDef(gear).name}` : ''}`;
 }
 
 /** How each mission turns up (MISSION_OFFER_RULES, and #996's long-injury trigger). */

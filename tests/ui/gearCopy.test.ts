@@ -12,11 +12,11 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 describe('gear on screen', () => {
-  it('lists every source, the two sponsors by name, and marks the one outstanding gear reward', () => {
+  it('lists every source, the two sponsors by name, and none is "Not yet" now Nan\'s Scarf comes back (#1013)', () => {
     expect(GEAR.map(item => gearSourceText(item))).toEqual([
       GEAR_SOURCE_TEXT.openCupTie, GEAR_SOURCE_TEXT.breakTheLine, GEAR_SOURCE_TEXT.micksInvitational,
       GEAR_SOURCE_TEXT.longInjury, GEAR_SOURCE_TEXT.leagueTitle, 'Sign Studs & Duds Sports',
-      'Sign Crackin\' Backs Physio', 'The Show and Tell mission comes back · Not yet',
+      'Sign Crackin\' Backs Physio', 'The Show and Tell mission comes back',
     ]);
   });
 

@@ -277,7 +277,8 @@ function scene(page, { offers = ['roundabout', 'bushBus'], scout = true, smarts 
     const s = window.__nrlState();
     const now = s.competitions.calendar.elapsedIntervals;
     s.clubLoop.smarts = smarts;
-    s.clubLoop.missions.offers = offers.map((missionId) => ({ missionId, offeredAt: now, lapsesAfter: now + 2, why: 'random' }));
+    s.clubLoop.missions.offers = offers.map((missionId) => ({ missionId, offeredAt: now, lapsesAfter: now + 2,
+      why: missionId === 'showAndTell' ? 'afterOutreach' : 'random' }));
     const office = s.facilities.find((f) => f.defId === 'scoutOffice') ?? window.__nrlOffice;
     if (office) window.__nrlOffice = office;
     s.facilities = s.facilities.filter((f) => f.defId !== 'scoutOffice').concat(scout && office ? [office] : []);
@@ -429,6 +430,12 @@ export async function runMissions(browser) {
       await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-send="bushBus"]`, `${SCREEN} [data-back]`]);
       // The second offer, scrolled to: the Bush Bus with every term showing.
       await look(page, rec, shot, `${size}-offers-bus`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="bushBus"]`);
+      // Show and Tell while the club has no scarf: its Brings back names Nan's Scarf and what it does (#1013).
+      await scene(page, { offers: ['showAndTell'] });
+      await openMissions(page);
+      const tell = (await page.locator(`${SCREEN} [data-mission-offer="showAndTell"] [data-term-back]`).textContent()) ?? '';
+      if (!/Nan's Scarf\. \+2 Snags a week while the wearer is fit and at the club\./.test(tell)) rec.problems.push(`${at} ${size}: Show and Tell does not name the scarf ("${tell}")`);
+      await look(page, rec, shot, `${size}-offers-tell`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="showAndTell"]`);
       for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Smarts.', { smarts: 10 }]]) {
         await scene(page, opts);
         await openMissions(page);

@@ -14,7 +14,7 @@ import { OUTREACH_DAYS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId 
 import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/supporters';
 import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
 import { REP_BASELINE, REP_DECAY } from '../../systems/league';
-import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome } from '../../systems/clubLoop';
+import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome, type WeeklyClubIncome } from '../../systems/clubLoop';
 import { SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { outreachBlockText, outreachGain, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
@@ -25,6 +25,18 @@ import { ensureDrillStyles } from './drills';
 import { ensureScreenStyles } from './recruit';
 
 export const SUPPORTERS_TITLE = 'Supporters';
+
+/**
+ * The week's Snags, one part a line of `weeklyClubIncome`: "Each week: 4 from
+ * buildings, 4 from the supporters (1 for every 300) and 2 from Nan's Scarf, 10 in
+ * all." The sponsors and the scarf are named only while they pay.
+ */
+export function weeklySnagsText(income: WeeklyClubIncome): string {
+  const parts = [`${income.buildings.snags} from buildings`, `${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG})`,
+    ...(income.sponsors.snags > 0 ? [`${income.sponsors.snags} from the sponsors`] : []),
+    ...(income.scarfSnags > 0 ? [`${income.scarfSnags} from Nan's Scarf`] : [])];
+  return `Each week: ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}, ${income.total.snags} in all.`;
+}
 
 /** The Office tile's line: "1,230 supporters · 14 Snags". */
 export function supportersStatus(state: Pick<GameState, 'reputation' | 'clubLoop'>): string {
@@ -158,9 +170,7 @@ export function openSupportersScreen(): HTMLElement | null {
       el('h3', { class: 'nrl-sup-h', text: 'Snags' }),
       el('p', { class: 'nrl-sup-line nrl-sup-snags' }, el('span', { text: 'Bank ' }), currencyAmount('snags', s.clubLoop.snags, { attr: 'data-supporters-snags' })),
       el('p', { class: 'nrl-sup-line', attrs: { 'data-supporters-weekly': '' } },
-        income.sponsors.snags > 0
-          ? `Each week: ${income.buildings.snags} from buildings, ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}) and ${income.sponsors.snags} from the sponsors, ${income.total.snags} in all.`
-          : `Each week: ${income.buildings.snags} from buildings and ${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG}), ${income.total.snags} in all.`),
+        weeklySnagsText(income)),
       el('h3', { class: 'nrl-sup-h', text: 'What moves the count' }),
       el('ul', { class: 'nrl-sup-list' }, ...SUPPORTERS_MOVES.map(t => el('li', { text: t }))),
       el('h3', { class: 'nrl-sup-h', text: 'What it already does' }),
