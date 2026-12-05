@@ -417,13 +417,12 @@ async function boot(): Promise<void> {
   nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
   nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
     more: true,
-    locked: () => uiScreenLockReason(getState(), 'finance'),
     status: () => {
       const net = Math.round(financeSummary(getState()).netWeekly);
       return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
     },
   });
-  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true, locked: () => uiScreenLockReason(getState(), 'contracts') }); // also from Finance's VIEW ▸
+  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
     more: true,
     locked: () => uiScreenLockReason(getState(), 'staff'),

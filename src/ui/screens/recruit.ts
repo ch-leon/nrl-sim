@@ -128,7 +128,7 @@ const SCREEN_CSS = `
 .nrl-row-pos { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 600; }
 .nrl-row .nrl-num { font-weight: 500; }
 .nrl-row .nrl-row-ovr { font-weight: 600; }
-/* #600: the rating ("4½★ 56") ends on one line down its column, a clear gap before the next; so does its head. */
+/* #600: the rating ("4½★ 76") ends on one line down its column, a clear gap before the next; so does its head. */
 .nrl-grid-head > .nrl-col-ovr, .nrl-row > .nrl-row-ovr { text-align: right; padding-right: 0.625rem; }
 .nrl-row-dim { color: var(--nrl-text-2); font-size: 0.75rem; }
 .nrl-row-attn { color: var(--nrl-accent); }
@@ -139,7 +139,7 @@ const SCREEN_CSS = `
 .nrl-fit-bar > span { display: block; height: 100%; }
 .nrl-fit-pct { font-family: var(--nrl-f-num); font-size: 0.75rem; }
 /* 3d Squad: # · PLAYER · POS · OVR · FITNESS · TO, then wage and morale where the sheet has room.
-   OVR is rem, not px (#600): "4½★ 56" is 47px at Normal and grows with Settings › Text size. The track is
+   OVR is rem, not px (#600): "4½★ 76" is 47px at Normal and grows with Settings › Text size. The track is
    3.25rem for the text (room for a wider ★ from a fallback font) and the gap after it; the name gives up the room. */
 .nrl-squad .nrl-grid-head, .nrl-squad .nrl-row { grid-template-columns: 32px minmax(0, 1fr) 52px 3.875rem 130px 64px 84px 84px; }
 @media (max-width: 760px) {
