@@ -169,7 +169,7 @@ function playThrough(boundaryWeek: number): WeekRun[] {
   return weeks;
 }
 
-function matchReport(run: WeekRun, playerId: string) {
+function matchReport(run: WeekRun, playerId: string, depth: 'full' | 'available' = 'full') {
   const { kickoff, finished } = run;
   requireThat(kickoff && finished && kickoff.event.fixture === finished.fixture, 'no single real club match was played');
   const { state, event } = kickoff;
@@ -178,8 +178,17 @@ function matchReport(run: WeekRun, playerId: string) {
   const bench = (own.bench ?? []).flatMap(p => p.id ? [p.id] : []);
   const fielded = [...starters, ...bench];
   const away = awayPlayerIds(state);
-  requireThat(starters.length === 9 && bench.length === 4 && new Set(fielded).size === 13
-    && fielded.every(id => isFieldable(owned(state, id)) && !away.has(id)), 'kickoff did not field nine legal starters and four legal reserves');
+  // Curated career fixtures still need a full match sheet. The authored Local
+  // derby uses a normal thin career: expect every eligible player up to 9 + 4.
+  const available = depth === 'full' ? 13 : state.squad.filter(p => isFieldable(p) && !away.has(p.id)).length;
+  const expectedStarters = Math.min(9, available);
+  const expectedBench = Math.min(4, available - expectedStarters);
+  requireThat(expectedStarters > 0 && starters.length === expectedStarters && bench.length === expectedBench
+    && own.roster?.length === starters.length && (own.bench?.length ?? 0) === bench.length
+    && (own.shortHanded ?? 0) === 9 - expectedStarters
+    && new Set(fielded).size === fielded.length
+    && fielded.every(id => isFieldable(owned(state, id)) && !away.has(id)),
+  `Week ${state.week} kickoff expected ${expectedStarters} legal starters and ${expectedBench} reserves; got ${starters.length} and ${bench.length}`);
   requireThat(!away.has(playerId) || (!fielded.includes(playerId) && own.captain !== playerId && own.kicker !== playerId),
     'an away player appeared in a club role');
   const role: AssignmentQARole | 'away' = away.has(playerId) ? 'away'
@@ -614,7 +623,7 @@ export async function runMickDerbyPair(preset: MickPreset) {
           loadState(reopened.state);
         });
       }
-      const derby = matchReport(playWeek(), id);
+      const derby = matchReport(playWeek(), id, 'available');
       const attendance = currentIndividualChallenge(getState(), 'showground');
       requireThat(derby.round === 2 && (send ? derby.role === 'away' && !!cover && derby.starters.includes(cover.id)
         : derby.role === 'starter'), 'the derby team sheet did not honour the choice');
