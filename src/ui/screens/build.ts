@@ -39,9 +39,10 @@ import { REP_BASELINE } from '../../systems/league';
 import { coachsOfficeLevel } from '../../systems/matchday';
 import { officeUnlockLine } from '../coachCallsText';
 import { openCoachCallsScreen } from './coachCalls';
-import { drillsFor } from '../../data/drills';
+import { drillDef, drillsFor } from '../../data/drills';
+import { openDrillsScreen } from './drills';
 import { clubLoopOn } from '../../systems/clubLoop';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL, drillClub, drillPriceView } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
 import { SIGN_SPACES } from '../../data/sponsors';
@@ -353,6 +354,20 @@ function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean
     el('p', { class: next ? 'nrl-facility-box-text' : 'nrl-facility-box-text nrl-facility-blurb', text: rest }));
 }
 
+/** Point the first Paddock drill at the bank the coach actually has. */
+function paddockDrill(facility: PlacedFacility): HTMLElement {
+  const drill = drillDef('chaseTheUte')!;
+  const club = drillClub(getState());
+  const { cost } = drillPriceView(drill, club);
+  const bank = club.balance.electrolytes;
+  const price = `${cost.electrolytes} Electrolytes per session`;
+  const text = bank >= cost.electrolytes ? `Bank covers ${drill.name}: ${price}.`
+    : `${drill.name} costs ${price}. Bank: ${bank}.`;
+  const link = button('Open Drills', () => { closeModal(); openDrillsScreen(() => { closeScreen(); openFacilityPopup(facility); }, drill.id, 'Paddock'); }, { class: 'nrl-btn-outline nrl-build-calls' });
+  link.setAttribute('data-paddock-drills', '');
+  return el('div', { attrs: { 'data-paddock-training': '' } }, el('p', { class: 'nrl-facility-box-text', text }), link);
+}
+
 function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLElement {
   const money = getState().money;
   const atMax = facility.level >= 3;
@@ -374,7 +389,8 @@ function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLEle
         levelBox(def, facility.level as 1 | 2 | 3, 'Now', false),
         ...(atMax ? [] : [levelBox(def, nextLevel, `Level ${nextLevel}`, true)])),
       el('div', { class: 'nrl-facility-upkeep', text: upkeepText }),
-      ...(def.id === 'coachsOffice' ? [seeCallsButton()] : [])),
+      ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []),
+      ...(def.id === 'trainingPaddock' && clubLoopOn(getState()) ? [paddockDrill(facility)] : [])),
   );
 
   const actions = el('div', { class: 'nrl-facility-actions' });

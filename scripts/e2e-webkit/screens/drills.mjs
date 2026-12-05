@@ -1,12 +1,12 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
 // Paddock, plays two slots (a trial and a rest week, 4 Electrolytes each), opens Drills from
-// Squad's ⋯, and at Normal and then Large text checks that the costs and the before → after
+// Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that the locked and unaffordable drills say why, and that Cancel spends
 // nothing. Then it confirms a three-player Chase the Ute, reads the gains applied, reloads the
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-drills-screen]';
 const DIALOG = '[data-drills-dialog]';
@@ -135,7 +135,21 @@ export async function runDrills(browser) {
       if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') rec.problems.push('Squad ⋯ does not show 8 Electrolytes');
       if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
       await shot('squad-menu');
-      await squadMenu(page, '[data-squad-drills]');
+      await page.locator('.nrl-screen-region [data-squad-more]').tap();
+      await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
+      for (const size of ['normal', 'large']) {
+        await textSize(page, size);
+        const training = '.nrl-screen-region [data-squad-training]';
+        rec.problems.push(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', [training])).map(p => `${size} Training: ${p}`));
+        await page.locator(training).tap();
+        const dialog = page.locator('[data-squad-training-dialog]');
+        const words = await dialog.textContent();
+        if (!/Weekly focus.*Free;/.test(words) || !/Drills: spend Electrolytes or Smarts/.test(words))
+          rec.problems.push(`${size}: Training does not distinguish weekly focus and drills`);
+        if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
+        else await dialog.locator('[data-training-drills]').tap();
+      }
+      await textSize(page, 'normal');
       await page.locator(SCREEN).waitFor();
       await shot('drills');
       await checkScreen(page, rec, shot, 'normal');
