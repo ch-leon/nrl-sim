@@ -130,8 +130,10 @@ export function weeklyFatigueInjuryTier(fatigue: number) {
  * How far above the card floor (the club's best natural player at the position,
  * systems/cardWeek.ts cardFloor) a player card's man is generated, in overall
  * points. Each of his stats lands within ±AROUND_SPREAD (6) of that, and he must
- * still beat the floor. Gold is meant to read about five stars in Local
- * (STAR_BANDS in config.ts). Tuning values: Leon changes these.
+ * still beat the floor. In Local, Gold lands about 60–63 overall, which reads
+ * 3½★ on the stretched STAR_BANDS (config.ts; docs/specs/star-bands.md). Left
+ * as is on purpose: Gold means clearly better than your man, not a 5★ player.
+ * Tuning values: Leon changes these.
  */
 export const PLAYER_CARD_MARGIN: Readonly<Record<CardTier, number>> = { common: 4, rare: 10, gold: 18 };
 

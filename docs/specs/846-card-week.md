@@ -222,7 +222,7 @@ card.
 
 | Value | Where | Now | What moving it does |
 | --- | --- | --- | --- |
-| `PLAYER_CARD_MARGIN` | `src/data/cards.ts` | Common +4, Rare +10, Gold +18 | Overall points above the card floor that generation targets, with each stat within ±6 of the target. The man must beat the floor. Gold, including the dilemma, is meant to read about five stars in Local (`STAR_BANDS` in `src/config.ts`). The target caps at 99. |
+| `PLAYER_CARD_MARGIN` | `src/data/cards.ts` | Common +4, Rare +10, Gold +18 | Overall points above the card floor that generation targets, with each stat within ±6 of the target. The man must beat the floor. Gold, including the dilemma, lands about 60–63 overall in Local, which reads 3½★ on the stretched star bands (`STAR_BANDS` in `src/config.ts`, [star-bands.md](star-bands.md)). That was left as is on purpose (Dec 2026): Gold means clearly better than your man, not a 5★ player. The target caps at 99. |
 | `PLAYER_CARD_WEIGHT` | `src/data/cards.ts` | Common 10, Rare 5, Gold halfback 4 | Relative draw weight per eligible player card. Each of the nine positions has one Rare card. |
 | `CARD_WEEK.STARTER_PICKS` | `src/data/cards.ts` | 3 | Picks waiting when a card-week career starts (`newCardWeek` in `state.ts` matches it). |
 | `CARD_WEEK.MAX_OWED` | `src/data/cards.ts` | 3 | The most match picks that can wait; the next one replaces the oldest. |

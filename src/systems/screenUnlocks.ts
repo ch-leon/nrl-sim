@@ -1,5 +1,5 @@
 // Office pacing (#482), kept separate from the facility rules (#481).
-// Only Office's tiles consult this: HUD, Finance's VIEW and warning links stay open.
+// Staff's Office tile is gated here. Finance and Contracts use these milestones for reminders.
 import { bus } from '../core/events';
 import { getState, setState, type GameState } from '../core/state';
 import { registerTickHook, TICK_ORDER } from '../core/time';
@@ -7,11 +7,11 @@ import { leagueClubResults, leagueSeasonView, type LeagueReadState } from './lea
 
 export const SCREEN_UNLOCK_LADDER = [
   { id: 'finance', round: null, reason: 'Opens after your first home game',
-    line: "Finance is open. First gate's in. Go see where the money actually goes." },
+    line: "First gate's in. Tap Finance to see where the money actually goes." },
   { id: 'staff', round: 4, reason: 'Opens at round 4',
     line: "Staff & Board is open. You've heard what the board reckons. Go meet the crew behind the club." },
   { id: 'contracts', round: 12, reason: 'Opens at round 12',
-    line: "Contracts is open. See who's due a new deal before the reminders start piling up." },
+    line: "Check Contracts in Office. See who's due a new deal before the reminders start piling up." },
 ] as const;
 
 /**
