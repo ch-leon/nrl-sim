@@ -665,7 +665,7 @@ export function openRecruitScreen(): void {
     // The club loop (#994): how often the scouts have gone this season, last, so the cap room and the bank keep their place.
     const used = scouting ? refreshesUsed(s) : 0;
     const scoutsCount = scouting ? ` · ${scoutsCountText(used)}` : '';
-    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} free agents · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}${scoutsCount}`;
+    sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} in pool · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}${scoutsCount}`;
     const discoveryTip = structural ? `. ${discoveryDetail}` : `; ${discoveryDetail.toLowerCase()}`;
     const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Smarts again next season.` : '';
     sub.title = `${pool.length} free agents${discoveryTip}${scoutsTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;

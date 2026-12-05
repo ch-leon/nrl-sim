@@ -169,7 +169,7 @@ it('describes discovery timing and the actual pool count when pinned prospects e
   setState({ week: 4, freeAgents: [...s.freeAgents, prospect] });
   openRecruitScreen();
   const sub = screen().querySelector('.nrl-screen-sub')!;
-  expect(sub.textContent).toContain('13 free agents');
+  expect(sub.textContent).toContain('13 in pool');
   expect(sub.textContent).toContain('next discovery after this week');
   expect((sub as unknown as { title: string }).title).toContain('13 free agents');
   expect(screen().textContent).not.toMatch(/new players|pool of 12/i);
@@ -181,7 +181,7 @@ it('an empty discovery list does not promise player births on refresh', () => {
   setState({ freeAgents: [], playerPopulation: { ...s.playerPopulation, shortlistIds: [] } });
   openRecruitScreen();
   expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe('No free agents available. Discovery refreshes in 4 weeks.');
-  expect(screen().querySelector('.nrl-screen-sub')!.textContent).toContain('0 free agents · next discovery in 4 weeks');
+  expect(screen().querySelector('.nrl-screen-sub')!.textContent).toContain('0 in pool · next discovery in 4 weeks');
   expect(screen().textContent).not.toMatch(/new players|players arrive/i);
 });
 
@@ -197,7 +197,7 @@ it('ties League discovery to next season’s league choice in the summary, toolt
 
   const { playerPopulation } = getState();
   setState({ freeAgents: [], playerPopulation: { ...playerPopulation, shortlistIds: [] } });
-  expect(sub.textContent).toContain('0 free agents · new at league choice');
+  expect(sub.textContent).toContain('0 in pool · new at league choice');
   expect(sub.title).toContain(detail);
   expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe(`No free agents available. ${detail}`);
 });
