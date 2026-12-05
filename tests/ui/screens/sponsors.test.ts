@@ -18,12 +18,13 @@ import { SPONSOR_IDS, SPONSORS } from '../../../src/data/sponsors';
 import { questDerbyRival } from '../../../src/systems/sponsorQuests';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
-import { facilityBlurb, signSpacesCopy } from '../../../src/ui/screens/build';
+import { facilityBlurb, openFacilityPopup, signSpacesCopy } from '../../../src/ui/screens/build';
 import { milestoneBrings } from '../../../src/ui/screens/supporters';
 import { SUPPORTER_MILESTONES } from '../../../src/data/supporters';
 import {
   BOARD_FULL_TEXT, NO_BOARD_TEXT, clubMatchBase, openSponsorsScreen, signSpaceLines, sponsorPayText, sponsorPerkText, sponsorsStatus, sponsorUnlockLine,
 } from '../../../src/ui/screens/sponsors';
+import { setActiveGroundsScene } from '../../../src/world/placement';
 import { StubNode, stubDocument } from '../stubDom';
 
 const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
@@ -83,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   closeModal();
   closeScreen();
+  setActiveGroundsScene(null);
   clearHeldWeek();
   clearTickHooks();
   clearSeasonHooks();
@@ -177,6 +179,42 @@ describe('the screen', () => {
     setState({ cardWeek: newCardWeek(5) });
     expect(openSponsorsScreen()).toBeNull();
     expect(q('[data-sponsors-screen]')).toBeNull();
+    openFacilityPopup(getState().facilities[0]!);
+    expect(q('[data-open-sponsors]')).toBeNull();
+  });
+
+  it('opens Sponsors from the placed board and makes signing and sign removal reachable', () => {
+    install({ unlockAll: true, sponsors: { signed: ['shedsFm'] } });
+    bus.on('ui:openScreen', ({ id }) => {
+      if (id === 'sponsors') openSponsorsScreen();
+    });
+    openFacilityPopup(getState().facilities[0]!);
+    q('[data-open-sponsors]')!.click();
+    expect(q('[data-facility-popup]')).toBeNull();
+    expect(q('[data-sponsors-build]')!.hidden).toBe(true);
+    row('dazzasUtes').click();
+    expect(sitButton().disabled).toBe(false);
+    expect(row('shedsFm').textContent).toContain('Manage sign');
+    row('shedsFm').click();
+    expect(q('[data-sponsor-drop]')!.hidden).toBe(false);
+    q('[data-sponsor-drop]')!.click();
+    expect(q('[data-sponsor-drop-dialog]')!.attrs['aria-label']).toBe('Take the Sheds FM sign down?');
+  });
+
+  it('opens the Club build category from Sponsors with the normal price and placement flow', () => {
+    install({ boardLevel: 0 });
+    const enterPlacementMode = vi.fn();
+    setActiveGroundsScene({ enterPlacementMode, enterMoveMode: vi.fn(), confirmPlacement: vi.fn(), cancelPlacement: vi.fn() });
+    openSponsorsScreen();
+    const build = q('[data-sponsors-build]')!;
+    expect(build.hidden).toBe(false);
+    build.click();
+    expect(q('[data-sponsors-screen]')).toBeNull();
+    expect(q('[data-screen-key="build"]')).not.toBeNull();
+    expect(q('[data-facility="trainingPaddock"]')).toBeNull();
+    expect(text('[data-facility="sponsorBoard"]')).toContain('$10,000');
+    q('[data-facility="sponsorBoard"]')!.click();
+    expect(enterPlacementMode).toHaveBeenCalledWith('sponsorBoard');
   });
 });
 
