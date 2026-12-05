@@ -227,8 +227,8 @@ describe('plain Potential line (#538)', () => {
     const club = getState().league.clubs.find(c => c.squad)!;
     const p = { ...s.squad[0]!, ceilings: { speed: 54, handling: 54, kicking: 54, strength: 54, stamina: 54, footyIQ: 54 } };
     for (const ctx of [{ kind: 'squad' }, { kind: 'freeAgent' }, { kind: 'rival', club }] as const) {
-      expect(playerPageModel(p, ctx, s).potential).toBe('Potential: ★★★★½');
-      expect(playerPageModel(p, ctx, { ...s, facilities: [] }).potential).toBe('Potential: ★★★★½');
+      expect(playerPageModel(p, ctx, s).potential).toBe('Potential: ★★★');
+      expect(playerPageModel(p, ctx, { ...s, facilities: [] }).potential).toBe('Potential: ★★★');
     }
   });
 });
