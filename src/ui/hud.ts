@@ -21,6 +21,8 @@ import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
 import { eventOpportunities } from '../systems/eventOpportunities';
+import { offerLastWeek, openMissionOffers } from '../systems/missionOffers';
+import { MISSIONS } from '../data/missions';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 
 /** Options for {@link createHud}. */
@@ -432,12 +434,13 @@ export function createHud(opts: HudOpts = {}): Hud {
   boardEl.hidden = true;
   const eventsDetail = el('span', {class:'nrl-home-events-detail'});
   const eventsNames = el('span', {class:'nrl-home-events-names'});
+  const missionDeadlines = el('span', {class:'nrl-home-events-detail'});
   const events = button('', () => opts.onEvents?.(), {class:'nrl-home-events'});
   events.setAttribute('data-home-events', '');
   events.setAttribute('data-open-events', '');
   events.setAttribute('aria-haspopup', 'dialog');
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
-    eventsNames, eventsDetail);
+    missionDeadlines, eventsNames, eventsDetail);
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
   const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, chip, cardChip, academy, events, boardEl);
   if (opts.onDecisions || opts.onBoard || opts.onEvents || opts.onCards) mount(chips);
@@ -500,8 +503,15 @@ export function createHud(opts: HudOpts = {}): Hud {
 
   /** The chips show on the bare grounds only: a sheet over them hides them (3a: one place to look). */
   function renderChip(s: GameState): void {
-    const opportunities = opts.onEvents && !advanceInProgress() && !activeScreen() ? eventOpportunities(s) : [];
-    events.hidden = opportunities.length === 0;
+    const showEvents = opts.onEvents && !advanceInProgress() && !activeScreen();
+    const opportunities = showEvents ? eventOpportunities(s) : [];
+    const missions = showEvents ? openMissionOffers(s) : [];
+    events.hidden = opportunities.length === 0 && missions.length === 0;
+    missionDeadlines.hidden = missions.length === 0;
+    missionDeadlines.replaceChildren(...missions.map(offer => el('span', {
+      class: 'nrl-home-mission-deadline',
+      text: `${MISSIONS[offer.missionId].name} · Take it by Week ${offerLastWeek(s, offer)}`,
+    })));
     eventsNames.textContent = opportunities.map(event => event.id === 'showground' ? 'Big Mick' : event.name).join(' · ');
     const first = opportunities[0];
     eventsDetail.textContent = first ? `${first.name} · ${first.detail}` : '';

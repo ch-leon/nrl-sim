@@ -1370,6 +1370,7 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-home-events-title { color: var(--nrl-accent); font-weight: 700; font-size: .875rem; }
 .nrl-home-events-names { font-size: .8125rem; }
 .nrl-home-events-detail { font-size: .75rem; color: var(--nrl-text-2); }
+.nrl-home-mission-deadline { display: block; }
 .nrl-home-events:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-opportunities-modal { max-width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 110px); overflow: auto; }
 .nrl-opportunities { padding: 16px; overflow-wrap: anywhere; }
