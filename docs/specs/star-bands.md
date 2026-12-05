@@ -61,15 +61,26 @@ bands, on the average of his four stat ceilings (`potentialStars` in
 At the start, rival potential spreads from about 2 to 5 stars, and about 10% show 5
 (it was 57%).
 
+The Recruit screen only shows "Grows to" when a player's potential is at least one
+whole star above his stars now (`src/ui/screens/recruit.ts`). The top steps are wider,
+so a good young recruit gets that line a little less often than before. That's
+expected: one more star near the top is now a bigger jump.
+
 ## Display only
 
 Only the stars change. No stat, rating, wage, fee, match or AI rule moves, and no
 player gets better or worse. There's no new save version and no migration: old
 saves just show the new stars. Everything that shows stars picks up the change
 through `starsForOverall`, `playerStars` or `potentialStars`: Squad, Lineup, Recruit,
-the player page, Contracts, a rival's squad, the match report's player of the match,
-the next-opponent card, the Bush Bus recruit ("about so many stars") and the iOS app's
-club snapshot.
+the player page, Contracts, a rival's squad, the Missions screen's player rows, the
+match report's player of the match, the Bush Bus recruit ("about so many stars") and
+the iOS app's club snapshot. The next-opponent card uses the same bands on the rival
+club's strength rather than one player's overall: a strength of 42 shows 2 stars, 52
+shows 3 and 70 shows 4.
+
+Tables that show the number beside the stars round the number but not the stars, so a
+player on 81.9 reads "4½★ 82". He reaches 5 stars at a true 82. That quirk was there
+before as well ("4½★ 60" on the old bands).
 
 ## Left as they are on purpose
 
