@@ -83,10 +83,11 @@ export async function runOfficeUnlocks(browser) {
       }
       await checkCoachsOffice('start', false);
 
-      // The Finance label must also be visible below the old 620px Cash-label cutoff.
-      await page.setViewportSize({ width: 568, height: 320 });
+      // The dock's balance says Finance at phone landscape (it gives the word up at 620px and
+      // under, where the dock's tabs need the room), and still opens Finance at 568×320.
       const financeLabel = page.locator('.nrl-dock-statusbox').getByText('Finance', { exact: true });
       await financeLabel.waitFor({ state: 'visible' });
+      await page.setViewportSize({ width: 568, height: 320 });
       await page.locator('.nrl-dock-statusbox').tap();
       await page.locator('[data-finance-contracts]').tap();
       await page.locator('[data-screen-key="contracts"] [data-contract-renew]').first().waitFor();

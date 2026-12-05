@@ -993,7 +993,6 @@ ${REDUCED_MOTION}
 }
 button.nrl-dock-statusbox { cursor: pointer; }
 button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; border-radius: 8px; }
-.nrl-dock-money-label { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-dock-money { font-family: var(--nrl-f-num); font-size: 0.9375rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transition: color var(--nrl-dur-fast) ease; }
 .nrl-dock-week { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.06em; color: var(--nrl-muted); white-space: nowrap; }
 /* #351 H2: under 20 weeks of runway the money goes amber, under 8 red; N12.5 in debt is red with its tag. */
@@ -1424,6 +1423,10 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-decisions-card .nrl-decisions-chip-top { max-width: 18rem; }
 .nrl-decisions-card .nrl-btn.nrl-decisions-review, .nrl-decisions-card .nrl-btn.nrl-card-chip-pick { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px; }
 .nrl-decisions-card .nrl-btn.nrl-decisions-review::after, .nrl-decisions-card .nrl-btn.nrl-card-chip-pick::after { inset: -8px 0; }
+.nrl-dock-money-line { display: flex; align-items: baseline; gap: 5px; }
+.nrl-dock-cash { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
+/* 620 and under (568×320): no room for the word beside the money, which the dock's tabs need (webkit portrait, dock text sizes). */
+@media (max-width: 620px) { .nrl-dock-cash { display: none; } }
 
 /* ── Modal ───────────────────────────────────────────────────────────── */
 .nrl-modal-backdrop {
