@@ -146,6 +146,11 @@ export async function runRecruit(browser) {
         await openNav(page, 'recruit');
         const rows = page.locator('.nrl-recruit [data-row-player]');
         await rows.first().waitFor();
+        const view = page.locator('[data-recruit-view]');
+        const switchPool = page.locator('[data-recruit-pool-switch]');
+        const problems = await reachProblems(page, '[data-screen-key="recruit"]', ['[data-recruit-pool-switch]']);
+        check(problems.length === 0, problems.join('; '));
+        check(await view.textContent() === 'Shortlist', 'shortlist labelled');
         const shown = await rows.count();
         check(shown >= 1 && shown <= 4, `new game showed ${shown} rows`);
         const shortlist = await rows.evaluateAll((ns) => ns.map((n) => n.getAttribute('data-row-player')));
@@ -159,8 +164,9 @@ export async function runRecruit(browser) {
           return r.left >= parent.left && r.right <= parent.right + 1 && r.bottom <= parent.bottom + 1;
         }), 'pick badge clipped');
         const pool = await page.evaluate(() => window.__nrlState().freeAgents.length);
-        check(await page.locator('[data-show-all]').textContent() === `Show all ${pool}`, 'pool count');
-        await page.locator('[data-show-all]').tap();
+        check(await page.locator('[data-recruit-pool-action]').textContent() === `Show all ${pool}`, 'pool count');
+        await switchPool.tap();
+        check(await view.textContent() === 'All free agents', 'full pool labelled');
         check(await rows.count() === pool, 'full pool shown');
         check(await page.locator('[data-sort-menu]').isVisible(), 'sort shown in full view');
         const original = await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute('data-row-player')));
@@ -184,6 +190,9 @@ export async function runRecruit(browser) {
           await page.locator(`[data-sort="${sort}"]`).tap();
           if (sort === 'rating') check(JSON.stringify(await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute('data-row-player')))) === JSON.stringify(original), 'rating order restored');
         }
+        await switchPool.tap();
+        check(await view.textContent() === 'Shortlist' && await rows.count() === shown, 'switch back to shortlist');
+        await switchPool.tap();
         await page.locator(SHEET_EXIT).tap();
         await openNav(page, 'recruit');
         // A reach player, or a thin affordable pool, makes the shortlist shorter than four. Reopening returns to that same list.
