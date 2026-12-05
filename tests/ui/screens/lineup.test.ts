@@ -45,7 +45,7 @@ describe('Reserves empty state (#1078)', () => {
     expect(reserves.textContent).toBe('Reserves 0');
     reserves.click();
     try {
-      expect(body.querySelector('.nrl-side-cards')!.textContent).toContain('No reserves. Everyone in the squad is in the nine or on the bench.');
+      expect(body.querySelector('.nrl-side-cards')!.textContent).toContain('No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.');
     } finally {
       body.querySelector('[data-side-tab="bench"]')!.click();
     }

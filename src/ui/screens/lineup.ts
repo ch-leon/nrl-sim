@@ -581,7 +581,7 @@ export function openLineupScreen(): void {
         })
         : reserves.map((p) => card(p, null, null));
       const empty = sideTab === 'reserves' && cards.length === 0
-        ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the nine or on the bench.' })
+        ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.' })
         : null;
       const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards' }, ...cards, ...(empty ? [empty] : []));
       hintScroll(list);
