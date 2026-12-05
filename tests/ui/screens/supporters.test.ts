@@ -15,7 +15,7 @@ import { milestoneNotices, payClubLoopSlot } from '../../../src/systems/clubLoop
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { facilityBlurb } from '../../../src/ui/screens/build';
-import { openSupportersScreen, supportersStatus } from '../../../src/ui/screens/supporters';
+import { openSupportersScreen, outreachMissionForecast, supportersStatus } from '../../../src/ui/screens/supporters';
 import { StubNode, stubDocument } from '../stubDom';
 
 const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
@@ -144,6 +144,24 @@ describe('booking a day', () => {
     expect(getState().clubLoop.snags).toBe(0);
     expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.outreach.lastRun.sausageSizzle).toBe(getState().competitions!.calendar!.elapsedIntervals);
     expect(toasts).toEqual([]);
+  });
+
+  it('forecasts the school visit, separately from booking the outreach day', () => {
+    install(30);
+    openSupportersScreen();
+    q('[data-outreach-day="sausageSizzle"]')!.click();
+    q('[data-supporters-book]')!.click();
+    const forecast = text('[data-outreach-mission-forecast]');
+    expect(forecast).toContain('can lead to Show and Tell in Week 7');
+    expect(forecast).toContain('visit itself costs 45 Snags');
+    expect(forecast).toContain('45 short before any weekly income');
+    expect(forecast).toContain("Nan's Scarf");
+    expect(getState().clubLoop.snags).toBe(30);
+    const state = getState();
+    const early = outreachMissionForecast({ ...state, week: 3, facilities: [] }, 44);
+    expect(early).toMatch(/too early.*Week 5.*No Canteen is placed.*1 short/);
+    expect(outreachMissionForecast({ ...state, week: 4 }, 45)).toContain('can lead to Show and Tell in Week 5');
+    expect(outreachMissionForecast({ ...state, week: 23 }, 50)).toContain('too late');
   });
 
   it('reaching 1,350 shows the milestone\'s name and gift once', () => {
