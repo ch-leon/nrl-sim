@@ -16,7 +16,7 @@ import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
 import { REP_BASELINE, REP_DECAY } from '../../systems/league';
 import { clubLoopOn, milestoneNoticeText, SUPPORTERS_PER_SNAG, weeklyClubIncome, type WeeklyClubIncome } from '../../systems/clubLoop';
 import { SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
-import { outreachBlockText, outreachGain, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
+import { outreachBlockText, outreachGain, outreachNow, outreachOptions, type OutreachBlock, type OutreachPreview } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
@@ -113,6 +113,7 @@ export function openSupportersScreen(): HTMLElement | null {
   ensureDrillStyles();
   ensureSupportersStyles();
   let message = '';
+  let receipt: OutreachPreview | null = null;
 
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank', attrs: { 'data-supporters-sub': '' } });
   const info = el('div', { class: 'nrl-sup-info', attrs: { 'data-supporters-info': '', tabindex: '0', 'aria-label': 'Supporters' } });
@@ -185,19 +186,27 @@ export function openSupportersScreen(): HTMLElement | null {
     const options = outreachOptions(s);
     daysCol.replaceChildren(...options.map(o => dayTile(o.day, o.block)));
     const picked = selectedDay ? options.find(o => o.day.id === selectedDay) : undefined;
-    const held = outreachHeldProblem(s);
-    const count = supporterCount(s.reputation);
-    summary.replaceChildren(...(picked ? [
-      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), currencyAmount('snags', picked.day.cost)),
-      el('span', { class: 'nrl-drills-sumline', attrs: { 'data-supporters-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
-        currencyAmount('snags', Math.max(0, s.clubLoop.snags - picked.day.cost))),
-      el('span', { class: 'nrl-drills-sumline nrl-num', attrs: { 'data-supporters-after': '' } },
-        `${fmtSupporters(count)} → ${fmtSupporters(Math.min(SUPPORTERS_TOP, count + outreachGain(s, picked.day).supporters))}`),
-    ] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One outreach day every three weeks. Pick one.' })]));
-    const why = held?.message ?? (picked?.block ? outreachBlockText(picked.day, picked.block) : null);
+    const blocked = options.find(o => o.block?.reason === 'too-soon' || o.block?.reason === 'full') ?? picked;
+    const why = outreachHeldProblem(s)?.message ?? (blocked?.block ? outreachBlockText(blocked.day, blocked.block) : null);
+    if (receipt && (receipt.at !== outreachNow(s) || receipt.at !== s.clubLoop.outreach.lastRun[receipt.dayId])) receipt = null;
+    if (receipt) {
+      summary.replaceChildren(
+        el('span', { class: 'nrl-drills-sumlabel', text: `${OUTREACH_DAYS[receipt.dayId].name} done` }),
+        el('span', { class: 'nrl-drills-sumline nrl-num', text: `${fmtSupporters(receipt.supportersBefore)} → ${fmtSupporters(receipt.supportersAfter)} supporters` }));
+    } else if (picked && !why) {
+      const count = supporterCount(s.reputation);
+      summary.replaceChildren(
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), currencyAmount('snags', picked.day.cost)),
+        el('span', { class: 'nrl-drills-sumline', attrs: { 'data-supporters-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
+          currencyAmount('snags', s.clubLoop.snags - picked.day.cost)),
+        el('span', { class: 'nrl-drills-sumline nrl-num', attrs: { 'data-supporters-after': '' } },
+          `${fmtSupporters(count)} → ${fmtSupporters(Math.min(SUPPORTERS_TOP, count + outreachGain(s, picked.day).supporters))}`));
+    } else {
+      summary.replaceChildren(...(why ? [] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One outreach day every three weeks. Pick one.' })]));
+    }
     book.disabled = !picked || !!why;
-    status.textContent = message || (picked ? why ?? '' : '');
-    status.classList.toggle('nrl-drills-warn', !!message || !!(picked && why));
+    status.textContent = message || why || '';
+    status.classList.toggle('nrl-drills-warn', !!(message || why));
   }
 
   function review(): void {
@@ -230,6 +239,8 @@ export function openSupportersScreen(): HTMLElement | null {
       const result = confirmOutreach(preview);
       if (result.ok) {
         message = '';
+        selectedDay = null;
+        receipt = result.preview;
         closeModal();
         render();
         openApplied(result.preview);
