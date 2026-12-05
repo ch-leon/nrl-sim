@@ -163,10 +163,20 @@ const LINEUP_CSS = `
   .nrl-sq.nrl-lineup .nrl-screen-tools { gap: 4px; max-width: none; }
   .nrl-sq.nrl-lineup .nrl-screen-tools > .nrl-btn { padding-inline: 8px; }
   .nrl-lineup-summary > span { display: inline-block; white-space: nowrap; }
+  /* Roles (#1074) shares the summary's row (row 2), at the right: the tools row has no room left at Larger text. */
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) .nrl-screen-titles .nrl-screen-sub { grid-column: 1 / 3; }
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-lineup .nrl-screen-head [data-lineup-roles] { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-screen-head [data-lineup-roles]::after { content: ''; position: absolute; inset: -4px -2px; }
 }
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
   .nrl-lineup .nrl-screen-tools { grid-row: 3; flex-wrap: wrap; justify-content: flex-end; }
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) { grid-template-columns: minmax(0, 1fr) max-content; }
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) .nrl-screen-titles .nrl-screen-sub { grid-column: 1; }
+  .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) > .nrl-screen-tools { grid-row: 3; grid-column: 1 / -1; }
+  .nrl-lineup .nrl-screen-head [data-lineup-roles] { grid-column: 2; }
   .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
@@ -633,8 +643,7 @@ export function openLineupScreen(): void {
 
   const rolesBtn = button('Roles', () => openRolesPicker(rolesBtn), { class: 'nrl-btn-outline' });
   rolesBtn.setAttribute('data-lineup-roles', '');
-  // Roles sits beside the Squad / Recruit tabs (as Training does on the List, #1069): the
-  // controls row is full at 844×390 with the safe bands, so the summary gives way instead.
+  // Roles lives in the title block, not the controls row, which is full at 844×390 with the safe bands.
   const head = screenHead('', { lead: [squadTabs('lineup'), rolesBtn], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
