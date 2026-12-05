@@ -1,7 +1,7 @@
 import { bus } from '../core/events';
 import { getState, stateInstallation } from '../core/state';
 import { eventOpportunities, type ClosingOpportunity, type OpportunityId } from '../systems/eventOpportunities';
-import { button, closeModal, el, openModal } from './dom';
+import { button, closeModal, closeScreen, el, openModal } from './dom';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
@@ -30,21 +30,27 @@ export function openEvents(): HTMLElement {
   content.focus();
   const render = (): void => {
     if (stateInstallation() !== installation) { closeModal(); return; }
-    list.replaceChildren(...eventOpportunities(getState()).map(event => {
+    const state = getState();
+    const missions = missionEventRows(state);
+    const missionRow = (row: typeof missions[number]): HTMLElement => {
+      const offerId = row.offerId;
+      const action = button(offerId ? 'Open mission' : 'Missions', () => {
+        if (offerId) openMissionsScreen(() => { closeScreen(); openEvents(); }, { missionId: offerId, backLabel: 'Events' });
+        else openMissionsScreen(() => openSquadScreen());
+      });
+      action.setAttribute('data-open-missions', '');
+      action.setAttribute('aria-label', `${action.textContent}: ${row.name}`);
+      return el('section', {class:'nrl-opportunity', attrs:{'data-mission-event':row.key}},
+        el('h3', {text:row.name}), el('p', {text:row.detail}), action);
+    };
+    list.replaceChildren(...missions.filter(row => row.offerId).map(missionRow), ...eventOpportunities(state).map(event => {
       const action = button(event.status === 'available' ? 'Entry details' : 'View details', () => openEvent(event.id));
       action.setAttribute('data-open-opportunity', event.id);
       action.setAttribute('aria-label', `${action.textContent}: ${event.name}`);
       action.setAttribute('aria-haspopup', 'dialog');
       return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
         el('h3', {text:event.name}), el('p', {text:event.detail}), action);
-    }), ...missionEventRows(getState()).map(row => {
-      // The club loop's missions (#999): each open offer with the weeks left, and whoever is out.
-      const action = button('Missions', () => { closeModal(); openMissionsScreen(() => openSquadScreen()); });
-      action.setAttribute('data-open-missions', '');
-      action.setAttribute('aria-label', `Missions: ${row.name}`);
-      return el('section', {class:'nrl-opportunity', attrs:{'data-mission-event':row.key}},
-        el('h3', {text:row.name}), el('p', {text:row.detail}), action);
-    }));
+    }), ...missions.filter(row => !row.offerId).map(missionRow));
   };
   off = bus.on('state:changed', render);
   render();

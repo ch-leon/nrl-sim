@@ -12,9 +12,12 @@ import { currentRound } from '../core/season';
 
 import { coachLine } from './coachVoice';
 import { bus, type Events } from '../core/events';
-import { getState } from '../core/state';
+import { getState, stateInstallation } from '../core/state';
+import { MISSIONS } from '../data/missions';
+import { openMissionOffers } from '../systems/missionOffers';
 import { decisionViews, openDecisions } from './decisions';
 import { el, button, openModal, segmented } from './dom';
+import { openMissionsScreen } from './screens/missions';
 
 /** How many messages the ring buffer holds before the oldest is overwritten. */
 export const INBOX_CAPACITY = 100;
@@ -31,6 +34,7 @@ export interface NewsItem {
   from?: 'coach';
   /** Durable route for contract warnings after their toast expires. */
   screen?: string;
+  missionOffer?: NonNullable<Events['ui:notify']['missionOffer']> & { installation: number };
   text: string;
   kind: NewsKind;
   season: number;
@@ -64,7 +68,7 @@ export class NewsInbox {
   }
 
   /** Append a message, overwriting the oldest once the ring is full. */
-  push(msg: { text: string; kind: NewsKind; from?: 'coach'; screen?: string } & NewsStamp): NewsItem {
+  push(msg: Omit<NewsItem, 'seq'>): NewsItem {
     const item: NewsItem = { seq: ++this.seq, ...msg };
     this.slots[this.next] = item;
     this.next = (this.next + 1) % this.capacity;
@@ -79,7 +83,7 @@ export class NewsInbox {
     const out: NewsItem[] = [];
     for (let i = 1; i <= this.count; i++) {
       const slot = this.slots[(this.next - i + this.capacity) % this.capacity];
-      if (slot) out.push({ ...slot });
+      if (slot) out.push({ ...slot, ...(slot.missionOffer ? { missionOffer: { ...slot.missionOffer } } : {}) });
     }
     return out;
   }
@@ -137,8 +141,12 @@ function currentStamp(): NewsStamp {
  * season/week. Call once from main.ts. Returns the unsubscribe.
  */
 export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
-  return bus.on('ui:notify', ({ text, kind, from, action }) => {
-    inbox.push({ text, kind, ...(from ? { from } : {}), ...(action?.screen ? { screen: action.screen } : {}), ...currentStamp() });
+  return bus.on('ui:notify', ({ text, kind, from, action, missionOffer }) => {
+    inbox.push({
+      text, kind, ...(from ? { from } : {}), ...(action?.screen ? { screen: action.screen } : {}),
+      ...(missionOffer ? { missionOffer: { ...missionOffer, installation: stateInstallation() } } : {}),
+      ...currentStamp(),
+    });
   });
 }
 
@@ -180,6 +188,14 @@ const FILTER_LABELS: Record<NewsFilter, string> = {
   success: 'Good',
   danger: 'Alert',
 };
+
+function missionForNews(item: NewsItem) {
+  const target = item.missionOffer;
+  if (!target || target.installation !== stateInstallation()) return;
+  const state = getState();
+  if (item.season !== state.season) return;
+  return openMissionOffers(state).find(o => o.missionId === target.missionId && o.offeredAt === target.offeredAt);
+}
 
 /** Open the News screen. Opening it marks every held message as read. */
 export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
@@ -227,6 +243,14 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
           class: `nrl-news-item nrl-news-${item.kind}`,
         }, item.from === 'coach' ? coachLine(item.text) : item.text);
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
+        const offer = missionForNews(item);
+        if (offer) {
+          const action = button('Open mission', () => {
+            if (missionForNews(item)) openMissionsScreen(() => openInboxScreen(inbox), { missionId: offer.missionId, backLabel: 'News' });
+          });
+          action.setAttribute('aria-label', `Open mission: ${MISSIONS[offer.missionId].name}`);
+          row.append(action);
+        }
         section.append(row);
       }
       list.append(section);
@@ -253,22 +277,15 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
   setFilter('all');
   renderDecisions();
   const offState = bus.on('state:changed', () => {
-    if (!content.isConnected) {
-      offState();
-      return;
-    }
     renderDecisions();
+    renderList();
   });
 
   // Messages arriving while the screen is open are read on sight.
   const off = bus.on('ui:notify', () => {
-    if (!content.isConnected) {
-      off();
-      return;
-    }
     inbox.markAllRead();
     renderList();
   });
 
-  return openModal(content, { class: 'nrl-news-modal', screen: true, key: 'news' });
+  return openModal(content, { class: 'nrl-news-modal', screen: true, key: 'news', onRemove: () => { offState(); off(); } });
 }

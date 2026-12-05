@@ -99,6 +99,12 @@ export function offerLastWeek(state: GameState, offer: MissionOffer): number {
   return state.week + offer.lapsesAfter - calendarCount(state);
 }
 
+/** Offers still on the calendar, even if the coach cannot send someone yet. */
+export function openMissionOffers(state: GameState): MissionOffer[] {
+  if (!clubLoopOn(state) || state.competitions?.leagueCareer?.phase !== 'active') return [];
+  return (state.clubLoop?.missions?.offers ?? []).filter(o => o.lapsesAfter >= calendarCount(state));
+}
+
 export interface MissionOfferChanges {
   state: GameState;
   posted: MissionOffer[];
@@ -176,7 +182,10 @@ export function missionLapseText(offer: MissionOffer): string {
 export function missionOfferNotices(state: GameState, changes: Pick<MissionOfferChanges, 'posted' | 'lapsed'>): Events['ui:notify'][] {
   return [
     ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const })),
-    ...changes.posted.map(o => ({ text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const })),
+    ...changes.posted.map(o => ({
+      text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const,
+      missionOffer: { missionId: o.missionId, offeredAt: o.offeredAt },
+    })),
   ];
 }
 
