@@ -1,4 +1,4 @@
-// #482, #831: real season-one League Office play-through; screenshots live in the CI artifact.
+// #482, #831, #1075: season-one League Office play-through; screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, SHEET_EXIT, setupStep, openNav } from '../common.mjs';
@@ -34,17 +34,7 @@ export async function runOfficeUnlocks(browser) {
       await page.locator('[data-nav-more]').tap();
       return tiles;
     };
-    const checkHomeUnlocks = async (tag, tiles, open) => {
-      const finance = tiles.find(t => t.id === 'finance');
-      if (!finance || finance.locked !== !open || (!open && !finance.text.includes(HOME_LOCK))) {
-        record.problems.push(`Finance did not show the expected ${open ? 'open' : 'home-match lock'} state at ${tag}`);
-      }
-      if (open && finance && !finance.locked) {
-        await openNav(page, 'finance');
-        await page.locator('.nrl-screen-region[data-screen-key="finance"]').waitFor();
-        await page.locator(SHEET_EXIT).tap();
-      }
-
+    const checkCoachsOffice = async (tag, open) => {
       // Coach's Office is a facility under Build. Its separate See calls button
       // is always usable, so check the purchase row and its lock reason instead.
       await openNav(page, 'build');
@@ -77,14 +67,33 @@ export async function runOfficeUnlocks(browser) {
       await page.locator('.nrl-tutorial-skip').tap();
       await page.waitForFunction(() => !!window.__nrlState);
       const start = await shot('start');
-      for (const id of ['finance', 'staff', 'contracts']) if (!start.find((t) => t.id === id)?.locked) record.problems.push(`${id} not locked at start`);
-      await checkHomeUnlocks('start', start, false);
-      // A real tap, before playing a home game, must still show Finance.
+      const staff = start.find(t => t.id === 'staff');
+      if (!staff?.locked || !staff.text.includes('Opens at league round 4')) {
+        record.problems.push('Staff did not show its round 4 lock at start');
+      }
+      for (const id of ['finance', 'contracts']) {
+        if (start.find(t => t.id === id)?.locked !== false) {
+          record.problems.push(`${id} did not show as available at start`);
+          continue;
+        }
+        await page.locator('[data-nav-more]').tap();
+        await page.locator(`.nrl-nav-sheet [data-screen="${id}"]`).tap();
+        await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).waitFor();
+        await page.locator(SHEET_EXIT).tap();
+      }
+      await checkCoachsOffice('start', false);
+
+      // The Finance label must also be visible below the old 620px Cash-label cutoff.
+      await page.setViewportSize({ width: 568, height: 320 });
+      const financeLabel = page.locator('.nrl-dock-statusbox').getByText('Finance', { exact: true });
+      await financeLabel.waitFor({ state: 'visible' });
       await page.locator('.nrl-dock-statusbox').tap();
-      await page.waitForSelector('[data-screen-key="finance"]');
-      await page.screenshot({ path: join(out, `${width}x${height}-locked-money-tap.png`) });
+      await page.locator('[data-finance-contracts]').tap();
+      await page.locator('[data-screen-key="contracts"] [data-contract-renew]').first().waitFor();
       await page.locator(SHEET_EXIT).tap();
-      // Staff and Contracts open on league rounds played (#844), not calendar weeks.
+      await page.setViewportSize({ width, height });
+
+      // Staff opens on league rounds played (#844).
       let homeSeen = false;
       let homeTrialSeen = false;
       for (let i = 0; i < 30 && (await leagueUnlockProgress(page)).round < 12; i++) {
@@ -95,11 +104,13 @@ export async function runOfficeUnlocks(browser) {
         const state = await page.evaluate(() => window.__nrlState());
         if (!homeTrialSeen && await completedHomeTrial(page)) {
           if (progress.home) record.problems.push('competitive home game preceded the home trial check');
-          await checkHomeUnlocks('home-trial', await shot('home-trial'), false);
+          await shot('home-trial');
+          await checkCoachsOffice('home-trial', false);
           homeTrialSeen = true;
         }
         if (!homeSeen && progress.home) {
-          await checkHomeUnlocks('first-home', await shot('first-home'), true);
+          await shot('first-home');
+          await checkCoachsOffice('first-home', true);
           homeSeen = true;
         }
         // No screens list (or no unlocks record) means every screen is open.
@@ -108,12 +119,11 @@ export async function runOfficeUnlocks(browser) {
       }
       if ((await leagueUnlockProgress(page)).round < 12) record.problems.push('never reached league round 12');
       const end = await shot('round-12');
-      for (const id of ['staff', 'contracts']) if (end.find((t) => t.id === id)?.locked) record.problems.push(`${id} locked at round 12`);
+      for (const id of ['finance', 'staff', 'contracts']) {
+        if (end.find(t => t.id === id)?.locked !== false) record.problems.push(`${id} unavailable at round 12`);
+      }
       if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
-      if (homeSeen && end.find((t) => t.id === 'finance')?.locked !== false) {
-        record.problems.push('Finance not available at round 12 after the first home game');
-      }
       // The guide lines remain readable in News after a run.
       await page.locator('[data-nav-more]').tap();
       await page.locator('.nrl-nav-sheet [data-screen="news"]').tap();

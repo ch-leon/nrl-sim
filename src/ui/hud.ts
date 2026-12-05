@@ -316,12 +316,11 @@ export function createHud(opts: HudOpts = {}): Hud {
   // Finance) over the week and season.
   const moneyEl = el('span', { class: 'nrl-dock-money', attrs: { 'data-hud': 'money' } });
   const weekEl = el('span', { class: 'nrl-dock-week', attrs: { 'data-hud': 'week' } });
-  // SuperCOOKED 20: the money is labelled CASH, a small word before it (on the money's line, so the
-  // status block is no wider than the week under it: the dock's tabs keep their room).
-  const moneyLine = el('span', { class: 'nrl-dock-money-line' }, el('span', { class: 'nrl-dock-cash', text: 'Cash', attrs: { 'aria-hidden': 'true' } }), moneyEl);
+  // Put the label above the amount so it stays visible without crowding the dock's tabs.
+  const moneyLabel = el('span', { class: 'nrl-dock-money-label', text: opts.onMoney ? 'Finance' : 'Cash', attrs: { 'aria-hidden': 'true' } });
   const statusBox = opts.onMoney
-    ? el('button', { class: 'nrl-dock-statusbox', attrs: { type: 'button' }, onClick: () => opts.onMoney?.() }, moneyLine, weekEl)
-    : el('div', { class: 'nrl-dock-statusbox' }, moneyLine, weekEl);
+    ? el('button', { class: 'nrl-dock-statusbox', attrs: { type: 'button' }, onClick: () => opts.onMoney?.() }, moneyLabel, moneyEl, weekEl)
+    : el('div', { class: 'nrl-dock-statusbox' }, moneyLabel, moneyEl, weekEl);
   let runway: number | null = null;
   parts.status.replaceChildren(statusBox, el('span', { class: 'nrl-dock-divider', attrs: { 'aria-hidden': 'true' } }));
 
