@@ -268,18 +268,23 @@ onPackChange(() => {
   WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
 });
 
-/** Rough starting star bands for progression; tuning belongs to #547.
- * One half-star per six overall points, with a minimum of ½ and maximum of 5.
+/**
+ * Star bands (docs/specs/star-bands.md): the half-star a player's
+ * overall shows. Stretched so the league average (~55) reads 3★, a new Local
+ * squad about 2★, and 5★ is rare (82+; about 1–3% of the league by seasons
+ * 5–10). Steps are 6 points wide at the bottom, then 7, 8 and 10 at the top,
+ * so the last stars are the hardest to reach. Display only: no stat, wage or
+ * save changes. Potential (systems/potential.ts) uses the same bands.
  */
 export const STAR_BANDS: readonly { minOverall: number; stars: number }[] = [
   { minOverall: 0, stars: 0.5 },
-  { minOverall: 12, stars: 1 },
-  { minOverall: 18, stars: 1.5 },
-  { minOverall: 24, stars: 2 },
-  { minOverall: 30, stars: 2.5 },
-  { minOverall: 36, stars: 3 },
-  { minOverall: 42, stars: 3.5 },
-  { minOverall: 48, stars: 4 },
-  { minOverall: 54, stars: 4.5 },
-  { minOverall: 60, stars: 5 },
+  { minOverall: 26, stars: 1 },
+  { minOverall: 32, stars: 1.5 },
+  { minOverall: 38, stars: 2 },
+  { minOverall: 44, stars: 2.5 },
+  { minOverall: 50, stars: 3 },
+  { minOverall: 57, stars: 3.5 },
+  { minOverall: 64, stars: 4 },
+  { minOverall: 72, stars: 4.5 },
+  { minOverall: 82, stars: 5 },
 ];
