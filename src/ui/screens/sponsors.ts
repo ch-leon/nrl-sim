@@ -31,6 +31,7 @@ import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { openBuildScreen } from './build';
 import { ensureDrillStyles } from './drills';
 import { ensureScreenStyles } from './recruit';
 
@@ -204,6 +205,8 @@ export function openSponsorsScreen(): HTMLElement | null {
   const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-sponsors-summary': '' } });
   const sit = button('Sit down', () => review(), { class: 'nrl-btn-primary' });
   sit.setAttribute('data-sponsors-sit', '');
+  const build = button('Build Sponsor Board', () => openBuildScreen(undefined, 'club'), { class: 'nrl-btn-primary' });
+  build.setAttribute('data-sponsors-build', '');
   // In SIT DOWN's place while a signed sponsor is picked (#1062).
   const drop = button('Take sign down', () => reviewDrop(), { class: 'nrl-btn-outline' });
   drop.setAttribute('data-sponsor-drop', '');
@@ -239,7 +242,8 @@ export function openSponsorsScreen(): HTMLElement | null {
     ...(o.signed
       ? [el('span', { class: 'nrl-spon-row nrl-spon-state', attrs: { 'data-sponsor-signed': '' } },
         // A signed sponsor past the last sign space pays nothing and gives nothing until there is room.
-        sponsorPerkOn(s, def.id) ? `Signed${paid ? ` · ${fmtMoney(paid)} this season` : ''}` : 'Signed. No sign space: no cash and no perk until the board has room')]
+        sponsorPerkOn(s, def.id) ? `Signed${paid ? ` · ${fmtMoney(paid)} this season` : ''}` : 'Signed. No sign space: no cash and no perk until the board has room'),
+        el('span', { class: 'nrl-spon-row nrl-spon-manage', text: 'Manage sign ▸' })]
       : o.unlocked && !noBoard
         ? [el('span', { class: 'nrl-spon-row nrl-loop-balance' }, stepBar(o.steps, def.sitDowns), currencyAmount('snags', def.price, { suffix: ' next' }))]
         : []),
@@ -248,6 +252,7 @@ export function openSponsorsScreen(): HTMLElement | null {
       selected = def.id;
       message = '';
       render();
+      if (o.signed && !drop.disabled) drop.focus();
     });
     return node;
   }
@@ -305,7 +310,8 @@ export function openSponsorsScreen(): HTMLElement | null {
         : (open ? held?.message : null) ?? (picked ? sponsorWhyText(s, picked) : null);
     sit.disabled = !open || !!held;
     // A signed sponsor picked: TAKE SIGN DOWN in SIT DOWN's place (#1062).
-    sit.hidden = !!picked?.signed;
+    sit.hidden = !spaces || !!picked?.signed;
+    build.hidden = !!spaces;
     drop.hidden = !picked?.signed;
     drop.disabled = !!dropHeld;
     status.textContent = message || (why ?? '');
@@ -429,7 +435,7 @@ export function openSponsorsScreen(): HTMLElement | null {
   }
 
   const screen = el('div', { class: 'nrl-screen nrl-drills nrl-sponsors', attrs: { 'data-sponsors-screen': '' } },
-    screenHead(SPONSORS_TITLE, { sub, controls: [sit, drop] }),
+    screenHead(SPONSORS_TITLE, { sub, controls: [sit, build, drop] }),
     bar,
     el('div', { class: 'nrl-drills-body nrl-spon-body' }, info, list));
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
@@ -465,6 +471,7 @@ export const SPONSORS_CSS = `
 .nrl-spon-gag { font-size: 0.75rem; font-style: italic; color: var(--nrl-text-2); line-height: 1.25; }
 .nrl-spon-perk { font-size: 0.75rem; line-height: 1.25; }
 .nrl-spon-state { font-size: 0.75rem; font-weight: 700; color: var(--nrl-pos, var(--nrl-accent)); }
+.nrl-spon-manage { justify-self: start; font-size: 0.8125rem; font-weight: 700; color: var(--nrl-accent); }
 .nrl-spon-bar { display: inline-flex; align-items: center; gap: 6px; }
 .nrl-spon-pips { display: inline-flex; gap: 2px; }
 .nrl-spon-pips i { width: 10px; height: 6px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--nrl-outline, var(--nrl-line)); }
