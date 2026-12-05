@@ -31,7 +31,7 @@ import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, positionFit,
-  resolveLineup, sameSpot, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
+  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { squadMore, squadTabs, squadViewSeg } from './squad';
 import { ensureScreenStyles } from './recruit';
@@ -125,10 +125,15 @@ const LINEUP_CSS = `
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
-/* The header (30): Squad / Recruit, the line, Pitch / List, Swap, Auto pick, ⋯. */
+/* The header (30): Squad / Recruit, the line, Pitch / List, Roles, Swap, Auto pick, ⋯. */
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
 .nrl-btn[data-swap-start][aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nrl-accent); color: var(--nrl-accent); }
+.nrl-lineup-roles label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.nrl-lineup-roles select {
+  min-height: 44px; padding: 0 8px; border: 1px solid var(--nrl-line-2); border-radius: 8px;
+  background: var(--nrl-raised); color: var(--nrl-text); font: inherit;
+}
 /* The ⋯ tray: the plan, the plays, and the training focus's choices. */
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); max-height: calc(100% - 64px); overflow-y: auto; overscroll-behavior: contain; }
 .nrl-squad-more-tray > .nrl-btn { justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -624,7 +629,9 @@ export function openLineupScreen(): void {
   swapBtn.setAttribute('data-swap-start', '');
   swapBtn.title = 'Tap Swap, then the card to swap (or hold a card)';
 
-  const head = screenHead('', { lead: [squadTabs('lineup')], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
+  const rolesBtn = button('Roles', () => openRolesPicker(rolesBtn), { class: 'nrl-btn-outline' });
+  rolesBtn.setAttribute('data-lineup-roles', '');
+  const head = screenHead('', { lead: [squadTabs('lineup')], sub, controls: [squadViewSeg('pitch'), rolesBtn, swapBtn, autoBtn, squadMore()] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
@@ -632,6 +639,46 @@ export function openLineupScreen(): void {
   openScreen(screen, onLineupClosed, 'lineup');
   unsub = bus.on('state:changed', render);
   render();
+}
+
+function openRolesPicker(opener: HTMLButtonElement): void {
+  const choices = ([
+    ['captain', 'Captain', setCaptain],
+    ['kicker', 'Goal-kicker', setKicker],
+  ] as const).map(([role, label, setRole]) => {
+    const select = el('select', { attrs: { 'data-lineup-role': role } });
+    select.onchange = () => {
+      const state = getState();
+      const picked = state.lineup[role];
+      const id = select.value || picked;
+      if (id && select.value !== (picked ?? '') && commitLineup(setRole(state.lineup, id, awayPlayerIds(state)))) return;
+      select.value = picked ?? '';
+    };
+    return { role, select, field: el('label', {}, label, select) };
+  });
+  const picker = el('div', { class: 'nrl-lineup-roles', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Roles' } },
+    el('h2', { text: 'Roles' }),
+    el('p', { text: 'Starters only. Choose Automatic to use the default.' }),
+    ...choices.map(({ field }) => field), button('Done', closeModal, { class: 'nrl-btn-primary' }));
+
+  const render = (): void => {
+    const state = getState();
+    const starters = resolveLineup(state.lineup, state.squad, awayPlayerIds(state)).starters;
+    for (const { role, select } of choices) {
+      const picked = state.lineup[role];
+      select.replaceChildren(
+        el('option', { text: 'Automatic', attrs: { value: '' } }),
+        ...starters.flatMap((p) => p ? [el('option', { text: p.name, attrs: { value: p.id } })] : []));
+      if (picked && !starters.some((p) => p?.id === picked)) {
+        select.append(el('option', { text: 'Saved pick unavailable', attrs: { value: picked, disabled: '' } }));
+      }
+      select.value = picked ?? '';
+    }
+  };
+  render();
+  const off = bus.on('state:changed', render);
+  openModal(picker, { region: true, onRemove: () => { off(); if (opener.isConnected) opener.focus(); } });
+  choices[0]!.select.focus();
 }
 
 /** "J. Mere": the first initial and the surname, for a card (SuperCOOKED 30). */
