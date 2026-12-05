@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 What's in the game, with the PR that added each.
 
@@ -30,6 +30,8 @@ What's in the game, with the PR that added each.
 - Weekly summary, "Why did I lose?" ([PR](https://github.com/ch-leon/nrl-sim/pull/377))
 
 ## Squad and recruitment
+
+- **Stars mean more.** The star scale is stretched, so 5 stars is a genuine star (82+ overall, about 1–3% of the league by seasons 5–10), the league average reads 3 stars and a new Local squad about 2. A new club's recruits read about 3 stars and rise to 4½ with the Scout Office and Academy. Potential and "Grows to" use the same scale. Display only: no player changes and no new save format. Card Week Gold cards now read about 3½ stars in Local, on purpose. Spec: `docs/specs/star-bands.md`.
 
 - Free agents; stars cost a fee ([PR](https://github.com/ch-leon/nrl-sim/pull/147))
 - Player page ([PR](https://github.com/ch-leon/nrl-sim/pull/378))
