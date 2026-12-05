@@ -313,7 +313,9 @@ describe('essential routes bypass Office locks (#482)', () => {
     }
     const hud = createHud({ onMoney: () => nav.open('finance'), onBoard: () => nav.open('staff') });
     const body = document.body as unknown as StubNode;
-    body.querySelector('.nrl-dock-statusbox')!.click();
+    const balance = body.querySelector('.nrl-dock-statusbox')!;
+    expect(balance.querySelector('.nrl-dock-money-label')!.textContent).toBe('Finance');
+    balance.click();
     expect(finance).toHaveBeenCalledOnce();
     const board = body.querySelector('[data-hud="board"]')!;
     expect(board.hidden).toBe(false); board.click(); expect(staff).toHaveBeenCalledOnce();
