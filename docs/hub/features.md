@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 What's in the game, with the PR that added each.
 
@@ -30,6 +30,8 @@ What's in the game, with the PR that added each.
 - Weekly summary, "Why did I lose?" ([PR](https://github.com/ch-leon/nrl-sim/pull/377))
 
 ## Squad and recruitment
+
+- **Stars mean more.** The star scale is stretched, so 5 stars is a genuine star (82+ overall, about 1–3% of the league by seasons 5–10), the league average reads 3 stars and a new Local squad about 2. A new club's recruits read about 3 stars and rise to 4½ with the Scout Office and Academy. Potential and "Grows to" use the same scale. Display only: no player changes and no new save format. Card Week Gold cards now read about 3½ stars in Local, on purpose. Spec: `docs/specs/star-bands.md`. [PR](https://github.com/ch-leon/nrl-sim/pull/1093)
 
 - Free agents; stars cost a fee ([PR](https://github.com/ch-leon/nrl-sim/pull/147))
 - Player page ([PR](https://github.com/ch-leon/nrl-sim/pull/378))
@@ -71,6 +73,8 @@ What's in the game, with the PR that added each.
 ## Recently added
 
 - **Find Training from Squad.** A named Training control separates free weekly focus from paid Drills. The Training Paddock shows the bank against Chase the Ute’s price and opens that drill directly. [#1069](https://github.com/ch-leon/nrl-sim/issues/1069).
+
+- **Finance and Contracts from Week 1.** Both tiles open from Office, and the club balance is labelled Finance. The first home game and round 12 still bring reminders to check the books and review player deals.
 
 - **Club loop gear: Nan's Scarf.** In a League career with Card Week off, the first Show and Tell that comes back (not called home) while the club doesn't own Nan's Scarf brings it home, in the same save as the player's return, with its own News line and toast. The offer card and the confirm name the scarf and what it does until the club owns it; after that a Show and Tell brings its supporters alone. The Missions receipt says "and Nan's Scarf". Worn by a player who is fit and at the club, it adds 2 Snags a week as its own line in the week's club income (Supporters ▸ "Each week"). It pays nothing in the kit bag, before it has worn in, or while the wearer is injured, away at a camp, contest or mission, or gone. A Show and Tell back before this landed brought nothing; the next one brings it. The Kit bag no longer says "Not yet" for anything. No new save format, no dice, and no match changes. Spec: `docs/specs/club-loop-stage-4.md`. [#1013](https://github.com/ch-leon/nrl-sim/issues/1013)
 
