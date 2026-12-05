@@ -125,7 +125,9 @@ const LINEUP_CSS = `
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
-/* The header (30): Squad / Recruit, the line, Pitch / List, Roles, Swap, Auto pick, ⋯. */
+/* The header (30): Squad / Recruit, Roles, the line, Pitch / List, Swap, Auto pick, ⋯. */
+.nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
+.nrl-lineup [data-lineup-roles] { flex: 0 0 auto; }
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
 .nrl-btn[data-swap-start][aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nrl-accent); color: var(--nrl-accent); }
@@ -631,7 +633,9 @@ export function openLineupScreen(): void {
 
   const rolesBtn = button('Roles', () => openRolesPicker(rolesBtn), { class: 'nrl-btn-outline' });
   rolesBtn.setAttribute('data-lineup-roles', '');
-  const head = screenHead('', { lead: [squadTabs('lineup')], sub, controls: [squadViewSeg('pitch'), rolesBtn, swapBtn, autoBtn, squadMore()] });
+  // Roles sits beside the Squad / Recruit tabs (as Training does on the List, #1069): the
+  // controls row is full at 844×390 with the safe bands, so the summary gives way instead.
+  const head = screenHead('', { lead: [squadTabs('lineup'), rolesBtn], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
