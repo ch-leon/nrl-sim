@@ -170,10 +170,10 @@ export async function runScouts(browser) {
         await textSize(page, size);
         await readButton(page, rec, `${size} locked`, { why: 'Needs a Scout Office' });
         const help = page.locator('#nrl-recruit-scouts-help');
-        if (!await help.isVisible() || !/Scout Office opens at league round 5.*Build/.test(await help.textContent())) {
+        if (!await help.isVisible() || !/Opens at league round 5 in Build/.test(await help.textContent())) {
           rec.problems.push(`${size}: Recruit should show where and when the Scout Office opens`);
         }
-        rec.problems.push(...(await fitProblems(page, `${SCREEN} .nrl-recruit-pool`, '#nrl-recruit-scouts-help')).map(p => `${size} Scout Office help: ${p}`));
+        rec.problems.push(...(await fitProblems(page, BUTTON, '#nrl-recruit-scouts-help')).map(p => `${size} Scout Office help: ${p}`));
         await shot(`${size}-locked`);
       }
       await textSize(page, 'normal');

@@ -164,7 +164,7 @@ export async function runRecruit(browser) {
           return r.left >= parent.left && r.right <= parent.right + 1 && r.bottom <= parent.bottom + 1;
         }), 'pick badge clipped');
         const pool = await page.evaluate(() => window.__nrlState().freeAgents.length);
-        check(await switchPool.textContent() === `Show all ${pool}`, 'pool count');
+        check(await page.locator('[data-recruit-pool-action]').textContent() === `Show all ${pool}`, 'pool count');
         await switchPool.tap();
         check(await view.textContent() === 'All free agents', 'full pool labelled');
         check(await rows.count() === pool, 'full pool shown');

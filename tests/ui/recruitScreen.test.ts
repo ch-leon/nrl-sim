@@ -20,6 +20,7 @@ vi.mock('../../src/ui/dom', async (original) => ({
 const screen = () => slot.screen as StubNode;
 const rows = () => screen().querySelectorAll('[data-row-player]');
 const poolSwitch = () => screen().querySelector('[data-recruit-pool-switch]')!;
+const poolAction = () => screen().querySelector('[data-recruit-pool-action]')!.textContent;
 const view = () => screen().querySelector('[data-recruit-view]')!.textContent;
 const position = (id: string) => screen().querySelector(`[data-recruit-group="${id}"]`)!;
 const action = (row: StubNode) => row.all().find((n) => n.className.includes('nrl-row-action'))!;
@@ -52,7 +53,7 @@ describe('Recruit screen', () => {
     expect(screen().querySelectorAll('[data-coach-pick]')).toHaveLength(1);
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('none');
     const more = screen().querySelector('[data-recruit-pool-switch]')!;
-    expect(more.textContent).toBe(`Show all ${getState().freeAgents.length}`);
+    expect(poolAction()).toBe(`Show all ${getState().freeAgents.length}`);
     more.click();
     expect(view()).toBe('All free agents');
     expect(position('all').textContent).toBe(`All ${getState().freeAgents.length}`);
@@ -60,7 +61,7 @@ describe('Recruit screen', () => {
       .sort((a, b) => overallRating(b) - overallRating(a)).map((p) => p.id));
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('');
     expect(poolSwitch()).toBe(more);
-    expect(more.textContent).toBe('Show shortlist');
+    expect(poolAction()).toBe('Show shortlist');
     more.click();
     expect(view()).toBe('Shortlist');
     expect(rows()).toHaveLength(4);
@@ -83,7 +84,7 @@ describe('Recruit screen', () => {
     expect(view()).toBe('Shortlist');
     expect(position('halves').textContent).toBe(`Halves ${shortlisted.length}`);
     expect(ids()).toEqual(shortlisted);
-    expect(poolSwitch().textContent).toBe(`Show all ${halves.length}`);
+    expect(poolAction()).toBe(`Show all ${halves.length}`);
 
     poolSwitch().click();
     expect(view()).toBe('All free agents');
@@ -143,7 +144,7 @@ describe('Recruit screen', () => {
     setState({ freeAgents: getState().freeAgents.slice(0, 4) }); openRecruitScreen();
     expect(rows()).toHaveLength(4);
     expect(view()).toBe('All free agents');
-    expect(poolSwitch().hidden).toBe(true);
+    expect(poolSwitch().disabled).toBe(true);
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('');
     createNewGame('Test Club', 1); openRecruitScreen();
     screen().querySelector('[data-recruit-pool-switch]')!.click();
@@ -157,7 +158,7 @@ it('Show all counts and displays all scouted people without exposing undiscovere
   setState({ playerPopulation: { ...s.playerPopulation, shortlistIds: s.freeAgents.slice(0, 6).map(p => p.id) } });
   openRecruitScreen();
   const more = screen().querySelector('[data-recruit-pool-switch]')!;
-  expect(more.textContent).toBe('Show all 6');
+  expect(poolAction()).toBe('Show all 6');
   more.click();
   expect(new Set(rows().map(r => r.attrs['data-row-player']))).toEqual(new Set(s.freeAgents.slice(0, 6).map(p => p.id)));
   expect(getState().freeAgents).toBe(s.freeAgents);

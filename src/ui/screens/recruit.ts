@@ -173,9 +173,11 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-groups { flex: 0 1 auto; min-width: 0; }
 .nrl-recruit-groups > .nrl-btn { padding: 0 11px; font-size: 0.875rem; white-space: nowrap; }
 @media (max-width: 760px) { .nrl-recruit-groups > .nrl-btn { padding: 0 8px; font-size: 0.8125rem; } }
-.nrl-recruit-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 2px; flex: 0 0 auto; font-size: 0.75rem; }
-.nrl-recruit-pool .nrl-btn { padding: 0 8px; }
-.nrl-recruit-scouts-help { color: var(--nrl-text-2); }
+.nrl-recruit-pool-switch { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 0 auto; padding: 0 8px; }
+.nrl-btn.nrl-recruit-pool-switch:disabled { opacity: 1; box-shadow: none; }
+.nrl-recruit-view, .nrl-recruit-scouts-help { font: 600 0.6875rem/1.1 var(--nrl-f-body); color: var(--nrl-text-2); letter-spacing: 0; text-transform: none; }
+.nrl-recruit-pool-action { font-size: 0.8125rem; }
+.nrl-recruit-scouts-help[hidden], .nrl-recruit-pool-action[hidden] { display: none; }
 /* SEND THE SCOUTS (#994), beside Sort: its label, then the price, or why it can't go (.nrl-btn-why). */
 .nrl-sq .nrl-screen-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
 .nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
@@ -481,19 +483,20 @@ const countWord = (n: number): string => COUNT_WORD[n] ?? String(n);
  * now ("Needs a Scout Office", "Need 12 more Smarts", a week still settling), with the
  * longer reason for its title. Null outside the club loop: no button.
  */
-export function scoutsButtonState(state: GameState): { price: number; faces: number; why: string | null; title: string } | null {
+export function scoutsButtonState(state: GameState): { price: number; why: string | null; title: string; officeHelp: string | null } | null {
   if (!clubLoopOn(state)) return null;
   const price = refreshPrice(state);
   const faces = refreshNewFaces(scoutOfficeLevel(state));
   const short = price - state.clubLoop.smarts;
   const held = refreshHeldProblem(state);
-  const [why, title] = faces < 1 ? ['Needs a Scout Office', isFacilityOpen(state, 'scoutOffice')
-    ? 'Build a Scout Office to send the scouts.'
-    : `The Scout Office ${unlockReason('scoutOffice', state).toLowerCase()}. Find it in Build.`]
+  const officeHelp = faces > 0 ? null : isFacilityOpen(state, 'scoutOffice')
+    ? 'Find it in Build.'
+    : `${unlockReason('scoutOffice', state)} in Build.`;
+  const [why, title] = officeHelp ? ['Needs a Scout Office', `Needs a Scout Office. ${officeHelp}`]
     : short > 0 ? [`Need ${short} more Smarts`, `Sending the scouts costs ${price} Smarts.`]
     : held ? [held.reason === 'held' ? 'Finish the week first' : 'Last week not saved', held.message]
     : [null, `${price} Smarts for ${faces} new faces on the Recruit list.`];
-  return { price, faces, why, title };
+  return { price, why, title, officeHelp };
 }
 
 /** The end of the line under the header: "scouts sent 2" this season (the tooltip says it in full). */
@@ -535,12 +538,11 @@ export function openRecruitScreen(): void {
   // A signing redraws the rows: the next man's SIGN is then under the finger (#598).
   guardDoubleTap(list);
   hintScroll(list); // the pool runs past the sheet's foot (#610)
-  const view = el('strong', { attrs: { 'data-recruit-view': '' } });
-  const switchPool = button('', () => { showAll = !showAll; render(); }, { class: 'nrl-btn-outline' });
+  const view = el('strong', { class: 'nrl-recruit-view', attrs: { 'data-recruit-view': '' } });
+  const poolAction = el('span', { class: 'nrl-recruit-pool-action', attrs: { 'data-recruit-pool-action': '' } });
+  const switchPool = button('', () => { showAll = !showAll; render(); }, { class: 'nrl-btn-outline nrl-recruit-pool-switch' });
   switchPool.setAttribute('data-recruit-pool-switch', '');
-  const scoutsHelpId = 'nrl-recruit-scouts-help';
-  const scoutsHelp = el('span', { class: scoutsHelpId, attrs: { id: scoutsHelpId } });
-  const poolBar = el('div', { class: 'nrl-recruit-pool' }, view, switchPool, scoutsHelp);
+  switchPool.append(view, poolAction);
   const groups = segmented<RecruitGroup>(RECRUIT_GROUPS.map((g) => ({ id: g.id, label: g.label })), group, (id) => {
     group = id;
     render();
@@ -564,7 +566,8 @@ export function openRecruitScreen(): void {
   const scoutsPrice = el('span', { class: 'nrl-recruit-scouts-price', attrs: { 'data-scouts-price': '' } });
   const scoutsWhy = el('span', { class: 'nrl-btn-why', attrs: { 'data-scouts-why': '' } });
   const scouts = button('', () => sendScouts(), { class: 'nrl-btn-primary nrl-recruit-scouts' });
-  scouts.append(el('span', { text: 'Send the scouts' }), scoutsPrice, scoutsWhy);
+  const scoutsHelp = el('span', { class: 'nrl-recruit-scouts-help', attrs: { id: 'nrl-recruit-scouts-help' } });
+  scouts.append(el('span', { text: 'Send the scouts' }), scoutsPrice, scoutsWhy, scoutsHelp);
   scouts.setAttribute('data-recruit-scouts', '');
 
   /** Preview the refresh, then ask (as RUN DRILL does). */
@@ -618,11 +621,8 @@ export function openRecruitScreen(): void {
     const s = getState();
     const scouting = scoutsButtonState(s);
     scouts.style.display = scouting ? '' : 'none';
-    const needsOffice = scouting?.faces === 0;
-    scoutsHelp.hidden = !needsOffice;
-    scoutsHelp.textContent = needsOffice ? scouting.title : '';
-    if (needsOffice) scouts.setAttribute('aria-describedby', scoutsHelpId);
-    else scouts.removeAttribute('aria-describedby');
+    scoutsHelp.hidden = !scouting?.officeHelp;
+    scoutsHelp.textContent = scouting?.officeHelp ?? '';
     if (scouting) {
       scoutsPrice.replaceChildren(currencyAmount('smarts', scouting.price));
       scoutsPrice.hidden = !!scouting.why;
@@ -648,8 +648,9 @@ export function openRecruitScreen(): void {
     const listed = activePool.filter(matchesGroup);
     sort.button.style.display = fullView ? '' : 'none';
     view.textContent = fullView ? 'All free agents' : 'Shortlist';
-    switchPool.hidden = pool.length < 5;
-    switchPool.textContent = fullView ? 'Show shortlist' : `Show all ${pool.filter(matchesGroup).length}`;
+    switchPool.disabled = pool.length < 5;
+    poolAction.hidden = switchPool.disabled;
+    poolAction.textContent = fullView ? 'Show shortlist' : `Show all ${pool.filter(matchesGroup).length}`;
     const { season, structural } = careerActionClock(s);
     let discoverySummary = 'new at league choice';
     let discoveryDetail = 'New players arrive when you choose next season’s league.';
@@ -762,8 +763,8 @@ export function openRecruitScreen(): void {
   const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
   sort.button.classList.add('nrl-btn-outline');
-  const head = screenHead('', { lead: [squadTabs('recruit'), groups.el], controls: [scouts, sort.button] });
-  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' }, head, sub, poolBar,
+  const head = screenHead('', { lead: [squadTabs('recruit'), switchPool, groups.el], controls: [scouts, sort.button] });
+  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' }, head, sub,
     gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']), list);
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, onRecruitClosed, 'recruit');

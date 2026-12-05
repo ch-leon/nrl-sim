@@ -112,10 +112,10 @@ describe('SEND THE SCOUTS on Recruit', () => {
     openRecruitScreen();
     expect(scouts().disabled).toBe(true);
     expect(scoutsHelp().hidden).toBe(false);
-    expect(scoutsHelp().textContent).toBe('The Scout Office opens at league round 5. Find it in Build.');
+    expect(scoutsHelp().textContent).toBe('Opens at league round 5 in Build.');
 
     setState({ unlocks: { facilities: ['scoutOffice'] } });
-    expect(scoutsHelp().textContent).toBe('Build a Scout Office to send the scouts.');
+    expect(scoutsHelp().textContent).toBe('Find it in Build.');
 
     setState({ facilities: [...getState().facilities, { id: 'scouts-office', defId: 'scoutOffice', level: 1, x: 0, y: 0 }] });
     expect(scoutsHelp().hidden).toBe(true);
