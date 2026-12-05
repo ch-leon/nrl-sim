@@ -70,7 +70,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**.
+- **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 
 - **Club loop gear: Nan's Scarf.** In a League career with Card Week off, the first Show and Tell that comes back (not called home) while the club doesn't own Nan's Scarf brings it home, in the same save as the player's return, with its own News line and toast. The offer card and the confirm name the scarf and what it does until the club owns it; after that a Show and Tell brings its supporters alone. The Missions receipt says "and Nan's Scarf". Worn by a player who is fit and at the club, it adds 2 Snags a week as its own line in the week's club income (Supporters ▸ "Each week"). It pays nothing in the kit bag, before it has worn in, or while the wearer is injured, away at a camp, contest or mission, or gone. A Show and Tell back before this landed brought nothing; the next one brings it. The Kit bag no longer says "Not yet" for anything. No new save format, no dice, and no match changes. Spec: `docs/specs/club-loop-stage-4.md`. [#1013](https://github.com/ch-leon/nrl-sim/issues/1013)
 
