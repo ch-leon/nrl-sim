@@ -12,9 +12,9 @@
 import { bus } from '../../core/events';
 import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { MISSION_IDS, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
+import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
-import { SPONSORS } from '../../data/sponsors';
+import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { gearDef } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -153,7 +153,7 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
 const HOW: Readonly<Record<MissionId, string>> = {
   roundabout: 'Turns up now and then.',
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
-  longLunch: 'Turns up once a sponsor with a longer bar is half won over.',
+  longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
   showAndTell: 'Turns up the week after an outreach day.',
 };
 
@@ -218,7 +218,7 @@ export function missionEventRows(state: GameState): { key: string; name: string;
 // ── The screen ──────────────────────────────────────────────────────────────
 
 /** Open the Missions screen. Returns null (opening nothing) outside the club loop. */
-export function openMissionsScreen(back?: () => void): HTMLElement | null {
+export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
   ensureLoopStyles();
@@ -242,7 +242,9 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
     const send = button('Send someone', () => pickPlayer(o.missionId), { class: 'nrl-btn-primary nrl-missions-send' });
     send.setAttribute('data-mission-send', o.missionId);
     send.disabled = !!o.why;
-    return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`, attrs: { 'data-mission-offer': o.missionId } },
+    return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`, attrs: {
+      'data-mission-offer': o.missionId, ...(from?.offer === o.missionId ? { tabindex: '-1' } : {}),
+    } },
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: o.name }), send),
       el('p', { class: 'nrl-missions-line', text: o.line }),
       el('div', { class: 'nrl-missions-terms' },
@@ -436,7 +438,7 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
     go.focus();
   }
 
-  const lead = back ? [backButton('Squad', back)] : [];
+  const lead = back ? [backButton(from?.label ?? 'Squad', back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-missions', attrs: { 'data-missions-screen': '' } },
     screenHead('Missions', { lead, sub }),
     status,
@@ -444,6 +446,7 @@ export function openMissionsScreen(back?: () => void): HTMLElement | null {
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'squad');
   render();
+  if (from) screen.querySelector<HTMLElement>(`[data-mission-offer="${from.offer}"]`)?.focus();
   return screen;
 }
 
