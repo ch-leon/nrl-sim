@@ -57,8 +57,9 @@ describe('stored potential ceilings (#538)', () => {
       shownStats(position).forEach((key, i) => { p.ceilings[key] = [48, 51, 55, 61][i]!; });
       expect(potentialStars(p)).toBe(starsForOverall((48 + 51 + 55 + 61) / 4));
     }
-    expect(potentialText({ position: 'prop', ceilings: flat(48) })).toBe('Potential: ★★★★');
-    expect(potentialText({ position: 'prop', ceilings: flat(54) })).toBe('Potential: ★★★★½');
+    expect(potentialText({ position: 'prop', ceilings: flat(48) })).toBe('Potential: ★★½');
+    expect(potentialText({ position: 'prop', ceilings: flat(54) })).toBe('Potential: ★★★');
+    expect(potentialText({ position: 'prop', ceilings: flat(72) })).toBe('Potential: ★★★★½');
     expect(potentialText({ position: 'prop', ceilings: flat(1) })).toBe('Potential: ½');
   });
 

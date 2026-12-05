@@ -106,7 +106,11 @@ describe('star bands (#537)', () => {
       expect(starsForOverall(band.minOverall + 0.01)).toBe(band.stars);
     }
     expect(ratingText(1)).toBe('½★ 1');
-    expect(ratingText(42)).toBe('3½★ 42');
+    expect(ratingText(42)).toBe('2★ 42');
+    // The stretched bands (docs/specs/star-bands.md): league average 3★, 5★ only at 82+.
+    expect(STAR_BANDS.map(b => b.minOverall)).toEqual([0, 26, 32, 38, 44, 50, 57, 64, 72, 82]);
+    expect(ratingText(55)).toBe('3★ 55');
+    expect(ratingText(81.9)).toBe('4½★ 82');
     expect(ratingText(100)).toBe('5★ 100');
   });
 });
