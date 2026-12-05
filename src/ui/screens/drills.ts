@@ -57,7 +57,7 @@ function priceRow(cost: Readonly<Record<string, number>>, was?: Readonly<Record<
 let selectedDrill: DrillId | null = null;
 
 /** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
-export function openDrillsScreen(back?: () => void, first?: DrillId): HTMLElement | null {
+export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
   ensureLoopStyles();
@@ -234,7 +234,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId): HTMLElemen
     done.focus();
   }
 
-  const lead = back ? [backButton('Squad', back)] : [];
+  const lead = back ? [backButton(backLabel, back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '' } },
     screenHead('Drills', { lead, sub, controls: [clear, run] }),
     bar,

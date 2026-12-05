@@ -107,6 +107,12 @@ describe('Squad opens Drills', () => {
     const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
     expect(tile.attrs['aria-checked']).toBe('true');
     expect(tile.querySelector('[data-drill-why]')).toBeNull();
+    // Back returns to the Paddock it came from, not to Squad.
+    const back = body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!;
+    expect(back.textContent).toBe('◂ Paddock');
+    back.click();
+    expect(body().querySelector('[data-drills-screen]')).toBeNull();
+    expect(body().querySelector(`[data-facility-popup="${paddock.id}"]`)).not.toBeNull();
   });
 
   it('quotes the sponsor price at the Paddock and charges once for two players', () => {
