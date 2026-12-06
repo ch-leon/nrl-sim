@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
-import { overallRating } from '../../src/data/player';
+import { POSITION_GROUPS, overallRating } from '../../src/data/player';
 import { signingFee } from '../../src/systems/freeagency';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -19,6 +19,10 @@ vi.mock('../../src/ui/dom', async (original) => ({
 }));
 const screen = () => slot.screen as StubNode;
 const rows = () => screen().querySelectorAll('[data-row-player]');
+const poolSwitch = () => screen().querySelector('[data-recruit-pool-switch]')!;
+const poolAction = () => screen().querySelector('[data-recruit-pool-action]')!.textContent;
+const view = () => screen().querySelector('[data-recruit-view]')!.textContent;
+const position = (id: string) => screen().querySelector(`[data-recruit-group="${id}"]`)!;
 const action = (row: StubNode) => row.all().find((n) => n.className.includes('nrl-row-action'))!;
 
 async function installLeagueCareer(): Promise<void> {
@@ -43,23 +47,58 @@ afterEach(() => { slot.close?.(); slot.close = null; vi.restoreAllMocks(); vi.un
 describe('Recruit screen', () => {
   it('opens on four rows with one badge, then Show all restores main order and sort menu; reopening resets', () => {
     openRecruitScreen();
+    expect(view()).toBe('Shortlist');
+    expect(position('all').textContent).toBe('All 4');
     expect(rows()).toHaveLength(4);
     expect(screen().querySelectorAll('[data-coach-pick]')).toHaveLength(1);
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('none');
-    const more = screen().querySelector('[data-show-all]')!;
-    expect(more.textContent).toBe(`Show all ${getState().freeAgents.length}`);
+    const more = screen().querySelector('[data-recruit-pool-switch]')!;
+    expect(poolAction()).toBe(`Show all ${getState().freeAgents.length}`);
     more.click();
+    expect(view()).toBe('All free agents');
+    expect(position('all').textContent).toBe(`All ${getState().freeAgents.length}`);
     expect(rows().map((r) => r.attrs['data-row-player'])).toEqual([...getState().freeAgents]
       .sort((a, b) => overallRating(b) - overallRating(a)).map((p) => p.id));
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('');
-    expect(screen().querySelector('[data-show-all]')).toBeNull();
-    openRecruitScreen();
+    expect(poolSwitch()).toBe(more);
+    expect(poolAction()).toBe('Show shortlist');
+    more.click();
+    expect(view()).toBe('Shortlist');
     expect(rows()).toHaveLength(4);
-    expect(screen().querySelector('[data-show-all]')).not.toBeNull();
+
+    more.click();
+    openRecruitScreen();
+    expect(view()).toBe('Shortlist');
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('filters the current view and keeps the selected position when switching pools', () => {
+    openRecruitScreen();
+    const s = getState();
+    const halves = s.freeAgents.filter((p) => POSITION_GROUPS[p.position] === 'halves');
+    const shortlisted = recruitShortlist(s).ids.filter((id) => halves.some((p) => p.id === id));
+    const ids = () => rows().map((r) => r.attrs['data-row-player']);
+    expect(halves.length).toBeGreaterThan(shortlisted.length);
+
+    position('halves').click();
+    expect(view()).toBe('Shortlist');
+    expect(position('halves').textContent).toBe(`Halves ${shortlisted.length}`);
+    expect(ids()).toEqual(shortlisted);
+    expect(poolAction()).toBe(`Show all ${halves.length}`);
+
+    poolSwitch().click();
+    expect(view()).toBe('All free agents');
+    expect(position('halves').attrs['aria-pressed']).toBe('true');
+    expect(position('halves').textContent).toBe(`Halves ${halves.length}`);
+    expect(new Set(ids())).toEqual(new Set(halves.map((p) => p.id)));
+
+    poolSwitch().click();
+    expect(ids()).toEqual(shortlisted);
+    expect(position('halves').attrs['aria-pressed']).toBe('true');
   });
   it.each([false, true])('signs and undoes through the same live path (full view: %s)', (full) => {
     openRecruitScreen();
-    if (full) screen().querySelector('[data-show-all]')!.click();
+    if (full) screen().querySelector('[data-recruit-pool-switch]')!.click();
     const s = getState();
     const id = recruitShortlist(s).pickId!;
     const p = s.freeAgents.find((p) => p.id === id)!;
@@ -104,10 +143,11 @@ describe('Recruit screen', () => {
   it('skips shortlisting below five and keeps the full view after a signing', () => {
     setState({ freeAgents: getState().freeAgents.slice(0, 4) }); openRecruitScreen();
     expect(rows()).toHaveLength(4);
-    expect(screen().querySelector('[data-show-all]')).toBeNull();
+    expect(view()).toBe('All free agents');
+    expect(poolSwitch().disabled).toBe(true);
     expect(screen().querySelector('[data-sort-menu]')!.style.display).toBe('');
     createNewGame('Test Club', 1); openRecruitScreen();
-    screen().querySelector('[data-show-all]')!.click();
+    screen().querySelector('[data-recruit-pool-switch]')!.click();
     action(rows().find((r) => !action(r).disabled)!).click();
     expect(rows()).toHaveLength(getState().freeAgents.length);
   });
@@ -117,22 +157,22 @@ it('Show all counts and displays all scouted people without exposing undiscovere
   const s = getState();
   setState({ playerPopulation: { ...s.playerPopulation, shortlistIds: s.freeAgents.slice(0, 6).map(p => p.id) } });
   openRecruitScreen();
-  const more = screen().querySelector('[data-show-all]')!;
-  expect(more.textContent).toBe('Show all 6');
+  const more = screen().querySelector('[data-recruit-pool-switch]')!;
+  expect(poolAction()).toBe('Show all 6');
   more.click();
   expect(new Set(rows().map(r => r.attrs['data-row-player']))).toEqual(new Set(s.freeAgents.slice(0, 6).map(p => p.id)));
   expect(getState().freeAgents).toBe(s.freeAgents);
 });
 
-it('describes discovery timing and the actual scouted count when pinned prospects exceed twelve', () => {
+it('describes discovery timing and the actual pool count when pinned prospects exceed twelve', () => {
   const s = getState();
   const prospect = { ...s.freeAgents[0]!, id: 'academy-extra', junior: true };
   setState({ week: 4, freeAgents: [...s.freeAgents, prospect] });
   openRecruitScreen();
   const sub = screen().querySelector('.nrl-screen-sub')!;
-  expect(sub.textContent).toContain('13 scouted');
+  expect(sub.textContent).toContain('13 in pool');
   expect(sub.textContent).toContain('next discovery after this week');
-  expect((sub as unknown as { title: string }).title).toContain('13 scouted players');
+  expect((sub as unknown as { title: string }).title).toContain('13 free agents');
   expect(screen().textContent).not.toMatch(/new players|pool of 12/i);
   expect((sub as unknown as { title: string }).title).not.toMatch(/new players|pool of 12/i);
 });
@@ -141,8 +181,8 @@ it('an empty discovery list does not promise player births on refresh', () => {
   const s = getState();
   setState({ freeAgents: [], playerPopulation: { ...s.playerPopulation, shortlistIds: [] } });
   openRecruitScreen();
-  expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe('No scouted free agents available. Discovery refreshes in 4 weeks.');
-  expect(screen().querySelector('.nrl-screen-sub')!.textContent).toContain('0 scouted · next discovery in 4 weeks');
+  expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe('No free agents available. Discovery refreshes in 4 weeks.');
+  expect(screen().querySelector('.nrl-screen-sub')!.textContent).toContain('0 in pool · next discovery in 4 weeks');
   expect(screen().textContent).not.toMatch(/new players|players arrive/i);
 });
 
@@ -158,7 +198,7 @@ it('ties League discovery to next season’s league choice in the summary, toolt
 
   const { playerPopulation } = getState();
   setState({ freeAgents: [], playerPopulation: { ...playerPopulation, shortlistIds: [] } });
-  expect(sub.textContent).toContain('0 scouted · new at league choice');
+  expect(sub.textContent).toContain('0 in pool · new at league choice');
   expect(sub.title).toContain(detail);
-  expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe(`No scouted free agents available. ${detail}`);
+  expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe(`No free agents available. ${detail}`);
 });

@@ -23,6 +23,7 @@ const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const screen = (): StubNode => body().querySelector('[data-screen-key="recruit"]') ?? body();
+const scoutsHelp = () => screen().querySelector('.nrl-recruit-scouts-help')!;
 const scouts = (): StubNode => body().querySelector('[data-recruit-scouts]')!;
 const dialog = (): StubNode | null => body().querySelector('[data-scouts-dialog]');
 const amount = (n: StubNode): string | undefined => n.querySelector('[data-currency="smarts"]')?.querySelector('.nrl-num')?.textContent;
@@ -90,6 +91,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     setState({ cardWeek: newCardWeek(5) });
     openRecruitScreen();
     expect(scouts().style.display).toBe('none');
+    expect(scoutsHelp().hidden).toBe(true);
   });
 
   it.each([
@@ -102,6 +104,22 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe(why);
     expect(scouts().querySelector('[data-scouts-why]')!.hidden).toBe(false);
     expect(scouts().querySelector('[data-scouts-price]')!.hidden).toBe(true);
+    expect(scoutsHelp().hidden).toBe(level !== 0);
+  });
+
+  it('shows the Scout Office unlock in Recruit and updates once the building is available', () => {
+    install(0, 400, { unlocks: { facilities: [] } });
+    openRecruitScreen();
+    expect(scouts().disabled).toBe(true);
+    expect(scoutsHelp().hidden).toBe(false);
+    expect(scoutsHelp().textContent).toBe('Opens at league round 5 in Build.');
+
+    setState({ unlocks: { facilities: ['scoutOffice'] } });
+    expect(scoutsHelp().textContent).toBe('Find it in Build.');
+
+    setState({ facilities: [...getState().facilities, { id: 'scouts-office', defId: 'scoutOffice', level: 1, x: 0, y: 0 }] });
+    expect(scoutsHelp().hidden).toBe(true);
+    expect(scouts().disabled).toBe(false);
   });
 
   it('is off while a match is parked, and a confirm opened before it spends nothing', () => {
@@ -162,6 +180,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(12);
     expect(getState().clubLoop.recruitRefresh).toEqual({ season: getState().season, used: 1 });
     // The whole list, the new faces first and marked.
+    expect(screen().querySelector('[data-recruit-view]')!.textContent).toBe('All free agents');
     expect(rows().slice(0, 6)).toEqual(expect.arrayContaining(faces));
     expect(body().querySelectorAll('[data-recruit-new]').map(n => n.closest('[data-row-player]')!.attrs['data-row-player']).sort()).toEqual([...faces].sort());
     expect(toasts[toasts.length - 1]).toMatchObject({ text: 'Six new names, coach. One of them can apparently catch.', kind: 'success' });
@@ -175,7 +194,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(12);
     openRecruitScreen();
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
-    body().querySelector('[data-show-all]')?.click();
+    body().querySelector('[data-recruit-pool-switch]')?.click();
     expect(rows()).toEqual(expect.arrayContaining(faces));
     expect(body().querySelector('.nrl-recruit-sub')!.textContent).toMatch(/ · scouts sent 1$/);
   });
@@ -231,7 +250,7 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
     expect(chip()!.textContent).toBe('Found by McTavish');
     expect(chip()!.attrs['data-recruit-found']).toBe('Gazza McTavish');
     expect(chip()!.closest('[data-row-player]')!.attrs['data-row-player']).toBe(him.id);
-    body().querySelector('[data-show-all]')?.click();
+    body().querySelector('[data-recruit-pool-switch]')?.click();
     expect(rows()[0]).toBe(him.id);
     expect(body().querySelectorAll('[data-recruit-found]')).toHaveLength(1);
   });
