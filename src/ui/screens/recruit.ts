@@ -261,7 +261,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 }
 /* The List header keeps its controls on the sheet when the full pool adds Sort. */
 @media (max-width: 900px) {
-  :is(.nrl-recruit-list-wrap, html[data-text-size] .nrl-recruit:not(.nrl-recruit-cards)) {
+  .nrl-recruit-list-wrap {
     .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
     .nrl-screen-head > .nrl-screen-titles { display: contents; }
     .nrl-recruit-groups { order: 1; flex-wrap: wrap; overflow: visible; }
