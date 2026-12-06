@@ -9,15 +9,16 @@ import { discoveredFreeAgents, missionFinds } from '../../systems/playerCareer';
 
 import { el, button, closeModal, ensureStyles, guardDoubleTap, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type GameState, type Player, type TraitInstance } from '../../core/state';
-import { TRAITS, traitLabel } from '../../data/traits';
+import { TRAITS, headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
+import { RECRUIT_VIEW_KEY } from '../../core/storageKeys';
 import { POSITION_GROUPS, overallRating, playerStars, type PositionGroup } from '../../data/player';
 import { potentialStars } from '../../systems/potential';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import {
-  signingFee, signingFeeBasis, weeksToPoolRefresh,
+  scoutFeeDiscount, signingFee, signingFeeBasis, weeksToPoolRefresh,
 } from '../../systems/freeagency';
 import { capRoomFor, commitment, publishedCap, salaryDemand } from '../../systems/cap';
 import { signWithUndo } from '../../systems/undo';
@@ -34,6 +35,7 @@ import { REFRESH_PRICE_STEP, refreshesUsed, refreshNewFaces, refreshPrice, scout
 import { captureRefreshPreview, confirmRefresh, refreshHeldProblem } from '../../systems/recruitRefreshCommit';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
 
 // ── Shared screen styling ───────────────────────────────────────────────────
 // Injected once alongside the base kit CSS (which holds the sheet, the
@@ -217,6 +219,52 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-pop > .nrl-btn { min-height: 40px; border-radius: 8px; font-size: 0.9375rem; padding: 0 12px; text-align: left; }
 @media (pointer: coarse) { .nrl-pop > .nrl-btn { min-height: 44px; } }
 .nrl-pop-note { grid-column: 1 / -1; font-size: 0.75rem; line-height: 1.35; color: var(--nrl-text-2); padding: 2px 4px 0; white-space: normal; }
+
+.nrl-recruit .nrl-recruit-layout { flex: 0 0 auto; }
+.nrl-recruit .nrl-recruit-layout > .nrl-btn { min-width: 44px; min-height: 44px; padding: 0 8px; }
+.nrl-recruit-cards .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
+.nrl-recruit-cards .nrl-screen-head > .nrl-screen-titles { display: contents; }
+.nrl-recruit-cards .nrl-sq-tabs { order: -3; }
+.nrl-recruit-cards .nrl-recruit-layout { order: -2; margin-right: auto; }
+.nrl-recruit-cards .nrl-recruit-groups { order: -1; flex: 0 1 auto; flex-wrap: wrap; overflow: visible; }
+.nrl-recruit-cards .nrl-screen-head > .nrl-screen-tools {
+  flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; overflow: visible; gap: 4px 8px;
+}
+.nrl-recruit-cards .nrl-screen-tools > :first-child { margin-left: 0; }
+.nrl-recruit-cards .nrl-screen-head .nrl-btn, .nrl-recruit-signbar .nrl-btn { min-height: 44px; min-width: 44px; }
+.nrl-recruit-cards .nrl-screen-head .nrl-recruit-scouts { max-width: 100%; white-space: normal; }
+.nrl-recruit-cards .nrl-recruit-sub { white-space: normal; display: block; }
+.nrl-recruit-browser { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.nrl-recruit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  justify-items: center; align-items: start; gap: 16px 8px; padding: 16px 6px 10px;
+  overflow: visible; -webkit-mask-image: none; mask-image: none;
+}
+.nrl-recruit-card-grid .nrl-screen-empty { grid-column: 1 / -1; }
+.nrl-recruit-card-grid .nrl-recruit-art-label { padding: 0; background: none; color: inherit; font: inherit; }
+.nrl-recruit-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
+.nrl-recruit-signbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 4px; border-top: 1px solid var(--nrl-line); }
+.nrl-recruit-signbar[hidden] { display: none; }
+.nrl-recruit-signbar-name { font-weight: 700; }
+.nrl-recruit-signbar-deal { flex: 1 1 13rem; overflow-wrap: anywhere; }
+.nrl-recruit-signbar-fee { color: var(--nrl-text-2); font-size: 0.75rem; }
+.nrl-recruit-signbar-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.nrl-recruit-signbar-actions .nrl-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; }
+.nrl-recruit-signbar-actions .nrl-btn:disabled { background: var(--nrl-raised); color: var(--nrl-neg); opacity: 1; text-transform: none; }
+/* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions. */
+#ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])) .nrl-tutorial-bubble[data-step="recruit"] {
+  top: calc(var(--nrl-hud-h, 0px) + var(--nrl-safe-t) + 4px); bottom: auto;
+}
+@media (min-width: 540px) and (max-height: 480px) {
+  .nrl-recruit-cards .nrl-recruit-groups { order: 1; }
+}
+@media (max-width: 539px) {
+  .nrl-recruit .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
+  .nrl-recruit .nrl-screen-head > .nrl-screen-titles { flex-wrap: wrap; flex-basis: 100%; gap: 4px 8px; }
+  .nrl-recruit .nrl-screen-head > .nrl-screen-tools { max-width: 100%; }
+  .nrl-recruit-cards .nrl-recruit-groups { flex-basis: 100%; }
+}
 `;
 
 // ── Formatting helpers ──────────────────────────────────────────────────────
@@ -444,6 +492,7 @@ export function popMenu<T extends string>(opts: {
 // ── Recruit screen ──────────────────────────────────────────────────────────
 
 type RecruitSort = 'rating' | 'fee' | 'age';
+type RecruitLayout = 'cards' | 'list';
 const RECRUIT_SORTS: readonly PopItem<RecruitSort>[] = [
   { id: 'rating', label: 'OVR', title: 'Best first' }, { id: 'fee', label: 'Fee', title: 'Cheapest first' }, { id: 'age', label: 'Age', title: 'Youngest first' },
 ];
@@ -459,6 +508,16 @@ const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
 ];
 /** A free agent's shirt on his face: no club's colours yet. */
 const FREE_AGENT_COLORS: [string, string] = ['#3a4566', '#8f98ab'];
+
+function savedRecruitLayout(): RecruitLayout {
+  try { return localStorage.getItem(RECRUIT_VIEW_KEY) === 'cards' ? 'cards' : 'list'; }
+  catch { return 'list'; }
+}
+
+function signRecruit(id: string): void {
+  const res = signWithUndo(id); // "Signed …" with a 5-second Undo (#370)
+  if (!res.ok) bus.emit('ui:notify', { text: signFailureText(res.reason, res.message), kind: 'info' });
+}
 
 /**
  * What a young man's line says he grows to (SuperCOOKED 34): "Grows to ★★★★½" when his
@@ -534,7 +593,26 @@ export function openRecruitScreen(): void {
   ensurePartsStyles();
   let showAll = false;
   let group: RecruitGroup = 'all';
+  let layout = savedRecruitLayout();
+  let selectedId: string | null = null;
+  let selectedCard: HTMLElement | null = null;
   const list = el('div', { class: 'nrl-grid-body nrl-screen-body' });
+  const catalog = el('div', { class: 'nrl-recruit-browser' });
+  const signBar = el('div', { class: 'nrl-recruit-signbar', attrs: { role: 'group', 'aria-label': 'Selected free agent' } });
+  signBar.hidden = true;
+  const layoutSwitch = segmented<RecruitLayout>([{ id: 'cards', label: 'Cards' }, { id: 'list', label: 'List' }], layout, (id) => {
+    layout = id;
+    selectedId = null;
+    try { localStorage.setItem(RECRUIT_VIEW_KEY, layout); }
+    catch { /* The switch still works while device storage is unavailable. */ }
+    layoutSwitch.set(layout);
+    setLayout();
+    render();
+    catalog.scrollTop = 0;
+    list.scrollTop = 0;
+    layoutSwitch.buttons.get(id)?.focus({ preventScroll: true });
+  }, { class: 'nrl-recruit-layout', label: 'Recruit view' });
+  for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-recruit-layout', id); b.removeAttribute('data-seg'); }
   // A signing redraws the rows: the next man's SIGN is then under the finger (#598).
   guardDoubleTap(list);
   hintScroll(list); // the pool runs past the sheet's foot (#610)
@@ -618,6 +696,9 @@ export function openRecruitScreen(): void {
 
   const render = (): void => {
     list.replaceChildren();
+    selectedCard = null;
+    signBar.hidden = true;
+    signBar.replaceChildren();
     const s = getState();
     const scouting = scoutsButtonState(s);
     scouts.style.display = scouting ? '' : 'none';
@@ -671,6 +752,7 @@ export function openRecruitScreen(): void {
     const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Smarts again next season.` : '';
     sub.title = `${pool.length} free agents${discoveryTip}${scoutsTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
     if (pool.length === 0) {
+      selectedId = null;
       list.appendChild(el('div', { class: 'nrl-screen-empty', text: `No free agents available. ${discoveryDetail}` }));
       return;
     }
@@ -690,26 +772,21 @@ export function openRecruitScreen(): void {
         ? 'Squad full: release or sell a player first, or show all free agents.'
         : 'No affordable shortlist today. Show all free agents to browse the pool.' }));
     const kit = kitFromColors(FREE_AGENT_COLORS, 'free-agent');
-    for (const { p: agent, fee } of visible) {
+    for (const { p: agent, fee, ovr } of visible) {
       const reach = !fullView && agent.id === shortlist.reachId;
       const salary = salaryDemand(agent);
       const overCap = !capRoomFor(s.squad, s.capAccount, season, salary);
       const short = fee - s.money;
-      const blocked = full || short > 0 || overCap;
-      const action = button(full ? 'SQUAD FULL' : overCap ? 'OVER CAP' : short > 0 ? `NEED ${fmtMoneyShort(short, { roundUp: true })}` : 'SIGN', () => {
-        const res = signWithUndo(agent.id); // "Signed …" with a 5-second Undo (#370)
-        if (!res.ok) bus.emit('ui:notify', { text: signFailureText(res.reason, res.message), kind: 'info' });
-      }, { class: `nrl-row-action${blocked ? '' : ' nrl-btn-outline'}` });
-      action.addEventListener('click', (e) => e.stopPropagation());
-      action.disabled = blocked;
-      action.title = full
+      const refusal = full ? 'SQUAD FULL' : overCap ? 'OVER CAP' : short > 0 ? `NEED ${fmtMoneyShort(short, { roundUp: true })}` : null;
+      const basis = signingFeeBasis(s, agent);
+      const actionTitle = full
         ? `Squad full (${SQUAD_CAP}): release a player first`
         : overCap
           ? `Not enough cap room. He costs ${fmtMoney(salary)} a season.`
           : short > 0
             ? `The ${fmtMoney(fee)} fee is ${fmtMoney(short)} more than the bank`
-            : `Signing fee ${fmtMoney(fee)} (${signingFeeBasis(s, agent)}), then ${fmtMoney(salary)} a season on the cap`;
-      const chips = traitChips(agent);
+            : `Signing fee ${fmtMoney(fee)} (${basis}), then ${fmtMoney(salary)} a season on the cap`;
+      const openAgent = (): void => { openPlayerPage(agent, { kind: 'freeAgent' }); };
       // The badges ride on his name's line, where they never fold away.
       const badges: HTMLElement[] = [];
       const finder = finds.get(agent.id);
@@ -721,15 +798,8 @@ export function openRecruitScreen(): void {
         attrs: { 'data-coach-pick': '', title: 'The biggest affordable improvement at his position in the starting side.' },
       }));
       if (agent.junior) badges.push(el('span', { class: 'nrl-chip nrl-chip-academy', text: 'Academy', attrs: { title: "Academy prospect: a quarter of one year's wage" } }));
-      // SuperCOOKED 34: the name, then a line of his age, what a young man grows to, and the chips
-      // (which fold into "+n" for the room the line has, fitChips); the reach reason under it.
       const grows = growsToText(agent);
-      const line = el('span', { class: 'nrl-row-who nrl-recruit-line' },
-        el('span', { text: grows || chips.length ? `Age ${agent.age} ·` : `Age ${agent.age}`, attrs: { 'data-age': '' } }),
-        ...(grows ? [el('span', { class: 'nrl-recruit-grows', text: grows, attrs: { title: `Potential: ${starsLabel(potentialStars(agent))}` } })] : []),
-        ...chips);
-      const who = el('span', { class: 'nrl-recruit-who' },
-        el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
+      let reachLine: HTMLElement | null = null;
       if (reach) {
         const income = structural ? 0 : weeklyIncome(s);
         const reason = overCap
@@ -740,32 +810,116 @@ export function openRecruitScreen(): void {
         const title = structural
           ? 'The signing fee comes out of the bank. The salary counts towards the cap.'
           : 'The signing fee against weekly income. Gates and spending can change it. The salary sits on the cap, not the bank.';
-        who.append(el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title } }));
+        reachLine = el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title } });
       }
-      const feeCell = el('span', { class: 'nrl-num nrl-recruit-fee', text: fmtMoneyShort(fee), attrs: { title: `Signing fee ${fmtMoney(fee)} (${signingFeeBasis(s, agent)})` } });
+      const portrait = portraitDataUrl(agent.id, kit);
+      if (layout === 'cards') {
+        const usualFee = signingFee({ facilities: [] }, agent);
+        const discount = fee < usualFee ? ` (Scout Office −${Math.round(scoutFeeDiscount(s) * 100)}%)` : '';
+        const price: CardPrice = { kind: 'cash', amount: fee, ...(discount ? { was: usualFee } : {}) };
+        const headline = headlineTrait(agent.position, agent.traits);
+        const effect = grows ?? (headline ? traitLabel(headline) : undefined);
+        const showDeal = (): void => {
+          selectedCard?.removeAttribute('data-selected');
+          selectedCard?.setAttribute('aria-pressed', 'false');
+          selectedCard = card;
+          selectedId = agent.id;
+          card.setAttribute('data-selected', '');
+          card.setAttribute('aria-pressed', 'true');
+          const sign = button(refusal ?? 'Sign ·', () => signRecruit(agent.id), { class: 'nrl-btn-primary' });
+          sign.disabled = refusal !== null;
+          sign.title = actionTitle;
+          if (!refusal) sign.append(priceBadge({ kind: 'cash', amount: fee }, 'long'));
+          signBar.replaceChildren(
+            el('div', { class: 'nrl-recruit-signbar-deal', attrs: { 'aria-live': 'polite' } },
+              el('div', { class: 'nrl-recruit-signbar-name', text: `${agent.name} · ${positionLabel(agent.position)}` }),
+              el('div', { class: 'nrl-recruit-signbar-fee', text: `Fee ${fmtMoney(fee)}${discount} · ${fmtMoney(salary)} a season on the cap` })),
+            el('div', { class: 'nrl-recruit-signbar-actions' }, button('Player page', openAgent, { class: 'nrl-btn-outline' }), sign),
+          );
+          signBar.hidden = false;
+        };
+        const [chip, ...moreBadges] = badges;
+        const card = cardFace({
+          family: 'Squad', type: 'Player', title: agent.name,
+          player: { overall: ovr, position: posShort(agent.position), age: agent.age, portraitSrc: portrait },
+          ...(chip ? { chip: { text: chip.textContent ?? '', tone: 'new' } } : {}),
+          facts: [[`${fmtMoneyShort(salary, { places: 1 })} a season`]],
+          ...(effect ? { effect } : {}), promise: 'Sign', price,
+          ...(refusal ? { availability: { kind: 'refused', reason: refusal } } : {}),
+          description: [positionLabel(agent.position), ...badges.map((badge) => badge.textContent), effect,
+            `${fmtMoney(salary)} a season on the cap`, reachLine?.textContent].filter(Boolean).join('. '),
+        }, { onSelect: showDeal });
+        card.setAttribute('data-recruit-card', agent.id);
+        // Keep the shared art chip, with any other badges beside the player's facts.
+        const artChip = card.querySelector('.nrl-cardpart-chip');
+        if (artChip && chip) {
+          artChip.replaceChildren(chip);
+          chip.classList.add('nrl-recruit-art-label');
+        }
+        const body = card.querySelector('.nrl-cardpart-body');
+        if (moreBadges.length) body?.append(el('span', { class: 'nrl-cardpart-facts nrl-recruit-card-badges' }, ...moreBadges));
+        if (reachLine) body?.append(reachLine);
+        list.append(card);
+        if (agent.id === selectedId) showDeal();
+        continue;
+      }
+      const action = button(refusal ?? 'SIGN', () => signRecruit(agent.id), { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
+      action.addEventListener('click', (e) => e.stopPropagation());
+      action.disabled = refusal !== null;
+      action.title = actionTitle;
+      const chips = traitChips(agent);
+      // SuperCOOKED 34: the name, then a line of his age, what a young man grows to, and the chips
+      // (which fold into "+n" for the room the line has, fitChips); the reach reason under it.
+      const line = el('span', { class: 'nrl-row-who nrl-recruit-line' },
+        el('span', { text: grows || chips.length ? `Age ${agent.age} ·` : `Age ${agent.age}`, attrs: { 'data-age': '' } }),
+        ...(grows ? [el('span', { class: 'nrl-recruit-grows', text: grows, attrs: { title: `Potential: ${starsLabel(potentialStars(agent))}` } })] : []),
+        ...chips);
+      const who = el('span', { class: 'nrl-recruit-who' },
+        el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
+      if (reachLine) who.append(reachLine);
+      const feeCell = el('span', { class: 'nrl-num nrl-recruit-fee', text: fmtMoneyShort(fee), attrs: { title: `Signing fee ${fmtMoney(fee)} (${basis})` } });
       if (reach) feeCell.style.color = 'var(--nrl-alert)';
       list.appendChild(tableRow(agent, [
-        el('img', { class: 'nrl-recruit-face', attrs: { src: portraitDataUrl(agent.id, kit), alt: '', width: '28', height: '32' } }),
+        el('img', { class: 'nrl-recruit-face', attrs: { src: portrait, alt: '', width: '28', height: '32' } }),
         who,
         el('span', { class: 'nrl-row-pos', text: posShort(agent.position), attrs: { title: positionLabel(agent.position) } }),
         starsEl(playerStars(agent), { size: 12, class: 'nrl-row-ovr' }),
         feeCell,
         el('span', { class: 'nrl-num nrl-row-dim', text: fmtMoneyShort(salary), attrs: { title: `${fmtMoney(salary)} a season on the cap` } }),
         action,
-      ], () => openPlayerPage(agent, { kind: 'freeAgent' })));
+      ], openAgent));
     }
-    fitChips(list);
+    if (layout === 'cards' && !selectedCard) selectedId = null;
+    if (layout === 'list') fitChips(list);
     fitted = list.clientWidth;
   };
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#617; as Squad, #614).
   // The width is read after fitChips, so a redraw that settles at a new width does not wake it again.
   let fitted = 0;
-  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
+  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (layout === 'list' && list.clientWidth !== fitted) render(); }) : null;
 
   sort.button.classList.add('nrl-btn-outline');
-  const head = screenHead('', { lead: [squadTabs('recruit'), switchPool, groups.el], controls: [scouts, sort.button] });
-  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' }, head, sub,
-    gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']), list);
+  const tabs = squadTabs('recruit');
+  const head = screenHead('', { lead: [tabs, layoutSwitch.el, switchPool, groups.el], controls: [scouts, sort.button] });
+  const columns = gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']);
+  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' });
+  function setLayout(): void {
+    const cards = layout === 'cards';
+    tabs.classList.toggle('nrl-seg-main', !cards);
+    scouts.classList.toggle('nrl-btn-primary', !cards);
+    scouts.classList.toggle('nrl-btn-outline', cards);
+    screen.classList.toggle('nrl-recruit-cards', cards);
+    list.classList.toggle('nrl-recruit-card-grid', cards);
+    if (cards) {
+      ensureCardPartStyles();
+      // On a short phone the header can scroll away to give the whole face room.
+      catalog.replaceChildren(head, sub, list);
+      screen.replaceChildren(catalog, signBar);
+    } else {
+      screen.replaceChildren(head, sub, columns, list);
+    }
+  }
+  setLayout();
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, onRecruitClosed, 'recruit');
   render();
