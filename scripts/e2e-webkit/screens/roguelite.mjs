@@ -1,3 +1,4 @@
+import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,18 +35,22 @@ export async function runRoguelite(browser) {
     await pin.tap();
     assert.equal(await pin.getAttribute('aria-pressed'), 'true');
     await page.locator('[data-nrl-start]').tap();
+    await skipOpeningReveal(page);
     await page.locator(PACK).first().waitFor();
     assert.equal(await page.locator(PACK).count(), 8);
     const readPack = () => page.locator(PACK).evaluateAll(cards => cards.map(card => card.dataset.openingPackCard));
     const pack = await readPack();
+    await showOpeningLibrary(page);
     const library = page.locator('[data-opening-library-card]').first();
     const selected = await library.getAttribute('data-opening-library-card');
     await library.tap();
 
     await page.reload();
     await page.locator('[data-nrl-continue-1]').tap();
+    await skipOpeningReveal(page);
     await page.locator(PACK).first().waitFor();
     assert.deepEqual(await readPack(), pack);
+    await showOpeningLibrary(page);
     assert.equal(await page.locator(`[data-opening-library-card="${selected}"]`).getAttribute('aria-pressed'), 'true');
     await page.locator('[data-opening-confirm]').tap();
     await confirmStartingLeague(page);
@@ -109,6 +114,7 @@ export async function runRoguelite(browser) {
     assert.equal(await silverCity.isDisabled(), true);
     assert.equal(await silverCity.inputValue(), 'local');
     await page.locator('[data-nrl-start]').tap();
+    await skipOpeningReveal(page);
     await page.locator(PACK).first().waitFor();
     assert.deepEqual(await page.evaluate(() => {
       const state = window.__nrlState();
