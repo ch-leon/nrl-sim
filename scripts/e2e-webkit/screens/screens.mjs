@@ -32,7 +32,8 @@ const NAV_SCREENS = [
   { id: 'fixtures', box: '.nrl-screen-region', rows: '.nrl-fixture-row', primary: ['[data-next-row]'], minRows: 2 },
   { id: 'ladder', box: '.nrl-screen-region', rows: '.nrl-ladder-table tbody tr', more: '.nrl-league-calendar .nrl-league-ladder', minRows: 2 },
   { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card' },
-  { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', primary: ['.nrl-build-list > :first-child'] },
+  // Build opens in Cards (#1140): a 208px face is taller than a row, so one whole card is the bar there; List keeps four rows.
+  { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
   { id: 'finance', box: '.nrl-screen-region', rows: '.nrl-finance-row', all: '.nrl-finance-lines > .nrl-finance-row', card: '.nrl-finance-tile', primary: ['[data-finance-contracts]'] },
   // The card catalogue scrolls on short phones. The Staff/Board switch and
