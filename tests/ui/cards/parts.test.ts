@@ -204,8 +204,9 @@ describe('card styles', () => {
     ensureCardPartStyles();
     expect(stub(document.head).children.filter(node => node.id === 'nrl-cardpart-styles')).toHaveLength(1);
     const reduced = cardPartStyles.split('@media (prefers-reduced-motion: reduce)')[1];
-    expect(reduced).toMatch(/\.nrl-cardpart-foil\s*\{[^}]*animation: none/);
-    expect(reduced).toMatch(/\[data-pip="next"\]\s*\{[^}]*animation: none/);
+    expect(reduced).toContain('--nrl-cardpart-sweep: none');
+    expect(reduced).toContain('--nrl-cardpart-pulse: none');
+    expect(reduced).toMatch(/\.nrl-cardpart-foil\s*\{[^}]*display: none/);
   });
 
   it('meets AA on card text surfaces, including at the brightest part of the foil', () => {

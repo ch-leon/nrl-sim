@@ -55,7 +55,7 @@ export const cardPartStyles = `
   font: 400 .6875rem / 1.3 var(--nrl-f-body);
   text-align: start;
   overflow-wrap: anywhere;
-  transition: transform .12s, box-shadow .12s;
+  transition: transform var(--nrl-dur-press) var(--nrl-ease-out), box-shadow var(--nrl-dur-press) ease;
 }
 button.nrl-cardpart { cursor: pointer; pointer-events: auto; }
 button.nrl-cardpart:disabled { cursor: default; opacity: 1; }
@@ -180,7 +180,12 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 }
 .nrl-cardpart-pips > [data-pip="on"] { background: var(--nrl-text); }
 .nrl-cardpart-pips > [data-pip="off"] { opacity: .55; }
-.nrl-cardpart-pips > [data-pip="next"] { animation: nrl-cardpart-pulse 1.2s ease-in-out infinite; }
+.nrl-cardpart-pips > [data-pip="next"] {
+  animation-name: var(--nrl-cardpart-pulse, nrl-cardpart-pulse);
+  animation-duration: 1.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
 .nrl-cardpart-body { display: grid; align-content: start; gap: 3px; flex: 1; padding: 6px 8px 4px; }
 .nrl-cardpart-title {
   display: -webkit-box;
@@ -263,7 +268,10 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
   background-size: 260% 100%;
   /* Keep the sweep from washing out muted words. */
   opacity: .12;
-  animation: nrl-cardpart-sweep 3.6s ease-in-out infinite;
+  animation-name: var(--nrl-cardpart-sweep, nrl-cardpart-sweep);
+  animation-duration: 3.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 .nrl-cardpart[data-five-star] .nrl-cardpart-foil {
   background-image: linear-gradient(115deg, transparent 22%, rgba(255,190,235,.32) 38%, rgba(190,230,255,.34) 50%, rgba(255,240,180,.3) 62%, transparent 78%);
@@ -351,8 +359,11 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
   50% { box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nrl-cardpart { transition: none; }
-  .nrl-cardpart-foil { display: none; animation: none; }
-  .nrl-cardpart-pips > [data-pip="next"] { animation: none; }
+  .nrl-cardpart {
+    --nrl-cardpart-sweep: none;
+    --nrl-cardpart-pulse: none;
+    transition-duration: 0s;
+  }
+  .nrl-cardpart-foil { display: none; }
 }
 `;
