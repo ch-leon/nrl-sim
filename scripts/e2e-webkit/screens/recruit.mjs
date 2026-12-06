@@ -27,6 +27,7 @@ export async function runRecruitTutorial(browser) {
         await confirmStartingLeague(page, press);
         await press('[data-expansion-work]');
         await press('[data-screen-key="build"] [data-facility="trainingPaddock"]');
+        await press('[data-screen-key="build"] [data-place-facility="trainingPaddock"]'); // Build opens in Cards (#1115)
         await press('.nrl-placebar [data-place-go]');
 
         const bubble = '.nrl-tutorial-bubble[data-step="recruit"]';

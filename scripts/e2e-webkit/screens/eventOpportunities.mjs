@@ -48,7 +48,8 @@ async function controls(page, selector) {
 async function placementHidesEvents(page, shot) {
   const before = await state(page);
   await openNav(page, 'build');
-  await page.locator('.nrl-build-row:not(.nrl-build-row-disabled)').filter({ hasText: 'Training Paddock' }).click();
+  await page.locator('[data-build-card="trainingPaddock"]').click(); // Build opens in Cards (#1115)
+  await page.locator('[data-place-facility="trainingPaddock"]').click();
   await page.locator('.nrl-placebar:not([hidden])').waitFor();
   assert(!await page.locator('[data-home-events]').isVisible(), 'Events blocks the grounds during building placement');
   await shot('placing');

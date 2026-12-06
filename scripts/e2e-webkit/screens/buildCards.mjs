@@ -33,8 +33,9 @@ export async function runBuildCards(browser) {
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
       await page.locator('.nrl-tutorial-bubble[data-step="build"]').waitFor();
-      assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
-      await press(view('cards'));
+      // Cards is the default (#1115): nothing stored, no tap on the switch.
+      assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
 
       if (width === 667) {
         const before = await page.evaluate(() => window.__nrlState().money);

@@ -275,8 +275,11 @@ describe('the screen', () => {
     expect(q('[data-sponsors-screen]')).toBeNull();
     expect(q('[data-screen-key="build"]')).not.toBeNull();
     expect(q('[data-facility="trainingPaddock"]')).toBeNull();
-    expect(text('[data-facility="sponsorBoard"]')).toContain('$10,000');
+    // Build opens in Cards: pick the board's card, then Place it.
     q('[data-facility="sponsorBoard"]')!.click();
+    expect(enterPlacementMode).not.toHaveBeenCalled();
+    expect(text('.nrl-build-bar-detail')).toContain('$10,000');
+    q('[data-place-facility="sponsorBoard"]')!.click();
     expect(enterPlacementMode).toHaveBeenCalledWith('sponsorBoard');
   });
 });

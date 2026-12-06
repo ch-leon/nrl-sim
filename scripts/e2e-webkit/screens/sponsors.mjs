@@ -12,7 +12,7 @@
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const DIALOG = '[data-sitdown-dialog]';
@@ -326,6 +326,7 @@ export async function runSponsors(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
+    await ctx.addInitScript(buildListView); // reads the List rows
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };

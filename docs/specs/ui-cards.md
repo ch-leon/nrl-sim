@@ -53,7 +53,7 @@ break, remove or fake functionality to make a screen match a mockup.
 | C5 | Card Week draws are unchanged. A Gold draw's man (+18 on your best) can land in the Rare band; the frame shows the band and the fee stays what the code charges today, printed on the card. |
 | C6 | The canvas palette (§2) replaces the family and tier colours #868 shipped. |
 | C7 | A player card's title is the player's name. The card's own name ("Centre off the market") becomes its accessible label and its History line. |
-| C8 | Recruit and Build keep **List** as the default view, with today's DOM, so tests and the tutorial keep working. **Cards** is a switch, remembered per screen. |
+| C8 | Recruit keeps **List** as the default view, with today's DOM, so tests and the tutorial keep working. **Cards** is a switch, remembered per screen. Build opens in **Cards** instead (Leon, 7 Dec 2026), with List one tap away and an explicit List pick remembered. |
 | C9 | Card Week's Cards screen retires. The hand moves to a tray above the dock; Opening cards, Active, Strikes and History move to the In play sheet; the HUD "Card week" chip becomes the tray's pick stack. |
 | C10 | Anything that needs a new game rule waits (§9). |
 

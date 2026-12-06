@@ -90,6 +90,7 @@ export async function runCoachVoice(browser) {
       await page.waitForSelector('[data-step="build"]');
       await shot('tutorial', '.nrl-tutorial-bubble');
       await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+      await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
       await page.waitForSelector('[data-step="place"]');
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForSelector('[data-step="recruit"]');
