@@ -68,6 +68,7 @@ export async function runLastMatchImpact(browser) {
   });
   const page = await context.newPage();
   try {
+    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
     await page.goto(BASE);
     await setupStep(page);
     await page.locator('[data-nrl-card-week]').check();
@@ -90,16 +91,17 @@ export async function runLastMatchImpact(browser) {
     await leaveFullTimeForClub(page);
     assert.equal(await page.locator(IMPACT).count(), 0);
 
-    await page.evaluate(() => {
-      const state = window.__nrlState();
-      state.cardWeek.decree = { season: state.season, id: 'width' };
-    });
     // Keep playing through any remaining trials until the week grants a League pick.
     for (let i = 0; i < 8; i++) {
       await skipMatch(page);
       if (await page.locator(FULL_TIME).textContent() === 'Pick cards ▸') break;
       await leaveFullTimeForClub(page);
     }
+    await page.evaluate(() => {
+      const { cardWeek, season, week } = window.__nrlState();
+      cardWeek.decree = { season, id: 'width' };
+      cardWeek.active.push({ kind: 'decree', cardId: 'width', level: 1, season, week });
+    });
     await page.locator(FULL_TIME).tap();
     const impact = page.locator(IMPACT);
     await impact.waitFor();
