@@ -277,6 +277,9 @@ function scene(page, { offers = ['roundabout', 'bushBus'], scout = true, smarts 
     const s = window.__nrlState();
     const now = s.competitions.calendar.elapsedIntervals;
     s.clubLoop.smarts = smarts;
+    // A random injury or ban by Week 5 leaves nine fit players, and then nobody is left out of first grade
+    // (the cones line). Start every send flow with a fit squad so the line is always there.
+    for (const p of s.squad) { p.injuredWeeks = 0; if ('suspendedWeeks' in p) p.suspendedWeeks = 0; }
     s.clubLoop.missions.offers = offers.map((missionId) => ({ missionId, offeredAt: now, lapsesAfter: now + 2,
       why: missionId === 'showAndTell' ? 'afterOutreach' : 'random' }));
     const office = s.facilities.find((f) => f.defId === 'scoutOffice') ?? window.__nrlOffice;
