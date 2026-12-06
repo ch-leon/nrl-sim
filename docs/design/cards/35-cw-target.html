@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick a player for Fatigue wipe</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app fam-matchday" style="background: #0b1220">
+
+  <header style="position: absolute; left: 16px; right: 16px; top: 8px; height: 40px; display: flex; align-items: center; gap: 12px">
+    <span style="width: 22px; height: 30px; border-radius: 4px; background: #121a2e; box-shadow: inset 0 5px 0 #b8e64a, inset 0 0 0 1px #2c3a5c; flex: none" aria-hidden="true"></span>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <h1 class="bc-h" style="font-size: 18px">Play Fatigue wipe</h1>
+      <p class="bc-muted" style="font-size: 11.5px">Tap a player. Lit players can take it; dimmed ones are already on 0.</p>
+    </div>
+    <span class="bc-pill is-neg">Talakai over 60</span>
+  </header>
+
+  <div class="bc-pitch" style="left: 12px; top: 54px; width: 652px; height: 268px"></div>
+
+  <div style="position: absolute; left: 30px; top: 62px; width: 616px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; justify-items: center">
+    <div class="bc-lane">
+      <span class="bc-lane__name">Forwards</span>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#6b4228"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#6b4228"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <span class="bc-pc__name">Talakai</span><span class="bc-pc__sub">PR <span class="bc-stars">★★★<span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat is-risk"><b style="width: 70%"></b></span><span class="bc-fatn" style="color: #ff3b1f">70</span></span>
+      </div>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#3b2a1a"></path></svg></div>
+        <span class="bc-pc__name">Doyle</span><span class="bc-pc__sub">HK <span class="bc-stars">★★★<span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 10%"></b></span><span class="bc-fatn">10</span></span>
+      </div>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#7a4a22"></path></svg></div>
+        <span class="bc-pc__name">Harlow</span><span class="bc-pc__sub">2R <span class="bc-stars">★★<span class="h">★</span><span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 20%"></b></span><span class="bc-fatn">20</span></span>
+      </div>
+    </div>
+
+    <div class="bc-lane">
+      <span class="bc-lane__name">Halves</span>
+      <div class="bc-pc is-target fam-squad" style="--fam: var(--matchday)">
+        <span class="bc-pc__mark" style="background: #4aa3ff" title="Joined from a card"></span>
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#7a4a22"></path></svg></div>
+        <span class="bc-pc__name">Breen</span><span class="bc-pc__sub">5/8 <span class="bc-stars">★★<span class="h">★</span><span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat is-watch"><b style="width: 50%"></b></span><span class="bc-fatn">50</span></span>
+      </div>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <span class="bc-pc__name">Kirk</span><span class="bc-pc__sub">HB <span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 10%"></b></span><span class="bc-fatn">10</span></span>
+      </div>
+    </div>
+
+    <div class="bc-lane">
+      <span class="bc-lane__name">Outside backs</span>
+      <div class="bc-pc is-picked">
+        <span class="bc-pc__tag">30 → 0</span>
+        <span class="bc-pc__mark" style="background: #4aa3ff" title="Joined from a card"></span>
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div>
+        <span class="bc-pc__name">Moana</span><span class="bc-pc__sub">WG <span class="bc-stars">★★★★<span class="h">★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 30%"></b></span><span class="bc-fatn">30</span></span>
+      </div>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#c9a15a"></path></svg></div>
+        <span class="bc-pc__name">Spence</span><span class="bc-pc__sub">CE <span class="bc-stars">★★<span class="h">★</span><span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 10%"></b></span><span class="bc-fatn">10</span></span>
+      </div>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <span class="bc-pc__name">Ashby</span><span class="bc-pc__sub">WG <span class="bc-stars">★★<span class="h">★</span><span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 10%"></b></span><span class="bc-fatn">10</span></span>
+      </div>
+    </div>
+
+    <div class="bc-lane">
+      <span class="bc-lane__name">Fullback</span>
+      <div class="bc-pc is-target">
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div>
+        <span class="bc-pc__name">Lane</span><span class="bc-pc__sub">FB <span class="bc-stars">★★★<span class="e">★★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 10%"></b></span><span class="bc-fatn">10</span></span>
+      </div>
+    </div>
+  </div>
+
+  <aside class="bc-panel" style="position: absolute; left: 676px; top: 54px; width: 156px; height: 268px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: center">
+    <span class="bc-label" style="align-self: flex-start; font-size: 10px">Bench 4</span>
+    <div class="bc-pc is-off" style="width: 134px; height: 54px; padding-top: 5px">
+      <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+      <span class="bc-pc__name">Mele</span><span class="bc-pc__sub">PR · 0</span>
+    </div>
+    <div class="bc-pc is-off" style="width: 134px; height: 54px; padding-top: 5px">
+      <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#7a4a22"></path></svg></div>
+      <span class="bc-pc__name">Pryor</span><span class="bc-pc__sub">HK · 0</span>
+    </div>
+    <div class="bc-pc is-target" style="width: 134px; height: 54px; padding-top: 5px">
+      <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#3b2a1a"></path></svg></div>
+      <span class="bc-pc__name">Reid</span><span class="bc-pc__sub">CE · 5</span>
+    </div>
+    <div class="bc-pc is-off" style="width: 134px; height: 54px; padding-top: 5px">
+      <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#6b4228"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#6b4228"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+      <span class="bc-pc__name">Oake</span><span class="bc-pc__sub">2R · 0</span>
+    </div>
+  </aside>
+
+  <nav class="bc-bar" aria-label="Play the card">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Fatigue wipe → Kade Moana</b>
+      <span class="bc-text2" style="font-size: 11.5px">Fatigue 30 → 0. He can play the Cup tie and still start R9 on 0, at 100% energy.</span>
+    </span>
+    <a href="34-cw-hand-open.html" class="bc-btn bc-btn--outline">Cancel</a>
+    <a href="36-cw-sign-player.html" class="bc-btn bc-btn--primary">Play on Moana ▸</a>
+  </nav>
+</div>
+</body>
+</html>

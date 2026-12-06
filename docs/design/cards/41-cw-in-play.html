@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In play sheet</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.ip-row{display:flex;align-items:center;gap:8px;min-height:20px;font-size:11.5px;color:#c8cdd8;border-bottom:1px solid rgba(34,44,69,.8);padding:2px 0}
+.ip-row b{font-family:var(--f-label);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#fff;font-size:11.5px}
+.ip-row .bc-mark{flex:none}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 10px">
+      <h1 class="bc-h" style="font-size: 20px">In play</h1>
+      <p class="bc-muted" style="font-size: 11px; flex: 1">Opening cards, active cards, strikes and history.</p>
+      <a href="33-cw-club-hand.html" class="bc-btn bc-btn--ghost" aria-label="Close">✕</a>
+    </header>
+
+    <div style="display: flex; gap: 12px; flex: 1; min-height: 0">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+        <p class="bc-label" style="font-size: 10px">Opening cards · 2 left</p>
+        <div style="display: flex; gap: 10px; align-items: center">
+          <div class="bc-mini fam-club tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M8 4v16M12 13h6v4h-6z"></path></svg></div><div class="bc-mini__title">Physio Centre blueprint</div></div></div>
+          <div class="bc-mini fam-squad tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 1 0 10 0a5 5 0 1 0-10 0M8.5 13L7 21l5-3 5 3-1.5-8"></path></svg></div><div class="bc-mini__title">Playmaker</div></div></div>
+          <p class="bc-muted" style="font-size: 11px; flex: 1">Tap one: Play, Move to hand or Discard.</p>
+        </div>
+        <p class="bc-label" style="font-size: 10px; margin-top: 2px">Active</p>
+        <div>
+          <div class="ip-row fam-special"><span class="bc-mark"></span><b>Width</b><span>+3 attack when you bring a width set play.</span></div>
+          <div class="ip-row fam-club"><span class="bc-mark"></span><b>Cup night</b><span>Win your next played Open Cup tie · pays $12,000</span></div>
+          <div class="ip-row fam-squad"><span class="bc-mark"></span><b>Kade Moana</b><span>Joined from a card · WG · 74 · Finisher</span></div>
+          <div class="ip-row fam-squad"><span class="bc-mark"></span><b>Tom Faleolo</b><span>Joined from a card · CE · 62</span></div>
+          <div class="ip-row fam-squad"><span class="bc-mark"></span><b>Playmaker I</b><span>on Ethan Kirk</span></div>
+          <div class="ip-row fam-club"><span class="bc-mark"></span><b>Grace Okafor</b><span>Welfare Manager · Wage −25%</span></div>
+          <div class="ip-row fam-club"><span class="bc-mark"></span><b>Cut-out to the winger</b><span>Set play from a card</span></div>
+          <div class="ip-row fam-matchday" style="border-bottom: 0"><span class="bc-mark"></span><b>Speed booster II</b><span>Moana · R9 only</span></div>
+        </div>
+      </div>
+
+      <aside style="width: 270px; flex: none; display: flex; flex-direction: column; gap: 8px">
+        <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 4px">
+          <p class="bc-label" style="font-size: 10px">Strikes this season</p>
+          <p class="bc-num" style="font-size: 12px"><span style="color: #ff8a3d">●</span><span class="bc-muted">○○</span> 1 strike</p>
+          <p class="bc-text2" style="font-size: 11px">Strike: lost by 26 · Board patience 3/5</p>
+        </div>
+        <div class="bc-panel fam-club" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 4px">
+          <p class="bc-label" style="font-size: 10px">Staff cards · every 3 League matches</p>
+          <p class="bc-text2" style="font-size: 11px">Welfare Manager: recovery card after R9</p>
+          <p class="bc-text2" style="font-size: 11px">Attack Coach: set play after R10</p>
+        </div>
+        <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1">
+          <p class="bc-label" style="font-size: 10px">History ▾</p>
+          <p class="bc-num bc-text2" style="font-size: 10.5px">Season 1 · Round 8 · Took Tom Faleolo</p>
+          <p class="bc-num bc-text2" style="font-size: 10.5px">Season 1 · Round 8 · Took Ice baths</p>
+          <p class="bc-num bc-muted" style="font-size: 10.5px">Season 1 · Round 7 · Rerolled a pick</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <nav class="bc-dock" aria-label="Main">
+    <div class="bc-dock__cash"><b>$32,250</b><span>Cash · Wk 17/27 · S1</span></div>
+    <div class="bc-tabs">
+      <button class="bc-tab" aria-current="page">Club</button>
+      <button class="bc-tab">Squad</button>
+      <button class="bc-tab">League</button>
+      <button class="bc-tab">Build</button>
+      <button class="bc-tab">Office</button>
+    </div>
+    <button class="bc-btn bc-btn--secondary">Play week ▸</button>
+  </nav>
+</div>
+</body>
+</html>

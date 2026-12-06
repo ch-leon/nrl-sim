@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album picks</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app" style="background: radial-gradient(70% 90% at 50% 0%, #101a33 0%, #05070d 70%)">
+
+  <header style="position: absolute; left: 16px; right: 16px; top: 10px; display: flex; align-items: flex-end; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 3px">
+      <p class="bc-label">New club · Pack · album picks</p>
+      <h1 class="bc-h" style="font-size: 22px">Bring cards from your library</h1>
+    </div>
+    <div class="bc-seg" role="group" aria-label="Filter by family"><button aria-pressed="true">All</button><button aria-pressed="false">Squad</button><button aria-pressed="false">Club</button><button aria-pressed="false">Matchday</button><button aria-pressed="false">Special</button></div>
+  </header>
+
+  <section style="position: absolute; left: 16px; top: 66px; width: 200px; display: flex; flex-direction: column; gap: 8px">
+    <p class="bc-label" style="color: #fff">2 of 3 picked</p>
+    <div class="bc-panel fam-special" style="padding: 6px 4px 6px 10px; display: flex; align-items: center; gap: 8px">
+      <span class="tier-gold" style="width: 24px; height: 33px; border-radius: 5px; padding: 2px; background: var(--frame); flex: none"><span style="display: block; height: 100%; border-radius: 3px; background: #121a2e; box-shadow: inset 0 4px 0 var(--fam)"></span></span>
+      <span style="flex: 1; font-size: 11px; color: #c8cdd8; line-height: 1.25"><b class="bc-name" style="color: #fff; font-size: 12.5px">Cap boost</b><br>+$17,500 cap, for good</span>
+      <button class="bc-btn bc-btn--ghost" aria-label="Remove Cap boost" style="padding: 0 10px">✕</button>
+    </div>
+    <div class="bc-panel fam-squad" style="padding: 6px 4px 6px 10px; display: flex; align-items: center; gap: 8px">
+      <span class="tier-gold" style="width: 24px; height: 33px; border-radius: 5px; padding: 2px; background: var(--frame); flex: none"><span style="display: block; height: 100%; border-radius: 3px; background: #121a2e; box-shadow: inset 0 4px 0 var(--fam)"></span></span>
+      <span style="flex: 1; font-size: 11px; color: #c8cdd8; line-height: 1.25"><b class="bc-name" style="color: #fff; font-size: 12.5px">Star halfback</b> <span class="bc-num">HB</span><br>Gold · a new player each career</span>
+      <button class="bc-btn bc-btn--ghost" aria-label="Remove Star halfback" style="padding: 0 10px">✕</button>
+    </div>
+    <div style="height: 45px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,.28); display: grid; place-items: center; color: #8f98ab; font-family: var(--f-label); font-weight: 600; font-size: 11px; letter-spacing: .12em; text-transform: uppercase">Pick one more</div>
+    <p class="bc-muted" style="font-size: 10.5px">Each library card brings a fresh player or item, made for this club.</p>
+  </section>
+
+  <section class="bc-panel" style="position: absolute; left: 228px; top: 66px; width: 376px; height: 252px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; justify-items: center">
+      <div style="position: relative">
+        <div class="bc-mini fam-squad tier-gold is-picked"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art is-player"><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div><div class="bc-mini__title">Star halfback</div></div></div>
+        <span style="position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #0b1220; display: grid; place-items: center; font-size: 12px; font-weight: 700" aria-label="Picked">✓</span>
+      </div>
+      <div style="position: relative">
+        <div class="bc-mini fam-special tier-gold is-picked"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 17v-5M12 17V9M17 17V5M14 7l3-3 3 3"></path></svg></div><div class="bc-mini__title">Cap boost</div></div></div>
+        <span style="position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #0b1220; display: grid; place-items: center; font-size: 12px; font-weight: 700" aria-label="Picked">✓</span>
+      </div>
+      <div style="position: relative; opacity: .45">
+        <div class="bc-mini fam-club tier-rare"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 3h6v3H9zM8.5 11h7M8.5 15h7"></path></svg></div><div class="bc-mini__title">Welfare Manager</div></div></div>
+        <span class="bc-label" style="position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-size: 8.5px; color: #fff; background: rgba(5,7,13,.9); border-radius: 4px">From pack</span>
+      </div>
+      <div class="bc-mini fam-matchday tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2.5-2 4.5-2 2.5 2 4.5 2M3 19c2 0 2-2 4.5-2s2.5 2 4.5 2 2.5-2 4.5-2 2.5 2 4.5 2M12 3c2 3 3.5 5 3.5 6.5a3.5 3.5 0 0 1-7 0C8.5 8 10 6 12 3z"></path></svg></div><div class="bc-mini__title">Cash injection</div></div></div>
+      <div class="bc-mini fam-club tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 4l4 4M19 4l-4 4M8 15c3-2 5-4 7-7"></path></svg></div><div class="bc-mini__title">Scout Office blueprint</div></div></div>
+
+      <div style="position: relative">
+        <div class="bc-mini fam-squad tier-gold" style="opacity: .5"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art is-player"><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#c9a15a"></path></svg></div><div class="bc-mini__title">Finn Marlow</div></div></div>
+        <span class="bc-label" style="position: absolute; left: -4px; right: -4px; bottom: -2px; text-align: center; font-size: 8.5px; color: #ff8a3d; background: rgba(5,7,13,.92); border-radius: 4px">Over cap $41k</span>
+      </div>
+      <div style="position: relative; opacity: .45">
+        <div class="bc-mini fam-matchday tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20l6-6 6 6M6 14l6-6 6 6M6 8l6-6 6 6"></path></svg></div><div class="bc-mini__title">Speed training</div></div></div>
+        <span class="bc-label" style="position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-size: 8.5px; color: #fff; background: rgba(5,7,13,.9); border-radius: 4px">From pack</span>
+      </div>
+      <div class="bc-mini fam-matchday tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"></path></svg></div><div class="bc-mini__title">Speed training</div></div></div>
+      <div class="bc-mini fam-club tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M15 9.5c-.5-1-1.6-1.5-3-1.5-1.8 0-3 .9-3 2s1 1.7 3 2 3 1 3 2.2-1.3 2-3 2c-1.5 0-2.6-.6-3.1-1.6M12 6.5v11"></path></svg></div><div class="bc-mini__title">Assistant Coach</div></div></div>
+      <div class="bc-mini fam-club tier-common"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M8 4v16M12 13h6v4h-6z"></path></svg></div><div class="bc-mini__title">Medical Bay blueprint</div></div></div>
+    </div>
+    <p class="bc-muted" style="font-size: 10.5px; margin-top: auto">21 of 38 collected · scroll for more</p>
+  </section>
+
+  <aside class="bc-panel" style="position: absolute; left: 616px; top: 66px; width: 212px; height: 252px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+    <p class="bc-label" style="font-size: 10px">Salary cap</p>
+    <p><span class="bc-h" style="font-size: 22px">$366,000</span></p>
+    <p class="bc-num bc-muted" style="font-size: 11px">of $367,500 with the Cap boost</p>
+    <div style="position: relative; height: 12px; border-radius: 6px; background: #1e2945; overflow: hidden; margin-top: 4px">
+      <span style="position: absolute; left: 0; top: 0; bottom: 0; width: 87.1%; background: #3a4566"></span>
+      <span style="position: absolute; left: 87.1%; top: 0; bottom: 0; width: 9.2%; background: #4aa3ff"></span>
+      <span style="position: absolute; left: 92.1%; top: 0; bottom: 0; width: 4.6%; background: repeating-linear-gradient(135deg, rgba(255,92,168,.55) 0 3px, rgba(255,92,168,.15) 3px 6px)"></span>
+      <span style="position: absolute; left: 92.1%; top: -2px; bottom: -2px; width: 2px; background: #fff"></span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: #c8cdd8">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #3a4566"></span>Squad and pack · $331,000</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #4aa3ff"></span>Star halfback · about $35,000</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, rgba(255,92,168,.8) 0 2px, rgba(255,92,168,.2) 2px 4px)"></span>Cap boost · +$17,500</span>
+    </div>
+    <p class="bc-pos" style="font-size: 11.5px; margin-top: auto">Fits, with $1,500 room.</p>
+    <p class="bc-muted" style="font-size: 10.5px">Without the boost you'd be $16,000 over and the star halfback couldn't come.</p>
+  </aside>
+
+  <nav class="bc-bar" aria-label="Start">
+    <span class="bc-name" style="font-size: 13px; flex: 1; margin-left: 6px">Picks 2 of 3 · you can start with fewer</span>
+    <a href="51-cw-opening-pack.html" class="bc-btn bc-btn--ghost">Back</a>
+    <a href="33-cw-club-hand.html" class="bc-btn bc-btn--primary">Confirm opening cards ▸</a>
+  </nav>
+</div>
+</body>
+</html>

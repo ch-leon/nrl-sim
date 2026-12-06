@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision choices as cards</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.dc-choice{display:block;border:0;padding:0;background:none;cursor:pointer;text-align:left}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+  <div class="bc-scrim" aria-hidden="true"></div>
+
+  <section class="bc-dialog" role="dialog" aria-label="Decision" style="position: absolute; left: 70px; top: 14px; width: 704px; height: 362px; z-index: 12; padding: 16px 18px; display: flex; gap: 22px">
+    <div style="width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px">
+      <p class="bc-label">Decision · 1 of 2</p>
+      <h2 class="bc-h" style="font-size: 22px; line-height: 1.05">A long way from home</h2>
+      <p class="bc-num bc-muted" style="font-size: 11px">S1 · Week 5 · 2 weeks to answer, or it's "Let him settle".</p>
+      <p class="bc-text2" style="font-size: 13px">Tom Faleolo misses home and he's barely sleeping. $2,000 gets his family here for a week.</p>
+      <p class="bc-muted" style="font-size: 11.5px; margin-top: auto">Tap a choice to answer.</p>
+      <button class="bc-btn bc-btn--ghost" style="align-self: flex-start">Later</button>
+    </div>
+
+    <div style="display: flex; gap: 16px; align-items: flex-start; padding-top: 34px">
+      <button class="dc-choice" aria-label="Book flights, $2,000">
+        <article class="bc-card fam-special tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Choice</span></div>
+          <div class="bc-card__art"><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16l20-8-6 12-3-5zM13 15l9-7"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Book flights ($2k)</h3><p class="bc-card__facts"><span class="bc-pos">Morale +15</span></p></div>
+          <div class="bc-card__foot"><span class="bc-pill no-dot">Sure</span><span class="bc-price">−$2,000</span></div>
+        </div></article>
+      </button>
+      <button class="dc-choice" aria-label="Let him settle, the default">
+        <article class="bc-card fam-special tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Choice</span><span style="font-size: 9px; letter-spacing: .12em">Default</span></div>
+          <div class="bc-card__art"><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Let him settle</h3><p class="bc-card__facts"><span class="bc-neg">Morale -10</span></p></div>
+          <div class="bc-card__foot"><span class="bc-pill no-dot">Sure</span><span class="bc-price bc-price--free">No cost</span></div>
+        </div></article>
+      </button>
+    </div>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion: fatigue recovery and Ice baths</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.m5-p{display:flex;flex-direction:column;gap:6px;width:184px;padding:8px 10px;border-radius:12px;background:#121a2e;border:1px solid #222c45}
+.m5-top{display:flex;align-items:baseline;gap:6px}
+.m5-row{display:flex;align-items:center;gap:8px}
+.m5-track{position:relative;flex:1;height:6px;border-radius:3px;background:#1e2945;overflow:hidden}
+.m5-track::before,.m5-track::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.4);z-index:1}
+.m5-track::before{left:60%}.m5-track::after{left:80%}
+.m5-fill{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:3px;transform-origin:0 50%;animation:m5-bar 6s cubic-bezier(.3,.7,.3,1) infinite both}
+.m5-n{position:relative;width:22px;height:14px;font-family:var(--f-num);font-size:11px;color:#c8cdd8}
+.m5-n i{position:absolute;right:0;top:0;font-style:normal}
+.m5-n .na{animation:m5-na 6s linear infinite both}.m5-n .nb{animation:m5-nb 6s linear infinite both}.m5-n .nc{animation:m5-nc 6s linear infinite both}
+.lane2 .m5-fill,.lane2 .m5-n i{animation-delay:.1s}.lane3 .m5-fill,.lane3 .m5-n i{animation-delay:.2s}.lane4 .m5-fill,.lane4 .m5-n i{animation-delay:.3s}
+.m5-ban{position:absolute;left:0;right:0;top:0;text-align:center;opacity:0}
+.m5-ba{animation:m5-ba 6s linear infinite both}.m5-bb{animation:m5-bb 6s linear infinite both}.m5-bc{animation:m5-bc 6s linear infinite both}
+.m5-wash{position:absolute;top:84px;left:0;width:240px;height:214px;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(120,210,255,0),rgba(120,210,255,.28) 45%,rgba(184,230,74,.22) 60%,rgba(120,210,255,0));opacity:0;animation:m5-wash 6s ease-in-out infinite both}
+@keyframes m5-bar{0%,10%{transform:scaleX(var(--a));background:var(--ca)}24%,52%{transform:scaleX(var(--b));background:var(--cb)}64%,94%{transform:scaleX(var(--c));background:var(--cc)}100%{transform:scaleX(var(--a));background:var(--ca)}}
+@keyframes m5-na{0%,16%{opacity:1}20%,97%{opacity:0}100%{opacity:1}}
+@keyframes m5-nb{0%,16%{opacity:0}20%,56%{opacity:1}60%,100%{opacity:0}}
+@keyframes m5-nc{0%,56%{opacity:0}60%,94%{opacity:1}97%,100%{opacity:0}}
+@keyframes m5-ba{0%,9%{opacity:1}12%,97%{opacity:0}100%{opacity:1}}
+@keyframes m5-bb{0%,10%{opacity:0}13%,46%{opacity:1}49%,100%{opacity:0}}
+@keyframes m5-bc{0%,47%{opacity:0}50%,94%{opacity:1}97%,100%{opacity:0}}
+@keyframes m5-wash{0%,48%{transform:translateX(-260px);opacity:0}50%{opacity:1}62%{transform:translateX(880px);opacity:1}64%,100%{transform:translateX(880px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.m5-fill,.m5-n i,.m5-ban,.m5-wash{animation:none}.m5-fill{transform:scaleX(var(--b));background:var(--cb)}.m5-n .nb,.m5-bb{opacity:1}.m5-n .na,.m5-n .nc{opacity:0}}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app" style="background: #0b1220">
+  <header style="position: absolute; left: 24px; right: 24px; top: 10px; display: flex; justify-content: space-between; align-items: baseline">
+    <span class="bc-h" style="font-size: 18px">Squad fatigue</span>
+    <p class="bc-label">M5 · recovery and Ice baths · loops every 6 s</p>
+  </header>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 42px; height: 28px">
+    <p class="m5-ban m5-ba"><span class="bc-name" style="font-size: 15px">After R8 · starters +30</span></p>
+    <p class="m5-ban m5-bb"><span class="bc-name" style="font-size: 15px">Week 16 starts · everyone recovers 20</span></p>
+    <p class="m5-ban m5-bc"><span class="bc-name" style="font-size: 15px; color: #b8e64a">Ice baths · whole squad −30</span></p>
+  </div>
+
+  <div class="bc-pitch" aria-hidden="true" style="left: 12px; top: 78px; width: 820px; height: 226px"></div>
+  <div class="m5-wash" aria-hidden="true"></div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 90px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+    <div class="lane1" style="display: flex; flex-direction: column; gap: 10px">
+      <div class="m5-p" style="--a:.9;--b:.7;--c:.4;--ca:#ff3b1f;--cb:#ff3b1f;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Talakai</b><span class="bc-num bc-muted" style="font-size: 10px">PR</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">90</i><i class="nb">70</i><i class="nc">40</i></span></span></div>
+      <div class="m5-p" style="--a:.3;--b:.1;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Doyle</b><span class="bc-num bc-muted" style="font-size: 10px">HK</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">30</i><i class="nb">10</i><i class="nc">0</i></span></span></div>
+      <div class="m5-p" style="--a:.4;--b:.2;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Harlow</b><span class="bc-num bc-muted" style="font-size: 10px">2R</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">40</i><i class="nb">20</i><i class="nc">0</i></span></span></div>
+    </div>
+    <div class="lane2" style="display: flex; flex-direction: column; gap: 10px">
+      <div class="m5-p" style="--a:.7;--b:.5;--c:.2;--ca:#ff3b1f;--cb:#ff8a3d;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Breen</b><span class="bc-num bc-muted" style="font-size: 10px">5/8</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">70</i><i class="nb">50</i><i class="nc">20</i></span></span></div>
+      <div class="m5-p" style="--a:.3;--b:.1;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Kirk</b><span class="bc-num bc-muted" style="font-size: 10px">HB</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">30</i><i class="nb">10</i><i class="nc">0</i></span></span></div>
+    </div>
+    <div class="lane3" style="display: flex; flex-direction: column; gap: 10px">
+      <div class="m5-p" style="--a:.5;--b:.3;--c:0.001;--ca:#ff8a3d;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Moana</b><span class="bc-num bc-muted" style="font-size: 10px">WG</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">50</i><i class="nb">30</i><i class="nc">0</i></span></span></div>
+      <div class="m5-p" style="--a:.3;--b:.1;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Spence</b><span class="bc-num bc-muted" style="font-size: 10px">CE</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">30</i><i class="nb">10</i><i class="nc">0</i></span></span></div>
+      <div class="m5-p" style="--a:.3;--b:.1;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Ashby</b><span class="bc-num bc-muted" style="font-size: 10px">WG</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">30</i><i class="nb">10</i><i class="nc">0</i></span></span></div>
+    </div>
+    <div class="lane4" style="display: flex; flex-direction: column; gap: 10px">
+      <div class="m5-p" style="--a:.3;--b:.1;--c:0.001;--ca:#14c38e;--cb:#14c38e;--cc:#14c38e"><span class="m5-top"><b class="bc-name" style="font-size: 12.5px">Lane</b><span class="bc-num bc-muted" style="font-size: 10px">FB</span></span><span class="m5-row"><span class="m5-track"><b class="m5-fill"></b></span><span class="m5-n"><i class="na">30</i><i class="nb">10</i><i class="nc">0</i></span></span></div>
+    </div>
+  </div>
+
+  <footer style="position: absolute; left: 24px; right: 24px; bottom: 18px; display: flex; align-items: center; gap: 8px">
+    <span class="bc-pill is-pos">0–40 fresh</span>
+    <span class="bc-pill is-neg">41–60 watch</span>
+    <span class="bc-pill is-alert">Over 60 · injury ×1.5 · over 80 ×2</span>
+    <span style="flex: 1"></span>
+    <span class="bc-num bc-muted" style="font-size: 10px">bars 500 ms · wash 700 ms · 100 ms per lane</span>
+  </footer>
+</div>
+</body>
+</html>
