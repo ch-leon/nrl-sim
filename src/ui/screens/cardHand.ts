@@ -1,10 +1,11 @@
 import { bus } from '../../core/events';
 import { getState } from '../../core/state';
 import { CARD_WEEK } from '../../data/cards';
-import { cardHandView, discardHeldCard, pickBlocked, playChosenCard } from '../../systems/cardWeek';
-import { cardAction, cardFacts, cardProblem, cardTargetRows, cardTargets, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
+import { cardHandView, discardHeldCard, pickBlocked, playCard, playChosenCard } from '../../systems/cardWeek';
+import { cardAction, cardFacts, cardProblem, cardTargetRows, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
 import { miniCard, priceBadge } from '../cards';
-import { button, closeModal, el, hintScroll, openModal } from '../dom';
+import { openCardPlayReview } from '../cardPlayReview';
+import { button, closeModal, el, openModal } from '../dom';
 
 export function openCardHand(): void {
   if (!getState().cardWeek) return;
@@ -21,7 +22,6 @@ export function openCardHand(): void {
   }, el('header', { class: 'nrl-card-head' }, heading, close), scroll, choices, bar);
 
   let selected = 0;
-  let targeting = false;
   let problem = '';
   let outcome = '';
 
@@ -32,7 +32,7 @@ export function openCardHand(): void {
     selected = face?.index ?? 0;
     scroll.replaceChildren();
     choices.replaceChildren();
-    choices.hidden = !face || (targeting && !!face.targets && !face.refusal);
+    choices.hidden = !face;
     bar.replaceChildren();
     if (outcome) scroll.append(el('p', { class: 'nrl-card-outcome', text: outcome, attrs: { role: 'status' } }));
     if (problem) scroll.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
@@ -43,7 +43,6 @@ export function openCardHand(): void {
     }
 
     const apply = (action: 'play' | 'discard', targetId?: string): void => {
-      targeting = false;
       const result = action === 'play' ? playChosenCard('hand', face.index, targetId) : discardHeldCard(face.index);
       problem = result.ok ? '' : result.reason;
       outcome = result.ok ? result.outcome : '';
@@ -55,45 +54,34 @@ export function openCardHand(): void {
     const large = cardFacts(face);
     const detail = el('div', { class: 'nrl-card-hand-detail', attrs: { 'data-hand-card': face.cardId } }, large);
     scroll.append(detail);
-    if (targeting && face.targets && !face.refusal) {
-      const targets = cardTargets(state, face, id => apply('play', id), () => {
-        targeting = false;
+    const rows = cardTargetRows(state, face);
+    detail.append(el('div', { class: 'nrl-card-hand-context' },
+      el('p', { class: 'nrl-card-hint', text: face.hint }),
+      ...(rows.length ? [
+        el('h3', { text: 'Who it suits' }),
+        el('ul', {}, ...rows.slice(0, 4).map(row => el('li', {}, el('bdi', { text: row.name }), row.label ? ` · ${row.label}` : ''))),
+      ] : [])));
+    for (const card of hand) {
+      const mini = miniCard(cardWeekFaceView(card, null), { selected: card.index === selected, onSelect: () => {
+        selected = card.index;
+        problem = '';
+        outcome = '';
         render();
-        bar.querySelector<HTMLElement>('[data-hand-play]')?.focus();
-      });
-      detail.append(targets);
-      hintScroll(targets.querySelector<HTMLElement>('.nrl-card-targets')!);
-    } else {
-      const rows = cardTargetRows(state, face);
-      detail.append(el('div', { class: 'nrl-card-hand-context' },
-        el('p', { class: 'nrl-card-hint', text: face.hint }),
-        ...(rows.length ? [
-          el('h3', { text: 'Who it suits' }),
-          el('ul', {}, ...rows.slice(0, 4).map(row => el('li', {}, el('bdi', { text: row.name }), row.label ? ` · ${row.label}` : ''))),
-        ] : [])));
-      for (const card of hand) {
-        const mini = miniCard(cardWeekFaceView(card, null), { selected: card.index === selected, onSelect: () => {
-          selected = card.index;
-          problem = '';
-          outcome = '';
-          render();
-          scroll.scrollTop = 0;
-          choices.querySelector<HTMLElement>(`[data-hand-select="${selected}"]`)?.focus({ preventScroll: true });
-        } });
-        mini.setAttribute('data-hand-select', String(card.index));
-        choices.append(mini);
-      }
-      for (let i = hand.length; i < CARD_WEEK.HAND_CAP; i++) {
-        choices.append(el('span', { class: 'nrl-card-hand-slot', attrs: { 'aria-hidden': 'true' } }));
-      }
+        scroll.scrollTop = 0;
+        choices.querySelector<HTMLElement>(`[data-hand-select="${selected}"]`)?.focus({ preventScroll: true });
+      } });
+      mini.setAttribute('data-hand-select', String(card.index));
+      choices.append(mini);
+    }
+    for (let i = hand.length; i < CARD_WEEK.HAND_CAP; i++) {
+      choices.append(el('span', { class: 'nrl-card-hand-slot', attrs: { 'aria-hidden': 'true' } }));
     }
 
     const blocked = pickBlocked(state);
     const play = cardAction('Play', () => {
-      if (!face.targets) { apply('play'); return; }
-      targeting = true;
-      render();
-      scroll.querySelector<HTMLElement>('[data-card-target]')?.focus();
+      if (face.targets || face.kind === 'player') {
+        openCardPlayReview(state, face, id => playCard(state, face.index, id), id => apply('play', id), screen);
+      } else apply('play');
     }, face.refusal, true);
     play.setAttribute('data-hand-play', String(face.index));
     const discard = cardAction('Discard', () => apply('discard'), blocked);
@@ -101,9 +89,7 @@ export function openCardHand(): void {
     const reason = face.refusal ?? blocked;
     bar.append(el('div', { class: 'nrl-pick-bar-row' },
       el('span', { class: 'nrl-pick-counts', text: handCountText(state) }),
-      ...(!targeting || !face.targets || !!face.refusal
-        ? [el('div', { class: 'nrl-pick-actions' }, priceBadge({ kind: 'cash', amount: face.price }, 'long'), discard, play)]
-        : [])),
+      el('div', { class: 'nrl-pick-actions' }, priceBadge({ kind: 'cash', amount: face.price }, 'long'), discard, play)),
     ...(reason ? [cardProblem(reason)] : []));
   };
 

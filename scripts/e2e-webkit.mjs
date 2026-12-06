@@ -1,6 +1,7 @@
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
+import { runCardPlayReview } from './e2e-webkit/screens/cardPlayReview.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
 import { runLastMatchImpact } from './e2e-webkit/screens/lastMatchImpact.mjs';
@@ -131,6 +132,7 @@ const SECTIONS = [
   ['runCardParts', (b) => runCardParts(b)],
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runCardPlayReview', (b) => runCardPlayReview(b)],
   ['runCardTray', (b) => runCardTray(b)],
   ['runLastMatchImpact', (b) => runLastMatchImpact(b)],
   ['runRoguelite', (b) => runRoguelite(b)],
@@ -195,7 +197,7 @@ const GROUPS = {
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
-GROUPS.screens.push('runCardTray');
+GROUPS.screens.push('runCardTray', 'runCardPlayReview');
 GROUPS.screens.push('runLastMatchImpact');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
@@ -253,7 +255,7 @@ if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || 
 const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : CARDS_ONLY
-  ? SECTIONS.filter(([n]) => n === 'runCardWeek' || n === 'runCardTray')
+  ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runEventOpportunities')
   : CHALLENGES_ONLY
