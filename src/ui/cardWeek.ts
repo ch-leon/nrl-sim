@@ -1,6 +1,6 @@
 import { portraitDataUrl, TRAINING_KIT } from '../art/portrait';
 import { bus } from '../core/events';
-import { getState, setState, type GameState, type Player, type Position } from '../core/state';
+import { getState, setState, type CardOffer, type GameState, type Player, type Position } from '../core/state';
 import { advanceInProgress } from '../core/advance';
 import { saveIfChanged } from '../core/save';
 import { CARD_WEEK, cardDefById, type CardKind } from '../data/cards';
@@ -8,8 +8,8 @@ import { ROMAN, TRAITS } from '../data/traits';
 import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
 import { POSITION_SHORT } from '../systems/lineup';
 import { fmtMoney } from '../utils/money';
-import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
-import { cardFace, ensureCardPartStyles, type CardFact, type CardView } from './cards';
+import { el, button, openScreen, closeScreen, activeScreen, dialogOpen } from './dom';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardOptions, type CardView } from './cards';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { isTutorialActive } from './tutorial';
 
@@ -142,8 +142,8 @@ export function cardWeekPlayer(
   };
 }
 
-/** Keep the existing actions and their hooks together under the shared face. */
-export function cardFacts(face: CardFaceView, refusal = face.refusal): HTMLElement {
+/** Adapt the Card Week view to the shared face in the pick and hand. */
+export function cardFacts(face: CardFaceView, refusal = face.refusal, options?: CardOptions): HTMLElement {
   const { family, type, tier, kind, title, detail, effect, source, player, price } = face;
   const facts: CardFact[][] = [];
   const hasPlayerFrame = kind === 'player' && player;
@@ -165,7 +165,8 @@ export function cardFacts(face: CardFaceView, refusal = face.refusal): HTMLEleme
   }
   const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor'].includes(kind);
   const upgrading = face.upgrade && face.level > 1 && face.refusal !== 'That card is already Level III.';
-  return el('div', { class: 'nrl-card-face', attrs: { role: 'group', 'aria-label': title } }, cardFace({
+  const wrapper: Record<string, string> = options?.onSelect ? {} : { role: 'group', 'aria-label': title };
+  return el('div', { class: 'nrl-card-face', attrs: wrapper }, cardFace({
     family, type, tier, title: hasPlayerFrame ? player.name : title,
     ...(hasPlayerFrame ? { player: cardWeekPlayer(player, player.overall, title) } : {}),
     ...(source ? { ribbon: `From ${source}` } : {}),
@@ -175,10 +176,11 @@ export function cardFacts(face: CardFaceView, refusal = face.refusal): HTMLEleme
       takesSlot: kind === 'player' || kind === 'cash',
     } } : {}),
     facts, effect,
+    ...(options?.onSelect && !face.upgrade && face.hint ? { hint: face.hint } : {}),
     promise: CARD_PROMISE[kind],
     price: { kind: 'cash', amount: price },
     ...(refusal ? { availability: { kind: 'refused', reason: refusal } } : {}),
-  }));
+  }, options));
 }
 
 export function cardAction(label: string, run: () => void, refusal: string | null = null, primary = false): HTMLButtonElement {
@@ -241,15 +243,47 @@ function matchOnScreen(): boolean {
   return typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS);
 }
 
+function pickHeading(kind: CardOffer['kind']): string {
+  return kind === 'decree' ? 'Decree pick' : kind === 'match' ? 'Match pick' : 'Pick a card';
+}
+
+function pickQueue(offers: CardOffer[], showing: CardOffer, open: (offer: CardOffer) => void): HTMLElement {
+  const group = el('div', { class: 'nrl-pick-queue', attrs: { role: 'group', 'aria-label': 'Picks waiting' } });
+  const latest = offers[offers.length - 1];
+  for (const [index, offer] of offers.entries()) {
+    const label = offer.kind === 'starter' ? `Starter pick ${index + 1}`
+      : `${pickHeading(offer.kind)} · Season ${offer.season}, Week ${offer.week}`;
+    const chip = cardAction(label, () => open(offer));
+    chip.setAttribute('data-card-offer', String(offer.grant));
+    chip.setAttribute('aria-pressed', String(offer === showing));
+    if (offer === latest) chip.append(el('span', { class: 'nrl-cards-latest', text: 'Latest' }));
+    group.append(chip);
+  }
+  return group;
+}
+
 /** Open the saved pick and acknowledge this grant, including when opened manually. */
-export function openCardPick(grant?: number): HTMLElement | null {
+export function openCardPick(grant?: number, onReturn?: () => void): HTMLElement | null {
   const s = getState();
   const offer = grant === undefined ? preferredCardOffer(s) : s.cardWeek?.offers.find(o => o.grant === grant);
   if (!offer || advanceInProgress() || matchOnScreen()) return null;
   let showing = offer.grant;
   ensureCardStyles();
-  const content = el('div', { class: 'nrl-card-pick', attrs: { 'data-card-pick': '' } });
+  const close = (): void => {
+    if (activeScreen() !== content) return;
+    closeScreen();
+    onReturn?.();
+  };
+  const exit = cardAction('✕', close);
+  exit.classList.add('nrl-screen-x');
+  exit.setAttribute('aria-label', 'Close');
+  const head = el('header', { class: 'nrl-card-head' });
+  const scroll = el('div', { class: 'nrl-pick-scroll' });
+  const bar = el('footer', { class: 'nrl-pick-bar', attrs: { 'aria-label': 'Pick actions' } });
+  const content = el('section', { class: 'nrl-card-pick', attrs: { 'data-card-pick': '', 'aria-labelledby': 'nrl-pick-title' } }, head, scroll, bar);
+  content.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
   let step: Step = { kind: 'cards' };
+  let selectedIndex: number | undefined;
   let outcome = '';
   let problem = '';
 
@@ -259,11 +293,12 @@ export function openCardPick(grant?: number): HTMLElement | null {
     problem = r.ok ? '' : r.reason;
     step = { kind: 'cards' };
     if (r.ok) {
+      selectedIndex = undefined;
       outcome = r.outcome;
       const state = getState();
       if (!state.cardWeek?.offers.some(o => o.grant === showing)) {
         if (kind === 'match' || cardChipCount(state) === 0) {
-          closeModal();
+          close();
           if (!play) bus.emit('ui:notify', { text: outcome, kind: 'success' });
           return;
         }
@@ -276,29 +311,34 @@ export function openCardPick(grant?: number): HTMLElement | null {
   const back = (): void => { step = { kind: 'cards' }; problem = ''; render(); };
   const render = (): void => {
     const state = getState();
+    const cw = state.cardWeek;
+    const displayed = cw?.offers.find(o => o.grant === showing);
     const view = cardOfferView(state, showing);
-    content.replaceChildren();
-    if (!view.cards.length) { closeModal(); return; }
-    const displayed = state.cardWeek!.offers.find(o => o.grant === showing);
-    content.setAttribute('data-card-grant', String(showing));
-    const keeps = displayed?.keptCardIds.length
+    if (!cw || !displayed || !view.cards.length) { close(); return; }
+
+    const decree = displayed.kind === 'decree';
+    const blocked = pickBlocked(state);
+    const kept = displayed.keptCardIds;
+    const keeps = kept.length
       ? `${view.keepsLeft} ${view.keepsLeft === 1 ? 'keep' : 'keeps'} left`
       : `Keep ${view.keepsLeft} ${view.keepsLeft === 1 ? 'card' : 'cards'}`;
-    content.append(el('div', { class: 'nrl-card-head' },
-      el('h2', { text: displayed?.kind === 'decree' ? 'Decree pick' : displayed?.kind === 'match' ? 'Match pick' : 'Pick a card' }),
+    const heading = el('h2', { class: 'nrl-display', text: pickHeading(displayed.kind), attrs: { id: 'nrl-pick-title', tabindex: '-1' } });
+    const tools = el('div', { class: 'nrl-pick-tools' });
+    content.setAttribute('data-card-grant', String(showing));
+    head.replaceChildren(el('div', { class: 'nrl-pick-heading' }, heading,
       el('p', { class: 'nrl-decisions-count', text: picksWaitingText(view.owed, view.starterLeft), attrs: { 'data-card-owed': String(view.owed) } }),
-      ...(displayed?.kind === 'decree' ? [] : [el('p', { class: 'nrl-decisions-count', text: keeps, attrs: { 'data-card-keeps': String(view.keepsLeft), role: 'status' } })])));
-    if (outcome) content.append(el('p', { class: 'nrl-card-outcome', text: outcome, attrs: { 'data-card-outcome': '', role: 'status' } }));
-    if (problem) content.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
+      ...(!decree ? [el('p', { class: 'nrl-decisions-count', text: keeps, attrs: { 'data-card-keeps': String(view.keepsLeft), role: 'status' } })] : [])),
+    tools, exit);
+    scroll.replaceChildren();
+    bar.replaceChildren();
+    if (outcome) scroll.append(el('p', { class: 'nrl-card-outcome', text: outcome, attrs: { 'data-card-outcome': '', role: 'status' } }));
+    if (problem) scroll.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
 
     if (step.kind === 'targets') {
-      const face = view.cards.find((c) => step.kind === 'targets' && c.index === step.index);
-      if (face) content.append(cardTargets(state, face, (id) => choose(face.index, true, id), back));
-      return;
-    }
-    const blocked = pickBlocked(state);
-    if (step.kind === 'discard') {
-      content.append(el('p', { text: 'Choose a card to discard.' }));
+      const face = view.cards.find(c => step.kind === 'targets' && c.index === step.index);
+      if (face) scroll.append(cardTargets(state, face, id => choose(face.index, true, id), back));
+    } else if (step.kind === 'discard') {
+      scroll.append(el('p', { text: 'Choose a card to discard.' }));
       const list = el('div', { class: 'nrl-card-targets' });
       for (const face of cardHandView(state)) {
         const discard = cardAction(`Discard ${face.title}`, () => {
@@ -309,81 +349,130 @@ export function openCardPick(grant?: number): HTMLElement | null {
         discard.setAttribute('data-card-discard', String(face.index));
         list.append(discard);
       }
-      content.append(list, cardAction('Back to pick', back));
-      return;
-    }
-
-    const row = el('div', { class: 'nrl-card-row' });
-    const decree = displayed?.kind === 'decree';
-    const full = !decree && state.cardWeek!.hand.length >= CARD_WEEK.HAND_CAP;
-    for (const face of view.cards) {
-      const refused = decree ? face.takeRefusal : face.takeRefusal && face.refusal;
-      const box = cardFacts(face, refused === blocked ? null : refused);
-      const take = cardAction(decree ? 'Adopt' : face.upgrade ? 'Upgrade' : 'Take', () => choose(face.index), face.takeRefusal);
-      take.setAttribute('data-card-choice', String(face.index));
-      take.setAttribute('data-card-id', face.cardId);
-      take.setAttribute('aria-label', `${decree ? 'Adopt' : face.upgrade ? 'Upgrade' : 'Take'} ${face.title}`);
-      const play = cardAction('Play now', () => {
-        if (face.targets) { step = { kind: 'targets', index: face.index }; problem = ''; render(); }
-        else choose(face.index, true);
-      }, face.refusal, true);
-      play.setAttribute('data-card-play-now', String(face.index));
-      play.setAttribute('aria-label', `Play ${face.title} now`);
-      if (!decree && face.refusal && face.refusal !== blocked && face.refusal !== refused) box.append(cardProblem(face.refusal));
-      if (face.takeRefusal && face.takeRefusal !== blocked && face.takeRefusal !== refused) {
-        box.append(cardProblem(face.takeRefusal));
-      }
-      box.append(el('div', { class: 'nrl-card-buttons' }, take, ...(!decree ? [play] : [])));
-      row.append(box);
-    }
-    content.append(row);
-
-    const actions = el('div', { class: 'nrl-decisions-actions nrl-card-actions' });
-    if (blocked) content.append(cardProblem(blocked));
-    if (full) {
-      const manage = cardAction('Discard a card', () => { step = { kind: 'discard' }; render(); }, blocked);
-      manage.setAttribute('data-card-make-room', '');
-      actions.append(el('p', { class: 'nrl-card-pass-ask', text: 'Hand full. Play or discard a card first.' }), manage);
-    }
-    if (step.kind === 'pass') {
+      scroll.append(list);
+      bar.append(cardAction('Back to pick', back));
+    } else if (step.kind === 'pass') {
       const yes = cardAction('Pass', () => {
         const r = passPick(showing);
         if (!r.ok) { problem = r.reason; step = { kind: 'cards' }; render(); return; }
         outcome = 'Pick passed.';
         showing = preferredCardOffer(getState())?.grant;
+        selectedIndex = undefined;
         step = { kind: 'cards' };
-        if (!cardChipCount(getState())) { closeModal(); return; }
+        if (!cardChipCount(getState())) { close(); return; }
         render();
       }, blocked, true);
       yes.setAttribute('data-card-pass-confirm', '');
       const question = decree ? 'Pass and go without a Decree this season?'
-        : displayed?.keptCardIds.length ? 'Pass the rest of this pick?' : 'Pass this pick? It will be gone.';
-      actions.append(el('p', { class: 'nrl-card-pass-ask', text: question }), cardAction('Keep picking', back), yes);
+        : kept.length ? 'Pass the rest of this pick?' : 'Pass this pick? It will be gone.';
+      scroll.append(el('p', { class: 'nrl-card-pass-ask', text: question }));
+      bar.append(cardAction('Keep picking', back), yes);
     } else {
-      if (!decree) {
-        const rerollProblem = rerollRefusal(state, displayed);
-        const reroll = cardAction(`Reroll (${fmtMoney(rerollCost(state))})`, () => {
-          const result = rerollPick(showing);
-          if (result.ok) {
-            outcome = result.outcome;
-            problem = '';
-          } else problem = result.reason;
-          render();
-          if (result.ok) content.closest('.nrl-modal-scroll')?.scrollTo({ top: 0 });
-        }, rerollProblem);
-        reroll.setAttribute('data-card-reroll', '');
-        actions.append(reroll);
-        if (rerollProblem && rerollProblem !== blocked) {
-          actions.append(el('span', { class: 'nrl-card-refusal', text: rerollProblem }));
+      const rerollProblem = rerollRefusal(state, displayed);
+      const reroll = cardAction(decree ? 'Reroll' : `Reroll (${fmtMoney(rerollCost(state))})`, () => {
+        const result = rerollPick(showing);
+        problem = result.ok ? '' : result.reason;
+        if (result.ok) {
+          outcome = result.outcome;
+          selectedIndex = undefined;
         }
-      }
+        render();
+        if (result.ok) head.querySelector<HTMLButtonElement>('[data-card-reroll]')?.focus();
+      }, rerollProblem);
+      reroll.setAttribute('data-card-reroll', '');
       const pass = cardAction('Pass', () => { step = { kind: 'pass' }; render(); }, blocked);
       pass.setAttribute('data-card-pass', '');
-      actions.append(pass);
+      tools.append(reroll, pass);
+      const reasons = new Set([blocked, rerollProblem].filter((reason): reason is string => !!reason));
+      if (decree) reasons.add('Decree picks cannot be rerolled.');
+      for (const reason of reasons) scroll.append(cardProblem(reason));
+
+      if (cw.offers.length > 1) scroll.append(pickQueue(cw.offers, displayed, next => {
+        if (next === displayed) return;
+        showing = next.grant;
+        selectedIndex = undefined;
+        outcome = '';
+        back();
+        scroll.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+      }));
+      if (kept.length) {
+        scroll.append(el('div', { class: 'nrl-pick-kept' },
+          el('span', { text: `Kept ${kept.length} of ${kept.length + view.keepsLeft}` }),
+          ...kept.map(id => el('span', { class: 'nrl-pick-kept-card', text: cardDefById(id)?.title ?? id }))));
+      }
+
+      const full = !decree && cw.hand.length >= CARD_WEEK.HAND_CAP;
+      if (full) {
+        const manage = cardAction('Discard a card', () => { step = { kind: 'discard' }; render(); }, blocked);
+        manage.setAttribute('data-card-make-room', '');
+        manage.setAttribute('aria-describedby', 'nrl-pick-hand-full');
+        scroll.append(el('div', { class: 'nrl-pick-hand-full' },
+          el('p', { class: 'nrl-card-pass-ask', text: 'Hand full. Play or discard a card first.', attrs: { id: 'nrl-pick-hand-full' } }),
+          manage));
+      }
+
+      const row = el('div', { class: 'nrl-pick-grid' });
+      const renderBar = (): void => {
+        const face = view.cards.find(card => card.index === selectedIndex);
+        const takeLabel = decree ? 'Adopt' : face?.upgrade ? 'Upgrade' : 'Take';
+        const selectFirst = 'Select a card.';
+        const take = cardAction(takeLabel, () => { if (face) choose(face.index); }, face ? face.takeRefusal : selectFirst, true);
+        take.setAttribute('data-card-choice', face ? String(face.index) : '');
+        const play = cardAction('Play now', () => {
+          if (!face) return;
+          if (face.targets) { step = { kind: 'targets', index: face.index }; problem = ''; render(); }
+          else choose(face.index, true);
+        }, face ? face.refusal : selectFirst);
+        play.setAttribute('data-card-play-now', face ? String(face.index) : '');
+        if (face) {
+          take.setAttribute('aria-label', `${takeLabel} ${face.title}`);
+          play.setAttribute('aria-label', `Play ${face.title} now`);
+        }
+        const summary = el('div', { class: 'nrl-pick-selection', attrs: { role: 'status' } },
+          ...(decree ? [] : [el('span', { class: 'nrl-pick-hand-count', text: `Hand ${cw.hand.length}/${CARD_WEEK.HAND_CAP}` })]),
+          face
+            ? el('strong', { text: face.kind === 'player' ? face.player?.name ?? face.title : face.title })
+            : el('span', { text: selectFirst }),
+          ...(face ? [priceBadge({ kind: 'cash', amount: face.price }, 'long')] : []));
+        if (face) {
+          const takeReason = face.takeRefusal;
+          const playReason = decree ? null : face.refusal;
+          if (takeReason && takeReason === playReason) summary.append(cardProblem(takeReason));
+          else {
+            if (takeReason) summary.append(cardProblem(`${takeLabel}: ${takeReason}`));
+            if (playReason) summary.append(cardProblem(`Play now: ${playReason}`));
+          }
+        }
+        bar.replaceChildren(summary, el('div', { class: 'nrl-pick-buttons' }, ...(!decree ? [play] : []), take));
+      };
+      for (const face of view.cards) {
+        const refused = decree ? face.takeRefusal : face.takeRefusal && face.refusal;
+        const box = cardFacts(face, refused, {
+          selected: face.index === selectedIndex,
+          onSelect: () => {
+            selectedIndex = face.index;
+            for (const card of Array.from(row.querySelectorAll<HTMLButtonElement>('[data-card-select]'))) {
+              const selected = card === cardButton;
+              card.setAttribute('aria-pressed', String(selected));
+              card.toggleAttribute('data-selected', selected);
+            }
+            renderBar();
+          },
+        });
+        const cardButton = box.querySelector<HTMLButtonElement>('.nrl-cardpart-face')!;
+        cardButton.setAttribute('data-card-select', String(face.index));
+        cardButton.setAttribute('data-card-id', face.cardId);
+        row.append(box);
+      }
+      scroll.append(row, lastMatchPanel(lastMatchView(state)));
+      renderBar();
     }
-    content.append(actions, lastMatchPanel(lastMatchView(state)));
-    if (displayed?.grant !== undefined && !displayed.seen) {
-      const cw = state.cardWeek!;
+    if (step.kind !== 'cards' && blocked) scroll.append(cardProblem(blocked));
+    bar.hidden = !bar.childElementCount;
+    scroll.scrollTop = 0;
+    heading.focus({ preventScroll: true });
+
+    if (displayed.grant !== undefined && !displayed.seen) {
       setState({ cardWeek: {
         ...cw, seenGrant: Math.max(cw.seenGrant, displayed.grant),
         offers: cw.offers.map(o => o === displayed ? { ...o, seen: true } : o),
@@ -392,7 +481,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
   };
 
-  const node = openModal(content, { class: 'nrl-decisions-modal nrl-card-modal', region: true, closeButton: true });
+  const node = openScreen(content, undefined, 'card-pick');
   render();
   return node;
 }
@@ -447,12 +536,115 @@ export function ensureCardStyles(): void {
 
 /** Cards in rows when there is width, stacked in portrait; rem throughout, so Larger text scales it. */
 export const CARD_CSS = `
-.nrl-dialog-region .nrl-card-modal { width: min(100%, 760px); }
-.nrl-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; padding-right: 44px; }
-.nrl-card-head h2 { margin: 0; }
+#ui-root > .nrl-card-pick.nrl-screen-region {
+  inset: 0;
+  max-width: none;
+  z-index: 59;
+  animation: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--nrl-safe-t) var(--nrl-safe-r) var(--nrl-safe-b) var(--nrl-safe-l);
+  background: radial-gradient(ellipse at center, var(--nrl-panel) 0%, var(--nrl-ink) 85%);
+  color: var(--nrl-text);
+}
+#ui-root:has(> .nrl-hub-chips [data-card-chip]:not([hidden])) > .nrl-screen-region.nrl-card-pick { margin-top: 0; }
+#ui-root:has(> .nrl-card-pick) > :is(.nrl-dock-wrap, .nrl-hub-chips) { visibility: hidden; }
+.nrl-card-head, .nrl-pick-scroll, .nrl-pick-bar {
+  box-sizing: border-box;
+  padding-inline: clamp(10px, 2.8vw, 24px);
+}
+.nrl-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-block: 8px;
+}
+.nrl-pick-heading { flex: 1 1 auto; min-width: 0; }
+.nrl-card-head h2 { margin: 0 0 3px; font-size: 1.375rem; line-height: 1.1; overflow-wrap: anywhere; }
+.nrl-card-head .nrl-decisions-count { margin: 0; min-height: 0; letter-spacing: 0.05em; }
+.nrl-pick-tools, .nrl-pick-queue, .nrl-pick-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.nrl-pick-tools { justify-content: end; }
+.nrl-card-pick .nrl-btn {
+  height: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 10px;
+  white-space: normal;
+}
+.nrl-card-head .nrl-screen-x { position: relative; inset: auto; flex: 0 0 44px; }
+.nrl-card-head .nrl-screen-x::after { content: none; }
+.nrl-pick-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 4px 12px;
+}
+.nrl-pick-scroll .nrl-card-targets { max-height: none; overflow: visible; }
+.nrl-pick-queue, .nrl-pick-kept, .nrl-pick-hand-full {
+  max-width: 1040px;
+  margin: 0 auto 8px;
+}
+.nrl-pick-queue .nrl-btn { background: var(--nrl-panel); }
+.nrl-pick-queue .nrl-btn[aria-pressed="true"] { color: var(--nrl-ink); background: var(--nrl-text); }
+.nrl-pick-queue [aria-pressed="true"] .nrl-cards-latest { color: inherit; }
+.nrl-pick-kept, .nrl-pick-hand-full {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nrl-pick-kept { font: 600 0.75rem var(--nrl-f-label); color: var(--nrl-text-2); text-transform: uppercase; }
+.nrl-pick-kept-card { padding: 4px 8px; border: 1px solid var(--nrl-line); border-radius: 6px; background: var(--nrl-panel); }
+.nrl-pick-hand-full .nrl-card-pass-ask { flex: 1 1 160px; }
+.nrl-pick-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px 12px;
+  padding-block: 17px 8px;
+}
+.nrl-pick-grid > .nrl-card-face { flex: 0 0 148px; max-width: 100%; }
+.nrl-pick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--nrl-line);
+  background: var(--nrl-ink);
+}
+.nrl-pick-bar[hidden] { display: none; }
+.nrl-pick-selection {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.nrl-pick-selection .nrl-card-refusal { flex: 1 1 100%; margin: 0; }
+.nrl-pick-hand-count { color: var(--nrl-text-2); font: 600 0.75rem var(--nrl-f-label); text-transform: uppercase; }
+.nrl-pick-buttons { justify-content: flex-end; }
+.nrl-card-pick .nrl-card-last { max-width: 1040px; margin-inline: auto; }
+@media (max-width: 460px) {
+  .nrl-card-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
+  .nrl-card-head .nrl-screen-x { grid-area: 1 / 2; }
+  .nrl-pick-tools:not(:empty) { grid-column: 1 / -1; justify-content: flex-start; }
+  .nrl-pick-selection { flex-basis: 100%; }
+}
 .nrl-card-outcome { margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; color: var(--nrl-pos); background: color-mix(in srgb, var(--nrl-pos) 12%, transparent); font-size: 0.875rem; overflow-wrap: anywhere; }
 .nrl-card-problem { margin: 4px 0 8px; color: var(--nrl-neg); font-size: 0.875rem; overflow-wrap: anywhere; }
-.nrl-card-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .nrl-card-face {
   display: flex; flex-direction: column; align-items: center; min-width: 0; gap: 6px;
 }
@@ -460,11 +652,9 @@ export const CARD_CSS = `
 .nrl-card-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; width: 100%; }
 .nrl-card-buttons .nrl-btn { min-height: 44px; min-width: 44px; flex: 1 1 auto; height: auto; padding: 0 6px; font-size: 0.8125rem; white-space: normal; }
 .nrl-card-targets + .nrl-btn { min-height: 44px; margin-top: 0.5rem; }
-.nrl-card-pick > .nrl-card-refusal, .nrl-card-face > .nrl-card-refusal { margin: 0; }
-.nrl-card-actions .nrl-btn, .nrl-card-targets .nrl-btn { min-height: 44px; height: auto; white-space: normal; }
+.nrl-card-face > .nrl-card-refusal { margin: 0; }
+.nrl-card-targets .nrl-btn { min-height: 44px; height: auto; white-space: normal; }
 .nrl-card-refusal { font-size: 0.8125rem; color: var(--nrl-neg); overflow-wrap: anywhere; }
-.nrl-card-actions { align-items: center; }
-.nrl-card-actions .nrl-btn { flex: 0 1 auto; min-width: 44px; }
 .nrl-card-pass-ask { flex: 1 1 100%; margin: 0; color: var(--nrl-text-2); font-size: 0.875rem; }
 .nrl-card-targets { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-btn.nrl-card-target { height: auto; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 12px; text-transform: none; letter-spacing: 0; text-align: left; white-space: normal; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 10px; }
@@ -482,7 +672,6 @@ export const CARD_CSS = `
 .nrl-card-last-name { overflow-wrap: anywhere; }
 .nrl-card-mark { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); border: 1px solid var(--nrl-accent); }
 @media (orientation: portrait) {
-  .nrl-card-row { grid-template-columns: minmax(0, 1fr); }
   .nrl-card-last-row { grid-template-columns: minmax(0, 1fr) 2rem 2rem 2.5rem 3.5rem; }
 }
 .nrl-cards-content { display: grid; gap: 0.875rem; }
@@ -501,6 +690,6 @@ export const CARD_CSS = `
 .nrl-card-hint { color: var(--nrl-muted); font-size: 0.8125rem; }
 @media (orientation: portrait) {
   .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  body:has(.nrl-cards-screen, .nrl-card-modal) .nrl-rotate { display: none; }
+  body:has(.nrl-cards-screen, .nrl-card-pick) .nrl-rotate { display: none; }
 }
 `;

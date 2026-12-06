@@ -107,7 +107,7 @@ async function advance(page, inspectMatch) {
       // then press Play week again only if the week has not already advanced.
       if (++picks > 3) throw new Error('A Card Week pick kept reopening over Play week');
       // A plain DOM click: a Playwright tap would run the startMickPreset locator handler first, which closes the pick itself.
-      await page.evaluate(() => document.querySelector('.nrl-card-modal:has([data-card-pick]) .nrl-screen-x')?.click());
+      await page.evaluate(() => document.querySelector('[data-card-pick] .nrl-screen-x')?.click());
       await page.locator('[data-card-pick]').waitFor({ state: 'detached' });
       if ((await state(page)).competitions.calendar.elapsedIntervals === s.competitions.calendar.elapsedIntervals) {
         await openNav(page, 'club');
@@ -171,7 +171,7 @@ async function finish(page, checkToastReserve = false) {
 async function startMickPreset(page, preset) {
   // League matches also offer unrelated cards. Leave those picks waiting so the
   // preset roster remains comparable when the coach returns from a fixture.
-  const matchPick = page.locator('.nrl-card-modal').filter({ has: page.locator('[data-card-pick]') });
+  const matchPick = page.locator('[data-card-pick]');
   await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
   await page.addInitScript(() => {
     localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));

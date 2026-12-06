@@ -73,6 +73,7 @@ What's in the game, with the PR that added each.
 ## Recently added
 
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
+- **Card Week picks.** Starter, match and Decree picks open full screen. Switch between waiting picks and select a card to see its price and actions in the bottom bar.
 
 - **Card Week.** Picks, the hand, active cards and opening cards use the shared card faces. Player cards show the player’s name and a frame that follows his stars. History still names the card, and signing fees follow the original draw. [PR #1120](https://github.com/ch-leon/nrl-sim/pull/1120)
 

@@ -117,7 +117,7 @@ export function openCardsScreen(): HTMLElement | null {
     }
 
     const count = cw.offers.length;
-    const pick = cardAction('Pick', () => openCardPick(), blocked, true);
+    const pick = cardAction('Pick', () => openCardPick(undefined, openCardsScreen), blocked, true);
     pick.setAttribute('data-cards-pick', '');
     const waiting = el('section', {},
       el('div', { class: 'nrl-cards-picks' },
@@ -130,7 +130,7 @@ export function openCardsScreen(): HTMLElement | null {
       for (const [index, offer] of cw.offers.entries()) {
         const label = offer.kind === 'starter' ? `Starter pick ${index + 1}`
           : `${offer.kind === 'decree' ? 'Decree pick' : 'Match pick'} · Season ${offer.season}, Week ${offer.week}`;
-        const open = cardAction(label, () => openCardPick(offer.grant), blocked);
+        const open = cardAction(label, () => openCardPick(offer.grant, openCardsScreen), blocked);
         open.setAttribute('data-cards-offer', String(offer.grant));
         if (offer === preferred && offer.kind !== 'starter') open.append(el('span', { class: 'nrl-cards-latest', text: 'Latest' }));
         list.append(open);
