@@ -110,13 +110,15 @@ describe('shared card faces', () => {
       for (const kind of ['refused', 'locked'] as const) {
         const reason = 'Staff & Board opens in Round 4';
         const off = stub(builder({ ...club, availability: { kind, reason } }, { onSelect: select }));
-        expect(off.disabled).toBe(true);
+        // Stays focusable and selectable so the bar can say why (spec §5, §6 Recruit).
+        expect(off.disabled).toBe(false);
+        expect(off.getAttribute('aria-disabled')).toBe('true');
         expect(off.querySelector('.nrl-cardpart-reason')?.textContent).toBe(reason);
         expect(off.getAttribute('aria-description')).toBe(reason);
         off.click();
       }
     }
-    expect(select).toHaveBeenCalledTimes(2);
+    expect(select).toHaveBeenCalledTimes(6);
   });
 
   it('shows kept, staff source, new, upgrade, alert and undiscovered states', () => {

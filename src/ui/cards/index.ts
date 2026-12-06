@@ -93,7 +93,7 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
     : undefined;
   const description = unknown ? undefined : [reason, state === 'kept' && 'Kept', playerDescription, view.description]
     .filter(Boolean).join('. ');
-  const chip = next ? { text: `Upgrade → ${next}`, tone: 'upgrade' } : view.chip;
+  const chip: CardView['chip'] = next ? { text: `Upgrade → ${next}`, tone: 'upgrade' } : view.chip;
 
   const card = el(options.onSelect ? 'button' : 'span', {
     class: `nrl-cardpart nrl-cardpart-${size}`,
@@ -101,6 +101,9 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
       'aria-label': label,
       'data-family': view.family,
       ...(options.onSelect ? { type: 'button', 'aria-pressed': String(!!options.selected) } : { role: 'group' }),
+      // Unavailable cards stay focusable and selectable so the reason is reachable and
+      // the screen's bar can explain it (spec §5) or open the player page (spec §6).
+      ...(options.onSelect && state ? { 'aria-disabled': 'true' } : {}),
       ...(state ? { 'data-state': state } : {}),
       ...(options.selected ? { 'data-selected': '' } : {}),
       ...(tier && !unknown ? { 'data-tier': tier } : {}),
@@ -108,9 +111,8 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
       ...(view.badTrait && !unknown ? { 'data-bad-trait': '' } : {}),
       ...(description ? { 'aria-description': description } : {}),
     },
-    ...(!state && options.onSelect ? { onClick: options.onSelect } : {}),
+    ...(options.onSelect ? { onClick: options.onSelect } : {}),
   });
-  if (options.onSelect && state) (card as HTMLButtonElement).disabled = true;
 
   const art = el('span', { class: 'nrl-cardpart-art' });
   if (unknown) {

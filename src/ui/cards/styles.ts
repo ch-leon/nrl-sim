@@ -58,7 +58,7 @@ export const cardPartStyles = `
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out), box-shadow var(--nrl-dur-press) ease;
 }
 button.nrl-cardpart { cursor: pointer; pointer-events: auto; }
-button.nrl-cardpart:disabled { cursor: default; opacity: 1; }
+button.nrl-cardpart[aria-disabled="true"] { cursor: default; }
 button.nrl-cardpart:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 4px; }
 .nrl-cardpart[data-selected] {
   z-index: 1;
@@ -277,7 +277,7 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
   background-image: linear-gradient(115deg, transparent 22%, rgba(255,190,235,.32) 38%, rgba(190,230,255,.34) 50%, rgba(255,240,180,.3) 62%, transparent 78%);
   animation-duration: 2.4s;
 }
-.nrl-cardpart[data-state] :is(.nrl-cardpart-icon, .nrl-cardpart-portrait, .nrl-cardpart-foil) { opacity: .45; }
+.nrl-cardpart[data-state] :is(.nrl-cardpart-icon, .nrl-cardpart-portrait) { opacity: .45; }
 .nrl-cardpart[data-state] .nrl-cardpart-foil { display: none; }
 .nrl-cardpart[data-state] .nrl-cardpart-band {
   background: color-mix(in srgb, var(--nrl-cardpart-band-fill) 23%, var(--nrl-panel));

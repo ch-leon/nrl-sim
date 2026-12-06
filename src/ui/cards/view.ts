@@ -20,7 +20,7 @@ export interface CardView {
   /** The caller can supply a 24×24 stroke path. The family glyph is the default. */
   iconPath?: string;
   artTag?: string;
-  chip?: { text: string; tone?: 'plain' | 'new' };
+  chip?: { text: string; tone?: 'plain' | 'new' | 'upgrade' };
   level?: { current: 0 | 1 | 2 | 3; upgrading?: boolean };
   facts?: readonly (readonly CardFact[])[];
   /** Give the flat effect and the percentage where relevant, in at most 12 words. */
