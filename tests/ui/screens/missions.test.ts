@@ -75,7 +75,11 @@ const reserve = (s: GameState = getState()) => s.squad.find(p => !firstGradeIds(
 
 const open = (): StubNode => openMissionsScreen(() => openSquadScreen()) as unknown as StubNode;
 const offerCard = (id: MissionId): StubNode => q(`[data-mission-offer="${id}"]`)!;
-const send = (id: MissionId): void => offerCard(id).querySelector(`[data-mission-send="${id}"]`)!.click();
+const select = (id: MissionId): StubNode => {
+  offerCard(id).click();
+  return q(`[data-mission-send="${id}"]`)!;
+};
+const send = (id: MissionId): void => select(id).click();
 const pick = (playerId: string): void => q('[data-mission-pick]')!.querySelector(`[data-mission-player="${playerId}"]`)!.click();
 const confirm = (): StubNode | null => q('[data-mission-dialog]');
 
@@ -143,13 +147,32 @@ describe('the screen lists', () => {
     expect(r.querySelector('[data-term-price]')!.words()).toMatch(/Free/);
     expect(r.querySelector('[data-term-back]')!.words()).toMatch(/\$3,000/);
     expect(r.querySelector('[data-term-by]')!.words()).toMatch(/Week 8 · 3 weeks left/);
-    expect(r.words()).toMatch(/The council's built a roundabout and wants a first-grader to open it/);
+    expect(q('[data-mission-offer-line]')!.words()).toMatch(/The council's built a roundabout and wants a first-grader to open it/);
     expect(r.querySelector('[data-mission-why]')).toBeNull();
     const b = offerCard('bushBus');
     expect(b.querySelector('[data-term-away]')!.words()).toMatch(/2 weeks/);
     expect(smartsIn(b.querySelector('[data-term-price]')!)).toBe('16');
     expect(b.querySelector('[data-term-back]')!.words()).toMatch(/A recruit in the position you pick, 21 or under/);
-    expect(b.querySelector('[data-mission-send="bushBus"]')!.disabled).toBe(false);
+    expect(select('bushBus').disabled).toBe(false);
+  });
+
+  it('uses one action bar and lets a refused card explain itself without opening the player picker', () => {
+    install({ smarts: 10 });
+    open();
+    const roundabout = offerCard('roundabout');
+    const bus = offerCard('bushBus');
+    expect(roundabout.tagName).toBe('BUTTON');
+    expect(roundabout.attrs['data-family']).toBe('Club');
+    expect(roundabout.attrs['aria-label']).toBe('Mission, Open the New Roundabout, Free');
+    expect(roundabout.attrs['aria-pressed']).toBe('true');
+    const action = select('bushBus');
+    expect(body().querySelectorAll('[data-mission-send]')).toEqual([action]);
+    expect(roundabout.attrs['aria-pressed']).toBe('false');
+    expect(bus.attrs['aria-pressed']).toBe('true');
+    expect(bus.attrs['aria-disabled']).toBe('true');
+    expect(q('[data-missions-status]')!.textContent).toBe('Need 6 more Smarts.');
+    action.click();
+    expect(q('[data-mission-pick]')).toBeNull();
   });
 
   it.each([
@@ -160,7 +183,7 @@ describe('the screen lists', () => {
     open();
     const b = offerCard('bushBus');
     expect(b.querySelector('[data-mission-why]')!.textContent).toBe(why);
-    expect(b.querySelector('[data-mission-send="bushBus"]')!.disabled).toBe(true);
+    expect(select('bushBus').disabled).toBe(true);
     expect(offerCard('roundabout').querySelector('[data-mission-why]')).toBeNull();
   });
 
@@ -169,7 +192,7 @@ describe('the screen lists', () => {
     bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
     open();
     expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
-    expect(offerCard('roundabout').querySelector('[data-mission-send="roundabout"]')!.disabled).toBe(true);
+    expect(select('roundabout').disabled).toBe(true);
   });
 
   it('the camp and the two contests as rows that open their existing screens', () => {
@@ -566,7 +589,7 @@ describe('The Long Lunch (#1002)', () => {
     open();
     const card = offerCard('longLunch');
     expect(card.words()).toContain('The Long Lunch');
-    expect(card.words()).toContain('Bolts & All Hardware has booked a table');
+    expect(q('[data-mission-offer-line]')!.words()).toContain('Bolts & All Hardware has booked a table');
     expect(card.querySelector('[data-term-who]')!.words()).toMatch(/Your best player/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('40');
     expect(card.querySelector('[data-term-back]')!.words()).toContain('2 steps with Bolts & All Hardware (3 of 5 → 5 of 5 · signs)');
@@ -669,7 +692,7 @@ describe('Show and Tell (#1001)', () => {
     open();
     const card = offerCard('showAndTell');
     expect(card.words()).toContain('Show and Tell');
-    expect(card.words()).toContain('The local primary wants a first-grader for Show and Tell.');
+    expect(q('[data-mission-offer-line]')!.words()).toContain('The local primary wants a first-grader for Show and Tell.');
     expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
     expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');
@@ -685,7 +708,7 @@ describe('Show and Tell (#1001)', () => {
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
     expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('26');
     expect(card.querySelector('[data-mission-why]')!.textContent).toBe('Need 19 more Snags.');
-    expect((card.querySelector('[data-mission-send="showAndTell"]') as unknown as HTMLButtonElement).disabled).toBe(true);
+    expect(select('showAndTell').disabled).toBe(true);
   });
 
   it('the confirm counts Snags and supporters; sending him takes 45 Snags; CALL HOME says they stay spent', () => {

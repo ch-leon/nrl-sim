@@ -1,9 +1,8 @@
 // src/ui/screens/missions.ts — the Missions screen (#999, docs/specs/club-loop-stage-3a.md:
-// On screen). Opened from Squad's ⋯, beside Drills. It lists, in order: who is away and
-// the week he is back for, with CALL HOME; the offers open now, each with its terms and
-// the weeks left to take it, or why it can't be taken; the Skills Camp and Big Mick's two
-// contests, each opening its existing screen; what else can turn up and how; and the
-// last few receipts. Sending one is offer → player → the ask (the Bush Bus only) →
+// On screen). Opened from Squad's ⋯, beside Drills. Select an offer to see its
+// terms and send someone from the bar. The other column keeps who is away and when
+// he is back, Call home, the camp and contests, future offers and recent receipts.
+// Sending one is offer → player → the ask (the Bush Bus only) →
 // confirm. Nothing on this screen works a number out: the confirm shows the preview
 // captureMissionPreview took and hands it to confirmMission, and CALL HOME does the same
 // with captureCallHomePreview and confirmCallHome. Cancel at any step spends nothing.
@@ -33,6 +32,8 @@ import { fmtSupporters } from '../../systems/supporters';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { clubReservations } from '../../systems/playerAvailability';
 import { fmtMoney } from '../../utils/money';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
+import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { balanceRow, currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
@@ -68,6 +69,7 @@ export interface OfferView {
   takeBy: string;
   /** Why it can't be taken now, or null. */
   why: string | null;
+  lastChance: boolean;
 }
 
 export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
@@ -179,7 +181,7 @@ export function missionsView(state: GameState): MissionsView {
       missionId: mission.id, name: mission.name, line: missionOfferLine(offer), who: whoText(mission),
       away: weeksText(mission.weeks), price: priceOf(missionPrice(state, mission.id)), back: backText(mission, state),
       takeBy: `Week ${last} · ${left === 1 ? 'last chance' : `${weeksText(left)} left`}`,
-      why: block ? missionBlockText(block) : held?.message ?? null,
+      why: block ? missionBlockText(block) : held?.message ?? null, lastChance: left === 1,
     };
   });
   const m = state.clubLoop.missions;
@@ -227,44 +229,102 @@ export function missionEventRows(state: GameState): { key: string; name: string;
 
 // ── The screen ──────────────────────────────────────────────────────────────
 
+const MISSION_ICONS: Readonly<Record<MissionId, string>> = {
+  roundabout: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 3v5M12 16v5M3 12h5M16 12h5',
+  bushBus: 'M4 6h16v10H4zM4 11h16M7 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
+  longLunch: 'M5 11h14l-1 9H6zM8 11V8M12 11V6M16 11V8',
+  showAndTell: 'M4 9h16v11H4zM8 9V6h8v3M12 13v3',
+};
+
+function offerPrice(offer: OfferView): CardPrice {
+  return offer.price ? { kind: 'currency', ...offer.price } : { kind: 'free' };
+}
+
 /** Open the Missions screen. Returns null (opening nothing) outside the club loop. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
   ensureLoopStyles();
+  ensureCardPartStyles();
+  ensureClubOfferStyles();
   ensurePartsStyles();
   ensureDrillStyles(); // the confirm is the Drills dialog
   ensureMissionStyles();
 
   let message = '';
+  let picked = from?.offer;
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank' });
   const status = el('p', { class: 'nrl-drills-status nrl-missions-status', attrs: { role: 'status', 'data-missions-status': '' } });
   const left = el('div', { class: 'nrl-missions-col' });
   const right = el('div', { class: 'nrl-missions-col' });
+  const offerLine = el('p', { class: 'nrl-missions-line nrl-missions-offer-line', attrs: { 'data-mission-offer-line': '' } });
+  const cards = el('div', { class: 'nrl-club-offers-grid' });
+  const summary = el('div', { class: 'nrl-drills-summary' });
+  const send = button('Send someone', () => {
+    const s = getState();
+    const offer = clubLoopOn(s) && missionsView(s).offers.find(o => o.missionId === picked);
+    if (offer && !offer.why) pickPlayer(offer.missionId);
+    else render();
+  }, { class: 'nrl-btn-primary' });
+  const bar = el('div', { class: 'nrl-club-offers-bar' },
+    el('div', { class: 'nrl-club-offers-details' }, summary, status), send);
 
   const section = (title: string, attr: string, ...rows: Node[]): HTMLElement =>
     el('section', { class: 'nrl-missions-section', attrs: { [attr]: '' } }, el('h3', { class: 'nrl-missions-h', text: title }), ...rows);
   const empty = (text: string): HTMLElement => el('p', { class: 'nrl-missions-empty', text });
-  const term = (label: string, attr: string, ...value: (Node | string)[]): HTMLElement =>
-    el('span', { class: 'nrl-missions-term', attrs: { [attr]: '' } }, el('span', { class: 'nrl-missions-label', text: label }), el('span', { class: 'nrl-missions-value' }, ...value));
 
-  function offerCard(o: OfferView, snags: number): HTMLElement {
-    const send = button('Send someone', () => pickPlayer(o.missionId), { class: 'nrl-btn-primary nrl-missions-send' });
-    send.setAttribute('data-mission-send', o.missionId);
-    send.disabled = !!o.why;
-    return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`, attrs: {
-      'data-mission-offer': o.missionId, ...(from?.offer === o.missionId ? { tabindex: '-1', 'aria-label': o.name } : {}),
-    } },
-      el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: o.name }), send),
-      el('p', { class: 'nrl-missions-line', text: o.line }),
-      el('div', { class: 'nrl-missions-terms' },
-        term('Who', 'data-term-who', o.who),
-        term('Away', 'data-term-away', o.away),
-        term('Price', 'data-term-price', ...(o.price ? [currencyAmount(o.price.currency, o.price.amount)] : ['Free'])),
-        ...(o.price?.currency === 'snags' ? [term('In bank', 'data-term-bank', currencyAmount('snags', snags))] : []),
-        term('Brings back', 'data-term-back', o.back),
-        term('Take it by', 'data-term-by', o.takeBy)),
-      ...(o.why ? [el('p', { class: 'nrl-missions-why', text: o.why, attrs: { 'data-mission-why': '' } })] : []));
+  function renderSelection(offer: OfferView | undefined): void {
+    for (const card of cards.querySelectorAll<HTMLElement>('[data-mission-offer]')) {
+      const on = card.getAttribute('data-mission-offer') === picked;
+      card.setAttribute('aria-pressed', String(on));
+      card.toggleAttribute('data-selected', on);
+    }
+    bar.hidden = !offer && !message;
+    offerLine.hidden = !offer;
+    offerLine.textContent = offer?.line ?? '';
+    send.disabled = !offer || !!offer.why;
+    if (offer) send.setAttribute('data-mission-send', offer.missionId);
+    else send.removeAttribute('data-mission-send');
+    summary.replaceChildren(...(offer ? [
+      el('strong', { text: offer.name }),
+      el('span', { class: 'nrl-drills-sumline', text: `Away ${offer.away} · ${offer.who}` }),
+      priceBadge(offerPrice(offer), 'long'),
+    ] : []));
+    status.textContent = message || offer?.why || '';
+    status.classList.toggle('nrl-drills-warn', !!status.textContent);
+  }
+
+  function offerCard(o: OfferView, s: GameState): HTMLElement {
+    const building = MISSIONS[o.missionId].building;
+    const needs = building && (s.facilities.some(f => f.defId === building)
+      ? `In place: ${FACILITY_CATALOG[building].name}`
+      : `Needs a ${FACILITY_CATALOG[building].name}`);
+    const deadline = o.lastChance ? 'This week · last chance' : o.takeBy;
+    const inBank = o.price?.currency === 'snags';
+    const card = cardFace({
+      family: 'Club', type: 'Mission', title: o.name, iconPath: MISSION_ICONS[o.missionId],
+      artTag: `Away ${o.away}`,
+      ...(inBank ? { facts: [[{ kind: 'currency', currency: 'snags', amount: s.clubLoop.snags, suffix: ' in bank' }]] } : {}),
+      effect: `Brings back: ${o.back}`, hint: deadline, promise: o.who, price: offerPrice(o),
+      ...(o.why ? { availability: { kind: 'refused', reason: o.why } } : {}),
+      description: [`Away ${o.away}`, o.who, `Brings back: ${o.back}`, deadline, needs, o.line].filter(Boolean).join('. '),
+    }, {
+      selected: picked === o.missionId,
+      onSelect: () => {
+        picked = o.missionId;
+        message = '';
+        renderSelection(o);
+      },
+    });
+    card.setAttribute('data-mission-offer', o.missionId);
+    const body = card.querySelector('.nrl-cardpart-body')!;
+    if (needs) body.append(el('span', { class: 'nrl-cardpart-hint', text: needs }));
+    const terms = {
+      tag: 'data-term-away', promise: 'data-term-who', prices: 'data-term-price',
+      facts: 'data-term-bank', effect: 'data-term-back', hint: 'data-term-by', reason: 'data-mission-why',
+    };
+    for (const [part, attr] of Object.entries(terms)) card.querySelector(`.nrl-cardpart-${part}`)?.setAttribute(attr, '');
+    return card;
   }
 
   function awayCard(a: AwayView): HTMLElement {
@@ -302,16 +362,19 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     if (!clubLoopOn(s)) return;
     const view = missionsView(s);
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
-    status.textContent = message;
-    status.classList.toggle('nrl-drills-warn', !!message);
-    const selected = view.offers.find(o => o.missionId === from?.offer);
-    const offers = selected ? [selected, ...view.offers.filter(o => o !== selected)] : view.offers;
-    const onOffer = section('On offer', 'data-missions-offers', ...(offers.length ? offers.map(o => offerCard(o, s.clubLoop.snags))
-      : [empty('No jobs on. They turn up when they turn up; you can’t go looking.')]));
-    const away = section('Away now', 'data-missions-away', ...(view.away ? [awayCard(view.away)]
-      : [empty('Nobody’s away. The whole squad’s home eating the oranges.')]));
-    left.replaceChildren(...(selected ? [onOffer, away] : [away, onOffer]));
+    const linked = view.offers.find(o => o.missionId === from?.offer);
+    const offers = linked ? [linked, ...view.offers.filter(o => o !== linked)] : view.offers;
+    const focused = document.activeElement?.getAttribute('data-mission-offer');
+    const selected = offers.find(o => o.missionId === picked) ?? offers[0];
+    picked = selected?.missionId;
+    cards.replaceChildren(...offers.map(o => offerCard(o, s)));
+    left.replaceChildren(offers.length
+      ? el('section', { class: 'nrl-missions-section', attrs: { 'data-missions-offers': '', 'aria-label': 'On offer' } }, cards)
+      : section('On offer', 'data-missions-offers', empty('No jobs on. They turn up when they turn up; you can’t go looking.')));
     right.replaceChildren(
+      section('Away now', 'data-missions-away', view.away ? awayCard(view.away)
+        : empty('Nobody’s away. The whole squad’s home eating the oranges.')),
+      offerLine,
       section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')])),
       section('Could turn up', 'data-missions-more', ...(view.more.length ? view.more.map(m => el('div', { class: 'nrl-missions-row nrl-missions-more', attrs: { 'data-missions-more-row': m.missionId } },
         el('span', { class: 'nrl-missions-who' }, el('span', { class: 'nrl-missions-name', text: m.name }),
@@ -319,6 +382,8 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
           ...(m.needs ? [el('span', { class: `nrl-missions-line${m.missing ? ' nrl-missions-needs' : ''}`, text: m.needs, attrs: m.missing ? { 'data-mission-needs': '' } : {} })] : [])))) : [empty('Every job’s on offer or out.')])),
       section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
         : [empty('Nobody’s been anywhere yet.')])));
+    renderSelection(selected);
+    if (focused) cards.querySelector<HTMLElement>(`[data-mission-offer="${focused}"]`)?.focus({ preventScroll: true });
   }
 
   /** Close the step's dialog and say why on the screen. Nothing was spent. */
@@ -461,10 +526,10 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   }
 
   const lead = back ? [backButton(from?.label ?? 'Squad', back)] : [];
-  const screen = el('div', { class: 'nrl-screen nrl-missions', attrs: { 'data-missions-screen': '' } },
-    screenHead('Missions', { lead, sub }),
-    status,
-    el('div', { class: 'nrl-missions-body' }, left, right));
+  const screen = el('div', { class: 'nrl-screen nrl-missions nrl-club-offers', attrs: { 'data-missions-screen': '' } },
+    screenHead('Missions', { lead, sub, close: !back }),
+    el('div', { class: 'nrl-missions-body' }, left, right),
+    bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'squad');
   render();
@@ -482,17 +547,15 @@ function ensureMissionStyles(): void {
 }
 
 /**
- * Two columns on a phone on its side (away and offers; the camp, what else and the
- * receipts), each scrolling on its own, so who is away and the offers stay in sight; one
- * column on anything narrower. The header holds still. Every term wraps rather than
- * cuts: a phone at large text reads each one whole.
+ * Offers and the club's mission activity scroll separately on a wide sheet.
+ * Narrow sheets stack them in one scroller, with the action fixed below.
  */
 export const MISSIONS_CSS = `
-.nrl-missions-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px 10px; }
+.nrl-missions-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px 10px; }
 .nrl-missions-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-missions-section { flex: 0 0 auto; }
 @media (max-width: 600px) {
-  .nrl-missions-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow-y: auto; }
+  .nrl-missions-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; overflow-y: auto; }
   .nrl-missions-col { overflow: visible; }
 }
 .nrl-missions-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -500,18 +563,13 @@ export const MISSIONS_CSS = `
 .nrl-missions-card, .nrl-missions-row { border-radius: 10px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); padding: 6px 10px; box-sizing: border-box; min-width: 0; }
 .nrl-missions-card { display: flex; flex-direction: column; gap: 4px; }
 .nrl-missions-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.nrl-missions-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.nrl-missions-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .nrl-missions-who { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .nrl-missions-name { font-family: var(--nrl-f-label); font-weight: 700; font-size: 0.875rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; min-width: 0; }
 .nrl-missions-line { margin: 0; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); overflow-wrap: anywhere; }
-.nrl-missions-terms { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.nrl-missions-term { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; font-size: 0.75rem; line-height: 1.3; min-width: 0; max-width: 100%; }
-.nrl-missions-label { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
-.nrl-missions-value { color: var(--nrl-text); overflow-wrap: anywhere; min-width: 0; }
-.nrl-missions-why { margin: 0; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-neg); overflow-wrap: anywhere; }
+.nrl-missions-offer-line { font-style: italic; padding: 0 4px; }
 .nrl-missions-needs { color: var(--nrl-neg); }
-.nrl-missions-blocked .nrl-missions-name, .nrl-missions-blocked .nrl-missions-line, .nrl-missions-blocked .nrl-missions-terms { opacity: 0.6; }
-.nrl-missions-send, .nrl-missions-call, .nrl-missions-row > .nrl-btn { flex: 0 0 auto; min-height: 40px; }
+.nrl-missions-call, .nrl-missions-row > .nrl-btn { flex: 0 0 auto; }
 .nrl-missions-empty { margin: 0; padding: 4px; font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-missions-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); border-radius: 8px; background: var(--nrl-panel); overflow-wrap: anywhere; }
 .nrl-missions-receipt > span { flex: 1 1 12rem; min-width: 0; }

@@ -109,8 +109,8 @@ describe('the screen', () => {
     expect(body().querySelectorAll('[data-sponsor-lunch-offer]').map(n => n.attrs['data-sponsor-lunch-offer'])).toEqual(['crackinBacks']);
     q('[data-sponsor-lunch-offer="crackinBacks"]')!.click();
     const card = q('[data-mission-offer="longLunch"]')!;
-    expect(card.attrs.tabindex).toBe('-1');
-    expect(card.words()).toContain('Crackin\' Backs Physio has booked a table');
+    expect(card.attrs['aria-pressed']).toBe('true');
+    expect(q('[data-mission-offer-line]')!.words()).toContain('Crackin\' Backs Physio has booked a table');
     expect(card.querySelector('[data-term-by]')!.words()).toContain('Week 8');
     expect(q('[data-back]')!.words()).toContain('Sponsors');
     q('[data-back]')!.click();
