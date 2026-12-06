@@ -28,7 +28,7 @@
 // in News already) go but for the newest few, folded into one "+n more in News";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, button, el, ensureStyles } from './dom';
+import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
 
@@ -76,7 +76,7 @@ export const DOCK_GAP_PX = 20;
 export const RESERVE_GAP_PX = 8;
 /** Gap kept between a long info toast and the sheet or dialog lifted clear of it (#434). */
 export const TOAST_LIFT_GAP = 8;
-/** Custom property added to a sheet or dialog's bottom inset while the install hint is up. */
+/** Custom property added to a sheet or dialog's bottom inset while a toast needs its own space. */
 export const TOAST_LIFT_VAR = '--nrl-toast-lift';
 
 /**
@@ -279,7 +279,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     if (lane.dataset.lane !== mode) lane.dataset.lane = mode;
     if (lane.style.cssText !== css) lane.style.cssText = css;
   };
-  // The install hint lifts the open sheet and any dialog clear of itself (#434).
+  // Leave room for the toast below a sheet's bottom action bar or a long install hint.
   const setLift = (px: number): void => {
     const v = px > 0 ? `${px}px` : '';
     const root = document.documentElement;
@@ -369,10 +369,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       toastH,
     });
     setLane('dock', g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`);
-    // A long info toast (the install hint) stays up for seconds: lift the sheet so it
-    // does not cover the rows that are already on screen. A short toast keeps the reserve.
+    // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint.
     const hint = shown ? notices.get(shown) : undefined;
-    setLift(hint && isLongInfo(hint) ? toastLiftPx(toastH) : 0);
+    const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || (hint && isLongInfo(hint));
+    setLift(needsLift ? toastLiftPx(shown?.getBoundingClientRect().height ?? 0) : 0);
     reserve(g.top);
   };
   /** The toast in view, under nothing: its middle takes a tap. */
@@ -516,6 +516,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     wasAdvancing = on;
   });
+  onScreenChange(() => { if (shown && !lane.hidden) place(); });
   let wasOn = matchOn();
   new MutationObserver(() => {
     const on = matchOn();
