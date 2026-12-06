@@ -15,11 +15,13 @@ import { getState, type GameState } from '../../core/state';
 import { drillDef } from '../../data/drills';
 import { gearDef } from '../../data/gear';
 import { FINANCE_TIERS } from '../../data/financeRules';
+import { lunchOfferSponsor, MISSIONS } from '../../data/missions';
 import { SIGN_DOWN_COPY, SPONSOR_GAGS, SPONSOR_SIGNED_LINES } from '../../data/sponsorCopy';
-import { SIGN_SPACES, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk } from '../../data/sponsors';
+import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk } from '../../data/sponsors';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { CURRENCY_LABEL } from '../../systems/drills';
 import { matchIncomeTier } from '../../systems/matchIncome';
+import { offerLastWeek } from '../../systems/missionOffers';
 import {
   captureSignDownPreview, captureSitDownPreview, confirmSignDown, confirmSitDown, signDownHeldProblem, sitDownHeldProblem,
 } from '../../systems/sponsorCommit';
@@ -32,6 +34,7 @@ import { fmtMoney } from '../../utils/money';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { ensureDrillStyles } from './drills';
+import { openMissionsScreen } from './missions';
 import { ensureScreenStyles } from './recruit';
 
 export const SPONSORS_TITLE = 'Sponsors';
@@ -218,13 +221,17 @@ export function openSponsorsScreen(): HTMLElement | null {
       el('span', { class: 'nrl-num', text: `${steps} of ${plural(total, 'sit-down')}` }));
   }
 
-  function tile(o: SponsorOption, s: GameState, base: number, paid: number | undefined): HTMLElement {
+  function tile(o: SponsorOption, s: GameState, base: number, paid: number | undefined, lunchBy?: number): HTMLElement {
     const def = o.sponsor;
     const on = def.id === selected;
     const noBoard = o.block?.reason === 'no-board';
     const locked = noBoard || o.block?.reason === 'locked';
     const why = sponsorWhyText(s, o);
     const gives = sponsorGivesLines(def);
+    const lunchName = MISSIONS.longLunch.name;
+    const lunch = lunchBy !== undefined ? `${lunchName} invitation · take it by Week ${lunchBy} · up to 2 steps`
+      : !locked && !o.signed && LUNCH_SPONSOR_IDS.some(id => id === def.id) && !s.clubLoop.sponsors.lunched.includes(def.id)
+        ? `${lunchName} needs a half-full bar, at least 2 steps to go and a free sign space.` : null;
     const node = el('button', {
       class: `nrl-drills-drill nrl-spon-tile${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}${o.signed ? ' nrl-spon-signed' : ''}`,
       attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-sponsor': def.id,
@@ -243,13 +250,20 @@ export function openSponsorsScreen(): HTMLElement | null {
       : o.unlocked && !noBoard
         ? [el('span', { class: 'nrl-spon-row nrl-loop-balance' }, stepBar(o.steps, def.sitDowns), currencyAmount('snags', def.price, { suffix: ' next' }))]
         : []),
-    ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-sponsor-why': '' } })] : []));
+    ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-sponsor-why': '' } })] : []),
+    ...(lunch ? [el('span', { class: 'nrl-spon-row nrl-spon-note', text: lunch, attrs: { 'data-sponsor-lunch': '' } })] : []));
     node.addEventListener('click', () => {
       selected = def.id;
       message = '';
       render();
     });
-    return node;
+    if (lunchBy === undefined) return node;
+    const view = button('View lunch offer', () => {
+      selected = def.id;
+      openMissionsScreen(() => openSponsorsScreen(), { label: SPONSORS_TITLE, offer: 'longLunch' });
+    }, { class: 'nrl-btn-outline' });
+    view.setAttribute('data-sponsor-lunch-offer', def.id);
+    return el('div', { class: 'nrl-spon-invited' }, node, view);
   }
 
   function renderInfo(s: GameState): void {
@@ -285,9 +299,12 @@ export function openSponsorsScreen(): HTMLElement | null {
     const options = sponsorOptions(s);
     const base = clubMatchBase(s);
     const paid = new Map(sponsorSeasonPaid(s).paid.map(p => [p.id, p.amount]));
+    const lunch = s.clubLoop.missions.offers.find(o => o.missionId === 'longLunch');
+    const lunchBy = lunch ? offerLastWeek(s, lunch) : 0;
+    const host = lunchBy >= s.week ? lunchOfferSponsor(lunch?.why) : null;
     list.replaceChildren(
       ...(spaces ? [] : [el('p', { class: 'nrl-spon-noboard', text: NO_BOARD_TEXT, attrs: { 'data-sponsors-noboard': '' } })]),
-      ...options.map(o => tile(o, s, base, paid.get(o.sponsor.id))));
+      ...options.map(o => tile(o, s, base, paid.get(o.sponsor.id), o.sponsor.id === host && !o.signed ? lunchBy : undefined)));
     const picked = selected ? options.find(o => o.sponsor.id === selected) : undefined;
     const held = sitDownHeldProblem(s);
     const open = picked && !picked.block;
@@ -460,6 +477,8 @@ const SUPPORTERS_INFO_CSS = `
 /** The Drills screen's two columns: the board and the bank (scrolls), then the eight sponsors. */
 export const SPONSORS_CSS = `
 .nrl-spon-body { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.nrl-spon-invited { display: grid; gap: 4px; }
+.nrl-spon-invited > .nrl-btn { justify-self: start; }
 .nrl-spon-tile .nrl-spon-row, .nrl-spon-tile .nrl-drills-why { grid-column: 1 / -1; }
 .nrl-spon-tile .nrl-drills-effect { white-space: nowrap; color: var(--nrl-text); font-family: var(--nrl-f-num); }
 .nrl-spon-gag { font-size: 0.75rem; font-style: italic; color: var(--nrl-text-2); line-height: 1.25; }
