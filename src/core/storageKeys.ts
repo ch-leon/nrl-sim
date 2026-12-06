@@ -58,6 +58,8 @@ export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
 /** The match commentary's log mode, kept between matches (the prototype's key). */
 export const LOG_MODE_KEY = 'nrlsim.logMode';
+/** Recruit's Cards / List preference on this device. */
+export const RECRUIT_VIEW_KEY = 'nrlsim.recruitView';
 
 /** Original payloads preserved before migration/repair, scoped to a slot and career. */
 export function recoveryKey(slot: number): string {
