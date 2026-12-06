@@ -28,8 +28,10 @@ import { roundLabel } from '../../systems/matchday';
 import { recordMatchAward, playerOfTheMatch, type PlayerOfMatch } from '../../systems/stats';
 import { leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueSeasonView';
 import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/competitionCalendar';
+import { preferredCardOffer } from '../../systems/cardWeek';
+import { openLastMatchImpact } from './lastMatchImpact';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
-import { el, button, mount, openModal, closeModal, getRoot } from '../dom';
+import { el, button, mount, openModal, closeModal, activeScreen, dialogOpen, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
 import { MATCH_ACTIVE_CLASS, injectOverlayStyles, matchColours, statTable, teamCodes } from './matchOverlay';
 import { fmtPotmShort } from './potm';
@@ -495,6 +497,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
 
   // The ladder after the round: it moves once the week has finished.
   let offWeek: (() => void) | null = null;
+  let ladder: string | undefined;
   if (mine && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
     let before = 0;
     try {
@@ -509,6 +512,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
         const after = ladderPosition(getState(), PLAYER_ID);
         if (after <= 0) return;
         const l = ladderPill(ladderMove(before, after));
+        ladder = l.text + (l.to ?? '');
         chips.prepend(chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : [])));
         chips.hidden = false;
       });
@@ -531,9 +535,23 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
         el('span', { class: 'nrl-ft-potm-line', text: r.potm.line })));
   }
 
+  const exitLabel = (): string => mine && preferredCardOffer(getState()) ? 'Pick cards ▸' : 'Back to club ▸';
+  const openImpact = (): void => {
+    openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {
+      openMatchReport(r, opts, readIncome, {
+        label: () => 'Back to last match ▸', run: closeModal,
+        returnToImpact: () => queueMicrotask(() => { if (!dialogOpen() && !activeScreen()) openImpact(); }),
+      });
+    });
+  };
+  const leaveFullTime = (): void => {
+    if (mine && preferredCardOffer(getState())) backToClubThen(openImpact);
+    else backToClub();
+  };
+  const navigation = { label: exitLabel, run: leaveFullTime };
   const report = button('Report', () => {
     wrap.hidden = true;
-    const box = openMatchReport(r, opts, readIncome);
+    const box = openMatchReport(r, opts, readIncome, navigation);
     // It takes this card's place over the same dim: a swap, with no dialog's entrance (#606).
     box.setAttribute('data-swap', '');
     // The report closes (its dimmed edge) back onto this card.
@@ -545,12 +563,16 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     watch.observe(getRoot(), { childList: true });
   }, { class: 'nrl-btn-outline' });
   report.setAttribute('data-report', '');
-  const back = button('Back to club ▸', backToClub, { class: 'nrl-btn-primary' });
+  const back = button(exitLabel(), leaveFullTime, { class: 'nrl-btn-primary' });
+  // Some picks are granted by the week tick after the full-time card is drawn.
+  const offState = mine && getState().cardWeek
+    ? bus.on('state:changed', () => { back.textContent = exitLabel(); })
+    : undefined;
   back.setAttribute('data-back-to-club', '');
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
-  closeWithMatch(wrap, () => offWeek?.());
+  closeWithMatch(wrap, () => { offWeek?.(); offState?.(); });
   return wrap;
 }
 
@@ -623,7 +645,14 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
   return result;
 }
 
-export function openMatchReport(r: MatchReport, opts: ReportOpts = {}, readIncome?: () => MatchReportIncome | undefined): HTMLElement {
+interface ReportNavigation {
+  label: () => string;
+  run: () => void;
+  returnToImpact?: () => void;
+}
+
+export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
+  readIncome?: () => MatchReportIncome | undefined, navigation?: ReportNavigation): HTMLElement {
   injectOverlayStyles();
   ensureReportStyles();
   const colours = matchColours(r.home.id, r.away.id);
@@ -651,7 +680,8 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {}, readIncom
     // #368: on a loss, "Why did I lose?" folds under them, so the scorers stay above the fold.
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),
   );
-  const back = button('Back to club ▸', backToClub, { class: 'nrl-btn-primary nrl-rp-back' });
+  const back = button(navigation?.label() ?? 'Back to club ▸', navigation?.run ?? backToClub, { class: 'nrl-btn-primary nrl-rp-back' });
+  const offState = navigation && bus.on('state:changed', () => { back.textContent = navigation.label(); });
   back.setAttribute('data-back-to-club', '');
   // The numbers (44): five rows, home white and away green, then All stats ▸ shows the rest in place.
   const { first, rest } = splitReportRows(r.rows);
@@ -683,8 +713,11 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {}, readIncom
       back),
     numbers,
   );
-  const backdrop = openModal(content, { class: 'nrl-report-modal', region: true });
+  const backdrop = openModal(content, { class: 'nrl-report-modal', region: true,
+    onRemove: () => { offState?.(); navigation?.returnToImpact?.(); },
+  });
   backdrop.classList.add('nrl-report-backdrop');
+  if (navigation?.returnToImpact) backdrop.classList.add('nrl-impact-report');
   // The summary drops its last line while the column would scroll with it (a phone held sideways): first lines first.
   const summary = content.querySelector('.nrl-report-summary');
   if (summary) {
@@ -887,5 +920,10 @@ export const REPORT_CSS = `
 .nrl-btn.nrl-rp-all { margin-top: auto; align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 0.875rem; }
 @media (max-height: 340px) { .nrl-rp-stats, .nrl-rp-stats .nrl-mo-stattable { gap: 8px; } }
 @media (max-width: 720px) { .nrl-report { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; } .nrl-rp-stats { padding-left: 14px; } }
+body:has(.nrl-impact-report) .nrl-rotate { display: none; }
+@media (max-width: 560px) {
+  .nrl-impact-report .nrl-rp-head { flex-wrap: wrap; }
+  .nrl-impact-report .nrl-btn.nrl-rp-back { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }
+}
 @media (max-width: 560px) { .nrl-report { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; } .nrl-rp-stats { padding-left: 0; box-shadow: none; } }
 `;

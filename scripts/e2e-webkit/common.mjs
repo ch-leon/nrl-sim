@@ -283,8 +283,7 @@ export async function playSkippedWeek(page) {
   if (await advanceOnce(page) === 'match') {
     await page.locator('.nrl-mo-controls [data-pause]').tap();
     await page.locator('.nrl-mo-sheet [data-skip]').tap();
-    await page.locator('[data-back-to-club]:visible').first().tap({ timeout: 60000 });
-    await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+    await leaveFullTimeForClub(page);
   }
   await page.waitForFunction((b) => { const s = window.__nrlState(); return `${s.season}:${s.week}` !== b; }, before, { timeout: 60000 });
 }
@@ -295,6 +294,19 @@ export async function advanceToMatch(page) {
     if (await advanceOnce(page) === 'match') return;
   }
   throw new Error('no match within 8 advances');
+}
+
+/** Leave the played match, then defer its optional Card Week pick when one is waiting. */
+export async function leaveFullTimeForClub(page) {
+  const button = page.locator('.nrl-mo-ft [data-back-to-club]');
+  await button.waitFor({ timeout: 120000 });
+  const hasImpact = await button.evaluate(node => {
+    const opensImpact = node.textContent.startsWith('Pick cards');
+    node.click();
+    return opensImpact;
+  });
+  if (hasImpact) await page.locator('[data-impact-later]').tap();
+  await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
 }
 
 /** Play a real match through the phone controls, then wait for its held week. */
@@ -309,8 +321,7 @@ export async function playPhoneWeek(page, onResult = async () => {}) {
   await skipFromPill(page);
   await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
   await onResult();
-  await page.locator('.nrl-mo-ft [data-back-to-club]').evaluate(n => n.click());
-  await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+  await leaveFullTimeForClub(page);
   await page.waitForFunction(b => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason}` !== b; }, before);
 }
 
