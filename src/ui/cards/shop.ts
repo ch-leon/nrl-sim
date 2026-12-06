@@ -44,7 +44,6 @@ export function ensureCardShopStyles(): void {
 .nrl-shop-reason { color: var(--nrl-accent); }
 .nrl-shop-bar .nrl-btn { min-width: 44px; min-height: 44px; white-space: normal; }
 .nrl-shop-bar .nrl-btn[aria-disabled="true"] { opacity: .65; }
-.nrl-card-shop .nrl-screen-x { width: 44px; min-height: 44px; }
 @media (max-width: 520px) {
   .nrl-card-shop .nrl-screen-head { gap: 6px; flex-wrap: wrap; }
   .nrl-card-shop .nrl-screen-head > .nrl-screen-tools { order: 1; flex-basis: 100%; }
