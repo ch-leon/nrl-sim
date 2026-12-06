@@ -38,9 +38,9 @@ function readProblems(page) {
     const root = document.querySelector(screen);
     if (!root) return [`${screen} not shown`];
     if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
-    for (const text of root.querySelectorAll('.nrl-drills-name, .nrl-drills-effect, .nrl-loop-amount, .nrl-drills-why, .nrl-spon-row, .nrl-spon-noboard, .nrl-sup-mick, .nrl-sup-line, .nrl-sup-list li')) {
-      const row = text.closest('.nrl-drills-drill, .nrl-screen-head');
-      const col = text.closest('.nrl-drills-list, .nrl-spon-info') ?? root;
+    for (const text of root.querySelectorAll('.nrl-cardpart-title, .nrl-loop-amount, [data-sponsor-pays], [data-sponsor-perk], [data-sponsor-gear], [data-sponsor-why], .nrl-spon-noboard, .nrl-sup-mick, .nrl-sup-line, .nrl-sup-list li')) {
+      const row = text.closest('[data-sponsor], .nrl-screen-head');
+      const col = text.closest('[data-sponsors-list], .nrl-spon-info') ?? root;
       const r = text.getBoundingClientRect();
       if (!r.width) continue;
       const label = `${text.className || text.tagName} "${text.textContent.trim().slice(0, 40)}"`;
@@ -344,7 +344,7 @@ export async function runSponsors(browser) {
       await openNav(page, 'sponsors');
       await page.locator(SCREEN).waitFor();
       if (!/Build a Sponsor Board\. Nobody signs with a club that has nowhere to hang the sign\./.test(await page.locator(`${SCREEN} [data-sponsors-noboard]`).textContent())) rec.problems.push('no board: the line saying to build one is missing');
-      if (await page.locator(`${SCREEN} [data-sponsor].nrl-drills-locked`).count() !== 8) rec.problems.push('no board: the list is not greyed');
+      if (await page.locator(`${SCREEN} [data-sponsor][data-state="refused"]`).count() !== 8) rec.problems.push('no board: the list is not greyed');
       if (await why(page, 'dazzasUtes') !== 'Needs a Sponsor Board') rec.problems.push(`no board: Dazza's reads "${await why(page, 'dazzasUtes')}"`);
       if (await why(page, 'wanderingDimSim') !== 'Opens at 1,350 supporters: 150 to go') rec.problems.push(`no board: the Dim Sim reads "${await why(page, 'wanderingDimSim')}"`);
       if (!(await page.locator(`${SCREEN} [data-sponsors-sit]`).isDisabled())) rec.problems.push('no board: SIT DOWN is live');
