@@ -185,7 +185,7 @@ describe('the Drills screen', () => {
     expect(tile('milkCrateMaxOut').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Weights Room');
     expect(tile('iceBaths').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Physio Centre');
     expect(tile('hotPotato').querySelector('[data-drill-why]')!.textContent).toBe('Need 4 more Smarts');
-    // A locked drill has no player picks and says what to build.
+    // A locked drill can't be picked; it says what to build.
     tile('milkCrateMaxOut').click();
     expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/build a Weights Room/);
     expect(screen.querySelector('[data-drill-player]')).toBeNull();

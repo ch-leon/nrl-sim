@@ -6,9 +6,6 @@ import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, reachProblems, squadMenu } fro
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
 const CASES = [
-  [390, 844, 'normal', 1, 'portrait'],
-  [375, 667, 'large', 1.15],
-  [375, 667, 'larger', 1.3],
   [844, 390, 'normal', 1, 'landscape'],
   [667, 375, 'large', 1.15],
   [667, 375, 'larger', 1.3, 'larger'],
@@ -78,21 +75,13 @@ export async function runManagementCards(browser) {
           style.setProperty('--nrl-safe-r', '47px');
           style.setProperty('--nrl-safe-b', '21px');
         }
-        if (width < height && width === 390) {
-          style.setProperty('--nrl-safe-t', '47px');
-          style.setProperty('--nrl-safe-b', '34px');
-        }
       }, { width, height });
       const textScale = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--nrl-text-scale'));
       assert.equal(Number(textScale || 1), scale);
 
       await page.setViewportSize({ width, height });
-      const portrait = width < height;
-      if (portrait) await page.locator('.nrl-rotate').getByRole('button', { name: 'Drills' }).tap();
-      else {
-        await openNav(page, 'squad');
-        await squadMenu(page, '[data-squad-drills]');
-      }
+      await openNav(page, 'squad');
+      await squadMenu(page, '[data-squad-drills]');
 
       const drills = '[data-drills-screen]';
       const drill = page.locator('[data-drill="chaseTheUte"]');
@@ -110,19 +99,16 @@ export async function runManagementCards(browser) {
       assert.match(await page.locator('[data-drill-player][aria-checked="true"] [data-drill-change]').textContent(), /\d+\.\d → \d+\.\d/);
       await checkLayout(page, drills, '.nrl-drills-body', [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]);
       await shot('drills-players');
-      if (!portrait) {
-        await page.evaluate(() => window.__nrlNotify({ text: 'The club bank has been updated.', kind: 'success', ms: 6000 }));
-        const toast = page.locator('.nrl-toast').filter({ hasText: 'The club bank has been updated.' });
-        await toast.waitFor();
-        assert.deepEqual(await reachProblems(page, drills, [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]), []);
-        await toast.tap();
-      }
+      await page.evaluate(() => window.__nrlNotify({ text: 'The club bank has been updated.', kind: 'success', ms: 6000 }));
+      const toast = page.locator('.nrl-toast').filter({ hasText: 'The club bank has been updated.' });
+      await toast.waitFor();
+      assert.deepEqual(await reachProblems(page, drills, [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]), []);
+      await toast.tap();
       await page.locator('[data-drills-run]').tap();
       await page.locator('[data-drills-cancel]').tap();
       await page.locator(`${drills} [data-back]`).tap();
 
-      if (portrait) await page.locator('.nrl-rotate').getByRole('button', { name: 'Kit bag' }).tap();
-      else await squadMenu(page, '[data-squad-kit-bag]');
+      await squadMenu(page, '[data-squad-kit-bag]');
       const kit = '[data-kit-bag]';
       const tape = page.locator('[data-kit-item="strappingTape"]');
       const locked = page.locator('[data-kit-item="quietMouthguard"]');
@@ -143,7 +129,6 @@ export async function runManagementCards(browser) {
       await recipient.tap();
       await page.locator('.nrl-kit-dialog').getByRole('button', { name: 'Confirm' }).tap();
       assert.match(await page.locator('[data-kit-item="nogginBucket"] [data-kit-wearer]').textContent(), /Still wearing in/);
-      if (portrait) assert.equal(await page.evaluate(() => window.__nrlGame.loop.running), false);
       log(`ok  management cards ${tag}`);
     } catch (error) {
       log(`FAIL management cards ${tag}: ${error.stack ?? error}`);

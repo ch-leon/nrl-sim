@@ -111,7 +111,8 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     }, {
       selected: drill.id === activeDrill,
       onSelect: () => {
-        if (activeDrill !== drill.id) { activeDrill = drill.id; picked = []; }
+        // A locked drill only says what to build; the drill and the players already picked stay.
+        if (unlocked && activeDrill !== drill.id) { activeDrill = drill.id; picked = []; }
         if (unlocked) selectedDrill = drill.id;
         message = unlocked ? '' : `${drill.name}: build a ${building} to unlock it.`;
         render();
@@ -258,7 +259,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   }
 
   const lead = back ? [backButton(backLabel, back)] : [];
-  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-portrait-sheet': '', 'data-screen-action-bar': '' } },
+  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
     screenHead('Drills', { lead, controls: [sub] }),
     el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });

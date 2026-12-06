@@ -1,7 +1,7 @@
-// src/ui/orientation.ts — the game loop runs with the phone sideways.
+// src/ui/orientation.ts — a phone held upright is blocked, everywhere.
 //
 // On a touch device in portrait the whole game is covered: the title, every
-// menu and sheet except the portrait management sheets, the grounds and the live match. The Phaser
+// menu and sheet, the match report, the grounds and the live match. The Phaser
 // loop sleeps until the phone is sideways again. iOS Safari will not let a page
 // lock orientation, so the card asks, and where the browser allows it (an
 // installed app, mostly Android) we also ask for a landscape lock. Desktop
@@ -78,12 +78,6 @@ function ensureRotateStyles(): void {
     align-items: center; justify-content: center; padding: 1.5rem;
     background: ${C.ink}; font-family: "Inter", system-ui, sans-serif;
   }
-  /* Management sheets stay usable while Phaser and the dock are parked. */
-  html.${ROTATE_ON_CLASS}:has(#ui-root > [data-portrait-sheet]) :is(.nrl-rotate, #game-root, #ui-root > :not([data-portrait-sheet], .nrl-modal-backdrop)) { display: none; }
-  html.${ROTATE_ON_CLASS} [data-portrait-sheet] { top: calc(8px + var(--nrl-safe-t)); bottom: calc(8px + var(--nrl-safe-b)); }
-  html.${ROTATE_ON_CLASS}:has(#ui-root > [data-portrait-sheet]) .nrl-modal-backdrop {
-    --nrl-hud-h: 0px; --nrl-nav-h: var(--nrl-safe-b); --nrl-toast-lift: 0px;
-  }
 }
 /* SuperCOOKED's rotate card (01-more-shared-parts): ink, a 1px edge, the phone outline in white,
    the title in Oswald, the line, and the wordmark at its foot. */
@@ -98,9 +92,6 @@ function ensureRotateStyles(): void {
   border-radius: 6px; box-sizing: border-box;
   animation: nrl-rotate-turn 2.4s ease-in-out infinite;
 }
-.nrl-rotate-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.nrl-rotate-links[hidden] { display: none; }
-.nrl-rotate-links .nrl-btn { min-height: 44px; }
 .nrl-rotate-title { font-family: "Oswald", "Arial Narrow", sans-serif; font-weight: 700; font-size: 0.9375rem;
   letter-spacing: 0.06em; text-transform: uppercase; margin: 0; }
 .nrl-rotate-text { margin: 0; font-size: 0.8125rem; color: ${C.text2}; }
@@ -131,7 +122,7 @@ export interface LandscapeGuard {
 
 /**
  * Mount the rotate card and pause / resume through the hooks. The loop sleeps,
- * and the card covers the game outside portrait sheets when held upright. Call
+ * and the card covers the game, whenever a touch device is held upright. Call
  * once at boot, before the title screen. A coarse-pointer device is also asked
  * to lock landscape; that fails on iOS Safari and the failure is ignored.
  */

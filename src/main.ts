@@ -26,7 +26,7 @@ import { advanceFromClub, createHud } from './ui/hud';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { createNav } from './ui/nav';
-import { button, closeModal, closeScreen, dialogOpen, el } from './ui/dom';
+import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { getCurrentFixture, initLeague, registerFixturesSystem } from './systems/fixtures';
@@ -61,8 +61,6 @@ import { SPONSORS_TITLE, openSponsorsScreen, sponsorsStatus } from './ui/screens
 import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
-import { openDrillsScreen } from './ui/screens/drills';
-import { openKitBagScreen } from './ui/screens/kitBag';
 import { openLineupScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
@@ -415,18 +413,6 @@ async function boot(): Promise<void> {
     portraitCards.setAttribute('data-portrait-cards', '');
     document.querySelector('.nrl-rotate-card')?.append(portraitCards);
   }
-  const portraitClubLoop = el('div', { class: 'nrl-rotate-links' },
-    button('Drills', () => openPortraitSheet(() => openDrillsScreen(openSquadScreen)), { class: 'nrl-btn-outline' }),
-    button('Kit bag', () => openPortraitSheet(() => openKitBagScreen({ back: openSquadScreen })), { class: 'nrl-btn-outline' }));
-  function openPortraitSheet(open: () => HTMLElement | null): void {
-    if (clubLoopOn(getState()) && !dialogOpen() && !weekHeld() && !advanceInProgress() && !g.scene.isActive('Match')) {
-      open()?.querySelector<HTMLElement>('[data-back]')?.focus();
-    }
-  }
-  const refreshPortraitClubLoop = (): void => { portraitClubLoop.hidden = !clubLoopOn(getState()); };
-  bus.on('state:changed', refreshPortraitClubLoop);
-  refreshPortraitClubLoop();
-  document.querySelector('.nrl-rotate-card')?.append(portraitClubLoop);
   nav.registerScreen('lineup', 'Lineup', () => openLineupScreen(), { hidden: true }); // the coach's nine (#69)
   nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
   nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {

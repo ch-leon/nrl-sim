@@ -50,7 +50,7 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   give.setAttribute('aria-describedby', 'nrl-kit-why');
   const takeOff = button('Take off', () => { if (selected) review(selected, null, takeOff); }, { class: 'nrl-btn-outline' });
   takeOff.setAttribute('aria-describedby', 'nrl-kit-why');
-  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-portrait-sheet': '', 'data-screen-action-bar': '' } },
+  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-screen-action-bar': '' } },
     screenHead('Kit bag', { lead: [backButton(backLabel, back)], controls: [count] }),
     el('div', { class: 'nrl-kit-bag-body' }, catalogue, players),
     el('div', { class: 'nrl-kit-bar' },
@@ -212,8 +212,8 @@ export function ensureKitBagStyles(): void {
 .nrl-kit-dialog li + li { margin-top: 4px; }
 .nrl-kit-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (orientation: landscape) and (max-height: 450px) {
-  .nrl-kit-catalogue { grid-template-columns: repeat(auto-fit, 118.4px); }
-  .nrl-kit-catalogue [data-kit-item] { zoom: 0.8; }
+  .nrl-kit-catalogue { grid-template-columns: repeat(auto-fit, 118px); }
+  .nrl-kit-catalogue [data-kit-item] { --nrl-cardpart-size: 118px; --nrl-cardpart-height: 166px; }
 }
 .nrl-player-gear { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--nrl-line); border-radius: 8px; }
 .nrl-player-gear > .nrl-kit-details { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
