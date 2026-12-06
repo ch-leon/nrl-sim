@@ -400,7 +400,7 @@ arriving, at the spec's timings. All of it becomes a cross-fade under
 
 ## #1114 · Later: card ideas that need new rules (parked) (CARDS-16)
 
-Label `documentation`. Not to be built until each has its own spec.
+Labels `documentation` and `backlog`. Not to be built until each has its own spec.
 
 Spec §9 lists them: the per-player last-match table in management-sim careers;
 "Cards that fired" and per-player fatigue change; a kick-off check over 60
