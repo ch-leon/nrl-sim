@@ -332,29 +332,29 @@ export const DRILLS_CSS = `
 
 /* The card catalogue and its bottom bar belong only to Drills. Sponsors and
    Supporters still use the list rules above, and several screens use the dialog. */
-.nrl-drills .nrl-screen-tools { overflow: visible; }
-.nrl-drills .nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 0 1 auto; overflow: visible; }
-.nrl-drills .nrl-drills-bank .nrl-loop-balance, .nrl-drills .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
-.nrl-drills .nrl-drills-body { display: block; overflow: auto; overscroll-behavior: contain; }
-.nrl-drills .nrl-drills-list {
+[data-drills-screen] .nrl-screen-tools { overflow: visible; }
+[data-drills-screen] .nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 0 1 auto; overflow: visible; }
+[data-drills-screen] .nrl-drills-bank .nrl-loop-balance, [data-drills-screen] .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
+[data-drills-screen] .nrl-drills-body { display: block; overflow: auto; overscroll-behavior: contain; }
+[data-drills-screen] .nrl-drills-list {
   --nrl-drill-card-width: 148px;
   display: grid; grid-template-columns: repeat(auto-fit, var(--nrl-drill-card-width)); gap: 14px 10px;
   padding: 14px 6px 8px; overflow: visible;
 }
-.nrl-drills [data-drill] { --nrl-cardpart-size: var(--nrl-drill-card-width); }
-.nrl-drills-list .nrl-cardpart-reason { margin-block-start: auto; }
-.nrl-drills .nrl-drills-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); padding: 4px 6px 6px; overflow: visible; }
-.nrl-drills .nrl-drills-players:empty { display: none; }
-.nrl-drills .nrl-drills-phead { position: static; grid-column: 1 / -1; }
-.nrl-drills .nrl-drills-on { box-shadow: inset 0 0 0 2px #b8e64a; }
-.nrl-drills .nrl-drills-change { white-space: normal; text-align: right; }
-.nrl-drills .nrl-drills-bar { gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; margin-bottom: 0; }
+[data-drills-screen] [data-drill] { --nrl-cardpart-size: var(--nrl-drill-card-width); }
+[data-drills-screen] .nrl-drills-list .nrl-cardpart-reason { margin-block-start: auto; }
+[data-drills-screen] .nrl-drills-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); padding: 4px 6px 6px; overflow: visible; }
+[data-drills-screen] .nrl-drills-players:empty { display: none; }
+[data-drills-screen] .nrl-drills-phead { position: static; grid-column: 1 / -1; }
+[data-drills-screen] .nrl-drills-on { box-shadow: inset 0 0 0 2px #b8e64a; }
+[data-drills-screen] .nrl-drills-change { white-space: normal; text-align: right; }
+[data-drills-screen] .nrl-drills-bar { gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; margin-bottom: 0; }
 .nrl-drills-bar-info { flex: 1 1 210px; min-width: 0; }
 .nrl-drills-selection { display: block; }
 .nrl-drills-selection:empty { display: none; }
-.nrl-drills .nrl-drills-bar .nrl-btn { min-height: 44px; }
+[data-drills-screen] .nrl-drills-bar .nrl-btn { min-height: 44px; }
 @media (orientation: landscape) and (max-height: 450px) {
-  .nrl-drills .nrl-drills-list { --nrl-drill-card-width: 118px; }
-  .nrl-drills [data-drill] { --nrl-cardpart-height: 166px; }
+  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 118px; }
+  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 166px; }
 }
 `;
