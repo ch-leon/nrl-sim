@@ -115,7 +115,7 @@ export async function runCardTray(browser) {
         await inPlay.locator('.nrl-screen-x').tap();
       }
     }
-    console.log('ok Card Week tray clears the dock and lineup at all four phone sizes and all three text sizes');
+    console.log('ok Card Week tray clears the dock and lineup at both landscape phone sizes and all three text sizes');
     return 0;
   } catch (error) {
     await page.screenshot({ path: join(out, 'failure.png') }).catch(() => {});
