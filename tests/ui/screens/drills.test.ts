@@ -79,6 +79,19 @@ describe('Squad opens Drills', () => {
     expect(body().querySelector('[data-drills-screen]')).toBeNull();
   });
 
+  it('shows the same named Training entry on the Pitch, where Squad opens first', () => {
+    install({ electrolytes: 8, smarts: 0 });
+    openSquadScreen('pitch');
+    const entry = body().querySelector('[data-squad-training]')!;
+    expect(entry.textContent).toBe('Training');
+    entry.click();
+    body().querySelector('[data-training-drills]')!.click();
+    const back = body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!;
+    back.click();
+    expect(body().querySelector('[data-lineup-roles]')).not.toBeNull();
+    expect(body().querySelector('[data-squad-training]')).not.toBeNull();
+  });
+
   it('gives Squad a named Training route and separates free focus from paid Drills', () => {
     install({ electrolytes: 8, smarts: 0 });
     openSquadScreen('list');

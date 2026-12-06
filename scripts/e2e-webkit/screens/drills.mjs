@@ -136,6 +136,13 @@ export async function runDrills(browser) {
       if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
       await shot('squad-menu');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
+      // Squad opens on the Pitch: Training is named there too, with Roles, and both stay reachable.
+      if (!(await page.locator('.nrl-lineup-field').count())) await page.locator('.nrl-screen-region [data-squad-view="pitch"]').tap();
+      for (const size of ['normal', 'large']) {
+        await textSize(page, size);
+        rec.problems.push(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', ['[data-squad-training]', '[data-lineup-roles]', '[data-squad-more]'])).map(p => `${size} Pitch Training: ${p}`));
+      }
+      await textSize(page, 'normal');
       await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
       for (const size of ['normal', 'large']) {
         await textSize(page, size);

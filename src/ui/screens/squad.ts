@@ -166,13 +166,13 @@ export function squadMore(): HTMLButtonElement {
   return btn;
 }
 
-/** Named route from Squad List: choose the weekly emphasis or spend on a drill. */
-function squadTrainingButton(): HTMLButtonElement {
+/** Named route from Squad (List and Pitch): choose the weekly emphasis or spend on a drill. */
+export function squadTrainingButton(view: 'list' | 'pitch' = 'list'): HTMLButtonElement {
   const open = (): void => {
     ensureDrillStyles();
     const current = getState().training?.focus ?? 'balanced';
     const close = button('Close', () => { closeModal(); entry.focus(); }, { class: 'nrl-btn-outline' });
-    const drills = button('Open Drills', () => { closeModal(); openDrillsScreen(() => openSquadScreen('list')); }, { class: 'nrl-btn-primary' });
+    const drills = button('Open Drills', () => { closeModal(); openDrillsScreen(() => openSquadScreen(view)); }, { class: 'nrl-btn-primary' });
     drills.setAttribute('data-training-drills', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', 'data-squad-training-dialog': '' } },
       el('h2', { text: 'Training' }),
