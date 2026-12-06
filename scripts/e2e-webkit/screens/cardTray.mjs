@@ -45,7 +45,8 @@ export async function runCardTray(browser) {
         else root.setAttribute('data-text-size', size);
         root.style.setProperty('--nrl-text-scale', String(scale));
       }, [size, scale]);
-      for (const [width, height] of [[844, 390], [667, 375], [390, 844], [375, 667]]) {
+      // Landscape only: upright phones stay on the rotate card (#690); the hand and pick sheets are checked upright in runCardWeek.
+      for (const [width, height] of [[844, 390], [667, 375]]) {
         const name = `${width}x${height}-${size}`;
         await page.setViewportSize({ width, height });
         await page.locator('[data-screen="squad"]').tap();

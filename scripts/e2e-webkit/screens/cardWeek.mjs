@@ -8,7 +8,11 @@ const IN_PLAY = '[data-cards-screen]';
 const HAND = '[data-card-hand-open]';
 const TRAY_PICK = '[data-tray-picks]';
 
+// Upright phones only get the rotate card's Cards shortcut (#690): the pick when one is waiting, else the hand.
+const upright = (page) => page.evaluate(() => innerWidth < innerHeight);
+
 async function openTrayPick(page) {
+  if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
   await openNav(page, 'club');
   await page.locator(TRAY_PICK).tap();
 }
@@ -19,6 +23,7 @@ async function openInPlay(page) {
 }
 
 async function openHand(page) {
+  if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
   await openNav(page, 'club');
   await page.locator('[data-tray-hand]').tap();
 }
@@ -683,7 +688,10 @@ export async function runCardWeek(browser) {
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-decree.png') });
     await decree.locator('[data-card-id="fortress"]').tap();
   await page.locator(PICK).getByRole('button', { name: 'Adopt Fortress' }).tap();
+    // The tray opens In play, so open it landscape, then turn the phone to check it upright (#690).
+    await page.setViewportSize({ width: 667, height: 375 });
     await openInPlay(page);
+    await page.setViewportSize({ width: 375, height: 667 });
     const activeDecree = page.locator(`${IN_PLAY} [data-cards-active] .nrl-cardpart-face`);
     assert.equal(await activeDecree.getAttribute('aria-label'), 'Decree, Gold, Fortress');
     assert.match(await activeDecree.locator('.nrl-cardpart-promise').textContent(), /Rest of season/);

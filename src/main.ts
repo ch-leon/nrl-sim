@@ -43,9 +43,10 @@ import { registerStatsSystem } from './systems/stats';
 import { registerDerbySystem } from './systems/derby';
 import { registerBoardSystem } from './systems/board';
 import { plantPending, registerEventsSystem } from './systems/events';
-import { plantCard, registerCardWeekSystem } from './systems/cardWeek';
+import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
 import { initCardWeekPick, openCardPick } from './ui/cardWeek';
 import { createCardWeekTray } from './ui/cardTray';
+import { openCardHand } from './ui/screens/cardHand';
 import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
@@ -394,12 +395,15 @@ async function boot(): Promise<void> {
   nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
   nav.registerScreen('build', 'Build', () => openBuildScreen());
   if (getState().cardWeek) {
-    const portraitClub = button('Back to club', () => {
-      if (!dialogOpen() && !weekHeld() && !advanceInProgress() && !g.scene.isActive('Match')) {
-        closeScreen();
-      }
+    // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
+    // pick (when one is waiting) and the hand, from this one shortcut.
+    const portraitCards = button('Cards', () => {
+      if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
+      if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
+      else openCardHand();
     }, { class: 'nrl-btn-outline' });
-    document.querySelector('.nrl-rotate-card')?.append(portraitClub);
+    portraitCards.setAttribute('data-portrait-cards', '');
+    document.querySelector('.nrl-rotate-card')?.append(portraitCards);
   }
   nav.registerScreen('lineup', 'Lineup', () => openLineupScreen(), { hidden: true }); // the coach's nine (#69)
   nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
