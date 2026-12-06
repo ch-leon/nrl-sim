@@ -21,7 +21,8 @@ export interface CardView {
   iconPath?: string;
   artTag?: string;
   chip?: { text: string; tone?: 'plain' | 'new' | 'upgrade' };
-  level?: { current: 0 | 1 | 2 | 3; upgrading?: boolean };
+  /** `takesSlot`: the duplicate still goes to the hand, so keep the card's own promise instead of "No hand slot". */
+  level?: { current: 0 | 1 | 2 | 3; upgrading?: boolean; takesSlot?: boolean };
   facts?: readonly (readonly CardFact[])[];
   /** Give the flat effect and the percentage where relevant, in at most 12 words. */
   effect?: string;

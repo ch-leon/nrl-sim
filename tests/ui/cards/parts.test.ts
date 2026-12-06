@@ -132,6 +132,9 @@ describe('shared card faces', () => {
     expect(duplicate.querySelectorAll('[data-pip="on"]')).toHaveLength(1);
     expect(duplicate.querySelectorAll('[data-pip="next"]')).toHaveLength(1);
     expect(duplicate.querySelector('.nrl-cardpart-promise')?.textContent).toBe('No hand slot');
+    const slotted = stub(cardFace({ ...view, promise: 'Joins now', level: { current: 1, upgrading: true, takesSlot: true } }));
+    expect(slotted.querySelector('.nrl-cardpart-chip')?.textContent).toBe('Upgrade → II');
+    expect(slotted.querySelector('.nrl-cardpart-promise')?.textContent).toBe('Joins now');
     expect(stub(cardFace({ ...view, availability: { kind: 'kept' } })).querySelector('.nrl-cardpart-stamp')?.textContent).toBe('Kept');
 
     const unknown = stub(miniCard({ ...view, tier: 'gold', availability: { kind: 'uncollected' } }));
