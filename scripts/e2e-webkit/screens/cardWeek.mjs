@@ -656,8 +656,8 @@ export async function runCardWeek(browser) {
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-decree.png') });
     await decree.getByRole('button', { name: 'Adopt Fortress' }).tap();
     await page.locator(CARDS).waitFor();
-    const activeDecree = page.locator(`${CARDS} [data-cards-active] .nrl-card-face`);
-    assert.equal(await activeDecree.getAttribute('aria-label'), 'Fortress. Special, Decree, Gold, Free');
+    const activeDecree = page.locator(`${CARDS} [data-cards-active] .nrl-cardpart-face`);
+    assert.equal(await activeDecree.getAttribute('aria-label'), 'Decree, Gold, Fortress');
     assert.match(await activeDecree.locator('.nrl-cardpart-promise').textContent(), /Rest of season/);
     await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
     await page.setViewportSize({ width: 667, height: 375 });
