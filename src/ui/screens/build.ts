@@ -619,6 +619,13 @@ export const BUILD_CSS = `
 .nrl-build-menu .nrl-screen-tools { overflow: visible; flex-wrap: wrap; justify-content: flex-end; }
 .nrl-build-menu .nrl-screen-tools > :first-child { margin-left: 0; }
 .nrl-build-menu .nrl-seg > .nrl-btn { min-height: 44px; min-width: 44px; padding-inline: 10px; }
+@media (min-width: 601px) {
+  .nrl-build-menu .nrl-screen-tools { min-width: max-content; }
+}
+@media (min-width: 601px) and (max-height: 380px) {
+  .nrl-build-menu .nrl-screen-head { margin-bottom: 2px; }
+  .nrl-build-menu .nrl-seg { padding-block: 0; }
+}
 @media (max-width: 600px) {
   .nrl-build-menu .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
   .nrl-build-menu .nrl-screen-titles { width: 100%; }
