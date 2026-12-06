@@ -560,6 +560,8 @@ let closedThisFrame = false;
  *
  * `onRemove` runs when closeModal takes the dialog down, whoever called it: a dock tab or
  * another dialog opening close it without telling the page (#617).
+ * A `fullScreen` dialog takes over the viewport and returns to its originating
+ * screen when closed. The caller owns its header, scroll area and actions.
  *
  * With `screen: true` the modal is a nav *screen* instead of a dialog: it is
  * confined to the screen region (HUD and nav stay visible and usable), it
@@ -581,9 +583,24 @@ let closedThisFrame = false;
  */
 export function openModal(
   content: HTMLElement,
-  opts: { class?: string; screen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
+  opts: { class?: string; screen?: boolean; fullScreen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
 ): HTMLElement {
   ensureStyles();
+  if (opts.fullScreen) {
+    closeModal();
+    const root = getRoot();
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const obscured = Array.from(root.children).filter(node => !node.classList.contains('nrl-toast-lane') && !node.hasAttribute('inert'));
+    for (const node of obscured) node.setAttribute('inert', '');
+    openModalEl = content;
+    openModalRemoved = () => {
+      for (const node of obscured) node.removeAttribute('inert');
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      opts.onRemove?.();
+    };
+    root.appendChild(content);
+    return content;
+  }
   const framed = opts.screen === true || opts.region === true;
   const box = el(
     'div',
