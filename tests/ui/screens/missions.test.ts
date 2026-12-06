@@ -591,6 +591,8 @@ describe('The Long Lunch (#1002)', () => {
     install({ offers: [] });
     const more = missionsView(getState()).more.find(m => m.missionId === 'longLunch')!;
     expect(more).toMatchObject({ name: 'The Long Lunch', needs: 'Needs a Sponsor Board.', missing: true });
+    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
+    expect(more.how).toContain('at least half full with 2 or more steps to go and keep a sign space free');
     expect(more.terms).toContain('Your best player, 1 week away');
   });
 
