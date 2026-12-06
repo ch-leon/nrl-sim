@@ -291,7 +291,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     return el('div', { class: 'nrl-missions-receipt', attrs: { 'data-mission-receipt': '' } },
       el('span', { text }),
       ...(gearId ? [button('View gear', () => {
-        openKitBagScreen({ gearId, backLabel: 'Missions', back: () => openMissionsScreen(back) });
+        openKitBagScreen({ gearId, backLabel: 'Missions', back: () => openMissionsScreen(back, from) });
       }, { class: 'nrl-btn-outline' })] : []));
   }
 
