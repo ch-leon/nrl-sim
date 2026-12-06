@@ -1,5 +1,6 @@
 import { bus } from '../../core/events';
 import { getState } from '../../core/state';
+import { CARD_WEEK } from '../../data/cards';
 import { cardHandView, discardHeldCard, pickBlocked, playChosenCard } from '../../systems/cardWeek';
 import { cardAction, cardFacts, cardProblem, cardTargetRows, cardTargets, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
 import { miniCard, priceBadge } from '../cards';
@@ -12,11 +13,12 @@ export function openCardHand(): void {
   const close = button('✕', closeModal, { class: 'nrl-screen-x' });
   close.setAttribute('aria-label', 'Close');
   const scroll = el('div', { class: 'nrl-pick-scroll' });
+  const choices = el('div', { class: 'nrl-card-hand-choices', attrs: { 'aria-label': 'Cards in hand', role: 'group' } });
   const bar = el('footer', { class: 'nrl-pick-bar' });
   const screen = el('section', {
     class: 'nrl-card-pick nrl-card-hand-open',
     attrs: { 'data-card-hand-open': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': heading.id },
-  }, el('header', { class: 'nrl-card-head' }, heading, close), scroll, bar);
+  }, el('header', { class: 'nrl-card-head' }, heading, close), scroll, choices, bar);
 
   let selected = 0;
   let targeting = false;
@@ -28,6 +30,8 @@ export function openCardHand(): void {
     const face = hand.find(card => card.index === selected) ?? hand[0];
     selected = face?.index ?? 0;
     scroll.replaceChildren();
+    choices.replaceChildren();
+    choices.hidden = !face || (targeting && !!face.targets && !face.refusal);
     bar.replaceChildren();
     if (problem) scroll.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
     if (!face) {
@@ -63,18 +67,20 @@ export function openCardHand(): void {
           el('h3', { text: 'Who it suits' }),
           el('ul', {}, ...rows.slice(0, 4).map(row => el('li', {}, el('bdi', { text: row.name }), row.label ? ` · ${row.label}` : ''))),
         ] : [])));
-      const choices = el('div', { class: 'nrl-card-hand-choices', attrs: { 'aria-label': 'Cards in hand', role: 'group' } });
       for (const card of hand) {
         const mini = miniCard(cardWeekFaceView(card, null), { selected: card.index === selected, onSelect: () => {
           selected = card.index;
           problem = '';
           render();
-          scroll.querySelector<HTMLElement>(`[data-hand-select="${selected}"]`)?.focus({ preventScroll: true });
+          scroll.scrollTop = 0;
+          choices.querySelector<HTMLElement>(`[data-hand-select="${selected}"]`)?.focus({ preventScroll: true });
         } });
         mini.setAttribute('data-hand-select', String(card.index));
         choices.append(mini);
       }
-      scroll.append(choices);
+      for (let i = hand.length; i < CARD_WEEK.HAND_CAP; i++) {
+        choices.append(el('span', { class: 'nrl-card-hand-slot', attrs: { 'aria-hidden': 'true' } }));
+      }
     }
 
     const blocked = pickBlocked(state);

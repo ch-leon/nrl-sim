@@ -251,7 +251,9 @@ export function openInPlaySheet(): HTMLElement | null {
   const unsubscribe = bus.on('state:changed', render);
   openScreen(screen, () => {
     unsubscribe();
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    queueMicrotask(() => {
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+    });
   }, 'in-play');
   render();
   heading.focus({ preventScroll: true });

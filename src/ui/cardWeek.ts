@@ -761,10 +761,16 @@ export const CARD_CSS = `
 .nrl-card-hand-context :is(p, h3, ul) { margin: 0 0 6px; }
 .nrl-card-hand-context ul { padding-inline-start: 1rem; }
 .nrl-card-hand-choices {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 7px;
-  padding-top: 12px;
+  flex: none; display: flex; justify-content: center; align-items: stretch; gap: 6px;
+  padding: 12px var(--nrl-pick-gutter) 5px;
 }
-.nrl-card-hand-choices > button { min-width: 44px; min-height: 44px; }
+.nrl-card-hand-choices[hidden] { display: none; }
+.nrl-card-hand-slot {
+  width: 62px; min-height: 86px; box-sizing: border-box; border: 1px dashed var(--nrl-outline); border-radius: 9px;
+}
+@media (max-height: 420px), (max-width: 350px) {
+  .nrl-card-hand-choices > * { zoom: .75; }
+}
 @media (max-width: 560px) {
   .nrl-card-hand-detail { gap: 8px; }
   .nrl-card-hand-detail:has(.nrl-card-targets) { grid-template-columns: minmax(0, 1fr); }

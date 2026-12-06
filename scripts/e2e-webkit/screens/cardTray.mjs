@@ -83,7 +83,12 @@ export async function runCardTray(browser) {
         }
 
         await tray.locator('[data-tray-hand]').tap();
-        await hand.locator('[data-hand-select="1"]').tap();
+        const mini = hand.locator('[data-hand-select="1"]');
+        await mini.tap();
+        assert.ok(await mini.evaluate(card => {
+          const box = card.getBoundingClientRect();
+          return box.width >= 44 && box.height >= 44 && box.bottom <= card.closest('[data-card-hand-open]').querySelector('footer').getBoundingClientRect().top;
+        }), `${name} hand chooser stays above the actions`);
         assert.match(await hand.locator('[data-hand-card]').textContent(), /Assistant coach/i);
         for (const action of ['[data-hand-play]', '[data-hand-discard]']) {
           const metrics = await hand.locator(action).evaluate(button => {
