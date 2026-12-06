@@ -35,6 +35,7 @@ export async function runDerby(browser) {
       const state = await page.evaluate(() => window.__nrlState());
       if (state.home.lat !== town.lat || !state.objectives.some(o => o.rivalId === 'rival-larrikins' && o.text.endsWith(', our derby rival'))) throw new Error('Listed town did not produce its nearest derby objective');
       await openNav(page, 'staff');
+      await page.locator('.nrl-staff [data-seg="board"]').tap();
       const objective = page.locator('.nrl-board-obj').filter({ hasText: 'our derby rival' });
       await objective.scrollIntoViewIfNeeded();
       await shot('board');

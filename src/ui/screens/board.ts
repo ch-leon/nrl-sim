@@ -1,11 +1,11 @@
 // src/ui/screens/board.ts — the Staff & Board screen, board objectives section and
 // sacked game-over modal (GitHub #47, part of #49; Broadcast Quiet 3k). The
-// board on the left (patience bar, each objective with how it stands), the staff
-// beside it (#350 F1), out of the Finance screen's scroll; the modal reuses the
+// Board tab shows patience and objectives, and Staff is a catalogue of roles.
+// The modal reuses the
 // title/slot flow for "New club" by reloading to the title screen. The save is
 // never deleted: the sacked slot stays and can be reviewed.
 import { bus } from '../../core/events';
-import { getState, type GameState, type Objective } from '../../core/state';
+import { getState, type AttackCoachSpeciality, type GameState, type Objective, type StaffMember, type StaffRole } from '../../core/state';
 import { getActiveSlot } from '../../core/save';
 import { BOARD } from '../../config';
 import { fmtMoney } from '../../utils/money';
@@ -13,7 +13,9 @@ import { FINALS_OBJECTIVE_CLAUSE, objectiveLine, objectiveRisk, sackedSummary } 
 import { financeSummary } from './finance';
 import { ladderPosition } from '../../systems/fixtures';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
-import { el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap } from '../dom';
+import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, screenHead, segmented } from '../dom';
+import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } from '../cards';
+import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
 
 /** How an objective stands (3k): ON TRACK / AT RISK while the season runs, MET / FAILED once reviewed, PENDING before a ball is kicked. */
@@ -66,9 +68,6 @@ function objectiveDetail(o: Objective, state: GameState): string {
   return o.status !== 'pending' || detail === 'pending' ? '' : detail;
 }
 
-/** A week's wage, as the staff rows show it ("$800/wk"). */
-const perWeek = (wage: number): string => `${fmtMoney(wage)}/wk`;
-
 /** The board (3k; SuperCOOKED 52): BOARD · SEASON N, patience as pips, and each objective as a card with its chip. */
 export function buildObjectivesSection(state: GameState): HTMLElement {
   const box = el('div', { class: 'nrl-board' });
@@ -97,101 +96,181 @@ export function buildObjectivesSection(state: GameState): HTMLElement {
   return el('div', { class: 'nrl-board-panel' }, box);
 }
 
-/**
- * The club's staff (N14.5): each role with its holder and wage, or what it would
- * cost, what the role does, and Hire / Release.
- */
-export function staffRows(state: GameState): HTMLElement[] {
-  const rows: HTMLElement[] = [];
-  for (const role of STAFF_ROLES) {
-    const def = STAFF[role];
-    const member = state.staff.find((m) => m.role === role);
-    const who = member
-      ? `${def.title}: ${member.name} · appointed`
-      : `${def.title} · ${fmtMoney(STAFF_APPOINTMENT_PRICES[role])} once`;
-    // SuperCOOKED 52: the week's wage beside the button; Hire outlined, Release the quiet destructive one.
-    const row = el('div', { class: 'nrl-staff-row', attrs: { 'data-staff': role } },
-      el('div', { class: 'nrl-staff-info' }, el('strong', { class: 'nrl-name-wrap', text: who }), el('span', { class: 'nrl-staff-blurb', text: def.blurb })),
-      el('span', { class: 'nrl-staff-wage', text: perWeek(member ? member.wage : staffWage(state, role)) }),
-      member
-        ? button('Release', () => { releaseStaff(role); }, { class: 'nrl-btn-danger nrl-staff-release' })
-        : button('Hire', () => { hireStaff(role); }, { class: 'nrl-staff-hire-one' }),
-    );
-    if (!member && state.money < STAFF_APPOINTMENT_PRICES[role]) {
-      const hire = row.querySelector('button');
-      if (hire) { hire.disabled = true; hire.title = 'Not enough cash'; }
-    }
-    rows.push(row);
-  }
-  rows.push(attackCoachRow(state));
-  return rows;
-}
-
-/** The roles on the panel: the three, and the attack coach. */
-export const STAFF_ROW_COUNT = STAFF_ROLES.length + 1;
-
-/**
- * The attack coach's row (#326, plan §2.2): one at a time, so the holder and
- * Release, or the four specialities to hire, each with its wage (the Razzle
- * coach needs reputation 50 and says so). Plays bought stay when he goes.
- */
-export function attackCoachRow(state: GameState): HTMLElement {
-  const coach = attackCoach(state);
-  if (coach?.speciality) {
-    const def = ATTACK_COACHES[coach.speciality];
-    return el('div', { class: 'nrl-staff-row', attrs: { 'data-staff': 'attackCoach', 'data-speciality': coach.speciality } },
-      el('div', { class: 'nrl-staff-info' },
-        el('strong', { class: 'nrl-name-wrap', text: `${def.title}: ${coach.name} · appointed` }),
-        el('span', { class: 'nrl-staff-blurb', text: `${def.blurb} Plays you buy stay if he goes.` })),
-      el('span', { class: 'nrl-staff-wage', text: perWeek(coach.wage) }),
-      button('Release', () => { releaseStaff('attackCoach'); }, { class: 'nrl-btn-danger nrl-staff-release' }));
-  }
-  const hires = el('div', { class: 'nrl-staff-hires' }, ...ATTACK_SPECIALITIES.map((sp) => {
-    const def = ATTACK_COACHES[sp];
-    const why = attackCoachRefusal(state, sp) ?? (state.money < STAFF_APPOINTMENT_PRICES[sp] ? 'Not enough cash' : null);
-    // A choice button (SuperCOOKED 52): the speciality, then its wage and fee, or why it's locked.
-    const b = button('', () => { hireAttackCoach(sp); }, { class: 'nrl-staff-hire' });
-    b.append(el('span', { class: 'nrl-staff-hire-name', text: `Hire ${def.short}` }),
-      // A supporters gate reads in two short lines (#983): "Needs 1,800 supporters." / "You have 1,590."
-      ...(why ? why.replace(/\. /g, '.\n').split('\n').map(text => el('small', { text }))
-        : [el('small', { text: perWeek(attackCoachWage(state, sp)) }), el('small', { text: `${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} once` })]));
-    b.setAttribute('data-hire-attack', sp);
-    b.title = why ? `${def.title}: ${why}` : `${def.title} · ${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} once. ${def.blurb}`;
-    if (why) { b.disabled = true; b.setAttribute('data-locked', ''); }
-    return b;
-  }));
-  return el('div', { class: 'nrl-staff-row nrl-staff-row-attack', attrs: { 'data-staff': 'attackCoach' } },
-    el('div', { class: 'nrl-staff-info' },
-      el('strong', { text: 'Attack Coach · one at a time' }),
-      el('span', { class: 'nrl-staff-blurb', text: 'Opens a family of set plays to buy on the Playbook. Plays you buy stay if he goes.' })),
-    hires);
-}
-
-/** The Staff & Board screen's name, in the nav's Office sheet. */
+const STAFF_ROW_COUNT = STAFF_ROLES.length + 1;
 export const STAFF_SCREEN_TITLE = 'Staff & Board';
 
-/**
- * The Staff & Board screen (#344, #350 F1; 3k): the board's objectives and
- * patience on the left, the staff beside them, in the nav's Office sheet. Both
- * used to sit down Finance's scroll. Re-renders on the state change a hire makes.
- */
+const STAFF_CARD_COPY = {
+  assistantCoach: { effect: 'Changes plans at the break on fast-forward, like rival coaches.', iconPath: 'M4 5h16v14H4zM12 5v14M4 12h16' },
+  analyst: { effect: 'Shows rivals’ trailing tactics on next-match cards and rival squad pages.', iconPath: 'M3 5h18v12H3zM8 21h8M12 17v4M7 13l3-3 3 2 4-4' },
+  welfare: { effect: 'Halves grievance and outing risks. Pay asks up to 3% lower.', iconPath: 'M12 21S4 16 4 10a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z' },
+};
+
+const ATTACK_CARD_EFFECT = {
+  direct: 'Block plays, short balls and the blind side.',
+  width: 'Shifts, second-man plays and the cut-out ball.',
+  kicking: 'Cross-field kicks for the corner and chips over the line.',
+  razzle: 'Risky plays off a tap or scrum.',
+};
+
+type StaffCardId = StaffRole | AttackCoachSpeciality;
+
+interface StaffCard {
+  id: StaffCardId;
+  view: CardView;
+  member: StaffMember | undefined;
+  wage: number;
+  fee: number | undefined;
+  reason: string | undefined;
+  act: () => void;
+}
+
+function staffCard(
+  id: StaffCardId,
+  title: string,
+  wage: number,
+  detail: string,
+  act: () => void,
+  options: { member?: StaffMember | undefined; fee?: number | undefined; reason?: string | undefined; effect: string; iconPath?: string; coach?: boolean },
+): StaffCard {
+  const { member, fee, reason } = options;
+  const weekly: CardPrice = { kind: 'cash', amount: wage, rate: 'week' };
+  return {
+    id, member, wage, fee, reason, act,
+    view: {
+      family: 'Club', type: options.coach ? 'Attack coach' : 'Staff', title,
+      ...(options.iconPath ? { iconPath: options.iconPath } : {}),
+      facts: [[member ? `${member.name} · appointed` : `${fmtMoney(wage)}/wk`]],
+      effect: options.effect,
+      ...(member && options.coach && detail ? { hint: detail } : {}),
+      promise: member ? 'Hired' : 'Hire',
+      price: fee === undefined ? weekly : { kind: 'cash', amount: fee, rate: 'once' },
+      ...(reason ? { availability: { kind: 'refused', reason } } : {}),
+      description: [member ? `${member.name} · appointed` : formatCardPrice(weekly), detail].join('. '),
+    },
+  };
+}
+
+function staffCatalogue(state: GameState): { roles: StaffCard[]; coaches: StaffCard[]; coach: StaffMember | null } {
+  const roles = STAFF_ROLES.map((role) => {
+    const def = STAFF[role];
+    const member = state.staff.find((m) => m.role === role);
+    const fee = member ? undefined : STAFF_APPOINTMENT_PRICES[role];
+    return staffCard(role, def.title, member?.wage ?? staffWage(state, role), def.blurb,
+      () => { if (member) releaseStaff(role); else hireStaff(role); },
+      { ...STAFF_CARD_COPY[role], member, fee, reason: fee !== undefined && state.money < fee ? 'Not enough cash' : undefined });
+  });
+  const coach = attackCoach(state);
+  const coaches = coach ? [
+    staffCard('attackCoach', coach.speciality ? ATTACK_COACHES[coach.speciality].title : 'Attack Coach',
+      coach.wage, coach.speciality ? ATTACK_COACHES[coach.speciality].blurb : '', () => { releaseStaff('attackCoach'); },
+      { member: coach, coach: true, effect: 'Plays you buy stay if he goes.' }),
+  ] : ATTACK_SPECIALITIES.map((sp) => {
+    const def = ATTACK_COACHES[sp];
+    const fee = STAFF_APPOINTMENT_PRICES[sp];
+    const reason = attackCoachRefusal(state, sp) ?? (state.money < fee ? 'Not enough cash' : undefined);
+    return staffCard(sp, def.title, attackCoachWage(state, sp), def.blurb, () => { hireAttackCoach(sp); },
+      { fee, reason, coach: true, effect: ATTACK_CARD_EFFECT[sp] });
+  });
+  return { roles, coaches, coach };
+}
+
+function staffAction(card: StaffCard, onArm: (cancel: () => void) => void): HTMLElement {
+  const label = card.member ? 'Release' : 'Hire';
+  let armedAt: number | undefined;
+  const act = button(label, () => {
+    if (!card.member) { card.act(); return; }
+    if (armedAt === undefined) {
+      armedAt = performance.now();
+      act.textContent = 'Really release?';
+      act.classList.add(ARMED_CLASS);
+      onArm(armGuard(() => {
+        armedAt = undefined;
+        act.textContent = label;
+        act.classList.remove(ARMED_CLASS);
+      }));
+      return;
+    }
+    if (armedTap(performance.now() - armedAt)) card.act();
+  }, { class: card.member ? 'nrl-btn-danger' : 'nrl-btn-primary' });
+  act.setAttribute('data-staff-action', card.id);
+  act.disabled = !!card.reason;
+  if (card.fee !== undefined) act.replaceChildren('Hire · ', priceBadge({ kind: 'cash', amount: card.fee }, 'long'));
+
+  return el('div', { class: 'nrl-shop-bar' },
+    el('div', { class: 'nrl-shop-summary' }, el('b', { text: card.view.title }),
+      el('p', { class: 'nrl-shop-detail', text: `${card.member ? `${card.member.name} · appointed · ` : ''}${card.fee === undefined ? '' : `${fmtMoney(card.fee)} once · `}${fmtMoney(card.wage)}/wk` }),
+      ...(card.reason ? [el('p', { class: 'nrl-shop-reason', text: card.reason })] : [])),
+    act);
+}
+
 export function openStaffScreen(): HTMLElement {
   ensureBoardStyles();
-  const left = el('div', { class: 'nrl-staff-board' });
+  ensureCardShopStyles();
+  const board = el('div', { class: 'nrl-staff-board nrl-shop-scroll' });
   const label = el('div', { class: 'nrl-label nrl-staff-label' });
-  const list = el('div', { class: 'nrl-staff-list' });
-  // Hire and Release share a spot: the second tap of a double tap must not undo the first (#598).
-  guardDoubleTap(list);
+  const list = el('div', { class: 'nrl-staff-list nrl-shop-scroll' });
+  const bar = el('div', { class: 'nrl-staff-bar' });
+  const staff = el('div', { class: 'nrl-staff-col' }, label, list, bar);
+  let selected: StaffCardId | undefined;
+  let cancelConfirm: (() => void) | undefined;
+  let panel: 'staff' | 'board' = 'staff';
+  const tabs = segmented([{ id: 'staff', label: 'Staff' }, { id: 'board', label: 'Board' }], panel, (id) => {
+    cancelConfirm?.();
+    selected = undefined;
+    panel = id;
+    tabs.set(id);
+    render();
+  }, { label: 'Staff & Board section' });
+  const sheet = el('div', { class: 'nrl-screen nrl-staff nrl-card-shop' },
+    screenHead(STAFF_SCREEN_TITLE, { controls: [tabs.el] }), staff, board);
+  guardDoubleTap(sheet);
+
   const render = (): void => {
-    const s = getState();
-    left.replaceChildren(buildObjectivesSection(s));
-    label.textContent = `Staff · ${s.staff.length} of ${STAFF_ROW_COUNT} hired · wages paid with running costs`;
-    list.replaceChildren(...staffRows(s));
+    const state = getState();
+    staff.hidden = panel !== 'staff';
+    board.hidden = panel !== 'board';
+    board.replaceChildren(buildObjectivesSection(state));
+    if (staff.hidden) return;
+
+    const { roles, coaches, coach } = staffCatalogue(state);
+    if (selected && ![...roles, ...coaches].some((card) => card.id === selected)) {
+      selected = coach?.speciality === selected ? 'attackCoach' : undefined;
+    }
+    const showAction = (card?: StaffCard): void => {
+      cancelConfirm?.();
+      cancelConfirm = undefined;
+      const focused = document.activeElement === bar.querySelector('[data-staff-action]');
+      bar.replaceChildren(...(card ? [staffAction(card, (cancel) => { cancelConfirm = cancel; })] : []));
+      if (focused) bar.querySelector<HTMLElement>('[data-staff-action]')?.focus();
+    };
+    const face = (card: StaffCard): HTMLElement => {
+      const node = cardFace(card.view, {
+        selected: selected === card.id,
+        onSelect: () => {
+          markShopCard(list.querySelector('[data-selected]'), false);
+          selected = card.id;
+          markShopCard(node, true);
+          showAction(card);
+        },
+      });
+      node.setAttribute('data-staff-card', card.id);
+      if (roles.includes(card)) node.setAttribute('data-staff', card.id);
+      if (!coach && coaches.includes(card)) node.setAttribute('data-hire-attack', card.id);
+      return node;
+    };
+
+    label.textContent = `Staff · ${state.staff.length} of ${STAFF_ROW_COUNT} hired`;
+    list.replaceChildren(
+      el('div', { class: 'nrl-shop-grid' }, ...roles.map(face)),
+      el('section', { class: 'nrl-staff-coaches', attrs: { 'data-staff': 'attackCoach', ...(coach?.speciality ? { 'data-speciality': coach.speciality } : {}) } },
+        el('h3', { class: 'nrl-label', text: 'Attack Coach · one at a time' }),
+        el('p', { class: 'nrl-shop-detail', text: 'Opens a family of set plays to buy on the Playbook. Plays you buy stay if he goes.' }),
+        el('div', { class: 'nrl-shop-grid' }, ...coaches.map(face))));
+    showAction([...roles, ...coaches].find((card) => card.id === selected));
   };
   render();
-  const sheet = el('div', { class: 'nrl-screen nrl-staff' }, left, el('div', { class: 'nrl-staff-col' }, label, list));
   const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
-  return openScreen(sheet, off, 'staff');
+  return openScreen(sheet, () => { cancelConfirm?.(); off(); }, 'staff');
 }
 
 /** Game-over modal (a full-time-style card). Stays until "New club"; the save is kept in its slot. */
@@ -248,9 +327,6 @@ function ensureBoardStyles(): void {
 }
 
 export const BOARD_CSS = `
-/* 3k: the board on the left (280), the staff beside it; each side scrolls inside itself. */
-.nrl-screen.nrl-staff { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; }
-.nrl-staff-board { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-board { display: flex; flex-direction: column; gap: 6px; }
 .nrl-board .nrl-board-title { margin: 0; letter-spacing: 0.04em; line-height: 30px; white-space: normal; }
 .nrl-board-patience { display: flex; align-items: center; gap: 8px; }
@@ -272,31 +348,12 @@ export const BOARD_CSS = `
 .nrl-board-status-failed, .nrl-board-status-off-track { color: var(--nrl-neg); }
 .nrl-board-status-pending { color: var(--nrl-muted); }
 .nrl-board-empty { color: var(--nrl-muted); margin: 4px 0; }
-.nrl-staff-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.nrl-staff-label { min-height: 30px; display: flex; align-items: center; flex: 0 0 auto; }
-.nrl-staff-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.nrl-staff-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--nrl-button); box-sizing: border-box; }
-.nrl-staff-info { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.nrl-staff-info strong { font-size: 0.875rem; font-weight: 600; }
-.nrl-staff-blurb { font-size: 0.75rem; color: var(--nrl-muted); }
-.nrl-staff-wage { flex: 0 0 auto; font-family: var(--nrl-f-num); font-size: 0.75rem; color: var(--nrl-text-2); white-space: nowrap; }
-.nrl-staff-row .nrl-btn { flex: 0 0 auto; min-height: 40px; border-radius: 10px; padding: 0 14px; font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-/* SuperCOOKED 52: Hire outlined, Release raised with the destructive colour in its words. */
-.nrl-staff-row .nrl-btn.nrl-staff-hire-one, .nrl-staff-row .nrl-btn.nrl-staff-hire { background: transparent; border: 1px solid color-mix(in srgb, var(--nrl-text) 35%, transparent); color: var(--nrl-text); }
-.nrl-staff-row .nrl-btn.nrl-staff-hire-one { padding: 0 16px; }
-.nrl-staff-row .nrl-btn.nrl-staff-hire-one:active:not(:disabled), .nrl-staff-row .nrl-btn.nrl-staff-hire:active:not(:disabled) { background: var(--nrl-raised); }
-.nrl-staff-row .nrl-btn.nrl-staff-release { background: var(--nrl-raised); color: var(--nrl-neg); }
-@media (pointer: coarse) { .nrl-staff-row .nrl-btn { min-height: 44px; } }
-/* The attack coach (#326): his four specialities under the row's words, two or four across. */
-.nrl-staff-row-attack { flex-wrap: wrap; }
-.nrl-staff-row-attack .nrl-staff-info { flex-basis: 100%; }
-.nrl-staff-hires { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr)); gap: 6px; }
-.nrl-staff-row .nrl-btn.nrl-staff-hire { min-height: 52px; padding: 3px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; min-width: 0; background: var(--nrl-panel); border-color: var(--nrl-line); }
-.nrl-staff-hire-name { font-size: 0.75rem; white-space: nowrap; }
-.nrl-staff-hire small { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.nrl-staff-hire[data-locked] { opacity: 0.55; cursor: default; }
-.nrl-staff-hire[data-locked] small { color: var(--nrl-neg); }
-@media (max-width: 700px) { .nrl-screen.nrl-staff { grid-template-columns: 230px minmax(0, 1fr); gap: 12px; } }
+.nrl-staff-col { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.nrl-staff-col[hidden], .nrl-staff-board[hidden] { display: none; }
+.nrl-staff .nrl-seg .nrl-btn { min-height: 44px; }
+.nrl-staff-label { margin: 0 0 2px 8px; }
+.nrl-staff-coaches { padding-top: 8px; border-top: 1px solid var(--nrl-line); }
+.nrl-staff-coaches > h3, .nrl-staff-coaches > p { margin: 0 8px 2px; }
 
 /* SuperCOOKED 63: the sacked card, navy with a red edge, centred. */
 .nrl-modal.nrl-sacked-modal { width: min(540px, calc(100vw - 24px)); max-width: none; border-radius: 18px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--nrl-alert) 45%, transparent); }
