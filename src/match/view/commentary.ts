@@ -30,6 +30,7 @@ import { ROLES } from '../league/roles';
 import { COUNTERS } from '../league/counters';
 import { styleFit } from '../league/fit';
 import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics, PACK, BACKS, PRESET_LABEL } from '../league/presets';
+import { ordinal } from '../../utils/ordinal';
 
 /**
  * Characters a ticker line stays within. At 844×390 the commentary strip is
@@ -324,13 +325,6 @@ export const SPELL_MINUTES = 6;
 export const CLOSE_LATE_MINUTES = 4;
 /** A margin a converted try can wipe out. */
 const CLOSE_MARGIN = 6;
-
-/** "3rd", "12th": a match minute in words. */
-function ordinalOf(n: number): string {
-  const t = n % 100;
-  const suffix = t >= 11 && t <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
-  return `${n}${suffix}`;
-}
 
 /** A count of tries in words ("four tries to three"). */
 function countWord(n: number): string {
@@ -678,7 +672,7 @@ export class Commentator {
         const since = m.scoredAt[side];
         return since === null
           ? say('memory:yet-to-score', { team: this.words[side] })
-          : say('memory:drought', { team: this.words[side], n: ordinalOf(Math.floor(since) + 1), m: String(m.score[side]) });
+          : say('memory:drought', { team: this.words[side], n: ordinal(Math.floor(since) + 1), m: String(m.score[side]) });
       }
     }
     return [];

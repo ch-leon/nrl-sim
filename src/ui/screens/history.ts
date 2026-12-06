@@ -13,6 +13,7 @@ import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fm
 import { FINALS_ROUNDS } from '../../systems/fixtures';
 import { competitionHonours } from '../../systems/competitionRewards';
 import { roundLabel } from '../../systems/matchday';
+import { ordinal } from '../../utils/ordinal';
 
 /** The top eight make the finals (systems/fixtures finalsSeeds). */
 const FINALS_TEAMS = 8;
@@ -142,18 +143,6 @@ export function seasonEndToastKind(
   if (entry.premiership) return 'success';
   if (entry.ladderPosition > 0 && entry.ladderPosition <= 8) return 'info';
   return 'info';
-}
-
-function ordinal(n: number): string {
-  const abs = Math.abs(n);
-  const mod100 = abs % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  switch (abs % 10) {
-    case 1: return `${n}st`;
-    case 2: return `${n}nd`;
-    case 3: return `${n}rd`;
-    default: return `${n}th`;
-  }
 }
 
 /** History entries newest-first for display. */

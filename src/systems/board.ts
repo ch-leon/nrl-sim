@@ -18,6 +18,7 @@ import { fmtMoney } from '../utils/money';
 import { BOARD, PRIZE, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers, scaledMoney } from '../config';
 import { repayBoardLoan } from './contracts';
 import { REP_MAX } from './league';
+import { ordinal } from '../utils/ordinal';
 
 /** Facts about the season just played, supplied by the fixtures season hook. */
 export interface SeasonOutcome {
@@ -29,12 +30,6 @@ export interface SeasonOutcome {
   playedGrandFinal: boolean;
   premiership: boolean;
 }
-
-const ordinal = (n: number): string => {
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`;
-};
 
 /** Finals prize money for a season (0 if the club missed the finals). */
 export function finalsPrize(o: Pick<SeasonOutcome, 'finalsPlayed' | 'playedGrandFinal' | 'premiership'>): number {
