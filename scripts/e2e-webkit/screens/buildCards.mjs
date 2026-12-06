@@ -81,6 +81,7 @@ export async function runBuildCards(browser) {
         const paddock = page.locator(card('trainingPaddock'));
         assert.match(await paddock.textContent(), /Chase the Ute and Hot Potato/);
         assert.ok(await paddock.locator('.nrl-loop-icon').count());
+        assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
         await paddock.click();
         assert.equal(await paddock.getAttribute('aria-pressed'), 'true');
         const pane = page.locator('.nrl-build-browser');

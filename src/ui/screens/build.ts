@@ -618,7 +618,7 @@ export const BUILD_CSS = `
 @media (min-width: 1100px) { .nrl-build-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .nrl-build-menu .nrl-screen-tools { overflow: visible; flex-wrap: wrap; justify-content: flex-end; }
 .nrl-build-menu .nrl-screen-tools > :first-child { margin-left: 0; }
-.nrl-build-menu .nrl-seg > .nrl-btn { min-height: 44px; min-width: 44px; }
+.nrl-build-menu .nrl-seg > .nrl-btn { min-height: 44px; min-width: 44px; padding-inline: 10px; }
 @media (max-width: 600px) {
   .nrl-build-menu .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
   .nrl-build-menu .nrl-screen-titles { width: 100%; }
@@ -630,7 +630,15 @@ export const BUILD_CSS = `
   gap: 16px 12px; align-items: start; overflow: visible; padding: 16px 8px 8px;
 }
 .nrl-build-card-slot { display: grid; gap: 4px; min-width: 0; }
-.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-promise { color: var(--nrl-pos); }
+.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; }
+.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-label { min-width: 0; white-space: normal; }
+.nrl-build-card-slot [data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
+.nrl-build-card-slot [data-built] .nrl-cardpart-icon { opacity: 1; }
+.nrl-build-card-slot [data-built] .nrl-cardpart-promise,
+.nrl-build-card-slot [data-built] .nrl-cardpart-reason { color: var(--nrl-pos); }
+@media (max-height: 450px) {
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 188px; }
+}
 .nrl-build-bar[hidden] { display: none; }
 .nrl-build-bar {
   flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
