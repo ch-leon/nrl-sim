@@ -81,6 +81,7 @@ What's in the game, with the PR that added each.
 - **Shared card parts.** Card Week and the management sim share a face, mini card, back and price badge. Player frames follow the star bands, with a Gold holo at five stars. [PR #1118](https://github.com/ch-leon/nrl-sim/pull/1118)
 
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
+- **Build Cards.** Build starts in List and remembers your view on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds.
 - **Recruit Cards.** Recruit opens in List by default and remembers your choice of Cards or List on this device. Pick a card to see the fee and cap hit, open his player page, or sign with Undo. [PR #1124](https://github.com/ch-leon/nrl-sim/pull/1124)
 
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)

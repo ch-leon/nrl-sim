@@ -60,6 +60,8 @@ export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
 export const LOG_MODE_KEY = 'nrlsim.logMode';
 /** Recruit's Cards / List preference on this device. */
 export const RECRUIT_VIEW_KEY = 'nrlsim.recruitView';
+/** Build's Cards / List preference on this device. */
+export const BUILD_VIEW_KEY = 'nrlsim.buildView';
 
 /** Original payloads preserved before migration/repair, scoped to a slot and career. */
 export function recoveryKey(slot: number): string {
