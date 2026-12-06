@@ -88,10 +88,26 @@ function chanceLine(e: Extract<EventEffect, { kind: 'chance' }>, opts?: { welfar
  * own, so a risk never reads like a cost that always comes. `sure` is '' when the
  * choice has only chances.
  */
-export function describeChoice(effects: readonly EventEffect[], opts?: { welfare?: boolean }): { sure: string; risks: string[] } {
-  const sure = effectParts(effects.filter((e) => e.kind !== 'chance'), opts);
+export function describeChoice(
+  effects: readonly EventEffect[],
+  opts?: { welfare?: boolean; cashBadge?: boolean },
+): { sure: string; risks: string[]; cash?: number; cashRate?: { amount: number; rate: 'week' | 'win' } } {
+  const certain = effects.filter((e) => e.kind !== 'chance');
+  const sure = effectParts(certain.filter((e) => !opts?.cashBadge || e.kind !== 'money'), opts);
   const risks = effects.flatMap((e) => (e.kind === 'chance' ? [chanceLine(e, opts)] : []));
-  return { sure: sure.length > 0 ? sure.join(' · ') : risks.length > 0 ? '' : 'no effect', risks };
+  const cash = opts?.cashBadge ? certain.flatMap((e) => e.kind === 'money' ? [e.amount] : []) : [];
+  // Keep the duration and trigger in the Sure line for payments that arrive later.
+  const rates = opts?.cashBadge ? certain.flatMap((e) => {
+    if (e.kind !== 'modifier' || e.trigger === 'loss') return [];
+    const rate = e.trigger === 'weekly' ? 'week' as const : 'win' as const;
+    return e.effects.flatMap((effect) => effect.kind === 'money' ? [{ amount: effect.amount, rate }] : []);
+  }) : [];
+  return {
+    sure: sure.length > 0 ? sure.join(' · ') : risks.length > 0 || cash.length > 0 ? '' : 'no effect',
+    risks,
+    ...(cash.length ? { cash: cash.reduce((total, amount) => total + amount, 0) } : {}),
+    ...(rates.length === 1 ? { cashRate: rates[0]! } : {}),
+  };
 }
 
 function effectParts(effects: readonly EventEffect[], opts?: { welfare?: boolean }): string[] {

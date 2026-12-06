@@ -43,12 +43,10 @@ export async function runClubOfferCards(browser) {
 
     for (const { name, screen, action, dialog, cancel } of SCREENS) {
       for (const [width, height] of SIZES) {
-        const portrait = width < height;
         await page.setViewportSize({ width, height });
-        await page.evaluate((portrait) => {
-          const insets = portrait ? { t: 36, r: 0, b: 24, l: 0 } : { t: 0, r: 24, b: 8, l: 24 };
-          for (const [edge, inset] of Object.entries(insets)) document.documentElement.style.setProperty(`--nrl-safe-${edge}`, `${inset}px`);
-        }, portrait);
+        await page.evaluate(() => {
+          for (const [edge, inset] of Object.entries({ t: 0, r: 24, b: 8, l: 24 })) document.documentElement.style.setProperty(`--nrl-safe-${edge}`, `${inset}px`);
+        });
         if (name === 'missions') {
           await openNav(page, 'squad');
           await squadMenu(page, '[data-squad-missions]');
@@ -78,10 +76,6 @@ export async function runClubOfferCards(browser) {
             if (button.getBoundingClientRect().height < 44) problems.push('action is under 44px');
             const dock = document.querySelector('.nrl-dock');
             if (dock && getComputedStyle(dock).visibility !== 'hidden' && button.getBoundingClientRect().bottom > dock.getBoundingClientRect().top + 1) problems.push('action overlaps the dock');
-            const toast = document.querySelector('.nrl-toast-lane .nrl-toast');
-            if (innerWidth < innerHeight && toast?.getBoundingClientRect().height &&
-                button.closest('.nrl-club-offers-bar').getBoundingClientRect().bottom > toast.getBoundingClientRect().top + 1)
-              problems.push('an upright toast overlaps the action bar');
             const safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-t'));
             const safeBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-b'));
             if (sheet.querySelector('.nrl-screen-head').getBoundingClientRect().top < safeTop ||

@@ -8,7 +8,7 @@ export type CardCurrencyAmount = { kind: 'currency'; currency: ClubCurrency; amo
 
 type CardPricePart =
   | { kind: 'free' }
-  | { kind: 'cash'; amount: number; was?: number; rate?: 'week' | 'once' }
+  | { kind: 'cash'; amount: number; was?: number; rate?: 'week' | 'win' | 'once' }
   | { kind: 'pays' | 'gain' | 'short'; amount: number }
   | CardCurrencyAmount;
 
@@ -33,6 +33,7 @@ function priceText(part: CardPricePart, long: boolean): string {
     case 'short': return `Need ${amount}`;
     case 'cash':
       if (part.rate === 'week') return `${amount}${long ? ' per week' : '/wk'}`;
+      if (part.rate === 'win') return `${amount}${long ? ' per win' : '/win'}`;
       return part.rate === 'once' ? `${amount} once` : amount;
   }
 }

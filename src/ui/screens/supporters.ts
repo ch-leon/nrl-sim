@@ -330,7 +330,7 @@ export function openSupportersScreen(): HTMLElement | null {
   }
 
   const screen = el('div', { class: 'nrl-screen nrl-drills nrl-supporters nrl-club-offers', attrs: { 'data-supporters-screen': '' } },
-    screenHead(SUPPORTERS_TITLE, { sub, close: true }),
+    screenHead(SUPPORTERS_TITLE, { sub }),
     el('div', { class: 'nrl-sup-body' }, daysCol, info),
     bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });

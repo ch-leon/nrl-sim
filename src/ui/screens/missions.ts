@@ -527,7 +527,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
 
   const lead = back ? [backButton(from?.label ?? 'Squad', back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-missions nrl-club-offers', attrs: { 'data-missions-screen': '' } },
-    screenHead('Missions', { lead, sub, close: !back }),
+    screenHead('Missions', { lead, sub }),
     el('div', { class: 'nrl-missions-body' }, left, right),
     bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });

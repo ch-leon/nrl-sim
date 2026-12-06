@@ -2,11 +2,13 @@ vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
   advanceAsk, advancesLeft, decisionViews, deadlineText, keepAdvancingLabel, longAdvanceQuestion, pendingDecisionCount,
-  CONFIRM_SPAN,
+  CONFIRM_SPAN, decisionCard,
 } from '../../src/ui/decisions';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import { absWeek, plantPending } from '../../src/systems/events';
 import { EVENTS } from '../../src/config';
+import { StubNode } from './stubDom';
+import { coachDocument } from './coachDom';
 
 beforeEach(() => {
   createNewGame('Test Club', 1);
@@ -45,6 +47,23 @@ describe('decisionViews (#345, #346)', () => {
     setState({ eventDeck: { ...s.eventDeck, pending: [...s.eventDeck.pending, { ...s.eventDeck.pending[0]!, id: 'x', cardId: 'gone' }] } });
     expect(decisionViews(getState()).map((v) => v.id)).toEqual(['fanDay-show']);
     expect(pendingDecisionCount(getState())).toBe(2);
+  });
+
+  it('puts cash, income and rates on badges and keeps the term in the sure line', () => {
+    getState().squad[0]!.age = 20;
+    expect(plantPending('homesick')).toBe(true);
+    expect(plantPending('merchDeal')).toBe(true);
+    const views = decisionViews(getState());
+    const homesick = views.find((v) => v.id === 'homesick-show');
+    const merch = views.find((v) => v.id === 'merchDeal-show');
+    expect(homesick!.choices).toMatchObject([
+      { sure: 'morale +15', price: { kind: 'cash', amount: -2000 } },
+      { price: { kind: 'free' }, isDefault: true },
+    ]);
+    expect(merch!.choices).toMatchObject([
+      { price: { kind: 'gain', amount: 7000 } },
+      { sure: '+$900 a week for 12 weeks', price: { kind: 'cash', amount: 900, rate: 'week' } },
+    ]);
   });
 });
 
@@ -115,6 +134,7 @@ it('every event card shows Mick’s portrait and comment', async () => {
   const { EVENT_CARDS } = await import('../../src/data/events');
   const { EVENT_COMMENTS, COACH_NAME } = await import('../../src/ui/coachVoice');
   coachDocument();
+  Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
   try {
     for (const { id: cardId } of EVENT_CARDS) {
       const comment = EVENT_COMMENTS[cardId];
@@ -131,5 +151,31 @@ it('every event card shows Mick’s portrait and comment', async () => {
       expect(blocks[0]!.textContent).toContain(comment);
       expect(blocks[0]!.all().some((n) => n.tagName === 'IMG')).toBe(true);
     }
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('renders choice buttons with their price, default and Welfare Manager risk', () => {
+  coachDocument();
+  Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
+  try {
+    plantPending('baliTrip');
+    setState({ staff: [{ role: 'welfare', name: 'Pat Doyle', wage: 700, hiredSeason: 1 }] });
+    const [view] = decisionViews(getState());
+    const choose = vi.fn();
+    const card = decisionCard(view!, choose) as unknown as StubNode;
+    const [go, cancel] = card.querySelectorAll('[data-event-choice]');
+    expect(go!.tagName).toBe('BUTTON');
+    expect(go!.getAttribute('data-family')).toBe('Special');
+    expect(go!.querySelector('[data-tone="positive"]')?.textContent).toBe('Sure: squad morale +6');
+    expect(go!.querySelector('[data-tone="caution"]')?.textContent).toContain('12.5% risk: a 2-3 week ban, −$2,500');
+    expect(go!.querySelector('[data-price-tone="free"]')?.textContent).toBe('Free');
+    expect(cancel!.querySelector('.nrl-cardpart-band-word')?.textContent).toBe('Default');
+    go!.click();
+    expect(choose).toHaveBeenCalledTimes(1);
+    expect(choose).toHaveBeenCalledWith(view!.id, 0);
+
+    const waiting = decisionCard({ ...view!, waiting: true }, choose) as unknown as StubNode;
+    expect(waiting.querySelectorAll('[disabled]')).toHaveLength(2);
+    expect(waiting.textContent).toContain("Confirm next season's league");
   } finally { vi.unstubAllGlobals(); }
 });

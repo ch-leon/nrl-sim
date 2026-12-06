@@ -1,6 +1,6 @@
 // tests/ui/screens/sponsors.test.ts — Office ▸ Sponsors (#1023) on the stand-in DOM, on a
 // saved week-6 Local League career: the sign spaces and what the next board level adds,
-// the Snags and this week's sit-down, the eight rows with gag, dollars, perk and state;
+// the Snags and this week's sit-down, the eight cards with dollars, perk and state;
 // the greyed list with no board; each reason in plain words; two sit-downs that sign
 // Dazza's, with Cancel, the News line and a reload; what the sponsors have paid and Big
 // Reg's Smarts; Card Week careers with no screen; the Build copy and the Guide; and
@@ -69,6 +69,7 @@ let toasts: Events['ui:notify'][] = [];
 
 beforeEach(() => {
   stubDocument();
+  Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
   vi.stubGlobal('HTMLElement', StubNode);
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -114,7 +115,7 @@ describe('the screen', () => {
     expect(card.querySelector('[data-term-by]')!.words()).toContain('Week 8');
     expect(q('[data-back]')!.words()).toContain('Sponsors');
     q('[data-back]')!.click();
-    expect(row('crackinBacks').attrs['aria-checked']).toBe('true');
+    expect(row('crackinBacks').attrs['aria-pressed']).toBe('true');
 
     loadState(settleMissionOffers(offered, { final: true, longInjury: false }).state);
     expect(q('[data-sponsor-lunch-offer]')).toBeNull();
@@ -136,11 +137,10 @@ describe('the screen', () => {
     expect(text('[data-sponsors-info]')).toContain('You turn up with a tray of snags');
   });
 
-  it('lists the eight sponsors with a gag, dollars at the club\'s league, the perk and the state', () => {
+  it('lists the eight sponsors with dollars at the club\'s league, the perk and the state', () => {
     install({ sponsors: { quests: { winDerby: 0, outreachDays: 1, physioCentre: 0 } } });
     openSponsorsScreen();
     expect(body().querySelectorAll('[data-sponsor]').map(n => n.attrs['data-sponsor'])).toEqual([...SPONSOR_IDS]);
-    for (const id of SPONSOR_IDS) expect(row(id).textContent).toContain(SPONSOR_GAGS[id]);
     const pays = (id: string): string => row(id).querySelector('[data-sponsor-pays]')!.textContent;
     expect(SPONSOR_IDS.map(pays)).toEqual(['$160 a match', '$320 a home game', '$400 a win', 'No cash', '$160 a match', '$240 a match', '$240 a match', '$480 a match']);
     const perk = (id: string): string => row(id).querySelector('[data-sponsor-perk]')!.textContent;
@@ -172,6 +172,42 @@ describe('the screen', () => {
     expect(row('shedsFm').querySelector('[data-sponsor-bar]')).toBeNull();
   });
 
+  it('uses shared Club cards and puts the selected sponsor’s gag and full price in the bottom bar', () => {
+    install();
+    const screen = openSponsorsScreen() as unknown as StubNode;
+    const cards = screen.querySelectorAll('[data-sponsor]');
+    for (const id of SPONSOR_IDS) {
+      const card = row(id);
+      expect(card.tagName).toBe('BUTTON');
+      expect(card.classList.contains('nrl-cardpart-face')).toBe(true);
+      expect(card.attrs['data-family']).toBe('Club');
+      expect(card.attrs['data-tier']).toBeUndefined();
+      expect(card.querySelector('.nrl-cardpart-tag')?.textContent).toBe(SPONSORS[id].what);
+      expect(card.textContent).not.toContain(SPONSOR_GAGS[id]);
+    }
+    expect(cards).toHaveLength(8);
+    const action = screen.querySelector('.nrl-spon-action')!;
+    expect(screen.children[screen.children.length - 1]).toBe(action);
+    const dazza = row('dazzasUtes');
+    expect(dazza.attrs['aria-label']).toContain('15 Snags');
+    expect(dazza.querySelector('[data-price-form]')?.attrs['data-price-form']).toBe('short');
+    dazza.click();
+    expect(row('dazzasUtes').attrs['aria-pressed']).toBe('true');
+    expect(action.querySelector('[data-sponsors-gag]')?.textContent).toBe(SPONSOR_GAGS.dazzasUtes);
+    expect(action.querySelector('[data-price-form="long"]')?.textContent).toContain('15 Snags');
+    expect(sitButton().disabled).toBe(false);
+
+    const sheds = row('shedsFm');
+    expect(sheds.attrs['aria-disabled']).toBe('true');
+    expect(sheds.querySelector('[data-price-form]')).toBeNull();
+    sheds.click();
+    expect(row('shedsFm').attrs['aria-pressed']).toBe('true');
+    expect(action.querySelector('[data-sponsors-gag]')?.textContent).toBe(SPONSOR_GAGS.shedsFm);
+    expect(action.querySelector('[data-sponsors-status]')?.textContent).toBe(why('shedsFm'));
+    expect(action.querySelector('[data-price-form]')).toBeNull();
+    expect(sitButton().disabled).toBe(true);
+  });
+
   it('the pizza quest names the rival to beat, and says a finals win counts', () => {
     install();
     const s = getState();
@@ -190,7 +226,7 @@ describe('the screen', () => {
     expect(text('[data-sponsors-spaces]')).toBe('No Sponsor Board, so no sign spaces. A level 1 board holds 3 signs.');
     expect(text('[data-sponsors-week]')).toBe('No sit-downs until there\'s a Sponsor Board.');
     for (const id of SPONSOR_IDS) {
-      expect(row(id).className).toContain('nrl-drills-locked');
+      expect(row(id).attrs['data-state']).toBe('refused');
       expect(row(id).attrs['data-sponsor-state']).toBe('no-board');
     }
     expect(why('dazzasUtes')).toBe('Needs a Sponsor Board');
