@@ -52,7 +52,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
 
   const render = (state: GameState): void => {
     const cw = state.cardWeek;
-    tray.toggleAttribute('data-card-career', !!cw && !state.sacked);
+    tray.toggleAttribute('data-card-career', !!cw);
     if (!cw) return;
     const waiting = cw.offers.length;
     const why = pickBlocked(state) ?? (advanceInProgress() ? 'Finish the current week first.' : null);

@@ -305,6 +305,13 @@ describe('the hand tray', () => {
     setState({ cardWeek: { ...s.cardWeek!, starterLeft: 0, owed: 0, offers: [] } });
     expect(waiting.disabled).toBe(true);
     expect(waiting.words()).toMatch(/Next pick after R\d+/);
+    setState({ sacked: { season: s.season, reason: 'Board patience ran out.' } });
+    closeScreen();
+    expect(view.hidden).toBe(false);
+    expect(view.hasAttribute('data-card-career')).toBe(true);
+    expect(waiting.words()).toContain('The board has sacked the coach.');
+    view.querySelector('[data-tray-in-play]')!.click();
+    expect(body().querySelector('[data-cards-screen]')).not.toBeNull();
     nav.destroy();
   });
 
