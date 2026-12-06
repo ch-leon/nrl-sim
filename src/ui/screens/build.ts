@@ -631,10 +631,10 @@ export const BUILD_CSS = `
 }
 .nrl-build-card-slot { display: grid; gap: 4px; min-width: 0; }
 .nrl-build-card-slot .nrl-cardpart-body { grid-template-columns: minmax(0, 1fr); }
-.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; }
+.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; align-items: baseline; }
 .nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-label { min-width: 0; white-space: normal; }
-.nrl-build-card-slot [data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
-.nrl-build-card-slot [data-built] .nrl-cardpart-icon { opacity: 1; }
+.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
+.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-icon { opacity: 1; }
 .nrl-build-card-slot [data-built] .nrl-cardpart-promise,
 .nrl-build-card-slot [data-built] .nrl-cardpart-reason { color: var(--nrl-pos); }
 @media (max-height: 450px) {
