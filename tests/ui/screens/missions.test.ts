@@ -17,12 +17,15 @@ import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { MISSIONS, type MissionId } from '../../../src/data/missions';
 import { starsForOverall } from '../../../src/data/player';
 import { bestPlayerId, firstGradeIds, missionBlockText, previewMission } from '../../../src/systems/missions';
+import { missionOfferNotices } from '../../../src/systems/missionOffers';
 import { applyGear, grantGear, previewGear } from '../../../src/systems/gear';
 import { SQUAD_CSS } from '../../../src/ui/screens/squad';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
+import { createHud } from '../../../src/ui/hud';
+import { initNewsInbox, NewsInbox, openInboxScreen } from '../../../src/ui/inbox';
 import { starsLabel } from '../../../src/ui/parts';
 import { reservationText, tripLabel, tripLine, tripShort } from '../../../src/ui/playerReservations';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
@@ -475,21 +478,35 @@ describe('who is away, elsewhere', () => {
     expect(tripLabel({ id: 'x', title: "Big Mick's Break the Line" })).toBe('Contest');
   });
 
-  it('the Events list shows the open offers with the weeks left, and whoever is out, and opens Missions', () => {
+  it('the Club Events card shows mission deadlines and View all opens the matching offer first', () => {
     install({ smarts: 0 });
-    openEvents();
+    const hud = createHud({ onEvents: openEvents });
+    const alert = q('[data-home-events]')!;
+    expect(alert.hidden).toBe(false);
+    expect(alert.words()).toContain('Open the New Roundabout · Take it by Week 8');
+    expect(alert.words()).toContain('Two Weeks on the Bush Bus · Take it by Week 8');
+    alert.click();
+    expect(q('[data-events-list]')!.children[0]?.attrs['data-mission-event']).toBe('offer:roundabout');
     const rows = body().querySelectorAll('[data-mission-event]');
     expect(rows.map(r => r.attrs['data-mission-event'])).toEqual(['offer:roundabout', 'offer:bushBus']);
     expect(rows[0]!.words()).toContain('On offer · take it by Week 8 · 3 weeks left');
     expect(rows[1]!.words()).toContain('Need 16 more Smarts.');
-    rows[0]!.querySelector('[data-open-missions]')!.click();
-    expect(screen()).not.toBeNull();
+    const openBus = rows[1]!.querySelector('[data-open-missions]')!;
+    expect(openBus.textContent).toBe('Open mission');
+    openBus.click();
+    expect(q('[data-mission-offer]')).toBe(offerCard('bushBus'));
+    expect(q('[data-term-by]')!.words()).toContain('Week 8');
+    q('[data-back]')!.click();
+    expect(q('[data-events-list]')).not.toBeNull();
+    q('[data-mission-event="offer:roundabout"]')!.querySelector('[data-open-missions]')!.click();
     // Send him, and the Events list names him and his week back.
     send('roundabout');
     pick(ace().id);
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     closeScreen();
     expect(missionEventRows(getState())[0]).toEqual({ key: 'away:roundabout', name: 'Open the New Roundabout', detail: `${ace().name} is away · back Week ${getState().week + 1}` });
+    expect(alert.words()).not.toContain('Open the New Roundabout');
+    hud.destroy();
   });
 });
 
@@ -610,17 +627,42 @@ describe('Show and Tell (#1001)', () => {
   const snagsIn = (n: StubNode): string | undefined => n.querySelector('[data-currency="snags"]')?.querySelector('.nrl-num')?.textContent;
 
   /** The week-6 career with a Canteen, Show and Tell on offer, and `snags`. */
-  function installTell(snags = 90): void {
-    install({ offers: [], extra: s => {
+  function installTell(snags = 90, offers: MissionId[] = []): void {
+    install({ offers, extra: s => {
       const now = count(s);
       return {
         facilities: [...s.facilities.filter(f => f.defId !== 'canteen'), { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 }],
         clubLoop: { ...s.clubLoop, snags,
-          missions: { ...s.clubLoop.missions, offers: [{ missionId: 'showAndTell', offeredAt: now, lapsesAfter: now + 2, why: 'afterOutreach' }],
-            lastOffered: { showAndTell: { season: s.season, elapsedIntervals: now } } } },
+          missions: { ...s.clubLoop.missions, offers: [...s.clubLoop.missions.offers,
+            { missionId: 'showAndTell', offeredAt: now, lapsesAfter: now + 2, why: 'afterOutreach' }],
+            lastOffered: { ...s.clubLoop.missions.lastOffered, showAndTell: { season: s.season, elapsedIntervals: now } } } },
       };
     } });
   }
+
+  it('News opens the exact Show and Tell offer and removes the action when it lapses', () => {
+    installTell(90, ['roundabout']);
+    const inbox = new NewsInbox();
+    initNewsInbox(inbox);
+    const s = getState();
+    const [roundabout, tell] = s.clubLoop.missions.offers;
+    for (const notice of missionOfferNotices(s, { posted: [tell!], lapsed: [roundabout!] })) bus.emit('ui:notify', notice);
+    openInboxScreen(inbox);
+    const action = '[aria-label="Open mission: Show and Tell"]';
+    expect(q('.nrl-news')!.querySelectorAll('.nrl-btn').filter(b => b.textContent === 'Open mission')).toHaveLength(1);
+    expect(q(action)!.closest('.nrl-news-item')!.words()).toContain('Take it by Week 8');
+    q(action)!.click();
+    expect(q('[data-mission-offer]')).toBe(offerCard('showAndTell'));
+    expect(q('[data-term-by]')!.words()).toContain('Week 8');
+    q('[data-back]')!.click();
+    expect(q(action)).not.toBeNull();
+
+    setState({ week: 9, competitions: { ...s.competitions!, calendar: { ...s.competitions!.calendar!, elapsedIntervals: tell!.lapsesAfter + 1 } } });
+    expect(q(action)).toBeNull();
+    const later = { ...tell!, offeredAt: count(), lapsesAfter: count() + 2 };
+    setState({ clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, offers: [later] } } });
+    expect(q(action)).toBeNull();
+  });
 
   it('the offer names the school, one of your best nine, 45 Snags and the supporters', () => {
     installTell();

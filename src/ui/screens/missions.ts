@@ -22,9 +22,9 @@ import { eventOpportunities, type EventOpportunity } from '../../systems/eventOp
 import {
   captureCallHomePreview, captureMissionPreview, confirmCallHome, confirmMission, missionHeldProblem,
 } from '../../systems/missionCommit';
-import { missionOfferLine, offerLastWeek } from '../../systems/missionOffers';
+import { missionOfferLine, offerLastWeek, openMissionOffers } from '../../systems/missionOffers';
 import {
-  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionGearBrought, missionGearOnOffer, missionOptions,
+  bushBusMaxAge, lunchOfferFor, MISSION_ASKS, missionBlockText, missionCandidates, missionGearBrought, missionGearOnOffer, missionOptionBlock,
   missionPrice, supporterGain,
   type CallHomePreview, type MissionPlayerBlock, type MissionPreview,
 } from '../../systems/missions';
@@ -163,13 +163,15 @@ export const RECEIPTS_SHOWN = 5;
 /** Everything the screen lists, as it stands on `state`. */
 export function missionsView(state: GameState): MissionsView {
   const held = missionHeldProblem(state);
-  const offers = missionOptions(state).map(({ offer, mission, block }): OfferView => {
+  const offers = openMissionOffers(state).map((offer): OfferView => {
+    const mission = MISSIONS[offer.missionId];
+    const block = missionOptionBlock(state, mission.id);
     const last = offerLastWeek(state, offer);
     const left = last - state.week + 1;
     return {
       missionId: mission.id, name: mission.name, line: missionOfferLine(offer), who: whoText(mission),
       away: weeksText(mission.weeks), price: priceOf(missionPrice(state, mission.id)), back: backText(mission, state),
-      takeBy: left <= 1 ? 'This week · last chance' : `Week ${last} · ${weeksText(left)} left`,
+      takeBy: `Week ${last} · ${left === 1 ? 'last chance' : `${weeksText(left)} left`}`,
       why: block ? missionBlockText(block) : held?.message ?? null,
     };
   });
@@ -206,13 +208,13 @@ export function rewardText(preview: MissionPreview): string {
 }
 
 /** The Events list's mission rows (#999): each open offer with the weeks left, and whoever is out. */
-export function missionEventRows(state: GameState): { key: string; name: string; detail: string }[] {
+export function missionEventRows(state: GameState): { key: string; name: string; detail: string; offerId?: MissionId }[] {
   // A raw older save read before migration has no missions part: nothing to list.
   if (!clubLoopOn(state) || !state.clubLoop?.missions) return [];
   const view = missionsView(state);
   return [
     ...(view.away ? [{ key: `away:${view.away.missionId}`, name: view.away.mission, detail: `${view.away.playerName} is away · back Week ${view.away.backWeek}` }] : []),
-    ...view.offers.map(o => ({ key: `offer:${o.missionId}`, name: o.name, detail: `On offer · take it by ${o.takeBy}${o.why ? ` · ${o.why}` : ''}` })),
+    ...view.offers.map(o => ({ key: `offer:${o.missionId}`, name: o.name, detail: `On offer · take it by ${o.takeBy}${o.why ? ` · ${o.why}` : ''}`, offerId: o.missionId })),
   ];
 }
 
@@ -244,7 +246,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     send.setAttribute('data-mission-send', o.missionId);
     send.disabled = !!o.why;
     return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`, attrs: {
-      'data-mission-offer': o.missionId, ...(from?.offer === o.missionId ? { tabindex: '-1' } : {}),
+      'data-mission-offer': o.missionId, ...(from?.offer === o.missionId ? { tabindex: '-1', 'aria-label': o.name } : {}),
     } },
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: o.name }), send),
       el('p', { class: 'nrl-missions-line', text: o.line }),
@@ -287,10 +289,13 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
     status.textContent = message;
     status.classList.toggle('nrl-drills-warn', !!message);
-    left.replaceChildren(
-      section('Away now', 'data-missions-away', ...(view.away ? [awayCard(view.away)] : [empty('Nobody’s away. The whole squad’s home eating the oranges.')])),
-      section('On offer', 'data-missions-offers', ...(view.offers.length ? view.offers.map(o => offerCard(o, s.clubLoop.snags))
-        : [empty('No jobs on. They turn up when they turn up; you can’t go looking.')])));
+    const selected = view.offers.find(o => o.missionId === from?.offer);
+    const offers = selected ? [selected, ...view.offers.filter(o => o !== selected)] : view.offers;
+    const onOffer = section('On offer', 'data-missions-offers', ...(offers.length ? offers.map(o => offerCard(o, s.clubLoop.snags))
+      : [empty('No jobs on. They turn up when they turn up; you can’t go looking.')]));
+    const away = section('Away now', 'data-missions-away', ...(view.away ? [awayCard(view.away)]
+      : [empty('Nobody’s away. The whole squad’s home eating the oranges.')]));
+    left.replaceChildren(...(selected ? [onOffer, away] : [away, onOffer]));
     right.replaceChildren(
       section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')])),
       section('Could turn up', 'data-missions-more', ...(view.more.length ? view.more.map(m => el('div', { class: 'nrl-missions-row nrl-missions-more', attrs: { 'data-missions-more-row': m.missionId } },

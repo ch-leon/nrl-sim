@@ -3,7 +3,7 @@
 
 import { type ControlInput } from '../match/league/controls';
 import type {
-  GameState, PlacedFacility, Player, Fixture,
+  GameState, MissionOffer, PlacedFacility, Player, Fixture,
 } from './state';
 
 // MatchResult / MatchEvent are the canonical match-sim contract types, exported
@@ -107,6 +107,7 @@ export interface Events {
     from?: 'coach';
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
+    missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
   };
   /** The demo stopped an advance at the week the club is on (#362; commercial flag on only). The paywall opens on it (#364). */
   'commercial:demoEnded': { season: number; week: number };
