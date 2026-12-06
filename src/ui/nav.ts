@@ -26,6 +26,7 @@ import {
   setScreenKey,
   onScreenChange,
   sheetLeaving,
+  dialogOpen,
 } from './dom';
 
 /** A tile's status line in Office: "+$3,240 / week", "3 unread" (attn: yellow). */
@@ -452,7 +453,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     if (!sheet.hidden) setSheet(false);
-    else if (activeScreen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
+    else if (activeScreen() && !dialogOpen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
   };
   document.addEventListener('keydown', onKey);
   mark(screenKey());
