@@ -4,10 +4,22 @@ import { GEAR, gearDef, type GearId } from '../../data/gear';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { previewGear, wornGear, type GearPreview } from '../../systems/gear';
 import { captureGearPreview, confirmGear } from '../../systems/gearCommit';
-import { gearIcon } from '../clubLoop';
+import { cardFace, ensureCardPartStyles } from '../cards';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
 import { ensureScreenStyles, posShort } from './recruit';
+
+const BOOT_ART = 'M3 17l4-9h6l2 5h6v4zM7 17v2M11 17v2M15 17v2M19 17v2';
+const GEAR_ART: Record<GearId, string> = {
+  nogginBucket: 'M4 15a8 8 0 0 1 16 0v2H4zM12 7v8M4 17h16',
+  quietMouthguard: 'M5 10c0-3 3-5 7-5s7 2 7 5-3 6-7 6-7-3-7-6zM9 10h6',
+  whiteBoots: BOOT_ART,
+  moonBoot: 'M6 3h8v8l6 4v5H4v-5l2-4zM6 7h8M6 11h8M4 17h16',
+  scrumCap: 'M5 17v-4a7 7 0 0 1 14 0v4l-4 3h-1v-6h-4v6H9zM9 8v4m6-4v4',
+  sportsStoreSpecials: BOOT_ART,
+  strappingTape: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  nansScarf: 'M7 4h10v6l-3 2v8h-4v-8l-3-2z',
+};
 
 interface KitBagOptions {
   back: () => void;
@@ -21,65 +33,91 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   if (!clubLoopOn(initial)) return null;
   ensureScreenStyles();
   ensureKitBagStyles();
+  ensureCardPartStyles();
 
   let selected: GearId | null = gearId ?? (playerId ? wornGear(initial, playerId)?.item.id ?? null : null);
   const count = el('span', { class: 'nrl-num nrl-kit-count' });
-  const catalogue = el('div', { class: 'nrl-kit-list', attrs: { 'aria-label': 'Gear catalogue' } });
-  const players = el('div', { class: 'nrl-kit-list', attrs: { 'aria-label': 'Players' } });
+  const catalogue = el('div', { class: 'nrl-kit-catalogue', attrs: { role: 'group', 'aria-label': 'Gear catalogue' } });
+  const players = el('div', { class: 'nrl-kit-players', attrs: { role: 'group', 'aria-label': 'Players' } });
+  const selection = el('strong', { class: 'nrl-kit-selection' });
+  const why = el('p', { class: 'nrl-kit-meta', attrs: { id: 'nrl-kit-why' } });
   const status = el('p', { class: 'nrl-kit-status', attrs: { role: 'status' } });
-  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '' } },
+  let firstRecipient: HTMLButtonElement | undefined;
+  const give = button('Give to a player', () => {
+    players.firstElementChild?.scrollIntoView({ block: 'start' });
+    firstRecipient?.focus();
+  }, { class: 'nrl-btn-primary' });
+  give.setAttribute('aria-describedby', 'nrl-kit-why');
+  const takeOff = button('Take off', () => { if (selected) review(selected, null, takeOff); }, { class: 'nrl-btn-outline' });
+  takeOff.setAttribute('aria-describedby', 'nrl-kit-why');
+  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-portrait-sheet': '' } },
     screenHead('Kit bag', { lead: [backButton(backLabel, back)], controls: [count] }),
-    status, el('div', { class: 'nrl-kit-columns' }, catalogue, players));
+    el('div', { class: 'nrl-kit-bag-body' }, catalogue, players),
+    el('div', { class: 'nrl-kit-bar' },
+      el('div', { class: 'nrl-kit-bar-info' }, selection, why, status),
+      el('div', { class: 'nrl-kit-bar-actions' }, takeOff, give)));
 
   function render(): void {
     const state = getState();
     const bag = state.clubLoop.gear;
     const ownedIds = new Set(bag.owned.map(item => item.gearId));
-    if (selected && !ownedIds.has(selected)) selected = null;
     count.textContent = `${ownedIds.size} of ${GEAR.length}`;
     catalogue.replaceChildren(...GEAR.map(item => {
       const owned = ownedIds.has(item.id);
       const wearer = state.squad.find(p => p.id === bag.worn[item.id]?.playerId);
       const worn = wearer ? wornGear(state, wearer.id) : null;
-      const tile = el(owned ? 'button' : 'div', {
-        class: `nrl-kit-tile${owned ? '' : ' nrl-kit-locked'}`,
-        attrs: { 'data-kit-item': item.id, ...(owned ? { type: 'button', 'aria-pressed': String(selected === item.id) } : {}) },
-      }, gearIcon(item.id, { locked: !owned }),
-      el('span', { class: 'nrl-kit-details' },
-        el('strong', { text: item.name }),
-        el('span', { text: item.effect, attrs: { 'data-kit-effect': '' } }),
-        el('span', { class: 'nrl-kit-meta', text: gearSourceText(item), attrs: { 'data-kit-source': '' } }),
-        ...(owned ? [el('span', { class: 'nrl-kit-wearer', text: wearer
-          ? `${wearer.name}${worn?.wornIn ? '' : ' · Still wearing in'}` : 'In the kit bag', attrs: { 'data-kit-wearer': '' } })] : [])));
-      if (owned) tile.addEventListener('click', () => {
-        selected = item.id;
-        status.textContent = '';
-        players.scrollTop = 0;
-        render();
-        catalogue.querySelector<HTMLElement>(`[data-kit-item="${item.id}"]`)?.focus({ preventScroll: true });
+      const source = gearSourceText(item);
+      const wearerText = wearer
+        ? `Worn by ${wearer.name}${worn?.wornIn ? '' : ' · Still wearing in'}`
+        : 'In the kit bag';
+      const card = cardFace({
+        family: 'Squad', type: 'Gear', title: item.name, effect: item.effect, iconPath: GEAR_ART[item.id],
+        description: owned ? `${item.effect} ${wearerText}. ${source}.` : item.effect,
+        ...(owned ? {
+          hint: source,
+          ...(wearer ? { facts: [[wearerText]] } : { promise: wearerText }),
+        } : { availability: { kind: 'locked', reason: source } }),
+      }, {
+        selected: selected === item.id,
+        onSelect: () => {
+          selected = item.id;
+          status.textContent = '';
+          render();
+          catalogue.querySelector<HTMLElement>(`[data-kit-item="${item.id}"]`)?.focus({ preventScroll: true });
+        },
       });
-      return tile;
+      card.setAttribute('data-kit-item', item.id);
+      card.querySelector('.nrl-cardpart-effect')?.setAttribute('data-kit-effect', '');
+      card.querySelector(owned ? '.nrl-cardpart-hint' : '.nrl-cardpart-reason')?.setAttribute('data-kit-source', '');
+      card.querySelector(wearer ? '.nrl-cardpart-facts' : '.nrl-cardpart-promise')?.setAttribute('data-kit-wearer', '');
+      return card;
     }));
 
-    if (!selected) {
-      players.replaceChildren(el('p', { class: 'nrl-kit-meta', text: ownedIds.size ? 'Pick a piece of gear.' : 'Nothing on the pegs yet.' }));
+    firstRecipient = undefined;
+    give.disabled = true;
+    takeOff.hidden = true;
+    selection.textContent = selected ? gearDef(selected).name : '';
+    if (!selected || !ownedIds.has(selected)) {
+      why.textContent = selected ? gearSourceText(gearDef(selected)) : ownedIds.size ? 'Pick a piece of gear.' : 'Nothing on the pegs yet.';
+      players.replaceChildren();
       return;
     }
 
     const item = gearDef(selected);
     const wearerId = bag.worn[item.id]?.playerId;
     const removal = previewGear(state, item.id, null);
-    const heading = el('h3', { text: item.name });
+    takeOff.hidden = !wearerId;
+    takeOff.disabled = !removal.ok;
+    const heading = el('h3', { text: 'Players' });
     if (!removal.ok) {
-      players.replaceChildren(heading, el('p', { text: removal.message }));
+      why.textContent = removal.message;
+      players.replaceChildren(heading);
       return;
     }
 
     const squad = state.squad.filter(p => !p.junior && !p.departed)
       .sort((a, b) => Number(b.id === playerId) - Number(a.id === playerId));
-    const takeOff = button('Take off', () => review(item.id, null, takeOff), { class: 'nrl-btn-outline' });
     players.replaceChildren(heading,
-      ...(wearerId ? [takeOff] : []),
       ...squad.map(p => {
         const current = wornGear(state, p.id);
         const result = previewGear(state, item.id, p.id);
@@ -88,9 +126,12 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
           class: 'nrl-kit-player', attrs: { type: 'button', 'data-kit-player': p.id },
         }, el('strong', { text: `${p.name} · ${posShort(p.position)}` }), el('span', { class: 'nrl-kit-meta', text: detail }));
         row.disabled = !result.ok || p.id === wearerId;
+        if (!row.disabled) firstRecipient ??= row;
         row.addEventListener('click', () => review(item.id, p.id, row));
         return row;
       }));
+    give.disabled = !firstRecipient;
+    why.textContent = firstRecipient ? '' : 'No players can take this gear right now.';
   }
 
   function review(id: GearId, target: string | null, trigger: HTMLElement): void {
@@ -123,7 +164,7 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
       note,
       el('div', { class: 'nrl-kit-actions' }, cancel, confirm)),
     { region: true, onRemove: () => {
-      const focus = trigger.isConnected ? trigger : catalogue.querySelector<HTMLElement>('[aria-pressed="true"]');
+      const focus = trigger.isConnected && !trigger.hidden ? trigger : catalogue.querySelector<HTMLElement>('[aria-pressed="true"]');
       focus?.focus({ preventScroll: true });
     } });
     cancel.focus();
@@ -132,7 +173,8 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   const off = bus.on('state:changed', render);
   openScreen(screen, off, 'squad');
   render();
-  catalogue.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+  if ((gearId || playerId) && firstRecipient) players.firstElementChild?.scrollIntoView({ block: 'start' });
+  else catalogue.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
   return screen;
 }
 
@@ -140,23 +182,26 @@ export function ensureKitBagStyles(): void {
   if (document.getElementById('nrl-kit-styles')) return;
   document.head.append(el('style', { attrs: { id: 'nrl-kit-styles' }, text: `
 .nrl-kit-count { align-self: center; color: var(--nrl-text-2); }
-.nrl-kit-columns { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
-.nrl-kit-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; }
-.nrl-kit-list > * { flex: 0 0 auto; }
-.nrl-kit-list h3, .nrl-kit-list p { margin: 4px 0; }
-.nrl-kit-tile, .nrl-kit-player {
+.nrl-kit-bag-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.nrl-kit-catalogue { display: grid; grid-template-columns: repeat(auto-fit, 148px); gap: 14px 10px; padding: 14px 6px 8px; }
+.nrl-kit-catalogue .nrl-cardpart-reason { margin-block-start: auto; }
+.nrl-kit-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 4px; padding: 4px 6px 6px; }
+.nrl-kit-players:empty { display: none; }
+.nrl-kit-players h3 { grid-column: 1 / -1; margin: 4px 0; }
+.nrl-kit-bar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; flex: 0 0 auto; }
+.nrl-kit-bar-info { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.nrl-kit-bar-info p { margin: 0; }
+.nrl-kit-bar-actions { display: flex; gap: 8px; margin-left: auto; }
+.nrl-kit-bar .nrl-btn { min-height: 44px; }
+.nrl-kit-bar .nrl-btn[hidden] { display: none; }
+.nrl-kit-player {
   min-height: 44px; width: 100%; padding: 8px; border: 1px solid var(--nrl-line); border-radius: 8px;
-  background: var(--nrl-panel); font: inherit; font-size: 0.8125rem; text-align: left; color: var(--nrl-text);
-  overflow-wrap: anywhere;
+  background: var(--nrl-panel); font: inherit; text-align: left; color: var(--nrl-text);
+  overflow-wrap: anywhere; pointer-events: auto; cursor: pointer;
 }
-button.nrl-kit-tile, .nrl-kit-player { pointer-events: auto; cursor: pointer; }
-.nrl-kit-tile { display: flex; align-items: flex-start; gap: 8px; }
-.nrl-kit-tile > .nrl-gear-icon { width: 1.75rem; height: 2rem; }
-.nrl-kit-locked { background: transparent; color: var(--nrl-text-2); }
-.nrl-kit-tile[aria-pressed="true"] { border-color: var(--nrl-accent); }
 .nrl-kit-details, .nrl-kit-player { display: flex; flex-direction: column; gap: 2px; }
 .nrl-kit-meta { color: var(--nrl-text-2); }
-.nrl-kit-wearer { color: var(--nrl-accent); }
+.nrl-kit-meta:empty { display: none; }
 .nrl-kit-player:disabled { cursor: default; color: var(--nrl-text-2); }
 .nrl-kit-status { margin: 0; color: var(--nrl-accent); font-size: 0.8125rem; }
 .nrl-kit-status:empty { display: none; }
@@ -166,6 +211,10 @@ button.nrl-kit-tile, .nrl-kit-player { pointer-events: auto; cursor: pointer; }
 .nrl-kit-dialog ul { padding-inline-start: 1.25em; }
 .nrl-kit-dialog li + li { margin-top: 4px; }
 .nrl-kit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-kit-catalogue { grid-template-columns: repeat(auto-fit, 118.4px); }
+  .nrl-kit-catalogue [data-kit-item] { zoom: 0.8; }
+}
 .nrl-player-gear { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--nrl-line); border-radius: 8px; }
 .nrl-player-gear > .nrl-kit-details { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
 ` }));
