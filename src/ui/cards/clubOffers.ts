@@ -1,5 +1,3 @@
-import { PORTRAIT_QUERY, ROTATE_ON_CLASS } from '../orientation';
-
 /** Layout for the Missions and Supporters catalogues. The sheet handles the dock and safe-area insets. */
 export function ensureClubOfferStyles(): void {
   const id = 'nrl-club-offer-styles';
@@ -55,16 +53,5 @@ const clubOfferStyles = `
 @media (max-width: 440px) {
   .nrl-club-offers-grid { justify-content: center; }
   .nrl-club-offers-bar > .nrl-btn { padding-inline: 8px; }
-}
-@media ${PORTRAIT_QUERY} {
-  html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) .nrl-rotate { display: none; }
-  html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) :is(.nrl-dock-wrap, .nrl-hub-chips) { visibility: hidden; }
-  html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) .nrl-toast-lane[data-lane="dock"] { bottom: calc(8px + var(--nrl-safe-b)); }
-  html.${ROTATE_ON_CLASS} .nrl-club-offers {
-    inset: 0 0 var(--nrl-toast-lift, 0px);
-    border-radius: 0;
-    padding: calc(10px + var(--nrl-safe-t)) calc(12px + var(--nrl-safe-r))
-      calc(10px + var(--nrl-safe-b)) calc(12px + var(--nrl-safe-l));
-  }
 }
 `;

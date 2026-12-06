@@ -28,8 +28,7 @@
 // in News already) go but for the newest few, folded into one "+n more in News";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, button, el, ensureStyles, onScreenChange } from './dom';
-import { ROTATE_ON_CLASS } from './orientation';
+import { NAV_INSET_VAR, button, el, ensureStyles } from './dom';
 
 type Notice = Events['ui:notify'];
 
@@ -324,13 +323,6 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       if (log && log.width > 0) setLane('match', `width: ${Math.max(MIN_LANE_PX, Math.floor(log.left - 8 - lane.getBoundingClientRect().left))}px;`);
       return;
     }
-    // On the upright catalogues the dock is hidden and notices sit below the action bar.
-    if (document.documentElement.classList.contains(ROTATE_ON_CLASS) && root.querySelector('.nrl-club-offers')) {
-      setLane('dock', '');
-      release();
-      setLift(toastLiftPx(lane.getBoundingClientRect().height));
-      return;
-    }
     // A dialog up (a facility's popup over the grounds): the toast goes in the room beside it, so
     // an Undo is neither hidden under the dialog nor over its MOVE and DEMOLISH (#371, from #381's check).
     const card = document.querySelector<HTMLElement>('.nrl-modal');
@@ -383,9 +375,6 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     setLift(hint && isLongInfo(hint) ? toastLiftPx(toastH) : 0);
     reserve(g.top);
   };
-  onScreenChange(() => {
-    if (shown && !lane.hidden && document.documentElement.classList.contains(ROTATE_ON_CLASS)) place();
-  });
   /** The toast in view, under nothing: its middle takes a tap. */
   const seen = (t: Element): boolean => {
     const r = t.getBoundingClientRect();

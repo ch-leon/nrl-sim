@@ -56,7 +56,6 @@ import { openBuildScreen } from './ui/screens/build';
 import { COACH_CALLS_TITLE, coachCallsStatus, openCoachCallsScreen } from './ui/screens/coachCalls';
 import { PLAYBOOK_TITLE, openPlaybookScreen, playbookStatus } from './ui/screens/playbook';
 import { clubLoopOn } from './systems/clubLoop';
-import { openMissionsScreen } from './ui/screens/missions';
 import { SUPPORTERS_TITLE, openSupportersScreen, supportersStatus } from './ui/screens/supporters';
 import { SPONSORS_TITLE, openSponsorsScreen, sponsorsStatus } from './ui/screens/sponsors';
 import { initPlacementBar } from './ui/placementBar';
@@ -448,16 +447,6 @@ async function boot(): Promise<void> {
     shown: () => clubLoopOn(getState()),
     status: () => ({ text: supportersStatus(getState()) }),
   });
-  // The club catalogues can open upright while the grounds and match loop sleep.
-  if (clubLoopOn(getState())) {
-    const canOpenClubOffers = (): boolean => !dialogOpen() && !weekHeld() && !advanceInProgress()
-      && !g.scene.isActive('Match') && !g.scene.isActive('IndividualChallenge');
-    const missions = button('Missions', () => { if (canOpenClubOffers()) openMissionsScreen(); }, { class: 'nrl-btn-outline' });
-    const supporters = button(SUPPORTERS_TITLE, () => { if (canOpenClubOffers()) nav.open('supporters'); }, { class: 'nrl-btn-outline' });
-    missions.setAttribute('data-portrait-missions', '');
-    supporters.setAttribute('data-portrait-outreach', '');
-    document.querySelector('.nrl-rotate-card')?.append(missions, supporters);
-  }
   // Office ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
   nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
     more: true,

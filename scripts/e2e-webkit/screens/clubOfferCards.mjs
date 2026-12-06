@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep, squadMenu } from '../common.mjs';
 
-const SIZES = [[390, 844], [375, 667], [844, 390], [667, 375]];
+// Landscape phones only: upright phones stay on the rotate screen (#690), so the catalogues open from the nav.
+const SIZES = [[844, 390], [667, 375]];
 const SCREENS = [
   { name: 'missions', screen: '[data-missions-screen]', action: '[data-mission-send]', dialog: '[data-mission-pick]', cancel: '[data-mission-cancel]' },
   { name: 'outreach', screen: '[data-supporters-screen]', action: '[data-supporters-book]', dialog: '[data-outreach-dialog]', cancel: '[data-outreach-cancel]' },
@@ -48,9 +49,7 @@ export async function runClubOfferCards(browser) {
           const insets = portrait ? { t: 36, r: 0, b: 24, l: 0 } : { t: 0, r: 24, b: 8, l: 24 };
           for (const [edge, inset] of Object.entries(insets)) document.documentElement.style.setProperty(`--nrl-safe-${edge}`, `${inset}px`);
         }, portrait);
-        if (portrait) {
-          await page.locator(`[data-portrait-${name}]`).tap();
-        } else if (name === 'missions') {
+        if (name === 'missions') {
           await openNav(page, 'squad');
           await squadMenu(page, '[data-squad-missions]');
         } else {
@@ -90,19 +89,14 @@ export async function runClubOfferCards(browser) {
             return problems;
           }, action);
           problems.push(...[...fit, ...layout].map((p) => `${tag}: ${p}`));
-          if ((size === 'normal' && (width === 390 || width === 844)) || (size === 'larger' && width === 667))
+          if ((size === 'normal' && width === 844) || (size === 'larger' && width === 667))
             await page.screenshot({ path: join(out, `${tag}.png`) });
         }
-        if (portrait) {
-          await sheet.locator(action).tap();
-          await page.locator(dialog).waitFor();
-          await page.locator(dialog).locator(cancel).tap();
-          await page.locator(dialog).waitFor({ state: 'detached' });
-          await sheet.locator('.nrl-screen-x').tap();
-          await page.locator('.nrl-rotate').waitFor();
-        } else {
-          await openNav(page, 'club');
-        }
+        await sheet.locator(action).tap();
+        await page.locator(dialog).waitFor();
+        await page.locator(dialog).locator(cancel).tap();
+        await page.locator(dialog).waitFor({ state: 'detached' });
+        await openNav(page, 'club');
       }
     }
   } catch (error) {
@@ -111,6 +105,6 @@ export async function runClubOfferCards(browser) {
     await ctx.close();
   }
   for (const problem of problems) log(`FAIL club offer cards: ${problem}`);
-  if (!problems.length) log('ok club offer cards: four phone sizes at Normal, Large and Larger text');
+  if (!problems.length) log('ok club offer cards: two landscape phone sizes at Normal, Large and Larger text');
   return problems.length;
 }
