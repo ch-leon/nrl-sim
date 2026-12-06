@@ -91,6 +91,8 @@ What's in the game, with the PR that added each.
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
 - **Drills and Kit bag use cards.** Drills show the building, gain and price, with each player's change under the cards. Kit bag shows what gear does, who wears it and where to earn it. Pick the players and check the confirm before running a drill or changing gear. [PR #1123](https://github.com/ch-leon/nrl-sim/pull/1123)
 
+- **Sponsors as cards.** Browse all eight sponsors, with their pay, perks and gear on the cards. Pick one to see the next sit-down and its Snags price, or manage a sign that’s already up. [PR #1119](https://github.com/ch-leon/nrl-sim/pull/1119)
+
 - **Club loop: outreach receipts.** After booking an outreach day, the Supporters footer shows the confirmed supporter gain and when the club can book again. The balance preview appears only for a day the coach can book. [PR #1092](https://github.com/ch-leon/nrl-sim/pull/1092)
 
 - **Career save encoding.** Changed League saves reuse the bytes already prepared for comparison, without changing the save format or match checkpoint rules. [#949](https://github.com/ch-leon/nrl-sim/issues/949).
