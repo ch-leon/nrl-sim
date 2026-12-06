@@ -23,8 +23,8 @@ import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, fillText } from 
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
 import { NEW_CONTRACT_WEEKS } from '../systems/freeagency';
-import { fmtMoney } from '../utils/money';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
+import { cardFace, ensureCardPartStyles, type CardFact, type CardPrice } from './cards';
 import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
@@ -45,6 +45,7 @@ export interface DecisionChoiceView {
   sure: string;
   /** Each chance, e.g. "25% risk: a 2-3 week ban, −$2,500" (#346). */
   risks: string[];
+  price: CardPrice;
   isDefault: boolean;
 }
 
@@ -93,11 +94,18 @@ export function decisionViews(state: GameState): DecisionView[] {
       defaultLabel: card.choices[card.defaultChoice]?.label ?? '',
       ...(waiting ? { waiting } : {}),
       choices: card.choices.map((c, index) => {
-        const signs = ev.fee !== undefined && c.effects.some((e) => e.kind === 'signSubject');
-        const split = signs
-          ? { sure: `−${fmtMoney(ev.fee!)} fee, ${NEW_CONTRACT_WEEKS}-week deal`, risks: [] }
-          : describeChoice(c.effects, { welfare });
-        return { index, label: c.label, ...split, isDefault: index === card.defaultChoice };
+        const fee = c.effects.some((e) => e.kind === 'signSubject') ? ev.fee : undefined;
+        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true });
+        const amount = fee === undefined ? cash : -fee;
+        const price: CardPrice = amount !== undefined && amount !== 0
+          ? { kind: amount > 0 ? 'gain' : 'cash', amount }
+          : cashRate
+            ? { kind: 'cash', ...cashRate }
+            : { kind: 'free' };
+        return {
+          index, label: c.label, sure: fee === undefined ? sure : `${NEW_CONTRACT_WEEKS}-week deal`,
+          risks, price, isDefault: index === card.defaultChoice,
+        };
       }),
     });
   }
@@ -181,10 +189,12 @@ export function keepAdvancingLabel(rest: AdvanceTarget): string {
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
-/** One decision card: the story, its deadline, and a big button per choice with its sure line and risks. */
-export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void): HTMLElement {
+/** One decision: the story and deadline beside the choice cards. */
+export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void, count = 'Decision'): HTMLElement {
+  ensureCardPartStyles();
   const card = el('div', { class: 'nrl-event-card', attrs: { 'data-event-id': view.id } });
-  card.append(
+  const story = el('div', { class: 'nrl-event-story' },
+    el('p', { class: 'nrl-decisions-count', text: count }),
     el('div', { class: 'nrl-event-head' },
       el('div', { class: 'nrl-event-title', text: view.title }),
       el('div', { class: 'nrl-event-meta', text: `${view.stamp} · ${deadlineText(view)}` })),
@@ -192,23 +202,36 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   );
   const cardId = getState().eventDeck.pending.find((ev) => ev.id === view.id)?.cardId;
   const comment = cardId ? EVENT_COMMENTS[cardId] : undefined;
-  if (comment) card.append(coachLine(comment));
+  if (comment) story.append(coachLine(comment));
+  story.append(button('Later', closeModal, { class: 'nrl-event-later nrl-btn-outline' }));
   const choices = el('div', { class: 'nrl-event-choices' });
   for (const c of view.choices) {
-    const b = button('', () => { if (!view.waiting) onChoose(view.id, c.index); }, { class: 'nrl-event-choice' });
+    const facts: CardFact[][] = [];
+    if (c.sure || c.risks.length === 0) facts.push([{
+      kind: 'pill', text: c.sure ? `Sure: ${c.sure}` : 'Sure', tone: c.risks.length ? 'positive' : 'plain',
+    }]);
+    for (const risk of c.risks) facts.push([{ kind: 'pill', text: risk, tone: 'caution' }]);
+    const b = cardFace({
+      family: 'Special', type: 'Choice', title: c.label, facts, price: c.price,
+      iconPath: c.isDefault
+        ? 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2'
+        : 'M12 3v18M6 6h12M6 6l-4 8h8L6 6M18 6l-4 8h8l-4-8M8 21h8',
+      ...(c.isDefault ? { bandWord: 'Default' } : {}),
+      description: [
+        c.isDefault ? 'Default' : '',
+        c.sure ? `Sure: ${c.sure}` : '',
+        ...c.risks,
+        view.waiting ? deadlineText(view) : '',
+      ].filter(Boolean).join('. '),
+    }, { onSelect: () => { if (!view.waiting) onChoose(view.id, c.index); } });
+    b.classList.add('nrl-event-choice');
     b.setAttribute('data-event-choice', String(c.index));
+    b.removeAttribute('aria-pressed');
     // The closed season's review is frozen: the choices open in the new season (#837).
-    if (view.waiting) b.disabled = true;
-    b.append(el('span', { class: 'nrl-event-choice-label', text: c.label }));
-    if (c.sure) {
-      // SuperCOOKED 56: a pill each; "Sure:" beside a risk is the green one.
-      const sure = c.risks.length > 0;
-      b.append(el('span', { class: `nrl-event-choice-hint${sure ? ' nrl-event-choice-sure' : ''}`, text: sure ? `Sure: ${c.sure}` : c.sure }));
-    }
-    for (const r of c.risks) b.append(el('span', { class: 'nrl-event-choice-risk', text: r }));
+    if (view.waiting) b.setAttribute('disabled', '');
     choices.append(b);
   }
-  card.append(choices);
+  card.append(story, choices);
   return card;
 }
 
@@ -240,13 +263,10 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
       return;
     }
     const v = views[0]!;
-    content.append(
-      el('p', { class: 'nrl-decisions-count', text: views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision' }),
-      decisionCard(v, (id, index) => {
-        chooseEvent(id, index);
-        render();
-      }),
-    );
+    content.append(decisionCard(v, (id, index) => {
+      chooseEvent(id, index);
+      render();
+    }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision'));
   };
   if (pendingDecisionCount(getState()) === 0 && !opts.then) return null;
   const node = openModal(content, { class: 'nrl-decisions-modal', region: true, closeButton: true });
