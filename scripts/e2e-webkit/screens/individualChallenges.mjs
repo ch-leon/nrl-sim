@@ -1,7 +1,7 @@
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -122,9 +122,7 @@ async function advance(page, inspectMatch) {
     await page.waitForFunction(k => !!localStorage.getItem(k), SIDECAR);
     if (inspectMatch) await inspectMatch();
     await skipFromPill(page);
-    await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
-    await page.locator('.nrl-mo-ft [data-back-to-club]').click();
-    await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+    await leaveFullTimeForClub(page);
   }
   await page.waitForFunction(n => window.__nrlState().competitions.calendar.elapsedIntervals === n + 1, s.competitions.calendar.elapsedIntervals);
 }

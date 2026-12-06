@@ -8,6 +8,7 @@ import { overallRating } from '../data/player';
 import { ROMAN, TRAITS } from '../data/traits';
 import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
 import { POSITION_SHORT } from '../systems/lineup';
+import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardView } from './cards';
@@ -47,7 +48,7 @@ export function cardTargetRows(state: GameState, face: CardFaceView): CardTarget
   return rows.map((r) => r.row);
 }
 
-export interface LastMatchRowView { playerId: string; name: string; position: string; tries: number; lineBreaks: number; tackles: number; card: boolean }
+export interface LastMatchRowView { playerId: string; name: string; position: string; tries: number; lineBreaks: number; tackles: number; fatigue: number; card: boolean }
 export interface LastMatchView { opponent: string; rows: LastMatchRowView[] }
 
 /** The last match's lines, each marked when the man joined from a card or holds a card trait. Null before the first match. */
@@ -61,7 +62,7 @@ export function lastMatchView(state: GameState): LastMatchView | null {
     opponent: m.opponentName,
     rows: m.rows.map((r) => {
       const p = byId.get(r.playerId);
-      return { playerId: r.playerId, name: r.name, position: p ? POSITION_SHORT[p.position] : '—', tries: r.tries, lineBreaks: r.lineBreaks, tackles: r.tackles, card: marked.has(r.playerId) };
+      return { playerId: r.playerId, name: r.name, position: p ? POSITION_SHORT[p.position] : '—', tries: r.tries, lineBreaks: r.lineBreaks, tackles: r.tackles, fatigue: weeklyFatigueOf(state, r.playerId), card: marked.has(r.playerId) };
     }),
   };
 }
@@ -195,28 +196,6 @@ export function cardAction(label: string, run: () => void, refusal: string | nul
 
 export function cardProblem(reason: string): HTMLElement {
   return el('p', { class: 'nrl-card-refusal', text: reason });
-}
-
-/** The last match's panel: open with its lines, or a closed line before the first match. */
-export function lastMatchPanel(view: LastMatchView | null): HTMLElement {
-  const box = el('details', { class: 'nrl-card-last', attrs: { 'data-card-last-match': '' } });
-  if (!view) {
-    box.append(el('summary', { text: 'Last match: none played yet' }));
-    return box;
-  }
-  box.setAttribute('open', '');
-  box.append(el('summary', { text: `Last match v ${view.opponent}` }));
-  const head = el('div', { class: 'nrl-card-last-row nrl-card-last-head' },
-    el('span', { text: 'Player' }), el('span', { text: 'Pos' }), el('span', { text: 'Tries' }), el('span', { text: 'Breaks' }), el('span', { text: 'Tackles' }));
-  const list = el('div', { class: 'nrl-card-last-list' }, head);
-  for (const r of view.rows) {
-    const name = el('span', { class: 'nrl-card-last-name', text: r.name });
-    if (r.card) name.append(' ', el('span', { class: 'nrl-card-mark', text: 'card', attrs: { title: 'Joined from a card or holds a card trait' } }));
-    list.append(el('div', { class: 'nrl-card-last-row', attrs: { 'data-card-last-row': r.playerId } },
-      name, el('span', { text: r.position }), el('span', { text: String(r.tries) }), el('span', { text: String(r.lineBreaks) }), el('span', { text: String(r.tackles) })));
-  }
-  box.append(list);
-  return box;
 }
 
 export function cardTargets(state: GameState, face: CardFaceView, onPlay: (targetId: string) => void, onBack: () => void): HTMLElement {
@@ -545,7 +524,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       }
       row.append(box);
     }
-    scroll.append(row, lastMatchPanel(lastMatchView(state)));
+    scroll.append(row);
     renderBar();
     if (displayed.grant !== undefined && !displayed.seen) {
       setState({ cardWeek: {
@@ -692,7 +671,6 @@ export const CARD_CSS = `
   border: 1px solid var(--nrl-line-2);
   background: var(--nrl-panel); box-shadow: inset 0 4px var(--nrl-pick-slot-colour);
 }
-.nrl-card-pick .nrl-card-last { max-width: 760px; margin-inline: auto; }
 .nrl-card-pick .nrl-card-targets { max-height: none; overflow: visible; }
 @media (max-width: 500px) {
   .nrl-pick-titles { grid-column: 1 / 3; }
@@ -726,21 +704,20 @@ export const CARD_CSS = `
 .nrl-card-target-level { font-size: 0.8125rem; color: var(--nrl-pos); }
 [data-booster-targets] .nrl-btn.nrl-card-target { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
 [data-booster-targets] .nrl-card-target-level { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.nrl-card-last { margin-top: 12px; border-top: 1px solid var(--nrl-line); padding-top: 8px; }
-.nrl-card-last summary { cursor: pointer; font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-height: 44px; display: flex; align-items: center; }
-.nrl-card-last-list { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }
-.nrl-card-last-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem 3rem 3.5rem 3.75rem; gap: 6px; align-items: baseline; padding: 2px 0; }
-.nrl-card-last-row > span:not(:first-child) { text-align: right; font-family: var(--nrl-f-num); }
-.nrl-card-last-head { color: var(--nrl-muted); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; }
-.nrl-card-last-name { overflow-wrap: anywhere; }
 .nrl-card-mark { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); border: 1px solid var(--nrl-accent); }
-@media (orientation: portrait) {
-  .nrl-card-last-row { grid-template-columns: minmax(0, 1fr) 2rem 2rem 2.5rem 3.5rem; }
-}
+.nrl-cards-content { display: grid; gap: 0.875rem; }
+.nrl-cards-content > h2 { margin: 0; padding-right: 44px; }
+.nrl-cards-content h3 { font-size: 1rem; margin: 0 0 0.375rem; }
+.nrl-cards-content p, .nrl-cards-content ul { margin: 0.25rem 0; }
+.nrl-cards-content ul { padding-left: 1.25rem; }
+.nrl-cards-content li { margin: 0.25rem 0; }
+.nrl-cards-content summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
 .nrl-cards-latest { margin-left: 0.375rem; font-size: 0.75em; color: var(--nrl-accent); }
+.nrl-cards-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .nrl-card-hint { color: var(--nrl-muted); font-size: 0.8125rem; }
 @media (orientation: portrait) {
-  html.nrl-rotate-on body:has(.nrl-card-pick) .nrl-rotate { display: none; }
+  .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.nrl-rotate-on body:has(.nrl-cards-screen, .nrl-card-pick) .nrl-rotate { display: none; }
 }
 
 .nrl-card-hand-open { z-index: 61; background: rgba(5, 7, 13, .93); }

@@ -3,6 +3,7 @@ import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
+import { runLastMatchImpact } from './e2e-webkit/screens/lastMatchImpact.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
 import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs';
@@ -131,6 +132,7 @@ const SECTIONS = [
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
   ['runCardTray', (b) => runCardTray(b)],
+  ['runLastMatchImpact', (b) => runLastMatchImpact(b)],
   ['runRoguelite', (b) => runRoguelite(b)],
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
@@ -194,6 +196,7 @@ const GROUPS = {
 };
 
 GROUPS.screens.push('runCardTray');
+GROUPS.screens.push('runLastMatchImpact');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.

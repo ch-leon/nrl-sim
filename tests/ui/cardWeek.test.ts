@@ -1,5 +1,5 @@
 // The card week's pick (#846): three faces, a refused card, a trait card's
-// target list, pass, the outcome line, the last match panel, the hand tray and
+// target list, pass, the outcome line, the last match impact, the hand tray and
 // the title's option behind the Labs switch.
 vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/png;base64,face' }));
 import { readFileSync } from 'node:fs';
@@ -28,6 +28,7 @@ import { openInPlaySheet } from '../../src/ui/screens/cards';
 import { openCardHand } from '../../src/ui/screens/cardHand';
 import { createCardWeekTray } from '../../src/ui/cardTray';
 import { createNav } from '../../src/ui/nav';
+import { openLastMatchImpact } from '../../src/ui/screens/lastMatchImpact';
 import { CARD_FAMILY_COLOURS } from '../../src/ui/cards';
 import { playerCardTier, shownStats } from '../../src/data/player';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
@@ -256,27 +257,40 @@ describe('the pick', () => {
   it('shows the last match: a line per player, and a card mark on card players and card traits', async () => {
     const s = await fresh();
     const [a, b, c] = s.squad;
-    loadState({ ...s, cardWeek: { ...s.cardWeek!, cardPlayers: [a!.id], cardTraits: [{ playerId: b!.id, trait: 'lastLine' }],
+    loadState({ ...s, cardWeek: { ...s.cardWeek!, weeklyFatigue: { [b!.id]: 81 }, cardPlayers: [a!.id], cardTraits: [{ playerId: b!.id, trait: 'lastLine' }],
       lastMatch: { season: 1, week: 5, opponentName: 'Rivals', rows: [a, b, c].map((p, i) => ({ playerId: p!.id, name: p!.name, tries: i, tackles: 10 + i, lineBreaks: 2 * i })) } } });
-    openCardPick();
-    const panel = pick().querySelector('[data-card-last-match]')!;
-    expect(panel.hasAttribute('open')).toBe(true);
-    expect(panel.words()).toContain('Last match v Rivals');
+    const impact = openLastMatchImpact({ round: 'Round 2', us: 24, them: 12, opponent: 'Rivals' }, vi.fn()) as unknown as StubNode;
+    expect(impact.words()).toMatch(/Won 24–12\s+v Rivals/);
+    const panel = impact.querySelector('[data-card-last-match]')!;
+    expect(panel.words()).toContain('Last match');
     const rows = panel.querySelectorAll('[data-card-last-row]');
     expect(rows).toHaveLength(3);
     expect(rows[1]!.words()).toContain('11');
-    expect(rows[0]!.querySelector('.nrl-card-mark')).not.toBeNull();
-    expect(rows[1]!.querySelector('.nrl-card-mark')).not.toBeNull();
-    expect(rows[2]!.querySelector('.nrl-card-mark')).toBeNull();
+    expect(rows[1]!.querySelector('[data-card-fatigue]')!.textContent).toBe('81');
+    expect(rows[0]!.querySelector('.nrl-impact-mark')).not.toBeNull();
+    expect(rows[1]!.querySelector('.nrl-impact-mark')).not.toBeNull();
+    expect(rows[2]!.querySelector('.nrl-impact-mark')).toBeNull();
     expect(lastMatchView(getState())!.rows[2]).toMatchObject({ tries: 2, lineBreaks: 4, tackles: 12, card: false });
   });
 
-  it('keeps the last match panel closed before the first match', async () => {
+  it('opens the saved pick from impact without repeating the match panel', async () => {
     loadState(await fresh());
-    openCardPick();
-    const panel = pick().querySelector('[data-card-last-match]')!;
-    expect(panel.hasAttribute('open')).toBe(false);
-    expect(panel.words()).toContain('none played yet');
+    const impact = openLastMatchImpact({ round: 'Trial', us: 10, them: 12, opponent: 'Rivals' }, vi.fn()) as unknown as StubNode;
+    expect(impact.words()).toContain('No player stats available.');
+    impact.querySelector('[data-impact-pick]')!.click();
+    expect(impact.isConnected).toBe(false);
+    expect(pick().querySelector('[data-card-last-match]')).toBeNull();
+    expect(pick().querySelectorAll('[data-card-select]').length).toBeGreaterThan(0);
+  });
+
+  it('lets Later defer automatic prompts while keeping the waiting picks available', async () => {
+    const state = await fresh();
+    loadState(state);
+    const impact = openLastMatchImpact({ round: 'Trial', us: 10, them: 12, opponent: 'Rivals' }, vi.fn()) as unknown as StubNode;
+    impact.querySelector('[data-impact-later]')!.click();
+    expect(dialogOpen()).toBe(false);
+    expect(getState().cardWeek!.offers).toEqual(state.cardWeek!.offers.map(offer => ({ ...offer, seen: true })));
+    expect(openCardPick()).not.toBeNull();
   });
 });
 
