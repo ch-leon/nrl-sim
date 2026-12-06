@@ -179,8 +179,8 @@ export async function runPortrait(browser) {
           });
           // #346: "Let them go" says what is sure and, on its own line, what is risked.
           const go = document.querySelector('[data-event-choice="0"]');
-          if (!/^Sure: squad morale \+6/.test(go?.querySelector('.nrl-event-choice-hint')?.textContent ?? '')) out.push('Let them go has no "Sure:" line');
-          if (!/% risk: a 2-3 week ban/.test(go?.querySelector('.nrl-event-choice-risk')?.textContent ?? '')) out.push('Let them go has no risk line');
+          if (!/^Sure: squad morale \+6/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="positive"]')?.textContent ?? '')) out.push('Let them go has no "Sure:" line');
+          if (!/% risk: a 2-3 week ban/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="caution"]')?.textContent ?? '')) out.push('Let them go has no risk line');
           return out;
         }));
         problems.push(...found.map((p) => `${w}×${h}: ${p}`));

@@ -242,7 +242,7 @@ export async function runLargeTextTargets(browser) {
           // be clipped by the sheet, or a fixed header/footer may cover it.
           tabbed.push(...(await page.evaluate(() => {
             const panel = document.querySelector('.nrl-player-panel');
-            const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait-what, .nrl-player-deal, .nrl-player-line');
+            const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait .nrl-cardpart-effect, .nrl-player-deal, .nrl-player-line');
             if (!text) return ['no tab text to read'];
             text.scrollIntoView({ block: 'center' });
             const r = text.getBoundingClientRect();
