@@ -1859,7 +1859,7 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-event-later.nrl-btn { min-height: 44px; margin-top: auto; }
 .nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
 .nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
-.nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; }
+.nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
 .nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
 button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 @media (hover: hover) and (pointer: fine) {
@@ -1872,7 +1872,8 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
 @media (max-height: 400px) {
-  .nrl-dialog-region .nrl-choice-modal { padding: 8px 12px; }
+  .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
+  .nrl-event-card { padding-top: 2px; }
   .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 188px; }
   .nrl-event-choice .nrl-cardpart-art { min-block-size: 44px; }
 }
