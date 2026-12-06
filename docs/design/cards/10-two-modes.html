@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two modes, one card</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-board" style="width: 1280px; height: 720px; padding: 40px 48px; display: flex; flex-direction: column; gap: 20px">
+
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <p class="bc-label">Big Coach · League career · both modes</p>
+      <h1 class="bc-h" style="font-size: 38px">Two modes, one card</h1>
+    </div>
+    <p class="bc-text2" style="max-width: 470px; font-size: 14px">Standard mode sells you cards from screens you already know. Card week deals them to you after each match. The card face is the same, so a player learns it once.</p>
+  </header>
+
+  <div style="display: flex; gap: 28px; flex: 1; min-height: 0">
+    <section class="bc-sheet" style="flex: 1; padding: 6px 18px 10px">
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 40px">
+        <span></span>
+        <span class="bc-name" style="font-size: 15px">Standard · a shop</span>
+        <span class="bc-name" style="font-size: 15px; color: #ff6b1a">Card week · dealt to you</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">Where cards come from</span><span>Recruit, Build, Staff, Playbook, Sponsors, Drills, Kit bag, Missions, Supporters, decisions. Always there.</span><span>Picks after each League match, staff deliveries, the founding pack.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">How you get one</span><span>Tap it, then Sign, Build, Hire or Buy in the bottom bar.</span><span>Keep it into your hand, play it when you like.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">Price</span><span>Today's prices: cash, or <span class="bc-cur"><i class="cur-el"></i>Electrolytes</span>, <span class="bc-cur"><i class="cur-sm"></i>Smarts</span> and <span class="bc-cur"><i class="cur-sn"></i>Snags</span>. Perks strike the usual price through.</span><span>Card fee by tier. Matchday cards free.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">Frame</span><span>Players: Common, Rare or Gold from their stars. Everything else plain.</span><span>The same for players. Other cards have their own tier. Foil on Rare and Gold.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">Level pips</span><span>The thing's own level: facility L1–3, trait I–III.</span><span>Copies level the card I to III.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8">
+        <span class="bc-label">After a match</span><span>Last-match screen: tries, breaks, tackles.</span><span>The same, plus fatigue and the cards that fired.</span>
+      </div>
+      <div class="bc-row" style="grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); min-height: 44px; font-size: 13px; color: #c8cdd8; border-bottom: 0">
+        <span class="bc-label">Card week only</span><span class="bc-muted">None of these.</span><span>Hand above the bar, weekly fatigue, kick-off check, In play, album.</span>
+      </div>
+    </section>
+
+    <aside style="width: 370px; flex: none; display: flex; flex-direction: column; gap: 12px">
+      <p class="bc-label">The same free agent, in each mode</p>
+      <div style="display: flex; gap: 18px; align-items: flex-start">
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+          <article class="bc-card fam-squad tier-rare"><div class="bc-card__in">
+            <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+            <div class="bc-card__art is-player"><span class="bc-card__pos">CE</span><span class="bc-card__tier">Rare</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+            <div class="bc-card__body"><h3 class="bc-card__title">Tom Faleolo</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span><span>62</span><span>Age 24</span></p><p class="bc-card__facts"><span>$24.5k a year</span><span class="bc-pos">Fits cap</span></p><p class="bc-card__effect">Line Breaker I. Free agent.</p></div>
+            <div class="bc-card__foot"><span class="bc-promise">Sign</span><span class="bc-price">$24.5k</span></div><div class="bc-card__foil"></div>
+          </div></article>
+          <span class="bc-label" style="color: #fff">Standard</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+          <article class="bc-card fam-squad tier-rare"><div class="bc-card__in">
+            <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+            <div class="bc-card__art is-player"><span class="bc-card__pos">CE</span><span class="bc-card__pips"><i class="on"></i><i></i><i></i></span><span class="bc-card__tier">Rare</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+            <div class="bc-card__body"><h3 class="bc-card__title">Tom Faleolo</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span><span>62</span><span>Age 24</span></p><p class="bc-card__facts"><span>$24.5k a year</span><span class="bc-pos">Fits cap</span></p><p class="bc-card__effect"><b>+10</b> on your best centre.</p></div>
+            <div class="bc-card__foot"><span class="bc-promise">Joins now</span><span class="bc-price">$16k</span></div><div class="bc-card__foil"></div>
+          </div></article>
+          <span class="bc-label" style="color: #ff6b1a">Card week</span>
+        </div>
+      </div>
+      <p class="bc-muted" style="font-size: 12px">Both read Rare: 3½ stars puts him in the Rare band whichever mode he turns up in. Standard shows him in a neutral jersey because he isn't yours yet; card week shows him in your kit because the card says he joins.</p>
+    </aside>
+  </div>
+
+  <nav style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+    <span class="bc-label" style="margin-right: 6px">Standard screens</span>
+    <a href="11-recruit.html" class="bc-btn bc-btn--outline">Recruit</a>
+    <a href="12-build.html" class="bc-btn bc-btn--outline">Build</a>
+    <a href="13-staff.html" class="bc-btn bc-btn--outline">Staff</a>
+    <a href="14-playbook.html" class="bc-btn bc-btn--outline">Playbook</a>
+    <a href="15-decision.html" class="bc-btn bc-btn--outline">Decision</a>
+    <a href="16-traits.html" class="bc-btn bc-btn--outline">Traits</a>
+    <a href="17-last-match.html" class="bc-btn bc-btn--outline">Last match</a>
+    <a href="18-sponsors.html" class="bc-btn bc-btn--outline">Sponsors</a>
+    <a href="19-drills.html" class="bc-btn bc-btn--outline">Drills</a>
+    <a href="20-kit-bag.html" class="bc-btn bc-btn--outline">Kit bag</a>
+    <a href="21-missions.html" class="bc-btn bc-btn--outline">Missions</a>
+    <a href="22-outreach.html" class="bc-btn bc-btn--outline">Supporters</a>
+  </nav>
+</div>
+</body>
+</html>

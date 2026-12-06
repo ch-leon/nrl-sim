@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build as cards</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 10px">
+      <div>
+        <h1 class="bc-h" style="font-size: 20px">Build</h1>
+        <p class="bc-muted" style="font-size: 11px; margin-top: 2px">Pick one, then place it on the grounds</p>
+      </div>
+      <div class="bc-seg" role="group" aria-label="Filter"><button aria-pressed="true">All</button><button aria-pressed="false">Training</button><button aria-pressed="false">Club</button></div>
+      <span style="flex: 1"></span>
+      <span class="bc-num" style="font-size: 12px"><span class="bc-label" style="margin-right: 6px">Cash</span>$48,250</span>
+      <div class="bc-seg" role="group" aria-label="View"><button aria-pressed="true">Cards</button><button aria-pressed="false">List</button></div>
+    </header>
+
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding-top: 10px">
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Facility</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips" aria-label="Levels 1 to 3"><i></i><i></i><i></i></span><span class="bc-card__tier">2×2</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18c2-5 4-7 7-7s5 2 7 7M12 11V5M9 7l3-2 3 2"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Training Paddock</h3><p class="bc-card__effect"><span class="bc-cur"><i class="cur-el"></i>4 Electrolytes a week</span></p><p class="bc-card__hint">Opens Chase the Ute and Hot Potato.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Build</span><span class="bc-price">$8k</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-selected"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Facility</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips" aria-label="Levels 1 to 3"><i></i><i></i><i></i></span><span class="bc-card__tier">2×2</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Weights Room</h3><p class="bc-card__effect"><span class="bc-cur"><i class="cur-el"></i>4 Electrolytes a week</span></p><p class="bc-card__hint">Opens Milk Crate Max-Out.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Build</span><span class="bc-price">$15k</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Facility</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips" aria-label="Levels 1 to 3"><i></i><i></i><i></i></span><span class="bc-card__tier">2×2</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-1 10H5zM8 10V7a4 4 0 0 1 8 0v3"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Canteen</h3><p class="bc-card__effect"><span class="bc-cur"><i class="cur-sn"></i>4 Snags a week</span></p><p class="bc-card__hint">+1 squad morale a week per level.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Build</span><span class="bc-price">$12k</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Facility</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips" aria-label="Level 1 of 3"><i class="on"></i><i></i><i></i></span><span class="bc-card__tier">One only</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v9H3zM7 14v6M17 14v6M7 9h10"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Sponsor Board</h3><p class="bc-card__effect bc-pos">Built · L1 · tap it on the grounds</p><p class="bc-card__effect"><span class="bc-cur"><i class="cur-sn"></i>3 Snags a week · 3 signs</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise bc-pos">Built</span><span class="bc-price bc-price--free">—</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-refused"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Facility</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips" aria-label="Levels 1 to 3"><i></i><i></i><i></i></span><span class="bc-card__tier">2×2</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 8v8M8 12h8"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Physio Centre</h3><p class="bc-card__effect">Ice baths. Injured players recover 1 week faster.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Build</span><span class="bc-price">$22k</span></div>
+        <p class="bc-card__refusal">Opens at round 2, or after your first win.</p>
+      </div></article>
+    </div>
+  </section>
+
+  <nav class="bc-bar" aria-label="Build">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Weights Room · 2×2 · one-off cost</b>
+      <span class="bc-num bc-muted" style="font-size: 11px">$15,000 · no recurring upkeep · upgrades happen on the grounds</span>
+    </span>
+    <button class="bc-btn bc-btn--ghost">Close</button>
+    <button class="bc-btn bc-btn--primary">Place it ▸</button>
+  </nav>
+</div>
+</body>
+</html>

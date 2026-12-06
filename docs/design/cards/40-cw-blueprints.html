@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build with blueprints</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <h1 class="bc-h" style="font-size: 20px">Build</h1>
+      <div class="bc-seg" role="group" aria-label="Filter"><button aria-pressed="true">All</button><button aria-pressed="false">Training</button><button aria-pressed="false">Club</button></div>
+      <span style="flex: 1"></span>
+      <span class="bc-pill is-white no-dot">Blueprints played 1</span>
+      <span class="bc-num" style="font-size: 13px"><span class="bc-label" style="margin-right: 6px">Cash</span>$32,250</span>
+    </header>
+
+    <div style="flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+        <b class="bc-name" style="font-size: 13px">Training Paddock</b>
+        <span class="bc-pos bc-label" style="font-size: 10px; color: #14c38e">Built · L1 · tap it on the grounds</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+        <b class="bc-name" style="font-size: 13px">Weights Room</b>
+        <span class="bc-label" style="font-size: 10px; color: #14c38e">Built · L1 · tap it on the grounds</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between"><b class="bc-name" style="font-size: 13px">Canteen</b><b class="bc-num bc-acc" style="font-size: 12px">$12,000</b></span>
+        <span class="bc-text2" style="font-size: 11px">More match-day income. One-off cost.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between"><b class="bc-name" style="font-size: 13px">Sponsor Board</b><b class="bc-num bc-acc" style="font-size: 12px">$10,000</b></span>
+        <span class="bc-text2" style="font-size: 11px">Weekly sponsor money. One-off cost.</span>
+      </div>
+
+      <div class="bc-panel fam-club" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 0 0 2px var(--fam), 0 0 16px rgba(169,139,255,.35)">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Physio Centre</b><b class="bc-num bc-acc" style="font-size: 12px">$22,000</b></span>
+        <span class="bc-text2" style="font-size: 11px">Players recover fatigue faster.</span>
+        <span class="bc-label" style="font-size: 9.5px; color: var(--fam); display: flex; align-items: center; gap: 5px"><span class="bc-mark"></span>Blueprint played · ready to place</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Medical Bay</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Video Room</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Grandstand</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Academy</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Coach's Office</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Scout Office</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+      <div class="bc-panel" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; opacity: .6">
+        <span style="display: flex; justify-content: space-between; align-items: center"><b class="bc-name" style="font-size: 13px">Team Gym</b><span style="width: 14px; height: 19px; border-radius: 3px; border: 1.5px dashed #a98bff" aria-hidden="true"></span></span>
+        <span class="bc-neg" style="font-size: 11px">Needs its blueprint card.</span>
+      </div>
+    </div>
+  </section>
+
+  <nav class="bc-dock" aria-label="Main">
+    <div class="bc-dock__cash"><b>$32,250</b><span>Cash · Wk 17/27 · S1</span></div>
+    <div class="bc-tabs">
+      <a href="33-cw-club-hand.html" class="bc-tab" style="display: inline-flex; align-items: center; text-decoration: none">Club</a>
+      <button class="bc-tab">Squad</button>
+      <button class="bc-tab">League</button>
+      <button class="bc-tab" aria-current="page">Build ▴</button>
+      <button class="bc-tab">Office</button>
+    </div>
+    <button class="bc-btn bc-btn--secondary">Play week ▸</button>
+  </nav>
+</div>
+</body>
+</html>

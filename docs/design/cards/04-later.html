@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Later: needs new game rules</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.lt{padding:12px 14px;display:flex;flex-direction:column;gap:5px;text-decoration:none;color:inherit}
+.lt b{font-family:var(--f-label);font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#fff}
+.lt span{font-size:12px;color:#c8cdd8;line-height:1.35}
+.lt em{font-style:normal;font-size:11px;color:#8f98ab}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-board" style="width: 1280px; height: 720px; padding: 40px 48px; display: flex; flex-direction: column; gap: 20px">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <p class="bc-label">Not in the first rollout</p>
+      <h1 class="bc-h" style="font-size: 36px">Later: needs new game rules</h1>
+    </div>
+    <p class="bc-text2" style="max-width: 460px; font-size: 14px">Everything else on this canvas is a new look over rules the game already has. These need logic first, so each one waits for its own spec.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+    <a href="17-last-match.html" class="bc-panel lt"><b>Last match table, standard</b><span>Tries, breaks and tackles per player after every match. Today only card week stores them.</span><em>Standard · Last match</em></a>
+    <a href="30-cw-impact.html" class="bc-panel lt"><b>What each card did</b><span>"Cards that fired" and each player's fatigue change on the Impact screen. Needs the match to record card effects.</span><em>Card week · Impact</em></a>
+    <a href="38-cw-kickoff-check-later.html" class="bc-panel lt"><b>Kick-off check</b><span>A stop before kick-off when a starter is over 60. Play week has no gate today.</span><em>Card week · Kick-off check</em></a>
+    <a href="37-cw-cup-tie-lineup.html" class="bc-panel lt"><b>A separate Cup side</b><span>Rest a player for the tie without touching the League lineup. The game has one lineup; today you edit it and change it back.</span><em>Card week · Cup tie lineup</em></a>
+    <a href="53-cw-library.html" class="bc-panel lt"><b>Library screen in Office</b><span>Collected, banking and not-yet-collected cards in a career. The library lives on the profile and only shows in the opening today.</span><em>Card week · Library</em></a>
+    <a href="02-player-tiers.html" class="bc-panel lt"><b>Tier change notice</b><span>A week-summary line when a player crosses a star band and his frame changes.</span><em>Both modes · Player tiers</em></a>
+    <div class="bc-panel lt"><b>Cards applied at once</b><span>Founding cards that join, hire or install the moment you open them. Today the pack waits on Cards to be played.</span><em>Card week · Opening pack (dropped from the design)</em></div>
+    <div class="bc-panel lt"><b>Bigger decisions</b><span>Three-choice decisions and rival bids for your players. Event cards have two choices today.</span><em>Standard · Decision (dropped from the design)</em></div>
+    <div class="bc-panel lt"><b>Gear and in-match boosters</b><span>Gear in card week (#945, on hold) and the minute-long in-match booster (#851).</span><em>Card week · parked</em></div>
+  </div>
+</div>
+</body>
+</html>

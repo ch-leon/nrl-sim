@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card anatomy</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-board" style="width: 1280px; height: 720px">
+
+  <div style="position: absolute; left: 48px; top: 40px; display: flex; flex-direction: column; gap: 8px; width: 760px">
+    <p class="bc-label">Card face · Gold player shown at 1.85×</p>
+    <h1 class="bc-h" style="font-size: 36px">Card anatomy</h1>
+    <p class="bc-text2" style="font-size: 14px">Three questions, answered in a glance: what is it, why is it exciting, and what happens when I play it.</p>
+  </div>
+
+  <!-- leader lines (left) -->
+  <div style="position: absolute; left: 408px; top: 174px; width: 44px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 222px; width: 40px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 268px; width: 112px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 322px; width: 44px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 368px; width: 44px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 428px; width: 44px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 408px; top: 503px; width: 44px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <!-- leader lines (right) -->
+  <div style="position: absolute; left: 690px; top: 280px; width: 62px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 680px; top: 215px; width: 72px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 704px; top: 352px; width: 48px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+  <div style="position: absolute; left: 686px; top: 503px; width: 66px; height: 1px; background: rgba(255,255,255,.4)"><span style="position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: #fff"></span></div>
+
+  <!-- the card -->
+  <div style="position: absolute; left: 430px; top: 150px; width: 274px; height: 385px">
+    <div style="transform: scale(1.85); transform-origin: 0 0">
+      <article class="bc-card fam-squad tier-gold" aria-label="Gold player card, Kade Moana">
+        <div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+          <div class="bc-card__art is-player">
+            <span class="bc-card__pos">WG</span>
+            <span class="bc-card__pips" aria-label="Level I"><i class="on"></i><i></i><i></i></span>
+            <span class="bc-card__tier">Gold</span>
+            <svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg>
+          </div>
+          <div class="bc-card__body">
+            <h3 class="bc-card__title">Kade Moana</h3>
+            <p class="bc-card__facts"><span class="bc-stars">★★★★<span class="h">★</span></span><span>74</span><span>Age 23</span></p>
+            <p class="bc-card__facts"><span>$38k a year</span><span class="bc-pos">Fits cap</span></p>
+            <p class="bc-card__effect"><b>+18</b> on your best winger, for the season.</p>
+          </div>
+          <div class="bc-card__foot"><span class="bc-promise">Joins now</span><span class="bc-price">$24k</span></div>
+          <div class="bc-card__foil"></div>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- left callouts -->
+  <div style="position: absolute; left: 48px; top: 157px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Family colour, type word</b><br>Colour is the family. The word is the type.</div>
+  <div style="position: absolute; left: 48px; top: 205px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Position</b><br>Player cards only, the game's own code.</div>
+  <div style="position: absolute; left: 48px; top: 251px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Art</b><br>His generated portrait. Other cards: one stroke icon.</div>
+  <div style="position: absolute; left: 48px; top: 305px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Title</b><br>His name, or the card's. Two lines at most.</div>
+  <div style="position: absolute; left: 48px; top: 351px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Facts</b><br>Stars, rating, age. Wage a year, and whether he fits the cap now.</div>
+  <div style="position: absolute; left: 48px; top: 404px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Effect</b><br>12 words at most. The flat number always, the % where there is one. A muted "Good if…" line when it helps.</div>
+  <div style="position: absolute; left: 48px; top: 479px; width: 352px; text-align: right; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Promise</b><br>What playing it does: Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season.</div>
+
+  <!-- right callouts -->
+  <div style="position: absolute; left: 760px; top: 263px; width: 220px; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Tier in words</b><br>Common, Rare or Gold. Never colour alone.</div>
+  <div style="position: absolute; left: 760px; top: 198px; width: 220px; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Level I to III</b><br>A duplicate fills the next pip.</div>
+  <div style="position: absolute; left: 760px; top: 328px; width: 220px; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Frame</b><br>The tier's metal. Rare and Gold carry a slow foil sweep; Common has none.</div>
+  <div style="position: absolute; left: 760px; top: 479px; width: 220px; font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff; font-size: 13px">Price</b><br>Free, $ to play, or Pays $ for a deal. Amber when you're short.</div>
+
+  <!-- legend -->
+  <aside class="bc-sheet" style="position: absolute; left: 1004px; top: 150px; width: 228px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <p class="bc-label">Families</p>
+    <div style="display: flex; gap: 10px; align-items: center"><span style="width: 24px; height: 32px; border-radius: 5px; background: #121a2e; box-shadow: inset 0 6px 0 #4aa3ff, inset 0 0 0 1px #2c3a5c; flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Squad</b><br>Player, Trait, Gear</span></div>
+    <div style="display: flex; gap: 10px; align-items: center"><span style="width: 24px; height: 32px; border-radius: 5px; background: #121a2e; box-shadow: inset 0 6px 0 #a98bff, inset 0 0 0 1px #2c3a5c; flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Club</b><br>Staff, Set play, Blueprint, Sponsor</span></div>
+    <div style="display: flex; gap: 10px; align-items: center"><span style="width: 24px; height: 32px; border-radius: 5px; background: #121a2e; box-shadow: inset 0 6px 0 #b8e64a, inset 0 0 0 1px #2c3a5c; flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Matchday</b><br>Training, Fatigue relief, Booster</span></div>
+    <div style="display: flex; gap: 10px; align-items: center"><span style="width: 24px; height: 32px; border-radius: 5px; background: #121a2e; box-shadow: inset 0 6px 0 #ff5ca8, inset 0 0 0 1px #2c3a5c; flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Special</b><br>Cap boost, Cash, Gamble, Decree</span></div>
+    <p class="bc-label" style="margin-top: 6px">Tiers</p>
+    <div style="display: flex; gap: 10px; align-items: center"><span class="tier-common" style="width: 24px; height: 32px; border-radius: 5px; background: var(--frame); flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Common</b><br>Up to 2½★ · $8k</span></div>
+    <div style="display: flex; gap: 10px; align-items: center"><span class="tier-rare" style="width: 24px; height: 32px; border-radius: 5px; background: var(--frame); flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Rare</b><br>3 to 4★ · $16k</span></div>
+    <div style="display: flex; gap: 10px; align-items: center"><span class="tier-gold" style="width: 24px; height: 32px; border-radius: 5px; background: var(--frame); flex: none"></span><span style="font-size: 12px; color: #c8cdd8"><b class="bc-name" style="color: #fff">Gold</b><br>4½ and 5★ · $24k</span></div>
+    <p class="bc-muted" style="font-size: 11px">Player tiers follow the star bands (star-bands.md). Fees in Local: 1×, 2×, 3× match base (D10).</p>
+  </aside>
+
+  <!-- same card, smaller -->
+  <div style="position: absolute; left: 48px; top: 572px; display: flex; gap: 28px; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <div class="bc-mini fam-squad tier-gold"><div class="bc-mini__in"><div class="bc-mini__band"></div><div class="bc-mini__art is-player"><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div><div class="bc-mini__title">Kade Moana</div><span class="bc-mini__pips"><i class="on"></i><i></i><i></i></span></div></div>
+      <span class="bc-label">In the hand</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <div class="bc-back bc-back--mini"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div>
+      <span class="bc-label">Face down</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <div class="bc-pc fam-squad" style="margin-top: 14px">
+        <span class="bc-pc__mark"></span>
+        <div class="bc-pc__face"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div>
+        <span class="bc-pc__name">Moana</span>
+        <span class="bc-pc__sub">WG <span class="bc-stars">★★★★<span class="h">★</span></span></span>
+        <span class="bc-pc__fat"><span class="bc-fat"><b style="width: 30%"></b></span><span class="bc-fatn">30</span></span>
+      </div>
+      <span class="bc-label">Signed: a card mark on his pitch card</span>
+    </div>
+    <p class="bc-muted" style="font-size: 12px; max-width: 300px; align-self: center">Text never shrinks below 9.5px in the hand. Tap a mini card to see it full size.</p>
+  </div>
+</div>
+</body>
+</html>
