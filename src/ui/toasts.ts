@@ -380,7 +380,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     setLift(portraitShop || (hint && isLongInfo(hint)) ? toastLiftPx(toastH) : 0);
     reserve(g.top);
   };
-  onScreenChange(() => { if (shown && !lane.hidden) place(); });
+  onScreenChange(() => {
+    if (shown && !lane.hidden && document.documentElement.classList.contains(ROTATE_ON_CLASS)) place();
+  });
 
   /** The toast in view, under nothing: its middle takes a tap. */
   const seen = (t: Element): boolean => {

@@ -97,6 +97,8 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
       const after = await page.evaluate(() => window.__nrlState().money);
       if (before - after !== 8000) throw new Error(`the block play cost ${before - after}`);
+      // Buy and Take now share the bar. Let the 400 ms double-tap guard clear.
+      await page.waitForTimeout(450);
       await page.locator('[data-play-take="block-play"]').tap();
       await page.locator('[data-play-take="block-play"][aria-pressed="true"]').waitFor();
       await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-card="inside-ball"]']);
@@ -123,7 +125,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await release.tap();
       await page.locator('[data-staff-action="attackCoach"].nrl-btn-armed').waitFor();
       if (await page.locator('[data-hire-attack="direct"]').count()) throw new Error('the coach left before release was confirmed');
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(450);
       await release.tap();
       await page.locator('[data-hire-attack="direct"]').waitFor();
       await page.locator(SHEET_EXIT).tap();
