@@ -20,13 +20,19 @@ async function checkPhones(page, out, name, tile) {
     });
     for (const [size, scale] of [['large', 1.15], ['larger', 1.3]]) {
       await page.evaluate(([size, scale]) => {
+        const notch = innerWidth === 844;
+        document.documentElement.style.setProperty('--nrl-safe-l', notch ? '47px' : '0px');
+        document.documentElement.style.setProperty('--nrl-safe-r', notch ? '47px' : '0px');
+        document.documentElement.style.setProperty('--nrl-safe-b', notch ? '21px' : '0px');
         document.documentElement.setAttribute('data-text-size', size);
         document.documentElement.style.setProperty('--nrl-text-scale', String(scale));
       }, [size, scale]);
       if (tile) await tile.scrollIntoViewIfNeeded();
       for (const control of [page.locator(CONFIRM), page.locator(CANCEL), ...(tile ? [tile] : [])]) {
         const box = await control.boundingBox();
-        assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+        const side = width === 844 ? 47 : 0;
+        const bottom = width === 844 ? 21 : 0;
+        assert.ok(box && box.x >= side - 1 && box.y >= -1 && box.x + box.width <= width - side + 1 && box.y + box.height <= height - bottom + 1,
           `${name}: ${await control.textContent()} at ${width}×${height} (${size}) ${JSON.stringify(box)}`);
         assert.ok(await control.evaluate(el => el.offsetWidth >= 44 && el.offsetHeight >= 44));
       }

@@ -46,7 +46,7 @@
 .nrl-card-cap-meter > span { position: absolute; inset-block: 0; inset-inline-start: 0; }
 .nrl-card-cap-after { background: var(--nrl-review-family); }
 .nrl-card-cap-base { background: var(--nrl-text-2); }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .nrl-card-target-pitch .nrl-pitch-cards .nrl-pcard-face { display: none; }
 }
 @media (max-width: 560px) {
