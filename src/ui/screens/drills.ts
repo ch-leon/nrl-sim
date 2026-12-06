@@ -258,7 +258,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   }
 
   const lead = back ? [backButton(backLabel, back)] : [];
-  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-portrait-sheet': '' } },
+  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-portrait-sheet': '', 'data-screen-action-bar': '' } },
     screenHead('Drills', { lead, controls: [sub] }),
     el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });

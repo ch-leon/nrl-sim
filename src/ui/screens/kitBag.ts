@@ -50,7 +50,7 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   give.setAttribute('aria-describedby', 'nrl-kit-why');
   const takeOff = button('Take off', () => { if (selected) review(selected, null, takeOff); }, { class: 'nrl-btn-outline' });
   takeOff.setAttribute('aria-describedby', 'nrl-kit-why');
-  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-portrait-sheet': '' } },
+  const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-portrait-sheet': '', 'data-screen-action-bar': '' } },
     screenHead('Kit bag', { lead: [backButton(backLabel, back)], controls: [count] }),
     el('div', { class: 'nrl-kit-bag-body' }, catalogue, players),
     el('div', { class: 'nrl-kit-bar' },

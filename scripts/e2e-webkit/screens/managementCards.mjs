@@ -110,6 +110,13 @@ export async function runManagementCards(browser) {
       assert.match(await page.locator('[data-drill-player][aria-checked="true"] [data-drill-change]').textContent(), /\d+\.\d → \d+\.\d/);
       await checkLayout(page, drills, '.nrl-drills-body', [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]);
       await shot('drills-players');
+      if (!portrait) {
+        await page.evaluate(() => window.__nrlNotify({ text: 'The club bank has been updated.', kind: 'success', ms: 6000 }));
+        const toast = page.locator('.nrl-toast').filter({ hasText: 'The club bank has been updated.' });
+        await toast.waitFor();
+        assert.deepEqual(await reachProblems(page, drills, [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]), []);
+        await toast.tap();
+      }
       await page.locator('[data-drills-run]').tap();
       await page.locator('[data-drills-cancel]').tap();
       await page.locator(`${drills} [data-back]`).tap();
