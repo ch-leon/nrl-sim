@@ -28,8 +28,7 @@
 // in News already) go but for the newest few, folded into one "+n more in News";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, button, el, ensureStyles, onScreenChange } from './dom';
-import { ROTATE_ON_CLASS } from './orientation';
+import { NAV_INSET_VAR, button, el, ensureStyles } from './dom';
 
 type Notice = Events['ui:notify'];
 
@@ -361,14 +360,11 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     // Just above the dock; a long info toast left of PLAY WEEK. A list under it keeps room for it.
     const play = document.querySelector('.nrl-dock-play-group')?.getBoundingClientRect();
-    const html = document.documentElement;
-    const portraitShop = html.classList.contains(ROTATE_ON_CLASS) && !!root.querySelector('.nrl-card-shop');
-    const inset = portraitShop ? getComputedStyle(html).getPropertyValue('--nrl-safe-b') : html.style.getPropertyValue(NAV_INSET_VAR);
     const toastH = shown?.getBoundingClientRect().height ?? 0;
     const g = dockLane(shown ? notices.get(shown) : undefined, {
       vh: window.innerHeight,
-      navH: parseFloat(inset) || 0,
-      playLeft: !portraitShop && play && play.width > 0 ? play.left : null,
+      navH: parseFloat(document.documentElement.style.getPropertyValue(NAV_INSET_VAR)) || 0,
+      playLeft: play && play.width > 0 ? play.left : null,
       dockLeft: dock.left,
       toastH,
     });
@@ -376,14 +372,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     // A long info toast (the install hint) stays up for seconds: lift the sheet so it
     // does not cover the rows that are already on screen. A short toast keeps the reserve.
     const hint = shown ? notices.get(shown) : undefined;
-    // Upright card shops use the space below their action bar for every toast.
-    setLift(portraitShop || (hint && isLongInfo(hint)) ? toastLiftPx(toastH) : 0);
+    setLift(hint && isLongInfo(hint) ? toastLiftPx(toastH) : 0);
     reserve(g.top);
   };
-  onScreenChange(() => {
-    if (shown && !lane.hidden && document.documentElement.classList.contains(ROTATE_ON_CLASS)) place();
-  });
-
   /** The toast in view, under nothing: its middle takes a tap. */
   const seen = (t: Element): boolean => {
     const r = t.getBoundingClientRect();

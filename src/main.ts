@@ -26,7 +26,7 @@ import { advanceFromClub, createHud } from './ui/hud';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { createNav } from './ui/nav';
-import { button, closeModal, closeScreen, dialogOpen, el } from './ui/dom';
+import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { getCurrentFixture, initLeague, registerFixturesSystem } from './systems/fixtures';
@@ -441,22 +441,6 @@ async function boot(): Promise<void> {
     more: true,
     status: () => ({ text: playbookStatus(getState()) }),
   });
-  const rotateCard = document.querySelector('.nrl-rotate-card');
-  const canOpenPortraitShop = (): boolean =>
-    !dialogOpen() && !weekHeld() && !advanceInProgress() && !g.scene.isActive('Match');
-  const portraitStaff = button(STAFF_SCREEN_TITLE, () => {
-    if (canOpenPortraitShop() && !uiScreenLockReason(getState(), 'staff')) nav.open('staff');
-  }, { class: 'nrl-btn-outline' });
-  portraitStaff.setAttribute('data-portrait-staff', '');
-  const portraitStaffLink = el('div', {}, portraitStaff);
-  const refreshPortraitStaff = (): void => { portraitStaffLink.hidden = !!uiScreenLockReason(getState(), 'staff'); };
-  refreshPortraitStaff();
-  bus.on('state:changed', refreshPortraitStaff);
-  const portraitPlaybook = button(PLAYBOOK_TITLE, () => {
-    if (canOpenPortraitShop()) nav.open('playbook');
-  }, { class: 'nrl-btn-outline' });
-  portraitPlaybook.setAttribute('data-portrait-playbook', '');
-  rotateCard?.append(portraitStaffLink, portraitPlaybook);
   // Office ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
   nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
     more: true,

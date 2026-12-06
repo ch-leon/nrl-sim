@@ -54,18 +54,6 @@ export function ensureCardShopStyles(): void {
   .nrl-card-shop .nrl-screen-sub { display: block; overflow: visible; }
   .nrl-shop-bar .nrl-btn { margin-inline-start: auto; }
 }
-/* Keep these sheets available when the coach holds a phone upright, as with Cards. */
-@media (orientation: portrait) and (pointer: coarse) {
-  html.nrl-rotate-on body:has(.nrl-card-shop) .nrl-rotate { display: none; }
-  html.nrl-rotate-on body:has(.nrl-card-shop) .nrl-dock { visibility: hidden; }
-  html.nrl-rotate-on body:has(.nrl-card-shop) .nrl-toast-lane[data-lane="dock"] { bottom: calc(20px + var(--nrl-safe-b)); }
-  html.nrl-rotate-on .nrl-card-shop {
-    inset: 0;
-    border-radius: 0;
-    padding: calc(10px + var(--nrl-safe-t)) calc(12px + var(--nrl-safe-r))
-      calc(10px + var(--nrl-safe-b) + var(--nrl-toast-lift, 0px)) calc(12px + var(--nrl-safe-l));
-  }
-}
 `;
   document.head.append(style);
 }

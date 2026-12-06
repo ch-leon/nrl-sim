@@ -6,7 +6,7 @@ export async function runStaffPlaybookCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'staff-playbook-cards');
   mkdirSync(out, { recursive: true });
   let failed = 0;
-  for (const [width, height, size] of [[667, 375, 'larger'], [844, 390, 'large'], [390, 844, 'larger'], [375, 667, 'large']]) {
+  for (const [width, height, size] of [[667, 375, 'larger'], [844, 390, 'large']]) {
     const label = `${width}x${height}-${size}`;
     const ctx = await browser.newContext({
       viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
@@ -29,12 +29,11 @@ export async function runStaffPlaybookCards(browser) {
       await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
 
       await page.setViewportSize({ width, height });
-      const portrait = width < height;
-      await page.evaluate((portrait) => {
-        const safe = portrait ? { t: 36, r: 0, b: 24, l: 0 } : { t: 0, r: 28, b: 12, l: 28 };
+      await page.evaluate(() => {
+        const safe = { t: 0, r: 28, b: 12, l: 28 };
         for (const [side, inset] of Object.entries(safe)) document.documentElement.style.setProperty(`--nrl-safe-${side}`, `${inset}px`);
-      }, portrait);
-      const open = async (id) => portrait ? page.locator(`[data-portrait-${id}]`).tap() : openNav(page, id);
+      });
+      const open = (id) => openNav(page, id);
       const check = async (screen, control) => {
         const problems = await reachProblems(page, screen, [control, `${screen} .nrl-screen-x`]);
         const layout = await page.locator(screen).evaluate((node) => {
