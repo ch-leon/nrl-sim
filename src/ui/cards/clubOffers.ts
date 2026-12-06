@@ -59,6 +59,7 @@ const clubOfferStyles = `
 @media ${PORTRAIT_QUERY} {
   html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) .nrl-rotate { display: none; }
   html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) :is(.nrl-dock-wrap, .nrl-hub-chips) { visibility: hidden; }
+  html.${ROTATE_ON_CLASS} body:has(.nrl-club-offers) .nrl-toast-lane[data-lane="dock"] { bottom: calc(8px + var(--nrl-safe-b)); }
   html.${ROTATE_ON_CLASS} .nrl-club-offers {
     inset: 0 0 var(--nrl-toast-lift, 0px);
     border-radius: 0;

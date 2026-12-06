@@ -79,6 +79,10 @@ export async function runClubOfferCards(browser) {
             if (button.getBoundingClientRect().height < 44) problems.push('action is under 44px');
             const dock = document.querySelector('.nrl-dock');
             if (dock && getComputedStyle(dock).visibility !== 'hidden' && button.getBoundingClientRect().bottom > dock.getBoundingClientRect().top + 1) problems.push('action overlaps the dock');
+            const toast = document.querySelector('.nrl-toast-lane .nrl-toast');
+            if (innerWidth < innerHeight && toast?.getBoundingClientRect().height &&
+                button.closest('.nrl-club-offers-bar').getBoundingClientRect().bottom > toast.getBoundingClientRect().top + 1)
+              problems.push('an upright toast overlaps the action bar');
             const safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-t'));
             const safeBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-safe-b'));
             if (sheet.querySelector('.nrl-screen-head').getBoundingClientRect().top < safeTop ||
