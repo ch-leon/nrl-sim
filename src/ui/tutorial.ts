@@ -75,14 +75,23 @@ const inSquad = (id: string): string => `[data-seg="${id}"], ${tab('squad')}`;
 
 /** The paddock's name as the catalog has it, so a rename follows (#361 owns the names). */
 const PADDOCK = FACILITY_CATALOG.trainingPaddock.name;
+const PLACE_PADDOCK = '[data-screen-key="build"] [data-place-facility="trainingPaddock"]';
+const paddockSelected = (): boolean => typeof document !== 'undefined' && !!document.querySelector(PLACE_PADDOCK);
 const RECRUIT_LIST = '[data-screen-key="recruit"] .nrl-screen-body';
 const FREE_AGENT_PAGE = '.nrl-player-modal.nrl-player-free';
 
 export const STEPS: readonly TutorialStep[] = [
   {
     id: 'build',
-    get text() { return `${coachAddress(getState())}, tap ${PADDOCK} to build one.`; },
-    anchor: `[data-screen-key="build"] [data-facility="trainingPaddock"], ${tab('build')}`,
+    get text() {
+      return paddockSelected()
+        ? `Tap Place it to take the ${PADDOCK} onto the grounds.`
+        : `${coachAddress(getState())}, tap ${PADDOCK} to build one.`;
+    },
+    get anchor() {
+      const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${tab('build')}`;
+      return paddockSelected() ? `${PLACE_PADDOCK}, ${start}` : start;
+    },
     advanceOn: 'facility:placed',
     opens: 'build',
     until: '.nrl-placebar:not([hidden])',

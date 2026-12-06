@@ -35,7 +35,7 @@ export async function runRecruitTutorial(browser) {
         await toast.waitFor({ state: 'visible' });
         await page.locator(bubble).waitFor({ state: 'attached' });
         await page.locator(list).waitFor();
-        if (cardWeek) await page.locator('[data-card-chip] .nrl-card-chip-pick').waitFor();
+        if (cardWeek) await page.locator('[data-tray-picks]').waitFor();
         await toast.waitFor({ state: 'detached' }); // Let the build Undo expire naturally.
 
         const problems = await reachProblems(page, bubble, [

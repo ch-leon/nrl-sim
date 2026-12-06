@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
 
+- **Card Week tray.** Club and Squad keep picks and your five-card hand above the dock. Open In play to use opening cards, see active cards and staff supply, check strikes or read card history. [Cards UI spec](../specs/ui-cards.md#7-card-week)
+
 - **Card Week picks.** Match, Starter and Decree picks open full screen. Tap a card to choose it, then use the action bar to Take, Upgrade, Adopt or Play now. Switch between waiting picks from the same screen. [PR #1127](https://github.com/ch-leon/nrl-sim/pull/1127)
 
 - **Card Week.** Picks, the hand, active cards and opening cards use the shared card faces. Player cards show the player’s name and a frame that follows his stars. History still names the card, and signing fees follow the original draw. [PR #1120](https://github.com/ch-leon/nrl-sim/pull/1120)
@@ -81,6 +83,7 @@ What's in the game, with the PR that added each.
 - **Shared card parts.** Card Week and the management sim share a face, mini card, back and price badge. Player frames follow the star bands, with a Gold holo at five stars. [PR #1118](https://github.com/ch-leon/nrl-sim/pull/1118)
 
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
+- **Build Cards.** Build starts in List and remembers your view on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
 
 - **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)

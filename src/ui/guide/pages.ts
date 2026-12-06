@@ -530,7 +530,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     { heading: 'Choosing next season', text: 'Choose a league before play begins. At the end of the full calendar, review the completed year and deliberately choose any earned league. Time stays paused at that choice; confirming runs ageing, contracts and the new schedule once. League choice never lowers the club’s attained capacity.' },
     ...(state.cardWeek ? [{
       heading: 'Card week',
-      text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards.',
+      text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards. On Club and Squad, use the tray to open a pick, play from your hand or see what’s In play.',
     }] : []),
     ...page.sections.slice(1),
   ] };

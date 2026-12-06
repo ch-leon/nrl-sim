@@ -137,11 +137,14 @@ export async function runLastMatchImpact(browser) {
     await impact.locator('[data-impact-later]').tap();
     await impact.waitFor({ state: 'detached' });
     assert.ok(await page.evaluate(() => window.__nrlState().cardWeek.offers.every(offer => offer.seen)));
-    await openNav(page, 'cards');
-    const offers = page.locator('[data-cards-screen] [data-cards-offer]');
-    await offers.first().waitFor();
-    assert.deepEqual(await offers.evaluateAll(nodes => nodes.map(node => Number(node.dataset.cardsOffer))), waiting);
     assert.equal(await pick.count(), 0);
+    await openNav(page, 'club');
+    await page.locator('[data-tray-picks]').tap();
+    await pick.waitFor();
+    const offers = pick.locator('[data-pick-offer]');
+    const reachable = waiting.length === 1 ? [Number(await pick.getAttribute('data-card-grant'))]
+      : await offers.evaluateAll(nodes => nodes.map(node => Number(node.dataset.pickOffer)));
+    assert.deepEqual(reachable, waiting);
     log('ok Last match impact, Report, Pick cards and Later at iPhone sizes and text scales');
     return 0;
   } catch (error) {

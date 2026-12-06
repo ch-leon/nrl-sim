@@ -1,5 +1,5 @@
 // The card week's pick (#846): three faces, a refused card, a trait card's
-// target list, pass, the outcome line, the last match impact, the HUD chip and
+// target list, pass, the outcome line, the last match impact, the hand tray and
 // the title's option behind the Labs switch.
 vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/png;base64,face' }));
 import { readFileSync } from 'node:fs';
@@ -20,12 +20,15 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
 import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
-import { cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
+import { cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
 import { TRAITS } from '../../src/data/traits';
 import { STAFF, staffWage } from '../../src/systems/staff';
 import { fmtMoney } from '../../src/utils/money';
+import { openInPlaySheet } from '../../src/ui/screens/cards';
+import { openCardHand } from '../../src/ui/screens/cardHand';
+import { createCardWeekTray } from '../../src/ui/cardTray';
+import { createNav } from '../../src/ui/nav';
 import { openLastMatchImpact } from '../../src/ui/screens/lastMatchImpact';
-import { openCardsScreen } from '../../src/ui/screens/cards';
 import { CARD_FAMILY_COLOURS } from '../../src/ui/cards';
 import { playerCardTier, shownStats } from '../../src/data/player';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
@@ -91,10 +94,12 @@ it('shares the card face and ordered screen reader label across pick, hand and a
   selectCard(0);
   pick().querySelector('[data-card-choice="0"]')!.click();
   closeModal();
-  openCardsScreen();
+  openCardHand();
   const held = body().querySelector('[data-hand-card="analyst"]')!;
   expect(held.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe(label);
-  held.querySelector('[data-hand-play="0"]')!.click();
+  body().querySelector('[data-hand-play="0"]')!.click();
+  closeModal();
+  openInPlaySheet();
   expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Staff, Common, Analyst');
 
   const priced = cardFacts({ ...cardOfferView(plant(await fresh(), 'cashInjection')).cards[0]!, price: 16000 });
@@ -139,13 +144,7 @@ describe('the view model', () => {
     }
   });
 
-  it('counts the chip only on a card-week career with a pick on show', async () => {
-    const s = await fresh();
-    expect(cardChipCount(s)).toBe(3);
-    const { cardWeek: _cw, ...plain } = s;
-    expect(cardChipCount(plain as GameState)).toBe(0);
-    expect(cardChipCount({ ...s, cardWeek: { ...s.cardWeek!, owed: 0, starterLeft: 0, offers: [] } })).toBe(0);
-  });
+
 });
 
 describe('the pick', () => {
@@ -295,24 +294,48 @@ describe('the pick', () => {
   });
 });
 
-describe('the HUD chip', () => {
-  it('shows the picks waiting with another screen open and opens Cards; hidden without a card week', async () => {
+describe('the hand tray', () => {
+  it('shows waiting picks on Club and Squad, opens the pick, and uses the next League round when idle', async () => {
     const s = await fresh();
     loadState(s);
-    const open = vi.fn();
-    const hud = createHud({ onCards: open, cards: cardChipCount });
-    const chip = body().querySelector('[data-card-chip]')!;
-    expect(chip.hidden).toBe(false);
-    expect(chip.words()).toContain('3 PICKS');
-    chip.querySelector('.nrl-card-chip-pick')!.click();
-    expect(open).toHaveBeenCalledOnce();
-    openModal(el('p', { text: 'Squad' }), { screen: true, key: 'squad' });
-    expect(chip.hidden).toBe(false);
+    const tray = createCardWeekTray()!;
+    const nav = createNav({ tray });
+    nav.registerScreen('squad', 'Squad', () => openModal(el('p', { text: 'Squad' }), { screen: true, key: 'squad' }));
+    nav.registerScreen('fixtures', 'League', () => openModal(el('p', { text: 'League' }), { screen: true, key: 'fixtures' }));
+    const view = body().querySelector('[data-card-tray]')!;
+    const waiting = view.querySelector('[data-tray-picks]')!;
+    expect(view.hidden).toBe(false);
+    expect(waiting.getAttribute('aria-label')).toBe('3 picks waiting (3 starter)');
+    expect(view.querySelectorAll('.nrl-tray-slot')).toHaveLength(5);
+    waiting.click();
+    expect(pick()).not.toBeNull();
+    closeModal();
+    nav.open('squad');
+    expect(view.hidden).toBe(false);
+    nav.open('fixtures');
+    expect(view.hidden).toBe(true);
     setState({ cardWeek: { ...s.cardWeek!, starterLeft: 1, offers: s.cardWeek!.offers.slice(0, 1) } });
-    expect(chip.words()).toContain('1 PICK');
-    const { cardWeek: _cw, ...plain } = s;
-    loadState(plain as GameState);
-    expect(chip.hidden).toBe(true);
+    expect(waiting.getAttribute('aria-label')).toBe('1 pick waiting (1 starter)');
+    setState({ cardWeek: { ...s.cardWeek!, starterLeft: 0, owed: 0, offers: [] } });
+    expect(waiting.disabled).toBe(true);
+    expect(waiting.words()).toMatch(/Next pick after R\d+/);
+    setState({ sacked: { season: s.season, reason: 'Board patience ran out.' } });
+    closeScreen();
+    expect(view.hidden).toBe(false);
+    expect(view.hasAttribute('data-card-career')).toBe(true);
+    expect(waiting.words()).toContain('The board has sacked the coach.');
+    view.querySelector('[data-tray-in-play]')!.click();
+    expect(body().querySelector('[data-cards-screen]')).not.toBeNull();
+    nav.destroy();
+  });
+
+  it('mounts no tray and leaves no Card Week HUD chip in a management-sim career', async () => {
+    loadState(await prepareLeagueCareer({ clubName: 'League FC', seed: 7 }));
+    const hud = createHud();
+    const nav = createNav({ tray: createCardWeekTray() });
+    expect(body().querySelector('[data-card-tray]')).toBeNull();
+    expect(body().querySelector('[data-card-chip]')).toBeNull();
+    nav.destroy();
     hud.destroy();
   });
 });
@@ -326,19 +349,22 @@ describe('Cards and new grants', () => {
     pick().querySelector('[data-card-choice="0"]')!.click();
     expect(getState().squad).toBe(s.squad);
     closeModal();
-    openCardsScreen();
-    const screen = body().querySelector('[data-cards-screen]')!;
-    expect(screen.words()).toContain('Hand (1/5)');
+    openCardHand();
+    const screen = body().querySelector('[data-card-hand-open]')!;
+    expect(screen.words()).toContain('Hand 1/5');
     const heldTrait = screen.querySelector('[data-hand-card="playmaker"]')!;
     expect(heldTrait.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Common');
     expect(heldTrait.words()).toContain('Level I');
     expect(screen.words()).toContain('Good if');
     screen.querySelector('[data-hand-play="0"]')!.click();
     screen.querySelectorAll('[data-card-target]')[0]!.click();
-    expect(screen.words()).toContain('Hand (0/5)');
-    expect(screen.words()).toMatch(/Playmaker (I|II|III) on/);
-    expect(screen.words()).toContain('Took Playmaker');
-    expect(screen.words()).toContain('Played Playmaker');
+    expect(screen.words()).toContain('Hand 0/5');
+    closeModal();
+    openInPlaySheet();
+    const inPlay = body().querySelector('[data-cards-screen]')!;
+    expect(inPlay.words()).toMatch(/Playmaker (I|II|III) on/);
+    expect(inPlay.words()).toContain('Took Playmaker');
+    expect(inPlay.words()).toContain('Played Playmaker');
     expect(getState().cardWeek!.hand).toEqual([]);
   });
 
@@ -450,10 +476,11 @@ describe('Cards and new grants', () => {
       vi.advanceTimersByTime(400);
       expect(pick()).toBeNull();
       closeModal();
-      openCardsScreen();
-      const screen = body().querySelector('[data-cards-screen]')!;
-      expect(screen.querySelectorAll('[data-cards-offer]')).toHaveLength(cw.offers.length);
-      screen.querySelector('[data-cards-offer="2"]')!.click();
+      const tray = createCardWeekTray()!;
+      const nav = createNav({ tray });
+      openCardPick(1);
+      expect(pick().querySelectorAll('[data-pick-offer]')).toHaveLength(cw.offers.length);
+      pick().querySelector('[data-pick-offer="2"]')!.click();
       expect(pick().getAttribute('data-card-grant')).toBe('2');
       expect(getState().cardWeek!.offers.find(o => o.grant === newest.grant)!.seen).toBeUndefined();
       closeModal();
@@ -474,11 +501,10 @@ describe('Cards and new grants', () => {
       assertShown();
       closeModal();
 
-      openCardsScreen();
-      body().querySelector('[data-cards-screen]')!.querySelector('[data-cards-pick]')!.click();
+      body().querySelector('[data-tray-picks]')!.click();
       assertShown();
       closeModal();
-      closeScreen();
+      nav.destroy();
     }
     expect(getState().cardWeek!.history.map(h => h.action)).toEqual(['expire', 'expire']);
     expect(getState().cardWeek!.offers.map(o => o.grant)).toEqual([1, 2, 3, 6, 7, 8]);
@@ -489,8 +515,8 @@ describe('Cards and new grants', () => {
     expect(pick()).toBeNull();
     stopReload();
 
-    openCardsScreen();
-    body().querySelector('[data-cards-offer="6"]')!.click();
+    openCardPick();
+    pick().querySelector('[data-pick-offer="6"]')!.click();
     expect(pick().getAttribute('data-card-grant')).toBe('6');
     selectTakeable().click();
     expect(pick().getAttribute('data-card-grant')).toBe('6');
@@ -556,17 +582,18 @@ describe('legacy Cards saves', () => {
     const rival = base.league.clubs.find(club => club.id === recruit.fromClubId)!;
     expect(base.playbook.owned).not.toContain(setPlay.playId);
 
-    openCardsScreen();
-    const screen = body().querySelector('[data-cards-screen]')!;
-    const label = screen.querySelector(`[data-cards-offer="${winPick.grant}"]`)!.words();
+    openCardPick();
+    const label = pick().querySelector(`[data-pick-offer="${winPick.grant}"]`)!.words();
     expect(label).toMatch(/^Match pick.*Latest/);
     expect(label).not.toContain(rival.name);
-    const heldPlay = screen.querySelector(`[data-hand-card="${setPlay.cardId}"]`)!;
+    closeModal();
+    openCardHand();
+    const heldPlay = body().querySelector(`[data-hand-card="${setPlay.cardId}"]`)!;
     expect(heldPlay.words()).toContain(PLAYS_BY_ID[setPlay.playId].name);
     expect(heldPlay.words()).toContain(`From ${rival.name}`);
-    heldPlay.querySelector('[data-hand-play="0"]')!.click();
+    body().querySelector('[data-hand-play="0"]')!.click();
     expect(getState().playbook.owned).toContain(setPlay.playId);
-    closeScreen();
+    closeModal();
 
     openCardPick(winPick.grant);
     const face = pick().querySelectorAll('.nrl-card-face')[index]!;
@@ -577,11 +604,11 @@ describe('legacy Cards saves', () => {
       pick().querySelector(`[data-card-choice="${index}"]`)!.click();
       expect(getState().league.clubs.find(club => club.id === rival.id)).toEqual(rival);
       closeModal();
-      openCardsScreen();
+      openCardHand();
       const heldRecruit = body().querySelector(`[data-hand-card="${recruit.cardId}"]`)!;
       expect(heldRecruit.words()).toContain('Reece Fenuamea');
-      heldRecruit.querySelector('[data-hand-play="0"]')!.click();
-      closeScreen();
+      body().querySelector('[data-hand-play="0"]')!.click();
+      closeModal();
     } else {
       selectCard(index);
       pick().querySelector(`[data-card-play-now="${index}"]`)!.click();
@@ -643,13 +670,13 @@ describe('active card and strike displays', () => {
     s.cardWeek!.cardPlayers = [player.id];
     s.cardWeek!.active = [{ kind: 'player', cardId: 'hookerSigning', level: 1, playerId: player.id }];
     loadState(s);
-    openCardsScreen();
-    expect(body().querySelector('.nrl-card-face')!.words()).toContain('Joined from a card');
+    openInPlaySheet();
+    expect(body().querySelector('.nrl-cardpart-face')!.words()).toContain('Joined from a card');
     closeScreen();
     s.cardWeek!.active.push({ kind: 'player', cardId: `steal-player:hooker:${player.id}`, level: 2,
       playerId: player.id, fromClubId: rival.id });
     loadState(s);
-    openCardsScreen();
+    openInPlaySheet();
     const active = body().querySelector('.nrl-cardpart-face')!;
     expect(active.querySelector('.nrl-cardpart-title')!.textContent).toBe(player.name);
     expect(active.getAttribute('aria-label')).toContain('Rival signing');
@@ -691,7 +718,7 @@ describe('active card and strike displays', () => {
     expect(body().querySelector('[data-hud="board"]')!.words()).toContain('3 strikes');
     expect(body().querySelector('[data-hud="board"]')!.getAttribute('aria-label')).toContain('patience 1/');
     hud.destroy();
-    openCardsScreen();
+    openInPlaySheet();
     const section = body().querySelector('[data-card-strikes]')!;
     expect(section.words()).toContain('Strikes this season');
     expect(section.words()).toContain('3 strikes');
@@ -830,7 +857,7 @@ describe('each kind of face (#846 play-test)', () => {
     selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     closeModal();
-    openCardsScreen();
+    openCardHand();
     const held = body().querySelector('[data-hand-card="analyst"]')!.words();
     expect(held).toContain(STAFF.analyst.blurb);
     expect(held).toContain('Saves the $12,000 fee');
