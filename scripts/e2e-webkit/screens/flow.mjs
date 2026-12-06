@@ -233,13 +233,13 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   });
   await step('f1-staff-board', async () => {
     await openNav(page, 'staff');
-    await page.waitForSelector('.nrl-board');
+    await page.waitForSelector('[data-staff-card="welfare"]');
     await page.waitForTimeout(400); // the sheet slides in
-    const out = [];
-    if (!(await page.locator('.nrl-board-obj, .nrl-board-empty').count())) out.push('no board objectives on Staff & Board');
-    if (!(await page.locator('.nrl-staff-row').count())) out.push('no staff rows on Staff & Board');
-    out.push(...await flowReach(page, ['.nrl-staff-row .nrl-btn']));
+    await tap('[data-staff-card="welfare"]');
+    const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
+    await tap('.nrl-staff [data-seg="board"]');
+    if (!(await page.locator('.nrl-board-obj:visible, .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });
