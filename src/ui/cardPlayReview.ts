@@ -169,7 +169,7 @@ function signingReview(state: GameState, face: CardFaceView, result: CardTake): 
   const meter = el('span', { class: 'nrl-card-cap-meter', attrs: {
     role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(Math.max(cap, after)), 'aria-valuenow': String(after),
     'aria-label': 'Salary cap commitment after playing the card', 'aria-valuetext': capLabel,
-  } }, capFill(after, 'nrl-card-cap-after'), capFill(result.joined ? after - wage : after, 'nrl-card-cap-base'));
+  } }, capFill(after, 'nrl-card-cap-after'), capFill(result.joined ? Math.min(commitment(state.squad, season), after) : after, 'nrl-card-cap-base'));
   return el('div', { class: 'nrl-card-signing', attrs: { 'data-card-signing': '' } }, cardFacts({ ...face, price: total }),
     el('dl', {},
       row('Card fee', fmtMoney(total + (release?.amount ?? 0))),

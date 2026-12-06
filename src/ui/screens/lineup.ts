@@ -87,10 +87,6 @@ const LINEUP_CSS = `
 .nrl-cup-fatigue-cost { color: var(--nrl-text); font: 500 .6875rem/1.25 var(--nrl-f-num); overflow-wrap: anywhere; }
 .nrl-lineup[data-cup-lineup] .nrl-weekly-fatigue-heading { flex: none; max-height: 30%; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-lineup[data-cup-lineup] [data-cup-lineup-heading] { color: var(--nrl-accent); font-weight: 700; }
-@media (orientation: portrait) {
-  html.nrl-rotate-on body:has(.nrl-lineup[data-cup-lineup]) .nrl-rotate { display: none; }
-  body:has(.nrl-lineup[data-cup-lineup]) #game-root { overflow: hidden; }
-}
 .nrl-lineup-pairings { position: relative; padding: 5px 8px; border-radius: 6px; background: var(--nrl-panel); font-size: 0.8125rem; }
 .nrl-lineup-pairings summary { cursor: pointer; font-weight: 600; }
 .nrl-lineup-pairings p { margin: 4px 0; }
