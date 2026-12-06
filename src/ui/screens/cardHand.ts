@@ -5,6 +5,7 @@ import { cardHandView, discardHeldCard, pickBlocked, playCard, playChosenCard } 
 import { cardAction, cardFacts, cardProblem, cardTargetRows, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
 import { miniCard, priceBadge } from '../cards';
 import { openCardPlayReview } from '../cardPlayReview';
+import { iceBathsMotion } from '../weeklyFatigue';
 import { button, closeModal, el, openModal } from '../dom';
 
 export function openCardHand(): void {
@@ -42,13 +43,16 @@ export function openCardHand(): void {
       return;
     }
 
-    const apply = (action: 'play' | 'discard', targetId?: string): void => {
+    const apply = (action: 'play' | 'discard', targetId?: string): boolean => {
+      const before = getState();
       const result = action === 'play' ? playChosenCard('hand', face.index, targetId) : discardHeldCard(face.index);
       problem = result.ok ? '' : result.reason;
       outcome = result.ok ? result.outcome : '';
       scroll.scrollTop = 0;
       render();
       heading.focus({ preventScroll: true });
+      if (result.ok && action === 'play' && face.cardId === 'iceBaths') iceBathsMotion(before, getState());
+      return result.ok;
     };
 
     const large = cardFacts(face);
@@ -80,7 +84,7 @@ export function openCardHand(): void {
     const blocked = pickBlocked(state);
     const play = cardAction('Play', () => {
       if (face.targets || face.kind === 'player') {
-        openCardPlayReview(state, face, id => playCard(state, face.index, id), id => apply('play', id), screen);
+        openCardPlayReview(state, face, id => playCard(state, face.index, id), id => apply('play', id), screen, large);
       } else apply('play');
     }, face.refusal, true);
     play.setAttribute('data-hand-play', String(face.index));

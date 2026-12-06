@@ -88,6 +88,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //
 // WebKit comes from WEBKIT_PATH or playwright-core's browser registry
 // (PLAYWRIGHT_BROWSERS_PATH); CI fetches it with `playwright-core install --with-deps webkit`.
+import { runCardMotion } from './e2e-webkit/screens/cardMotion.mjs';
 import { runDerby } from './e2e-webkit/screens/derby.mjs';
 import { runUnlocks } from './e2e-webkit/screens/unlocks.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -131,6 +132,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 // in this same order. Each section opens its own contexts and writes its own folder
 // under e2e-output/webkit, so a section plays the same alone as after the others.
 const SECTIONS = [
+  ['runCardMotion', (b) => runCardMotion(b)],
   ['runCardParts', (b) => runCardParts(b)],
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
@@ -203,7 +205,7 @@ const GROUPS = {
 GROUPS.screens.push('runRogueliteOpening');
 
 GROUPS.screens.push('runCardTray', 'runCardPlayReview');
-GROUPS.screens.push('runLastMatchImpact');
+GROUPS.screens.push('runLastMatchImpact', 'runCardMotion');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.

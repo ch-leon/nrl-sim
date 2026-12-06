@@ -7,6 +7,7 @@ import { commitment, publishedCap } from '../../systems/cap';
 import { openingCardView, type CardFaceView } from '../../systems/cardWeek';
 import { fmtMoney } from '../../utils/money';
 import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { revealCards } from '../cardMotion';
 import { CARD_FAMILY_COLOURS, cardBack, miniCard, priceBadge, type CardView } from '../cards';
 import { button, closeModal, el, openModal } from '../dom';
 import './rogueliteOpening.css';
@@ -68,6 +69,10 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   let filter: CardFamily | 'All' = 'All';
   let selected: string | undefined;
   let error = '';
+  let deal: ReturnType<typeof revealCards> | undefined;
+  let turn: ReturnType<typeof revealCards> | undefined;
+  const skipMotion = (): void => { deal?.skip(); turn?.skip(); };
+  scroll.addEventListener('scroll', skipMotion, { passive: true });
 
   function show(next: OpeningStep): void {
     step = next;
@@ -120,14 +125,28 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         text: all ? 'All cards revealed.' : 'Turn your opening cards one at a time.',
         attrs: { id: 'nrl-opening-reveal-hint' },
       }));
+    const flip = (): void => {
+      // A press during a turn lets that turn finish, then turns just the next card. Reveal all and Skip show the rest.
+      turn?.skip();
+      revealed = Math.min(revealed + 1, pack.length);
+      render('[data-opening-reveal-next]');
+      const face = stageFace();
+      const card = pack[revealed - 1];
+      if (face && card) {
+        const gold = openingCardView(state, card, revealed - 1).tier === 'gold';
+        turn = revealCards([{ face, gold }], scroll, 'turn');
+      }
+    };
     const stage = el('div', { class: 'nrl-opening-stage' });
+    // A tap on the card mid-turn only finishes the turn; it never turns another card.
+    stage.addEventListener('click', () => { if (turn?.active()) turn.skip(); }, { capture: true });
     if (revealed) {
       stage.append(cardFacts(openingCardView(state, pack[revealed - 1]!, revealed - 1)));
     } else {
       stage.append(el('button', {
         class: 'nrl-opening-back-card',
         attrs: { type: 'button', 'aria-label': 'Turn the first card' },
-        onClick: () => { revealed++; render('[data-opening-reveal-next]'); },
+        onClick: flip,
       }, cardBack()));
     }
     const slots = el('div', { class: 'nrl-opening-minis', attrs: { role: 'group', 'aria-label': 'Pack cards' } });
@@ -139,7 +158,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
     scroll.append(el('div', { class: 'nrl-opening-reveal' }, progress, stage), slots);
     const next = cardAction(all ? 'View opening pack' : 'Reveal next card', () => {
       if (all) show('pack');
-      else { revealed++; render('[data-opening-reveal-next]'); }
+      else flip();
     }, null, true);
     next.setAttribute('data-opening-reveal-next', '');
     footer.append(el('div', { class: 'nrl-opening-actions' }, next));
@@ -253,7 +272,12 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
     actions.append(button('Back', () => show('pack')), confirm);
   }
 
+  function stageFace(): HTMLElement | null {
+    return scroll.querySelector<HTMLElement>('.nrl-opening-stage .nrl-cardpart');
+  }
+
   function render(focus?: string): void {
+    skipMotion();
     const state = getState();
     content.setAttribute('data-opening-step', step);
     header.replaceChildren(titles);
@@ -274,7 +298,9 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   }
 
   render();
-  const screen = openModal(content, { fullScreen: true });
+  const screen = openModal(content, { fullScreen: true, onRemove: skipMotion });
+  const backs = Array.from(scroll.querySelectorAll<HTMLElement>('.nrl-opening-minis .nrl-cardpart-back'));
+  deal = revealCards(backs.map(face => ({ face })), scroll, 'backs');
   heading.focus({ preventScroll: true });
   return screen;
 }

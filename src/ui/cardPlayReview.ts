@@ -9,6 +9,8 @@ import type { CardFaceView, CardTake } from '../systems/cardWeek';
 import { POSITION_SHORT, signingNote, spotOf } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
+import { animateCardUi, cardMotionAvailable, cardSnapshot, duplicateCardMotion, playCardMotion } from './cardMotion';
+import { CARD_MOTION } from './tokens';
 import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
 import { closeModal, el, openModal } from './dom';
@@ -21,8 +23,10 @@ type PlayPreview = (targetId?: string) => CardTake | string;
 
 /** Review what the same pure play operation will do before committing the card. */
 export function openCardPlayReview(
-  state: GameState, face: CardFaceView, preview: PlayPreview, play: (targetId?: string) => void, parent?: HTMLElement,
+  state: GameState, face: CardFaceView, preview: PlayPreview, play: (targetId?: string) => boolean, parent?: HTMLElement, source?: HTMLElement,
 ): void {
+  const card = cardSnapshot(source);
+  const colour = CARD_FAMILY_COLOURS[face.family];
   const opener = document.activeElement as HTMLElement | null;
   if (!document.getElementById('nrl-card-review-styles')) {
     document.head.append(el('style', { attrs: { id: 'nrl-card-review-styles' }, text: styles }));
@@ -46,8 +50,14 @@ export function openCardPlayReview(
       message.replaceChildren(cardProblem('The club has changed. Go back and review the card again.'));
       return;
     }
+    const target = selectedId ? controls.get(selectedId) : undefined;
+    const targetArt = cardSnapshot(target);
+    const effect = target?.querySelector('.nrl-card-target-level')?.textContent ?? face.effect;
+    const twin = upgrading ? cardSnapshot(content.querySelector<HTMLElement>('.nrl-cardpart')) : undefined;
     dismiss();
-    play(selectedId);
+    if (!play(selectedId)) return;
+    if (targetArt) playCardMotion(card, targetArt, colour, face.kind === 'booster' ? `Next match · ${effect}` : effect);
+    else if (upgrading && face.level !== 1) duplicateCardMotion(card, twin, face.level);
   }, null, true);
   confirm.setAttribute('data-card-confirm', '');
   const bar = el('footer', { class: 'nrl-pick-bar nrl-card-review-bar' }, message,
@@ -62,10 +72,10 @@ export function openCardPlayReview(
     else closeModal();
   };
   let selectedId: string | undefined;
+  const controls = new Map<string, HTMLButtonElement>();
 
   if (targeting) {
     const prompt = 'Tap a player to see what the card does.';
-    const controls = new Map<string, HTMLButtonElement>();
     const select = (id: string, label: string, refusal: string | null, name: string): void => {
       selectedId = refusal ? undefined : id;
       for (const [key, tile] of controls) tile.setAttribute('aria-pressed', String(key === id));
@@ -98,6 +108,15 @@ export function openCardPlayReview(
   if (parent) parent.append(review);
   else openModal(review, { fullScreen: true });
   heading.focus({ preventScroll: true });
+  if (!cardMotionAvailable()) return;
+  for (const tile of controls.values()) {
+    if (tile.hasAttribute('aria-disabled')) continue;
+    animateCardUi(tile, 'card-valid-target', [
+      { boxShadow: `inset 0 0 0 2px ${colour}00` },
+      { boxShadow: `inset 0 0 0 2px ${colour}, 0 0 12px ${colour}70` },
+      { boxShadow: `inset 0 0 0 2px ${colour}` },
+    ], CARD_MOTION.slotRing, { fade: [{ opacity: .75 }, { opacity: 1 }] });
+  }
 }
 
 function targetPitch(
