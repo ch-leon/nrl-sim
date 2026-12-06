@@ -130,7 +130,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         onClick: () => { revealed++; render('[data-opening-reveal-next]'); },
       }, cardBack()));
     }
-    const slots = el('div', { class: 'nrl-opening-minis', attrs: { 'aria-label': 'Pack cards' } });
+    const slots = el('div', { class: 'nrl-opening-minis', attrs: { role: 'group', 'aria-label': 'Pack cards' } });
     pack.forEach((card, index) => {
       slots.append(index < revealed
         ? miniCard(openingMiniView(openingCardView(state, card, index)))
