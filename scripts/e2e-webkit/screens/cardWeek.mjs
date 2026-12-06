@@ -430,6 +430,8 @@ async function checkSponsorDeal(page, out) {
       }), 'The sponsor progress line fits in the phone week summary');
       await page.screenshot({ animations: 'disabled', path: join(out, '667x375-sponsor-summary.png') });
       await summary.locator('[data-summary-close]').tap();
+      // The League pick opens once the summary has cleared. Close it to return to the dock.
+      await closePick.tap();
       log('ok sponsor choice and active deal on phone, with progress after a played League match');
       return;
     }
