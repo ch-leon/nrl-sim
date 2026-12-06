@@ -153,7 +153,7 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
     if (view.effect) body.append(el('span', { class: 'nrl-cardpart-effect', text: view.effect }));
     if (view.hint) body.append(el('span', { class: 'nrl-cardpart-hint', text: view.hint }));
 
-    const promise = next ? 'No hand slot' : view.promise;
+    const promise = next && !level?.takesSlot ? 'No hand slot' : view.promise;
     if (promise || price) inner.append(el('span', { class: 'nrl-cardpart-foot' },
       ...(promise ? [el('span', { class: 'nrl-cardpart-promise', text: promise })] : []),
       ...(price ? [priceBadge(price)] : [])));

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
-import { POSITION_GROUPS, overallRating } from '../../src/data/player';
+import { RECRUIT_VIEW_KEY } from '../../src/core/storageKeys';
+import { POSITION_GROUPS, overallRating, playerCardTier } from '../../src/data/player';
+import { salaryDemand } from '../../src/systems/cap';
 import { signingFee } from '../../src/systems/freeagency';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -24,6 +26,10 @@ const poolAction = () => screen().querySelector('[data-recruit-pool-action]')!.t
 const view = () => screen().querySelector('[data-recruit-view]')!.textContent;
 const position = (id: string) => screen().querySelector(`[data-recruit-group="${id}"]`)!;
 const action = (row: StubNode) => row.all().find((n) => n.className.includes('nrl-row-action'))!;
+const layout = (id: 'cards' | 'list') => screen().querySelector(`[data-recruit-layout="${id}"]`)!;
+const cards = () => screen().querySelectorAll('[data-recruit-card]');
+const cardBar = () => screen().querySelector('.nrl-recruit-signbar')!;
+const cardSign = () => cardBar().querySelector('.nrl-btn-primary')!;
 
 async function installLeagueCareer(): Promise<void> {
   const s = await prepareLeagueCareer({ clubName: 'Test Club', seed: 1 });
@@ -201,4 +207,85 @@ it('ties League discovery to next season’s league choice in the summary, toolt
   expect(sub.textContent).toContain('0 in pool · new at league choice');
   expect(sub.title).toContain(detail);
   expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe(`No free agents available. ${detail}`);
+});
+
+describe('Recruit Cards', () => {
+  beforeEach(() => {
+    Object.assign(document, { createElementNS: (_namespace: string, tag: string) => new StubNode(tag) });
+  });
+
+  it('defaults to List, remembers the layout, and keeps the same filtered pool when switching', () => {
+    const values = new Map([[RECRUIT_VIEW_KEY, 'unknown']]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) });
+    openRecruitScreen();
+    expect(layout('list').attrs['aria-pressed']).toBe('true');
+    poolSwitch().click();
+    position('halves').click();
+    const expected = rows().map((r) => r.attrs['data-row-player']);
+    layout('cards').click();
+    expect(cards().map((c) => c.attrs['data-recruit-card'])).toEqual(expected);
+    expect(rows()).toHaveLength(0);
+    expect(values.get(RECRUIT_VIEW_KEY)).toBe('cards');
+    openRecruitScreen();
+    expect(layout('cards').attrs['aria-pressed']).toBe('true');
+    expect(view()).toBe('Shortlist');
+    layout('list').click();
+    openRecruitScreen();
+    expect(layout('list').attrs['aria-pressed']).toBe('true');
+    expect(rows().length).toBeGreaterThan(0);
+  });
+
+  it('shows the player tier, fee and cap, and signs and undoes through the existing offer', () => {
+    setState({ facilities: [...getState().facilities, { id: 'scouts-office', defId: 'scoutOffice', level: 1, x: 0, y: 0 }] });
+    openRecruitScreen();
+    layout('cards').click();
+    const before = getState();
+    const pick = recruitShortlist(before).pickId!;
+    const player = before.freeAgents.find((p) => p.id === pick)!;
+    const fee = signingFee(before, player);
+    const card = cards().find((c) => c.attrs['data-recruit-card'] === pick)!;
+    expect(card.attrs['data-tier']).toBe(playerCardTier(overallRating(player)).tier);
+    expect(card.querySelector('[data-coach-pick]')?.textContent).toBe("Coach's pick");
+    expect(cardBar().hidden).toBe(true);
+    card.click();
+    expect(card.attrs['aria-pressed']).toBe('true');
+    expect(cardBar().textContent).toContain(player.name);
+    expect(cardBar().textContent).toContain(`Fee ${fmtMoney(fee)} (Scout Office −10%)`);
+    expect(card.querySelector('.nrl-loop-was')?.attrs['aria-label']).toBe(`Usually ${fmtMoney(signingFee({ facilities: [] }, player))}`);
+    expect(cardBar().textContent).toContain(`${fmtMoney(salaryDemand(player))} a season on the cap`);
+    expect(cardSign().querySelector('[data-price-form="long"]')?.textContent).toBe(fmtMoney(fee));
+    expect(getState().money).toBe(before.money);
+    cardSign().click();
+    expect(getState().money).toBe(before.money - fee);
+    expect(getState().squad.some((p) => p.id === pick)).toBe(true);
+    expect(cardBar().hidden).toBe(true);
+    expect(cards().some((c) => c.attrs['data-recruit-card'] === pick)).toBe(false);
+    expect(currentOffer()?.kind).toBe('sign');
+    expect(undoNow()).toBe(true);
+    expect(getState().money).toBe(before.money);
+    expect(cards().some((c) => c.attrs['data-recruit-card'] === pick)).toBe(true);
+  });
+
+  it('keeps a refused card selectable and recomputes its Sign action when cash changes', () => {
+    const money = getState().money;
+    openRecruitScreen();
+    poolSwitch().click();
+    const affordableId = rows().find((row) => !action(row).disabled)!.attrs['data-row-player'];
+    setState({ money: 0 });
+    const row = rows().find((r) => r.attrs['data-row-player'] === affordableId)!;
+    const refusal = action(row).textContent;
+    expect(refusal).toMatch(/^NEED \$/);
+    layout('cards').click();
+    const card = cards().find((c) => c.attrs['data-recruit-card'] === affordableId)!;
+    expect(card.attrs['aria-disabled']).toBe('true');
+    expect(card.querySelector('.nrl-cardpart-reason')?.textContent).toBe(refusal);
+    card.click();
+    expect(card.attrs['aria-pressed']).toBe('true');
+    expect(cardSign().disabled).toBe(true);
+    expect(cardSign().textContent).toBe(refusal);
+    expect(cardBar().querySelector('.nrl-btn-outline')?.textContent).toBe('Player page');
+    setState({ money });
+    expect(cardSign().disabled).toBe(false);
+    expect(cards().find((c) => c.attrs['data-recruit-card'] === affordableId)?.attrs['aria-pressed']).toBe('true');
+  });
 });
