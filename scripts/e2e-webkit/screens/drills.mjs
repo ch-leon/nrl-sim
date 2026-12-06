@@ -30,8 +30,8 @@ function readProblems(page) {
     const root = document.querySelector(screen);
     if (!root) return [`${screen} not shown`];
     if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
-    for (const text of root.querySelectorAll('.nrl-drills-name, .nrl-drills-effect, .nrl-loop-amount, .nrl-drills-why, .nrl-drills-pname, .nrl-drills-change')) {
-      const row = text.closest('.nrl-drills-drill, .nrl-drills-player, .nrl-drills-foot, .nrl-screen-head');
+    for (const text of root.querySelectorAll('[data-drill] .nrl-cardpart-title, [data-drill] .nrl-cardpart-effect, [data-drill-why], .nrl-loop-amount, .nrl-drills-why, .nrl-drills-pname, .nrl-drills-change')) {
+      const row = text.closest('[data-drill], .nrl-drills-player, .nrl-drills-bar, .nrl-screen-head');
       const col = text.closest('.nrl-drills-list, .nrl-drills-players') ?? root;
       const r = text.getBoundingClientRect();
       if (!r.width) continue; // scrolled out of a column: checked when it is scrolled to
@@ -40,7 +40,7 @@ function readProblems(page) {
         const b = box.getBoundingClientRect();
         if (r.left < b.left - 1 || r.right > b.right + 1) out.push(`${label} runs out of ${box.className.split(' ')[0]} (${Math.round(r.left)}–${Math.round(r.right)} in ${Math.round(b.left)}–${Math.round(b.right)})`);
       }
-      if (text.scrollWidth > text.clientWidth + 1 && getComputedStyle(text).overflow !== 'visible') out.push(`${label} is cut`);
+      if (text.scrollWidth > text.clientWidth + 1 && text.clientWidth > 0 && getComputedStyle(text).overflow !== 'visible') out.push(`${label} is cut`);
       const px = parseFloat(getComputedStyle(text).fontSize);
       if (px < 10) out.push(`${label} is ${px}px`);
     }
@@ -77,7 +77,7 @@ async function checkScreen(page, rec, shot, tag) {
     if (!(await blocked.locator('.nrl-drills-why').textContent())?.trim()) rec.problems.push(`${tag}: a blocked player gives no reason`);
     rec.problems.push(...(await readProblems(page)).map((p) => `${tag} (blocked rows): ${p}`));
     await shot(`${tag}-blocked`);
-    await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => { n.scrollTop = 0; });
+    await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => n.firstElementChild?.scrollIntoView({ block: 'start' }));
   }
   await shot(`${tag}-picked`);
   // Cancel: the dialog closes and nothing is spent.
