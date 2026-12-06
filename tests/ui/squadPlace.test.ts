@@ -77,6 +77,40 @@ describe('AUTO PICK’s toast (#614)', () => {
   });
 });
 
+describe('Pitch roles (#1074)', () => {
+  it('appoints both roles from the Pitch, updates the markers and lets either return to Automatic', () => {
+    openLineupScreen();
+    const before = getState().lineup;
+    vi.mocked(saves.save).mockClear();
+    expect(q('[data-lineup-roles]').textContent).toBe('Roles');
+    q('[data-lineup-roles]').click();
+    expect(q('.nrl-lineup-roles').textContent).toContain('Starters only');
+
+    for (const [role, slot, marker] of [['captain', 0, 'C'], ['kicker', 1, 'K']] as const) {
+      const id = before.starters[slot]!;
+      const select = q(`[data-lineup-role="${role}"]`) as StubNode & { onchange: () => void };
+      expect(select.children.map((option) => option.getAttribute('value'))).toEqual(['', ...before.starters]);
+      select.value = id;
+      select.onchange();
+      expect(getState().lineup[role]).toBe(id);
+      expect(q(`[data-spot="s${slot}"]`).querySelector('.nrl-pcard-tag')?.textContent).toContain(marker);
+    }
+    expect(getState().lineup).toEqual({ ...before, captain: before.starters[0], kicker: before.starters[1] });
+    expect(saves.save).toHaveBeenCalledTimes(2);
+
+    closeModal();
+    q('[data-lineup-roles]').click();
+    for (const role of ['captain', 'kicker'] as const) {
+      const select = q(`[data-lineup-role="${role}"]`) as StubNode & { onchange: () => void };
+      expect(select.value).toBe(getState().lineup[role]);
+      select.value = '';
+      select.onchange();
+      expect(getState().lineup[role]).toBeNull();
+    }
+    expect(saves.save).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe('the player page’s tab (#614)', () => {
   it('keeps its scroll through CAPTAIN and Rename; a sale preview cancels without changing the player', () => {
     const id = getState().lineup.starters[3]!;
