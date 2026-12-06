@@ -30,9 +30,9 @@ function readProblems(page) {
     const root = document.querySelector(screen);
     if (!root) return [`${screen} not shown`];
     if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
-    for (const text of root.querySelectorAll('.nrl-drills-name, .nrl-drills-effect, .nrl-loop-amount, .nrl-drills-why, .nrl-sup-line, .nrl-sup-big, .nrl-sup-list li')) {
-      const row = text.closest('.nrl-drills-drill, .nrl-screen-head');
-      const col = text.closest('.nrl-drills-list, .nrl-sup-info') ?? root;
+    for (const text of root.querySelectorAll('.nrl-cardpart-title, .nrl-cardpart-effect, .nrl-loop-amount, .nrl-cardpart-reason, .nrl-sup-line, .nrl-sup-big, .nrl-sup-list li')) {
+      const row = text.closest('.nrl-cardpart, .nrl-screen-head');
+      const col = text.closest('.nrl-club-offers-grid, .nrl-sup-info') ?? root;
       const r = text.getBoundingClientRect();
       if (!r.width) continue;
       const label = `${text.className || text.tagName} "${text.textContent.trim().slice(0, 40)}"`;
@@ -61,10 +61,10 @@ async function checkScreen(page, rec, shot, tag, snags) {
   if (!/^[\d,]+ → [\d,]+$/.test(after)) rec.problems.push(`${tag}: the count before and after reads "${after}"`);
   rec.problems.push(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
   rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-supporters-book]`])).map((p) => `${tag}: ${p}`));
-  await page.locator(`${SCREEN} .nrl-sup-info`).evaluate((n) => { n.scrollTop = n.scrollHeight; });
+  await page.locator(`${SCREEN} .nrl-sup-body`).evaluate((n) => { n.scrollTop = n.scrollHeight; });
   rec.problems.push(...(await readProblems(page)).map((p) => `${tag} (scrolled): ${p}`));
+  await page.locator(`${SCREEN} .nrl-sup-body`).evaluate((n) => { n.scrollTop = 0; });
   await shot(`${tag}-picked`);
-  await page.locator(`${SCREEN} .nrl-sup-info`).evaluate((n) => { n.scrollTop = 0; });
   await page.locator(`${SCREEN} [data-supporters-book]`).tap();
   await page.locator(DIALOG).waitFor();
   rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-outreach-confirm]`, `${DIALOG} [data-outreach-cancel]`])).map((p) => `${tag} confirm: ${p}`));
