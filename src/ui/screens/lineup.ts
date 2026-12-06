@@ -178,6 +178,7 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
   .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
   .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* recruit.ts caps it at 60%, which would leave a gap in the grid area */
   .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
   .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
   .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
