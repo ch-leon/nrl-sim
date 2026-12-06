@@ -269,7 +269,7 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
     }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision'));
   };
   if (pendingDecisionCount(getState()) === 0 && !opts.then) return null;
-  const node = openModal(content, { class: 'nrl-decisions-modal', region: true, closeButton: true });
+  const node = openModal(content, { class: 'nrl-decisions-modal nrl-choice-modal', region: true, closeButton: true });
   render();
   return node;
 }

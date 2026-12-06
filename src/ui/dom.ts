@@ -1871,6 +1871,11 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
+@media (max-height: 400px) {
+  .nrl-dialog-region .nrl-choice-modal { padding: 8px 12px; }
+  .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 188px; }
+  .nrl-event-choice .nrl-cardpart-art { min-block-size: 44px; }
+}
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
 .nrl-decisions-note { margin: 0 0 12px; color: var(--nrl-text-2); }
