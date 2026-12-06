@@ -763,7 +763,7 @@ export async function runCardWeek(browser) {
     // A real match can leave a pick behind the summary. Close the full screen to reach Cards.
     const waitingPick = page.locator(PICK);
     await page.addLocatorHandler(waitingPick, () => page.locator(CLOSE_PICK).tap());
-    await openNav(page, 'cards');
+    await page.locator('.nrl-nav [data-screen="cards"]').tap();
     await page.removeLocatorHandler(waitingPick);
     const signing = page.locator(`${CARDS} [data-hand-card="rare-signing:five-eighth"]`);
     const title = signing.locator('.nrl-cardpart-title');
