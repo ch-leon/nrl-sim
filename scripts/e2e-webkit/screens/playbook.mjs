@@ -76,12 +76,13 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       // Staff & Board: four Hire buttons, Razzle locked at reputation 30.
       await page.locator('[data-playbook-staff]').tap();
       await page.locator('[data-hire-attack="direct"]').waitFor();
-      const hires = await page.locator('[data-hire-attack]').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('data-hire-attack')}:${b.disabled ? 'locked' : 'open'}`).join(','));
+      const hires = await page.locator('[data-hire-attack]').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('data-hire-attack')}:${b.getAttribute('aria-disabled') === 'true' ? 'locked' : 'open'}`).join(','));
       if (hires !== 'direct:open,width:open,kicking:open,razzle:locked') throw new Error(`hire buttons ${hires}`);
       await check('staff-hire', '.nrl-staff', '.nrl-staff-list', ['[data-hire-attack="direct"]', '[data-hire-attack="razzle"]']);
       await page.locator('[data-hire-attack="direct"]').tap();
+      await page.locator('[data-staff-action="direct"]').tap();
       await page.locator('[data-staff="attackCoach"][data-speciality="direct"]').waitFor();
-      await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff="attackCoach"] .nrl-btn']);
+      await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff-action="attackCoach"]']);
 
       // The Playbook: buy the block play and take it in.
       await page.locator(SHEET_EXIT).tap();
@@ -89,6 +90,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.locator('[data-playbook-coach="direct"]').waitFor();
       const toBuy = await page.locator('[data-playbook-buy] [data-to-buy]').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-play')).join(','));
       if (toBuy !== 'block-play,inside-ball,short-side-raid') throw new Error(`to buy: ${toBuy}`);
+      await page.locator('[data-play-card="block-play"]').tap();
       await check('playbook-buy', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-buy="block-play"]']);
       const before = await page.evaluate(() => window.__nrlState().money);
       await page.locator('[data-play-buy="block-play"]').tap();
@@ -97,7 +99,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       if (before - after !== 8000) throw new Error(`the block play cost ${before - after}`);
       await page.locator('[data-play-take="block-play"]').tap();
       await page.locator('[data-play-take="block-play"][aria-pressed="true"]').waitFor();
-      await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-buy="inside-ball"]']);
+      await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-card="inside-ball"]']);
 
       // The Plays item in the Squad header's ⋯ (SuperCOOKED Phase 1) opens its own sheet with the block play ticked.
       await page.locator(SHEET_EXIT).tap();
@@ -116,13 +118,20 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
 
       // Release the coach: the play stays bought (and taken).
       await openNav(page, 'staff');
-      await page.locator('[data-staff="attackCoach"] .nrl-btn').tap();
+      await page.locator('[data-staff-card="attackCoach"]').tap();
+      const release = page.locator('[data-staff-action="attackCoach"]');
+      await release.tap();
+      await page.locator('[data-staff-action="attackCoach"].nrl-btn-armed').waitFor();
+      if (await page.locator('[data-hire-attack="direct"]').count()) throw new Error('the coach left before release was confirmed');
+      await page.waitForTimeout(350);
+      await release.tap();
       await page.locator('[data-hire-attack="direct"]').waitFor();
       await page.locator(SHEET_EXIT).tap();
       await openNav(page, 'playbook');
       await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
       const kept = await page.evaluate(() => window.__nrlState().playbook.owned.join(','));
       if (kept !== 'block-play') throw new Error(`owned after release: ${kept}`);
+      await page.locator('[data-play-card="block-play"]').tap();
       await check('playbook-released', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]']);
       if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
       log(`ok  playbook ${w}x${h}`);

@@ -111,6 +111,7 @@ import { runLadderForm } from './e2e-webkit/text/ladderForm.mjs';
 import { runLabsControls } from './e2e-webkit/match/labsControls.mjs';
 import { runDevSettings } from './e2e-webkit/portrait/devSettings.mjs';
 import { runCoachCalls } from './e2e-webkit/match/coachCalls.mjs';
+import { runStaffPlaybookCards } from './e2e-webkit/screens/staffPlaybookCards.mjs';
 import { runPlaybook } from './e2e-webkit/screens/playbook.mjs';
 import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 
@@ -164,6 +165,7 @@ const SECTIONS = [
   ['runCoachCalls', (b) => runCoachCalls(b, [[844, 390]])],
   ['runLabsControls', (b) => runLabsControls(b)],
   ['runDevSettings', (b) => runDevSettings(b)],
+  ['runStaffPlaybookCards', (b) => runStaffPlaybookCards(b)],
   ['runPlaybook', (b) => runPlaybook(b, [[667, 375], [844, 390]])],
   ['runMatchPlays', (b) => runMatchPlays(b, [[844, 390], [667, 375], [568, 320]])],
   ['runLongNames', (b) => runLongNames(b)],
@@ -175,7 +177,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runScouts', 'runMissions', 'runSupporters', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardParts', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runScouts', 'runMissions', 'runSupporters', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -266,7 +268,7 @@ const plan = ROGUELITE_ONLY
   : DEV_ONLY
     ? SECTIONS.filter(([n]) => n === 'runDevSettings')
   : PLAYBOOK_ONLY
-    ? SECTIONS.filter(([n]) => n === 'runPlaybook')
+    ? SECTIONS.filter(([n]) => n === 'runPlaybook' || n === 'runStaffPlaybookCards')
     : PLAYS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runMatchPlays')
     : CONTROLS_ONLY

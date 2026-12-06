@@ -9,11 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubDocument, type StubNode } from '../stubDom';
 import { createNewGame, getState, setState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
-import { closeModal } from '../../../src/ui/dom';
+import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { PLAYS_BY_ID, PLAY_IDS } from '../../../src/data/plays';
 import { hireAttackCoach, releaseStaff } from '../../../src/systems/staff';
 import { buyPlay, ownedPlays } from '../../../src/systems/playbook';
-import { attackCoachRow, staffRows, openStaffScreen } from '../../../src/ui/screens/board';
+import { openStaffScreen } from '../../../src/ui/screens/board';
 import { openPlaybookScreen, playbookStatus } from '../../../src/ui/screens/playbook';
 import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { showPlanCard } from '../../../src/ui/screens/matchOverlay';
@@ -32,6 +32,7 @@ beforeEach(() => {
   setState({ money: 200_000 });
 });
 afterEach(() => {
+  closeScreen();
   closeModal();
   bus.clear();
   vi.unstubAllGlobals();
@@ -40,32 +41,45 @@ afterEach(() => {
 describe('Staff & Board: the attack coach’s row', () => {
   it('four Hire buttons at their wages, Razzle locked under 1,800 supporters (reputation 50); a hire turns it into the holder and Release', () => {
     setState({ reputation: 30 });
-    const rows = staffRows(getState()) as unknown as StubNode[];
-    expect(rows.map((r) => r.attrs['data-staff'])).toEqual(['assistantCoach', 'analyst', 'welfare', 'attackCoach']);
-    const row = attackCoachRow(getState()) as unknown as StubNode;
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    openStaffScreen();
+    expect(qa('[data-staff]').map((r) => r.attrs['data-staff'])).toEqual(['assistantCoach', 'analyst', 'welfare', 'attackCoach']);
+    const row = q('[data-staff="attackCoach"]')!;
     const hires = row.querySelectorAll('[data-hire-attack]');
     expect(hires.map((b) => b.attrs['data-hire-attack'])).toEqual(['direct', 'width', 'kicking', 'razzle']);
-    expect(hires.map((b) => b.textContent)).toEqual(['Hire Direct$800/wk$16,000 once', 'Hire Width$950/wk$19,000 once', 'Hire Kicking$900/wk$18,000 once', 'Hire RazzleNeeds 1,800 supporters.You have 1,200.']);
-    expect(hires.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    expect(hires.slice(0, 3).map((b) => b.querySelector('.nrl-cardpart-facts')!.textContent)).toEqual(['$800/wk', '$950/wk', '$900/wk']);
+    expect(hires.slice(0, 3).map((b) => b.querySelector('.nrl-cardpart-price')!.textContent)).toEqual(['$16k once', '$19k once', '$18k once']);
+    expect(hires.map((b) => b.attrs['aria-disabled'])).toEqual([undefined, undefined, undefined, 'true']);
     expect(row.words()).toContain('Plays you buy stay if he goes.');
+    tap(q('[data-hire-attack="razzle"]'));
+    expect(q('[data-staff-action="razzle"]')!.disabled).toBe(true);
+    expect(row.textContent).toContain('Needs 1,800 supporters. You have 1,200.');
 
-    openStaffScreen();
     tap(q('[data-hire-attack="direct"]'));
+    tap(q('[data-staff-action="direct"]'));
     const held = q('[data-staff="attackCoach"]')!;
     expect(held.attrs['data-speciality']).toBe('direct');
-    expect(held.textContent).toContain(`Attack Coach (direct play): ${getState().staff[0]!.name} · appointed`);
+    expect(q('[data-staff-card="attackCoach"]')!.querySelector('.nrl-cardpart-title')!.textContent).toBe('Attack Coach (direct play)');
+    expect(held.textContent).toContain(`${getState().staff[0]!.name} · appointed`);
     expect(held.querySelectorAll('[data-hire-attack]')).toHaveLength(0);
     expect(body().words()).toContain('Staff · 1 of 4 hired');
-    const release = held.all().find((n) => n.tagName === 'BUTTON' && n.textContent === 'Release')!;
+    const release = q('[data-staff-action="attackCoach"]')!;
+    expect(release.textContent).toBe('Release');
     tap(release);
+    expect(getState().staff).toHaveLength(1);
+    expect(release.textContent).toBe('Really release?');
+    now.mockReturnValue(1300);
+    tap(release);
+    now.mockRestore();
     expect(getState().staff).toEqual([]);
     expect(qa('[data-hire-attack]')).toHaveLength(4);
   });
 
   it('at reputation 50 the Razzle coach can be hired', () => {
     setState({ reputation: 50 });
-    const row = attackCoachRow(getState()) as unknown as StubNode;
-    expect(row.querySelector('[data-hire-attack="razzle"]')!.disabled).toBe(false);
+    openStaffScreen();
+    tap(q('[data-hire-attack="razzle"]'));
+    expect(q('[data-staff-action="razzle"]')!.disabled).toBe(false);
   });
 });
 
@@ -100,10 +114,11 @@ describe('the Playbook (plan §4.1)', () => {
     expect(q('[data-playbook-coach]')!.textContent).toContain('Opens Block play, Inside ball, Short-side raid.');
     const buy = q('[data-playbook-buy]')!;
     expect(buy.querySelectorAll('[data-to-buy]').map((r) => r.attrs['data-play'])).toEqual(['block-play', 'inside-ball', 'short-side-raid']);
-    const block = buy.querySelector('[data-play-buy="block-play"]')!;
+    tap(q('[data-play-card="block-play"]'));
+    const block = q('[data-play-buy="block-play"]')!;
     expect(block.textContent).toBe('Buy · $8,000');
     const nine = todaysNine(getState());
-    expect(buy.words()).toContain(playFitLine(PLAYS_BY_ID['block-play'], nine));
+    expect(q('.nrl-pb-bar')!.words()).toContain(playFitLine(PLAYS_BY_ID['block-play'], nine));
     expect(buy.words()).toContain(playWhenLine(PLAYS_BY_ID['block-play']));
     // The other coaches' plays, one line each, folded.
     const others = q('[data-playbook-others]')!;
@@ -133,6 +148,7 @@ describe('the Playbook (plan §4.1)', () => {
     const toasts: string[] = [];
     bus.on('ui:notify', ({ text }) => toasts.push(text));
     openPlaybookScreen();
+    tap(q('[data-play-card="block-play"]'));
     const b = q('[data-play-buy="block-play"]')!;
     expect(b.hasAttribute('data-refused')).toBe(true);
     tap(b);
@@ -149,11 +165,13 @@ describe('the Playbook (plan §4.1)', () => {
     buyPlay('block-play');
     setState({ lineup: { ...getState().lineup, plays: ['cut-out-winger', 'second-man', 'block-shift'] } });
     openPlaybookScreen();
+    tap(q('[data-play-card="block-play"]'));
     const fourth = q('[data-play-take="block-play"]')!;
     expect(fourth.disabled).toBe(true);
     expect(q('[data-play="block-play"]')!.textContent).toContain('Three is the most');
     // Bought plays stay when the coach who opened them is gone.
     expect(q('[data-playbook-owned]')!.querySelectorAll('[data-owned]').map((r) => r.attrs['data-play'])).toEqual(['block-play', 'cut-out-winger', 'second-man', 'block-shift']);
+    tap(q('[data-play-card="second-man"]'));
     expect(q('[data-play-take="second-man"]')!.textContent).toBe('Taken · 2');
   });
 });
