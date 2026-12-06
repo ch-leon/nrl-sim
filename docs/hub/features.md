@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
 
+- **Card Week picks.** Match, Starter and Decree picks open full screen. Tap a card to choose it, then use the action bar to Take, Upgrade, Adopt or Play now. Switch between waiting picks from the same screen. [PR #1127](https://github.com/ch-leon/nrl-sim/pull/1127)
+
 - **Card Week.** Picks, the hand, active cards and opening cards use the shared card faces. Player cards show the player’s name and a frame that follows his stars. History still names the card, and signing fees follow the original draw. [PR #1120](https://github.com/ch-leon/nrl-sim/pull/1120)
 
 - **Shared card parts.** Card Week and the management sim share a face, mini card, back and price badge. Player frames follow the star bands, with a Gold holo at five stars. [PR #1118](https://github.com/ch-leon/nrl-sim/pull/1118)
@@ -86,6 +88,7 @@ What's in the game, with the PR that added each.
 - **Decisions and player traits as cards.** Tap a choice to answer, with its price, sure effects, risk and default in view. On the player page, Traits shows the headline trait, level pips and what to look for on the pitch. [#1122](https://github.com/ch-leon/nrl-sim/pull/1122)
 
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
+- **Drills and Kit bag use cards.** Drills show the building, gain and price, with each player's change under the cards. Kit bag shows what gear does, who wears it and where to earn it. Pick the players and check the confirm before running a drill or changing gear. [PR #1123](https://github.com/ch-leon/nrl-sim/pull/1123)
 
 - **Club loop: outreach receipts.** After booking an outreach day, the Supporters footer shows the confirmed supporter gain and when the club can book again. The balance preview appears only for a day the coach can book. [PR #1092](https://github.com/ch-leon/nrl-sim/pull/1092)
 
