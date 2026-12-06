@@ -189,9 +189,11 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runCardTray', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
+  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
+
+GROUPS.screens.push('runCardTray');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.
