@@ -227,7 +227,7 @@ import { beforeEach, afterEach, vi } from 'vitest';
 import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 import { bus } from '../../src/core/events';
-import { el, openScreen, closeScreen } from '../../src/ui/dom';
+import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen } from '../../src/ui/dom';
 
 // #607: the dock never moves. A closed tab holds ▴'s room; the open tab's label carries the ▴ itself.
 describe('the tabs stay put when one opens (#607)', () => {
@@ -303,6 +303,27 @@ describe('Office locks (#482)', () => {
     const tile = body.querySelector('[data-screen="news"]')!;
     expect(tile.hasAttribute('aria-disabled')).toBe(false);
     tile.click(); expect(open).toHaveBeenCalledOnce();
+    nav.destroy();
+  });
+});
+
+// Escape closes the open screen, but not from under a dialog drawn over it. A full-screen dialog has no
+// backdrop, so the old backdrop check missed it and the opening pack dropped out on Escape.
+describe('Escape under a full-screen dialog', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); });
+  afterEach(() => { closeModal(); closeScreen(); vi.unstubAllGlobals(); });
+  it('closes the screen on Escape, but not while a full-screen dialog is open over it', () => {
+    const keys: ((e: { key: string }) => void)[] = [];
+    (document as unknown as { addEventListener: (ev: string, fn: (e: { key: string }) => void) => void }).addEventListener = (ev, fn) => { if (ev === 'keydown') keys.push(fn); };
+    const nav = createNav();
+    openScreen(el('div'), undefined, 'squad');
+    openModal(el('div'), { fullScreen: true });
+    expect(dialogOpen()).toBe(true);
+    for (const press of keys) press({ key: 'Escape' });
+    expect(activeScreen()).not.toBeNull();
+    closeModal();
+    for (const press of keys) press({ key: 'Escape' });
+    expect(activeScreen()).toBeNull();
     nav.destroy();
   });
 });
