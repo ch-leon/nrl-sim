@@ -10,6 +10,9 @@
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { divisionForClub } from '../../data/competitionDivisions';
+import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS, missionCost } from '../../data/missions';
+import { gearDef } from '../../data/gear';
+import { missionGearOnOffer } from '../../systems/missions';
 import { OUTREACH_DAYS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId } from '../../data/outreach';
 import { SUPPORTER_MILESTONES, type SupporterMilestone } from '../../data/supporters';
 import { leagueAskStepUp, leagueFinalsTop } from '../../systems/board';
@@ -101,6 +104,23 @@ function alreadyDoes(state: GameState): string[] {
     `Recruits: the free-agent list is about one rating point better for every 300 supporters above ${supportersText(REP_BASELINE)}, each time it refreshes.`,
     `The board: ${boardAskText(state)}`,
   ];
+}
+
+/** The school visit is a separate decision, not part of the price of outreach. */
+export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilities' | 'clubLoop'>, snagsAfter: number): string {
+  const mission = MISSIONS.showAndTell;
+  const cost = missionCost(mission.id).snags;
+  const nextWeek = state.week + 1;
+  const lastWeek = MISSION_LAST_AWAY_WEEK - mission.weeks + 1;
+  const placed = state.facilities.some(f => f.defId === mission.building);
+  const timing = nextWeek < MISSION_FIRST_WEEK
+    ? `This outreach is too early for Show and Tell. The first possible offer is Week ${MISSION_FIRST_WEEK}, after an outreach day.`
+    : nextWeek > lastWeek ? 'This outreach is too late for a Show and Tell offer this season.'
+      : `This outreach can lead to Show and Tell in Week ${nextWeek} if the club has a Canteen and the visit is available.`;
+  const gear = missionGearOnOffer(state, mission.id);
+  const short = Math.max(0, cost - snagsAfter);
+  const bank = `Bank after this day: ${snagsAfter} Snags${short ? `, ${short} short before any weekly income` : ''}.`;
+  return `${timing}${!placed ? ' No Canteen is placed.' : ''} The visit itself costs ${cost} Snags. ${bank}${gear ? ` The first completed visit brings back ${gearDef(gear).name}.` : ''}`;
 }
 
 let selectedDay: OutreachDayId | null = null;
@@ -256,7 +276,8 @@ export function openSupportersScreen(): HTMLElement | null {
     cancel.setAttribute('data-outreach-cancel', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Book ${day.name}`, 'data-outreach-dialog': '' } },
       el('h2', { text: `Book ${day.name}?` }),
-      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, false)),
+      el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, false),
+        el('p', { class: 'nrl-drills-status', text: outreachMissionForecast(getState(), preview.snagsAfter), attrs: { 'data-outreach-mission-forecast': '' } })),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm)), { region: true, class: 'nrl-drills-modal' });
     confirm.focus();
