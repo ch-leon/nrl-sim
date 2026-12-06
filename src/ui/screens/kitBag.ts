@@ -11,22 +11,24 @@ import { ensureScreenStyles, posShort } from './recruit';
 
 interface KitBagOptions {
   back: () => void;
+  backLabel?: string;
+  gearId?: GearId;
   playerId?: string;
 }
 
-export function openKitBagScreen({ back, playerId }: KitBagOptions): HTMLElement | null {
+export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }: KitBagOptions): HTMLElement | null {
   const initial = getState();
   if (!clubLoopOn(initial)) return null;
   ensureScreenStyles();
   ensureKitBagStyles();
 
-  let selected: GearId | null = playerId ? wornGear(initial, playerId)?.item.id ?? null : null;
+  let selected: GearId | null = gearId ?? (playerId ? wornGear(initial, playerId)?.item.id ?? null : null);
   const count = el('span', { class: 'nrl-num nrl-kit-count' });
   const catalogue = el('div', { class: 'nrl-kit-list', attrs: { 'aria-label': 'Gear catalogue' } });
   const players = el('div', { class: 'nrl-kit-list', attrs: { 'aria-label': 'Players' } });
   const status = el('p', { class: 'nrl-kit-status', attrs: { role: 'status' } });
   const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '' } },
-    screenHead('Kit bag', { lead: [backButton(playerId ? 'Player' : 'Squad', back)], controls: [count] }),
+    screenHead('Kit bag', { lead: [backButton(backLabel, back)], controls: [count] }),
     status, el('div', { class: 'nrl-kit-columns' }, catalogue, players));
 
   function render(): void {

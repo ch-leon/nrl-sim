@@ -15,7 +15,7 @@ import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individu
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
-import { gearDef } from '../../data/gear';
+import { gearDef, type GearId } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { eventOpportunities, type EventOpportunity } from '../../systems/eventOpportunities';
@@ -38,6 +38,7 @@ import { backButton, button, closeModal, el, openModal, openScreen, screenHead }
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
+import { openKitBagScreen } from './kitBag';
 import { openSkillsCamp } from './playerAssignments';
 import { ensureScreenStyles, posShort } from './recruit';
 
@@ -71,13 +72,14 @@ export interface OfferView {
 
 export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
 export interface MoreView { missionId: MissionId; name: string; how: string; terms: string; needs: string | null; missing: boolean }
+interface ReceiptView { text: string; gearId: GearId | null }
 
 export interface MissionsView {
   away: AwayView | null;
   offers: OfferView[];
   events: EventRowView[];
   more: MoreView[];
-  receipts: string[];
+  receipts: ReceiptView[];
 }
 
 const stepsText = (n: number): string => `${n} step${n === 1 ? '' : 's'}`;
@@ -138,6 +140,10 @@ const calendarCount = (state: GameState): number => state.competitions?.calendar
 
 /** One receipt as a line: "Open the New Roundabout · Jake Smith · back Week 7 with $3,000". */
 export function receiptText(state: GameState, r: MissionReceipt): string {
+  return receiptView(state, r).text;
+}
+
+function receiptView(state: GameState, r: MissionReceipt): ReceiptView {
   const when = r.season === state.season ? `Week ${state.week - (calendarCount(state) - r.backAt)}` : `Season ${r.season}`;
   const what = r.calledHome || !r.reward ? 'called home, came back with nothing'
     : r.reward.kind === 'cash' ? `came back with ${fmtMoney(r.reward.amount)}`
@@ -145,8 +151,9 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
     : r.reward.kind === 'supporters' ? `came back with +${fmtSupporters(r.reward.amount)} supporters`
     : `came back with a recruit, ${r.reward.playerName}`;
   // The scarf is kept in the kit bag, not on the receipt (#1013); the receipt line still says it came back.
-  const gear = missionGearBrought(state, r);
-  return `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gear ? ` and ${gearDef(gear).name}` : ''}`;
+  const gearId = missionGearBrought(state, r);
+  const text = `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gearId ? ` and ${gearDef(gearId).name}` : ''}`;
+  return { text, gearId };
 }
 
 /** How each mission turns up (MISSION_OFFER_RULES, and #996's long-injury trigger). */
@@ -195,7 +202,7 @@ export function missionsView(state: GameState): MissionsView {
   const events = eventOpportunities(state).filter((e): e is EventOpportunity & { id: EventRowView['id'] } => ids.has(e.id))
     .map(e => ({ id: e.id, name: e.name, detail: e.detail }));
   return { away: awayView(state), offers, events, more,
-    receipts: m.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptText(state, r)) };
+    receipts: m.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptView(state, r)) };
 }
 
 /** The Bush Bus's recruit as the confirm says it: "A forward, about ★★★½, give or take · 21 or under". Never who. */
@@ -282,6 +289,14 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
       open);
   }
 
+  function receiptRow({ text, gearId }: ReceiptView): HTMLElement {
+    return el('div', { class: 'nrl-missions-receipt', attrs: { 'data-mission-receipt': '' } },
+      el('span', { text }),
+      ...(gearId ? [button('View gear', () => {
+        openKitBagScreen({ gearId, backLabel: 'Missions', back: () => openMissionsScreen(back, from) });
+      }, { class: 'nrl-btn-outline' })] : []));
+  }
+
   function render(): void {
     const s = getState();
     if (!clubLoopOn(s)) return;
@@ -302,7 +317,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
         el('span', { class: 'nrl-missions-who' }, el('span', { class: 'nrl-missions-name', text: m.name }),
           el('span', { class: 'nrl-missions-line', text: `${m.how} ${m.terms}.` }),
           ...(m.needs ? [el('span', { class: `nrl-missions-line${m.missing ? ' nrl-missions-needs' : ''}`, text: m.needs, attrs: m.missing ? { 'data-mission-needs': '' } : {} })] : [])))) : [empty('Every job’s on offer or out.')])),
-      section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(r => el('p', { class: 'nrl-missions-receipt', text: r, attrs: { 'data-mission-receipt': '' } }))
+      section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
         : [empty('Nobody’s been anywhere yet.')])));
   }
 
@@ -498,7 +513,9 @@ export const MISSIONS_CSS = `
 .nrl-missions-blocked .nrl-missions-name, .nrl-missions-blocked .nrl-missions-line, .nrl-missions-blocked .nrl-missions-terms { opacity: 0.6; }
 .nrl-missions-send, .nrl-missions-call, .nrl-missions-row > .nrl-btn { flex: 0 0 auto; min-height: 40px; }
 .nrl-missions-empty { margin: 0; padding: 4px; font-size: 0.75rem; color: var(--nrl-text-2); }
-.nrl-missions-receipt { margin: 0; padding: 4px 10px; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); border-radius: 8px; background: var(--nrl-panel); overflow-wrap: anywhere; }
+.nrl-missions-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; font-size: 0.75rem; line-height: 1.3; color: var(--nrl-text-2); border-radius: 8px; background: var(--nrl-panel); overflow-wrap: anywhere; }
+.nrl-missions-receipt > span { flex: 1 1 12rem; min-width: 0; }
+.nrl-missions-receipt > .nrl-btn { min-height: 44px; }
 .nrl-missions-status { margin: 0 0 4px; }
 /* The steps: who goes, the ask, the confirm. */
 .nrl-missions-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; }

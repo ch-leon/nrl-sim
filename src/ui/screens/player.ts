@@ -710,15 +710,14 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {
         ensureKitBagStyles();
         const gear = wornGear(state, p.id);
-        const change = button('Change', () => {
+        const change = button('Change gear', () => {
           finish();
-          openKitBagScreen({ playerId: p.id, back: () => {
+          openKitBagScreen({ playerId: p.id, backLabel: 'Player', back: () => {
             openSquadScreen();
             const live = findPlayer(p.id, ctx, getState());
             if (live) openPlayerPage(live, ctx, opts);
           } });
         }, { class: 'nrl-btn-outline' });
-        change.setAttribute('aria-label', 'Change gear');
         panel.append(el('div', { class: 'nrl-player-gear', attrs: { 'data-player-gear': p.id } },
           ...(gear ? [gearIcon(gear.item.id)] : []),
           el('div', { class: 'nrl-kit-details' },

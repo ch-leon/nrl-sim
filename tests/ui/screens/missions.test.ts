@@ -30,7 +30,7 @@ import { starsLabel } from '../../../src/ui/parts';
 import { reservationText, tripLabel, tripLine, tripShort } from '../../../src/ui/playerReservations';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
 import { missionEventRows, missionsView, openMissionsScreen, receiptText, rewardText } from '../../../src/ui/screens/missions';
-import { playerPageModel } from '../../../src/ui/screens/player';
+import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -706,6 +706,55 @@ describe('Show and Tell (#1001)', () => {
     expect(snagsIn(call.querySelector('[data-call-snags]')!)).toBe('45');
     expect(call.querySelector('[data-call-snags]')!.words()).toContain('paid, not refunded');
     expect(call.querySelector('[data-call-snags]')!.words()).not.toContain('lunch');
+  });
+
+  it('only the receipt that earned Nan’s Scarf opens its wearer picker, including after loading a save', () => {
+    install({ offers: [], extra: s => {
+      const now = count(s);
+      const player = ace(s);
+      const earned: MissionReceipt = { missionId: 'showAndTell', playerId: player.id, playerName: player.name,
+        season: s.season, leftAt: now - 1, backAt: now, calledHome: false, reward: { kind: 'supporters', amount: 90 } };
+      const log: MissionReceipt[] = [
+        { ...earned, leftAt: now - 4, backAt: now - 3 },
+        { ...earned, leftAt: now - 2, backAt: now - 2, calledHome: true, reward: null },
+        earned,
+      ];
+      const { state } = grantGear(s, 'nansScarf', 'showAndTell');
+      return { clubLoop: { ...state.clubLoop, missions: { ...state.clubLoop.missions, log } } };
+    } });
+    open();
+    const [earned, calledHome, older] = body().querySelectorAll('[data-mission-receipt]');
+    expect(earned!.textContent).toContain("and Nan's Scarf");
+    expect(calledHome!.querySelector('.nrl-btn')).toBeNull();
+    expect(older!.querySelector('.nrl-btn')).toBeNull();
+    const action = earned!.querySelector('.nrl-btn')!;
+    expect(action.textContent).toBe('View gear');
+    action.click();
+
+    const bag = q('[data-kit-bag]')!;
+    expect(bag.querySelector('[data-kit-item="nansScarf"]')!.getAttribute('aria-pressed')).toBe('true');
+    const player = ace();
+    bag.querySelector(`[data-kit-player="${player.id}"]`)!.click();
+    const dialog = q('.nrl-kit-dialog')!;
+    expect(dialog.getAttribute('aria-label')).toBe(`Give ${player.name} Nan's Scarf?`);
+    dialog.querySelector('.nrl-btn-primary')!.click();
+    reload();
+    expect(getState().clubLoop.gear.worn.nansScarf?.playerId).toBe(player.id);
+
+    const back = bag.querySelector('[data-back]')!;
+    expect(back.textContent).toBe('◂ Missions');
+    back.click();
+    expect(screen()).not.toBeNull();
+  });
+
+  it('labels the gear button on the player’s Stats tab', () => {
+    installTell();
+    const player = ace();
+    openPlayerPage(player, { kind: 'squad' });
+    const change = q('[data-player-gear]')!.querySelector('.nrl-btn')!;
+    expect(change.textContent).toBe('Change gear');
+    change.click();
+    expect(q('[data-kit-bag]')!.querySelector('[data-back]')!.textContent).toBe('◂ Player');
   });
 
   it('the Guide’s Missions section says what it is, what it costs and what turns it up', () => {
