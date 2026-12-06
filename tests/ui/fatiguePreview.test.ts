@@ -160,6 +160,8 @@ it('updates an open Lineup forecast immediately after playing a recovery card', 
   expect(player().parentNode!.words()).toContain('Starts at 80% energy');
 
   openCardPick();
+  const face = document.querySelector('[data-card-select="0"]') as unknown as StubNode;
+  face.click();
   const play = document.querySelector('[data-card-play-now="0"]') as unknown as StubNode;
   play.click();
   const target = document.querySelector(`[data-card-target="${playerId}"]`) as unknown as StubNode;

@@ -148,7 +148,7 @@ export function openPlaybookScreen(): HTMLElement {
   const body = el('div', { class: 'nrl-pb-scroll nrl-shop-scroll' });
   const bar = el('div', { class: 'nrl-pb-bar' });
   const sheet = el('div', { class: 'nrl-screen nrl-playbook nrl-card-shop', attrs: { 'data-playbook': '' } },
-    screenHead(PLAYBOOK_TITLE, { sub, close: true }), body, bar);
+    screenHead(PLAYBOOK_TITLE, { sub }), body, bar);
   guardDoubleTap(sheet);
   let selected: PlayId | undefined;
 

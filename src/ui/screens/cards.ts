@@ -10,7 +10,7 @@ import { activeCard, cardHandView, discardHeldCard, pickBlocked, playChosenCard,
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
-import { cardAction, cardFacts, cardProblem, cardTargets, cardWeekPlayer, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
+import { cardAction, cardFacts, cardOfferLabel, cardProblem, cardTargets, cardWeekPlayer, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
 import { cardFace, type CardView } from '../cards';
 import { el, openModal } from '../dom';
 
@@ -128,9 +128,7 @@ export function openCardsScreen(): HTMLElement | null {
       const preferred = preferredCardOffer(state);
       const list = el('div', { class: 'nrl-cards-offers' });
       for (const [index, offer] of cw.offers.entries()) {
-        const label = offer.kind === 'starter' ? `Starter pick ${index + 1}`
-          : `${offer.kind === 'decree' ? 'Decree pick' : 'Match pick'} · Season ${offer.season}, Week ${offer.week}`;
-        const open = cardAction(label, () => openCardPick(offer.grant), blocked);
+        const open = cardAction(cardOfferLabel(offer, index), () => openCardPick(offer.grant), blocked);
         open.setAttribute('data-cards-offer', String(offer.grant));
         if (offer === preferred && offer.kind !== 'starter') open.append(el('span', { class: 'nrl-cards-latest', text: 'Latest' }));
         list.append(open);

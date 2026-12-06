@@ -222,7 +222,7 @@ export function openStaffScreen(): HTMLElement {
     render();
   }, { label: 'Staff & Board section' });
   const sheet = el('div', { class: 'nrl-screen nrl-staff nrl-card-shop' },
-    screenHead(STAFF_SCREEN_TITLE, { controls: [tabs.el], close: true }), staff, board);
+    screenHead(STAFF_SCREEN_TITLE, { controls: [tabs.el] }), staff, board);
   guardDoubleTap(sheet);
 
   const render = (): void => {

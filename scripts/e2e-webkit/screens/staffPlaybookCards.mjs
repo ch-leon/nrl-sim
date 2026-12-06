@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, SHEET_EXIT, openNav, reachProblems, setupStep } from '../common.mjs';
 
 export async function runStaffPlaybookCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'staff-playbook-cards');
@@ -35,7 +35,7 @@ export async function runStaffPlaybookCards(browser) {
       });
       const open = (id) => openNav(page, id);
       const check = async (screen, control) => {
-        const problems = await reachProblems(page, screen, [control, `${screen} .nrl-screen-x`]);
+        const problems = await reachProblems(page, screen, [control]);
         const layout = await page.locator(screen).evaluate((node) => {
           const p = node.querySelector('.nrl-shop-scroll:not([hidden])');
           const r = node.querySelector('.nrl-shop-bar').getBoundingClientRect();
@@ -57,12 +57,12 @@ export async function runStaffPlaybookCards(browser) {
       await page.screenshot({ path: join(out, `staff-${label}.png`) });
       await page.locator('.nrl-staff [data-seg="board"]').tap();
       await page.locator('.nrl-staff-board .nrl-board-patience').waitFor();
-      await page.locator('.nrl-staff .nrl-screen-x').tap();
+      await page.locator(SHEET_EXIT).tap();
       await open('staff');
       await page.locator('[data-hire-attack="direct"]').tap();
       await page.locator('[data-staff-action="direct"]').tap();
       await page.locator('[data-staff-card="attackCoach"]').waitFor();
-      await page.locator('.nrl-staff .nrl-screen-x').tap();
+      await page.locator(SHEET_EXIT).tap();
 
       await open('playbook');
       await page.locator('[data-play-card="block-play"]').tap();
