@@ -99,6 +99,7 @@ import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
+import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
@@ -164,6 +165,7 @@ const SECTIONS = [
   ['runRecruit', (b) => runRecruit(b)],
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
   ['runRecruitCards', (b) => runRecruitCards(b)],
+  ['runBuildCards', (b) => runBuildCards(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
   ['runDockTextSize', (b) => runDockTextSize(b)],
   ['runContentPacks', (b) => runContentPacks(b)],
@@ -189,7 +191,7 @@ const SECTIONS = [
  * Every section is in exactly one group; the guard below fails the run otherwise.
  */
 const GROUPS = {
-  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
+  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runBuildCards', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
   screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
