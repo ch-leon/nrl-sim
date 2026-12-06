@@ -801,7 +801,7 @@ function preserveRogueliteRewards(store: LocalSaveStore, raw: string | null): bo
 }
 
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
-  options: {skipIdentical?: boolean; parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
+  options: {payload?: string; skipIdentical?: boolean; parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; preserveClassic?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
   if (savesLocked) return false;
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
@@ -825,7 +825,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       // An upgraded/repaired state must never replace its only original bytes.
       if (approved.preserve) store.keepCorrupt(original, slot);
     }
-    const payload = JSON.stringify(state);
+    const payload = options.payload ?? JSON.stringify(state);
     if (options.skipIdentical && !approved?.preserve && original === payload) return true;
     if (original !== null && approved?.classic && original !== payload) {
       if (nativeClassicProtectionRequired() && !archivePermissionMatches(options.classicArchive, store, slot))
@@ -974,8 +974,10 @@ function persistIfChanged(state: GameState, verifyPayload = false): boolean {
       && stateInstallation() === installation && getStore() === store;
     const original = store.read(slot);
     if (!current()) return false;
-    if (original === JSON.stringify(state)) reconcileRogueliteProfile(state, store.storage);
-    else if (!persistSlot(store, slot, state, original, {verifyPayload, current})) return false;
+    // Compare and write the same bytes without encoding a changed career twice.
+    const payload = JSON.stringify(state);
+    if (original === payload) reconcileRogueliteProfile(state, store.storage);
+    else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
     return true;

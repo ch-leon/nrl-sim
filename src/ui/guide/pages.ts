@@ -280,7 +280,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Kicker and captain',
         bullets: [
-          'On the Lineup screen select a starter and tap Kicker or Captain (tap again for the default). K and C mark them on the field.',
+          'On the Pitch, open Roles to choose a starter as Captain or Goal-kicker. Choose Automatic for the default. C and K mark them on the field.',
           'Your goal-kicker takes the conversions and penalty goals, and a field goal when he has the ball; his Kicking (and Big Boot) is what goes over. Unpicked, or off the field, your best-kicking half takes them. Kicks in play stay with the halfback.',
           `Your captain makes the penalty call: a smart one (${IQ}) takes the points on a slimmer chance; a Hothead taps and runs from further out.`,
           `Leave them unpicked and the best-kicking half kicks and the starter with the best ${IQ} captains.`,

@@ -246,7 +246,7 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
         const offer = missionForNews(item);
         if (offer) {
           const action = button('Open mission', () => {
-            if (missionForNews(item)) openMissionsScreen(() => openInboxScreen(inbox), { missionId: offer.missionId, backLabel: 'News' });
+            if (missionForNews(item)) openMissionsScreen(() => openInboxScreen(inbox), { offer: offer.missionId, label: 'News' });
           });
           action.setAttribute('aria-label', `Open mission: ${MISSIONS[offer.missionId].name}`);
           row.append(action);

@@ -35,7 +35,7 @@ export function openEvents(): HTMLElement {
     const missionRow = (row: typeof missions[number]): HTMLElement => {
       const offerId = row.offerId;
       const action = button(offerId ? 'Open mission' : 'Missions', () => {
-        if (offerId) openMissionsScreen(() => { closeScreen(); openEvents(); }, { missionId: offerId, backLabel: 'Events' });
+        if (offerId) openMissionsScreen(() => { closeScreen(); openEvents(); }, { offer: offerId, label: 'Events' });
         else openMissionsScreen(() => openSquadScreen());
       });
       action.setAttribute('data-open-missions', '');

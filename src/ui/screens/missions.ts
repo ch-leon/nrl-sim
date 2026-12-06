@@ -12,9 +12,9 @@
 import { bus } from '../../core/events';
 import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
-import { MISSION_IDS, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
+import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
-import { SPONSORS } from '../../data/sponsors';
+import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { gearDef } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -153,8 +153,8 @@ export function receiptText(state: GameState, r: MissionReceipt): string {
 const HOW: Readonly<Record<MissionId, string>> = {
   roundabout: 'Turns up now and then.',
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
-  longLunch: 'Turns up once a sponsor with a longer bar is half won over.',
-  showAndTell: 'Turns up the week after an outreach day.',
+  longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
+  showAndTell: `Can turn up the week after an outreach day, from Week ${MISSION_FIRST_WEEK}.`,
 };
 
 /** The last few receipts shown. */
@@ -185,9 +185,10 @@ export function missionsView(state: GameState): MissionsView {
       ? `Your best player, ${weeksText(mission.weeks)} away · the Snags of one sit-down · ${stepsText(mission.reward.steps)} of that sponsor’s bar`
       : `${weeksText(mission.weeks)} away · ${price ? `${price.amount} ${CURRENCY_LABEL[price.currency]}` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount)
         : mission.reward.kind === 'supporters' ? `+${fmtSupporters(mission.reward.amount)} supporters` : 'a recruit'}`;
+    const missing = !!mission.building && !state.facilities.some(f => f.defId === mission.building);
     return { missionId: id, name: mission.name, how: HOW[id], terms,
-      needs: mission.building ? `Needs a ${FACILITY_CATALOG[mission.building].name}.` : null,
-      missing: !!mission.building && !state.facilities.some(f => f.defId === mission.building) };
+      needs: mission.building ? `${missing ? 'Needs a' : 'In place:'} ${FACILITY_CATALOG[mission.building].name}.` : null,
+      missing };
   });
   // The camp and the two contests: the Events list's own rows, each opening its own screen.
   const ids = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
@@ -220,7 +221,7 @@ export function missionEventRows(state: GameState): { key: string; name: string;
 // ── The screen ──────────────────────────────────────────────────────────────
 
 /** Open the Missions screen. Returns null (opening nothing) outside the club loop. */
-export function openMissionsScreen(back?: () => void, target?: { missionId: MissionId; backLabel: string }): HTMLElement | null {
+export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
   ensureLoopStyles();
@@ -240,18 +241,20 @@ export function openMissionsScreen(back?: () => void, target?: { missionId: Miss
   const term = (label: string, attr: string, ...value: (Node | string)[]): HTMLElement =>
     el('span', { class: 'nrl-missions-term', attrs: { [attr]: '' } }, el('span', { class: 'nrl-missions-label', text: label }), el('span', { class: 'nrl-missions-value' }, ...value));
 
-  function offerCard(o: OfferView): HTMLElement {
+  function offerCard(o: OfferView, snags: number): HTMLElement {
     const send = button('Send someone', () => pickPlayer(o.missionId), { class: 'nrl-btn-primary nrl-missions-send' });
     send.setAttribute('data-mission-send', o.missionId);
     send.disabled = !!o.why;
-    return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`,
-      attrs: { 'data-mission-offer': o.missionId, ...(o.missionId === target?.missionId ? { tabindex: '-1', 'aria-label': o.name } : {}) } },
+    return el('article', { class: `nrl-missions-card${o.why ? ' nrl-missions-blocked' : ''}`, attrs: {
+      'data-mission-offer': o.missionId, ...(from?.offer === o.missionId ? { tabindex: '-1', 'aria-label': o.name } : {}),
+    } },
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: o.name }), send),
       el('p', { class: 'nrl-missions-line', text: o.line }),
       el('div', { class: 'nrl-missions-terms' },
         term('Who', 'data-term-who', o.who),
         term('Away', 'data-term-away', o.away),
         term('Price', 'data-term-price', ...(o.price ? [currencyAmount(o.price.currency, o.price.amount)] : ['Free'])),
+        ...(o.price?.currency === 'snags' ? [term('In bank', 'data-term-bank', currencyAmount('snags', snags))] : []),
         term('Brings back', 'data-term-back', o.back),
         term('Take it by', 'data-term-by', o.takeBy)),
       ...(o.why ? [el('p', { class: 'nrl-missions-why', text: o.why, attrs: { 'data-mission-why': '' } })] : []));
@@ -286,9 +289,9 @@ export function openMissionsScreen(back?: () => void, target?: { missionId: Miss
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
     status.textContent = message;
     status.classList.toggle('nrl-drills-warn', !!message);
-    const selected = view.offers.find(o => o.missionId === target?.missionId);
+    const selected = view.offers.find(o => o.missionId === from?.offer);
     const offers = selected ? [selected, ...view.offers.filter(o => o !== selected)] : view.offers;
-    const onOffer = section('On offer', 'data-missions-offers', ...(offers.length ? offers.map(offerCard)
+    const onOffer = section('On offer', 'data-missions-offers', ...(offers.length ? offers.map(o => offerCard(o, s.clubLoop.snags))
       : [empty('No jobs on. They turn up when they turn up; you can’t go looking.')]));
     const away = section('Away now', 'data-missions-away', ...(view.away ? [awayCard(view.away)]
       : [empty('Nobody’s away. The whole squad’s home eating the oranges.')]));
@@ -442,7 +445,7 @@ export function openMissionsScreen(back?: () => void, target?: { missionId: Miss
     go.focus();
   }
 
-  const lead = back ? [backButton(target?.backLabel ?? 'Squad', back)] : [];
+  const lead = back ? [backButton(from?.label ?? 'Squad', back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-missions', attrs: { 'data-missions-screen': '' } },
     screenHead('Missions', { lead, sub }),
     status,
@@ -450,7 +453,7 @@ export function openMissionsScreen(back?: () => void, target?: { missionId: Miss
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'squad');
   render();
-  if (target) left.querySelector<HTMLElement>(`[data-mission-offer="${target.missionId}"]`)?.focus();
+  if (from) screen.querySelector<HTMLElement>(`[data-mission-offer="${from.offer}"]`)?.focus();
   return screen;
 }
 
