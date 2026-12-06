@@ -103,12 +103,15 @@ async function advance(page, inspectMatch) {
   for (let picks = 0; stage === 'ask' || stage === 'event' || stage === 'pick'; ) {
     // This journey deliberately advances past unrelated optional entries.
     if (stage === 'pick') {
-      // The pick stays waiting (the Cards tab keeps its badge); close it and press Play week again.
+      // The pick stays waiting (the Cards tab keeps its badge). Close it with its own close button,
+      // then press Play week again only if the week has not already advanced.
       if (++picks > 3) throw new Error('A Card Week pick kept reopening over Play week');
-      await page.keyboard.press('Escape');
+      await page.locator('.nrl-card-modal').filter({ has: page.locator('[data-card-pick]') }).locator('.nrl-screen-x').tap();
       await page.locator('[data-card-pick]').waitFor({ state: 'detached' });
-      await openNav(page, 'club');
-      await page.locator('[data-hud="advance"]').click();
+      if ((await state(page)).competitions.calendar.elapsedIntervals === s.competitions.calendar.elapsedIntervals) {
+        await openNav(page, 'club');
+        await page.locator('[data-hud="advance"]').click();
+      }
     } else {
       await page.locator(stage === 'event' ? '[data-skip-events]' : '[data-ask-proceed]').click();
     }
