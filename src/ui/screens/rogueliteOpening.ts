@@ -46,7 +46,6 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       const face = openingCardView(state, card, index);
       const box = cardFacts(face);
       box.setAttribute('data-opening-pack-card', card.cardId);
-      if (face.refusal) box.append(cardProblem(face.refusal));
       draw.append(box);
     });
     content.append(draw, el('h3', { text: 'Bring cards from your library' }));
@@ -59,13 +58,13 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       const face = openingCardView(state, card, index);
       const box = cardFacts(face);
       const picked = opening.picks.includes(card.cardId);
-      const pick = cardAction(picked ? 'Remove pick' : 'Bring card', () => update(card.cardId),
-        card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId) ? 'Finn Marlow is already in your squad.' :
-        !picked && opening.picks.length >= OPENING_LIBRARY_PICKS ? 'Remove a pick to bring a different card.' : null);
+      const refusal = card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId) ? 'Finn Marlow is already in your squad.' :
+        !picked && opening.picks.length >= OPENING_LIBRARY_PICKS ? 'Remove a pick to bring a different card.' : null;
+      const pick = cardAction(picked ? 'Remove pick' : 'Bring card', () => update(card.cardId), refusal);
+      if (refusal && refusal !== face.refusal) box.append(cardProblem(refusal));
       pick.setAttribute('data-opening-library-card', card.cardId);
       pick.setAttribute('aria-pressed', String(picked));
       if (card.cardId === focus) nextFocus = pick;
-      if (face.refusal) box.append(cardProblem(face.refusal));
       box.append(pick);
       library.append(box);
     });

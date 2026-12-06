@@ -20,11 +20,13 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
 import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
-import { CARD_FAMILY_COLOURS, CARD_TIER_COLOURS, cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, tierLabel, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
+import { cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
 import { TRAITS } from '../../src/data/traits';
 import { STAFF, staffWage } from '../../src/systems/staff';
 import { fmtMoney } from '../../src/utils/money';
 import { openCardsScreen } from '../../src/ui/screens/cards';
+import { CARD_FAMILY_COLOURS } from '../../src/ui/cards';
+import { playerCardTier, shownStats } from '../../src/data/player';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
 import { openWeekSummary, weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
 import { createHud } from '../../src/ui/hud';
@@ -34,6 +36,7 @@ import { StubNode, stubDocument } from './stubDom';
 import { withoutClubLoop } from '../helpers/clubLoop';
 
 const body = () => document.body as unknown as StubNode;
+const tierWord = { common: 'Common', rare: 'Rare', gold: 'Gold' } as const;
 const pick = () => body().querySelector('[data-card-pick]')!;
 
 let base: GameState;
@@ -51,7 +54,7 @@ const plant = (s: GameState, id: string): GameState => {
 beforeEach(() => { stubDocument(); bus.clear(); });
 afterEach(() => { closeModal(); closeScreen(); vi.useRealTimers(); vi.unstubAllGlobals(); __setLabs(null); });
 
-it('meets WCAG contrast for every card family and tier marker', () => {
+it('meets WCAG contrast for every card family band', () => {
   const luminance = (hex: string) => {
     const [red, green, blue] = hex.slice(1).match(/../g)!.map(pair => {
       const srgb = parseInt(pair, 16) / 255;
@@ -59,41 +62,34 @@ it('meets WCAG contrast for every card family and tier marker', () => {
     });
     return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
   };
-  const panel = luminance(COLOR_TOKENS.panel);
-  const contrast = (colour: string) => {
-    const light = luminance(colour);
-    return (Math.max(light, panel) + 0.05) / (Math.min(light, panel) + 0.05);
-  };
+  const ink = luminance(COLOR_TOKENS.ink);
   for (const [name, colour] of Object.entries(CARD_FAMILY_COLOURS)) {
-    expect(contrast(colour), `${name} border`).toBeGreaterThanOrEqual(3);
-    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
-  }
-  for (const [name, colour] of Object.entries(CARD_TIER_COLOURS)) {
-    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
+    expect((luminance(colour) + 0.05) / (ink + 0.05), `${name} band text`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
 it('shares the card face and ordered screen reader label across pick, hand and active cards', async () => {
   loadState(plant(await fresh(), 'analyst'));
   openCardPick();
-  const label = 'Analyst. Club, Staff, Common, Free';
-  const pickFace = pick().querySelector('.nrl-card-face')!;
-  expect(pickFace.querySelector('.nrl-card-type')!.textContent).toBe('Club · Staff');
-  expect(pickFace.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
-  expect(pickFace.querySelector('.nrl-card-price')!.textContent).toBe('Free');
+  const label = 'Staff, Common, Analyst, Free';
+  const pickFace = pick().querySelector('.nrl-cardpart-face')!;
+  expect(pickFace.querySelector('.nrl-cardpart-type')!.textContent).toBe('Staff');
+  expect(pickFace.getAttribute('data-family')).toBe('Club');
+  expect(pickFace.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Common');
+  expect(pickFace.querySelector('.nrl-cardpart-price')!.textContent).toBe('Free');
   expect(pickFace.getAttribute('aria-label')).toBe(label);
   pick().querySelector('[data-card-choice="0"]')!.click();
   closeModal();
   openCardsScreen();
   const held = body().querySelector('[data-hand-card="analyst"]')!;
-  expect(held.getAttribute('aria-label')).toBe(label);
+  expect(held.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe(label);
   held.querySelector('[data-hand-play="0"]')!.click();
-  expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-card-face')!.getAttribute('aria-label')).toBe(label);
+  expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Staff, Common, Analyst');
 
   const priced = cardFacts({ ...cardOfferView(plant(await fresh(), 'cashInjection')).cards[0]!, price: 16000 });
   const face = priced as unknown as StubNode;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe('$16,000 to play');
-  expect(face.getAttribute('aria-label')).toBe('Cash injection. Special, Cash, Common, $16,000 to play');
+  expect(face.querySelector('.nrl-cardpart-price')!.textContent).toBe('$16k');
+  expect(face.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Cash, Common, Cash injection, $16,000');
 });
 
 it('keeps Grey out of player-readable card text', () => {
@@ -105,15 +101,12 @@ it('keeps Grey out of player-readable card text', () => {
 });
 
 describe('the view model', () => {
-  it('says the tier in words and names the man a full squad would lose', () => {
-    expect(tierLabel('gold')).toBe('Gold');
-    expect(tierLabel('common')).toBe('Common');
-    expect(tierLabel('rare')).toBe('Rare');
+  it('names the man a full squad would lose', () => {
     expect(picksWaitingText(1)).toBe('1 pick waiting');
     expect(picksWaitingText(3)).toBe('3 picks waiting');
-    expect(replacesLine({ player: { name: 'A', position: 'prop', rating: 70, salary: 1, replacesName: 'Sam Smith', releaseCost: 4000 } }))
+    expect(replacesLine({ player: { replacesName: 'Sam Smith', releaseCost: 4000 } }))
       .toBe('Replaces Sam Smith (release costs $4,000)');
-    expect(replacesLine({ player: { name: 'A', position: 'prop', rating: 70, salary: 1 } })).toBeNull();
+    expect(replacesLine({ player: {} })).toBeNull();
   });
 
   it('lists a trait card\'s targets starters first, with the step each would take', async () => {
@@ -149,11 +142,13 @@ describe('the pick', () => {
     expect(faces).toHaveLength(5);
     const view = cardOfferView(getState());
     for (const [i, f] of view.cards.entries()) {
-      const words = faces[i]!.words();
-      expect(words).toContain(f.title);
-      expect(words).toContain(f.effect);
-      expect(words).toContain(tierLabel(f.tier));
-      if (f.player) expect(words).toContain(`${f.player.rating}`);
+      const face = faces[i]!.querySelector('.nrl-cardpart-face')!;
+      const player = f.kind === 'player' ? f.player : undefined;
+      const tier = player ? playerCardTier(player.overall).tier : f.tier;
+      expect(face.querySelector('.nrl-cardpart-title')!.textContent).toBe(player?.name ?? f.title);
+      expect(face.querySelector('.nrl-cardpart-effect')!.textContent).toBe(f.effect);
+      expect(face.querySelector('.nrl-cardpart-tag')!.textContent).toBe(tierWord[tier]);
+      if (player) expect(face.words()).toContain(`${player.rating}`);
     }
     expect(pick().words()).toContain('Pick a card');
     expect(pick().words()).toContain('3 picks waiting');
@@ -282,7 +277,7 @@ describe('Cards and new grants', () => {
     const screen = body().querySelector('[data-cards-screen]')!;
     expect(screen.words()).toContain('Hand (1/5)');
     const heldTrait = screen.querySelector('[data-hand-card="playmaker"]')!;
-    expect(heldTrait.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
+    expect(heldTrait.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Common');
     expect(heldTrait.words()).toContain('Level I');
     expect(screen.words()).toContain('Good if');
     screen.querySelector('[data-hand-play="0"]')!.click();
@@ -597,7 +592,10 @@ describe('active card and strike displays', () => {
       playerId: player.id, fromClubId: rival.id });
     loadState(s);
     openCardsScreen();
-    const line = body().querySelector('.nrl-card-face')!.words();
+    const active = body().querySelector('.nrl-cardpart-face')!;
+    expect(active.querySelector('.nrl-cardpart-title')!.textContent).toBe(player.name);
+    expect(active.getAttribute('aria-label')).toContain('Rival signing');
+    const line = active.words();
     expect(line).toContain(`From ${rival.name}`);
     expect(line).toContain('Level II');
     expect(line).not.toContain('Joined from a card');
@@ -728,7 +726,7 @@ describe('each kind of face (#846 play-test)', () => {
     const id = (Object.keys(SIGNINGS) as (keyof typeof SIGNINGS)[]).find((c) => typeof plantCard(s, c) !== 'string')!;
     const joined = taken(playPickCard(plant(s, id), 0)).state;
     const upgrade = faceWords(joined, id);
-    expect(upgrade).toContain('Level II');
+    expect(upgrade).toContain('Upgrade → II');
     expect(upgrade).not.toMatch(/Your best|Nobody plays there|better/);
     const hired = taken(playPickCard(plant(s, 'analyst'), 0)).state;
     const staff = faceWords(hired, 'analyst');
@@ -800,16 +798,25 @@ it('prints the recovery hold limit beside Take but keeps Play now available', as
 });
 
 it.each([
-  ['propSigning', 'Common', '$8,000'],
-  ['rare-signing:prop', 'Rare', '$16,000'],
-  ['starHalfback', 'Gold', '$24,000'],
-])('shows the %s tier fee on the face and in the accessible label before play', async (id, tier, price) => {
+  ['propSigning', [49, 50, 50, 50], 'common', false, '$8k', '$8,000'],
+  ['rare-signing:prop', [82, 82, 82, 82], 'gold', true, '$16k', '$16,000'],
+  ['starHalfback', [71, 72, 72, 72], 'rare', false, '$24k', '$24,000'],
+] as const)('shows the %s draw fee and the player’s star tier before play',
+async (id, stats, tier, fiveStar, shortPrice, price) => {
   const base = await prepareLeagueCareer({ clubName: 'Card FC', seed: 103, cardWeek: true });
-  loadState(plant({ ...base, capAccount: { ...base.capAccount, tier: 'premier' } }, id));
+  const state = plant({ ...base, capAccount: { ...base.capAccount, tier: 'premier' } }, id);
+  const card = state.cardWeek!.offers[0]!.cards[0]!;
+  if (card.kind !== 'player') throw new Error('Expected a player card');
+  shownStats(card.player.position).forEach((stat, index) => { card.player.stats[stat] = stats[index]!; });
+  const view = cardOfferView(state).cards[0]!;
+  loadState(state);
   openCardPick();
-  const face = pick().querySelector('.nrl-card-face')!;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(`${price} to play`);
-  expect(face.getAttribute('aria-label')).toContain(`Squad, Player, ${tier}, ${price} to play`);
+  const face = pick().querySelector('.nrl-cardpart-face')!;
+  expect(face.querySelector('.nrl-cardpart-title')!.textContent).toBe(view.player!.name);
+  expect(face.getAttribute('data-tier')).toBe(tier);
+  expect(face.getAttribute('data-five-star') !== null).toBe(fiveStar);
+  expect(face.querySelector('.nrl-cardpart-price')!.textContent).toBe(shortPrice);
+  expect(face.getAttribute('aria-label')).toBe(`Player, ${tierWord[tier]}, ${view.title}, ${price}`);
 });
 
 it('names the player being released and shows the combined total once on the face', async () => {
@@ -820,11 +827,11 @@ it('names the player being released and shows the combined total once on the fac
   Object.assign(card, { replacesId: target.id, replacesName: target.name });
   const release = releasedState(state, target.id);
   if (!('state' in release)) throw new Error(release.message);
-  const price = `${fmtMoney(8_000 + release.terms.payout)} to play`;
+  const price = fmtMoney(8_000 + release.terms.payout);
   loadState(state);
   openCardPick();
-  const face = pick().querySelector('.nrl-card-face')!;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(price);
-  expect(face.querySelector('.nrl-card-replaces')!.textContent).toBe(`Replaces ${target.name}`);
+  const face = pick().querySelector('.nrl-cardpart-face')!;
+  expect(face.querySelector('.nrl-cardpart-price')!.children[0]!.getAttribute('aria-label')).toBe(price);
+  expect(face.querySelectorAll('.nrl-cardpart-pill').map(pill => pill.textContent)).toContain(`Replaces ${target.name}`);
   expect(face.getAttribute('aria-label')).toContain(price);
 });

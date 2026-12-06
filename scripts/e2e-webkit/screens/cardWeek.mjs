@@ -27,21 +27,24 @@ async function checkPick(page, portrait, count = 5, decree = false) {
   const actions = await page.locator(`${PICK} .nrl-card-face button, ${PICK} [data-card-reroll], ${PICK} [data-card-pass]`).evaluateAll(buttons =>
     buttons.map(button => [button.offsetWidth, button.offsetHeight]));
   for (const face of await cards.all()) {
-    const type = await face.locator('.nrl-card-type').textContent();
-    assert.match(type, /^(Squad|Club|Matchday|Special) · .+$/);
-    const tier = await face.locator('.nrl-card-tier').textContent();
+    const shared = face.locator('.nrl-cardpart-face');
+    assert.match(await shared.getAttribute('data-family'), /^(Squad|Club|Matchday|Special)$/);
+    const type = await face.locator('.nrl-cardpart-type').textContent();
+    const tier = await face.locator('.nrl-cardpart-tag').textContent();
     assert.match(tier, /^(Common|Rare|Gold)$/);
-    const localPrices = { Common: '$8,000', Rare: '$16,000', Gold: '$24,000' };
-    const price = type === 'Squad · Player' ? `${localPrices[tier]} to play` : 'Free';
-    const badge = face.locator('.nrl-card-price');
-    assert.equal(await badge.textContent(), price);
-    assert.ok((await face.getAttribute('aria-label')).endsWith(`${type.replace(' · ', ', ')}, ${tier}, ${price}`));
+    const id = await face.locator('[data-card-id]').getAttribute('data-card-id');
+    const price = type !== 'Player' ? 'Free' : id === 'starHalfback' ? '$24,000'
+      : id.startsWith('rare-signing:') ? '$16,000' : '$8,000';
+    const badge = face.locator('.nrl-cardpart-price');
+    assert.equal(await badge.locator('span').getAttribute('aria-label'), price);
+    assert.ok((await shared.getAttribute('aria-label')).startsWith(`${type}, ${tier}, `));
+    assert.ok((await shared.getAttribute('aria-label')).endsWith(`, ${price}`));
     assert.ok(await badge.evaluate(node => {
       const badge = node.getBoundingClientRect();
       const face = node.closest('.nrl-card-face').getBoundingClientRect();
       return badge.left >= face.left && badge.right <= face.right && node.scrollWidth <= node.clientWidth + 1;
     }), 'The price badge fits inside the card');
-    if (decree) assert.match(await face.locator('.nrl-card-rank').textContent(), /Rest of season/);
+    if (decree) assert.match(await face.locator('.nrl-cardpart-promise').textContent(), /Rest of season/);
   }
   assert.ok(actions.every(([width, height]) => width >= 44 && height >= 44), JSON.stringify(actions));
   const lastAction = cards.last().locator('button').first();
@@ -143,7 +146,7 @@ async function checkStaffSupplyPick(page, out, playerId) {
   assert.equal(await pick.getAttribute('data-card-grant'), String(seeded.grant));
   const keeps = pick.locator('[data-card-keeps]');
   assert.equal(await keeps.getAttribute('data-card-keeps'), '2');
-  const source = pick.locator('.nrl-card-source');
+  const source = pick.locator('.nrl-cardpart-ribbon');
   assert.deepEqual(await source.allTextContents(), ['From your Attack Coach', 'From your Welfare Manager']);
   const coach = pick.locator('.nrl-card-face').filter({ hasText: 'From your Attack Coach' });
   const welfare = pick.locator('.nrl-card-face').filter({ hasText: 'From your Welfare Manager' });
@@ -151,7 +154,7 @@ async function checkStaffSupplyPick(page, out, playerId) {
     await page.setViewportSize({ width, height });
     await checkPick(page, width < height);
     for (const face of [coach, welfare]) {
-      const label = face.locator('.nrl-card-source');
+      const label = face.locator('.nrl-cardpart-ribbon');
       await label.scrollIntoViewIfNeeded();
       assert.ok(await label.evaluate(node => {
         const { left, right } = node.getBoundingClientRect();
@@ -208,7 +211,7 @@ async function checkBlueprint(page, out) {
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('blueprint:physioCentre')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Physio Centre blueprint' });
   assert.match(await face.textContent(), /players recover fatigue faster.*Build cost \$22,000/s);
-  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Common');
+  assert.equal(await face.locator('.nrl-cardpart-tag').textContent(), 'Common');
   const play = face.getByRole('button', { name: 'Play Physio Centre blueprint now' });
   for (const [width, height] of [[667, 375], [375, 667]]) {
     await page.setViewportSize({ width, height });
@@ -251,8 +254,8 @@ async function checkCapBoost(page) {
 
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('capBoost')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Cap boost' });
-  const effect = face.locator('.nrl-card-effect');
-  assert.equal(await face.locator('.nrl-card-tier').textContent(), 'Gold');
+  const effect = face.locator('.nrl-cardpart-effect');
+  assert.equal(await face.locator('.nrl-cardpart-tag').textContent(), 'Gold');
   assert.equal(await effect.textContent(), 'Raises your cap to $367,500');
   const play = face.getByRole('button', { name: 'Play Cap boost now' });
   for (const [width, height] of [[375, 667], [667, 375]]) {
@@ -277,9 +280,9 @@ async function checkTrainingCard(page) {
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('training:footyIQ')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Footy IQ training' });
   const play = face.getByRole('button', { name: 'Play Footy IQ training now' });
-  assert.equal(await face.locator('.nrl-card-type').textContent(), 'Matchday · Training');
-  assert.equal(await face.locator('.nrl-card-rank').textContent(), 'Common');
-  assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
+  assert.equal(await face.locator('.nrl-cardpart-type').textContent(), 'Training');
+  assert.equal(await face.locator('.nrl-cardpart-tag').textContent(), 'Common');
+  assert.equal(await face.locator('.nrl-cardpart-price').textContent(), 'Free');
   async function fits(locator, width) {
     await locator.scrollIntoViewIfNeeded();
     const box = await locator.boundingBox();
@@ -317,11 +320,11 @@ async function checkBoosterCard(page, out) {
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('booster:speed')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Speed booster' });
   const playNow = face.getByRole('button', { name: 'Play Speed booster now' });
-  const preview = await face.locator('.nrl-card-player').textContent();
+  const preview = await face.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }).textContent();
   const effect = preview.slice(preview.indexOf('Speed '));
   assert.match(effect, /^Speed \d+ → \d+ for .+ v .+$/);
-  assert.equal(await face.locator('.nrl-card-type').textContent(), 'Matchday · Booster');
-  assert.equal(await face.locator('.nrl-card-price').textContent(), 'Free');
+  assert.equal(await face.locator('.nrl-cardpart-type').textContent(), 'Booster');
+  assert.equal(await face.locator('.nrl-cardpart-price').textContent(), 'Free');
   const sizes = [[375, 667], [667, 375]];
   async function fits(locator, action) {
     for (const [width, height] of sizes) {
@@ -336,7 +339,7 @@ async function checkBoosterCard(page, out) {
       assert.ok(dimensions.scrollWidth <= dimensions.width + 1, `Booster text at ${width}×${height}: ${JSON.stringify(dimensions)}`);
     }
   }
-  await fits(face.locator('.nrl-card-player'), false);
+  await fits(face.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }), false);
   await fits(playNow, true);
   await playNow.tap();
   const target = page.locator(`${PICK} [data-card-target]`).first();
@@ -349,8 +352,8 @@ async function checkBoosterCard(page, out) {
 
   await openNav(page, 'cards');
   const hand = page.locator(`${CARDS} [data-hand-card="booster:speed"]`);
-  assert.equal(await hand.locator('.nrl-card-player').textContent(), preview);
-  await fits(hand.locator('.nrl-card-player'), false);
+  assert.equal(await hand.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }).textContent(), preview);
+  await fits(hand.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }), false);
   await fits(hand.getByRole('button', { name: 'Play', exact: true }), true);
   await hand.getByRole('button', { name: 'Play', exact: true }).tap();
   const handTarget = page.locator(`${CARDS} [data-card-target]`).first();
@@ -372,7 +375,7 @@ async function checkSponsorDeal(page, out) {
   await openNav(page, 'club');
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('youngGuns')), null);
   const pick = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Young guns' });
-  assert.equal(await pick.getAttribute('aria-label'), 'Young guns. Club, Sponsor, Common, Free');
+  assert.equal(await pick.locator('.nrl-cardpart-face').getAttribute('aria-label'), 'Sponsor, Common, Young guns, Free');
   assert.match(await pick.textContent(), /aged 21 or under.*Pays \$16,000/);
   assert.doesNotMatch(await pick.textContent(), /Level [IV]/);
   await pick.getByRole('button', { name: 'Play Young guns now' }).tap();
@@ -445,7 +448,7 @@ async function checkPlayerCombination(page) {
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ has: page.locator('[data-card-id="halfbackSigning"]') });
   assert.ok((await face.textContent()).includes(winger));
   assert.match(await face.textContent(), /Left open edge.*Cut-out I · equipped/s);
-  const half = await face.locator('.nrl-card-player').first().textContent();
+  const half = await face.locator('.nrl-cardpart-title').textContent();
   await face.getByRole('button', { name: 'Play Halfback off the market now' }).tap();
   if (await page.locator(PICK).count()) await page.locator('.nrl-card-modal .nrl-screen-x').tap();
   await openNav(page, 'lineup');
@@ -564,17 +567,19 @@ export async function runCardWeek(browser) {
     // Reopen so the Cards screen reads the latest queued pick.
     await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
     await page.locator('[data-portrait-cards]').tap();
-    assert.equal(await page.locator(`${CARDS} .nrl-card-source`).count(), 0);
+    assert.equal(await page.locator(`${CARDS} .nrl-cardpart-ribbon`).count(), 0);
     assert.match(await page.locator(CARDS).textContent(), /Next reroll \$3,000/);
     await page.locator(`${CARDS} [data-cards-pick]`).tap();
     await checkPick(page, true, 3);
-    assert.equal(await page.locator(`${PICK} .nrl-card-source`).textContent(), `From ${source}`);
-    assert.match(await page.locator(`${PICK} .nrl-card-face`).first().textContent(), /Level II.*\$22,500/);
+    assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).textContent(), `From ${source}`);
+    const cash = page.locator(`${PICK} .nrl-cardpart-face`).first();
+    assert.equal(await cash.locator('.nrl-cardpart-chip').textContent(), 'Upgrade → II');
+    assert.match(await cash.textContent(), /\$22,500/);
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-pick.png') });
     assert.match(await reroll.textContent(), /Reroll \(\$3,000\)/);
     await reroll.tap();
     assert.match(await reroll.textContent(), /Reroll \(\$4,500\)/);
-    assert.equal(await page.locator(`${PICK} .nrl-card-source`).count(), 0);
+    assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).count(), 0);
     await page.locator('.nrl-card-modal .nrl-screen-x').tap();
     await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
     await page.locator('[data-portrait-cards]').tap();
@@ -653,7 +658,7 @@ export async function runCardWeek(browser) {
     await page.locator(CARDS).waitFor();
     const activeDecree = page.locator(`${CARDS} [data-cards-active] .nrl-card-face`);
     assert.equal(await activeDecree.getAttribute('aria-label'), 'Fortress. Special, Decree, Gold, Free');
-    assert.match(await activeDecree.locator('.nrl-card-rank').textContent(), /Rest of season/);
+    assert.match(await activeDecree.locator('.nrl-cardpart-promise').textContent(), /Rest of season/);
     await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
     await page.setViewportSize({ width: 667, height: 375 });
     const playerId = await page.evaluate(() => {
@@ -713,7 +718,7 @@ export async function runCardWeek(browser) {
       }), 'The Card week guide text fits within the phone viewport');
     }
     await checkSponsorDeal(page, out);
-    await page.evaluate(() => {
+    const signingName = await page.evaluate(() => {
       const state = window.__nrlState();
       const cardId = 'rare-signing:five-eighth';
       const player = { ...state.squad[0], id: 'rare-signing-preview', position: 'five-eighth' };
@@ -721,14 +726,18 @@ export async function runCardWeek(browser) {
         cardId, level: 1, gotSeason: state.season, gotWeek: state.week,
         offered: { cardId, kind: 'player', player, salary: player.deal.salary },
       }];
+      return player.name;
     });
     await openNav(page, 'cards');
     const signing = page.locator(`${CARDS} [data-hand-card="rare-signing:five-eighth"]`);
-    const title = signing.locator('.nrl-card-title');
+    const title = signing.locator('.nrl-cardpart-title');
     for (const [width, height] of [[667, 375], [375, 667]]) {
       await page.setViewportSize({ width, height });
-      assert.equal(await title.textContent(), 'Five-Eighth off the market');
-      assert.equal(await signing.locator('.nrl-card-tier').textContent(), 'Rare');
+      assert.equal(await title.textContent(), signingName);
+      const player = signing.locator('.nrl-cardpart-face');
+      const rating = Number(await player.locator('.nrl-cardpart-facts').first().locator(':scope > span').nth(1).textContent());
+      assert.equal(await player.getAttribute('data-tier'), rating < 50 ? 'common' : rating < 72 ? 'rare' : 'gold');
+      assert.match(await player.getAttribute('aria-label'), /Five-Eighth off the market/);
       assert.ok(await title.evaluate(node => {
         node.scrollIntoView({ block: 'center' });
         const box = node.getBoundingClientRect();

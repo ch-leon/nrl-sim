@@ -1123,7 +1123,9 @@ export interface CardFaceView extends CardFaceDetails {
   buildCost?: number;
   pairingLines?: string[];
   /** A player card's man (and the dilemma's). */
-  player?: { name: string; position: Position; rating: number; salary: number; replacesName?: string; releaseCost?: number };
+  player?: Pick<Player, 'id' | 'name' | 'position' | 'age'> & {
+    overall: number; rating: number; salary: number; replacesName?: string; releaseCost?: number;
+  };
   /** Eligible squad members and the effect each would get. */
   targets?: ({ playerId: string; name: string } & ({ level: TraitLevel; current: 0 | 1 | 2 | 3; suited: boolean } | { label: string; starter?: boolean }))[];
   /** A player card (and the dilemma) whose man has not joined: the club's best there now, and his gap over him as he would join (null when nobody plays there). */
@@ -1246,9 +1248,12 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     const out = card.replacesId ? state.squad.find((p) => p.id === card.replacesId) : undefined;
     // A man not yet here is rated as he would join at this level; an upgrade's man as he is now.
     const here = state.squad.some(p => p.id === card.player.id);
-    const rating = Math.round(overallRating(here ? card.player : recruitAtLevel(card.player, card.kind, level)));
+    const player = here ? card.player : recruitAtLevel(card.player, card.kind, level);
+    const { id, name, position, age } = player;
+    const overall = overallRating(player);
+    const rating = Math.round(overall);
     view.player = {
-      name: card.player.name, position: card.player.position, rating, salary: card.salary,
+      id, name, position, age, overall, rating, salary: card.salary,
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
       ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };
