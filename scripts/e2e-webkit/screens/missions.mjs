@@ -119,9 +119,14 @@ function tapProblems(page, buttons) {
       if (!b) { out.push(`${sel} missing`); continue; }
       b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       const r = b.getBoundingClientRect();
-      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { out.push(`${sel} off screen (${Math.round(r.top)}–${Math.round(r.bottom)} of ${innerHeight})`); continue; }
-      if (r.height < 38) out.push(`${sel} is ${Math.round(r.height)}px tall`);
-      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      const column = b.matches('.nrl-cardpart') ? b.closest('.nrl-missions-col')?.getBoundingClientRect() : null;
+      // A tall card can scroll inside the sheet. Its visible area still needs a full tap target.
+      const top = column ? Math.max(r.top, column.top) : r.top;
+      const bottom = column ? Math.min(r.bottom, column.bottom) : r.bottom;
+      if (r.left < -1 || top < -1 || r.right > innerWidth + 1 || bottom > innerHeight + 1) { out.push(`${sel} off screen (${Math.round(top)}–${Math.round(bottom)} of ${innerHeight})`); continue; }
+      const minHeight = column ? 44 : 38;
+      if (bottom - top < minHeight) out.push(`${sel} has ${Math.round(bottom - top)}px in view`);
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (top + bottom) / 2);
       if (!hit || !b.contains(hit)) out.push(`${sel} covered (a tap hits ${hit?.className || hit?.tagName})`);
     }
     return out;

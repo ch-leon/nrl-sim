@@ -20,7 +20,7 @@ const clubOfferStyles = `
   padding: 16px 6px 8px;
 }
 .nrl-club-offers-grid .nrl-cardpart { --nrl-cardpart-size: var(--nrl-club-offer-width); }
-.nrl-club-offers-grid .nrl-cardpart-title { display: block; }
+.nrl-club-offers-grid .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-club-offers .nrl-screen-titles { min-width: 0; flex-wrap: wrap; gap: 4px 10px; }
 .nrl-club-offers .nrl-drills-bank { flex-wrap: wrap; overflow: visible; }
 .nrl-club-offers .nrl-btn:not(.nrl-screen-x) { min-height: 44px; }

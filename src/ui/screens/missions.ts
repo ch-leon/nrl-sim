@@ -551,7 +551,7 @@ function ensureMissionStyles(): void {
  * Narrow sheets stack them in one scroller, with the action fixed below.
  */
 export const MISSIONS_CSS = `
-.nrl-missions-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px 10px; }
+.nrl-missions-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(208px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px 10px; }
 .nrl-missions-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-missions-section { flex: 0 0 auto; }
 @media (max-width: 600px) {
