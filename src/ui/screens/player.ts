@@ -22,7 +22,7 @@ import { bus } from '../../core/events';
 import { getState, setState, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
-import { ROMAN, TRAITS, headlineTrait, traitTip } from '../../data/traits';
+import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
@@ -35,6 +35,7 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
 import { ARMED_CLASS, armGuard, armedTap, backButton, button, closeModal, el, openModal, segmented, type SegItem } from '../dom';
+import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
 import { fmtMoney } from './finance';
@@ -91,7 +92,7 @@ export interface PlayerPageModel {
   stats: { label: string; value: number; gain?: number; key?: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
-  traits: { label: string; tip: string; bad: boolean; name?: string; level?: number; blurb?: string; seen?: string | undefined; headline?: boolean }[];
+  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
   /** His rating in half stars (SuperCOOKED §3.5: no number on the page). */
   stars?: number;
   /** Level points banked for the coach to spend (your own players only; §7 #1). */
@@ -407,18 +408,10 @@ export const PLAYER_CSS = `
 .nrl-btn.nrl-spend-plus::after { content: ''; position: absolute; inset: -4px; }
 .nrl-spend-capped { position: absolute; top: 12px; right: 10px; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-spend-left { font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); }
-/* Traits: a card each, the level as three pips. */
-.nrl-player-traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px; }
-.nrl-player-trait { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); overflow-wrap: anywhere; }
-.nrl-player-trait-top { display: flex; align-items: center; gap: 8px; }
-.nrl-player-trait-name { flex: 1 1 auto; font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.nrl-player-trait-bad .nrl-player-trait-name { color: var(--nrl-neg); }
-.nrl-player-pips { flex: 0 0 auto; display: flex; gap: 3px; }
-.nrl-player-pips > span { width: 14px; height: 5px; border-radius: 3px; background: var(--nrl-line); }
-.nrl-player-pips > span[data-on] { background: var(--nrl-text); }
-.nrl-player-trait-tag { font-family: var(--nrl-f-label); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: var(--nrl-raised); color: var(--nrl-text-2); }
-.nrl-player-trait-what { font-size: 0.8125rem; line-height: 1.4; color: var(--nrl-text-2); }
-.nrl-player-trait-seen { font-size: 0.6875rem; line-height: 1.4; color: var(--nrl-muted); }
+/* Trait faces wrap into the scrollable tab, with room for the full trait copy. */
+.nrl-player-traits { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 2px 0 8px; }
+.nrl-player-trait .nrl-cardpart-title { display: block; overflow: visible; }
+.nrl-player:has(> [data-player-panel="traits"]) .nrl-back { min-height: 44px; }
 /* Deal: his jobs in the side, then the contract card with its deals. */
 .nrl-player-deal-tab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .nrl-player-deal-tab.nrl-player-deal-one { grid-template-columns: minmax(0, 1fr); }
@@ -744,18 +737,18 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         foot.append(spend);
       }
     } else if (tab === 'traits') {
-      // A card per trait: its name, its level as three pips, what it does, how it shows on the pitch.
+      ensureCardPartStyles();
       panel.append(m.traits.length > 0
         ? el('div', { class: 'nrl-player-traits' }, ...m.traits.map((t) => {
-          const pips = el('span', { class: 'nrl-player-pips', attrs: { role: 'img', 'aria-label': `Level ${t.level ?? 1} of 3` } },
-            ...[1, 2, 3].map((n) => el('span', n <= (t.level ?? 1) ? { attrs: { 'data-on': '' } } : {})));
-          return el('div', { class: `nrl-player-trait${t.bad ? ' nrl-player-trait-bad' : ''}`, attrs: t.headline ? { 'data-headline': '' } : {} },
-            el('div', { class: 'nrl-player-trait-top' },
-              el('span', { class: 'nrl-player-trait-name', text: t.name ?? t.label }),
-              ...(t.headline ? [el('span', { class: 'nrl-player-trait-tag', text: 'Headline trait' })] : []),
-              pips),
-            el('div', { class: 'nrl-player-trait-what', text: t.blurb ?? t.tip }),
-            ...(t.seen ? [el('div', { class: 'nrl-player-trait-seen', text: `On the pitch: ${t.seen}` })] : []));
+          const trait = cardFace({
+            family: 'Squad', type: t.bad ? 'Trait · bad' : 'Trait', title: t.label,
+            level: { current: t.level ?? 1 }, badTrait: t.bad, effect: t.blurb ?? t.tip,
+            ...(t.headline ? { bandWord: 'Headline trait' } : {}),
+            ...(t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
+          });
+          trait.classList.add('nrl-player-trait');
+          if (t.headline) trait.setAttribute('data-headline', '');
+          return trait;
         }))
         : el('div', { class: 'nrl-player-line', text: 'None — a solid citizen' }));
     } else if (tab === 'deal') {

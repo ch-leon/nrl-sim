@@ -51,4 +51,21 @@ describe('player screen headline copy (#543 PM ruling)', () => {
     expect(rows.every(n => n.textContent.trim().length > 0)).toBe(true);
     expect(root.textContent).not.toContain('None — a solid citizen');
   });
+
+  it('shows level pips, the headline band, the bad band and the on-pitch hint on shared faces', () => {
+    const p = getState().squad[0]!;
+    p.traits = [{ id: 'dancingFeet', level: 2 }, { id: 'hothead', level: 1 }];
+    openPlayerPage(p, { kind: 'squad' });
+    const root = slot.modal as StubNode;
+    root.querySelector('[data-player-tab="traits"]')!.click();
+    const headline = root.querySelector('[data-headline]')!;
+    const bad = root.querySelector('[data-bad-trait]')!;
+    expect(headline.classList.contains('nrl-cardpart-face')).toBe(true);
+    expect(headline.querySelector('.nrl-cardpart-band-word')?.textContent).toBe('Headline trait');
+    expect(headline.querySelectorAll('[data-pip="on"]')).toHaveLength(2);
+    expect(headline.querySelectorAll('[data-pip="off"]')).toHaveLength(1);
+    expect(headline.querySelector('.nrl-cardpart-hint')?.textContent).toMatch(/^On the pitch: /);
+    expect(bad.querySelector('.nrl-cardpart-band')?.textContent).toContain('Trait · bad');
+    expect(bad.querySelectorAll('[data-pip="on"]')).toHaveLength(1);
+  });
 });

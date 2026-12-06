@@ -76,7 +76,7 @@ function ensureCoachStyles(): void {
 .nrl-coach-copy { min-width: 0; overflow-wrap: anywhere; }
 .nrl-coach-name { color: var(--nrl-accent, #ff6b1a); margin-right: 0.5em; }
 .nrl-coach-text { color: var(--nrl-text-2, #c8cdd8); }
-.nrl-event-card > .nrl-coach-line { margin: 6px 0; }
+.nrl-event-story > .nrl-coach-line { margin: 6px 0; }
 /* The existing summary body scrolls; its two actions stay outside that scroll. */
 .nrl-summary-modal .nrl-modal-scroll:has(.nrl-summary) { display: flex; flex-direction: column; overflow: hidden; }
 .nrl-summary { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
