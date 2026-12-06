@@ -172,6 +172,16 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
   .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
 }
+/* 761–900 (844×390 with its safe bands): Roles and Training share the summary's row too, or the line is left 39px wide. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
+}
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
   .nrl-lineup .nrl-screen-tools { grid-row: 3; flex-wrap: wrap; justify-content: flex-end; }
