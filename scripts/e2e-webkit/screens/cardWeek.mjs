@@ -210,7 +210,8 @@ async function checkBlueprint(page, out) {
   });
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('blueprint:physioCentre')), null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Physio Centre blueprint' });
-  assert.match(await face.textContent(), /players recover fatigue faster.*Build cost \$22,000/s);
+  assert.match(await face.locator('.nrl-cardpart-effect').textContent(), /players recover fatigue faster/);
+  assert.equal(await face.locator('.nrl-cardpart-facts').textContent(), 'Build cost $22,000');
   assert.equal(await face.locator('.nrl-cardpart-tag').textContent(), 'Common');
   const play = face.getByRole('button', { name: 'Play Physio Centre blueprint now' });
   for (const [width, height] of [[667, 375], [375, 667]]) {
@@ -722,6 +723,7 @@ export async function runCardWeek(browser) {
       const state = window.__nrlState();
       const cardId = 'rare-signing:five-eighth';
       const player = { ...state.squad[0], id: 'rare-signing-preview', position: 'five-eighth' };
+      player.stats = Object.fromEntries(Object.keys(player.stats).map(stat => [stat, 60]));
       state.cardWeek.hand = [{
         cardId, level: 1, gotSeason: state.season, gotWeek: state.week,
         offered: { cardId, kind: 'player', player, salary: player.deal.salary },
@@ -735,8 +737,7 @@ export async function runCardWeek(browser) {
       await page.setViewportSize({ width, height });
       assert.equal(await title.textContent(), signingName);
       const player = signing.locator('.nrl-cardpart-face');
-      const rating = Number(await player.locator('.nrl-cardpart-facts').first().locator(':scope > span').nth(1).textContent());
-      assert.equal(await player.getAttribute('data-tier'), rating < 50 ? 'common' : rating < 72 ? 'rare' : 'gold');
+      assert.equal(await player.getAttribute('data-tier'), 'rare');
       assert.match(await player.getAttribute('aria-label'), /Five-Eighth off the market/);
       assert.ok(await title.evaluate(node => {
         node.scrollIntoView({ block: 'center' });
