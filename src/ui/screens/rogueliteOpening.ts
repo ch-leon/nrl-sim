@@ -126,20 +126,20 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         attrs: { id: 'nrl-opening-reveal-hint' },
       }));
     const flip = (): void => {
-      const flipping = turn?.active();
-      revealed = flipping ? pack.length : revealed + 1;
+      // A press during a turn lets that turn finish, then turns just the next card. Reveal all and Skip show the rest.
+      turn?.skip();
+      revealed = Math.min(revealed + 1, pack.length);
       render('[data-opening-reveal-next]');
       const face = stageFace();
       const card = pack[revealed - 1];
-      if (!flipping && face && card) {
+      if (face && card) {
         const gold = openingCardView(state, card, revealed - 1).tier === 'gold';
         turn = revealCards([{ face, gold }], scroll, 'turn');
       }
     };
     const stage = el('div', { class: 'nrl-opening-stage' });
-    stage.addEventListener('click', () => {
-      if (revealed > 0 && !all && turn?.active()) flip();
-    }, { capture: true });
+    // A tap on the card mid-turn only finishes the turn; it never turns another card.
+    stage.addEventListener('click', () => { if (turn?.active()) turn.skip(); }, { capture: true });
     if (revealed) {
       stage.append(cardFacts(openingCardView(state, pack[revealed - 1]!, revealed - 1)));
     } else {
