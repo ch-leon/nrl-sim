@@ -278,31 +278,31 @@ export function ensureDrillStyles(): void {
 }
 
 export const DRILLS_CSS = `
-.nrl-drills .nrl-screen-tools { overflow: visible; }
-.nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: visible; }
-.nrl-drills-bank .nrl-loop-balance, .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
+.nrl-drills-bank { display: flex; align-items: center; gap: 6px; -webkit-line-clamp: unset; min-width: 0; }
 .nrl-drills-bank-label, .nrl-drills-sumlabel { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); }
-.nrl-drills-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.nrl-drills-list { display: grid; grid-template-columns: repeat(auto-fit, 148px); gap: 14px 10px; padding: 14px 6px 8px; }
-.nrl-drills-list [data-drill] { align-self: stretch; }
-.nrl-drills-list .nrl-cardpart-reason { margin-block-start: auto; }
-.nrl-drills-players:empty { display: none; }
-.nrl-drills-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 4px; padding: 4px 6px 6px; }
-.nrl-drills-player {
+.nrl-drills-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.nrl-drills-list, .nrl-drills-players { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; }
+.nrl-drills-drill, .nrl-drills-player {
   pointer-events: auto; cursor: pointer; font: inherit; color: var(--nrl-text); text-align: left;
   border: 0; border-radius: 10px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line);
-  min-height: 44px; padding: 6px 10px; box-sizing: border-box;
+  min-height: 44px; padding: 6px 10px; box-sizing: border-box; flex: 0 0 auto;
 }
-.nrl-drills-on { box-shadow: inset 0 0 0 2px var(--nrl-cardpart-family, #b8e64a); }
+.nrl-drills-drill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
+.nrl-drills-drill .nrl-drills-why, .nrl-drills-drill .nrl-loop-balance { grid-column: 1 / -1; }
+.nrl-drills-name { font-family: var(--nrl-f-label); font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; }
+.nrl-drills-effect { font-size: 0.75rem; color: var(--nrl-text-2); text-align: right; }
+.nrl-drills-drill .nrl-loop-balance { font-size: 0.75rem; }
+.nrl-drills-on { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
+.nrl-drills-locked .nrl-drills-name, .nrl-drills-locked .nrl-drills-effect, .nrl-drills-locked .nrl-loop-balance { opacity: 0.55; }
 .nrl-drills-why { font-size: 0.75rem; color: var(--nrl-neg); }
-.nrl-drills-phead { display: flex; justify-content: space-between; gap: 8px; font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); padding: 2px 4px; grid-column: 1 / -1; }
+.nrl-drills-phead { display: flex; justify-content: space-between; gap: 8px; font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); padding: 2px 4px; position: sticky; top: 0; background: var(--nrl-sheet); z-index: 1; }
 .nrl-drills-player { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .nrl-drills-tick { width: 1.2em; height: 1.2em; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--nrl-outline, var(--nrl-line)); display: inline-flex; align-items: center; justify-content: center; color: var(--nrl-accent); font-weight: 700; }
 .nrl-drills-blocked .nrl-drills-tick, .nrl-drills-blocked .nrl-drills-who { opacity: 0.5; }
 .nrl-drills-who { display: flex; flex-direction: column; min-width: 0; }
 .nrl-drills-pname { font-weight: 600; overflow-wrap: anywhere; }
 .nrl-drills-pos { font-size: 0.6875rem; color: var(--nrl-muted); }
-.nrl-drills-change { font-size: 0.875rem; text-align: right; }
+.nrl-drills-change { font-size: 0.875rem; white-space: nowrap; }
 .nrl-drills-player .nrl-drills-why { text-align: right; }
 .nrl-drills-cap { font-size: 0.6875rem; color: var(--nrl-muted); }
 .nrl-drills-none { color: var(--nrl-text-2); margin: 4px; }
@@ -310,12 +310,7 @@ export const DRILLS_CSS = `
 /* Empty, it takes no room (it stays in place for a screen reader). */
 .nrl-drills-status:empty { margin: 0; }
 .nrl-drills-status.nrl-drills-warn { color: var(--nrl-neg); }
-.nrl-drills-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; flex: 0 0 auto; }
-.nrl-drills-bar-info { flex: 1 1 210px; min-width: 0; }
-.nrl-drills-selection { display: block; }
-.nrl-drills-selection:empty { display: none; }
-.nrl-drills-bar .nrl-btn { min-height: 44px; }
-.nrl-drills-bar .nrl-cardpart-prices { color: var(--nrl-text); }
+.nrl-drills-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 6px; flex: 0 0 auto; }
 .nrl-drills-bar .nrl-drills-status { margin: 0; }
 .nrl-drills-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px; flex: 0 0 auto; }
 .nrl-drills-summary { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; min-width: 0; }
@@ -329,9 +324,37 @@ export const DRILLS_CSS = `
 .nrl-drills-dlist { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-drills-dline { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 10px; min-height: 32px; box-sizing: border-box; border-radius: 10px; background: var(--nrl-panel); flex: 0 0 auto; }
 .nrl-drills-dialog .nrl-drills-summary, .nrl-drills-dialog .nrl-drills-actions, .nrl-drills-dialog .nrl-drills-foot, .nrl-drills-dialog .nrl-drills-status { flex: 0 0 auto; }
-@media (orientation: landscape) and (max-height: 450px) {
-  .nrl-drills-list { grid-template-columns: repeat(auto-fit, 118.4px); }
-  .nrl-drills-list [data-drill] { zoom: 0.8; }
+@media (max-height: 340px) {
+  .nrl-drills-drill, .nrl-drills-player { padding: 4px 8px; }
   .nrl-drills .nrl-screen-head { margin-bottom: 4px; }
+}
+
+
+/* The card catalogue and its bottom bar belong only to Drills. Sponsors and
+   Supporters still use the list rules above, and several screens use the dialog. */
+.nrl-drills .nrl-screen-tools { overflow: visible; }
+.nrl-drills .nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 0 1 auto; overflow: visible; }
+.nrl-drills .nrl-drills-bank .nrl-loop-balance, .nrl-drills .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
+.nrl-drills .nrl-drills-body { display: block; overflow: auto; overscroll-behavior: contain; }
+.nrl-drills .nrl-drills-list {
+  --nrl-drill-card-width: 148px;
+  display: grid; grid-template-columns: repeat(auto-fit, var(--nrl-drill-card-width)); gap: 14px 10px;
+  padding: 14px 6px 8px; overflow: visible;
+}
+.nrl-drills [data-drill] { --nrl-cardpart-size: var(--nrl-drill-card-width); }
+.nrl-drills-list .nrl-cardpart-reason { margin-block-start: auto; }
+.nrl-drills .nrl-drills-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); padding: 4px 6px 6px; overflow: visible; }
+.nrl-drills .nrl-drills-players:empty { display: none; }
+.nrl-drills .nrl-drills-phead { position: static; grid-column: 1 / -1; }
+.nrl-drills .nrl-drills-on { box-shadow: inset 0 0 0 2px #b8e64a; }
+.nrl-drills .nrl-drills-change { white-space: normal; text-align: right; }
+.nrl-drills .nrl-drills-bar { gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; margin-bottom: 0; }
+.nrl-drills-bar-info { flex: 1 1 210px; min-width: 0; }
+.nrl-drills-selection { display: block; }
+.nrl-drills-selection:empty { display: none; }
+.nrl-drills .nrl-drills-bar .nrl-btn { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-drills .nrl-drills-list { --nrl-drill-card-width: 118px; }
+  .nrl-drills [data-drill] { --nrl-cardpart-height: 166px; }
 }
 `;
