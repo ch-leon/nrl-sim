@@ -55,29 +55,6 @@ function openBag(): StubNode {
   return openKitBagScreen({ back: () => openSquadScreen() }) as unknown as StubNode;
 }
 
-beforeEach(() => {
-  stubDocument();
-  vi.stubGlobal('HTMLElement', StubNode);
-  vi.stubGlobal('requestAnimationFrame', () => 1);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  bytes.clear();
-  const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
-  vi.stubGlobal('localStorage', store);
-  __setStorage(store);
-  __unlockSaves();
-  setActiveSlot(1);
-});
-
-afterEach(() => {
-  closeModal();
-  closeScreen();
-  clearHeldWeek();
-  clearTickHooks();
-  bus.clear();
-  __setStorage(null);
-  vi.unstubAllGlobals();
-});
-
 describe('the Kit bag screen', () => {
   it('shows every piece of gear as a Squad card; unowned ones are locked, selectable and say where to get them', () => {
     install({ electrolytes: 0, smarts: 0 });
