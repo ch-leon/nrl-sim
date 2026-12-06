@@ -197,6 +197,20 @@ describe('the screen lists', () => {
     expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
   });
 
+  it('shows the earliest school visit and whether the Canteen is in place', () => {
+    install({ offers: [], extra: s => ({ facilities: s.facilities.filter(f => f.defId !== 'canteen') }) });
+    open();
+    const tell = () => q('[data-missions-more-row="showAndTell"]')!;
+    expect(tell().words()).toContain('from Week 5');
+    expect(tell().querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Canteen.');
+    closeScreen();
+    install({ offers: [], extra: s => ({ facilities: [...s.facilities.filter(f => f.defId !== 'canteen'),
+      { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 }] }) });
+    open();
+    expect(tell().words()).toContain('In place: Canteen.');
+    expect(tell().querySelector('[data-mission-needs]')).toBeNull();
+  });
+
   it('the last few receipts, newest first', () => {
     install({ offers: [], extra: s => {
       const now = count(s);
@@ -614,9 +628,20 @@ describe('Show and Tell (#1001)', () => {
     expect(card.words()).toContain('The local primary wants a first-grader for Show and Tell.');
     expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
+    expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');
     expect(card.querySelector('[data-term-back]')!.words()).toContain('+90 supporters (1,200 → 1,290)');
     send('showAndTell');
     expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
+  });
+
+  it('shows a 26-Snag bank and 19-Snag shortfall on the school visit offer', () => {
+    installTell(26);
+    open();
+    const card = offerCard('showAndTell');
+    expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
+    expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('26');
+    expect(card.querySelector('[data-mission-why]')!.textContent).toBe('Need 19 more Snags.');
+    expect((card.querySelector('[data-mission-send="showAndTell"]') as unknown as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('the confirm counts Snags and supporters; sending him takes 45 Snags; CALL HOME says they stay spent', () => {
