@@ -182,6 +182,41 @@ describe('booking a day', () => {
     // Nothing new to say the next time the state changes.
     expect(milestoneNotices(getState(), getState())).toEqual([]);
   });
+
+  it('shows why a blocked day cannot be booked without projecting a spend', () => {
+    install(15);
+    openSupportersScreen();
+    const book = q('[data-supporters-book]') as unknown as HTMLButtonElement;
+    q('[data-outreach-day="chaosHour"]')!.click();
+    expect(book.disabled).toBe(true);
+    expect(text('[data-supporters-status]')).toBe('Need 21 more Snags');
+    expect(text('[data-supporters-summary]')).not.toContain('Left after');
+  });
+
+  it('shows the booked result and cooldown in the footer after Done', () => {
+    install(51);
+    openSupportersScreen();
+    const book = q('[data-supporters-book]') as unknown as HTMLButtonElement;
+    q('[data-outreach-day="chaosHour"]')!.click();
+    expect(book.disabled).toBe(false);
+    expect(q('[data-supporters-left]')!.querySelector('.nrl-num')!.textContent).toBe('15');
+    book.click();
+    q('[data-outreach-confirm]')!.click();
+    q('[data-outreach-done]')!.click();
+
+    expect(book.disabled).toBe(true);
+    expect(getState().clubLoop.snags).toBe(15);
+    expect(text('[data-supporters-summary]')).toContain('Under-9s Chaos Hour done');
+    expect(text('[data-supporters-summary]')).toContain('1,200 → 1,230 supporters');
+    expect(text('[data-supporters-status]')).toBe('Next outreach day in 3 more weeks');
+    expect(text('[data-supporters-summary]')).not.toContain('Left after');
+    expect(text('[data-supporters-after]')).toBe('');
+
+    q('[data-outreach-day="sausageSizzle"]')!.click();
+    expect(book.disabled).toBe(true);
+    expect(text('[data-supporters-summary]')).toContain('1,200 → 1,230 supporters');
+    expect(text('[data-supporters-summary]')).not.toContain('Left after');
+  });
 });
 
 describe('the weekly payout\'s milestone notice', () => {
