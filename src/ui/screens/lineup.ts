@@ -53,7 +53,7 @@ import { clubReservations } from '../../systems/playerAvailability';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
-import { appendFatigueBar, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText } from '../weeklyFatigue';
+import { appendFatigueBar, cupFatigueText, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText, nextOpenCupTie } from '../weeklyFatigue';
 import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
 const STYLE_ID = 'nrl-lineup-styles';
@@ -84,6 +84,9 @@ const LINEUP_CSS = `
   border-radius: 12px; box-shadow: inset 0 0 0 1px #23573a;
   background: repeating-linear-gradient(180deg, #164029 0, #164029 28px, #1a4830 28px, #1a4830 56px);
 }
+.nrl-cup-fatigue-cost { color: var(--nrl-text); font: 500 .6875rem/1.25 var(--nrl-f-num); overflow-wrap: anywhere; }
+.nrl-lineup[data-cup-lineup] .nrl-weekly-fatigue-heading { flex: none; max-height: 30%; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-lineup[data-cup-lineup] [data-cup-lineup-heading] { color: var(--nrl-accent); font-weight: 700; }
 .nrl-lineup-pairings { position: relative; padding: 5px 8px; border-radius: 6px; background: var(--nrl-panel); font-size: 0.8125rem; }
 .nrl-lineup-pairings summary { cursor: pointer; font-weight: 600; }
 .nrl-lineup-pairings p { margin: 4px 0; }
@@ -320,6 +323,14 @@ export const LANES: readonly { label: string; positions: readonly Position[] }[]
   { label: 'Fullback', positions: ['fullback'] },
 ];
 
+export function pitchLanes(cardAt: (slot: number, position: Position) => HTMLElement): HTMLElement[] {
+  return [el('span', { class: 'nrl-pitch-halfway', attrs: { 'aria-hidden': 'true' } }),
+    ...LANES.map(lane => el('div', { class: 'nrl-pitch-lane', attrs: { 'data-lane': lane.label } },
+      el('span', { class: 'nrl-pitch-lane-label', text: lane.label }),
+      el('div', { class: 'nrl-pitch-cards' },
+        ...LINEUP_SLOTS.flatMap((pos, slot) => lane.positions.includes(pos) ? [cardAt(slot, pos)] : []))))];
+}
+
 /** Hold this long on a card to start a swap with it (SuperCOOKED §5: long-press or Swap). */
 const LONG_PRESS_MS = 450;
 
@@ -400,6 +411,7 @@ export function openLineupScreen(): void {
   // Who kicks and who captains today (N11): the coach's picks, or the defaults.
   let roles: { kicker?: string; captain?: string } = {};
   let fatigue: WeeklyFatiguePreview | undefined;
+  let cupFatigue: WeeklyFatiguePreview | undefined;
   let boosters: ReadonlyMap<string, string>;
   // The spot the swap list was last drawn for (#614).
   let swapFor: Spot | null = null;
@@ -443,6 +455,11 @@ export function openLineupScreen(): void {
     }
     if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
       c.querySelector<HTMLElement>('.nrl-pcard-body') ?? c);
+    if (cupFatigue) {
+      const cost = cupFatigueText(cupFatigue, p.id);
+      c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-cup-fatigue-cost', text: cost, attrs: { 'data-cup-fatigue': p.id } }));
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${cost}`);
+    }
     const boost = boosters.get(p.id);
     if (boost) {
       c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
@@ -493,16 +510,27 @@ export function openLineupScreen(): void {
     }
     const lineup = s.lineup;
     fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
+    const cup = nextOpenCupTie(s);
+    const event = fatigue?.event?.fixture;
+    cupFatigue = cup && event?.id === cup.fixture.id ? fatigue : undefined;
+    screen.toggleAttribute('data-cup-lineup', !!cupFatigue);
     boosters = lineupBoosterLabels(s);
     body.toggleAttribute('data-has-booster', boosters.size > 0);
     if (fatigueHead) {
       const note = fatigueBonusMatchNote(fatigue, s.squad);
       const open = fatigueHead.querySelector<HTMLDetailsElement>('[data-fatigue-match-preview]')?.open;
       if (note && open) (note as HTMLDetailsElement).open = true;
-      fatigueHead.replaceChildren(el('div', { text: fatigue?.league
+      const nextLeague = el('div', { text: fatigue?.league
         ? `Next League match · ${fatigue.league.label} · Week ${fatigue.league.week}`
-        : 'No League fixture scheduled.' }),
-        el('div', { text: FATIGUE_LEGEND }), ...(note ? [note] : []));
+        : 'No League fixture scheduled.' });
+      const legend = el('div', { text: FATIGUE_LEGEND });
+      const cupHeading = cupFatigue && event ? el('div', {
+        text: `Open Cup lineup · ${event.label} · Week ${event.week}`,
+        attrs: { 'data-cup-lineup-heading': '' },
+      }) : null;
+      if (cupHeading && note) note.append(nextLeague, legend);
+      fatigueHead.replaceChildren(...(cupHeading ? [cupHeading] : []),
+        ...(cupHeading && note ? [] : [nextLeague, legend]), ...(note ? [note] : []));
     }
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
     roles = kickerAndCaptain(nine, lineup);
@@ -525,12 +553,7 @@ export function openLineupScreen(): void {
     };
     // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
     const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
-    field.replaceChildren(
-      el('span', { class: 'nrl-pitch-halfway', attrs: { 'aria-hidden': 'true' } }),
-      ...LANES.map((lane) => el('div', { class: 'nrl-pitch-lane', attrs: { 'data-lane': lane.label } },
-        el('span', { class: 'nrl-pitch-lane-label', text: lane.label }),
-        el('div', { class: 'nrl-pitch-cards' },
-          ...LINEUP_SLOTS.flatMap((pos, slot) => (lane.positions.includes(pos) ? [coverCard(slot, pos)] : []))))));
+    field.replaceChildren(...pitchLanes(coverCard));
     if (s.cardWeek) {
       const lines = cardPairingLines(s);
       if (lines.length) {

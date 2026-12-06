@@ -1,3 +1,4 @@
+import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -180,6 +181,8 @@ async function startMickPreset(page, preset) {
   await page.locator('[data-nrl-roguelite]').check();
   await page.locator('[data-nrl-mick-preset]').selectOption(preset);
   await page.locator('[data-nrl-start]').tap();
+  await skipOpeningReveal(page);
+  await showOpeningLibrary(page);
   await page.locator('[data-opening-confirm]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
@@ -455,6 +458,9 @@ export async function runIndividualChallenges(browser) {
       await setupStep(page);
       await page.locator('[data-nrl-roguelite]').check();
       await page.locator('[data-nrl-start]').tap();
+      await skipOpeningReveal(page);
+      await showOpeningLibrary(page);
+      await page.locator('[data-opening-library-select="finnMarlow"]').tap();
       const pick = page.locator('[data-opening-library-card="finnMarlow"]');
       await pick.waitFor();
       await pick.scrollIntoViewIfNeeded();
@@ -468,6 +474,7 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-tray-in-play]').tap();
       await page.locator('[data-opening-card="finnMarlow"]').tap();
       await page.locator('[data-opening-play]').tap();
+      await page.locator('[data-card-confirm]').tap();
       await page.waitForFunction(() => window.__nrlState().squad.some(p => p.name === 'Finn Marlow'));
       const future = await state(page);
       const fresh = future.squad.filter(p => p.name === half.name);

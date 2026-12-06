@@ -1,6 +1,8 @@
 import { WEEKLY_FATIGUE, weeklyFatigueInjuryTier, weeklyFatigueStartingEnergy } from '../data/cards';
-import type { Player } from '../core/state';
+import type { GameState, Player } from '../core/state';
 import { crossedFatigueLines, type WeeklyFatiguePreview } from '../systems/fatiguePreview';
+import { leagueSeasonView } from '../systems/leagueSeasonView';
+import { isOpenCupInstance } from '../systems/openCup';
 import { el } from './dom';
 
 const limits = WEEKLY_FATIGUE.INJURY_TIERS.map(t => t.above).reverse();
@@ -66,6 +68,19 @@ export function fatigueLineupText(preview: WeeklyFatiguePreview | undefined, id:
   const energy = fatigueEnergyText(preview.kickoff?.[id] ?? WEEKLY_FATIGUE.MIN);
   return preview.event?.players.get(id)?.interchange
     ? `If used in event, starts at ${energy} energy` : `Starts at ${energy} energy`;
+}
+
+export function nextOpenCupTie(state: GameState) {
+  if (state.competitions?.openCupEntry?.current?.withdrawal) return;
+  const next = state.cardWeek ? leagueSeasonView(state)?.next : undefined;
+  return next && isOpenCupInstance(next.instance) ? next : undefined;
+}
+
+export function cupFatigueText(preview: WeeklyFatiguePreview, id: string): string {
+  const appearance = preview.event?.players.get(id);
+  if (!appearance) return 'No fatigue from the tie';
+  const { before, after, interchange } = appearance;
+  return `${interchange ? 'If used: ' : ''}Cup fatigue ${before} → ${after} (+${after - before})`;
 }
 
 export function fatigueBonusMatchNote(preview: WeeklyFatiguePreview | undefined, squad: readonly Player[]): HTMLElement | undefined {

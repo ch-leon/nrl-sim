@@ -158,15 +158,15 @@ ${Object.entries(CARD_FAMILY_COLOURS).map(([family, colour]) =>
   #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) > .nrl-lineup {
     overflow-y: auto; overscroll-behavior: contain;
   }
-  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup-body { flex: 1 0 auto; }
+  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) > .nrl-lineup > .nrl-lineup-body { flex: 1 0 auto; }
   #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden]))
     .nrl-lineup :is(.nrl-lineup-field, .nrl-side-cards, .nrl-lineup-list) { overflow: visible; }
 }
 @media (max-width: 560px) {
-  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup-body { grid-template-rows: auto auto; }
+  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) > .nrl-lineup > .nrl-lineup-body { grid-template-rows: auto auto; }
 }
 @media (max-height: 450px) {
-  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup > .nrl-weekly-fatigue-heading { order: 1; }
+  #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup:not([data-cup-lineup]) > .nrl-weekly-fatigue-heading { order: 1; }
 }
 @media (orientation: portrait) {
   html.nrl-rotate-on body:not(.nrl-match-active):has(.nrl-in-play-screen) > .nrl-rotate { display: none; }

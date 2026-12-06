@@ -343,6 +343,7 @@ async function checkTrainingCard(page) {
     await fits(target, width);
   }
   await target.tap();
+  await page.locator('[data-card-confirm]').tap();
   assert.equal(await page.evaluate(playerId => window.__nrlState().squad.find(p => p.id === playerId).stats.footyIQ, id), after);
   if (await page.locator(PICK).count()) await page.locator(`${PICK} .nrl-screen-x`).tap();
   log('ok Training card and its starter-first target list at both phone sizes');
@@ -376,9 +377,9 @@ async function checkBoosterCard(page, out) {
   await fits(face.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }), false);
   await fits(playNow, true);
   await playNow.tap();
-  const target = page.locator(`${PICK} [data-card-target]`).first();
+  const target = page.locator(`${PICK} [data-card-target]`).filter({ hasText: effect }).first();
   assert.equal(await target.locator('.nrl-card-target-level').textContent(), effect);
-  await target.locator('..').locator('[data-card-target]').last().scrollIntoViewIfNeeded();
+  await page.locator(`${PICK} [data-card-target]`).last().scrollIntoViewIfNeeded();
   await fits(target, true);
   await page.locator(`${PICK} [data-card-back]`).tap();
   await page.locator(PICK).getByRole('button', { name: 'Take Speed booster' }).tap();
@@ -393,11 +394,12 @@ async function checkBoosterCard(page, out) {
   const play = page.locator(`${HAND} [data-hand-play]`);
   await fits(play, true);
   await play.tap();
-  const handTarget = page.locator(`${HAND} [data-card-target]`).first();
+  const handTarget = page.locator(`${HAND} [data-card-target]`).filter({ hasText: effect }).first();
   const id = await handTarget.getAttribute('data-card-target');
   assert.equal(await handTarget.locator('.nrl-card-target-level').textContent(), effect);
   await fits(handTarget, true);
   await handTarget.tap();
+  await page.locator('[data-card-confirm]').tap();
   await page.locator(`${HAND} .nrl-screen-x`).tap();
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
@@ -492,6 +494,7 @@ async function checkPlayerCombination(page) {
   const half = await face.locator('.nrl-cardpart-title').textContent();
   await face.locator('.nrl-cardpart-face').tap();
   await page.locator(PICK).getByRole('button', { name: 'Play Halfback off the market now' }).tap();
+  await page.locator('[data-card-confirm]').tap();
   if (await page.locator(PICK).count()) await page.locator(`${PICK} .nrl-screen-x`).tap();
   await openNav(page, 'lineup');
   const pairs = page.locator('[data-lineup-pairings]');
@@ -732,6 +735,7 @@ export async function runCardWeek(browser) {
       await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-recovery-target.png`) });
     }
     await receiver.tap();
+    await page.locator('[data-card-confirm]').tap();
     assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id] ?? 0, playerId), 0);
     assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.filter(c => c.offered.kind === 'recovery').length), 2);
     await page.locator(`${PICK} .nrl-screen-x`).tap();

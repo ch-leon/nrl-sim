@@ -105,7 +105,7 @@ it('leaves the Squad and Lineup without fatigue content in an ordinary career', 
 });
 
 
-it('previews the chosen trial and drawn Cup starters before the match, with interchange conditional', () => {
+function cupCareer() {
   const base = career();
   const state = startCardWeek(base, base.cardWeek);
   const offer = previewOpenCupEntry(state);
@@ -123,7 +123,12 @@ it('previews the chosen trial and drawn Cup starters before the match, with inte
   const cup = drawn.competitions!.instances.find(isOpenCupInstance)!;
   const tie = cup.fixtures.find(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))!;
   expect(tie, 'the saved draw has a club tie').toBeDefined();
-  for (const waiting of [state, { ...drawn, week: tie.slot! }]) {
+  return { trial: state, cup: { ...drawn, week: tie.slot! } };
+}
+
+it('previews the chosen trial and drawn Cup starters before the match, with interchange conditional', () => {
+  const { trial, cup } = cupCareer();
+  for (const waiting of [trial, cup]) {
     loadState(waiting);
     const preview = previewWeeklyFatigue(waiting)!;
     expect(preview.event?.fixture?.week).toBe(waiting.week);
@@ -137,6 +142,29 @@ it('previews the chosen trial and drawn Cup starters before the match, with inte
   }
 });
 
+
+it('updates the Cup costs on the same saved lineup when a starter and interchange swap', () => {
+  const { cup } = cupCareer();
+  loadState(cup);
+  const node = (selector: string) => document.querySelector(selector) as unknown as StubNode;
+  const cost = (id: string) => node(`[data-cup-fatigue="${id}"]`).textContent;
+  openLineupScreen();
+  node('[data-side-tab="bench"]').click();
+  const starter = getState().lineup.starters[0]!;
+  const interchange = getState().lineup.bench.find((id): id is string => id !== null)!;
+  expect(node('[data-cup-lineup-heading]').textContent).toContain('Open Cup lineup');
+  expect(cost(starter)).toBe('Cup fatigue 0 → 20 (+20)');
+  expect(cost(interchange)).toBe('If used: Cup fatigue 0 → 20 (+20)');
+  // With a slot held, the existing swap panel commits the ordinary lineup.
+  node('[data-swap-start]').click();
+  node('[data-spot="s0"]').click();
+  const candidate = node(`[data-player="${interchange}"]`);
+  candidate.click();
+  expect(getState().lineup.starters[0]).toBe(interchange);
+  expect(getState().lineup.bench).toContain(starter);
+  expect(cost(interchange)).toBe('Cup fatigue 0 → 20 (+20)');
+  expect(cost(starter)).toBe('If used: Cup fatigue 0 → 20 (+20)');
+});
 
 it('uses the kick-off fatigue already applied in a parked League week', () => {
   const state = career();
@@ -167,6 +195,7 @@ it('updates an open Lineup forecast immediately after playing a recovery card', 
   const target = document.querySelector(`[data-card-target="${playerId}"]`) as unknown as StubNode;
   expect(target.words()).toContain('Fatigue 70 → 0');
   target.click();
+  (document.querySelector('[data-card-confirm]') as unknown as StubNode).click();
   expect(player().getAttribute('aria-valuenow')).toBe('0');
   expect(player().parentNode!.words()).toContain('Starts at 100% energy');
 });
