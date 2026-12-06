@@ -259,6 +259,16 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 @media (min-width: 540px) and (max-height: 480px) {
   .nrl-recruit-cards .nrl-recruit-groups { order: 1; }
 }
+/* The List header keeps its controls on the sheet when the full pool adds Sort. */
+@media (max-width: 900px) {
+  :is(.nrl-recruit-list-wrap, html[data-text-size] .nrl-recruit:not(.nrl-recruit-cards)) {
+    .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
+    .nrl-screen-head > .nrl-screen-titles { display: contents; }
+    .nrl-recruit-groups { order: 1; flex-wrap: wrap; overflow: visible; }
+    .nrl-screen-tools { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; overflow: visible; }
+    .nrl-screen-tools > :first-child { margin-left: 0; }
+  }
+}
 @media (max-width: 539px) {
   .nrl-recruit .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
   .nrl-recruit .nrl-screen-head > .nrl-screen-titles { flex-wrap: wrap; flex-basis: 100%; gap: 4px 8px; }
@@ -715,6 +725,7 @@ export function openRecruitScreen(): void {
     const pool = discoveredFreeAgents(s);
     const shortlist = recruitShortlist(s);
     const fullView = showAll || pool.length < 5;
+    screen.classList.toggle('nrl-recruit-list-wrap', layout === 'list' && fullView);
     const finds = missionFinds(s);
     const shortlistIds = new Set(shortlist.ids);
     const activePool = fullView ? pool : pool.filter((p) => finds.has(p.id) || shortlistIds.has(p.id));

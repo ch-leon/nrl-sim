@@ -67,6 +67,12 @@ export async function runRecruitCards(browser) {
         await press('.nrl-sq-tabs [data-seg="recruit"]');
         if (size === 'normal') {
           await page.locator(`${screen} [data-row-player]`).first().waitFor();
+          if (width === 667) {
+            await press('[data-recruit-pool-switch]');
+            await press('[data-sort-menu]');
+            await press('[data-sort="rating"]');
+            await press('[data-recruit-pool-switch]');
+          }
           await press('[data-recruit-layout="cards"]');
         } else assert.equal(await page.locator('[data-recruit-layout="cards"]').getAttribute('aria-pressed'), 'true');
         const card = page.locator(`${screen} [data-recruit-card]:not([aria-disabled])`).first();
