@@ -273,9 +273,9 @@ export function openCardPick(grant?: number): HTMLElement | null {
     const face = cardOfferView(before, showing).cards.find(card => card.index === index);
     const source = cardSnapshot(screen.querySelector<HTMLElement>(`[data-card-select="${index}"]`));
     const held = before.cardWeek?.hand.findIndex(card => card.cardId === face?.cardId) ?? -1;
-    const twin = face?.upgrade && face.level >= 2 && !targetId
+    const twin = source && face?.upgrade && face.level >= 2 && !targetId
       ? cardSnapshot(document.querySelector<HTMLElement>(`[data-tray-slot="${held}"] > .nrl-cardpart`))
-        ?? (source && { box: source.box, node: cardFace(cardWeekFaceView(face, null)) })
+        ?? { box: source.box, node: cardFace(cardWeekFaceView(face, null)) }
       : undefined;
     const r = play ? playChosenCard('pick', index, targetId, showing) : chooseCard(index, showing);
     problem = r.ok ? '' : r.reason;
@@ -299,7 +299,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
     if (!closed) render();
     if (r.ok && face) {
-      if ((after.cardWeek?.hand.length ?? 0) > (before.cardWeek?.hand.length ?? 0)) {
+      if (source && (after.cardWeek?.hand.length ?? 0) > (before.cardWeek?.hand.length ?? 0)) {
         const i = after.cardWeek!.hand.length - 1;
         const slot = closed ? document.querySelector<HTMLElement>(`[data-tray-slot="${i}"]`)
           : screen.querySelector<HTMLElement>(`.nrl-pick-hand .nrl-pick-slot:nth-child(${i + 1})`);

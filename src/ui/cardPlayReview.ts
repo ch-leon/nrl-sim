@@ -9,7 +9,7 @@ import type { CardFaceView, CardTake } from '../systems/cardWeek';
 import { POSITION_SHORT, signingNote, spotOf } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
-import { animateCardUi, cardSnapshot, duplicateCardMotion, playCardMotion } from './cardMotion';
+import { animateCardUi, cardMotionAvailable, cardSnapshot, duplicateCardMotion, playCardMotion } from './cardMotion';
 import { CARD_MOTION } from './tokens';
 import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
@@ -108,6 +108,7 @@ export function openCardPlayReview(
   if (parent) parent.append(review);
   else openModal(review, { fullScreen: true });
   heading.focus({ preventScroll: true });
+  if (!cardMotionAvailable()) return;
   for (const tile of controls.values()) {
     if (tile.hasAttribute('aria-disabled')) continue;
     animateCardUi(tile, 'card-valid-target', [

@@ -178,9 +178,9 @@ export function openInPlaySheet(): HTMLElement | null {
           const before = getState();
           const source = cardSnapshot(large);
           const held = before.cardWeek?.hand.findIndex(card => card.cardId === face.cardId) ?? -1;
-          const twin = face.upgrade && !player
+          const twin = source && face.upgrade && !player
             ? cardSnapshot(document.querySelector<HTMLElement>(`[data-tray-slot="${held}"] > .nrl-cardpart`))
-              ?? (source && { box: source.box, node: cardFacts(face, null) })
+              ?? { box: source.box, node: cardFacts(face, null) }
             : undefined;
           const result = useOpeningCard(face.cardId, action, player);
           problem = result.ok ? '' : result.reason;
@@ -188,7 +188,7 @@ export function openInPlaySheet(): HTMLElement | null {
           render();
           (content.querySelector<HTMLElement>('[data-opening-card]') ?? heading).focus({ preventScroll: true });
           const after = getState();
-          if (result.ok && action === 'take' && after.cardWeek!.hand.length > before.cardWeek!.hand.length) {
+          if (source && result.ok && action === 'take' && after.cardWeek!.hand.length > before.cardWeek!.hand.length) {
             const index = after.cardWeek!.hand.length - 1;
             takeCardMotion(source, document.querySelector<HTMLElement>(`[data-tray-slot="${index}"]`),
               CARD_FAMILY_COLOURS[face.family]);

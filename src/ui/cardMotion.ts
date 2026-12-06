@@ -10,6 +10,11 @@ type Snapshot = { node: HTMLElement; box: DOMRect };
 const fadeIn = [{ opacity: 0 }, { opacity: 1 }];
 const fadeOut = [{ opacity: 1 }, { opacity: 0 }];
 
+export function cardMotionAvailable(): boolean {
+  return typeof document !== 'undefined' && typeof document.documentElement.animate === 'function'
+    && typeof matchMedia === 'function';
+}
+
 export function animateCardUi(
   node: HTMLElement, name: string, frames: Keyframe[], duration: number,
   { delay = 0, easing = motion.easeOut, fill = 'none', fade = fadeIn }:
@@ -24,7 +29,7 @@ export function animateCardUi(
 }
 
 export function cardSnapshot(node: HTMLElement | null | undefined): Snapshot | undefined {
-  if (!node) return;
+  if (!node || !cardMotionAvailable()) return;
   const box = node.getBoundingClientRect();
   if (!box.width || !box.height) return;
   const copy = node.cloneNode(true) as HTMLElement;
@@ -74,7 +79,8 @@ function deckOffset(box: DOMRect): string {
 export function revealCards(
   cards: { face: HTMLElement; gold?: boolean; staff?: boolean }[], viewport: HTMLElement,
   mode: 'deal' | 'turn' | 'backs' = 'deal',
-): Playback {
+): Playback | undefined {
+  if (!cardMotionAvailable()) return;
   const layer = overlay('nrl-card-motion-reveal');
   const view = viewport.getBoundingClientRect();
   layer.style.setProperty('--card-motion-top', `${Math.max(0, view.top)}px`);
@@ -246,7 +252,7 @@ interface FatigueChange { name: string; before: number; after: number }
 
 /** Draw the real recovery values even when the coach plays the card away from Squad. */
 export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[], ice: boolean): void {
-  if (lanes.every(lane => !lane.length)) return;
+  if (!cardMotionAvailable() || lanes.every(lane => !lane.length)) return;
   const layer = overlay();
   const panel = el('div', { class: 'nrl-card-motion-fatigue' },
     el('strong', { text: ice ? 'Ice baths' : 'Weekly recovery' }));

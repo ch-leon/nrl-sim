@@ -6,7 +6,7 @@ import { crossedFatigueLines, type WeeklyFatiguePreview } from '../systems/fatig
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { isOpenCupInstance } from '../systems/openCup';
 import { recoverWeeklyFatigue, weeklyFatigueOf } from '../systems/weeklyFatigue';
-import { fatigueBarMotion, fatigueSquadMotion } from './cardMotion';
+import { cardMotionAvailable, fatigueBarMotion, fatigueSquadMotion } from './cardMotion';
 import { el } from './dom';
 import { LANES } from './screens/lineup';
 import { CARD_MOTION } from './tokens';
@@ -58,6 +58,7 @@ let weekRecovery: { installation: number; before: Fatigue; after: Fatigue } | un
 
 /** Catch the existing week-start recovery write, before any fixture adds its load. */
 export function trackWeekRecovery(): () => void {
+  if (!cardMotionAvailable()) return () => {};
   let previous = getState();
   let installation = stateInstallation();
   const stop = bus.on('state:changed', state => {
