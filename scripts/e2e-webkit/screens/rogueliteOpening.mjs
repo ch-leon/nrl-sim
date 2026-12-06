@@ -72,6 +72,12 @@ export async function runRogueliteOpening(browser) {
     assert.equal(await opening.locator('.nrl-opening-count').textContent(), '1 of 8');
     assert.equal(await opening.locator('.nrl-opening-minis .nrl-cardpart-back').count(), 7);
     await shot('landscape-reveal');
+    // Two quick presses turn two cards, never the whole pack: a press mid-turn only finishes that turn.
+    await next.tap();
+    await next.tap();
+    assert.equal(await opening.locator('.nrl-opening-count').textContent(), '3 of 8');
+    await opening.locator('.nrl-opening-stage').tap();
+    assert.equal(await opening.locator('.nrl-opening-count').textContent(), '3 of 8');
     await opening.getByRole('button', { name: 'Reveal all' }).tap();
     assert.equal(await opening.locator('.nrl-opening-minis .nrl-cardpart-back').count(), 0);
     const revealed = await opening.locator('.nrl-opening-minis .nrl-cardpart').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')));

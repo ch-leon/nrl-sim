@@ -128,6 +128,7 @@ const LINEUP_CSS = `
 .nrl-lineup-where { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
+.nrl-lineup-booster::before { content: "Next match · "; font-weight: 700; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
 /* The header (30): Squad / Recruit, Roles and Training, the line, Pitch / List, Swap, Auto pick, ⋯. */
 .nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
@@ -463,7 +464,7 @@ export function openLineupScreen(): void {
     const boost = boosters.get(p.id);
     if (boost) {
       c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. Next match. ${boost}`);
     }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);

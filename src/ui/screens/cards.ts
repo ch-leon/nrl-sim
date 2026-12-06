@@ -12,8 +12,10 @@ import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
 import { cardAction, cardFacts, cardProblem, cardWeekFaceView, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { cardSnapshot, duplicateCardMotion, takeCardMotion } from '../cardMotion';
+import { iceBathsMotion } from '../weeklyFatigue';
 import { openCardPlayReview } from '../cardPlayReview';
-import { cardFace, miniCard, type CardView } from '../cards';
+import { CARD_FAMILY_COLOURS, cardFace, miniCard, type CardView } from '../cards';
 import { button, closeScreen, el, hintScroll, openScreen } from '../dom';
 
 interface ActiveFace {
@@ -171,23 +173,41 @@ export function openInPlaySheet(): HTMLElement | null {
       section.append(choices);
       if (face) {
         const refusal = blocked ?? face.refusal;
-        const act = (action: 'play' | 'take' | 'discard', player?: string): void => {
+        const large = cardFacts(face, refusal);
+        const act = (action: 'play' | 'take' | 'discard', player?: string): boolean => {
+          const before = getState();
+          const source = cardSnapshot(large);
+          const held = before.cardWeek?.hand.findIndex(card => card.cardId === face.cardId) ?? -1;
+          const twin = source && face.upgrade && !player
+            ? cardSnapshot(document.querySelector<HTMLElement>(`[data-tray-slot="${held}"] > .nrl-cardpart`))
+              ?? { box: source.box, node: cardFacts(face, null) }
+            : undefined;
           const result = useOpeningCard(face.cardId, action, player);
           problem = result.ok ? '' : result.reason;
           if (result.ok) selected = undefined;
           render();
           (content.querySelector<HTMLElement>('[data-opening-card]') ?? heading).focus({ preventScroll: true });
+          const after = getState();
+          if (source && result.ok && action === 'take' && after.cardWeek!.hand.length > before.cardWeek!.hand.length) {
+            const index = after.cardWeek!.hand.length - 1;
+            takeCardMotion(source, document.querySelector<HTMLElement>(`[data-tray-slot="${index}"]`),
+              CARD_FAMILY_COLOURS[face.family]);
+          } else if (result.ok && action !== 'discard' && twin && face.level !== 1 && face.kind !== 'player') {
+            duplicateCardMotion(source, twin, face.level);
+          }
+          if (result.ok && action === 'play' && face.cardId === 'iceBaths') iceBathsMotion(before, after);
+          return result.ok;
         };
         const take = blocked ?? openingCardAction(state, face.cardId, 'take');
         const cannotTake = typeof take === 'string' ? take : null;
         const play = cardAction('Play', () => {
           if (face.targets || face.kind === 'player') {
-            openCardPlayReview(state, face, id => openingCardAction(state, face.cardId, 'play', id), id => act('play', id));
+            openCardPlayReview(state, face, id => openingCardAction(state, face.cardId, 'play', id), id => act('play', id), undefined, large);
           } else act('play');
         }, refusal, true);
         play.setAttribute('data-opening-play', '');
         section.append(el('div', { class: 'nrl-in-play-selection' },
-          cardFacts(face, refusal),
+          large,
           el('div', {},
             el('div', { class: 'nrl-card-buttons' }, play,
               cardAction('Move to hand', () => act('take'), cannotTake),
