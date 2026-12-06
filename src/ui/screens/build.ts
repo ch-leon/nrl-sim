@@ -206,7 +206,7 @@ function buildCostEl(view: { price: number; was: number | null } | null): HTMLEl
 }
 
 /** The category the menu last showed; holds while the game is open. */
-let category: BuildCategory = 'all';
+let lastCategory: BuildCategory = 'all';
 
 /**
  * Open the build menu. Renders one tile per catalog entry (name, cost, what it
@@ -217,7 +217,7 @@ let category: BuildCategory = 'all';
  * `scene` is optional — defaults to the registered active GroundsScene so the
  * orchestrator can nav-register this as a zero-arg opener.
  */
-export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene()): void {
+export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene(), category = lastCategory): void {
   ensureBuildStyles();
   const list = el('div', { class: 'nrl-build-list' });
 
@@ -273,7 +273,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
   const seg = segmented<BuildCategory>(
     [{ id: 'all', label: 'All' }, { id: 'training', label: 'Training' }, { id: 'club', label: 'Club' }],
     category,
-    (id) => { category = id; seg.set(id); render(); list.scrollTop = 0; },
+    (id) => { category = lastCategory = id; seg.set(id); render(); list.scrollTop = 0; },
     { label: 'Category' },
   );
   render();
@@ -394,6 +394,11 @@ function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLEle
   );
 
   const actions = el('div', { class: 'nrl-facility-actions' });
+  if (def.id === 'sponsorBoard' && clubLoopOn(getState())) {
+    const sponsors = button('Open Sponsors', () => bus.emit('ui:openScreen', { id: 'sponsors' }), { class: 'nrl-btn-outline' });
+    sponsors.setAttribute('data-open-sponsors', '');
+    actions.append(sponsors);
+  }
   if (atMax) {
     actions.append(el('div', { class: 'nrl-facility-max', text: 'Fully upgraded · L3' }));
   } else {
