@@ -11,7 +11,7 @@ import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
 import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
-import { closeModal, el, hintScroll, openModal } from './dom';
+import { closeModal, el, openModal } from './dom';
 import { ensurePartsStyles, playerCard } from './parts';
 import { ensureLineupStyles, pitchLanes, shortName } from './screens/lineup';
 import { appendFatigueBar } from './weeklyFatigue';
@@ -34,7 +34,6 @@ export function openCardPlayReview(
   const title = targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
   const heading = el('h2', { text: title, attrs: { id: 'nrl-card-review-title', tabindex: '-1' } });
   const content = el('div', { class: 'nrl-pick-scroll nrl-card-review-content' });
-  hintScroll(content);
   const message = el('div', { class: 'nrl-card-review-message', attrs: { role: 'status' } });
   const cancel = cardAction('Cancel', () => {
     dismiss();

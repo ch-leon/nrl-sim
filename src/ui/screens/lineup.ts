@@ -85,7 +85,6 @@ const LINEUP_CSS = `
   background: repeating-linear-gradient(180deg, #164029 0, #164029 28px, #1a4830 28px, #1a4830 56px);
 }
 .nrl-cup-fatigue-cost { color: var(--nrl-text); font: 500 .6875rem/1.25 var(--nrl-f-num); overflow-wrap: anywhere; }
-.nrl-lineup[data-cup-lineup] { overflow: clip; }
 .nrl-lineup[data-cup-lineup] .nrl-weekly-fatigue-heading { flex: none; max-height: 30%; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-lineup[data-cup-lineup] [data-cup-lineup-heading] { color: var(--nrl-accent); font-weight: 700; }
 @media (orientation: portrait) {
@@ -205,8 +204,6 @@ const LINEUP_CSS = `
   .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
-  .nrl-lineup[data-cup-lineup] .nrl-lineup-body { grid-template-rows: auto auto; overflow-y: auto; }
-  .nrl-lineup[data-cup-lineup] :is(.nrl-lineup-field, .nrl-side-cards, .nrl-swap-list) { overflow: visible; }
 }
 @media (max-width: 420px) {
   .nrl-lineup-body[data-has-booster] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }

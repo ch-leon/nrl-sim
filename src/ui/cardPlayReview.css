@@ -4,7 +4,7 @@
   grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
   border-inline-start: 4px solid var(--nrl-review-family); margin: 6px var(--nrl-pick-gutter) 0;
 }
-.nrl-card-play-review .nrl-pick-scroll { --nrl-scroll-fade: 14px; overflow-wrap: anywhere; }
+.nrl-card-play-review .nrl-pick-scroll { overflow-wrap: anywhere; }
 .nrl-card-review-content:has(.nrl-card-target-pitch) { display: flex; flex-direction: column; overflow: hidden; }
 .nrl-card-review-note { margin: 2px 0 6px; color: var(--nrl-text-2); font-size: .8125rem; }
 .nrl-card-review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }

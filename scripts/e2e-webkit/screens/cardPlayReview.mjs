@@ -61,11 +61,13 @@ export async function runCardPlayReview(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
 
-    const targetId = await page.evaluate(() => {
+    const { targetId, fullbackId } = await page.evaluate(() => {
       const s = window.__nrlState();
-      const id = s.lineup.starters.find(id => s.squad.find(p => p.id === id)?.position === 'prop') ?? s.lineup.starters[0];
-      s.cardWeek.weeklyFatigue = { [id]: 72 };
-      return id;
+      const fullbackId = s.lineup.starters[0];
+      const targetId = s.lineup.starters.find(id => id !== fullbackId && s.squad.find(p => p.id === id)?.position === 'prop')
+        ?? s.lineup.starters.find(id => id && id !== fullbackId);
+      s.cardWeek.weeklyFatigue = { [targetId]: 72, [fullbackId]: 30 };
+      return { targetId, fullbackId };
     });
     assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('fatigueWipe')), null);
     await page.locator('[data-card-id="fatigueWipe"]').tap();
@@ -79,6 +81,8 @@ export async function runCardPlayReview(browser) {
     assert.equal(await target.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id], targetId), 72);
     await checkPhones(page, out, 'target', target);
+    await page.locator(`[data-card-target="${fullbackId}"]`).tap();
+    assert.match(await page.locator(`${REVIEW} .nrl-card-review-message`).textContent(), /Fatigue 30 → 0/);
     await page.locator(CANCEL).tap();
     assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id], targetId), 72);
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
