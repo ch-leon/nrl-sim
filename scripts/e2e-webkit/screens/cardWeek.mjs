@@ -760,7 +760,11 @@ export async function runCardWeek(browser) {
       }];
       return player.name;
     });
+    // A real match can leave a pick behind the summary. Close the full screen to reach Cards.
+    const waitingPick = page.locator(PICK);
+    await page.addLocatorHandler(waitingPick, () => page.locator(CLOSE_PICK).tap());
     await openNav(page, 'cards');
+    await page.removeLocatorHandler(waitingPick);
     const signing = page.locator(`${CARDS} [data-hand-card="rare-signing:five-eighth"]`);
     const title = signing.locator('.nrl-cardpart-title');
     for (const [width, height] of [[667, 375], [375, 667]]) {
@@ -772,7 +776,7 @@ export async function runCardWeek(browser) {
       assert.ok(await title.evaluate(node => {
         node.scrollIntoView({ block: 'center' });
         const box = node.getBoundingClientRect();
-        const scroll = node.closest('.nrl-pick-scroll').getBoundingClientRect();
+        const scroll = node.closest('.nrl-modal-scroll').getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         return node.contains(hit) && box.left >= scroll.left - 1 && box.right <= scroll.right + 1
           && node.scrollWidth <= node.clientWidth + 1;
