@@ -163,7 +163,7 @@ describe('first-visit hints (#370)', () => {
   it('show once per screen once armed', () => {
     let settings: GameState['settings'] = { ...base, hintsSeen: [] };
     expect(hintsArmed(settings)).toBe(true);
-    expect(hintFor(settings, 'lineup')).toBe(HINTS.lineup);
+    expect(hintFor(settings, 'lineup')).toContain('on the Pitch and open Roles');
     settings = markHintSeen(settings, 'lineup');
     expect(hintFor(settings, 'lineup')).toBeNull();
     expect(hintFor(settings, 'news')).toBe(HINTS.news);
