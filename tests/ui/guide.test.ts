@@ -45,7 +45,7 @@ describe('GUIDE_PAGES', () => {
     for (const p of [...ATTACK_PRESETS, ...DEFENCE_PRESETS]) expect(text).toContain(`${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`);
     expect(text).toContain(`×${TRAINING_FOCUS.ON}`);
     expect(text).toContain(`×${TRAINING_FOCUS.OFF}`);
-    expect(text).toContain('Kicker or Captain');
+    expect(text).toContain('On the Pitch, open Roles to choose a starter as Captain or Goal-kicker.');
   });
 
   it('the Ladder page quotes golden point from the rule', () => {
