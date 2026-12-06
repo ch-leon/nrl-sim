@@ -67,7 +67,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
     const faces = new Map(cardHandView(state).map(face => [face.index, face]));
     fan.replaceChildren(...Array.from({ length: CARD_WEEK.HAND_CAP }, (_, index) => {
       const face = faces.get(index);
-      return el('span', { class: 'nrl-tray-slot' }, ...(face ? [miniCard(cardWeekFaceView(face, null))] : []));
+      return el('span', { class: 'nrl-tray-slot', attrs: { 'data-tray-slot': String(index) } }, ...(face ? [miniCard(cardWeekFaceView(face, null))] : []));
     }));
 
     const decree = cw.decree?.season === state.season ? cardDefById(cw.decree.id) : undefined;

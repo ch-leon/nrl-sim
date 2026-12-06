@@ -1,9 +1,15 @@
 import { WEEKLY_FATIGUE, weeklyFatigueInjuryTier, weeklyFatigueStartingEnergy } from '../data/cards';
-import type { GameState, Player } from '../core/state';
+import { bus } from '../core/events';
+import { getState, stateInstallation, type GameState, type Player } from '../core/state';
+import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { crossedFatigueLines, type WeeklyFatiguePreview } from '../systems/fatiguePreview';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { isOpenCupInstance } from '../systems/openCup';
+import { recoverWeeklyFatigue, weeklyFatigueOf } from '../systems/weeklyFatigue';
+import { fatigueBarMotion, fatigueSquadMotion } from './cardMotion';
 import { el } from './dom';
+import { LANES } from './screens/lineup';
+import { CARD_MOTION } from './tokens';
 
 const limits = WEEKLY_FATIGUE.INJURY_TIERS.map(t => t.above).reverse();
 export const FATIGUE_LEGEND = `Injury risk rises above ${limits.join(' and again above ')} fatigue.`;
@@ -25,6 +31,7 @@ export function appendFatigueBar(control: HTMLElement, player: Player, fatigue: 
   const barText = `Fatigue ${fatigue} of ${WEEKLY_FATIGUE.MAX}, ${risk.toLowerCase()}`;
   const spoken = [control.getAttribute('aria-label') ?? player.name, barText, forecast].filter(Boolean).join('. ');
   control.setAttribute('aria-label', spoken);
+  const fill = el('span', { class: 'nrl-weekly-fatigue-fill', attrs: { style: `width:${fatigue / WEEKLY_FATIGUE.MAX * 100}%` } });
   container.append(el('span', { class: 'nrl-weekly-fatigue' },
     el('span', { class: 'nrl-weekly-fatigue-value', text: `Fatigue ${fatigue}` }),
     el('span', { class: 'nrl-weekly-fatigue-track', attrs: {
@@ -32,13 +39,79 @@ export function appendFatigueBar(control: HTMLElement, player: Player, fatigue: 
       'aria-valuemax': String(WEEKLY_FATIGUE.MAX), 'aria-valuenow': String(fatigue), 'aria-valuetext': barText,
       'data-weekly-fatigue': player.id, ...(tier ? { 'data-raised-risk': '' } : {}),
     } },
-      el('span', { class: 'nrl-weekly-fatigue-fill', attrs: { style: `width:${fatigue / WEEKLY_FATIGUE.MAX * 100}%` } }),
+      fill,
       ...limits.map(line => el('span', { class: 'nrl-weekly-fatigue-tick', attrs: {
         'aria-hidden': 'true', style: `left:${line / WEEKLY_FATIGUE.MAX * 100}%`,
       } }))),
     ...(tier ? [el('span', { class: 'nrl-weekly-fatigue-risk', text: risk })] : []),
     ...(forecast ? [el('span', { class: 'nrl-weekly-fatigue-kickoff', text: forecast })] : []),
   ));
+  const recovery = weekRecovery;
+  if (recovery && recovery.installation === stateInstallation() && recovery.after === getState().cardWeek?.weeklyFatigue) {
+    const before = recovery.before[player.id] ?? 0;
+    if (before > fatigue) fatigueBarMotion(fill, before, fatigue);
+  }
+}
+
+type Fatigue = NonNullable<GameState['cardWeek']>['weeklyFatigue'];
+let weekRecovery: { installation: number; before: Fatigue; after: Fatigue } | undefined;
+
+/** Catch the existing week-start recovery write, before any fixture adds its load. */
+export function trackWeekRecovery(): () => void {
+  let previous = getState();
+  let installation = stateInstallation();
+  const stop = bus.on('state:changed', state => {
+    const before = previous;
+    previous = state;
+    if (installation !== stateInstallation()) {
+      installation = stateInstallation();
+      weekRecovery = undefined;
+      return;
+    }
+    const oldBars = before.cardWeek?.weeklyFatigue;
+    const newBars = state.cardWeek?.weeklyFatigue;
+    if (oldBars === newBars) return;
+    weekRecovery = undefined;
+    if (!oldBars || !newBars || !(leagueIntervalInProgress() || weekHeld())) return;
+    const expected = recoverWeeklyFatigue(before).cardWeek?.weeklyFatigue;
+    const ids = Object.keys(newBars);
+    if (!expected || ids.length !== Object.keys(expected).length || !ids.every(id => newBars[id] === expected[id])) return;
+    const recovery = { installation, before: oldBars, after: newBars };
+    weekRecovery = recovery;
+    // Screen redraws subscribe independently. Read the mounted meters once those listeners ran.
+    queueMicrotask(() => {
+      if (recovery.installation !== stateInstallation()) return;
+      const visible = Array.from(document.querySelectorAll<HTMLElement>('[data-weekly-fatigue]'))
+        .filter(node => node.getClientRects().length && !node.closest('[inert]'));
+      if (visible.length) {
+        for (const meter of visible) {
+          const id = meter.dataset.weeklyFatigue!;
+          const fill = meter.querySelector<HTMLElement>('.nrl-weekly-fatigue-fill');
+          const was = oldBars[id] ?? 0;
+          const now = newBars[id] ?? 0;
+          if (fill && was > now && Number(meter.getAttribute('aria-valuenow')) === now &&
+            !fill.getAnimations().some(animation => animation.id === 'card-fatigue-bar')) fatigueBarMotion(fill, was, now);
+        }
+      } else {
+        fatigueSquadMotion(fatigueChanges(before, state), false);
+      }
+      setTimeout(() => { if (weekRecovery === recovery) weekRecovery = undefined; }, CARD_MOTION.recovery);
+    });
+  });
+  return () => { stop(); weekRecovery = undefined; };
+}
+
+function fatigueChanges(before: GameState, after: GameState) {
+  return LANES.map(lane => after.squad.flatMap(player => {
+    if (!lane.positions.includes(player.position)) return [];
+    const was = weeklyFatigueOf(before, player.id);
+    const now = weeklyFatigueOf(after, player.id);
+    return now < was ? [{ name: player.name, before: was, after: now }] : [];
+  }));
+}
+
+export function iceBathsMotion(before: GameState, after: GameState): void {
+  fatigueSquadMotion(fatigueChanges(before, after), true);
 }
 
 function kickoffText(preview: WeeklyFatiguePreview, id: string): string {

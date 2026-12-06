@@ -15,6 +15,8 @@ import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge, type C
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { isTutorialActive } from './tutorial';
 import { openCardPlayReview } from './cardPlayReview';
+import { cardSnapshot, duplicateCardMotion, revealCards, takeCardMotion } from './cardMotion';
+import { iceBathsMotion, trackWeekRecovery } from './weeklyFatigue';
 
 // ── View model (pure) ─────────────────────────────────────────────────────────
 
@@ -233,6 +235,8 @@ export function openCardPick(grant?: number): HTMLElement | null {
   let step: Step = { kind: 'cards' };
   let outcome = '';
   let problem = '';
+  let dealNext = true;
+  let reveal: ReturnType<typeof revealCards> | undefined;
 
   ensureCardStyles();
   const screen = el('section', {
@@ -245,6 +249,9 @@ export function openCardPick(grant?: number): HTMLElement | null {
   const close = button('✕', closeModal, { class: 'nrl-screen-x' });
   close.setAttribute('aria-label', 'Close');
   screen.append(header, scroll, bar);
+  const skipReveal = (): void => { reveal?.skip(); reveal = undefined; };
+  screen.addEventListener('click', skipReveal, { capture: true });
+  scroll.addEventListener('scroll', skipReveal, { passive: true });
   screen.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -260,29 +267,51 @@ export function openCardPick(grant?: number): HTMLElement | null {
     render();
     if (selected !== undefined) screen.querySelector<HTMLElement>(`[data-card-select="${selected}"]`)?.focus();
   };
-  const choose = (index: number, play = false, targetId?: string): void => {
-    const kind = getState().cardWeek?.offers.find(o => o.grant === showing)?.kind;
+  const choose = (index: number, play = false, targetId?: string): boolean => {
+    const before = getState();
+    const kind = before.cardWeek?.offers.find(o => o.grant === showing)?.kind;
+    const face = cardOfferView(before, showing).cards.find(card => card.index === index);
+    const source = cardSnapshot(screen.querySelector<HTMLElement>(`[data-card-select="${index}"]`));
+    const held = before.cardWeek?.hand.findIndex(card => card.cardId === face?.cardId) ?? -1;
+    const twin = face?.upgrade && face.level >= 2 && !targetId
+      ? cardSnapshot(document.querySelector<HTMLElement>(`[data-tray-slot="${held}"] > .nrl-cardpart`))
+        ?? (source && { box: source.box, node: cardFace(cardWeekFaceView(face, null)) })
+      : undefined;
     const r = play ? playChosenCard('pick', index, targetId, showing) : chooseCard(index, showing);
     problem = r.ok ? '' : r.reason;
     step = { kind: 'cards' };
+    const after = getState();
+    let closed = false;
     if (r.ok) {
       outcome = r.outcome;
       selected = undefined;
-      const state = getState();
-      if (!state.cardWeek?.offers.some(o => o.grant === showing)) {
-        if (kind === 'match' || !preferredCardOffer(state)) {
+      if (!after.cardWeek?.offers.some(o => o.grant === showing)) {
+        if (kind === 'match' || !preferredCardOffer(after)) {
           closeModal();
+          closed = true;
           if (!play) bus.emit('ui:notify', { text: outcome, kind: 'success' });
-          return;
+        } else {
+          showing = preferredCardOffer(after)?.grant;
+          dealNext = true;
+          reset();
         }
-        showing = preferredCardOffer(state)?.grant;
-        reset();
       }
     }
-    render();
+    if (!closed) render();
+    if (r.ok && face) {
+      if ((after.cardWeek?.hand.length ?? 0) > (before.cardWeek?.hand.length ?? 0)) {
+        const i = after.cardWeek!.hand.length - 1;
+        const slot = closed ? document.querySelector<HTMLElement>(`[data-tray-slot="${i}"]`)
+          : screen.querySelector<HTMLElement>(`.nrl-pick-hand .nrl-pick-slot:nth-child(${i + 1})`);
+        takeCardMotion(source, slot, CARD_FAMILY_COLOURS[face.family]);
+      } else if (twin && face.level !== 1) duplicateCardMotion(source, twin, face.level);
+      if (play && face.cardId === 'iceBaths') iceBathsMotion(before, after);
+    }
+    return r.ok;
   };
 
   const render = (): void => {
+    skipReveal();
     const state = getState();
     const cw = state.cardWeek;
     const displayed = cw?.offers.find(o => o.grant === showing);
@@ -341,6 +370,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
         }
         outcome = 'Pick passed.';
         showing = preferredCardOffer(getState())?.grant;
+        dealNext = true;
         selected = undefined;
         if (!preferredCardOffer(getState())) { closeModal(); return; }
         back();
@@ -362,6 +392,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
         outcome = result.outcome;
         selected = undefined;
         problem = '';
+        dealNext = true;
         reset();
       } else problem = result.reason;
       render();
@@ -385,6 +416,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
         const chip = button(cardOfferLabel(queued, index), () => {
           if (showing === queued.grant) return;
           showing = queued.grant;
+          dealNext = true;
           selected = undefined;
           outcome = '';
           reset();
@@ -445,7 +477,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
             const currentFace = cardOfferView(current, showing).cards.find(card => card.index === face.index && card.cardId === face.cardId);
             if (!currentFace || currentFace.refusal) { render(); return; }
             openCardPlayReview(current, currentFace, id => playPickCard(current, face.index, id, showing),
-              id => choose(face.index, true, id), screen);
+              id => choose(face.index, true, id), screen, faces.get(face.index));
           } else choose(face.index, true);
         }, face ? face.refusal : noSelection);
         if (face) {
@@ -477,6 +509,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       const card = cardFace(cardWeekFaceView(face, refused === blocked ? null : refused), {
         selected: face.index === selected,
         onSelect: () => {
+          skipReveal();
           selected = face.index;
           for (const [index, node] of faces) {
             node.setAttribute('aria-pressed', String(index === selected));
@@ -497,6 +530,14 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
     scroll.append(row);
     renderBar();
+    if (dealNext) {
+      dealNext = false;
+      reveal = revealCards(view.cards.map(face => ({
+        face: faces.get(face.index)!,
+        gold: face.tier === 'gold',
+        staff: !displayed.seen && !!displayed.cards[face.index]?.staffSource,
+      })), scroll);
+    }
     if (displayed.grant !== undefined && !displayed.seen) {
       setState({ cardWeek: {
         ...cw, seenGrant: Math.max(cw.seenGrant, displayed.grant),
@@ -506,7 +547,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
   };
 
-  openModal(screen, { fullScreen: true });
+  openModal(screen, { fullScreen: true, onRemove: skipReveal });
   render();
   return screen;
 }
@@ -532,6 +573,7 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
     timer = setTimeout(tryShow, 50);
     if (!poll) poll = setInterval(tryShow, 400);
   };
+  const offRecovery = trackWeekRecovery();
   const offWeek = bus.on('week:advanced', soon);
   const offState = bus.on('state:changed', (s) => {
     if (!poll && unshownCardOffer(s) && !s.sacked) soon();
@@ -540,6 +582,7 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
   return () => {
     offWeek();
     offState();
+    offRecovery();
     if (timer) clearTimeout(timer);
     stopPoll();
   };
