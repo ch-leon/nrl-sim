@@ -103,7 +103,7 @@ async function advance(page, inspectMatch) {
   for (let picks = 0; stage === 'ask' || stage === 'event' || stage === 'pick'; ) {
     // This journey deliberately advances past unrelated optional entries.
     if (stage === 'pick') {
-      // The pick stays waiting (the Cards tab keeps its badge). Close it with its own close button,
+      // The pick stays waiting (the tray keeps its pick badge). Close it with its own close button,
       // then press Play week again only if the week has not already advanced.
       if (++picks > 3) throw new Error('A Card Week pick kept reopening over Play week');
       // A plain DOM click: a Playwright tap would run the startMickPreset locator handler first, which closes the pick itself.
@@ -465,8 +465,9 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'club');
-      await page.locator('[data-card-chip] button').tap();
-      await page.locator('[data-opening-card="finnMarlow"]').getByRole('button', { name: 'Play', exact: true }).tap();
+      await page.locator('[data-tray-in-play]').tap();
+      await page.locator('[data-opening-card="finnMarlow"]').tap();
+      await page.locator('[data-opening-play]').tap();
       await page.waitForFunction(() => window.__nrlState().squad.some(p => p.name === 'Finn Marlow'));
       const future = await state(page);
       const fresh = future.squad.filter(p => p.name === half.name);

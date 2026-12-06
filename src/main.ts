@@ -43,8 +43,10 @@ import { registerStatsSystem } from './systems/stats';
 import { registerDerbySystem } from './systems/derby';
 import { registerBoardSystem } from './systems/board';
 import { plantPending, registerEventsSystem } from './systems/events';
-import { plantCard, registerCardWeekSystem } from './systems/cardWeek';
-import { cardChipCount, initCardWeekPick, openCardPick, picksWaitingText } from './ui/cardWeek';
+import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
+import { initCardWeekPick, openCardPick } from './ui/cardWeek';
+import { createCardWeekTray } from './ui/cardTray';
+import { openCardHand } from './ui/screens/cardHand';
 import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
@@ -351,8 +353,6 @@ async function boot(): Promise<void> {
     onBoard: () => nav.open('staff'), // the objective at risk (#368)
     onDecisions: () => void openDecisions(),
     decisions: decisionChipItems,
-    onCards: () => nav.open('cards'),
-    cards: cardChipCount,
     onEvents: () => openEvents(),
     runwayWeeks,
   });
@@ -385,6 +385,7 @@ async function boot(): Promise<void> {
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
   const nav = createNav({
+    tray: createCardWeekTray(),
     onTabView: (id) => {
       const tab = dockTab(id);
       if (tab) track('tab_viewed', { tab });
@@ -394,21 +395,12 @@ async function boot(): Promise<void> {
   nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
   nav.registerScreen('build', 'Build', () => openBuildScreen());
   if (getState().cardWeek) {
-    const openCards = lazyOpener(
-      () => import('./ui/screens/cards'),
-      (m) => void m.openCardsScreen(),
-      screenDeps('Cards', { key: 'cards' }),
-      () => {
-        closeLoading('cards');
-        bus.emit('ui:notify', { text: "Couldn't load Cards. Check the connection and try again.", kind: 'danger' });
-      },
-    );
-    nav.registerScreen('cards', 'Cards', () => { closeModal(); void openCards(); }, { badgeLabel: picksWaitingText });
-    const refreshCardBadge = (): void => nav.setBadge('cards', cardChipCount(getState()));
-    bus.on('state:changed', refreshCardBadge);
-    refreshCardBadge();
+    // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
+    // pick (when one is waiting) and the hand, from this one shortcut.
     const portraitCards = button('Cards', () => {
-      if (!dialogOpen() && !weekHeld() && !advanceInProgress() && !g.scene.isActive('Match')) nav.open('cards');
+      if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
+      if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
+      else openCardHand();
     }, { class: 'nrl-btn-outline' });
     portraitCards.setAttribute('data-portrait-cards', '');
     document.querySelector('.nrl-rotate-card')?.append(portraitCards);

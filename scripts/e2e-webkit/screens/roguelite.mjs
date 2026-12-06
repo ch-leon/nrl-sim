@@ -52,10 +52,11 @@ export async function runRoguelite(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.locator('[data-screen="club"]').tap();
-    await page.locator('[data-card-chip] button').tap();
+    await page.locator('[data-tray-in-play]').tap();
     await page.locator('[data-opening-card]').first().waitFor();
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
-    await page.locator('[data-opening-card]').first().getByRole('button', { name: 'Discard' }).tap();
+    await page.locator('[data-opening-card]').first().tap();
+    await page.locator('[data-cards-screen]').getByRole('button', { name: 'Discard', exact: true }).tap();
     assert.equal(await page.locator('[data-opening-card]').count(), 8);
     const beforeFinal = await page.evaluate(() => JSON.stringify(window.__nrlState()));
     const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
