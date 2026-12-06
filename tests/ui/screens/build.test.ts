@@ -5,10 +5,47 @@ import { describe, it, expect } from 'vitest';
 import { createNewGame } from '../../../src/core/state';
 import { placementBarModel } from '../../../src/ui/placementBar';
 import { validatePlacement } from '../../../src/world/placement';
-import { buildBlocker, facilityBlurb, facilityCategory } from '../../../src/ui/screens/build';
+import { buildBlocker, buildCardOffer, facilityBlurb, facilityCategory } from '../../../src/ui/screens/build';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
+import { competitions, progress } from '../../data/leagueCareerFixtures';
 
 const board = FACILITY_CATALOG.sponsorBoard;
+
+describe('Build cards', () => {
+  it('shows weekly output and drills in a League career, with the same sponsored price as placement', () => {
+    const s = createNewGame('Test', 1101);
+    s.competitions = { ...competitions(1, false), leagueCareer: { ...progress(), phase: 'active' } };
+    s.facilities = [{ id: 'board', defId: 'sponsorBoard', level: 2, x: 0, y: 0 }];
+    s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['boltsAndAll'] } };
+    s.money = 10_000;
+    const paddock = buildCardOffer(FACILITY_CATALOG.trainingPaddock, s);
+    expect(paddock.blocked).toBeNull();
+    expect(paddock.face).toMatchObject({
+      artTag: '2×2', level: { current: 0 },
+      price: { kind: 'cash', amount: 7_200, was: 8_000 },
+      facts: [[{ kind: 'currency', amount: 4, currency: 'electrolytes', suffix: ' a week' }]],
+      hint: 'Opens Chase the Ute and Hot Potato.',
+    });
+    expect(placementBarModel({ kind: 'build', defId: 'trainingPaddock' }, null, s.money, s).action).toBe('Build here · $7,200');
+    const owned = buildCardOffer(board, s);
+    expect(owned.face).toMatchObject({
+      artTag: 'One only', level: { current: 2 }, promise: 'Built',
+      availability: { reason: 'Built · L2 · tap it on the grounds' },
+      facts: [[{ kind: 'currency', amount: 5, currency: 'snags' }]],
+    });
+    expect(owned.cash).toBeUndefined();
+  });
+
+  it('keeps Card Week blueprint locks and its XP rules', () => {
+    const s = createNewGame('Test', 1101);
+    s.cardWeek = {} as NonNullable<typeof s.cardWeek>;
+    const gym = buildCardOffer(FACILITY_CATALOG.teamGym, s);
+    expect(gym.face.availability).toEqual({ kind: 'locked', reason: 'Needs its blueprint card' });
+    expect(gym.face.price).toBeUndefined();
+    expect(gym.face.facts).toEqual([]);
+    expect(gym.face.hint).toContain('+10% XP');
+  });
+});
 
 describe('the Sponsor Board blurb', () => {
   it('quotes played matches by tier, not passive weekly reputation income', () => {
