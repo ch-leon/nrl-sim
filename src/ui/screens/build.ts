@@ -630,6 +630,7 @@ export const BUILD_CSS = `
   gap: 16px 12px; align-items: start; overflow: visible; padding: 16px 8px 8px;
 }
 .nrl-build-card-slot { display: grid; gap: 4px; min-width: 0; }
+.nrl-build-card-slot .nrl-cardpart-body { grid-template-columns: minmax(0, 1fr); }
 .nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; }
 .nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-label { min-width: 0; white-space: normal; }
 .nrl-build-card-slot [data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
