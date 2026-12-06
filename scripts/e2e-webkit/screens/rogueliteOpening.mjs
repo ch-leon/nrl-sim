@@ -43,7 +43,8 @@ export async function runRogueliteOpening(browser) {
       const rect = screen.getBoundingClientRect();
       const errors = [];
       if (pane.scrollWidth > pane.clientWidth || screen.scrollWidth > screen.clientWidth) errors.push('horizontal overflow');
-      if (pane.clientHeight < 44) errors.push('no room to scroll');
+      const minHeight = screen.dataset.openingStep === 'library' ? 86 : 44;
+      if (pane.clientHeight < minHeight) errors.push('no room to scroll');
       if (screen.querySelector('.nrl-screen-x')) errors.push('opening can be closed');
       for (const control of screen.querySelectorAll('button')) {
         const box = control.getBoundingClientRect();

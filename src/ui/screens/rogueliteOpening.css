@@ -204,3 +204,13 @@ html.nrl-rotate-on:has(.nrl-opening) .nrl-rotate { display: none; }
   .nrl-opening-progress { max-width: none; text-align: center; }
   .nrl-opening-pack-note { max-width: none; }
 }
+
+@media (min-width: 561px) and (max-width: 760px) and (max-height: 430px) {
+  .nrl-opening[data-opening-step="library"] .nrl-opening-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .nrl-opening[data-opening-step="library"] .nrl-opening-head h2 { font-size: 1.125rem; }
+  .nrl-opening[data-opening-step="library"] .nrl-opening-label { font-size: .75rem; }
+  .nrl-opening-filters { justify-content: flex-end; }
+}
