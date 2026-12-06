@@ -768,14 +768,17 @@ export async function runCardWeek(browser) {
       const player = signing.locator('.nrl-cardpart-face');
       assert.equal(await player.getAttribute('data-tier'), 'rare');
       assert.match(await player.getAttribute('aria-label'), /Five-Eighth off the market/);
-      assert.ok(await title.evaluate(node => {
-        node.scrollIntoView({ block: 'center' });
+      await title.scrollIntoViewIfNeeded();
+      const titleBounds = await title.evaluate(node => {
         const box = node.getBoundingClientRect();
         const scroll = node.closest('.nrl-pick-scroll').getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return node.contains(hit) && box.left >= scroll.left - 1 && box.right <= scroll.right + 1
-          && node.scrollWidth <= node.clientWidth + 1;
-      }), 'The rare signing title fits in the open hand');
+        return { left: box.left, right: box.right, clipLeft: scroll.left, clipRight: scroll.right,
+          width: node.clientWidth, scrollWidth: node.scrollWidth, hit: node.contains(hit) };
+      });
+      assert.ok(titleBounds.hit && titleBounds.left >= titleBounds.clipLeft - 1
+        && titleBounds.right <= titleBounds.clipRight + 1 && titleBounds.scrollWidth <= titleBounds.width + 1,
+      `${width}×${height} rare signing title fits in the open hand: ${JSON.stringify(titleBounds)}`);
       await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-rare-signing.png`) });
     }
     log('ok rare signing title and tier in the open hand at both phone sizes at Larger text');

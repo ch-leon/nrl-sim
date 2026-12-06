@@ -753,7 +753,6 @@ export const CARD_CSS = `
   width: min(100%, 660px); margin-inline: auto;
 }
 .nrl-card-hand-detail .nrl-card-face { min-width: 0; }
-.nrl-card-hand-detail .nrl-cardpart-face { zoom: .9; }
 .nrl-card-hand-context {
   background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px;
   padding: 8px 12px; overflow-wrap: anywhere; font-size: .8125rem;
@@ -769,7 +768,13 @@ export const CARD_CSS = `
   width: 62px; min-height: 86px; box-sizing: border-box; border: 1px dashed var(--nrl-outline); border-radius: 9px;
 }
 @media (max-height: 420px), (max-width: 350px) {
-  .nrl-card-hand-choices > * { zoom: .75; }
+  .nrl-card-hand-choices > .nrl-cardpart-mini {
+    --nrl-cardpart-size: 48px;
+    --nrl-cardpart-height: 64px;
+  }
+  .nrl-card-hand-choices :is(.nrl-cardpart-art, .nrl-cardpart-portrait) { min-block-size: 27px; }
+  .nrl-card-hand-choices .nrl-cardpart-portrait { width: 27px; height: 27px; }
+  .nrl-card-hand-choices .nrl-card-hand-slot { width: 48px; min-height: 64px; }
 }
 @media (max-width: 560px) {
   .nrl-card-hand-detail { gap: 8px; }

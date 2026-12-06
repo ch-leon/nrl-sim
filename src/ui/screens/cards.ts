@@ -283,7 +283,6 @@ const IN_PLAY_CSS = `
 .nrl-in-play-strike-dots { color: var(--nrl-accent); }
 .nrl-in-play-opening { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 5px 6px; }
 .nrl-in-play-selection { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 10px; }
-.nrl-in-play-selection .nrl-cardpart-face { zoom: .85; }
 .nrl-in-play-active { display: grid; gap: 4px; margin-block-start: 5px; }
 .nrl-in-play-active .nrl-cardpart-face {
   width: 100%; min-height: 0; padding: 0 0 0 3px; border-radius: 6px;
