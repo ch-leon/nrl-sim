@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Find Training from Squad.** A named Training control separates free weekly focus from paid Drills. The Training Paddock shows the bank against Chase the Ute’s price and opens that drill directly. [#1069](https://github.com/ch-leon/nrl-sim/issues/1069).
 
+- **Career save encoding.** Changed League saves reuse the bytes already prepared for comparison, without changing the save format or match checkpoint rules. [#949](https://github.com/ch-leon/nrl-sim/issues/949).
+
 - **Pitch roles.** Open Roles on the Pitch to appoint a starter as captain or goal-kicker, or choose Automatic to restore the default. ([PR](https://github.com/ch-leon/nrl-sim/pull/1089))
 
 - **Empty reserves list.** In Squad ▸ Pitch, the Reserves tab explains why nobody is listed when the whole squad is already in the nine or on the bench, and points to Recruit. [#1078](https://github.com/ch-leon/nrl-sim/issues/1078)
