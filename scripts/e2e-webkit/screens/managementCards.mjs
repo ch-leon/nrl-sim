@@ -55,7 +55,10 @@ export async function runManagementCards(browser) {
       save.settings.textSize = size;
       save.settings.tutorialDone = true;
       save.settings.hintsSeen = [...(save.settings.hintsSeen ?? []), 'expansion-intro'];
-      await context.addInitScript(raw => localStorage.setItem('nrl-sim-save-slot-1', raw), JSON.stringify(save));
+      await context.addInitScript(raw => {
+        localStorage.setItem('nrl-sim-save-slot-1', raw);
+        localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+      }, JSON.stringify(save));
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();
       await page.locator('.nrl-nav [data-nav-home]').waitFor();
@@ -101,6 +104,7 @@ export async function runManagementCards(browser) {
       assert.match(await page.locator('[data-drills-status]').textContent(), /build a Weights Room/);
       assert.equal(await page.locator('[data-drills-run]').isDisabled(), true);
       await drill.tap();
+      await page.locator('.nrl-drills-body').evaluate(body => { body.scrollTop = 0; });
       await shot('drills');
       await page.locator('[data-drill-player]:not([data-drill-block])').first().tap();
       assert.match(await page.locator('[data-drill-player][aria-checked="true"] [data-drill-change]').textContent(), /\d+\.\d → \d+\.\d/);
@@ -123,6 +127,7 @@ export async function runManagementCards(browser) {
       assert.equal(await give.isDisabled(), true);
       assert.match(await page.locator('#nrl-kit-why').textContent(), /Win Big Mick/);
       await page.locator('[data-kit-item="nogginBucket"]').tap();
+      await page.locator('.nrl-kit-bag-body').evaluate(body => { body.scrollTop = 0; });
       await checkLayout(page, kit, '.nrl-kit-bag-body', [`${kit} .nrl-kit-bar .nrl-btn-primary`]);
       await shot('kit-bag');
       await give.tap();
