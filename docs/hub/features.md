@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Mission offers in News and Events.** The Club Events card and the top of View all show open missions and their deadlines. Choose Open mission from Events or the matching News notice to see that offer. [PR #1090](https://github.com/ch-leon/nrl-sim/pull/1090)
+- **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
 
@@ -83,6 +83,8 @@ What's in the game, with the PR that added each.
 - **Pitch roles.** Open Roles on the Pitch to appoint a starter as captain or goal-kicker, or choose Automatic to restore the default. ([PR](https://github.com/ch-leon/nrl-sim/pull/1089))
 
 - **Empty reserves list.** In Squad ▸ Pitch, the Reserves tab explains why nobody is listed when the whole squad is already in the nine or on the bench, and points to Recruit. [#1078](https://github.com/ch-leon/nrl-sim/issues/1078)
+
+- **Mission offers in News and Events.** The Club Events card and the top of View all show open missions and their deadlines. Choose Open mission from Events or the matching News notice to see that offer. [PR #1090](https://github.com/ch-leon/nrl-sim/pull/1090)
 
 - **Finance and Contracts from Week 1.** Both tiles open from Office, and the club balance is labelled Finance. The first home game and round 12 still bring reminders to check the books and review player deals.
 
