@@ -11,7 +11,8 @@ import { activeCard, pickBlocked, strikeText, openingCardAction, openingCardView
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
-import { cardAction, cardFacts, cardProblem, cardTargets, cardWeekFaceView, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { cardAction, cardFacts, cardProblem, cardWeekFaceView, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { openCardPlayReview } from '../cardPlayReview';
 import { cardFace, miniCard, type CardView } from '../cards';
 import { button, closeScreen, el, hintScroll, openScreen } from '../dom';
 
@@ -138,7 +139,6 @@ export function openInPlaySheet(): HTMLElement | null {
   const screen = el('section', { class: 'nrl-screen nrl-in-play-screen' },
     el('header', { class: 'nrl-in-play-head' }, heading, close), content);
   let selected: string | undefined;
-  let targeting = false;
   let historyOpen = false;
   let problem = '';
 
@@ -161,7 +161,6 @@ export function openInPlaySheet(): HTMLElement | null {
       for (const card of faces) {
         const mini = miniCard(cardWeekFaceView(card, null), { selected: card === face, onSelect: () => {
           selected = card.cardId;
-          targeting = false;
           problem = '';
           render();
           content.querySelector<HTMLElement>('[data-opening-card][aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -173,38 +172,27 @@ export function openInPlaySheet(): HTMLElement | null {
       if (face) {
         const refusal = blocked ?? face.refusal;
         const act = (action: 'play' | 'take' | 'discard', player?: string): void => {
-          targeting = false;
           const result = useOpeningCard(face.cardId, action, player);
           problem = result.ok ? '' : result.reason;
           if (result.ok) selected = undefined;
           render();
           (content.querySelector<HTMLElement>('[data-opening-card]') ?? heading).focus({ preventScroll: true });
         };
-        if (targeting && !refusal && face.targets) {
-          const targets = cardTargets(state, face, id => act('play', id), () => {
-            targeting = false;
-            render();
-            content.querySelector<HTMLElement>('[data-opening-play]')?.focus();
-          });
-          section.append(targets);
-        } else {
-          const take = blocked ?? openingCardAction(state, face.cardId, 'take');
-          const cannotTake = typeof take === 'string' ? take : null;
-          const play = cardAction('Play', () => {
-            if (!face.targets) { act('play'); return; }
-            targeting = true;
-            render();
-            content.querySelector<HTMLElement>('[data-card-target]')?.focus();
-          }, refusal, true);
-          play.setAttribute('data-opening-play', '');
-          section.append(el('div', { class: 'nrl-in-play-selection' },
-            cardFacts(face, refusal),
-            el('div', {},
-              el('div', { class: 'nrl-card-buttons' }, play,
-                cardAction('Move to hand', () => act('take'), cannotTake),
-                cardAction('Discard', () => act('discard'), blocked)),
-              ...(cannotTake && cannotTake !== refusal ? [cardProblem(cannotTake)] : []))));
-        }
+        const take = blocked ?? openingCardAction(state, face.cardId, 'take');
+        const cannotTake = typeof take === 'string' ? take : null;
+        const play = cardAction('Play', () => {
+          if (face.targets || face.kind === 'player') {
+            openCardPlayReview(state, face, id => openingCardAction(state, face.cardId, 'play', id), id => act('play', id));
+          } else act('play');
+        }, refusal, true);
+        play.setAttribute('data-opening-play', '');
+        section.append(el('div', { class: 'nrl-in-play-selection' },
+          cardFacts(face, refusal),
+          el('div', {},
+            el('div', { class: 'nrl-card-buttons' }, play,
+              cardAction('Move to hand', () => act('take'), cannotTake),
+              cardAction('Discard', () => act('discard'), blocked)),
+            ...(cannotTake && cannotTake !== refusal ? [cardProblem(cannotTake)] : []))));
       }
       left.append(section);
     }

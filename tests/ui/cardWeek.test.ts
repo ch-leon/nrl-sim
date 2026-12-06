@@ -235,6 +235,7 @@ describe('the pick', () => {
     const target = pick().querySelectorAll('[data-card-target]')[0]!;
     const id = target.getAttribute('data-card-target')!;
     target.click();
+    pick().querySelector('[data-card-confirm]')!.click();
     const name = getState().squad.find((p) => p.id === id)!.name;
     expect(pick().querySelector('[data-card-outcome]')!.words()).toContain(`${name} has Playmaker`);
     expect(getState().cardWeek!.starterLeft).toBe(2);
@@ -358,6 +359,7 @@ describe('Cards and new grants', () => {
     expect(screen.words()).toContain('Good if');
     screen.querySelector('[data-hand-play="0"]')!.click();
     screen.querySelectorAll('[data-card-target]')[0]!.click();
+    screen.querySelector('[data-card-confirm]')!.click();
     expect(screen.words()).toContain('Hand 0/5');
     closeModal();
     openInPlaySheet();
@@ -608,10 +610,12 @@ describe('legacy Cards saves', () => {
       const heldRecruit = body().querySelector(`[data-hand-card="${recruit.cardId}"]`)!;
       expect(heldRecruit.words()).toContain('Reece Fenuamea');
       body().querySelector('[data-hand-play="0"]')!.click();
+      body().querySelector('[data-card-confirm]')!.click();
       closeModal();
     } else {
       selectCard(index);
       pick().querySelector(`[data-card-play-now="${index}"]`)!.click();
+      pick().querySelector('[data-card-confirm]')!.click();
       closeModal();
     }
 
@@ -884,6 +888,58 @@ it('prints the recovery hold limit beside Take but keeps Play now available', as
   play.click();
   expect(getState().cardWeek!.hand).toHaveLength(2);
   expect(getState().cardWeek!.weeklyFatigue[playerId]).toBe(25);
+});
+
+it('shows a refused player on the pitch and keeps the card until a target is confirmed', async () => {
+  const base = await fresh();
+  const tired = base.lineup.starters[0]!;
+  const rested = base.lineup.starters[1]!;
+  loadState(plant({ ...base, cardWeek: { ...base.cardWeek!, weeklyFatigue: { [tired]: 70 } } }, 'fatigueWipe'));
+  openCardPick();
+  selectCard(0);
+  pick().querySelector('[data-card-play-now="0"]')!.click();
+  const confirm = pick().querySelector('[data-card-confirm]')!;
+  expect(confirm.disabled).toBe(true);
+  const refused = pick().querySelector(`[data-card-target-refused="${rested}"]`)!;
+  expect(refused.getAttribute('aria-disabled')).toBe('true');
+  expect(refused.words()).toContain('Choose a squad player carrying fatigue.');
+  pick().querySelector(`[data-card-target="${tired}"]`)!.click();
+  expect(confirm.disabled).toBe(false);
+  expect(confirm.textContent).toContain(getState().squad.find(p => p.id === tired)!.name);
+  expect(getState().cardWeek!.weeklyFatigue[tired]).toBe(70);
+  pick().querySelector('[data-card-back]')!.click();
+  expect(getState().cardWeek!.weeklyFatigue[tired]).toBe(70);
+  expect(pick().querySelector('[data-card-select="0"]')!.getAttribute('aria-pressed')).toBe('true');
+});
+
+it('quotes a player card against the real signing result and charges only on confirmation', async () => {
+  const base = await fresh();
+  const waiting = plant({ ...base, money: 1_000_000 }, 'propSigning');
+  const card = waiting.cardWeek!.offers[0]!.cards[0]!;
+  if (card.kind !== 'player') throw new Error('Expected a player card');
+  const replaced = waiting.squad.find(p => !waiting.lineup.starters.includes(p.id))!;
+  Object.assign(card, { replacesId: replaced.id, replacesName: replaced.name });
+  const expected = playPickCard(waiting, 0);
+  if (typeof expected === 'string') throw new Error(expected);
+  const release = expected.money.find(m => m.reason === `release:${replaced.id}`)!;
+  loadState(waiting);
+  openCardPick();
+  selectCard(0);
+  pick().querySelector('[data-card-play-now="0"]')!.click();
+  const signing = pick().querySelector('[data-card-signing]')!;
+  const joined = expected.joined!;
+  expect(signing.words()).toContain(`Replaces ${replaced.name}`);
+  expect(signing.words()).toContain(`Release payout ${fmtMoney(-release.amount)}`);
+  expect(signing.words()).toContain(`${fmtMoney(waiting.money)} → ${fmtMoney(expected.state.money)}`);
+  expect(signing.words()).toContain(`${fmtMoney(joined.deal!.salary)} a year`);
+  expect(signing.words()).toContain(`${joined.contractWeeks} weeks · rest of season`);
+  expect(signing.words()).toContain('goes straight into the nine at prop');
+  expect(getState().squad).toEqual(waiting.squad);
+  expect(getState().money).toBe(waiting.money);
+  pick().querySelector('[data-card-confirm]')!.click();
+  expect(getState().money).toBe(expected.state.money);
+  expect(getState().lineup).toEqual(expected.state.lineup);
+  expect(getState().squad).toEqual(expected.state.squad);
 });
 
 it.each([

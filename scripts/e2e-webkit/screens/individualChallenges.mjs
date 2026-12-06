@@ -474,6 +474,7 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-tray-in-play]').tap();
       await page.locator('[data-opening-card="finnMarlow"]').tap();
       await page.locator('[data-opening-play]').tap();
+      await page.locator('[data-card-confirm]').tap();
       await page.waitForFunction(() => window.__nrlState().squad.some(p => p.name === 'Finn Marlow'));
       const future = await state(page);
       const fresh = future.squad.filter(p => p.name === half.name);

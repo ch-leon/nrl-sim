@@ -6,7 +6,7 @@ import { saveIfChanged } from '../core/save';
 import { CARD_RECOVERY, CARD_WEEK, cardDefById, type CardKind } from '../data/cards';
 import { overallRating } from '../data/player';
 import { ROMAN, TRAITS } from '../data/traits';
-import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
+import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, playPickCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
 import { POSITION_SHORT } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
@@ -14,6 +14,7 @@ import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './d
 import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardView } from './cards';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { isTutorialActive } from './tutorial';
+import { openCardPlayReview } from './cardPlayReview';
 
 // ── View model (pure) ─────────────────────────────────────────────────────────
 
@@ -198,28 +199,7 @@ export function cardProblem(reason: string): HTMLElement {
   return el('p', { class: 'nrl-card-refusal', text: reason });
 }
 
-export function cardTargets(state: GameState, face: CardFaceView, onPlay: (targetId: string) => void, onBack: () => void): HTMLElement {
-  const list = el('div', { class: 'nrl-card-targets', attrs: face.kind === 'booster' ? { 'data-booster-targets': '' } : {} });
-  for (const r of cardTargetRows(state, face)) {
-    const b = button('', () => onPlay(r.playerId), { class: 'nrl-card-target' });
-    b.setAttribute('data-card-target', r.playerId);
-    // Marked only when the trait has a fit: one that suits anyone would mark every man.
-    const name = el('span', { class: 'nrl-card-target-name', text: r.name });
-    if (r.suited && face.trait?.suits) {
-      b.setAttribute('data-card-suited', '');
-      name.append(' ', el('span', { class: 'nrl-card-mark', text: 'suits', attrs: { title: 'The trait suits his position' } }));
-    }
-    b.append(name,
-      el('span', { class: 'nrl-card-target-pos', text: POSITION_SHORT[r.position] }),
-      el('span', { class: 'nrl-card-target-level', text: r.label }));
-    list.append(b);
-  }
-  const back = cardAction('Back to cards', onBack);
-  back.setAttribute('data-card-back', '');
-  return el('div', {}, el('p', { class: 'nrl-decisions-note', text: `Who gets ${face.title}?${face.trait ? ` ${face.trait.blurb}.` : ''}` }), list, back);
-}
-
-type Step = { kind: 'cards' } | { kind: 'targets'; index: number } | { kind: 'pass' } | { kind: 'discard' };
+type Step = { kind: 'cards' } | { kind: 'pass' } | { kind: 'discard' };
 
 function matchOnScreen(): boolean {
   return typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS);
@@ -333,16 +313,6 @@ export function openCardPick(grant?: number): HTMLElement | null {
       header.append(close);
       heading.focus({ preventScroll: true });
     };
-    if (step.kind === 'targets') {
-      const index = step.index;
-      const face = view.cards.find(c => c.index === index);
-      if (face) {
-        scroll.append(cardTargets(state, face, (id) => choose(index, true, id), back));
-        finishHeader();
-        return;
-      }
-      step = { kind: 'cards' };
-    }
     if (step.kind === 'discard') {
       scroll.append(el('p', { text: 'Choose a card to discard.' }));
       if (blocked) scroll.append(cardProblem(blocked));
@@ -470,11 +440,12 @@ export function openCardPick(grant?: number): HTMLElement | null {
       if (!decree) {
         const play = cardAction('Play now', () => {
           if (!face) return;
-          if (face.targets) {
-            step = { kind: 'targets', index: face.index };
-            problem = '';
-            reset();
-            render();
+          if (face.targets || face.kind === 'player') {
+            const current = getState();
+            const currentFace = cardOfferView(current, showing).cards.find(card => card.index === face.index && card.cardId === face.cardId);
+            if (!currentFace || currentFace.refusal) { render(); return; }
+            openCardPlayReview(current, currentFace, id => playPickCard(current, face.index, id, showing),
+              id => choose(face.index, true, id), screen);
           } else choose(face.index, true);
         }, face ? face.refusal : noSelection);
         if (face) {
@@ -698,12 +669,6 @@ export const CARD_CSS = `
 .nrl-card-refusal { font-size: 0.8125rem; color: var(--nrl-neg); overflow-wrap: anywhere; }
 .nrl-card-pass-ask { flex: 1 1 100%; margin: 0; color: var(--nrl-text-2); font-size: 0.875rem; }
 .nrl-card-targets { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
-.nrl-btn.nrl-card-target { height: auto; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 12px; text-transform: none; letter-spacing: 0; text-align: left; white-space: normal; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 10px; }
-.nrl-card-target-name { font-weight: 700; overflow-wrap: anywhere; }
-.nrl-card-target-pos { font-family: var(--nrl-f-num); font-size: 0.8125rem; color: var(--nrl-muted); }
-.nrl-card-target-level { font-size: 0.8125rem; color: var(--nrl-pos); }
-[data-booster-targets] .nrl-btn.nrl-card-target { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
-[data-booster-targets] .nrl-card-target-level { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .nrl-card-mark { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); border: 1px solid var(--nrl-accent); }
 .nrl-cards-content { display: grid; gap: 0.875rem; }
 .nrl-cards-content > h2 { margin: 0; padding-right: 44px; }
@@ -718,6 +683,8 @@ export const CARD_CSS = `
 @media (orientation: portrait) {
   .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html.nrl-rotate-on body:has(.nrl-cards-screen, .nrl-card-pick) .nrl-rotate { display: none; }
+  /* A canvas paused by the rotate guard can retain its previous width. */
+  body:has(.nrl-card-pick) #game-root { overflow: hidden; }
 }
 
 .nrl-card-hand-open { z-index: 61; background: rgba(5, 7, 13, .93); }
@@ -755,6 +722,5 @@ export const CARD_CSS = `
 }
 @media (max-width: 560px) {
   .nrl-card-hand-detail { gap: 8px; }
-  .nrl-card-hand-detail:has(.nrl-card-targets) { grid-template-columns: minmax(0, 1fr); }
 }
 `;
