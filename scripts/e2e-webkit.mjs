@@ -14,6 +14,7 @@ import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runKitBag } from './e2e-webkit/screens/kitBag.mjs';
 import { runDrills } from './e2e-webkit/screens/drills.mjs';
 import { runScouts } from './e2e-webkit/screens/scouts.mjs';
+import { runClubOfferCards } from './e2e-webkit/screens/clubOfferCards.mjs';
 import { runMissions } from './e2e-webkit/screens/missions.mjs';
 import { runSupporters } from './e2e-webkit/screens/supporters.mjs';
 import { runSponsorCards } from './e2e-webkit/screens/sponsorCards.mjs';
@@ -142,6 +143,7 @@ const SECTIONS = [
   ['runKitBag', (b) => runKitBag(b)],
   ['runManagementCards', (b) => runManagementCards(b)],
   ['runScouts', (b) => runScouts(b)],
+  ['runClubOfferCards', (b) => runClubOfferCards(b)],
   ['runMissions', (b) => runMissions(b)],
   ['runSupporters', (b) => runSupporters(b)],
   ['runSponsorCards', (b) => runSponsorCards(b)],
@@ -185,7 +187,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames'],
+  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
