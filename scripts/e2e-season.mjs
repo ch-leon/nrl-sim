@@ -1191,13 +1191,14 @@ async function play() {
   await step('staff-hire', async (rec) => {
     await navTo('staff');
     await wait(300);
-    const row = page.locator('.nrl-staff-row[data-staff="welfare"]');
-    if (!(await row.count())) return 'no Staff section on this build';
-    const hire = row.locator('.nrl-btn:has-text("Hire")');
+    const card = page.locator('[data-staff-card="welfare"]');
+    if (!(await card.count())) return 'no Staff section on this build';
+    await press(card);
+    const hire = page.locator('[data-staff-action="welfare"]:has-text("Hire")');
     if (!(await hire.count())) return 'the Welfare Manager is already hired';
     await hire.scrollIntoViewIfNeeded();
     await press(hire);
-    await page.waitForSelector('.nrl-staff-row[data-staff="welfare"] .nrl-btn:has-text("Release")', { timeout: 5000 });
+    await page.waitForSelector('[data-staff-action="welfare"]:has-text("Release")', { timeout: 5000 });
     const staff = await page.evaluate(() => window.__nrlState().staff);
     const welfare = staff.find((m) => m.role === 'welfare');
     if (!welfare) throw new Error('Hire tapped but no Welfare Manager in the state');
