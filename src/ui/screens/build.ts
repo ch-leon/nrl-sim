@@ -413,8 +413,10 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
   });
   const sheet = el('div', { class: 'nrl-screen nrl-build-menu' });
   function setLayout(): void {
-    list.classList.toggle('nrl-build-card-grid', layout === 'cards');
-    if (layout === 'cards') {
+    const cards = layout === 'cards';
+    list.classList.toggle('nrl-build-card-grid', cards);
+    sheet.toggleAttribute('data-screen-action-bar', cards);
+    if (cards) {
       browser.replaceChildren(head, list);
       sheet.replaceChildren(browser, cardBar);
     } else sheet.replaceChildren(head, list);

@@ -84,6 +84,14 @@ export async function runBuildCards(browser) {
         assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
         await paddock.click();
         assert.equal(await paddock.getAttribute('aria-pressed'), 'true');
+        if (width === 667 && size === 'normal') {
+          await page.evaluate(() => window.__nrlNotify({ text: 'The grounds are ready for a new facility.', kind: 'success', ms: 4000 }));
+          const toast = page.locator('.nrl-toast-lane[data-lane="dock"]:not([hidden]) > .nrl-toast').first();
+          await toast.waitFor();
+          const notice = await toast.boundingBox();
+          const actions = await page.locator('.nrl-build-bar').boundingBox();
+          assert.ok(notice && actions && actions.y + actions.height <= notice.y + 1, 'selection bar clear of the toast');
+        }
         const pane = page.locator('.nrl-build-browser');
         await pane.evaluate(el => { el.scrollTop = 0; });
         const controls = [view('list'), view('cards'), ...['all', 'training', 'club'].map(id => `${screen} [data-seg="${id}"]`), place];
