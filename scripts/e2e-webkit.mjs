@@ -1,3 +1,4 @@
+import { runRogueliteOpening } from './e2e-webkit/screens/rogueliteOpening.mjs';
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
@@ -132,6 +133,7 @@ const SECTIONS = [
   ['runCardParts', (b) => runCardParts(b)],
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runRogueliteOpening', (b) => runRogueliteOpening(b)],
   ['runCardTray', (b) => runCardTray(b)],
   ['runLastMatchImpact', (b) => runLastMatchImpact(b)],
   ['runRoguelite', (b) => runRoguelite(b)],
@@ -196,6 +198,7 @@ const GROUPS = {
   screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
+GROUPS.screens.push('runRogueliteOpening');
 
 GROUPS.screens.push('runCardTray');
 GROUPS.screens.push('runLastMatchImpact');

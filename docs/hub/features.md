@@ -85,6 +85,9 @@ What's in the game, with the PR that added each.
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 - **Build Cards.** Build starts in List and remembers your view on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
+
+- **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)
+
 - **Recruit Cards.** Recruit opens in List by default and remembers your choice of Cards or List on this device. Pick a card to see the fee and cap hit, open his player page, or sign with Undo. [PR #1124](https://github.com/ch-leon/nrl-sim/pull/1124)
 
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
