@@ -2,6 +2,7 @@ import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
+import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
 import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs';
@@ -124,6 +125,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 const SECTIONS = [
   ['runCardParts', (b) => runCardParts(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runCardTray', (b) => runCardTray(b)],
   ['runRoguelite', (b) => runRoguelite(b)],
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
@@ -179,7 +181,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardParts', 'runCardWeek', 'runCardTray', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 
@@ -238,7 +240,7 @@ if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || 
 const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : CARDS_ONLY
-  ? SECTIONS.filter(([n]) => n === 'runCardWeek')
+  ? SECTIONS.filter(([n]) => n === 'runCardWeek' || n === 'runCardTray')
   : EVENTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runEventOpportunities')
   : CHALLENGES_ONLY

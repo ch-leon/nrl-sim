@@ -4,7 +4,24 @@ import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
-const CARDS = '[data-cards-screen]';
+const IN_PLAY = '[data-cards-screen]';
+const HAND = '[data-card-hand-open]';
+const TRAY_PICK = '[data-tray-picks]';
+
+async function openTrayPick(page) {
+  await openNav(page, 'club');
+  await page.locator(TRAY_PICK).tap();
+}
+
+async function openInPlay(page) {
+  await openNav(page, 'club');
+  await page.locator('[data-tray-in-play]').tap();
+}
+
+async function openHand(page) {
+  await openNav(page, 'club');
+  await page.locator('[data-tray-hand]').tap();
+}
 
 async function takeFromPick(page, id) {
   await page.locator(`${PICK} [data-card-id="${id}"]`).tap();
@@ -146,8 +163,7 @@ async function checkStaffSupplyPick(page, out, playerId) {
     return { grant: cw.grants, cards: cards.filter(card => card.staffSource) };
   }, playerId);
   await page.setViewportSize({ width: 667, height: 375 });
-  await openNav(page, 'cards');
-  await page.locator(`${CARDS} [data-cards-pick]`).tap();
+  await openTrayPick(page);
   const pick = page.locator(PICK);
   assert.equal(await pick.getAttribute('data-card-grant'), String(seeded.grant));
   const keeps = pick.locator('[data-card-keeps]');
@@ -190,8 +206,7 @@ async function checkStaffSupplyPick(page, out, playerId) {
   await page.reload();
   await page.locator('[data-nrl-continue-1]').tap();
   await page.waitForFunction(() => !!window.__nrlState?.()?.cardWeek);
-  await openNav(page, 'cards');
-  await page.locator(`${CARDS} [data-cards-pick]`).tap();
+  await openTrayPick(page);
   assert.equal(await keeps.getAttribute('data-card-keeps'), '1');
   assert.deepEqual(await exposed(), [seeded.cards[1]]);
   await welfare.locator('.nrl-cardpart-face').tap();
@@ -364,17 +379,21 @@ async function checkBoosterCard(page, out) {
   await page.locator(PICK).getByRole('button', { name: 'Take Speed booster' }).tap();
   if (await page.locator(PICK).count()) await page.locator(`${PICK} .nrl-screen-x`).tap();
 
-  await openNav(page, 'cards');
-  const hand = page.locator(`${CARDS} [data-hand-card="booster:speed"]`);
+  await openHand(page);
+  const selected = page.locator(HAND).getByRole('button', { name: /^Booster, .*Speed booster/ });
+  await selected.tap();
+  const hand = page.locator(`${HAND} [data-hand-card="booster:speed"]`);
   assert.equal(await hand.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }).textContent(), preview);
   await fits(hand.locator('.nrl-cardpart-facts').filter({ hasText: /Speed .* →/ }), false);
-  await fits(hand.getByRole('button', { name: 'Play', exact: true }), true);
-  await hand.getByRole('button', { name: 'Play', exact: true }).tap();
-  const handTarget = page.locator(`${CARDS} [data-card-target]`).first();
+  const play = page.locator(`${HAND} [data-hand-play]`);
+  await fits(play, true);
+  await play.tap();
+  const handTarget = page.locator(`${HAND} [data-card-target]`).first();
   const id = await handTarget.getAttribute('data-card-target');
   assert.equal(await handTarget.locator('.nrl-card-target-level').textContent(), effect);
   await fits(handTarget, true);
   await handTarget.tap();
+  await page.locator(`${HAND} .nrl-screen-x`).tap();
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
@@ -396,7 +415,7 @@ async function checkSponsorDeal(page, out) {
   await page.locator(PICK).getByRole('button', { name: 'Play Young guns now' }).tap();
   const closePick = page.locator(`${PICK} .nrl-screen-x`);
   if (await closePick.count()) await closePick.tap();
-  await openNav(page, 'cards');
+  await openInPlay(page);
   const active = page.locator('[data-active-sponsor]');
   assert.match(await active.textContent(), /0 of 4 matches with 2 young starters, 4 matches left/);
   await page.setViewportSize({ width: 375, height: 667 });
@@ -529,11 +548,11 @@ export async function runCardWeek(browser) {
 
     await page.locator(`${PICK} .nrl-screen-x`).tap();
     await checkFatigueScreens(page, out);
-    await page.locator('[data-screen="cards"]').tap();
-    const offers = page.locator(`${CARDS} [data-cards-offer]`);
+    await openTrayPick(page);
+    const offers = page.locator(`${PICK} [data-pick-offer]`);
     await offers.last().waitFor();
     assert.equal(await offers.count(), 3);
-    const grant = await offers.nth(1).getAttribute('data-cards-offer');
+    const grant = await offers.nth(1).getAttribute('data-pick-offer');
     await offers.nth(1).tap();
     assert.equal(await page.locator(PICK).getAttribute('data-card-grant'), grant);
 
@@ -543,28 +562,23 @@ export async function runCardWeek(browser) {
     }
     await page.locator(`${PICK} .nrl-screen-x`).tap();
     await page.locator('[data-screen="club"]').tap();
-    const tab = page.locator('[data-screen="cards"]');
-    assert.ok(await tab.locator('.nrl-nav-label').evaluate(el => el.scrollWidth <= el.clientWidth));
-    assert.equal(await tab.locator('[data-nav-badge]').getAttribute('data-count'), '1');
-    await tab.tap();
-    const hand = page.locator(`${CARDS} [data-hand-card]`);
+    const trayPick = page.locator(TRAY_PICK);
+    assert.equal(await trayPick.locator('.nrl-tray-badge').textContent(), '1');
+    await page.screenshot({ animations: 'disabled', path: join(out, '667x375-tray-larger.png') });
+    await openHand(page);
+    const hand = page.locator(`${HAND} [data-hand-select]`);
     await hand.first().waitFor();
     assert.equal(await hand.count(), 2);
-    assert.ok(await page.locator(`${CARDS} [data-cards-pick]`).evaluate(button => {
-      const bounds = button.getBoundingClientRect();
-      const hit = document.elementFromPoint(bounds.right - 4, bounds.top + 4);
-      return bounds.height >= 44 && button.contains(hit);
-    }), 'Pick must have room beside Close');
-    await page.screenshot({ animations: 'disabled', path: join(out, '667x375-cards.png') });
+    await page.screenshot({ animations: 'disabled', path: join(out, '667x375-hand-larger.png') });
 
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.locator(`${CARDS} [data-cards-pick]`).waitFor();
     assert.ok(await hand.evaluateAll(nodes => {
-      const a = nodes[0].getBoundingClientRect(), b = nodes[1].getBoundingClientRect();
-      return a.top === b.top && b.left > a.left && a.left >= 0 && b.right <= innerWidth;
+      const [a, b] = nodes.map(node => node.getBoundingClientRect());
+      return b.left > a.left && a.left >= 0 && b.right <= innerWidth;
     }));
     assert.ok(await page.locator('.nrl-rotate').isHidden());
-    await page.screenshot({ animations: 'disabled', path: join(out, '375x667-cards.png') });
+    await page.screenshot({ animations: 'disabled', path: join(out, '375x667-hand-larger.png') });
+    await page.locator(`${HAND} .nrl-screen-x`).tap();
 
     // Give the remaining pick a duplicate and a saved steal to check both card faces.
     const source = await page.evaluate(() => {
@@ -582,12 +596,7 @@ export async function runCardWeek(browser) {
       state.cardWeek.owed = 1;
       return club.name;
     });
-    // Reopen so the Cards screen reads the latest queued pick.
-    await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
-    await page.locator('[data-portrait-cards]').tap();
-    assert.equal(await page.locator(`${CARDS} .nrl-cardpart-ribbon`).count(), 0);
-    assert.match(await page.locator(CARDS).textContent(), /Next reroll \$3,000/);
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await openTrayPick(page);
     await checkPick(page, true, 3);
     assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).textContent(), `From ${source}`);
     const cash = page.locator(`${PICK} .nrl-cardpart-face`).first();
@@ -599,9 +608,6 @@ export async function runCardWeek(browser) {
     assert.match(await reroll.textContent(), /Reroll \(\$4,500\)/);
     assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).count(), 0);
     await page.locator(`${PICK} .nrl-screen-x`).tap();
-    await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
-    await page.locator('[data-portrait-cards]').tap();
-    await page.locator(CARDS).waitFor();
 
     // Use known faces to exercise both keeps and a reload on an iPhone-width screen.
     await page.evaluate(() => {
@@ -617,7 +623,7 @@ export async function runCardWeek(browser) {
         { cardId: 'finisher', kind: 'trait' },
       ];
     });
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await openTrayPick(page);
     for (const [size, scale] of [['normal', 1], ['large', 1.15], ['larger', 1.3]]) {
       await page.evaluate(value => document.documentElement.style.setProperty('--nrl-text-scale', String(value)), scale);
       for (const [width, height] of [[844, 390], [667, 375], [390, 844], [375, 667]]) {
@@ -640,11 +646,11 @@ export async function runCardWeek(browser) {
     await page.reload();
     await page.locator('[data-nrl-continue-1]').tap();
     await page.waitForFunction(() => !!window.__nrlState?.()?.cardWeek);
-    await page.locator('[data-screen="cards"]').tap();
-    await page.locator(CARDS).waitFor();
-    assert.equal(await page.locator(`${CARDS} [data-hand-card]`).count(), 2);
+    await openHand(page);
+    assert.equal(await hand.count(), 2);
     assert.equal(await page.locator(PICK).count(), 0);
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await page.locator(`${HAND} .nrl-screen-x`).tap();
+    await openTrayPick(page);
     assert.equal(await page.locator(`${PICK} [data-card-keeps]`).getAttribute('data-card-keeps'), '1');
     assert.deepEqual(await page.locator(`${PICK} [data-card-id]`).evaluateAll(nodes => nodes.map(node => node.dataset.cardId)), half);
     await takeFromPick(page, 'assistantCoach');
@@ -664,10 +670,9 @@ export async function runCardWeek(browser) {
         { week: state.week, reason: 'margin', margin: 26, absorbed: true },
       ] };
     });
-    await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
-    await page.locator('[data-screen="cards"]').tap();
-    assert.match(await page.locator(`${CARDS} [data-card-strikes]`).textContent(), /1 strike.*lost by 26.*Strike absorbed.*Board patience/);
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await openInPlay(page);
+    assert.match(await page.locator(`${IN_PLAY} [data-card-strikes]`).textContent(), /1 strike.*lost by 26.*Strike absorbed.*Board patience/);
+    await openTrayPick(page);
     const decree = page.locator(PICK);
     assert.match(await decree.locator('h2').textContent(), /Decree pick/);
     assert.equal(await decree.locator('[data-card-reroll]').isDisabled(), true);
@@ -678,11 +683,12 @@ export async function runCardWeek(browser) {
     await page.screenshot({ animations: 'disabled', path: join(out, '375x667-decree.png') });
     await decree.locator('[data-card-id="fortress"]').tap();
   await page.locator(PICK).getByRole('button', { name: 'Adopt Fortress' }).tap();
-    await page.locator(CARDS).waitFor();
-    const activeDecree = page.locator(`${CARDS} [data-cards-active] .nrl-cardpart-face`);
+    await openInPlay(page);
+    const activeDecree = page.locator(`${IN_PLAY} [data-cards-active] .nrl-cardpart-face`);
     assert.equal(await activeDecree.getAttribute('aria-label'), 'Decree, Gold, Fortress');
     assert.match(await activeDecree.locator('.nrl-cardpart-promise').textContent(), /Rest of season/);
-    await page.locator('.nrl-cards-screen .nrl-screen-x').tap();
+    await page.screenshot({ animations: 'disabled', path: join(out, '375x667-in-play-larger.png') });
+    await page.locator('.nrl-in-play-screen .nrl-screen-x').tap();
     await page.setViewportSize({ width: 667, height: 375 });
     const playerId = await page.evaluate(() => {
       const state = window.__nrlState();
@@ -690,17 +696,17 @@ export async function runCardWeek(browser) {
       const cw = state.cardWeek;
       cw.weeklyFatigue[id] = 81;
       cw.owed = 2;
+      // These offers are already acknowledged so this journey reopens them through the tray.
       cw.offers = Array.from({ length: 2 }, () => ({
-        kind: 'match', season: state.season, week: state.week, grant: ++cw.grants, keptCardIds: [],
+        kind: 'match', season: state.season, week: state.week, grant: ++cw.grants, keptCardIds: [], seen: true,
         cards: ['iceBaths', 'fatigueWipe'].map(cardId => ({ cardId, kind: 'recovery' })),
       }));
       return id;
     });
-    await openNav(page, 'cards');
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await openTrayPick(page);
     for (const id of ['iceBaths', 'fatigueWipe']) await takeFromPick(page, id);
     await page.locator(PICK).waitFor({ state: 'detached' });
-    await page.locator(`${CARDS} [data-cards-pick]`).tap();
+    await openTrayPick(page);
     const recovery = page.locator(`${PICK} .nrl-card-face`).filter({ hasText: 'Fatigue wipe' });
     assert.match(await recovery.textContent(), /You can hold 2 recovery cards\. Play one first\./);
     await recovery.locator('.nrl-cardpart-face').tap();
@@ -753,8 +759,8 @@ export async function runCardWeek(browser) {
       }];
       return player.name;
     });
-    await openNav(page, 'cards');
-    const signing = page.locator(`${CARDS} [data-hand-card="rare-signing:five-eighth"]`);
+    await openHand(page);
+    const signing = page.locator(`${HAND} [data-hand-card="rare-signing:five-eighth"]`);
     const title = signing.locator('.nrl-cardpart-title');
     for (const [width, height] of [[667, 375], [375, 667]]) {
       await page.setViewportSize({ width, height });
@@ -765,14 +771,15 @@ export async function runCardWeek(browser) {
       assert.ok(await title.evaluate(node => {
         node.scrollIntoView({ block: 'center' });
         const box = node.getBoundingClientRect();
-        const scroll = node.closest('.nrl-modal-scroll').getBoundingClientRect();
+        const scroll = node.closest('.nrl-pick-scroll').getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         return node.contains(hit) && box.left >= scroll.left - 1 && box.right <= scroll.right + 1
           && node.scrollWidth <= node.clientWidth + 1;
-      }), 'The rare signing title fits in the Cards screen');
+      }), 'The rare signing title fits in the open hand');
       await page.screenshot({ animations: 'disabled', path: join(out, `${width}x${height}-rare-signing.png`) });
     }
-    log('ok rare signing title and tier on the Cards screen at both phone sizes at Larger text');
+    log('ok rare signing title and tier in the open hand at both phone sizes at Larger text');
+    await page.locator(`${HAND} .nrl-screen-x`).tap();
     await checkPlayerCombination(page);
     assert.deepEqual(errors, []);
     log('ok card week 667×375 and 375×667 at Larger text');

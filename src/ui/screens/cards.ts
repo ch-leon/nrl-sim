@@ -3,16 +3,17 @@ import { bus } from '../../core/events';
 import { getState, type CardHistoryEntry, type GameState } from '../../core/state';
 import { CARDS, CARD_WEEK, SIGNATURE_TRAIT, cardDefById, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
-import { fmtMoney } from '../../utils/money';
+import { lineupBoosterLabels } from '../../systems/matchBoosters';
+import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { activeCard, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, openingCardAction, openingCardView, useOpeningCard, type CardFaceView } from '../../systems/cardWeek';
+import { activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
-import { cardAction, cardFacts, cardOfferLabel, cardProblem, cardTargets, cardWeekPlayer, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
-import { cardFace, type CardView } from '../cards';
-import { el, openModal } from '../dom';
+import { cardAction, cardFacts, cardProblem, cardTargets, cardWeekFaceView, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { cardFace, miniCard, type CardView } from '../cards';
+import { button, closeScreen, el, hintScroll, openScreen } from '../dom';
 
 interface ActiveFace {
   def: CardDef | undefined;
@@ -88,147 +89,219 @@ function historyLine(state: GameState, entry: CardHistoryEntry): string {
   return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}`;
 }
 
-export function openCardsScreen(): HTMLElement | null {
+function inPlayBoosters(state: GameState): { title: string; detail: string }[] {
+  const labels = lineupBoosterLabels(state);
+  return (state.cardWeek?.matchBoosters ?? []).flatMap(({ cardId, playerId, level }) => {
+    const card = cardDefById(cardId);
+    const player = state.squad.find(member => member.id === playerId);
+    if (!card || !player) return [];
+    return [{ title: `${card.title} ${ROMAN[level]}`, detail: `${player.name} · ${labels.get(playerId) ?? 'Next match'}` }];
+  });
+}
+
+const STAFF_SUPPLY = {
+  welfare: 'Recovery cards',
+  attackCoach: 'Set plays',
+  assistantCoach: 'Training cards',
+  analyst: 'Boosters',
+} as const;
+
+function staffCards(state: GameState): HTMLElement {
+  const suppliers = state.staff.flatMap(member => {
+    const role = member.role;
+    if (role !== 'welfare' && role !== 'attackCoach' && role !== 'assistantCoach' && role !== 'analyst') return [];
+    const remaining = CARD_WEEK.STAFF_SUPPLY_MATCHES - (member.cardSupplyMatches ?? 0);
+    const supply = remaining > 0 ? `${remaining} League ${remaining === 1 ? 'match' : 'matches'} until due` : 'Due in an eligible pick';
+    const waiting = state.cardWeek!.offers.some(offer => offer.cards.some(card =>
+      card.staffSource === role && !offer.keptCardIds.includes(card.cardId)));
+    return [el('p', {},
+      el('strong', { text: staffTitle(member) }), ` · ${STAFF_SUPPLY[role]} · ${supply}`,
+      ...(waiting ? [` · Card waiting from ${STAFF_CARD_SOURCE_LABEL[role]}`] : []))];
+  });
+  return el('section', { class: 'nrl-in-play-panel' },
+    el('h3', { text: 'Staff cards' }),
+    suppliers.length ? el('div', {}, ...suppliers) : el('p', { text: 'No staff supplying cards yet.' }));
+}
+
+export function openInPlaySheet(): HTMLElement | null {
   if (!getState().cardWeek) return null;
   ensureCardStyles();
-  const content = el('div', { class: 'nrl-cards-content', attrs: { 'data-cards-screen': '' } });
-  let target: { face: CardFaceView; opening?: string } | undefined;
+  if (!document.getElementById('nrl-in-play-styles')) {
+    document.head.append(el('style', { text: IN_PLAY_CSS, attrs: { id: 'nrl-in-play-styles' } }));
+  }
+  const opener = document.activeElement as HTMLElement | null;
+  const heading = el('h2', { text: 'In play', attrs: { tabindex: '-1' } });
+  const close = button('✕', closeScreen, { class: 'nrl-screen-x' });
+  close.setAttribute('aria-label', 'Close');
+  const content = el('div', { class: 'nrl-in-play-content', attrs: { 'data-cards-screen': '' } });
+  hintScroll(content);
+  const screen = el('section', { class: 'nrl-screen nrl-in-play-screen' },
+    el('header', { class: 'nrl-in-play-head' }, heading, close), content);
+  let selected: string | undefined;
+  let targeting = false;
   let historyOpen = false;
   let problem = '';
-
-  const play = (face: CardFaceView, id?: string, openingId?: string): void => {
-    target = undefined;
-    const result = openingId ? useOpeningCard(openingId, 'play', id) : playChosenCard('hand', face.index, id);
-    problem = result.ok ? '' : result.reason;
-    render();
-  };
 
   const render = (): void => {
     const state = getState();
     const cw = state.cardWeek;
     if (!cw) return;
     const blocked = pickBlocked(state);
-    content.replaceChildren(el('h2', { text: 'Cards' }));
+    content.replaceChildren();
     if (problem) content.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
-    if (target) {
-      const { face, opening } = target;
-      content.append(cardTargets(state, face, (id) => play(face, id, opening), () => { target = undefined; render(); }));
-      return;
-    }
-
-    const count = cw.offers.length;
-    const pick = cardAction('Pick', () => openCardPick(), blocked, true);
-    pick.setAttribute('data-cards-pick', '');
-    const waiting = el('section', {},
-      el('div', { class: 'nrl-cards-picks' },
-        el('div', {}, el('h3', { text: 'Picks waiting' }),
-          el('p', { text: count ? picksWaitingText(count, cw.starterLeft) : 'No picks waiting.' })),
-        ...(count ? [pick] : [])));
-    if (count > 1) {
-      const preferred = preferredCardOffer(state);
-      const list = el('div', { class: 'nrl-cards-offers' });
-      for (const [index, offer] of cw.offers.entries()) {
-        const open = cardAction(cardOfferLabel(offer, index), () => openCardPick(offer.grant), blocked);
-        open.setAttribute('data-cards-offer', String(offer.grant));
-        if (offer === preferred && offer.kind !== 'starter') open.append(el('span', { class: 'nrl-cards-latest', text: 'Latest' }));
-        list.append(open);
-      }
-      waiting.append(list);
-    } else if (count === 1) {
-      pick.setAttribute('data-cards-offer', String(cw.offers[0]!.grant));
-    }
-    if (count) {
-      const reroll = cw.offers.some(o => o.kind !== 'decree') ? `Next reroll ${fmtMoney(rerollCost(state))}` : 'Decree picks cannot be rerolled.';
-      waiting.append(el('p', { class: 'nrl-card-hint', text: reroll }));
-    }
-    content.append(waiting);
-    if (count && blocked) content.append(cardProblem(blocked));
 
     const opening = state.roguelite?.opening;
+    const left = el('div', { class: 'nrl-in-play-main' });
     if (opening?.confirmed && opening.remaining.length) {
       const cards = [...opening.pack, ...opening.library].filter(card => opening.remaining.includes(card.cardId));
-      const grid = el('div', { class: 'nrl-cards-hand' });
-      for (const [index, card] of cards.entries()) {
-        const face = openingCardView(state, card, index);
-        const box = cardFacts(face, blocked ?? face.refusal);
-        box.setAttribute('data-opening-card', card.cardId);
-        const act = (action: 'take' | 'discard'): void => {
-          const result = useOpeningCard(card.cardId, action);
-          problem = result.ok ? '' : result.reason;
+      const faces = cards.map((card, index) => openingCardView(state, card, index));
+      const face = faces.find(card => card.cardId === selected);
+      const section = el('section', {}, el('h3', { text: `Opening cards · ${cards.length} left` }));
+      const choices = el('div', { class: 'nrl-in-play-opening' });
+      for (const card of faces) {
+        const mini = miniCard(cardWeekFaceView(card, null), { selected: card === face, onSelect: () => {
+          selected = card.cardId;
+          targeting = false;
+          problem = '';
           render();
-        };
-        const take = blocked ?? openingCardAction(state, card.cardId, 'take');
-        if (typeof take === 'string' && take !== (blocked ?? face.refusal)) box.append(cardProblem(take));
-        box.append(el('div', { class: 'nrl-card-buttons' },
-          cardAction('Play', () => {
-            if (face.targets) { target = { face, opening: card.cardId }; render(); }
-            else play(face, undefined, card.cardId);
-          }, blocked ?? face.refusal, true),
-          cardAction('Move to hand', () => act('take'), typeof take === 'string' ? take : null),
-          cardAction('Discard', () => act('discard'), blocked)));
-        grid.append(box);
+          content.querySelector<HTMLElement>('[data-opening-card][aria-pressed="true"]')?.focus({ preventScroll: true });
+        } });
+        mini.setAttribute('data-opening-card', card.cardId);
+        choices.append(mini);
       }
-      content.append(el('section', {}, el('h3', { text: 'Opening cards' }), grid));
+      section.append(choices);
+      if (face) {
+        const refusal = blocked ?? face.refusal;
+        const act = (action: 'play' | 'take' | 'discard', player?: string): void => {
+          targeting = false;
+          const result = useOpeningCard(face.cardId, action, player);
+          problem = result.ok ? '' : result.reason;
+          if (result.ok) selected = undefined;
+          render();
+          (content.querySelector<HTMLElement>('[data-opening-card]') ?? heading).focus({ preventScroll: true });
+        };
+        if (targeting && !refusal && face.targets) {
+          const targets = cardTargets(state, face, id => act('play', id), () => {
+            targeting = false;
+            render();
+            content.querySelector<HTMLElement>('[data-opening-play]')?.focus();
+          });
+          section.append(targets);
+        } else {
+          const take = blocked ?? openingCardAction(state, face.cardId, 'take');
+          const cannotTake = typeof take === 'string' ? take : null;
+          const play = cardAction('Play', () => {
+            if (!face.targets) { act('play'); return; }
+            targeting = true;
+            render();
+            content.querySelector<HTMLElement>('[data-card-target]')?.focus();
+          }, refusal, true);
+          play.setAttribute('data-opening-play', '');
+          section.append(el('div', { class: 'nrl-in-play-selection' },
+            cardFacts(face, refusal),
+            el('div', {},
+              el('div', { class: 'nrl-card-buttons' }, play,
+                cardAction('Move to hand', () => act('take'), cannotTake),
+                cardAction('Discard', () => act('discard'), blocked)),
+              ...(cannotTake && cannotTake !== refusal ? [cardProblem(cannotTake)] : []))));
+        }
+      }
+      left.append(section);
     }
 
-    const hand = cardHandView(state);
-    const grid = el('div', { class: 'nrl-cards-hand' });
-    for (const face of hand) {
-      const box = cardFacts(face);
-      box.setAttribute('data-hand-card', face.cardId);
-      box.append(el('span', { class: 'nrl-card-hint', text: face.hint }));
-      const use = cardAction('Play', () => {
-        if (face.targets) { target = { face }; render(); }
-        else play(face);
-      }, face.refusal, true);
-      use.setAttribute('data-hand-play', String(face.index));
-      const discard = cardAction('Discard', () => {
-        const result = discardHeldCard(face.index);
-        problem = result.ok ? '' : result.reason;
-        render();
-      }, blocked);
-      discard.setAttribute('data-hand-discard', String(face.index));
-      box.append(el('div', { class: 'nrl-card-buttons' }, use, discard));
-      grid.append(box);
-    }
     const active = activeFaces(state).map(({ def, level, text, recruit }) => def
-      ? el('div', { class: 'nrl-card-face' }, cardFace({
+      ? cardFace({
         family: def.family, type: def.type, tier: def.tier,
         title: def.title, ...recruit, effect: text,
+        ...(recruit?.player?.position ? { facts: [[recruit.player.position]] } : {}),
         ...(def.kind === 'decree' ? { promise: 'Rest of season' } : { level: { current: level } }),
-      }))
+      })
       : el('p', { text }));
     const sponsor = cw.sponsorDeal;
     const sponsorDef = sponsor && cardDefById(sponsor.cardId);
     if (sponsor && sponsorDef?.kind === 'sponsor') {
-      active.unshift(el('div', { class: 'nrl-card-face', attrs: { 'data-active-sponsor': '' } }, cardFace({
+      active.unshift(el('div', { attrs: { 'data-active-sponsor': '' } }, cardFace({
         family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
         effect: sponsorProgressLine(state)!, price: { kind: 'pays', amount: sponsor.payout },
       })));
     }
+    active.push(...inPlayBoosters(state).map(({ title, detail }) => el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-booster': '' } },
+      el('strong', { text: title }), ` · ${detail}`)));
+    left.append(el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }),
+      active.length ? el('div', { class: 'nrl-in-play-active' }, ...active) : el('p', { text: 'No active cards.' }),
+      ...(cw.sponsorResult?.season === state.season ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])));
+
     const { count: strikes, log } = cw.strikes;
     const lastStrike = log[log.length - 1];
     const dots = '●'.repeat(Math.min(strikes, 3)) + '○'.repeat(Math.max(0, 3 - strikes));
-    const list = (lines: readonly string[]) => el('ul', {}, ...lines.map(text => el('li', { text })));
-    const history = el('details', {}, el('summary', { text: 'History' }),
-      cw.history.length ? list([...cw.history].reverse().map(h => historyLine(state, h))) : el('p', { text: 'No card activity yet.' }));
+    const history = el('details', { class: 'nrl-in-play-panel' }, el('summary', { text: 'History' }),
+      cw.history.length ? el('ul', {}, ...[...cw.history].reverse().map(entry => el('li', { text: historyLine(state, entry) })))
+        : el('p', { text: 'No card activity yet.' }));
     history.open = historyOpen;
     history.addEventListener('toggle', () => { historyOpen = history.open; });
-    content.append(
-      el('section', {}, el('h3', { text: `Hand (${hand.length}/${CARD_WEEK.HAND_CAP})` }), hand.length ? grid : el('p', { text: 'Take cards to keep them here.' })),
-      el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }),
-        active.length ? el('div', { class: 'nrl-cards-hand' }, ...active) : el('p', { text: 'No active cards.' }),
-        ...(cw.sponsorResult?.season === state.season ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])),
-      el('section', { attrs: { 'data-card-strikes': '' } }, el('h3', { text: 'Strikes this season' }),
-        el('p', {}, el('span', { text: dots, attrs: { 'aria-hidden': 'true' } }), ` ${strikes} ${strikes === 1 ? 'strike' : 'strikes'}`),
-        ...(lastStrike ? [el('p', { text: strikeText(lastStrike, false)
-          + (lastStrike.absorbed ? ' · Strike absorbed' : '') })] : []),
+    content.append(left, el('aside', { class: 'nrl-in-play-side' },
+      el('section', { class: 'nrl-in-play-panel', attrs: { 'data-card-strikes': '' } }, el('h3', { text: 'Strikes this season' }),
+        el('p', {}, el('span', { class: 'nrl-in-play-strike-dots', text: dots, attrs: { 'aria-hidden': 'true' } }),
+          ` ${strikes} ${strikes === 1 ? 'strike' : 'strikes'}`),
+        ...(lastStrike ? [el('p', { text: strikeText(lastStrike, false) + (lastStrike.absorbed ? ' · Strike absorbed' : '') })] : []),
         el('p', { text: `Board patience ${state.boardPatience}/${BOARD.MAX_PATIENCE}` })),
-      history,
-    );
+      staffCards(state), history));
   };
 
+  const unsubscribe = bus.on('state:changed', render);
+  openScreen(screen, () => {
+    unsubscribe();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  }, 'in-play');
   render();
-  const unsubscribe = bus.on('state:changed', () => { if (!target) render(); });
-  return openModal(content, { screen: true, key: 'cards', class: 'nrl-cards-screen', closeButton: true, onRemove: unsubscribe });
+  heading.focus({ preventScroll: true });
+  return screen;
 }
+
+const IN_PLAY_CSS = `
+.nrl-in-play-screen { display: flex; flex-direction: column; min-height: 0; }
+.nrl-in-play-head { position: relative; display: flex; align-items: center; flex: none; min-height: 44px; }
+.nrl-in-play-head h2 { margin: 0; font: 400 1.375rem/1.15 var(--nrl-f-display); text-transform: uppercase; }
+.nrl-in-play-head .nrl-screen-x { top: 0; right: 0; }
+.nrl-in-play-content {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-content: start; gap: 10px;
+  min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: .8125rem; overflow-wrap: anywhere;
+}
+.nrl-in-play-content > p { grid-column: 1 / -1; }
+.nrl-in-play-main, .nrl-in-play-side { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.nrl-in-play-content h3, .nrl-in-play-content summary {
+  margin: 0; color: var(--nrl-text-2); font: 700 .875rem/1.2 var(--nrl-f-label);
+  letter-spacing: .07em; text-transform: uppercase;
+}
+.nrl-in-play-content p { margin: 4px 0; }
+.nrl-in-play-content ul { margin: 4px 0; padding-inline-start: 1rem; }
+.nrl-in-play-panel { border: 1px solid var(--nrl-line); background: var(--nrl-panel); border-radius: 10px; padding: 8px 10px; }
+.nrl-in-play-panel:has(summary) { padding-block: 0; }
+.nrl-in-play-panel summary { cursor: pointer; min-height: 44px; align-content: center; }
+.nrl-in-play-strike-dots { color: var(--nrl-accent); }
+.nrl-in-play-opening { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 5px 6px; }
+.nrl-in-play-selection { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 10px; }
+.nrl-in-play-selection .nrl-cardpart-face { zoom: .85; }
+.nrl-in-play-active { display: grid; gap: 4px; margin-block-start: 5px; }
+.nrl-in-play-active .nrl-cardpart-face {
+  width: 100%; min-height: 0; padding: 0 0 0 3px; border-radius: 6px;
+  background: var(--nrl-cardpart-family); box-shadow: none;
+}
+.nrl-in-play-active .nrl-cardpart-inner {
+  display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 6px;
+  padding: 3px 6px; border-radius: 0 6px 6px 0;
+}
+.nrl-in-play-active :is(.nrl-cardpart-band, .nrl-cardpart-icon, .nrl-cardpart-portrait, .nrl-cardpart-position) { display: none; }
+.nrl-in-play-active .nrl-cardpart-art {
+  display: flex; align-items: center; order: 1; min-height: 0; padding: 2px 0;
+  gap: 4px; background: none;
+}
+.nrl-in-play-active .nrl-cardpart-art :is(.nrl-cardpart-tag, .nrl-cardpart-pips) { position: static; margin: 0; }
+.nrl-in-play-active .nrl-cardpart-body {
+  flex: 1 1 12rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 0;
+}
+.nrl-in-play-active .nrl-cardpart-title { font-size: .8125rem; }
+.nrl-in-play-active .nrl-cardpart-foot { padding: 0; min-height: 0; border: 0; }
+.nrl-in-play-boost { padding: 4px 6px; border-inline-start: 3px solid #b8e64a; background: var(--nrl-panel); }
+@media (max-width: 560px) { .nrl-in-play-content { grid-template-columns: minmax(0, 1fr); } }
+`;

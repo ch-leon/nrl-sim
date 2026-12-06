@@ -66,10 +66,10 @@ export function lastMatchView(state: GameState): LastMatchView | null {
   };
 }
 
-/** Picks waiting with one on show (the HUD chip's count); 0 on a career without the card week. */
-export function cardChipCount(state: GameState): number {
-  const cw = state.cardWeek;
-  return cw?.offers.length ?? 0;
+export function handCountText(state: GameState): string {
+  const hand = state.cardWeek?.hand ?? [];
+  const recovery = hand.filter(card => card.offered.kind === 'recovery').length;
+  return `Hand ${hand.length}/${CARD_WEEK.HAND_CAP} · recovery ${recovery}/${CARD_RECOVERY.HAND_CAP}`;
 }
 
 /** The pick's header line. */
@@ -143,7 +143,7 @@ export function cardWeekPlayer(
   };
 }
 
-function cardWeekFaceView(face: CardFaceView, refusal: string | null): CardView {
+export function cardWeekFaceView(face: CardFaceView, refusal: string | null = face.refusal): CardView {
   const { family, type, tier, kind, title, detail, effect, source, player, price } = face;
   const facts: CardFact[][] = [];
   const hasPlayerFrame = kind === 'player' && player;
@@ -311,7 +311,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       selected = undefined;
       const state = getState();
       if (!state.cardWeek?.offers.some(o => o.grant === showing)) {
-        if (kind === 'match' || cardChipCount(state) === 0) {
+        if (kind === 'match' || !preferredCardOffer(state)) {
           closeModal();
           if (!play) bus.emit('ui:notify', { text: outcome, kind: 'success' });
           return;
@@ -393,7 +393,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
         outcome = 'Pick passed.';
         showing = preferredCardOffer(getState())?.grant;
         selected = undefined;
-        if (!cardChipCount(getState())) { closeModal(); return; }
+        if (!preferredCardOffer(getState())) { closeModal(); return; }
         back();
       }, blocked, true);
       yes.setAttribute('data-card-pass-confirm', '');
@@ -737,22 +737,36 @@ export const CARD_CSS = `
 @media (orientation: portrait) {
   .nrl-card-last-row { grid-template-columns: minmax(0, 1fr) 2rem 2rem 2.5rem 3.5rem; }
 }
-.nrl-cards-content { display: grid; gap: 0.875rem; }
-.nrl-cards-content > h2 { margin: 0; padding-right: 44px; }
-.nrl-cards-content h3 { font-size: 1rem; margin: 0 0 0.375rem; }
-.nrl-cards-content p, .nrl-cards-content ul { margin: 0.25rem 0; }
-.nrl-cards-content ul { padding-left: 1.25rem; }
-.nrl-cards-content li { margin: 0.25rem 0; }
-.nrl-cards-content summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
-.nrl-cards-picks { display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; padding-right: 44px; }
-.nrl-cards-picks .nrl-btn { min-height: 44px; }
-.nrl-cards-offers { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; }
-.nrl-cards-offers .nrl-btn { min-height: 44px; height: auto; white-space: normal; }
 .nrl-cards-latest { margin-left: 0.375rem; font-size: 0.75em; color: var(--nrl-accent); }
-.nrl-cards-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .nrl-card-hint { color: var(--nrl-muted); font-size: 0.8125rem; }
 @media (orientation: portrait) {
-  .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  body:has(.nrl-cards-screen, .nrl-card-pick) .nrl-rotate { display: none; }
+  html.nrl-rotate-on body:has(.nrl-card-pick) .nrl-rotate { display: none; }
+}
+
+.nrl-card-hand-open { background: rgba(5, 7, 13, .93); }
+.nrl-card-hand-open .nrl-card-head { grid-template-columns: minmax(0, 1fr) 1fr 44px; }
+.nrl-card-hand-open .nrl-pick-scroll { display: flex; flex-direction: column; gap: 12px; }
+.nrl-card-hand-open .nrl-pick-bar .nrl-btn { min-width: 46px; min-height: 46px; }
+.nrl-card-hand-open .nrl-pick-bar > .nrl-card-refusal { margin: 4px 0 0; }
+.nrl-card-hand-detail {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; align-items: start;
+  width: min(100%, 660px); margin-inline: auto;
+}
+.nrl-card-hand-detail .nrl-card-face { min-width: 0; }
+.nrl-card-hand-detail .nrl-cardpart-face { zoom: .9; }
+.nrl-card-hand-context {
+  background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px;
+  padding: 8px 12px; overflow-wrap: anywhere; font-size: .8125rem;
+}
+.nrl-card-hand-context :is(p, h3, ul) { margin: 0 0 6px; }
+.nrl-card-hand-context ul { padding-inline-start: 1rem; }
+.nrl-card-hand-choices {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 7px;
+  padding-top: 12px;
+}
+.nrl-card-hand-choices > button { min-width: 44px; min-height: 44px; }
+@media (max-width: 560px) {
+  .nrl-card-hand-detail { gap: 8px; }
+  .nrl-card-hand-detail:has(.nrl-card-targets) { grid-template-columns: minmax(0, 1fr); }
 }
 `;
