@@ -57,7 +57,7 @@ function priceRow(cost: Readonly<Record<string, number>>, was?: Readonly<Record<
 let selectedDrill: DrillId | null = null;
 
 /** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
-export function openDrillsScreen(back?: () => void): HTMLElement | null {
+export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
   ensureLoopStyles();
@@ -65,7 +65,9 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
 
   let picked: string[] = [];
   let message = '';
-  if (selectedDrill && !drillDef(selectedDrill)) selectedDrill = null;
+  // A shortcut picks the drill in this visit only; remember explicit choices as before.
+  let activeDrill = first ?? selectedDrill;
+  if (activeDrill && !drillDef(activeDrill)) activeDrill = null;
 
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank' });
   const drillsCol = el('div', { class: 'nrl-drills-list', attrs: { role: 'radiogroup', 'aria-label': 'Drills' } });
@@ -82,7 +84,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     const s = getState();
     const unlocked = drillUnlocked(s.facilities, drill);
     const why = drillLockText(s, drill);
-    const on = drill.id === selectedDrill;
+    const on = drill.id === activeDrill;
     const price = drillPriceView(drill, drillClub(s));
     const tile = el('button', {
       class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${unlocked ? '' : ' nrl-drills-locked'}`,
@@ -94,7 +96,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-drill-why': '' } })] : []));
     tile.addEventListener('click', () => {
       if (!unlocked) { message = `${drill.name}: build a ${FACILITY_CATALOG[drill.building].name} to unlock it.`; render(); return; }
-      if (selectedDrill !== drill.id) { selectedDrill = drill.id; picked = []; }
+      if (activeDrill !== drill.id) { activeDrill = selectedDrill = drill.id; picked = []; }
       message = '';
       render();
     });
@@ -136,7 +138,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     if (!clubLoopOn(s)) return;
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
     drillsCol.replaceChildren(...DRILLS.map(drillTile));
-    const drill = selectedDrill ? drillDef(selectedDrill) : undefined;
+    const drill = activeDrill ? drillDef(activeDrill) : undefined;
     const club = drillClub(s);
     if (!drill) {
       playersCol.replaceChildren(el('p', { class: 'nrl-screen-empty', text: 'Pick a drill to see who’s up for it.' }));
@@ -171,8 +173,8 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
 
   /** The confirm step: the preview the rules took, with Confirm and Cancel. */
   function review(): void {
-    if (!selectedDrill) return;
-    const captured = captureDrillPreview(selectedDrill, picked);
+    if (!activeDrill) return;
+    const captured = captureDrillPreview(activeDrill, picked);
     if (!captured.ok) { message = captured.message; render(); return; }
     openConfirm(captured.preview);
   }
@@ -232,7 +234,7 @@ export function openDrillsScreen(back?: () => void): HTMLElement | null {
     done.focus();
   }
 
-  const lead = back ? [backButton('Squad', back)] : [];
+  const lead = back ? [backButton(backLabel, back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '' } },
     screenHead('Drills', { lead, sub, controls: [clear, run] }),
     bar,

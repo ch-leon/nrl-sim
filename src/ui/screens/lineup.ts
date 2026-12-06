@@ -33,7 +33,8 @@ import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, positionFit,
   resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
-import { squadMore, squadTabs, squadViewSeg } from './squad';
+import { squadMore, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
+import { clubLoopOn } from '../../systems/clubLoop';
 import { ensureScreenStyles } from './recruit';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
@@ -125,9 +126,9 @@ const LINEUP_CSS = `
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
-/* The header (30): Squad / Recruit, Roles, the line, Pitch / List, Swap, Auto pick, ⋯. */
+/* The header (30): Squad / Recruit, Roles and Training, the line, Pitch / List, Swap, Auto pick, ⋯. */
 .nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
-.nrl-lineup [data-lineup-roles] { flex: 0 0 auto; }
+.nrl-lineup .nrl-lineup-extras { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
 .nrl-btn[data-swap-start][aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nrl-accent); color: var(--nrl-accent); }
@@ -167,8 +168,20 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) .nrl-screen-titles .nrl-screen-sub { grid-column: 1 / 3; }
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
-  .nrl-lineup .nrl-screen-head [data-lineup-roles] { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; min-height: 36px; height: 36px; position: relative; }
-  .nrl-lineup .nrl-screen-head [data-lineup-roles]::after { content: ''; position: absolute; inset: -4px -2px; }
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
+}
+/* 761–900 (844×390 with its safe bands): Roles and Training share the summary's row too, or the line is left 39px wide. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 2px 6px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-titles { display: contents; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) .nrl-screen-titles .nrl-screen-sub { grid-row: 2; grid-column: 1 / 3; min-width: 0; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras) > .nrl-screen-tools { grid-row: 1; grid-column: 2 / -1; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools { max-width: none; } /* recruit.ts caps it at 60%, which would leave a gap in the grid area */
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-row: 2; grid-column: 3; justify-self: end; align-self: center; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn { min-height: 36px; height: 36px; position: relative; }
+  .nrl-lineup .nrl-lineup-extras > .nrl-btn::after { content: ''; position: absolute; inset: -4px -2px; }
 }
 @media (max-width: 560px) {
   .nrl-lineup .nrl-screen-head { grid-template-columns: minmax(0, 1fr); }
@@ -176,7 +189,11 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) { grid-template-columns: minmax(0, 1fr) max-content; }
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) .nrl-screen-titles .nrl-screen-sub { grid-column: 1; }
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) > .nrl-screen-tools { grid-row: 3; grid-column: 1 / -1; }
-  .nrl-lineup .nrl-screen-head [data-lineup-roles] { grid-column: 2; }
+  .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-column: 2; }
+  /* Roles and Training together would squeeze the line at Larger text: they take their own row under it, the controls the row after. */
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) .nrl-screen-titles .nrl-screen-sub { grid-column: 1 / -1; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) .nrl-lineup-extras { grid-row: 3; grid-column: 1 / -1; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) > .nrl-screen-tools { grid-row: 4; }
   .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
@@ -647,7 +664,7 @@ export function openLineupScreen(): void {
   const rolesBtn = button('Roles', () => openRolesPicker(rolesBtn), { class: 'nrl-btn-outline' });
   rolesBtn.setAttribute('data-lineup-roles', '');
   // Roles lives in the title block, not the controls row, which is full at 844×390 with the safe bands.
-  const head = screenHead('', { lead: [squadTabs('lineup'), rolesBtn], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
+  const head = screenHead('', { lead: [squadTabs('lineup'), el('div', { class: 'nrl-lineup-extras' }, rolesBtn, ...(clubLoopOn(getState()) ? [squadTrainingButton('pitch')] : []))], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, squadMore()] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },

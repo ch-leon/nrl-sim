@@ -5,7 +5,7 @@
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
-import { button, el, hintScroll, openScreen, screenHead, segmented } from '../dom';
+import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
 import { bus } from '../../core/events';
 import { save } from '../../core/save';
@@ -35,7 +35,7 @@ import { GEAR } from '../../data/gear';
 import { wornGear } from '../../systems/gear';
 import { balanceRow, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { openKitBagScreen } from './kitBag';
-import { openDrillsScreen } from './drills';
+import { ensureDrillStyles, openDrillsScreen } from './drills';
 import { openMissionsScreen } from './missions';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
@@ -164,6 +164,36 @@ export function squadMore(): HTMLButtonElement {
     document.addEventListener('keydown', onKey);
   }
   return btn;
+}
+
+/** Named route from Squad (List and Pitch): choose the weekly emphasis or spend on a drill. */
+export function squadTrainingButton(view: 'list' | 'pitch' = 'list'): HTMLButtonElement {
+  const open = (): void => {
+    ensureDrillStyles();
+    const current = getState().training?.focus ?? 'balanced';
+    const close = button('Close', () => { closeModal(); entry.focus(); }, { class: 'nrl-btn-outline' });
+    const drills = button('Open Drills', () => { closeModal(); openDrillsScreen(() => openSquadScreen(view)); }, { class: 'nrl-btn-primary' });
+    drills.setAttribute('data-training-drills', '');
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', 'data-squad-training-dialog': '' } },
+      el('h2', { text: 'Training' }),
+      el('div', { class: 'nrl-drills-dlist' },
+        el('p', { class: 'nrl-drills-status', text: `Weekly focus: ${focusLabel(current)}. Free; changes what the squad works on each week.` }),
+        el('div', { class: 'nrl-squad-focus', attrs: { role: 'group', 'aria-label': 'Weekly training focus' } },
+          ...TRAINING_FOCI.map(f => {
+            const pick = button(focusLabel(f), () => { setTrainingFocus(f); save(getState()); closeModal(); entry.focus(); });
+            pick.setAttribute('aria-pressed', String(f === current));
+            pick.setAttribute('data-training-focus', f);
+            pick.title = focusLine(f);
+            return pick;
+          })),
+        el('p', { class: 'nrl-drills-status', text: 'Drills: spend Electrolytes or Smarts to train selected players now.' })),
+      el('div', { class: 'nrl-drills-actions' }, close, drills)), { region: true, class: 'nrl-drills-modal' });
+    close.focus();
+  };
+  const entry = button('Training', open, { class: 'nrl-btn-outline' });
+  entry.setAttribute('aria-haspopup', 'dialog');
+  entry.setAttribute('data-squad-training', '');
+  return entry;
 }
 
 // ── Sorting ─────────────────────────────────────────────────────────────────
@@ -345,7 +375,7 @@ function openSquadList(): void {
   let fitted = 0;
   const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
-  const head = screenHead('', { lead: [squadTabs('squad')], sub, controls: [squadViewSeg('list'), sort.button, squadMore()] });
+  const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton()] : [])], sub, controls: [squadViewSeg('list'), sort.button, squadMore()] });
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-squad' }, head,
     ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list);
   // openScreen closes any other open screen (running its teardown) first.
@@ -375,6 +405,9 @@ function ensureSquadStyles(): void {
 
 /** The list's stylesheet (SuperCOOKED 31). */
 export const SQUAD_CSS = `
+/* On phones, shorten the summary before squeezing any tap target off the row. */
+.nrl-squad .nrl-screen-titles:has([data-squad-training]) > .nrl-screen-sub { min-width: 0; }
+.nrl-squad [data-squad-training] { flex: 0 0 auto; }
 /* Sized for a notched phone on its side too (844 less its safe bands): the name gives way first. */
 .nrl-squad .nrl-squad-list { --nrl-squad-cols: 36px minmax(7rem, 1fr) 2.75rem 5rem repeat(4, 2.5rem) 4.5rem 3.75rem; }
 .nrl-squad-list > .nrl-row, .nrl-squad-group { display: grid; grid-template-columns: var(--nrl-squad-cols); align-items: center; column-gap: 8px; }
