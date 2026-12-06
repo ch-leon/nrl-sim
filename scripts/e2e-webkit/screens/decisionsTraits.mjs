@@ -52,6 +52,8 @@ export async function runDecisionsTraits(browser) {
       await page.locator('.nrl-tutorial-skip').tap();
       await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       await page.locator(SHEET_EXIT).tap();
+      const installHint = page.locator('.nrl-toast').filter({ hasText: 'Add to Home Screen' });
+      if (await installHint.isVisible()) await installHint.tap();
       const playerId = await page.evaluate(async ({ size, scale }) => {
         const root = document.documentElement;
         root.style.setProperty('--nrl-text-scale', String(scale));

@@ -409,7 +409,7 @@ export const PLAYER_CSS = `
 .nrl-spend-capped { position: absolute; top: 12px; right: 10px; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-spend-left { font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); }
 /* Trait faces wrap into the scrollable tab, with room for the full trait copy. */
-.nrl-player-traits { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 2px 0 8px; }
+.nrl-player-traits { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 2px 0 8px; }
 .nrl-player-trait .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-player:has(> [data-player-panel="traits"]) .nrl-back { min-height: 44px; }
 /* Deal: his jobs in the side, then the contract card with its deals. */

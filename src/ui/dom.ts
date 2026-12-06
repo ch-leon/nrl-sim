@@ -1857,7 +1857,7 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; }
 .nrl-event-text { margin: 6px 0; line-height: 1.35; font-size: 0.8125rem; color: var(--nrl-text); }
 .nrl-event-later.nrl-btn { min-height: 44px; margin-top: auto; }
-.nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; }
+.nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
 .nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; }
 .nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
