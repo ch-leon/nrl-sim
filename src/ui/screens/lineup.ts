@@ -190,6 +190,10 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) .nrl-screen-titles .nrl-screen-sub { grid-column: 1; }
   .nrl-lineup .nrl-screen-head:has([data-lineup-roles]) > .nrl-screen-tools { grid-row: 3; grid-column: 1 / -1; }
   .nrl-lineup .nrl-screen-head .nrl-lineup-extras { grid-column: 2; }
+  /* Roles and Training together would squeeze the line at Larger text: they take their own row under it, the controls the row after. */
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) .nrl-screen-titles .nrl-screen-sub { grid-column: 1 / -1; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) .nrl-lineup-extras { grid-row: 3; grid-column: 1 / -1; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-lineup-extras > :nth-child(2)) > .nrl-screen-tools { grid-row: 4; }
   .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-pitch-lane-label { flex-basis: 2.9rem; }
