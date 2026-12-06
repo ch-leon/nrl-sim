@@ -23,6 +23,7 @@ export function openCardHand(): void {
   let selected = 0;
   let targeting = false;
   let problem = '';
+  let outcome = '';
 
   const render = (): void => {
     const state = getState();
@@ -33,6 +34,7 @@ export function openCardHand(): void {
     choices.replaceChildren();
     choices.hidden = !face || (targeting && !!face.targets && !face.refusal);
     bar.replaceChildren();
+    if (outcome) scroll.append(el('p', { class: 'nrl-card-outcome', text: outcome, attrs: { role: 'status' } }));
     if (problem) scroll.append(el('p', { class: 'nrl-card-problem', text: problem, attrs: { role: 'alert' } }));
     if (!face) {
       scroll.append(el('p', { text: 'Take cards to keep them here.' }));
@@ -44,6 +46,8 @@ export function openCardHand(): void {
       targeting = false;
       const result = action === 'play' ? playChosenCard('hand', face.index, targetId) : discardHeldCard(face.index);
       problem = result.ok ? '' : result.reason;
+      outcome = result.ok ? result.outcome : '';
+      scroll.scrollTop = 0;
       render();
       heading.focus({ preventScroll: true });
     };
@@ -71,6 +75,7 @@ export function openCardHand(): void {
         const mini = miniCard(cardWeekFaceView(card, null), { selected: card.index === selected, onSelect: () => {
           selected = card.index;
           problem = '';
+          outcome = '';
           render();
           scroll.scrollTop = 0;
           choices.querySelector<HTMLElement>(`[data-hand-select="${selected}"]`)?.focus({ preventScroll: true });

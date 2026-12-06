@@ -743,7 +743,7 @@ export const CARD_CSS = `
   html.nrl-rotate-on body:has(.nrl-card-pick) .nrl-rotate { display: none; }
 }
 
-.nrl-card-hand-open { background: rgba(5, 7, 13, .93); }
+.nrl-card-hand-open { z-index: 61; background: rgba(5, 7, 13, .93); }
 .nrl-card-hand-open .nrl-card-head { grid-template-columns: minmax(0, 1fr) 1fr 44px; }
 .nrl-card-hand-open .nrl-pick-scroll { display: flex; flex-direction: column; gap: 12px; }
 .nrl-card-hand-open .nrl-pick-bar .nrl-btn { min-width: 46px; min-height: 46px; }
