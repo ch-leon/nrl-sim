@@ -222,8 +222,8 @@ describe('who can go and what it costs', () => {
     await careerAt(6);
     arm();
     const more = missionsView(getState()).more.find(m => m.missionId === 'showAndTell')!;
-    expect(more).toMatchObject({ name: 'Show and Tell', how: 'Turns up the week after an outreach day.',
-      terms: '1 week away · 45 Snags · +90 supporters', needs: 'Needs a Canteen.', missing: false });
+    expect(more).toMatchObject({ name: 'Show and Tell', how: 'Can turn up the week after an outreach day, from Week 5.',
+      terms: '1 week away · 45 Snags · +90 supporters', needs: 'In place: Canteen.', missing: false });
   });
 });
 
