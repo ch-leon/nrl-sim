@@ -98,6 +98,13 @@ describe('the screen', () => {
     expect(why('nanDay')).toBe('Needs a Grandstand');
     expect(why('karaoke')).toBe('Needs 1,800 supporters');
     expect(q('[data-outreach-day="nanDay"]')!.textContent).toContain('+60 supporters');
+    const autographs = q('[data-outreach-day="autographs"]')!;
+    expect(autographs.attrs['aria-label']).toBe('Outreach day, Autographs at the Servo, 30 Snags');
+    expect(autographs.attrs['aria-disabled']).toBe('true');
+    autographs.click();
+    expect(autographs.attrs['aria-pressed']).toBe('true');
+    expect(q('[data-supporters-book]')!.disabled).toBe(true);
+    expect(text('[data-supporters-status]')).toBe('Needs a Sponsor Board');
   });
 
   it('a resting day says for how long', () => {
