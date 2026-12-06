@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+
+const squad = '.nrl-screen-region[data-screen-key="squad"]';
+const view = (id) => `.nrl-screen-region [data-squad-view="${id}"]`;
+const dockSquad = '.nrl-nav > [data-screen="squad"]';
+const controls = [
+  ...['pitch', 'cards', 'list'].map(view),
+  ...['.nrl-sq-tabs [data-seg="squad"]', '.nrl-sq-tabs [data-seg="recruit"]',
+    '[data-squad-training]', '[data-sort-menu]', '[data-squad-more]'].map(selector => `${squad} ${selector}`),
+];
+
+async function startClub(page, cardWeek = false) {
+  await page.clock.setFixedTime(new Date(cardWeek ? 573 * 4294967296 + 7 : 552321272));
+  await page.goto(BASE);
+  await setupStep(page);
+  if (cardWeek) await page.locator('[data-nrl-card-week]').check();
+  await page.locator('[data-nrl-start]').tap();
+  await confirmStartingLeague(page);
+  await page.locator('[data-expansion-work]').tap();
+  await page.locator('.nrl-tutorial-skip').tap();
+  await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+}
+
+async function checkCards(page, inset) {
+  assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await reachProblems(page, squad, controls), []);
+  const geometry = await page.locator(squad).evaluate(sheet => {
+    const list = sheet.querySelector('.nrl-squad-card-list');
+    const cards = [...list.querySelectorAll('[data-squad-card]')];
+    const sheetBox = sheet.getBoundingClientRect();
+    const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
+    return {
+      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth || list.scrollWidth > list.clientWidth,
+      clipped: cards.filter(card => {
+        const body = card.querySelector('.nrl-cardpart-body');
+        const rect = card.getBoundingClientRect();
+        return rect.width < 44 || rect.height < 44 || body.scrollWidth > body.clientWidth ||
+          body.getBoundingClientRect().bottom > rect.bottom;
+      }).map(card => card.dataset.squadCard),
+      ids: cards.map(card => card.dataset.squadCard).sort(),
+      players: window.__nrlState().squad.map(player => player.id).sort(),
+    };
+  });
+  assert.ok(geometry.left >= inset && geometry.right >= inset && geometry.dockGap >= 0, JSON.stringify(geometry));
+  assert.equal(geometry.horizontalOverflow, false);
+  assert.deepEqual(geometry.clipped, []);
+  assert.deepEqual(geometry.ids, geometry.players);
+  const viewport = page.viewportSize();
+  for (const selector of controls) {
+    const bounds = await page.locator(selector).boundingBox();
+    assert.ok(bounds?.width >= 44 && bounds.height >= 44, `${selector} is smaller than 44×44`);
+    assert.ok(bounds.x >= inset && bounds.x + bounds.width <= viewport.width - inset, `${selector} crosses a safe inset`);
+  }
+}
+
+async function checkWeekRecovery(context, reduced) {
+  await context.addInitScript(() => {
+    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  await startClub(page, true);
+  const id = await page.evaluate(() => {
+    const state = window.__nrlState();
+    const id = state.lineup.starters[0];
+    state.cardWeek.weeklyFatigue = { [id]: 72 };
+    return id;
+  });
+  await page.locator(dockSquad).tap();
+  const meter = page.locator(`[data-squad-card="${id}"] [data-weekly-fatigue="${id}"]`);
+  assert.equal(await meter.getAttribute('aria-valuenow'), '72');
+  const recovery = await page.evaluate((id) => {
+    const animate = Element.prototype.animate;
+    const captured = [];
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      const meter = this.closest(`[data-weekly-fatigue="${id}"]`);
+      if (meter?.closest('[data-squad-card]')) captured.push({ animation, value: Number(meter.getAttribute('aria-valuenow')) });
+      return animation;
+    };
+    try {
+      // Capture the card's animation even when kick-off closes Squad in this turn.
+      document.querySelector('.nrl-dock-advance').click();
+      document.querySelector('[data-advance-confirm]')?.click();
+      const match = captured.find(({ animation }) => animation.id === 'card-fatigue-bar');
+      return match && { value: match.value, frames: match.animation.effect.getKeyframes() };
+    } finally {
+      Element.prototype.animate = animate;
+    }
+  }, id);
+  assert.ok(recovery && recovery.value < 72, 'week start animates the reduced value on the Squad card');
+  assert.equal(recovery.frames.some(frame => 'width' in frame), !reduced);
+  assert.equal(recovery.frames.some(frame => 'opacity' in frame), reduced);
+}
+
+export async function runSquadCards(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'squad-cards');
+  mkdirSync(out, { recursive: true });
+  let failures = 0;
+  for (const [width, height, inset] of [[844, 390, 47], [667, 375, 0]]) {
+    const context = await browser.newContext({
+      viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: IPHONE_UA,
+    });
+    await context.addInitScript((inset) => {
+      localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.setProperty('--nrl-safe-l', `${inset}px`);
+        document.documentElement.style.setProperty('--nrl-safe-r', `${inset}px`);
+        document.documentElement.style.setProperty('--nrl-safe-b', inset ? '21px' : '0px');
+      });
+    }, inset);
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const tap = (selector) => page.locator(selector).tap();
+    try {
+      await startClub(page);
+      if (await page.locator('.nrl-screen-region').count()) await tap(SHEET_EXIT);
+      for (const size of ['normal', 'large', 'larger']) {
+        if (size !== 'normal') {
+          await tap(SHEET_EXIT);
+          await tap('.nrl-nav [data-nav-more]');
+          await tap('.nrl-nav-sheet [data-screen="settings"]');
+          await tap(`.nrl-settings-textsize [data-seg="${size}"]`);
+          await tap('.nrl-settings-modal .nrl-screen-x');
+          await page.waitForFunction(id => document.documentElement.dataset.textSize === id, size);
+        }
+        await tap(dockSquad);
+        await page.locator(`${squad} [data-squad-card]`).first().waitFor();
+        await checkCards(page, inset);
+        if (size !== 'large') await page.screenshot({ path: join(out, `${width}x${height}-${size}.png`), animations: 'disabled' });
+      }
+      await tap('[data-sort-menu]');
+      await tap('[data-sort="age"]');
+      const rosterOrder = (attr) => page.locator(`${squad} .nrl-grid-body`).evaluate((list, attr) =>
+        [...list.querySelectorAll(`[data-group], [${attr}]`)].map(node => node.getAttribute('data-group') ?? node.getAttribute(attr)), attr);
+      const cardOrder = await rosterOrder('data-squad-card');
+      const card = page.locator(`${squad} [data-squad-card]`).first();
+      const id = await card.getAttribute('data-squad-card');
+      await card.tap();
+      await page.locator(`[data-player-page="${id}"]`).waitFor();
+      await tap('.nrl-player-modal .nrl-back');
+      await tap(view('pitch'));
+      await page.locator('.nrl-lineup-field').waitFor();
+      assert.deepEqual(await reachProblems(page, '.nrl-lineup', ['pitch', 'cards', 'list'].map(view)), []);
+      await tap(view('list'));
+      assert.deepEqual(await rosterOrder('data-row-player'), cardOrder);
+      assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(await reachProblems(page, squad, controls), []);
+      await tap(SHEET_EXIT);
+      await tap(dockSquad);
+      assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
+      await page.reload();
+      await tap('[data-nrl-continue-1]');
+      await tap(dockSquad);
+      assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
+      await tap(view('cards'));
+      await page.locator(`${squad} [data-squad-card]`).first().waitFor();
+      console.log(`ok Squad Cards ${width}×${height} at Normal, Large and Larger`);
+    } catch (error) {
+      failures++;
+      console.log(`FAIL Squad Cards ${width}×${height} — ${error.message}`);
+      await page.screenshot({ path: join(out, `failure-${width}x${height}.png`), animations: 'disabled' }).catch(() => {});
+    } finally {
+      await context.close();
+    }
+
+    const reduced = width === 667;
+    const cardWeek = await browser.newContext({
+      viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
+      reducedMotion: reduced ? 'reduce' : 'no-preference',
+    });
+    await cardWeek.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    try {
+      await checkWeekRecovery(cardWeek, reduced);
+      console.log(`ok Squad Cards week-start fatigue ${reduced ? 'cross-fades' : 'drops'}`);
+    } catch (error) {
+      failures++;
+      console.log(`FAIL Squad Cards week-start fatigue at ${width}×${height} — ${error.message}`);
+    } finally {
+      await cardWeek.close();
+    }
+  }
+  return failures;
+}

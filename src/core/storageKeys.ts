@@ -62,6 +62,8 @@ export const LOG_MODE_KEY = 'nrlsim.logMode';
 export const RECRUIT_VIEW_KEY = 'nrlsim.recruitView';
 /** Build's Cards / List preference on this device. */
 export const BUILD_VIEW_KEY = 'nrlsim.buildView';
+/** Squad's Pitch / Cards / List preference on this device. */
+export const SQUAD_VIEW_KEY = 'nrlsim.squadView';
 
 /** Original payloads preserved before migration/repair, scoped to a slot and career. */
 export function recoveryKey(slot: number): string {
