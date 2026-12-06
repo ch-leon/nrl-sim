@@ -15,6 +15,7 @@ import { advanceWeekAsTapped, registerAllSystems } from '../../../src/qa/soak';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { SPONSOR_GAGS } from '../../../src/data/sponsorCopy';
 import { SPONSOR_IDS, SPONSORS } from '../../../src/data/sponsors';
+import { settleMissionOffers } from '../../../src/systems/missionOffers';
 import { questDerbyRival } from '../../../src/systems/sponsorQuests';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
@@ -94,6 +95,32 @@ afterEach(() => {
 });
 
 describe('the screen', () => {
+  it('explains lunch on eligible sponsor rows and opens the invitation from the sponsor that asks', () => {
+    install({ snags: 50, unlockAll: true, physio: true, sponsors: { steps: { crackinBacks: 2 } } });
+    openSponsorsScreen();
+    expect(row('crackinBacks').querySelector('[data-sponsor-lunch]')?.textContent).toContain('half-full bar, at least 2 steps to go and a free sign space');
+    expect(row('dazzasUtes').querySelector('[data-sponsor-lunch]')).toBeNull();
+    expect(q('[data-sponsor-lunch-offer]')).toBeNull();
+
+    const offered = settleMissionOffers(getState(), { final: false, longInjury: false }).state;
+    loadState(offered);
+    expect(row('crackinBacks').querySelector('[data-sponsor-lunch]')?.textContent).toBe('The Long Lunch invitation · take it by Week 8 · up to 2 steps');
+    expect(row('studsAndDuds').querySelector('[data-sponsor-lunch]')?.textContent).not.toContain('invitation');
+    expect(body().querySelectorAll('[data-sponsor-lunch-offer]').map(n => n.attrs['data-sponsor-lunch-offer'])).toEqual(['crackinBacks']);
+    q('[data-sponsor-lunch-offer="crackinBacks"]')!.click();
+    const card = q('[data-mission-offer="longLunch"]')!;
+    expect(card.attrs.tabindex).toBe('-1');
+    expect(card.words()).toContain('Crackin\' Backs Physio has booked a table');
+    expect(card.querySelector('[data-term-by]')!.words()).toContain('Week 8');
+    expect(q('[data-back]')!.words()).toContain('Sponsors');
+    q('[data-back]')!.click();
+    expect(row('crackinBacks').attrs['aria-checked']).toBe('true');
+
+    loadState(settleMissionOffers(offered, { final: true, longInjury: false }).state);
+    expect(q('[data-sponsor-lunch-offer]')).toBeNull();
+    expect(row('crackinBacks').querySelector('[data-sponsor-lunch]')?.textContent).not.toContain('invitation');
+  });
+
   it('shows the sign spaces, what the next level adds, the Snags and this week\'s sit-down', () => {
     install();
     expect(clubMatchBase(getState())).toBe(8000);
