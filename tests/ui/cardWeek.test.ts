@@ -90,6 +90,9 @@ it('shares the card face and ordered screen reader label across pick, hand and a
   const face = priced as unknown as StubNode;
   expect(face.querySelector('.nrl-cardpart-price')!.textContent).toBe('$16k');
   expect(face.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Cash, Common, Cash injection, $16,000');
+  // The wrapper names the card for the Play, Discard and Take buttons beside it.
+  expect(face.getAttribute('role')).toBe('group');
+  expect(face.getAttribute('aria-label')).toBe('Cash injection');
 });
 
 it('keeps Grey out of player-readable card text', () => {

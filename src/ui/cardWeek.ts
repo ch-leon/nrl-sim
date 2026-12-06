@@ -165,11 +165,15 @@ export function cardFacts(face: CardFaceView, refusal = face.refusal): HTMLEleme
   }
   const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor'].includes(kind);
   const upgrading = face.upgrade && face.level > 1 && face.refusal !== 'That card is already Level III.';
-  return el('div', { class: 'nrl-card-face' }, cardFace({
+  return el('div', { class: 'nrl-card-face', attrs: { role: 'group', 'aria-label': title } }, cardFace({
     family, type, tier, title: hasPlayerFrame ? player.name : title,
     ...(hasPlayerFrame ? { player: cardWeekPlayer(player, player.overall, title) } : {}),
     ...(source ? { ribbon: `From ${source}` } : {}),
-    ...(hasLevel ? { level: { current: upgrading ? (face.level - 1) as 1 | 2 : face.level, upgrading } } : {}),
+    ...(hasLevel ? { level: {
+      current: upgrading ? (face.level - 1) as 1 | 2 : face.level, upgrading,
+      // A player or cash duplicate with no held copy goes to the hand and can be refused when it is full.
+      takesSlot: kind === 'player' || kind === 'cash',
+    } } : {}),
     facts, effect,
     promise: CARD_PROMISE[kind],
     price: { kind: 'cash', amount: price },
