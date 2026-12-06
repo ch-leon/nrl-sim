@@ -30,6 +30,9 @@ async function reload(page) {
   await continueCareer(page, raw);
 }
 async function open(page, edition = 'showground') {
+  // A booked contest presents itself at its week; if its entry is already up, the dock is covered
+  // (a tap on League then waits out the 30s). Use it as it is.
+  if (await page.locator('[data-challenge-start]').waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
   await openNav(page, 'fixtures');
   await page.locator(`[data-challenge-open="${edition}"]`).click();
   await page.locator(DIALOG).waitFor();
@@ -91,13 +94,28 @@ async function advance(page, inspectMatch) {
   const next = () => page.waitForFunction(n => {
     if (document.querySelector('[data-skip-events]')) return 'event';
     if (document.querySelector('[data-ask-proceed]')) return 'ask';
+    // A won match can leave a Card Week match pick waiting; it opens over Play week and holds it.
+    if (document.querySelector('[data-card-pick]')) return 'pick';
     if (document.querySelector('.nrl-mo-controls [data-skip-pill]')) return 'match';
     return window.__nrlState().competitions.calendar.elapsedIntervals > n ? 'done' : false;
   }, s.competitions.calendar.elapsedIntervals, { timeout: 60000 }).then(h => h.jsonValue());
   let stage = await next();
-  while (stage === 'ask' || stage === 'event') {
+  for (let picks = 0; stage === 'ask' || stage === 'event' || stage === 'pick'; ) {
     // This journey deliberately advances past unrelated optional entries.
-    await page.locator(stage === 'event' ? '[data-skip-events]' : '[data-ask-proceed]').click();
+    if (stage === 'pick') {
+      // The pick stays waiting (the Cards tab keeps its badge). Close it with its own close button,
+      // then press Play week again only if the week has not already advanced.
+      if (++picks > 3) throw new Error('A Card Week pick kept reopening over Play week');
+      // A plain DOM click: a Playwright tap would run the startMickPreset locator handler first, which closes the pick itself.
+      await page.evaluate(() => document.querySelector('.nrl-card-modal:has([data-card-pick]) .nrl-screen-x')?.click());
+      await page.locator('[data-card-pick]').waitFor({ state: 'detached' });
+      if ((await state(page)).competitions.calendar.elapsedIntervals === s.competitions.calendar.elapsedIntervals) {
+        await openNav(page, 'club');
+        await page.locator('[data-hud="advance"]').click();
+      }
+    } else {
+      await page.locator(stage === 'event' ? '[data-skip-events]' : '[data-ask-proceed]').click();
+    }
     stage = await next();
   }
   if (stage === 'match') {
