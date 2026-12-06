@@ -1841,48 +1841,34 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
 
-/* ── A decision card (#75, #338, #346): the story, its deadline, a row per choice ── */
-.nrl-event-card { margin: 0 0 8px; }
-.nrl-event-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; padding-right: 44px; }
-/* SuperCOOKED 56: the title big in Archivo over its deadline line; the choices as ringed cards with pills. */
-.nrl-event-head { flex-direction: column; align-items: flex-start; gap: 4px; }
-.nrl-event-title { font-family: var(--nrl-f-display); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; text-transform: uppercase; line-height: 1; }
-/* The deadline wraps (#345: it was cut off at "…or it's "Ban the t"). */
-.nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; overflow-wrap: anywhere; }
-.nrl-event-text { margin: 8px 0 10px; overflow-wrap: anywhere; line-height: 1.45; font-size: 0.9375rem; color: var(--nrl-text); }
-.nrl-event-choices { display: flex; flex-direction: column; gap: 8px; }
-.nrl-btn.nrl-event-choice {
-  flex: 1 1 auto;
-  width: 100%;
-  height: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 10px 12px;
-  background: var(--nrl-panel);
-  border: 1px solid var(--nrl-line);
-  border-radius: 14px;
-  text-align: left;
-  text-transform: none;
-  letter-spacing: 0;
-  white-space: normal;
-  min-height: 48px;
+/* The decision and deadline sit beside two choice cards, or above them on narrow screens. */
+.nrl-event-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 32px 6px 4px; }
+.nrl-event-story { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.nrl-event-head { display: grid; gap: 4px; }
+.nrl-event-title { font-family: var(--nrl-f-display); font-size: 1.25rem; text-transform: uppercase; line-height: 1.1; }
+.nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; }
+.nrl-event-text { margin: 6px 0; line-height: 1.35; font-size: 0.8125rem; color: var(--nrl-text); }
+.nrl-event-later.nrl-btn { min-height: 44px; margin-top: auto; }
+.nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
+.nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
+.nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
+.nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
+@media (hover: hover) and (pointer: fine) {
+  .nrl-event-choice:not(:disabled):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
 }
-@media (hover: hover) and (pointer: fine) { .nrl-btn.nrl-event-choice:hover:not(:disabled) { background: var(--nrl-raised-hover); } }
-.nrl-btn.nrl-event-choice:active:not(:disabled) { background: var(--nrl-raised-hover); }
-.nrl-event-choice-label { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; color: var(--nrl-text); }
-/* #346: what's sure and each risk are pills of their own, so a risk never reads as a sure cost. */
-.nrl-event-choice-hint, .nrl-event-choice-risk {
-  font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; text-transform: none;
-  padding: 3px 8px; border-radius: 10px; border: 1px solid; max-width: 100%; box-sizing: border-box;
+@media (max-width: 560px) {
+  .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
+  .nrl-event-story { padding-right: 44px; }
 }
-/* Green only for the "Sure:" beside a risk; a choice with no gamble has the plain pill, gains and costs alike. */
-.nrl-event-choice-hint { color: var(--nrl-text-2); background: var(--nrl-raised); border-color: var(--nrl-line); }
-.nrl-event-choice-hint.nrl-event-choice-sure { color: var(--nrl-pos); background: color-mix(in srgb, var(--nrl-pos) 12%, transparent); border-color: color-mix(in srgb, var(--nrl-pos) 40%, transparent); }
-.nrl-event-choice-risk { color: var(--nrl-neg); background: color-mix(in srgb, var(--nrl-neg) 12%, transparent); border-color: color-mix(in srgb, var(--nrl-neg) 40%, transparent); }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
+@media (max-height: 400px) {
+  .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
+  .nrl-event-card { padding-top: 2px; }
+  .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 188px; }
+  .nrl-event-choice .nrl-cardpart-art { min-block-size: 44px; }
+}
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
 .nrl-decisions-note { margin: 0 0 12px; color: var(--nrl-text-2); }
@@ -1898,21 +1884,9 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-ask-title { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; }
 .nrl-ask-note { color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-ask-due .nrl-ask-note { color: var(--nrl-accent); }
-/* Short landscape phones: the choices side by side, so all of them show with their hints. */
 @media (max-height: 500px) {
-  /* The pills and the big title cost height: tighter here, so both choices and their risks fit (portrait's bali-choices-fit). */
   .nrl-decisions-count { margin-bottom: 2px; min-height: 0; }
-  .nrl-event-head { gap: 2px; }
-  .nrl-event-title { font-size: 1rem; }
-  .nrl-event-text { margin: 2px 0 6px; font-size: 0.8125rem; line-height: 1.35; }
-  .nrl-btn.nrl-event-choice { padding: 8px 12px; gap: 3px; }
-  .nrl-event-choice-hint, .nrl-event-choice-risk { padding-top: 0; padding-bottom: 0; line-height: 1.3; }
-  .nrl-event-choices { flex-direction: row; align-items: stretch; }
-  .nrl-btn.nrl-event-choice { flex: 1 1 0; min-width: 0; width: auto; justify-content: flex-start; }
   .nrl-decisions h2, .nrl-ask h2 { margin-bottom: 4px; }
-}
-@media (max-width: 480px) {
-  .nrl-event-choices { flex-direction: column; }
 }
 
 /* ── The weekly summary (#368): after each advance, two columns (the squad; the
