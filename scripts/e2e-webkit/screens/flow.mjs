@@ -289,6 +289,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       const stopsBefore = await page.evaluate(() => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent));
       await tap('[data-keep-advancing]');
       await page.waitForTimeout(200);
+      // An Open Cup entry window closing in this run's weeks asks first, like the ×4 pick above; carry on.
+      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
       if (await page.locator('[data-advance-confirm], [data-advance-ask]').count()) out.push('Keep advancing asked again');
       await idle();
       await page.waitForTimeout(400);
