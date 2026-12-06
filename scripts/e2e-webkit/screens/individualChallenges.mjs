@@ -33,7 +33,10 @@ async function open(page, edition = 'showground') {
   // A booked contest presents itself at its week; if its entry is already up, the dock is covered
   // (a tap on League then waits out the 30s). Use it as it is.
   if (await page.locator('[data-challenge-start]').waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
-  await openNav(page, 'fixtures');
+  const league = page.locator('.nrl-nav > [data-screen="fixtures"]');
+  // The Mick locator handler closes the pick before tapping the covered League tab.
+  if (await page.locator('[data-card-pick]').isVisible() && await league.count()) await league.tap();
+  else await openNav(page, 'fixtures');
   await page.locator(`[data-challenge-open="${edition}"]`).click();
   await page.locator(DIALOG).waitFor();
 }
