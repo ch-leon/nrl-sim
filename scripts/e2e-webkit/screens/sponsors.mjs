@@ -220,7 +220,7 @@ async function checkSignDown(page, rec, shot) {
   if (await spaces() !== 'Sign spaces: 3 of 3 used, none free.') rec.problems.push(`sign down: before, the board reads "${await spaces()}"`);
   const sheds = page.locator(`${SCREEN} [data-sponsor="shedsFm"]`);
   await sheds.scrollIntoViewIfNeeded();
-  await sheds.tap();
+  await sheds.getByText('Manage sign ▸', { exact: true }).tap();
   const drop = page.locator(`${SCREEN} [data-sponsor-drop]`);
   if (!(await drop.isVisible())) throw new Error('TAKE SIGN DOWN does not show for a signed sponsor');
   if (await page.locator(`${SCREEN} [data-sponsors-sit]`).isVisible()) rec.problems.push('sign down: SIT DOWN still shows beside TAKE SIGN DOWN');
@@ -351,7 +351,7 @@ export async function runSponsors(browser) {
       await readAll(page, rec, 'no board');
       await shot('no-board');
       // Build a Sponsor Board: its tile says its Snags and its sign spaces now and at the next level.
-      await openNav(page, 'build');
+      await page.locator(`${SCREEN} [data-sponsors-build]`).tap();
       const board = page.locator('[data-screen-key="build"] [data-facility="sponsorBoard"]');
       if (!/3 Snags a week · 3 signs, 5 at L2\. \+\$240 a played match/.test(await board.textContent())) rec.problems.push(`the Sponsor Board tile reads "${(await board.textContent()).replace(/\s+/g, ' ')}"`);
       await shot('build');
