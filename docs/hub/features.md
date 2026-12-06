@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
 
+- **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
+
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
 
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
