@@ -20,11 +20,13 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
 import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
-import { CARD_FAMILY_COLOURS, CARD_TIER_COLOURS, cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, tierLabel, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
+import { cardChipCount, cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
 import { TRAITS } from '../../src/data/traits';
 import { STAFF, staffWage } from '../../src/systems/staff';
 import { fmtMoney } from '../../src/utils/money';
 import { openCardsScreen } from '../../src/ui/screens/cards';
+import { CARD_FAMILY_COLOURS } from '../../src/ui/cards';
+import { playerCardTier, shownStats } from '../../src/data/player';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
 import { openWeekSummary, weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
 import { createHud } from '../../src/ui/hud';
@@ -34,7 +36,17 @@ import { StubNode, stubDocument } from './stubDom';
 import { withoutClubLoop } from '../helpers/clubLoop';
 
 const body = () => document.body as unknown as StubNode;
+const tierWord = { common: 'Common', rare: 'Rare', gold: 'Gold' } as const;
 const pick = () => body().querySelector('[data-card-pick]')!;
+const selectCard = (index: number) => pick().querySelector(`[data-card-select="${index}"]`)!.click();
+const selectTakeable = () => {
+  for (const card of pick().querySelectorAll('[data-card-select]')) {
+    card.click();
+    const take = pick().querySelector('[data-card-choice]')!;
+    if (!take.disabled) return take;
+  }
+  throw new Error('No card can be taken');
+};
 
 let base: GameState;
 const fresh = async (): Promise<GameState> => {
@@ -51,7 +63,7 @@ const plant = (s: GameState, id: string): GameState => {
 beforeEach(() => { stubDocument(); bus.clear(); });
 afterEach(() => { closeModal(); closeScreen(); vi.useRealTimers(); vi.unstubAllGlobals(); __setLabs(null); });
 
-it('meets WCAG contrast for every card family and tier marker', () => {
+it('meets WCAG contrast for every card family band', () => {
   const luminance = (hex: string) => {
     const [red, green, blue] = hex.slice(1).match(/../g)!.map(pair => {
       const srgb = parseInt(pair, 16) / 255;
@@ -59,41 +71,38 @@ it('meets WCAG contrast for every card family and tier marker', () => {
     });
     return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
   };
-  const panel = luminance(COLOR_TOKENS.panel);
-  const contrast = (colour: string) => {
-    const light = luminance(colour);
-    return (Math.max(light, panel) + 0.05) / (Math.min(light, panel) + 0.05);
-  };
+  const ink = luminance(COLOR_TOKENS.ink);
   for (const [name, colour] of Object.entries(CARD_FAMILY_COLOURS)) {
-    expect(contrast(colour), `${name} border`).toBeGreaterThanOrEqual(3);
-    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
-  }
-  for (const [name, colour] of Object.entries(CARD_TIER_COLOURS)) {
-    expect(contrast(colour), `${name} text`).toBeGreaterThanOrEqual(4.5);
+    expect((luminance(colour) + 0.05) / (ink + 0.05), `${name} band text`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
 it('shares the card face and ordered screen reader label across pick, hand and active cards', async () => {
   loadState(plant(await fresh(), 'analyst'));
   openCardPick();
-  const label = 'Analyst. Club, Staff, Common, Free';
-  const pickFace = pick().querySelector('.nrl-card-face')!;
-  expect(pickFace.querySelector('.nrl-card-type')!.textContent).toBe('Club · Staff');
-  expect(pickFace.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
-  expect(pickFace.querySelector('.nrl-card-price')!.textContent).toBe('Free');
+  const label = 'Staff, Common, Analyst, Free';
+  const pickFace = pick().querySelector('.nrl-cardpart-face')!;
+  expect(pickFace.querySelector('.nrl-cardpart-type')!.textContent).toBe('Staff');
+  expect(pickFace.getAttribute('data-family')).toBe('Club');
+  expect(pickFace.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Common');
+  expect(pickFace.querySelector('.nrl-cardpart-price')!.textContent).toBe('Free');
   expect(pickFace.getAttribute('aria-label')).toBe(label);
+  selectCard(0);
   pick().querySelector('[data-card-choice="0"]')!.click();
   closeModal();
   openCardsScreen();
   const held = body().querySelector('[data-hand-card="analyst"]')!;
-  expect(held.getAttribute('aria-label')).toBe(label);
+  expect(held.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe(label);
   held.querySelector('[data-hand-play="0"]')!.click();
-  expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-card-face')!.getAttribute('aria-label')).toBe(label);
+  expect(body().querySelector('[data-cards-active]')!.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Staff, Common, Analyst');
 
   const priced = cardFacts({ ...cardOfferView(plant(await fresh(), 'cashInjection')).cards[0]!, price: 16000 });
   const face = priced as unknown as StubNode;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe('$16,000 to play');
-  expect(face.getAttribute('aria-label')).toBe('Cash injection. Special, Cash, Common, $16,000 to play');
+  expect(face.querySelector('.nrl-cardpart-price')!.textContent).toBe('$16k');
+  expect(face.querySelector('.nrl-cardpart-face')!.getAttribute('aria-label')).toBe('Cash, Common, Cash injection, $16,000');
+  // The wrapper names the card for the Play, Discard and Take buttons beside it.
+  expect(face.getAttribute('role')).toBe('group');
+  expect(face.getAttribute('aria-label')).toBe('Cash injection');
 });
 
 it('keeps Grey out of player-readable card text', () => {
@@ -105,15 +114,12 @@ it('keeps Grey out of player-readable card text', () => {
 });
 
 describe('the view model', () => {
-  it('says the tier in words and names the man a full squad would lose', () => {
-    expect(tierLabel('gold')).toBe('Gold');
-    expect(tierLabel('common')).toBe('Common');
-    expect(tierLabel('rare')).toBe('Rare');
+  it('names the man a full squad would lose', () => {
     expect(picksWaitingText(1)).toBe('1 pick waiting');
     expect(picksWaitingText(3)).toBe('3 picks waiting');
-    expect(replacesLine({ player: { name: 'A', position: 'prop', rating: 70, salary: 1, replacesName: 'Sam Smith', releaseCost: 4000 } }))
+    expect(replacesLine({ player: { replacesName: 'Sam Smith', releaseCost: 4000 } }))
       .toBe('Replaces Sam Smith (release costs $4,000)');
-    expect(replacesLine({ player: { name: 'A', position: 'prop', rating: 70, salary: 1 } })).toBeNull();
+    expect(replacesLine({ player: {} })).toBeNull();
   });
 
   it('lists a trait card\'s targets starters first, with the step each would take', async () => {
@@ -142,6 +148,26 @@ describe('the view model', () => {
 });
 
 describe('the pick', () => {
+  it('switches waiting picks from the full screen and requires a separate action to take a card', async () => {
+    loadState(await fresh());
+    const cw = getState().cardWeek!;
+    const first = cw.offers[0]!.grant;
+    const latest = cw.offers[cw.offers.length - 1]!.grant;
+    openCardPick();
+    expect(pick().querySelector(`[data-pick-offer="${first}"]`)!.getAttribute('aria-pressed')).toBe('true');
+    const chip = pick().querySelector(`[data-pick-offer="${latest}"]`)!;
+    expect(chip.words()).toContain('Latest');
+    chip.click();
+    expect(pick().getAttribute('data-card-grant')).toBe(String(latest));
+    expect(pick().querySelector(`[data-pick-offer="${latest}"]`)!.getAttribute('aria-pressed')).toBe('true');
+    expect(pick().querySelector('[data-card-choice]')).toBeNull();
+    const before = getState().cardWeek;
+    selectCard(0);
+    expect(pick().querySelector('[data-card-select="0"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(pick().querySelectorAll('[data-card-choice]')).toHaveLength(1);
+    expect(getState().cardWeek).toBe(before);
+  });
+
   it('shows five faces from the view model, with the count waiting', async () => {
     loadState(await fresh());
     openCardPick();
@@ -149,11 +175,13 @@ describe('the pick', () => {
     expect(faces).toHaveLength(5);
     const view = cardOfferView(getState());
     for (const [i, f] of view.cards.entries()) {
-      const words = faces[i]!.words();
-      expect(words).toContain(f.title);
-      expect(words).toContain(f.effect);
-      expect(words).toContain(tierLabel(f.tier));
-      if (f.player) expect(words).toContain(`${f.player.rating}`);
+      const face = faces[i]!.querySelector('.nrl-cardpart-face')!;
+      const player = f.kind === 'player' ? f.player : undefined;
+      const tier = player ? playerCardTier(player.overall).tier : f.tier;
+      expect(face.querySelector('.nrl-cardpart-title')!.textContent).toBe(player?.name ?? f.title);
+      expect(face.querySelector('.nrl-cardpart-effect')!.textContent).toBe(f.effect);
+      expect(face.querySelector('.nrl-cardpart-tag')!.textContent).toBe(tierWord[tier]);
+      if (player) expect(face.words()).toContain(`${player.rating}`);
     }
     expect(pick().words()).toContain('Pick a card');
     expect(pick().words()).toContain('3 picks waiting');
@@ -167,10 +195,12 @@ describe('the pick', () => {
     loadState({ ...s, cardWeek: { ...s.cardWeek!, owed: 1, grants: grant, offers: [...s.cardWeek!.offers, match] } });
     openCardPick(grant);
     expect(pick().words()).toContain('Keep 2 cards');
+    selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     expect(pick().getAttribute('data-card-grant')).toBe(String(grant));
     expect(pick().words()).toContain('1 keep left');
-    expect(pick().querySelectorAll('[data-card-choice]')).toHaveLength(4);
+    expect(pick().querySelectorAll('[data-card-select]')).toHaveLength(4);
+    selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     expect(dialogOpen()).toBe(false);
     expect(getState().cardWeek).toMatchObject({ starterLeft: 3, owed: 0 });
@@ -185,19 +215,22 @@ describe('the pick', () => {
     if (card.kind !== 'setPlay') throw new Error('not a set play');
     loadState({ ...planted, playbook: { owned: [card.playId] } });
     openCardPick();
+    selectCard(0);
     const play = pick().querySelector('[data-card-play-now="0"]')!;
     expect(play.disabled).toBe(true);
-    expect(play.parentNode!.parentNode!.words()).toContain('That play is already yours.');
+    expect(pick().querySelector('.nrl-pick-bar')!.words()).toContain('That play is already yours.');
     expect(pick().querySelector('[data-card-choice="0"]')!.disabled).toBe(false);
   });
 
   it('plays a trait from the pick through its target list, with a way back, and says what happened', async () => {
     loadState(plant(await fresh(), 'playmaker'));
     openCardPick();
+    selectCard(0);
     pick().querySelector('[data-card-play-now="0"]')!.click();
     expect(pick().querySelectorAll('[data-card-target]').length).toBeGreaterThan(0);
     pick().querySelector('[data-card-back]')!.click();
-    expect(pick().querySelectorAll('[data-card-choice]')).toHaveLength(5);
+    expect(pick().querySelectorAll('[data-card-select]')).toHaveLength(5);
+    selectCard(0);
     pick().querySelector('[data-card-play-now="0"]')!.click();
     const target = pick().querySelectorAll('[data-card-target]')[0]!;
     const id = target.getAttribute('data-card-target')!;
@@ -275,6 +308,7 @@ describe('Cards and new grants', () => {
     loadState(plant(await fresh(), 'playmaker'));
     const s = getState();
     openCardPick();
+    selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     expect(getState().squad).toBe(s.squad);
     closeModal();
@@ -282,7 +316,7 @@ describe('Cards and new grants', () => {
     const screen = body().querySelector('[data-cards-screen]')!;
     expect(screen.words()).toContain('Hand (1/5)');
     const heldTrait = screen.querySelector('[data-hand-card="playmaker"]')!;
-    expect(heldTrait.querySelector('.nrl-card-tier')!.textContent).toBe('Common');
+    expect(heldTrait.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Common');
     expect(heldTrait.words()).toContain('Level I');
     expect(screen.words()).toContain('Good if');
     screen.querySelector('[data-hand-play="0"]')!.click();
@@ -304,6 +338,7 @@ describe('Cards and new grants', () => {
     const hand = getState().cardWeek!.hand;
     const money = getState().money;
     openCardPick();
+    selectCard(0);
     expect(pick().querySelector('[data-card-choice="0"]')!.disabled).toBe(true);
     const play = pick().querySelector('[data-card-play-now="0"]')!;
     expect(play.disabled).toBe(false);
@@ -315,6 +350,7 @@ describe('Cards and new grants', () => {
     pick().querySelector('[data-card-make-room]')!.click();
     pick().querySelector('[data-card-discard="2"]')!.click();
     expect(getState().cardWeek!.hand).toHaveLength(4);
+    selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     expect(getState().cardWeek!.hand).toHaveLength(5);
     expect(getState().cardWeek!.hand[4]).toMatchObject({ cardId: 'cashInjection', level: 2 });
@@ -335,11 +371,12 @@ describe('Cards and new grants', () => {
     loadState(released.state);
     const hand = getState().cardWeek!.hand;
     openCardPick();
+    selectCard(0);
     const take = pick().querySelector('[data-card-choice="0"]')!;
     const play = pick().querySelector('[data-card-play-now="0"]')!;
     expect(take.disabled).toBe(true);
     expect(play.disabled).toBe(true);
-    expect(play.parentNode!.parentNode!.words()).toContain(`${released.released.name} is no longer at the club`);
+    expect(pick().querySelector('.nrl-pick-bar')!.words()).toContain(`${released.released.name} is no longer at the club`);
     expect(pick().words()).toContain('Hand full. Play or discard a card first.');
     expect(pick().querySelector('[data-card-make-room]')!.disabled).toBe(false);
 
@@ -386,12 +423,12 @@ describe('Cards and new grants', () => {
       expect(newest).toMatchObject({ kind: i === 4 ? 'decree' : 'match', grant: i + 4, week: fixture.slot });
       const assertShown = () => {
         expect(pick().getAttribute('data-card-grant')).toBe(String(newest.grant));
-        const choices = pick().querySelectorAll('[data-card-choice]');
+        const choices = pick().querySelectorAll('[data-card-select]');
         expect(choices.map(c => c.getAttribute('data-card-id'))).toEqual(newest.cards.map(c => c.cardId));
-        expect(choices.some(c => !c.disabled)).toBe(true);
+        expect(selectTakeable().disabled).toBe(false);
         if (i === 4) {
           expect(pick().words()).toContain('Decree pick');
-          expect(pick().querySelector('[data-card-reroll]')).toBeNull();
+          expect(pick().querySelector('[data-card-reroll]')!.disabled).toBe(true);
           expect(pick().querySelector('[data-card-play-now]')).toBeNull();
         }
       };
@@ -441,9 +478,9 @@ describe('Cards and new grants', () => {
     openCardsScreen();
     body().querySelector('[data-cards-offer="6"]')!.click();
     expect(pick().getAttribute('data-card-grant')).toBe('6');
-    pick().querySelectorAll('[data-card-choice]').find(c => !c.disabled)!.click();
+    selectTakeable().click();
     expect(pick().getAttribute('data-card-grant')).toBe('6');
-    pick().querySelectorAll('[data-card-choice]').find(c => !c.disabled)!.click();
+    selectTakeable().click();
     expect(getState().cardWeek!.offers.map(o => o.grant)).toEqual([1, 2, 3, 7, 8]);
     expect(getState().cardWeek!.starterLeft).toBe(3);
     expect(getState().cardWeek!.owed).toBe(2);
@@ -522,7 +559,8 @@ describe('legacy Cards saves', () => {
     expect(face.words()).toContain('Reece Fenuamea');
     expect(face.words()).toContain(`From ${rival.name}`);
     if (source === 'hand') {
-      face.querySelector(`[data-card-choice="${index}"]`)!.click();
+      selectCard(index);
+      pick().querySelector(`[data-card-choice="${index}"]`)!.click();
       expect(getState().league.clubs.find(club => club.id === rival.id)).toEqual(rival);
       closeModal();
       openCardsScreen();
@@ -531,7 +569,8 @@ describe('legacy Cards saves', () => {
       heldRecruit.querySelector('[data-hand-play="0"]')!.click();
       closeScreen();
     } else {
-      face.querySelector(`[data-card-play-now="${index}"]`)!.click();
+      selectCard(index);
+      pick().querySelector(`[data-card-play-now="${index}"]`)!.click();
       closeModal();
     }
 
@@ -597,7 +636,10 @@ describe('active card and strike displays', () => {
       playerId: player.id, fromClubId: rival.id });
     loadState(s);
     openCardsScreen();
-    const line = body().querySelector('.nrl-card-face')!.words();
+    const active = body().querySelector('.nrl-cardpart-face')!;
+    expect(active.querySelector('.nrl-cardpart-title')!.textContent).toBe(player.name);
+    expect(active.getAttribute('aria-label')).toContain('Rival signing');
+    const line = active.words();
     expect(line).toContain(`From ${rival.name}`);
     expect(line).toContain('Level II');
     expect(line).not.toContain('Joined from a card');
@@ -687,7 +729,7 @@ describe('each kind of face (#846 play-test)', () => {
   const faceWords = (s: GameState, id: string): string => {
     loadState(plant(s, id));
     openCardPick();
-    const words = pick().querySelector('[data-card-choice="0"]')!.parentNode!.parentNode!.words();
+    const words = pick().querySelector('[data-card-select="0"]')!.words();
     closeModal();
     return words;
   };
@@ -728,7 +770,7 @@ describe('each kind of face (#846 play-test)', () => {
     const id = (Object.keys(SIGNINGS) as (keyof typeof SIGNINGS)[]).find((c) => typeof plantCard(s, c) !== 'string')!;
     const joined = taken(playPickCard(plant(s, id), 0)).state;
     const upgrade = faceWords(joined, id);
-    expect(upgrade).toContain('Level II');
+    expect(upgrade).toContain('Upgrade → II');
     expect(upgrade).not.toMatch(/Your best|Nobody plays there|better/);
     const hired = taken(playPickCard(plant(s, 'analyst'), 0)).state;
     const staff = faceWords(hired, 'analyst');
@@ -749,6 +791,7 @@ describe('each kind of face (#846 play-test)', () => {
     const withOne = { ...s, squad: s.squad.map((p) => (p === holder ? { ...p, traits: [{ id: 'lastLine' as const, level: 1 as const }] } : p)) };
     loadState(plant(withOne, 'lastLine'));
     openCardPick();
+    selectCard(0);
     pick().querySelector('[data-card-play-now="0"]')!.click();
     expect(pick().words()).toContain(TRAITS.lastLine.blurb);
     expect(pick().querySelector(`[data-card-target="${holder.id}"]`)!.words()).toContain('Last Line I → II');
@@ -761,6 +804,7 @@ describe('each kind of face (#846 play-test)', () => {
     // Held at I, the next copy is Level II: he would go from I to III, a new man to II.
     loadState(plant(taken(takeCard(plant(withOne, 'lastLine'), 0)), 'lastLine'));
     openCardPick();
+    selectCard(0);
     pick().querySelector('[data-card-play-now="0"]')!.click();
     expect(pick().querySelector(`[data-card-target="${holder.id}"]`)!.words()).toContain('Last Line I → III');
     expect(pick().querySelector(`[data-card-target="${other.id}"]`)!.words()).toContain('Last Line new → II');
@@ -769,6 +813,7 @@ describe('each kind of face (#846 play-test)', () => {
   it('shows the same facts on a held card in Cards', async () => {
     loadState(plant(await rich(), 'analyst'));
     openCardPick();
+    selectCard(0);
     pick().querySelector('[data-card-choice="0"]')!.click();
     closeModal();
     openCardsScreen();
@@ -791,8 +836,9 @@ it('prints the recovery hold limit beside Take but keeps Play now available', as
   const face = pick().querySelector('.nrl-card-face')!;
   expect(face.words()).toContain('You can hold 2 recovery cards. Play one first.');
   expect(face.words()).not.toContain('Level I');
-  expect(face.querySelector('[data-card-choice="0"]')!.disabled).toBe(true);
-  const play = face.querySelector('[data-card-play-now="0"]')!;
+  selectCard(0);
+  expect(pick().querySelector('[data-card-choice="0"]')!.disabled).toBe(true);
+  const play = pick().querySelector('[data-card-play-now="0"]')!;
   expect(play.disabled).toBe(false);
   play.click();
   expect(getState().cardWeek!.hand).toHaveLength(2);
@@ -800,16 +846,25 @@ it('prints the recovery hold limit beside Take but keeps Play now available', as
 });
 
 it.each([
-  ['propSigning', 'Common', '$8,000'],
-  ['rare-signing:prop', 'Rare', '$16,000'],
-  ['starHalfback', 'Gold', '$24,000'],
-])('shows the %s tier fee on the face and in the accessible label before play', async (id, tier, price) => {
+  ['propSigning', [49, 50, 50, 50], 'common', false, '$8k', '$8,000'],
+  ['rare-signing:prop', [82, 82, 82, 82], 'gold', true, '$16k', '$16,000'],
+  ['starHalfback', [71, 72, 72, 72], 'rare', false, '$24k', '$24,000'],
+] as const)('shows the %s draw fee and the player’s star tier before play',
+async (id, stats, tier, fiveStar, shortPrice, price) => {
   const base = await prepareLeagueCareer({ clubName: 'Card FC', seed: 103, cardWeek: true });
-  loadState(plant({ ...base, capAccount: { ...base.capAccount, tier: 'premier' } }, id));
+  const state = plant({ ...base, capAccount: { ...base.capAccount, tier: 'premier' } }, id);
+  const card = state.cardWeek!.offers[0]!.cards[0]!;
+  if (card.kind !== 'player') throw new Error('Expected a player card');
+  shownStats(card.player.position).forEach((stat, index) => { card.player.stats[stat] = stats[index]!; });
+  const view = cardOfferView(state).cards[0]!;
+  loadState(state);
   openCardPick();
-  const face = pick().querySelector('.nrl-card-face')!;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(`${price} to play`);
-  expect(face.getAttribute('aria-label')).toContain(`Squad, Player, ${tier}, ${price} to play`);
+  const face = pick().querySelector('.nrl-cardpart-face')!;
+  expect(face.querySelector('.nrl-cardpart-title')!.textContent).toBe(view.player!.name);
+  expect(face.getAttribute('data-tier')).toBe(tier);
+  expect(face.getAttribute('data-five-star') !== null).toBe(fiveStar);
+  expect(face.querySelector('.nrl-cardpart-price')!.textContent).toBe(shortPrice);
+  expect(face.getAttribute('aria-label')).toBe(`Player, ${tierWord[tier]}, ${view.title}, ${price}`);
 });
 
 it('names the player being released and shows the combined total once on the face', async () => {
@@ -820,11 +875,11 @@ it('names the player being released and shows the combined total once on the fac
   Object.assign(card, { replacesId: target.id, replacesName: target.name });
   const release = releasedState(state, target.id);
   if (!('state' in release)) throw new Error(release.message);
-  const price = `${fmtMoney(8_000 + release.terms.payout)} to play`;
+  const price = fmtMoney(8_000 + release.terms.payout);
   loadState(state);
   openCardPick();
-  const face = pick().querySelector('.nrl-card-face')!;
-  expect(face.querySelector('.nrl-card-price')!.textContent).toBe(price);
-  expect(face.querySelector('.nrl-card-replaces')!.textContent).toBe(`Replaces ${target.name}`);
+  const face = pick().querySelector('.nrl-cardpart-face')!;
+  expect(face.querySelector('.nrl-cardpart-price')!.children[0]!.getAttribute('aria-label')).toBe(price);
+  expect(face.querySelectorAll('.nrl-cardpart-pill').map(pill => pill.textContent)).toContain(`Replaces ${target.name}`);
   expect(face.getAttribute('aria-label')).toContain(price);
 });

@@ -6,14 +6,20 @@ import { PLAYS_BY_ID } from '../../data/plays';
 import { fmtMoney } from '../../utils/money';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { activeCard, cardFaceDetails, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, openingCardAction, openingCardView, useOpeningCard, type CardFaceView } from '../../systems/cardWeek';
+import { activeCard, cardHandView, discardHeldCard, pickBlocked, playChosenCard, preferredCardOffer, rerollCost, strikeText, openingCardAction, openingCardView, useOpeningCard, type CardFaceView } from '../../systems/cardWeek';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
-import { cardAction, cardFacts, cardProblem, cardTargets, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
+import { cardAction, cardFacts, cardOfferLabel, cardProblem, cardTargets, cardWeekPlayer, ensureCardStyles, openCardPick, picksWaitingText } from '../cardWeek';
+import { cardFace, type CardView } from '../cards';
 import { el, openModal } from '../dom';
 
-interface ActiveFace { def: CardDef | undefined; level: TraitLevel; text: string }
+interface ActiveFace {
+  def: CardDef | undefined;
+  level: TraitLevel;
+  text: string;
+  recruit?: Pick<CardView, 'player' | 'title'>;
+}
 
 function activeFaces(state: GameState): ActiveFace[] {
   const cw = state.cardWeek!;
@@ -31,7 +37,18 @@ function activeFaces(state: GameState): ActiveFace[] {
       const fromClubId = recruit && 'playerId' in recruit && 'fromClubId' in recruit ? recruit.fromClubId : undefined;
       const sourceId = fromClubId ?? (recruit?.cardId.startsWith('steal-player:') ? origin?.clubId : undefined);
       const source = sourceId && (state.league.clubs.find(c => c.id === sourceId)?.name ?? sourceId);
-      return [{ def: recruit && cardDefById(recruit.cardId), level: recruit?.level ?? 1, text: `${player.name} · ${source ? `From ${source}` : 'Joined from a card'} · ${POSITION_SHORT[player.position]} · ${Math.round(overallRating(player))}${trait}` }];
+      const def = recruit && cardDefById(recruit.cardId);
+      const originLine = source ? `From ${source}` : 'Joined from a card';
+      const rating = overallRating(player);
+      return [{
+        def, level: recruit?.level ?? 1,
+        ...(def?.kind === 'player' ? {
+          recruit: { player: cardWeekPlayer(player, rating, def.title), title: player.name },
+          text: originLine + trait,
+        } : {
+          text: `${player.name} · ${originLine} · ${POSITION_SHORT[player.position]} · ${Math.round(rating)}${trait}`,
+        }),
+      }];
     }),
     ...cw.cardTraits.flatMap(({ playerId, trait }) => {
       const player = players.get(playerId);
@@ -111,9 +128,7 @@ export function openCardsScreen(): HTMLElement | null {
       const preferred = preferredCardOffer(state);
       const list = el('div', { class: 'nrl-cards-offers' });
       for (const [index, offer] of cw.offers.entries()) {
-        const label = offer.kind === 'starter' ? `Starter pick ${index + 1}`
-          : `${offer.kind === 'decree' ? 'Decree pick' : 'Match pick'} · Season ${offer.season}, Week ${offer.week}`;
-        const open = cardAction(label, () => openCardPick(offer.grant), blocked);
+        const open = cardAction(cardOfferLabel(offer, index), () => openCardPick(offer.grant), blocked);
         open.setAttribute('data-cards-offer', String(offer.grant));
         if (offer === preferred && offer.kind !== 'starter') open.append(el('span', { class: 'nrl-cards-latest', text: 'Latest' }));
         list.append(open);
@@ -135,7 +150,7 @@ export function openCardsScreen(): HTMLElement | null {
       const grid = el('div', { class: 'nrl-cards-hand' });
       for (const [index, card] of cards.entries()) {
         const face = openingCardView(state, card, index);
-        const box = cardFacts(face);
+        const box = cardFacts(face, blocked ?? face.refusal);
         box.setAttribute('data-opening-card', card.cardId);
         const act = (action: 'take' | 'discard'): void => {
           const result = useOpeningCard(card.cardId, action);
@@ -143,7 +158,7 @@ export function openCardsScreen(): HTMLElement | null {
           render();
         };
         const take = blocked ?? openingCardAction(state, card.cardId, 'take');
-        if (face.refusal) box.append(cardProblem(face.refusal));
+        if (typeof take === 'string' && take !== (blocked ?? face.refusal)) box.append(cardProblem(take));
         box.append(el('div', { class: 'nrl-card-buttons' },
           cardAction('Play', () => {
             if (face.targets) { target = { face, opening: card.cardId }; render(); }
@@ -162,7 +177,6 @@ export function openCardsScreen(): HTMLElement | null {
       const box = cardFacts(face);
       box.setAttribute('data-hand-card', face.cardId);
       box.append(el('span', { class: 'nrl-card-hint', text: face.hint }));
-      if (face.refusal) box.append(cardProblem(face.refusal));
       const use = cardAction('Play', () => {
         if (face.targets) { target = { face }; render(); }
         else play(face);
@@ -177,16 +191,20 @@ export function openCardsScreen(): HTMLElement | null {
       box.append(el('div', { class: 'nrl-card-buttons' }, use, discard));
       grid.append(box);
     }
-    const active = activeFaces(state).map(({ def, level, text }) => def
-      ? cardFacts({ ...cardFaceDetails(state, def), kind: def.kind, level, title: def.title, effect: text })
+    const active = activeFaces(state).map(({ def, level, text, recruit }) => def
+      ? el('div', { class: 'nrl-card-face' }, cardFace({
+        family: def.family, type: def.type, tier: def.tier,
+        title: def.title, ...recruit, effect: text,
+        ...(def.kind === 'decree' ? { promise: 'Rest of season' } : { level: { current: level } }),
+      }))
       : el('p', { text }));
     const sponsor = cw.sponsorDeal;
     const sponsorDef = sponsor && cardDefById(sponsor.cardId);
     if (sponsor && sponsorDef?.kind === 'sponsor') {
-      const face = cardFacts({ ...cardFaceDetails(state, sponsorDef), kind: 'sponsor', level: 1,
-        title: sponsorDef.title, effect: sponsorProgressLine(state)!, detail: `Pays ${fmtMoney(sponsor.payout)}` });
-      face.setAttribute('data-active-sponsor', '');
-      active.unshift(face);
+      active.unshift(el('div', { class: 'nrl-card-face', attrs: { 'data-active-sponsor': '' } }, cardFace({
+        family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
+        effect: sponsorProgressLine(state)!, price: { kind: 'pays', amount: sponsor.payout },
+      })));
     }
     const { count: strikes, log } = cw.strikes;
     const lastStrike = log[log.length - 1];
