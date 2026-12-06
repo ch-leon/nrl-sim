@@ -68,6 +68,20 @@ async function checkScreen(page, rec, shot, tag, snags) {
   await page.locator(`${SCREEN} [data-supporters-book]`).tap();
   await page.locator(DIALOG).waitFor();
   rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-outreach-confirm]`, `${DIALOG} [data-outreach-cancel]`])).map((p) => `${tag} confirm: ${p}`));
+  const forecast = page.locator(`${DIALOG} [data-outreach-mission-forecast]`);
+  const copy = (await forecast.textContent()) ?? '';
+  const expectedBank = (await page.locator(`${DIALOG} [data-outreach-left] .nrl-num`).textContent())?.trim();
+  if (!expectedBank || !copy.includes(`Bank after this day: ${expectedBank} Snags`) || !/45 Snags/.test(copy) || !/Nan's Scarf/.test(copy))
+    rec.problems.push(`${tag}: Show and Tell forecast is incomplete ("${copy}")`);
+  const readsWhole = await forecast.evaluate((p) => {
+    p.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const text = p.getBoundingClientRect();
+    const list = p.closest('.nrl-drills-dlist')?.getBoundingClientRect();
+    return list && text.width > 0 && text.height > 0 && p.scrollWidth <= p.clientWidth + 1
+      && text.left >= list.left - 1 && text.right <= list.right + 1
+      && text.top >= list.top - 1 && text.bottom <= list.bottom + 1;
+  });
+  if (!readsWhole) rec.problems.push(`${tag}: the Show and Tell forecast cannot be read whole in the booking preview`);
   await shot(`${tag}-confirm`);
   await page.locator(`${DIALOG} [data-outreach-cancel]`).tap();
   await page.locator(DIALOG).waitFor({ state: 'detached' });

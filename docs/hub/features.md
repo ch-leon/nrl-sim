@@ -74,6 +74,16 @@ What's in the game, with the PR that added each.
 
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
 
+- **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
+
+- **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
+
+- **Career save encoding.** Changed League saves reuse the bytes already prepared for comparison, without changing the save format or match checkpoint rules. [#949](https://github.com/ch-leon/nrl-sim/issues/949).
+
+- **Pitch roles.** Open Roles on the Pitch to appoint a starter as captain or goal-kicker, or choose Automatic to restore the default. ([PR](https://github.com/ch-leon/nrl-sim/pull/1089))
+
+- **Empty reserves list.** In Squad ▸ Pitch, the Reserves tab explains why nobody is listed when the whole squad is already in the nine or on the bench, and points to Recruit. [#1078](https://github.com/ch-leon/nrl-sim/issues/1078)
+
 - **Finance and Contracts from Week 1.** Both tiles open from Office, and the club balance is labelled Finance. The first home game and round 12 still bring reminders to check the books and review player deals.
 
 - **Club loop gear: Nan's Scarf.** In a League career with Card Week off, the first Show and Tell that comes back (not called home) while the club doesn't own Nan's Scarf brings it home, in the same save as the player's return, with its own News line and toast. The offer card and the confirm name the scarf and what it does until the club owns it; after that a Show and Tell brings its supporters alone. The Missions receipt says "and Nan's Scarf". Worn by a player who is fit and at the club, it adds 2 Snags a week as its own line in the week's club income (Supporters ▸ "Each week"). It pays nothing in the kit bag, before it has worn in, or while the wearer is injured, away at a camp, contest or mission, or gone. A Show and Tell back before this landed brought nothing; the next one brings it. The Kit bag no longer says "Not yet" for anything. No new save format, no dice, and no match changes. Spec: `docs/specs/club-loop-stage-4.md`. [#1013](https://github.com/ch-leon/nrl-sim/issues/1013)
