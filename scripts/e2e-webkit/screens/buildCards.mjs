@@ -85,7 +85,8 @@ export async function runBuildCards(browser) {
         assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
         const id = width === 667 ? 'weightsRoom' : 'trainingPaddock';
         if (width === 667) {
-          await paddock.click();
+          assert.equal(await paddock.getAttribute('aria-disabled'), 'true');
+          await paddock.press('Enter');
           assert.ok(await page.locator('.nrl-build-bar .nrl-btn-primary').isDisabled());
           assert.match(await page.locator('.nrl-build-bar-detail').textContent(), /Built/);
         }
