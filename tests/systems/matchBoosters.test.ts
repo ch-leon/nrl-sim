@@ -499,7 +499,8 @@ describe('unused match boosters', () => {
   });
 });
 
-// Snapshots captured on unmodified origin/main at 94b1b0e. Save version is the only excluded career field.
+// Match and rival digests come from main at 94b1b0e. Career digests come from main
+// at 544b2bf with the retired rival coordinates omitted (#1148).
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 it.each([577, 911])('matches main snapshots for career without Card Week and for a rival sheet (seed %i)', async seed => {
   await beforeLeagueMatch(seed, false);
