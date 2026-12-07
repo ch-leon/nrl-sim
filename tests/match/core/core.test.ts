@@ -30,7 +30,7 @@ describe('field', () => {
     expect(fromFieldPt({ fx: 25, fy: 50 })).toEqual({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 });
     expect(toFieldPt({ x: 0, y: FIELD_WIDTH })).toEqual({ fx: 0, fy: 100 });
     // Every length maps try-line to try-line onto 0..100; 100m is the identity.
-    for (const length of [100, 80, 60]) {
+    for (const length of [100, 80, 60] as const) {
       expect(toFieldPt({ x: length / 4, y: FIELD_WIDTH / 2 }, length)).toEqual({ fx: 25, fy: 50 });
       expect(fromFieldPt({ fx: 25, fy: 50 }, length)).toEqual({ x: length / 4, y: FIELD_WIDTH / 2 });
     }

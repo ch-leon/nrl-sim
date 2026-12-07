@@ -12,6 +12,6 @@ const had = Object.prototype.hasOwnProperty.call(g, 'name');
 const before = g.name;
 if (!before?.includes('--field-')) g.name = 'match-skip--field-100';
 afterAll(() => {
-  if (had) g.name = before;
+  if (had && before !== undefined) g.name = before;
   else delete g.name;
 });
