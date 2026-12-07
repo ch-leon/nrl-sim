@@ -358,6 +358,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
           return el('div', { class: 'nrl-build-card-slot' }, card, ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []));
         }
         const blocked = buildBlocker(def, s);
+        const canOpen = !blocked || def.id === 'grandstand';
         const placed = s.facilities.find((f) => f.defId === def.id);
         const built = !!placed;
         const meta = `${footprint(def)} · one-off cost`;
@@ -366,8 +367,10 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
           {
             class: blocked ? 'nrl-build-row nrl-build-row-disabled' : 'nrl-build-row',
             // aria-disabled is inherited: the Office's separate calls button stays available.
-            attrs: blocked && def.id !== 'grandstand' ? (def.id === 'coachsOffice' ? {} : { 'aria-disabled': 'true' })
-              : { 'data-facility': def.id, role: 'button', tabindex: '0' },
+            attrs: {
+              ...(canOpen ? { role: 'button', tabindex: '0' } : def.id === 'coachsOffice' ? {} : { 'aria-disabled': 'true' }),
+              ...(!blocked ? { 'data-facility': def.id } : {}),
+            },
           },
           el('div', { class: 'nrl-build-top' },
             el('span', { class: 'nrl-build-title', text: def.name }),
@@ -385,7 +388,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
         row.setAttribute('data-build-tile', def.id);
         // The Coach's Office's tile opens the Coach calls page, built or not, buildable or not.
         if (def.id === 'coachsOffice') row.append(seeCallsButton());
-        if (!blocked || def.id === 'grandstand') {
+        if (canOpen) {
           const go = (): void => place(def);
           row.addEventListener('click', go);
           row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
