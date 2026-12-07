@@ -10,6 +10,7 @@ import { getState, type GameState, type Player, type PlayerStats, type Position,
 import { bus } from '../../core/events';
 import { save } from '../../core/save';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
+import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
 import { DEFAULT_PLAYER_COLORS, TRAINING_FOCUS } from '../../config';
 import { TRAINING_FOCI, focusLabel, setTrainingFocus } from '../../systems/training';
@@ -60,13 +61,7 @@ export function squadTabs(selected: SquadTab): HTMLElement {
 
 export type SquadView = 'pitch' | 'cards' | 'list';
 
-function savedSquadView(): SquadView {
-  try {
-    const view = localStorage.getItem(SQUAD_VIEW_KEY);
-    if (view === 'pitch' || view === 'list') return view;
-  } catch { /* The sheet still opens when storage is unavailable. */ }
-  return 'cards';
-}
+const squadViewPref = layoutPref<SquadView>(SQUAD_VIEW_KEY, ['pitch', 'cards', 'list'], 'cards');
 
 /** The view switch is the only place that writes the device preference. */
 export function squadViewSeg(selected: SquadView): HTMLElement {
@@ -78,7 +73,7 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
     { id: 'cards', label: labels.cards, title: 'Player cards, by position group' },
     { id: 'list', label: labels.list, title: 'List: player stats, by position group' },
   ], selected, (id) => {
-    try { localStorage.setItem(SQUAD_VIEW_KEY, id); } catch { /* Storage may be unavailable. */ }
+    squadViewPref.write(id);
     if (id !== selected) openSquadScreen(id);
   }, { class: 'nrl-squad-view', label: 'Squad view', repeat: true });
   for (const [id, b] of seg.buttons) {
@@ -279,7 +274,7 @@ const LIST_GROUPS: readonly { group: PositionGroup; label: string }[] = [
 const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
 
 /** Open the requested view or the coach's device preference. */
-export function openSquadScreen(view = savedSquadView()): void {
+export function openSquadScreen(view = squadViewPref.read()): void {
   if (view === 'pitch') { openLineupScreen(); return; }
   openSquadRoster(view);
 }

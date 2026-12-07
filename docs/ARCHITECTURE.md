@@ -163,6 +163,7 @@ src/
   art/                     # pixel generators: grounds/, match/, portraits, app icon
   ui/                      # DOM UI: dom, tokens, hud, nav, title, toasts, tutorial, guide/,
                            #   decisions, weekSummary, cardWeek (the card week's pick, #846),
+                           #   layoutPref (a screen's saved Cards / List / Pitch view and its switch; guarded by tests/layoutPrefGuard.test.ts),
                            #   screens/ (squad, lineup, recruit, contracts, finance, …)
   fx/                      # audio, particles, atmosphere, PWA
   qa/soak.ts               # headless multi-season soak (npm run soak)
