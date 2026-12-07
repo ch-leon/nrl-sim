@@ -233,10 +233,11 @@ and the same save, as the slot.
     until the drill is unlocked and affordable, one to three players are picked, and
     no settling slot, parked match or unsaved settlement holds the career
     (`drillHeldProblem`).
-  - RUN DRILL opens a confirm with the preview from `captureDrillPreview`: each
-    player's before and after, the price and the balance left. Cancel spends
-    nothing. Confirm calls `confirmDrill`; if anything moved, the new preview
-    replaces the old one with the reason. After a confirm the gains applied show.
+  - The player list previews each gain and the bar shows the price and balance
+    left. RUN DRILL captures the live preview and calls `confirmDrill` in the
+    same tap. A refused or failed drill shows its reason in the bar. On success,
+    each drill plays its selected players' two-second scene before the gains
+    appear. Skip and reduced motion show the gains immediately.
 - **Build and the facility card.** In a club loop career a Build tile says what the
   building makes a week and the drills it unlocks, in brief so four tiles still show
   whole on a phone on its side ("4 Electrolytes a week · Chase the Ute, Hot Potato").
@@ -252,8 +253,8 @@ and the same save, as the slot.
   kicking and IQ). Card Week careers read as before.
 - **WebKit.** `npm run e2e:webkit -- --drills-only` (CI shard `screens`) starts a
   Local career, builds a Paddock, plays two slots, and at 667×375 and 844×390, at
-  Normal and Large text, checks the costs, gains and reasons read whole, Cancel
-  spends nothing, Confirm applies a three-player session, and a reload keeps it.
+  Normal and Large text, checks the costs, gains and reasons read whole, picking
+  players spends nothing, one tap runs a three-player session, and a reload keeps it.
 
 ## XP bonus (#965)
 

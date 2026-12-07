@@ -105,7 +105,10 @@ export async function runManagementCards(browser) {
       assert.deepEqual(await reachProblems(page, drills, [`${drills} [data-drills-run]`, `${drills} [data-drills-clear]`]), []);
       await toast.tap();
       await page.locator('[data-drills-run]').tap();
-      await page.locator('[data-drills-cancel]').tap();
+      const result = page.locator('[data-drills-applied]');
+      await result.waitFor();
+      assert.equal(await result.locator('[data-drill-applied]').count(), 1);
+      await result.locator('[data-drills-done]').tap();
       await page.locator(`${drills} [data-back]`).tap();
 
       await squadMenu(page, '[data-squad-kit-bag]');
