@@ -1906,8 +1906,8 @@ as configured. This correction is held for Leon’s play-test before merge.
 `npm run build:match-preview -- <output-directory>` builds three separate bundles
 and a comparison page. Build flag `NRL_MATCH_PREVIEW_LENGTH=100|80|60` selects the
 physical length and 2.5-minute clock halves before modules/Workers initialise.
-Omitting it uses the normal application: 2:30 halves and a 100m default, with
-field choices under Experiments. Unsupported values fail the diagnostic build.
+Omitting it uses the normal application: 2:30 halves and an 80m default (Leon,
+7 Dec 2026: 80m is the default; it was 100m), with field choices under Experiments. Unsupported values fail the diagnostic build.
 These fixed-field artifacts are for diagnostics; publish a normal build for
 the runtime selector.
 
@@ -1936,7 +1936,9 @@ cache generation are disabled for the three separate preview bundles.
 ## 13 November revision: default short halves and runtime fields
 
 Normal AU/UK Nines matches now use two 2.5-minute clock halves, on a 100m field
-unless changed in Experiments. This supersedes the earlier separate-build-only
+unless changed in Experiments. **Leon, 7 Dec 2026: 80m is the default** field
+(`DEFAULT_FIELD_LENGTH`, `src/labs/fieldLength.ts`); 100m and 60m are the
+Experiments choices. No knob in this reference changed with it. This supersedes the earlier separate-build-only
 proposal. [PR #678](https://github.com/ch-leon/nrl-sim/pull/678) remains draft.
 [Implementation contract](513-short-halves-field-experiment.md) records the
 user’s request and the separate career-balance pass required before merge.
@@ -1944,7 +1946,7 @@ user’s request and the separate career-balance pass required before merge.
 | Setting | Current value | Meaning |
 |---|---|---|
 | `rules.halfMinutes` | 2.5 | Normal clock default, including workers and the Guide. |
-| Experiments field length | 100m default;80m/60m optional | Under browser-local Labs settings, never a career rule. Apply saves/readbacks/reloads between matches; live, parked, resumable and advancing states refuse changes. |
+| Experiments field length | 80m default (7 Dec 2026; was 100m); 100m/60m optional | Under browser-local Labs settings, never a career rule. Apply saves/readbacks/reloads between matches; live, parked, resumable and advancing states refuse changes. |
 | Worker field | Validated suffix on existing match/art worker names | Freezes the same field for skip, background, replay and stadium painting before imports initialise. |
 | Match identity | Revision4, includes physical field length | A different field or historical engine cannot silently replay old inputs. |
 | Cheap-score calibration | Reference seven-minute half; multiply raw score by `rules.halfMinutes / 7` before rounding | Preserve the same two draws and strength inputs while keeping rival fast-sim totals on the shorter clock’s scale. At100m this is duration scaling, not an added field multiplier. |
