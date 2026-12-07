@@ -28,6 +28,7 @@ import { isFacilityOpen, unlockReason } from '../../systems/unlocks';
 import type { LeagueReadState } from '../../systems/leagueSeasonView';
 import { getState } from '../../core/state';
 import { BUILD_VIEW_KEY } from '../../core/storageKeys';
+import { cardsListSwitch, layoutPref, type CardsList } from '../layoutPref';
 import { ECON, PROGRESSION } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { bus } from '../../core/events';
@@ -190,7 +191,6 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
 
 /** The Build menu's categories (3c): TRAINING is every training facility (an XP boost, or drills in the club loop), CLUB the rest. */
 export type BuildCategory = 'all' | 'training' | 'club';
-type BuildLayout = 'cards' | 'list';
 
 /** Which category a facility is listed under (besides ALL). */
 export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<BuildCategory, 'all'> {
@@ -269,10 +269,7 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
 }
 
 /** Cards unless the coach picked List on this device (#1115: Cards is the default view). */
-function savedBuildLayout(): BuildLayout {
-  try { return localStorage.getItem(BUILD_VIEW_KEY) === 'list' ? 'list' : 'cards'; }
-  catch { return 'cards'; }
-}
+const buildLayoutPref = layoutPref<CardsList>(BUILD_VIEW_KEY, ['cards', 'list'], 'cards');
 
 /** The category the menu last showed; holds while the game is open. */
 let lastCategory: BuildCategory = 'all';
@@ -289,7 +286,7 @@ let lastCategory: BuildCategory = 'all';
 export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene(), category = lastCategory, plot?: GroundCell): void {
   ensureBuildStyles();
   ensureCardPartStyles();
-  let layout = savedBuildLayout();
+  let layout = buildLayoutPref.read();
   let selected: FacilityDefId | null = null;
   let selectedCard: HTMLElement | null = null;
   const list = el('div', { class: 'nrl-build-list' });
@@ -410,18 +407,16 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     (id) => { category = lastCategory = id; seg.set(id); clearSelection(); render(); list.scrollTop = browser.scrollTop = 0; },
     { label: 'Category' },
   );
-  const layoutSwitch = segmented<BuildLayout>([{ id: 'cards', label: 'Cards' }, { id: 'list', label: 'List' }], layout, (id) => {
-    layout = id;
-    try { localStorage.setItem(BUILD_VIEW_KEY, id); }
-    catch { /* The switch still works while device storage is unavailable. */ }
-    layoutSwitch.set(id);
-    clearSelection();
-    setLayout();
-    render();
-    list.scrollTop = browser.scrollTop = 0;
-    layoutSwitch.buttons.get(id)?.focus({ preventScroll: true });
-  }, { label: 'Build view' });
-  for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-build-layout', id); b.removeAttribute('data-seg'); }
+  const layoutSwitch = cardsListSwitch({
+    pref: buildLayoutPref, current: layout, label: 'Build view', dataAttr: 'data-build-layout',
+    onPick: (id) => {
+      layout = id;
+      clearSelection();
+      setLayout();
+      render();
+      list.scrollTop = browser.scrollTop = 0;
+    },
+  });
   const head = screenHead('Build', { controls: [seg.el, layoutSwitch.el] });
   const sheet = el('div', { class: 'nrl-screen nrl-build-menu' });
   function setLayout(): void {

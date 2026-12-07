@@ -12,6 +12,7 @@ import { getState, type GameState, type Player, type TraitInstance } from '../..
 import { TRAITS, headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
 import { RECRUIT_VIEW_KEY } from '../../core/storageKeys';
+import { cardsListSwitch, layoutPref, type CardsList } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, type PositionGroup } from '../../data/player';
 import { potentialStars } from '../../systems/potential';
 import { kitFromColors } from '../../art/match/kit';
@@ -500,7 +501,6 @@ export function popMenu<T extends string>(opts: {
 // ── Recruit screen ──────────────────────────────────────────────────────────
 
 type RecruitSort = 'rating' | 'fee' | 'age';
-type RecruitLayout = 'cards' | 'list';
 const RECRUIT_SORTS: readonly PopItem<RecruitSort>[] = [
   { id: 'rating', label: 'OVR', title: 'Best first' }, { id: 'fee', label: 'Fee', title: 'Cheapest first' }, { id: 'age', label: 'Age', title: 'Youngest first' },
 ];
@@ -517,10 +517,8 @@ const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
 /** A free agent's shirt on his face: no club's colours yet. */
 const FREE_AGENT_COLORS: [string, string] = ['#3a4566', '#8f98ab'];
 
-function savedRecruitLayout(): RecruitLayout {
-  try { return localStorage.getItem(RECRUIT_VIEW_KEY) === 'cards' ? 'cards' : 'list'; }
-  catch { return 'list'; }
-}
+/** List unless the coach picked Cards on this device. */
+const recruitLayoutPref = layoutPref<CardsList>(RECRUIT_VIEW_KEY, ['cards', 'list'], 'list');
 
 function signRecruit(id: string): void {
   const res = signWithUndo(id); // "Signed …" with a 5-second Undo (#370)
@@ -601,26 +599,24 @@ export function openRecruitScreen(): void {
   ensurePartsStyles();
   let showAll = false;
   let group: RecruitGroup = 'all';
-  let layout = savedRecruitLayout();
+  let layout = recruitLayoutPref.read();
   let selectedId: string | null = null;
   let selectedCard: HTMLElement | null = null;
   const list = el('div', { class: 'nrl-grid-body nrl-screen-body' });
   const catalog = el('div', { class: 'nrl-recruit-browser' });
   const signBar = el('div', { class: 'nrl-recruit-signbar', attrs: { role: 'group', 'aria-label': 'Selected free agent' } });
   signBar.hidden = true;
-  const layoutSwitch = segmented<RecruitLayout>([{ id: 'cards', label: 'Cards' }, { id: 'list', label: 'List' }], layout, (id) => {
-    layout = id;
-    selectedId = null;
-    try { localStorage.setItem(RECRUIT_VIEW_KEY, layout); }
-    catch { /* The switch still works while device storage is unavailable. */ }
-    layoutSwitch.set(layout);
-    setLayout();
-    render();
-    catalog.scrollTop = 0;
-    list.scrollTop = 0;
-    layoutSwitch.buttons.get(id)?.focus({ preventScroll: true });
-  }, { class: 'nrl-recruit-layout', label: 'Recruit view' });
-  for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-recruit-layout', id); b.removeAttribute('data-seg'); }
+  const layoutSwitch = cardsListSwitch({
+    pref: recruitLayoutPref, current: layout, label: 'Recruit view', dataAttr: 'data-recruit-layout', class: 'nrl-recruit-layout',
+    onPick: (id) => {
+      layout = id;
+      selectedId = null;
+      setLayout();
+      render();
+      catalog.scrollTop = 0;
+      list.scrollTop = 0;
+    },
+  });
   // A signing redraws the rows: the next man's SIGN is then under the finger (#598).
   guardDoubleTap(list);
   hintScroll(list); // the pool runs past the sheet's foot (#610)
