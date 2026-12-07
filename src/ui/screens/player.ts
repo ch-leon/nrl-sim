@@ -54,6 +54,7 @@ import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignme
 import { clubReservations } from '../../systems/playerAvailability';
 import { challengeHonours } from '../../systems/individualChallenges';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
+import { ordinal } from '../../utils/ordinal';
 
 // ── View-model (pure) ───────────────────────────────────────────────────────
 
@@ -215,12 +216,6 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
     },
   ];
 }
-
-const ordinal = (n: number): string => {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
-};
 
 /**
  * Where your player sits in the coach's nine (N14, #263): "Starting halfback",

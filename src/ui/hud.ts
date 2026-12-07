@@ -15,6 +15,7 @@ import { leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../sy
 import { RISK_WORD, ladderStanding, worstObjective, type ObjectiveRisk } from '../systems/board';
 import { BOARD, ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
+import { ordinal } from '../utils/ordinal';
 import { el, button, mount, ensureStyles, dock, activeScreen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { academyGoalPinned } from '../core/rogueliteProfile';
@@ -65,6 +66,9 @@ export interface Hud {
 // (#615). Re-exported for the screens that take them from the dock.
 export { fmtMoney, fmtMoneyShort };
 
+// Likewise utils/ordinal.ts: the one ordinal, re-exported for the screens that take it from the dock.
+export { ordinal };
+
 /** The money tile below $0 (N12.5): its red class, and the tag beside the number. */
 export const IN_DEBT_CLASS = 'nrl-money-negative';
 export const IN_DEBT_TEXT = 'in debt';
@@ -100,13 +104,6 @@ export function moneyTileLabel(balance: number, weeks: number | null, tappable: 
   }
   if (tappable) parts.push('Tap for Finance');
   return parts.join('. ');
-}
-
-/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
-export function ordinal(n: number): string {
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const suffix = teen ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
-  return `${n}${suffix}`;
 }
 
 /** A club's place name, its name less the nickname: "Broken Hill Brollys" → "Broken Hill". */

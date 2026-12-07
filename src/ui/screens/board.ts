@@ -17,6 +17,7 @@ import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, clo
 import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } from '../cards';
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
+import { ordinal } from '../../utils/ordinal';
 
 /** How an objective stands (3k): ON TRACK / AT RISK while the season runs, MET / FAILED once reviewed, PENDING before a ball is kicked. */
 export type ObjectiveStatus = 'on-track' | 'at-risk' | 'pending' | 'met' | 'failed' | 'off-track';
@@ -278,7 +279,6 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
   ensureBoardStyles();
   closeScreen();
   const sum = sackedSummary(state);
-  const ord = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;
   // SuperCOOKED 63: four career tiles, each from sackedSummary (state.history, reputation).
   const tile = (label: string, value: string): HTMLElement =>
     el('div', { class: 'nrl-sacked-chip' }, el('span', { class: 'nrl-label', text: label }), el('b', { class: 'nrl-display', text: value }));
@@ -292,7 +292,7 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
     el('div', { class: 'nrl-sacked-chips' },
       tile('Seasons', String(sum.seasons)),
       tile('Titles', String(sum.premierships)),
-      tile('Best', sum.bestFinish ? ord(sum.bestFinish) : '—'),
+      tile('Best', sum.bestFinish ? ordinal(sum.bestFinish) : '—'),
       tile('Supporters', supportersText(sum.reputation))),
     el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` }),
     el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {

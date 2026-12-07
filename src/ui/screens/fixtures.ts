@@ -40,6 +40,7 @@ import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
 import { awayPlayerIds } from '../../systems/playerAssignments';
+import { ordinal } from '../../utils/ordinal';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -105,14 +106,6 @@ export function ladderView(
   }));
 }
 
-/** 1 → 1st, 2 → 2nd, 3 → 3rd, 4 → 4th, 11 → 11th, 21 → 21st. */
-export function fmtOrdinal(n: number): string {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th';
-  return `${n}${suffix}`;
-}
-
 /** "R3: won 18–12 at home · R14: drew 10–10 away", or the first meeting. */
 export function fmtHeadToHead(results: readonly ClubResult[]): string {
   if (results.length === 0) return 'First meeting this season';
@@ -124,7 +117,7 @@ export function fmtHeadToHead(results: readonly ClubResult[]): string {
 
 /** The line under a side's name: "3rd · strength 70" (no place before the ladder exists). */
 export function fmtSideLine(side: Pick<PreviewSide, 'ladderPos' | 'strength'>): string {
-  const place = side.ladderPos > 0 ? `${fmtOrdinal(side.ladderPos)} · ` : '';
+  const place = side.ladderPos > 0 ? `${ordinal(side.ladderPos)} · ` : '';
   return `${place}strength ${side.strength}`;
 }
 
@@ -647,7 +640,7 @@ export function nextOpponentCard(state: GameState): HTMLElement | null {
   const row = (view?.ladder ?? state.league.ladder).find((r) => r.clubId === p.opponent.id);
   const record = row && row.played > 0 ? `won ${row.wins}, lost ${row.losses}${row.draws ? `, drew ${row.draws}` : ''}` : 'no games yet';
   // A place on a ladder nobody has played on yet says nothing.
-  const place = p.opponent.ladderPos > 0 && row && row.played > 0 ? `${fmtOrdinal(p.opponent.ladderPos)} · ` : '';
+  const place = p.opponent.ladderPos > 0 && row && row.played > 0 ? `${ordinal(p.opponent.ladderPos)} · ` : '';
   const stripe = el('span', { class: 'nrl-next-card-stripe', attrs: { 'aria-hidden': 'true' } });
   stripe.style.background = p.opponent.colors[0];
   const card = el('button', {

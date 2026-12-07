@@ -7,7 +7,8 @@ import { bus } from '../../../src/core/events';
 import { initLeague } from '../../../src/systems/fixtures';
 import { nextMatchPreview } from '../../../src/systems/league';
 import { closeModal, dialogOpen } from '../../../src/ui/dom';
-import { fmtOrdinal, nextOpponentCard } from '../../../src/ui/screens/fixtures';
+import { nextOpponentCard } from '../../../src/ui/screens/fixtures';
+import { ordinal } from '../../../src/utils/ordinal';
 
 const node = (n: unknown): StubNode => n as StubNode;
 const cls = (c: StubNode, name: string): string => c.querySelector(`.${name}`)!.textContent;
@@ -106,7 +107,7 @@ describe('nextOpponentCard', () => {
     Object.assign(r, { played: 4, wins: 1, losses: 2, draws: 1 });
     s.league.ladder = [...s.league.ladder.filter((x) => x !== r), r];
     const pos = s.league.ladder.length;
-    expect(cls(node(nextOpponentCard(s)), 'nrl-next-card-line')).toBe(`${fmtOrdinal(pos)} · won 1, lost 2, drew 1 · First meeting this season`);
+    expect(cls(node(nextOpponentCard(s)), 'nrl-next-card-line')).toBe(`${ordinal(pos)} · won 1, lost 2, drew 1 · First meeting this season`);
   });
 
   it('puts this season\'s earlier meeting in the line', () => {
