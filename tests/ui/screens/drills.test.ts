@@ -302,6 +302,26 @@ describe('the Drills screen', () => {
 });
 
 describe('Build and the facility card in the club loop', () => {
+  it('opens in Cards for a coach who never picked a view, and keeps an explicit List (#1115)', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const pressed = (id: string): string | undefined => body().querySelector(`[data-build-layout="${id}"]`)!.attrs['aria-pressed'];
+    openBuildScreen(null);
+    expect(pressed('cards')).toBe('true');
+    expect(body().querySelector('[data-build-card="trainingPaddock"]')).not.toBeNull();
+    expect(body().querySelector('.nrl-build-row')).toBeNull();
+    body().querySelector('[data-build-layout="list"]')!.click();
+    expect(bytes.get('nrlsim.buildView')).toBe('list');
+    closeScreen();
+    openBuildScreen(null);
+    expect(pressed('list')).toBe('true');
+    expect(body().querySelector('[data-build-card="trainingPaddock"]')).toBeNull();
+    closeScreen();
+    bytes.set('nrlsim.buildView', 'cards');
+    openBuildScreen(null);
+    expect(pressed('cards')).toBe('true');
+    closeScreen();
+  });
+
   it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
@@ -312,6 +332,7 @@ describe('Build and the facility card in the club loop', () => {
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).toMatch(/^\+10% XP/);
 
     openBuildScreen(null);
+    body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     const tile = body().querySelector('[data-facility="trainingPaddock"]')!;
     expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
     expect(tile.words()).not.toMatch(/XP/);

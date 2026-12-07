@@ -603,9 +603,11 @@ async function play() {
     if (await go.isDisabled()) throw new Error(`Build here disabled: ${(await go.textContent())?.trim()}`);
     await press(go);
   };
-  await step('build-menu', async () => { await navTo('build'); await page.waitForSelector('.nrl-build-row'); });
+  await step('build-menu', async () => { await navTo('build'); await page.waitForSelector('[data-build-card]'); });
   await step('build-placing', async () => {
-    await press(page.locator('.nrl-build-row:not(.nrl-build-row-disabled)', { hasText: 'Training Paddock' }));
+    // Build opens in Cards (#1115): pick the card, then Place it.
+    await press(page.locator('[data-build-card="trainingPaddock"]'));
+    await press(page.locator('[data-place-facility="trainingPaddock"]'));
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await wait(500);
   });
@@ -613,7 +615,8 @@ async function play() {
   await step('built-paddock', async () => { await press(page.locator('.nrl-placebar [data-place-go]')); await wait(2200); }, { quietToasts: true });
   await step('build-second', async () => {
     await navTo('build');
-    await press(page.locator('.nrl-build-row:not(.nrl-build-row-disabled)', { hasText: 'Canteen' }));
+    await press(page.locator('[data-build-card="canteen"]'));
+    await press(page.locator('[data-place-facility="canteen"]'));
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await wait(500);
     await aimThenGo(...spotB);

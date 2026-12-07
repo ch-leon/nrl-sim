@@ -151,6 +151,7 @@ export async function runLargeTextTargets(browser) {
       await step('onboarding-build-undo', async (rec) => {
         await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) settles the bubble
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+        await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');
         await page.locator('.nrl-placebar [data-place-go]').tap(); // the ghost starts on a free spot (#395)
         return undoClear(rec, 'build');

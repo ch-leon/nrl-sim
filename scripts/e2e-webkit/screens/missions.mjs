@@ -17,7 +17,7 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
 
 const SCREEN = '[data-missions-screen]';
 const PICK = '[data-mission-pick]';
@@ -393,6 +393,7 @@ export async function runMissions(browser) {
   const [w0, h0] = SIZES[1];
   const ctx = await browser.newContext({ viewport: { width: w0, height: h0 }, hasTouch: true, serviceWorkers: 'block' });
   await ctx.addInitScript(closeWeekSummary);
+  await ctx.addInitScript(buildListView); // reads the List rows
   const page = await ctx.newPage();
   page.on('pageerror', (e) => rec.problems.push(e.message));
   let at = `${w0}x${h0}`;

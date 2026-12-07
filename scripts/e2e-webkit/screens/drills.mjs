@@ -6,7 +6,7 @@
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-drills-screen]';
 const DIALOG = '[data-drills-dialog]';
@@ -98,6 +98,7 @@ export async function runDrills(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
+    await ctx.addInitScript(buildListView); // reads the List rows
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };

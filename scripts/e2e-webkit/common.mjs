@@ -12,6 +12,14 @@ export function closeWeekSummary() {
   }).observe(document, { childList: true, subtree: true });
 }
 
+/**
+ * An init script: Build opens in List for a walk that reads the List rows' copy (#1115 made
+ * Cards the default). Only when the coach has not picked, so a tap on the switch still holds.
+ */
+export function buildListView() {
+  if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
+}
+
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));

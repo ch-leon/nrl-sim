@@ -121,10 +121,13 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
   };
   const money = () => page.evaluate(() => window.__nrlState().money);
 
-  // Build: the step opens Build itself and frames the Training Paddock row.
+  // Build: the step opens Build itself in Cards (#1115) and frames the Training Paddock card,
+  // then Place it on the selection bar.
   await step('build-paddock', async (rec) => {
     const out = await onItsScreen('build');
     out.push(...await tapTarget('[data-screen-key="build"] [data-facility="trainingPaddock"]', rec));
+    await page.waitForSelector('.nrl-tutorial-bubble[data-step="build"]:has-text("Tap Place it")');
+    out.push(...await tapTarget('[data-screen-key="build"] [data-place-facility="trainingPaddock"]', rec));
     return out;
   });
   // Placement: the grass is not dimmed and the bubble leaves the placement bar clear.
@@ -156,6 +159,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
       await page.locator('.nrl-placebar-cancel').tap();
       await openNav(page, 'build');
       await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+      await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
     }
     await go.tap();
@@ -250,6 +254,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     const built = await page.evaluate(() => window.__nrlState().facilities.length);
     await openNav(page, 'build');
     await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+    await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap();
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await page.locator('.nrl-placebar [data-place-go]').tap(); // the ghost starts on a free spot (#395)
     await page.waitForFunction((k) => window.__nrlState().facilities.length === k + 1, built);
