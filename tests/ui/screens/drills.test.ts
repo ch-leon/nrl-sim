@@ -328,7 +328,7 @@ describe('Build and the facility card in the club loop', () => {
 
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
-    const tile = body().querySelector('[data-facility="trainingPaddock"]')!;
+    const tile = body().querySelector('[data-build-tile="trainingPaddock"]')!;
     expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
     expect(tile.words()).not.toMatch(/XP/);
     closeScreen();

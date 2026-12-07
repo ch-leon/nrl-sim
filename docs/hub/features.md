@@ -24,8 +24,8 @@ What's in the game, with the PR that added each.
 
 ## Club and grounds
 
-- Twelve facilities, gym to grandstand (`src/data/facility.ts`)
-- Aim then Build, footpaths ([PR](https://github.com/ch-leon/nrl-sim/pull/402))
+- Eleven facilities, one of each, on sixteen fixed plots. The stadium grows beside the training pitch.
+- Choose a plot from Club or use the Build menu to pick a facility first. Drag or pinch to move around the grounds.
 - Finance screen, season P&L ([PR](https://github.com/ch-leon/nrl-sim/pull/175))
 - Weekly summary, "Why did I lose?" ([PR](https://github.com/ch-leon/nrl-sim/pull/377))
 
@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Training Drill animations.** Tap **Run drill** to watch the players you picked do any of the seven drills in club kit. Each scene takes about two seconds, with **Skip** and instant results under reduced motion. [PR #1145](https://github.com/ch-leon/nrl-sim/pull/1145)
 
+- **Familiar players keep arriving.** Annual Academy prospects, unsigned market top-ups, Send the Scouts and the Bush Bus draw from fixed profiles in Australian League careers. Facilities and reputation still control the quality of each intake. [Later recruitment evidence](../status/2026-12-later-recruit-intakes.md)
+
 - **Familiar players in every new League career.** Your Local captain and rival regulars stay recognisable, while the other opening squads and Recruit lists vary from save to save. Players bring the same entry attributes and potential wherever they start. [#1150](https://github.com/ch-leon/nrl-sim/issues/1150)
 
 - **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
@@ -96,7 +98,8 @@ What's in the game, with the PR that added each.
 - **Shared card parts.** Card Week and the management sim share a face, mini card, back and price badge. Player frames follow the star bands, with a Gold holo at five stars. [PR #1118](https://github.com/ch-leon/nrl-sim/pull/1118)
 
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
-- **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
+- **Club grounds and stadium.** The squad trains on the pitch and visits facilities around it. Build or move a facility to one of sixteen plots, with room for future additions. Tap the home stadium to preview its next tier and buy it. Existing careers keep their best copy of each facility, including the Grandstand level. The club gets back the recorded build and upgrade spend on duplicate facilities.
+- **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to choose a plot. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
 - **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's fitness, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
 

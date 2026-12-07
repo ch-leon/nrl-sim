@@ -34,6 +34,8 @@ function whyNot(aim: PlacementAim, cost: number, cash: number): string {
       return aim.blocker ? `Overlaps the ${FACILITY_CATALOG[aim.blocker as FacilityDefId].name}` : 'Something is built there';
     case 'path':
       return 'Keep the entrance path clear';
+    case 'plot':
+      return 'Choose a marked building plot';
     case 'duplicate':
       return 'You already have one';
     case 'insufficient-funds':

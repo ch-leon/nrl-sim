@@ -8,13 +8,16 @@
 // it after the facilities render; it rebuilds itself when the week, facilities or
 // the squad's injury/morale bands change.
 import Phaser from 'phaser';
-import { DEFAULT_PLAYER_COLORS, TILE_H } from '../config';
+import { DEFAULT_PLAYER_COLORS, GRID_H, GRID_W, TILE_H } from '../config';
+import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds';
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
 import { getState } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
+import { awayPlayerIds } from '../systems/playerAvailability';
 import { kitFromColors, type Kit } from '../art/match/kit';
+import { drawBall } from '../art/match/props';
 import { toTexture } from '../art/pixel';
 import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W } from '../art/grounds/manager';
 import {
@@ -34,6 +37,7 @@ const WALK_SPEED = 80; // px/s — an amble; the manager's tap-to-move is 120
 const DRILL_MUL = 1.7;
 const FRAME_MS = 125; // 8fps walk, as the manager
 const FALLBACK_COLORS = DEFAULT_PLAYER_COLORS;
+const TRAINING_BALL = 'grounds-training-ball';
 
 interface Hooks {
   scene: Phaser.Scene;
@@ -67,9 +71,14 @@ export class GroundsLife {
   private atlases = new Set<string>();
   private signature = '';
   private offs: (() => void)[] = [];
+  private passers: Live[] = [];
+  private passingBall: Phaser.GameObjects.Image;
+  private passingClock = 0;
 
   constructor(private readonly h: Hooks) {
     this.ensureProps();
+    if (!h.scene.textures.exists(TRAINING_BALL)) toTexture(h.scene, TRAINING_BALL, drawBall());
+    this.passingBall = h.scene.add.image(0, 0, TRAINING_BALL).setScale(0.55).setVisible(false);
     // Registered after GroundsScene's own handlers, so walk-grid blocking is up to date.
     this.offs.push(bus.on('facility:placed', () => this.refresh()));
     this.offs.push(bus.on('state:changed', () => this.refresh()));
@@ -85,6 +94,7 @@ export class GroundsLife {
     for (const off of this.offs) off();
     this.offs = [];
     this.clear();
+    this.passingBall.destroy();
     for (const key of this.atlases) if (this.h.scene.textures.exists(key)) this.h.scene.textures.remove(key);
     this.atlases.clear();
   }
@@ -94,7 +104,9 @@ export class GroundsLife {
   private currentSignature(): string {
     const s = getState();
     const facs = s.facilities.map((f) => `${f.id}:${f.defId}@${f.x},${f.y}`).join('|');
-    const squad = s.squad.map((p) => `${p.id}${p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : ''}`).join(',');
+    const away = awayPlayerIds(s);
+    const squad = s.squad.filter(p => !away.has(p.id))
+      .map((p) => `${p.id}${p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : ''}`).join(',');
     // The kit design (#79) re-dresses the cast when it changes.
     const kit = s.kit ? `${s.kit.pattern}${s.kit.trim}` : '';
     return `${s.season}/${s.week}/${this.matchWeek() ? 1 : 0}/${facs}/${squad}/${kit}`;
@@ -102,7 +114,7 @@ export class GroundsLife {
 
   private matchWeek(): boolean {
     const s = getState();
-    return getCurrentFixture(s, 'player') !== undefined;
+    return getCurrentFixture(s, 'player')?.homeId === s.clubId;
   }
 
   private kit(): Kit {
@@ -117,14 +129,19 @@ export class GroundsLife {
     this.signature = sig;
     this.clear();
     const s = getState();
+    const away = awayPlayerIds(s);
     const agents = planLife({
       season: s.season,
       week: s.week,
       grid: this.h.walkGrid(),
       facilities: s.facilities.map((f) => ({ id: f.id, defId: f.defId, x: f.x, y: f.y })),
-      squad: s.squad.map((p) => ({ id: p.id, name: p.name, morale: p.morale, injuredWeeks: p.injuredWeeks })),
+      squad: s.squad.filter(p => !away.has(p.id)),
       matchWeek: this.matchWeek(),
       reputation: s.reputation,
+      gate: { x: Math.floor(GRID_W / 2), y: GRID_H - 1 },
+      fieldLanes: PITCH_DRILL_LANES,
+      passPair: PITCH_PASS_PAIR,
+      pitchCoach: PITCH_COACH,
     });
     const kit = this.kit();
     for (const a of agents) this.spawn(a, kit);
@@ -138,6 +155,9 @@ export class GroundsLife {
       l.bed?.destroy();
     }
     this.live = [];
+    this.passers = [];
+    this.passingClock = 0;
+    this.passingBall.setVisible(false);
   }
 
   // ── Textures ──
@@ -194,6 +214,7 @@ export class GroundsLife {
     }
     if (agent.mood.slump) sprite.setScale(1, 0.9);
     this.live.push(live);
+    if (first.kind === 'pass') this.passers.push(live);
     this.beginStop(live);
     this.place(live);
   }
@@ -205,6 +226,21 @@ export class GroundsLife {
       else this.stepAct(l, deltaMs);
       this.place(l);
     }
+    this.updatePass(deltaMs);
+  }
+
+  private updatePass(deltaMs: number): void {
+    const [left, right] = this.passers;
+    if (!left || !right) return;
+    this.passingClock = (this.passingClock + deltaMs) % 2400;
+    const phase = (this.passingClock % 1200) / 1200;
+    const flight = Math.max(0, Math.min(1, (phase - 0.22) / 0.64));
+    const t = this.passingClock < 1200 ? flight : 1 - flight;
+    const fromX = left.px + 6, toX = right.px - 6;
+    this.passingBall.setVisible(true).setPosition(
+      fromX + (toX - fromX) * t,
+      left.py + (right.py - left.py) * t - 14 - Math.sin(t * Math.PI) * 13,
+    ).setDepth(Math.max(this.depthAt(left), this.depthAt(right)) + 0.2);
   }
 
   private stop(l: Live): Stop {

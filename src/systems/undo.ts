@@ -164,7 +164,7 @@ export function offerSign(
 /**
  * Offer to take back a demolish: the facility comes back at its spot, level and
  * place in the list, and the refund goes back. Only while its spot is still free
- * (and a unique facility has no second copy) and the club still has the refund.
+ * and the club still has the refund and has not replaced the facility.
  */
 export function offerDemolish(f: PlacedFacility, index: number, refund: number, now = Date.now()): void {
   const def = FACILITY_CATALOG[f.defId];
@@ -172,7 +172,8 @@ export function offerDemolish(f: PlacedFacility, index: number, refund: number, 
     kind: 'demolish',
     text: `${def.name} demolished, +${fmtMoney(refund)}`,
     expiresAt: now + UNDO_MS,
-    canRevert: (s) => !s.facilities.some((x) => x.id === f.id) && s.money >= refund && validatePlacement(s, f.defId, f.x, f.y, { cost: 0 }).ok,
+    canRevert: (s) => !s.facilities.some((x) => x.id === f.id || x.defId === f.defId)
+      && s.money >= refund && validatePlacement(s, f.defId, f.x, f.y, { cost: 0 }).ok,
     revert: () => {
       const s = getState();
       const list = [...s.facilities];
