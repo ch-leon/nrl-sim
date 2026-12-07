@@ -110,7 +110,7 @@ click, kept armed until `ctx.state === 'running'` (a gesture that leaves it susp
 A `statechange` to `suspended` / `interrupted` (Safari's call and lock-screen state), or `visibilitychange`
 back to visible with the context not running, calls `resume()` and re-arms the listeners. `playSfx` now
 returns unless the context is `running`. The master gain feeds a `DynamicsCompressor` (threshold -10 dB,
-knee 8, ratio 12, attack 3 ms, release 250 ms) that feeds the destination, so music + tackle + cheer do not clip.
+knee 8, ratio 12, attack 3 ms, release 250 ms) that feeds the destination, so the crowd + tackle + cheer do not clip.
 Reported from reading the code; not reproduced on an iPhone. The re-arm logic is covered by a unit test with
 fakes; on-device confirmation (lock the phone or take a call, come back, tap) is still owed.
 

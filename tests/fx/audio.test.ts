@@ -497,21 +497,28 @@ describe('AudioEngine (fake context)', () => {
     try {
       await engine.resume();
       engine.subscribeBus();
+      // Move the audio clock with the timers, so any scheduler would have notes falling due.
+      const wait = (ms: number): void => {
+        for (let t = 0; t < ms; t += 25) {
+          fake.currentTime += 0.025;
+          vi.advanceTimersByTime(25);
+        }
+      };
       bus.emit('ui:openScreen', { id: 'office' } as never);
       bus.emit('week:advanced', {} as never);
-      vi.advanceTimersByTime(10_000);
+      wait(10_000);
       expect(fake.oscillators).toBe(0);
       bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: { clubId: 'player' }, away: { clubId: 'r1' } } as never);
-      vi.advanceTimersByTime(10_000);
+      wait(10_000);
       expect(fake.oscillators).toBe(0); // the crowd is noise, not a tune
       const sfx = vi.spyOn(engine, 'playSfx');
       bus.emit('match:finished', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, result: { homeScore: 30, awayScore: 6 } } as never);
       const afterSting = fake.oscillators;
       expect(afterSting).toBe(SFX_PRESETS.stingWin.tones.length);
       expect(sfx).toHaveBeenCalledTimes(1);
-      vi.advanceTimersByTime(10_000);
+      wait(10_000);
       bus.emit('ui:openScreen', { id: 'office' } as never);
-      vi.advanceTimersByTime(10_000);
+      wait(10_000);
       expect(fake.oscillators).toBe(afterSting);
       expect('playMusic' in engine).toBe(false);
     } finally {
