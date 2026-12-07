@@ -485,9 +485,23 @@ async function checkPlayerCombination(page) {
     s.lineup.plays = ['cut-out-winger'];
     s.cardWeek.hand = [];
     s.cardWeek.offers = [];
+    // The squad is random. Take the two ways it made this check flaky out of the setup (#1097):
+    // a bench halfback who already holds the Playmaker trait makes the card face lead with
+    // "Potential Cut-out · … (on the bench)" instead of the signing's own pairing, and a strong
+    // natural halfback sets a card floor the signing may not clear. The signing brings his own trait.
+    for (const p of s.squad) {
+      p.traits = (p.traits ?? []).filter(t => t.id !== 'playmaker');
+      if (p.position === 'halfback') for (const stat of Object.keys(p.stats)) p.stats[stat] = Math.min(p.stats[stat], 45);
+    }
     return wing.name;
   });
-  assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('halfbackSigning')), null);
+  const planted = await page.evaluate(() => {
+    const refused = window.__nrlShowCardWeek('halfbackSigning');
+    if (refused === null) return null;
+    const s = window.__nrlState();
+    return `${refused} squad ${s.squad.length}, money ${s.money}, halfbacks ${JSON.stringify(s.squad.filter(p => p.position === 'halfback').map(p => p.stats))}`;
+  });
+  assert.equal(planted, null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ has: page.locator('[data-card-id="halfbackSigning"]') });
   assert.ok((await face.textContent()).includes(winger));
   assert.match(await face.textContent(), /Left open edge.*Cut-out I · equipped/s);
