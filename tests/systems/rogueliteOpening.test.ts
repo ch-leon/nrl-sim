@@ -28,7 +28,7 @@ function profile() {
 
 it.each(['AU', 'GB'])('deals a repeatable mixed pack with distinct, additional library cards in %s', async country => {
   const { bytes } = profile();
-  const first = await prepareLeagueCareer({ ...options, home: { town: 'Test', country } });
+  const first = await prepareLeagueCareer({ ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const });
   const opening = first.roguelite!.opening;
   expect(opening.pack).toHaveLength(8);
   expect(new Set(opening.pack.map(card => card.cardId)).size).toBe(8);
@@ -37,7 +37,7 @@ it.each(['AU', 'GB'])('deals a repeatable mixed pack with distinct, additional l
   expect(opening.library).toEqual([]);
   expect(first.cardWeek?.offers).toEqual([]);
   for (const def of OPENING_CARD_DEFS) bytes.set(ROGUELITE_CARD_PREFIX + def.id, '1');
-  const second = await prepareLeagueCareer({ ...options, home: { town: 'Test', country } });
+  const second = await prepareLeagueCareer({ ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const });
   expect(second.roguelite!.opening.pack).toEqual(opening.pack);
   expect(second.roguelite!.opening.library.length).toBeGreaterThan(3);
   expect(second.roguelite!.opening.library.some(card => opening.pack.some(drawn => drawn.cardId === card.cardId))).toBe(false);

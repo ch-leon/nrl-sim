@@ -120,11 +120,7 @@ export function sponsorUnlockLine(state: Pick<GameState, 'league' | 'facilities'
   const p = m.progress;
   const count = `${p.count} of ${p.target}`;
   switch (m.quest) {
-    case 'winDerby': {
-      const rival = p.rivalId ? state.league.clubs.find(c => c.id === p.rivalId)?.name : undefined;
-      // A finals win over them counts too, so the row says so.
-      return rival ? `${p.name}: beat ${rival} in the league or the finals (${count})` : `${p.name} (${count})`;
-    }
+    case 'winDerby': return `${p.name} (${count})`;
     case 'outreachDays': return `${p.name}: ${count} outreach days`;
     case 'physioCentre': return state.facilities.some(f => f.defId === 'physioCentre')
       ? `${p.name}: Physio Centre placed. Opens when the week settles`

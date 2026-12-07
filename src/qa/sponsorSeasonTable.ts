@@ -7,7 +7,7 @@
 //
 // What is scripted: the League calendar (trials in Weeks 1 and 4, the 14 rounds in the
 // weeks a career plays them, no Open Cup and no finals), odd rounds at home, the home
-// side winning (seven wins), and the derby rival met at home in Round 7. Supporters
+// side winning (seven wins). Supporters
 // move by outreach alone: results, cups, titles, News and the off-season are left out,
 // as in Stage 2's table. Bring Your Nan Day never runs here (a scripted club has no
 // fixture list for its home-game check); it is never the cheapest day anyway.
@@ -29,8 +29,6 @@ export const TABLE_WEEKS = 25;
 /** The weeks a League career plays its 14 rounds in (Weeks 7, 10, 13, 16 and 19 are the cup's; 24 and 25 the finals'). */
 export const TABLE_ROUND_WEEKS = [5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 22, 23] as const;
 export const TABLE_TRIAL_WEEKS = [1, 4] as const;
-/** The round the scripted club meets its derby rival at home, and wins. */
-export const TABLE_DERBY_ROUND = 7;
 /** A club that has not filled its board by now is reported as it stands. */
 const MAX_SEASONS = 12;
 
@@ -106,15 +104,15 @@ export interface TableClubRun {
   fullSeason: TableSeason | null;
 }
 
-interface TableMatch { kind: 'played' | 'trial'; venue: 'home' | 'away'; result: 'win' | 'loss'; derby: boolean }
+interface TableMatch { kind: 'played' | 'trial'; venue: 'home' | 'away'; result: 'win' | 'loss' }
 
 /** The scripted club's match in a week, or null. */
 export function tableMatch(week: number): TableMatch | null {
-  if ((TABLE_TRIAL_WEEKS as readonly number[]).includes(week)) return { kind: 'trial', venue: week === 4 ? 'home' : 'away', result: 'loss', derby: false };
+  if ((TABLE_TRIAL_WEEKS as readonly number[]).includes(week)) return { kind: 'trial', venue: week === 4 ? 'home' : 'away', result: 'loss' };
   const round = (TABLE_ROUND_WEEKS as readonly number[]).indexOf(week) + 1;
   if (!round) return null;
   const home = round % 2 === 1;
-  return { kind: 'played', venue: home ? 'home' : 'away', result: home ? 'win' : 'loss', derby: round === TABLE_DERBY_ROUND };
+  return { kind: 'played', venue: home ? 'home' : 'away', result: home ? 'win' : 'loss' };
 }
 
 /** `base` with the table club's buildings, supporters and an untouched club loop, on Week 1 of season 1. */
@@ -214,10 +212,11 @@ export function runTableClub(base: GameState, club: TableClub): TableClubRun {
             if (tier === 'local') row.paidMatches[paid.id]++;
           }
         }
-        // A scripted club has no fixture for `countSponsorQuestFixture`, so the derby win is written straight in.
-        if (match.derby && match.result === 'win') {
+        // The scripted table has no fixture objects. Record its played league wins directly.
+        if (match.kind === 'played' && match.result === 'win') {
           const sponsors = s.clubLoop.sponsors;
-          s = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...sponsors, quests: { ...sponsors.quests, winDerby: sponsorQuestFull('winDerby') } } } };
+          const wins = Math.min(sponsors.quests.winDerby + 1, sponsorQuestFull('winDerby'));
+          s = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...sponsors, quests: { ...sponsors.quests, winDerby: wins } } } };
         }
       }
       // The slot settles: the week's Snags, and any milestone with its gift.
@@ -313,7 +312,7 @@ export function seasonsTableMarkdown(run: TableClubRun): string {
 /** The whole report, as `npm run qa:sponsors` prints it. The spec's Season table holds each table word for word. */
 export function sponsorSeasonMarkdown(report: SponsorSeasonReport): string {
   const out = ['# Sponsors: the season table (#1025)', '',
-    'A scripted club on the real rules: a sit-down with the cheapest sponsor one can run with, then the cheapest outreach day, every week. 14 league rounds, seven at home, seven wins, two trials; the derby is won in Round 7. No finals, no Open Cup, and supporters from outreach alone.', '',
+    'A scripted club on the real rules: a sit-down with the cheapest sponsor one can run with, then the cheapest outreach day, every week. 14 league rounds, seven at home, seven wins, two trials. The third league win is in Round 5. No finals, no Open Cup, and supporters from outreach alone.', '',
     '## The first season: Snags and signings', '', snagsTableMarkdown(report), ''];
   for (const run of report.clubs) out.push(`## The first season's cash: ${run.club.name}`, '', cashTableMarkdown(run.seasons[0]!), '');
   out.push('## Three, five and eight sponsors', '', milestoneTableMarkdown(report), '');

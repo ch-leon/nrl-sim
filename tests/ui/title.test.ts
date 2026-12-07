@@ -124,6 +124,20 @@ describe('optional coach name at setup (#475)', () => {
   });
 });
 
+it('starts setup with Club and editable defaults before any async loading', () => {
+  stubLocalStorage();
+  stubDocument();
+  try {
+    const root = new StubNode('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    expect(root.querySelector('[data-nrl-town]')).toBeNull();
+    expect(root.querySelector('[data-nrl-panel="1"]')?.getAttribute('aria-label')).toBe('Step 1 of 2: Club');
+    expect(root.querySelector('[data-nrl-clubname]')?.value).toBe('Cavehole Crushers');
+    expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Oval');
+    expect(root.querySelector('[data-nrl-start]')?.textContent).toBe('Start season ▸');
+  } finally { vi.unstubAllGlobals(); }
+});
+
 describe('one name limit at setup (#616)', () => {
   beforeEach(() => { stubLocalStorage(); stubDocument(); });
   afterEach(() => vi.unstubAllGlobals());
@@ -213,14 +227,6 @@ describe('veteran skip (#481)', () => {
   });
 });
 
-import { groundForTown } from '../../src/data/townSetup';
-
-const fixture = vi.hoisted(() => [
-  { id: '1', name: 'Exampleton', region: '01', country: 'AU', lat: -30, lon: 150, population: 6000, nickname: 'Wombats' },
-  { id: '2', name: 'Sample Bay', region: '02', country: 'NZ', lat: -40, lon: 175, population: 7000, nickname: 'Otters' },
-]);
-vi.mock('../../src/data/towns.json', () => ({ default: fixture }));
-
 /** The field the keyboard is on, as the stand-in DOM knows it. */
 let focused: StubNode | null = null;
 class InputNode extends StubNode {
@@ -243,7 +249,6 @@ class InputNode extends StubNode {
   override focus(): void { focused = this; }
   blur(): void { if (focused === this) focused = null; }
 }
-const settleTowns = async (): Promise<void> => { await vi.dynamicImportSettled(); };
 beforeEach(() => {
   stubLocalStorage();
   stubDocument();
@@ -252,62 +257,20 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('offline town setup (#485)', () => {
-  it('keeps names edited while the offline catalogue is loading', async () => {
+describe('editable club setup defaults', () => {
+  it('keeps club and ground edits and starts without geographic metadata', async () => {
     const root = new StubNode('div');
     const choice = showTitleFlow(root as unknown as HTMLElement);
-    (root.querySelector('[data-nrl-clubname]')! as InputNode).enter('My Early Club');
-    (root.querySelector('[data-nrl-groundname]')! as InputNode).enter('My Early Ground');
-    await settleTowns();
+    (root.querySelector('[data-nrl-clubname]')! as InputNode).enter('My Club');
+    (root.querySelector('[data-nrl-groundname]')! as InputNode).enter('My Ground');
+    root.querySelector('[data-nrl-next]')!.click();
+    root.querySelector('[data-nrl-edit]')!.click();
+    expect(root.querySelector('[data-nrl-groundname]')!.value).toBe('My Ground');
+    root.querySelector('[data-nrl-next]')!.click();
     root.querySelector('[data-nrl-start]')!.click();
-    expect(await choice).toMatchObject({ clubName: 'My Early Club', groundName: 'My Early Ground' });
-  });
-
-  it('preselects a listed town and starts with one tap and both names', async () => {
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    const town = root.querySelector('[data-nrl-town]')!;
-    expect(town.value).toMatch(/Exampleton|Sample Bay/);
-    const club = root.querySelector('[data-nrl-clubname]')!.value;
-    const ground = root.querySelector('[data-nrl-groundname]')!.value;
-    root.querySelector('[data-nrl-start]')!.click();
-    const result = await choice;
-    expect(result).toMatchObject({ mode: 'new', clubName: club, groundName: ground });
-    expect(result.home?.lat).toBeDefined();
-    expect(result.home?.lon).toBeDefined();
-  });
-  it('picking a town fills both names; edits survive Start', async () => {
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    (root.querySelector('[data-nrl-town]')! as InputNode).enter('Sample Bay, 02, NZ');
-    expect(root.querySelector('[data-nrl-clubname]')!.value).toBe('Sample Bay Otters');
-    expect(root.querySelector('[data-nrl-groundname]')!.value).toBe(groundForTown('Sample Bay', '2'));
-    root.querySelector('[data-nrl-clubname]')!.value = 'My Club';
-    root.querySelector('[data-nrl-groundname]')!.value = 'My Ground';
-    root.querySelector('[data-nrl-start]')!.click();
-    expect(await choice).toMatchObject({ clubName: 'My Club', groundName: 'My Ground', home: { town: 'Sample Bay', country: 'NZ', lat: -40, lon: 175 } });
-  });
-  it('a long town\'s default club name keeps inside the name limit, and starts (#616)', async () => {
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    (root.querySelector('[data-nrl-town]')! as InputNode).enter('Sydney Central Business District');
-    const club = root.querySelector('[data-nrl-clubname]')!.value;
-    expect(club).toMatch(/^Sydney (Wombats|Kestrels|Otters|Ironworkers)$/);
-    expect(root.querySelector('[data-nrl-clubname]')!.getAttribute('aria-invalid')).toBe('false');
-    root.querySelector('[data-nrl-start]')!.click();
-    expect((await choice).clubName).toBe(club);
-  });
-  it('typing an unlisted town starts without stale coordinates, region or country', async () => {
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    (root.querySelector('[data-nrl-town]')! as InputNode).enter('A New Place');
-    expect(root.querySelector('[data-nrl-clubname]')!.value).toContain('A New Place');
-    root.querySelector('[data-nrl-start]')!.click();
-    expect((await choice).home).toEqual({ town: 'A New Place' });
+    const started = await choice;
+    expect(started).toMatchObject({ mode: 'new', clubName: 'My Club', groundName: 'My Ground' });
+    expect(started).not.toHaveProperty('home');
   });
 });
 
@@ -367,38 +330,7 @@ describe('one yellow button on the slots screen (#613)', () => {
   });
 });
 
-describe('Start while the town list loads (#613)', () => {
-  it('is disabled and says why, then reads Start season and starts', async () => {
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    const start = root.querySelector('[data-nrl-start]')!;
-    expect(start.disabled).toBe(true);
-    expect(start.textContent).toBe('Loading towns…');
-    await settleTowns();
-    expect(start.disabled).toBe(false);
-    expect(start.textContent).toBe('Start season ▸');
-    start.click();
-    expect((await choice).mode).toBe('new');
-  });
-
-  it('a town list that fails to load still leaves Start ready', async () => {
-    const towns = fixture.splice(0); // an empty catalogue is refused, like a chunk that never arrived
-    try {
-      const root = new StubNode('div');
-      const choice = showTitleFlow(root as unknown as HTMLElement);
-      await settleTowns();
-      const start = root.querySelector('[data-nrl-start]')!;
-      expect(root.querySelector('[data-nrl-town-status]')!.textContent).toBe('Town list unavailable. Type your own town to start.');
-      expect(start.disabled).toBe(false);
-      expect(start.textContent).toBe('Start season ▸');
-      (root.querySelector('[data-nrl-town]')! as InputNode).enter('A New Place');
-      start.click();
-      expect((await choice).home).toEqual({ town: 'A New Place' });
-    } finally {
-      fixture.push(...towns);
-    }
-  });
-
+describe('disabled title buttons', () => {
   it('a disabled title button takes the raised fill, muted text and no pointer, over the orange', () => {
     const rule = '.nrl-title-btn:disabled, .nrl-title-btn:disabled:hover { background: #1a2540; color: #8f98ab; cursor: default;';
     expect(TITLE_CSS).toContain(rule);
@@ -408,7 +340,7 @@ describe('Start while the town list loads (#613)', () => {
 });
 
 describe('the phone keyboard on the name fields (#609)', () => {
-  const FIELDS = ['[data-nrl-town]', '[data-nrl-clubname]', '[data-nrl-coachname]', '[data-nrl-groundname]'];
+  const FIELDS = ['[data-nrl-clubname]', '[data-nrl-coachname]', '[data-nrl-groundname]'];
   const setup = (): InputNode[] => {
     focused = null;
     const root = new StubNode('div');
@@ -437,10 +369,10 @@ describe('the phone keyboard on the name fields (#609)', () => {
   });
 
   it('leaves the return key to a keyboard that is still composing a word', () => {
-    const [town] = setup();
-    town!.focus();
-    expect(town!.pressEnter(true)).toBe(false);
-    expect(focused).toBe(town);
+    const [club] = setup();
+    club!.focus();
+    expect(club!.pressEnter(true)).toBe(false);
+    expect(focused).toBe(club);
   });
 
   it('keeps a drag past the end of the details list in the list', () => {
@@ -515,76 +447,44 @@ describe('League setup destination', () => {
   });
 });
 
-describe('a new club in three steps (SuperCOOKED 12–14)', () => {
+describe('a new club in two steps', () => {
   const step = (root: StubNode): string | null => root.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') ?? null;
   const current = (root: StubNode): string[] =>
     root.querySelectorAll('[data-nrl-stepchip]').map((c) => `${c.textContent}:${c.getAttribute('aria-current')}`);
 
-  it('goes Town, Club, Start with Next, and back a step at a time with ◂ Back, then to the slots', async () => {
+  it('opens on Club, goes to Start, and can go back to Club and the save slots', () => {
     const root = new StubNode('div');
     void showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
     expect(step(root)).toBe('1');
-    expect(current(root)).toEqual(['1 Town:step', '2 Club:false', '3 Start:false']);
+    expect(current(root)).toEqual(['1 Club:step', '2 Start:false']);
     expect(root.querySelector('[data-nrl-back]')!.getAttribute('aria-label')).toBe('Back to the save slots');
     root.querySelector('[data-nrl-next]')!.click();
     expect(step(root)).toBe('2');
-    expect(current(root)).toEqual(['✓ Town:false', '2 Club:step', '3 Start:false']);
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(step(root)).toBe('3');
-    expect(current(root)).toEqual(['✓ Town:false', '✓ Club:false', '3 Start:step']);
-    // Edit on the club's card goes back to the Club step.
+    expect(current(root)).toEqual(['✓ Club:false', '2 Start:step']);
     root.querySelector('[data-nrl-edit]')!.click();
-    expect(step(root)).toBe('2');
-    root.querySelector('[data-nrl-back]')!.click();
     expect(step(root)).toBe('1');
     root.querySelector('[data-nrl-back]')!.click();
     expect(step(root)).toBeNull();
     expect(root.querySelector('[data-nrl-new-1]')).not.toBeNull();
   });
 
-  it('holds Next on the Club step while a name will not do, and says why', async () => {
+  it('holds Next on the Club step while a name will not do, and says why', () => {
     const root = new StubNode('div');
     void showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    root.querySelector('[data-nrl-next]')!.click();
     (root.querySelector('[data-nrl-clubname]')! as InputNode).enter('W');
     root.querySelector('[data-nrl-next]')!.click();
-    expect(step(root)).toBe('2');
+    expect(step(root)).toBe('1');
     expect(root.querySelector('[data-nrl-clubname-why]')!.textContent).toBe('At least 2 characters');
   });
 
-  it('a name that will not do at Start brings the Club step back', async () => {
+  it('a name that will not do at Start brings the Club step back', () => {
     const root = new StubNode('div');
     void showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    root.querySelector('[data-nrl-next]')!.click();
     root.querySelector('[data-nrl-next]')!.click();
     root.querySelector('[data-nrl-groundname]')!.value = 'G'.repeat(49);
     root.querySelector('[data-nrl-start]')!.click();
-    expect(step(root)).toBe('2');
+    expect(step(root)).toBe('1');
     expect(root.querySelector('[data-nrl-groundname-why]')!.textContent).toBe('At most 48 characters');
-  });
-
-  it('the return key on the town goes on to the Club step', () => {
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    (root.querySelector('[data-nrl-town]')! as InputNode).pressEnter();
-    expect(step(root)).toBe('2');
-  });
-
-  it('lists the offline towns that match as options, and a tap picks one and names the club', async () => {
-    const root = new StubNode('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    await settleTowns();
-    (root.querySelector('[data-nrl-town]')! as InputNode).enter('sample');
-    const options = root.querySelectorAll('[data-nrl-town-option]');
-    expect(options.map((o) => o.getAttribute('data-nrl-town-option'))).toEqual(['Sample Bay, 02, NZ']);
-    expect(options[0]!.getAttribute('role')).toBe('option');
-    options[0]!.click();
-    expect(root.querySelector('[data-nrl-town]')!.value).toBe('Sample Bay, 02, NZ');
-    expect(root.querySelector('[data-nrl-clubname]')!.value).toBe('Sample Bay Otters');
-    expect(root.querySelector('[data-nrl-town-option]')!.getAttribute('aria-selected')).toBe('true');
   });
 
   it('a faded swatch says why: too close to the main colour', () => {
@@ -747,11 +647,10 @@ describe('Settings on the title', () => {
     const finished = vi.fn();
     void showTitleFlow(host).then(finished);
     await vi.dynamicImportSettled();
-    root.querySelector('[data-nrl-next]')!.click();
     const club = root.querySelector('[data-nrl-clubname]')!;
     club.value = 'My New Club';
     root.querySelector('[data-nrl-next]')!.click();
-    expect(root.querySelector('[data-nrl-setup-step="3"]')).not.toBeNull();
+    expect(root.querySelector('[data-nrl-setup-step="2"]')).not.toBeNull();
     const settings = root.querySelector('.nrl-title-head')!.querySelector('[data-nrl-settings]')!;
     const changeCardWeek = async (on: boolean) => {
       settings.click();

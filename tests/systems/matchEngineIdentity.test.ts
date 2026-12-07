@@ -8,7 +8,7 @@ it('separates recovery identities by engine revision and the actual frozen field
   const accepts: ((engineId: string) => boolean)[] = [];
   for (const length of [100, 80, 60]) {
     vi.resetModules();
-    vi.stubGlobal('name', length === 100 ? 'match-replay' : `match-replay--field-${length}`);
+    vi.stubGlobal('name', length === 80 ? 'match-replay' : `match-replay--field-${length}`);
     const { FIELD_LENGTH } = await import('../../src/match/core/field');
     const { matchEngineIdentity, MATCH_ENGINE_REVISION } = await import('../../src/systems/matchEngineIdentity');
     expect(FIELD_LENGTH).toBe(length);

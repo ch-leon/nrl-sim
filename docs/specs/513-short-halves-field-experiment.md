@@ -1,5 +1,15 @@
 # Short halves and field-length experiment
 
+> **Leon, 7 Dec 2026: 80m is the default.** The normal field is now 80m
+> (`DEFAULT_FIELD_LENGTH` in `src/labs/fieldLength.ts`); 100m and 60m are the
+> Experiments choices. Stored Labs settings leave the default out, so a browser that
+> never chose (the old 100m default) moves to 80m, an explicit 80m or 60m stays, and
+> 100m is stored as `fieldLength: 100`. Worker names keep plain names at 80m and carry
+> `--field-100` / `--field-60` otherwise. Headless Node (vitest, soak) runs on 80m
+> unless its worker name says otherwise; tests whose fixtures were recorded on 100m
+> import `tests/helpers/onField100.ts` first. No tuning was changed. The text below is
+> the 13 November design, when 100m was the default.
+
 Leon requested this revision on 13 November 2026: 2.5-minute halves, a normal
 100m field, and 100m/80m/60m choices in the existing Experiments section. These
 replace the separate-build-only delivery in draft PR #678. Leon subsequently authorized merging both PRs once the required checks are green. Retreat PR #677 was merged by another process

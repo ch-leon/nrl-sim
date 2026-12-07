@@ -81,7 +81,6 @@ async function inspectChoice(page, shot) {
 export async function runLeagueSelection(browser) {
   const out = join(OUT_ROOT, 'webkit', 'league-selection');
   mkdirSync(out, { recursive: true });
-  const towns = JSON.parse(readFileSync('src/data/towns.json', 'utf8'));
   const reports = [];
   const initialSaves = new Map();
   const record = async (tag, viewport, body) => {
@@ -103,13 +102,12 @@ export async function runLeagueSelection(browser) {
     reports.push(report);
     log(`${report.ok ? 'ok ' : 'FAIL'} League career ${tag}${report.error ? `: ${report.error}` : ''}`);
   };
-  for (const pack of ['au', 'uk']) {
-    await record(`${pack}-fresh-reload-match`, { width: 844, height: 390 }, async (page, report, shot) => {
+  {
+    const pack = 'au';
+    await record('au-fresh-reload-match', { width: 844, height: 390 }, async (page, report, shot) => {
       await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-      const town = towns.find(t => t.country === (pack === 'uk' ? 'GB' : 'AU'));
-      await page.locator('[data-nrl-town]').fill(`${town.name}, ${town.region}, ${town.country}`);
       await setupStep(page);
       await shot('new-game');
       await page.evaluate(() => {
@@ -123,7 +121,7 @@ export async function runLeagueSelection(browser) {
       await page.locator(CHOOSER).waitFor({ timeout: 60000 });
       assert(await page.evaluate(() => window.__leagueLoadingObserved), 'Production League loading transition was not shown');
       const initial = await state(page);
-      assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong region/phase');
+      assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong competition or phase');
       assert(initial.freeAgents.length === 12, 'Missing bounded opening unsigned pool');
       assert(initial.competitions.world.divisions.length === 3, 'Missing regional world');
       const initialRaw = await page.evaluate(key => localStorage.getItem(key), SAVE);

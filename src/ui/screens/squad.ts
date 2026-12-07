@@ -1,14 +1,15 @@
-// src/ui/screens/squad.ts — the Squad sheet's header parts and its list view (BAK-179, WU-9;
-// SuperCOOKED 30–31). The header: Squad / Recruit (the main switch), the line, Pitch / List,
+// src/ui/screens/squad.ts — the Squad sheet's header parts and its Cards and List views.
+// The header: Squad / Recruit (the main switch), the line, Pitch / Cards / List,
 // and a ⋯ for the game plan, the set plays and the training focus. The pitch view is the
 // Lineup screen (lineup.ts). The list: the squad by position group with each group's four
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
 import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
-import { getState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
+import { getState, type GameState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
 import { bus } from '../../core/events';
 import { save } from '../../core/save';
+import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
 import { DEFAULT_PLAYER_COLORS, TRAINING_FOCUS } from '../../config';
 import { TRAINING_FOCI, focusLabel, setTrainingFocus } from '../../systems/training';
@@ -24,6 +25,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
+import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
 
@@ -42,13 +44,13 @@ import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 export type SquadTab = 'squad' | 'lineup' | 'recruit';
 /** SuperCOOKED 30: Squad and Recruit, the screen's main switch (orange). The pitch is the lineup. */
 const SQUAD_TABS: readonly { id: 'squad' | 'recruit'; label: string; title: string }[] = [
-  { id: 'squad', label: 'Squad', title: 'Your players: the side on the pitch, or the list' },
+  { id: 'squad', label: 'Squad', title: 'Your players: Pitch, Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
 ];
 
 /**
  * SQUAD / RECRUIT: the segmented control at the left of the sheets' header row. Squad
- * opens the view last used (the pitch, or the list); the dock lights SQUAD for all of them.
+ * opens the coach's preferred view; the dock lights SQUAD for all of them.
  */
 export function squadTabs(selected: SquadTab): HTMLElement {
   const on = selected === 'recruit' ? 'recruit' : 'squad';
@@ -56,17 +58,38 @@ export function squadTabs(selected: SquadTab): HTMLElement {
     { class: 'nrl-sq-tabs', label: 'Squad', main: true }).el;
 }
 
-/** The squad's view: the pitch (the side as it lines up, SuperCOOKED 30) or the list (31). */
-export type SquadView = 'pitch' | 'list';
-let squadView: SquadView = 'pitch';
+export type SquadView = 'pitch' | 'cards' | 'list';
 
-/** PITCH / LIST: which view of the squad the sheet shows (kept between visits). */
+function savedSquadView(): SquadView {
+  try {
+    const view = localStorage.getItem(SQUAD_VIEW_KEY);
+    if (view === 'pitch' || view === 'list') return view;
+  } catch { /* The sheet still opens when storage is unavailable. */ }
+  return 'cards';
+}
+
+/** The view switch is the only place that writes the device preference. */
 export function squadViewSeg(selected: SquadView): HTMLElement {
+  ensureSquadStyles();
+  const labels = { pitch: 'Pitch', cards: 'Cards', list: 'List' };
+  const icons = { pitch: '⊞', list: '☰' };
   const seg = segmented<SquadView>([
-    { id: 'pitch', label: 'Pitch ⊞', title: 'The side as it lines up' },
-    { id: 'list', label: 'List ☰', title: 'Every player, by position group' },
-  ], selected, (id) => openSquadScreen(id), { class: 'nrl-squad-view', label: 'Squad view' });
-  for (const [id, b] of seg.buttons) b.setAttribute('data-squad-view', id);
+    { id: 'pitch', label: labels.pitch, title: 'Pitch: the side as it lines up' },
+    { id: 'cards', label: labels.cards, title: 'Player cards, by position group' },
+    { id: 'list', label: labels.list, title: 'List: player stats, by position group' },
+  ], selected, (id) => {
+    try { localStorage.setItem(SQUAD_VIEW_KEY, id); } catch { /* Storage may be unavailable. */ }
+    if (id !== selected) openSquadScreen(id);
+  }, { class: 'nrl-squad-view', label: 'Squad view', repeat: true });
+  for (const [id, b] of seg.buttons) {
+    b.setAttribute('data-squad-view', id);
+    if (id === 'cards') continue;
+    b.setAttribute('aria-label', labels[id]);
+    b.replaceChildren(
+      el('span', { class: 'nrl-squad-view-word', text: `${labels[id]} ` }),
+      el('span', { text: icons[id], attrs: { 'aria-hidden': 'true' } }),
+    );
+  }
   return seg.el;
 }
 
@@ -74,7 +97,8 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
  * The header's ⋯ (Leon, 18 Nov): the game plan, the set plays and the training focus,
  * which the drawn header has no room for. Each still opens what it did on the old screens.
  */
-export function squadMore(): HTMLButtonElement {
+export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
+  const back = (): void => openSquadScreen(view);
   let tray: HTMLElement | null = null;
   const btn = button('⋯', () => (tray ? close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   btn.setAttribute('aria-haspopup', 'menu');
@@ -121,7 +145,7 @@ export function squadMore(): HTMLButtonElement {
         return b;
       }));
     // The club loop (#965): Drills, with the bank, in League careers with Card Week off.
-    const drills = clubLoopOn(getState()) ? button('', () => { close(); openDrillsScreen(() => openSquadScreen()); }) : null;
+    const drills = clubLoopOn(getState()) ? button('', () => { close(); openDrillsScreen(back); }) : null;
     if (drills) {
       ensureLoopStyles();
       drills.classList.add('nrl-squad-drills');
@@ -132,7 +156,7 @@ export function squadMore(): HTMLButtonElement {
       drills.title = 'Spend Electrolytes and Smarts on up to three players at a time';
     }
     // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
-    const missions = drills ? button('', () => { close(); openMissionsScreen(() => openSquadScreen()); }) : null;
+    const missions = drills ? button('', () => { close(); openMissionsScreen(back); }) : null;
     if (missions) {
       const offers = getState().clubLoop.missions.offers.length;
       missions.classList.add('nrl-squad-drills');
@@ -144,7 +168,7 @@ export function squadMore(): HTMLButtonElement {
     }
     const kitBag = clubLoopOn(getState()) ? button(`Kit bag ${getState().clubLoop.gear.owned.length} of ${GEAR.length}`, () => {
       close();
-      openKitBagScreen({ back: openSquadScreen });
+      openKitBagScreen({ back });
     }) : null;
     kitBag?.setAttribute('role', 'menuitem');
     kitBag?.setAttribute('data-squad-kit-bag', '');
@@ -166,8 +190,8 @@ export function squadMore(): HTMLButtonElement {
   return btn;
 }
 
-/** Named route from Squad (List and Pitch): choose the weekly emphasis or spend on a drill. */
-export function squadTrainingButton(view: 'list' | 'pitch' = 'list'): HTMLButtonElement {
+/** Named route from Squad: choose the weekly emphasis or spend on a drill. */
+export function squadTrainingButton(view: SquadView): HTMLButtonElement {
   const open = (): void => {
     ensureDrillStyles();
     const current = getState().training?.focus ?? 'balanced';
@@ -254,14 +278,46 @@ const LIST_GROUPS: readonly { group: PositionGroup; label: string }[] = [
 /** A stat's column head (SuperCOOKED 31). */
 const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
 
-/**
- * Open the squad: the pitch (the Lineup screen, under Squad) or the list, whichever was
- * last used; the pitch the first time (SuperCOOKED 30–31). Shown as a sheet above the dock.
- */
-export function openSquadScreen(view?: SquadView): void {
-  if (view) squadView = view;
-  if (squadView === 'pitch') { openLineupScreen(); return; }
-  openSquadList();
+/** Open the requested view or the coach's device preference. */
+export function openSquadScreen(view = savedSquadView()): void {
+  if (view === 'pitch') { openLineupScreen(); return; }
+  openSquadRoster(view);
+}
+
+function squadPlayerCard(
+  state: GameState, p: Player, portrait: string, inSide: string,
+  trip: ReturnType<typeof nextReservation>, absence: string | null,
+  contract: string | undefined, gear: ReturnType<typeof wornGear>,
+): HTMLElement {
+  const availability = availabilityNote(p);
+  const chip = availability ?? (trip ? tripShort(trip) : contract);
+  const fitness = p.injuredWeeks > 0 ? 'OUT' : `Fitness ${fitnessPct(p)}%`;
+  const tripNote = trip && tripLine(trip, { camp: 'label', short: true });
+  const traits = traitChips(p);
+  const side = `In side ${inSide}`;
+  const wearing = gear && `wearing ${gear.item.name}`;
+  const card = cardFace({
+    family: 'Squad', type: 'Player', title: p.name,
+    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, portraitSrc: portrait },
+    ...(chip ? { chip: { text: chip, tone: 'new' } } : {}),
+    facts: [[fitness, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
+    description: [positionLabel(p.position), fitness, side, availability, contract,
+      ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
+    ].filter(Boolean).join('. '),
+  }, { onSelect: () => openPlayerPage(p, { kind: 'squad' }) });
+  card.setAttribute('data-squad-card', p.id);
+  card.removeAttribute('aria-pressed');
+  card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, 'Open player page'].filter(Boolean).join('. '));
+  if (absence) {
+    card.setAttribute(trip ? tripAttr(trip) : 'data-camp-absence', p.id);
+    card.title = absence;
+  }
+  const body = card.querySelector<HTMLElement>('.nrl-cardpart-body')!;
+  if (trip && tripKind(trip) === 'mission') body.setAttribute('data-trip-mission', '');
+  if (gear || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
+    ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), ...traits));
+  if (state.cardWeek) appendFatigueBar(card, p, weeklyFatigueOf(state, p.id), '', body);
+  return card;
 }
 
 /**
@@ -271,13 +327,14 @@ export function openSquadScreen(view?: SquadView): void {
  * group by position, rating, fitness or age. A row opens the player's page, where the
  * deals live (#336). Re-renders on 'state:changed'.
  */
-function openSquadList(): void {
+function openSquadRoster(view: 'cards' | 'list'): void {
+  const cards = view === 'cards';
   ensureScreenStyles();
   ensurePartsStyles();
-  ensureSquadStyles();
+  if (cards) ensureCardPartStyles();
 
-  const list = el('div', { class: 'nrl-grid-body nrl-squad-list' });
-  hintScroll(list); // four whole rows of twenty looked like the squad (#610)
+  const list = el('div', { class: `nrl-grid-body ${cards ? 'nrl-squad-card-list' : 'nrl-squad-list'}` });
+  if (!cards) hintScroll(list); // four whole rows of twenty looked like the squad (#610)
   const sub = el('div', { class: 'nrl-screen-sub' });
 
   const sort = popMenu<SortKey>({
@@ -320,14 +377,26 @@ function openSquadList(): void {
       const men = sorted.filter((p) => POSITION_GROUPS[p.position] === group);
       if (!men.length) continue;
       const keys = SHOWN_BY_GROUP[group];
+      const grid = cards ? el('div', { class: 'nrl-squad-card-grid' }) : list;
       // The group name is a heading a screen reader steps between; the column labels repeat the row's own cells, so they stay silent.
       const quiet = { 'aria-hidden': 'true' };
-      list.appendChild(el('div', { class: 'nrl-squad-group', attrs: { role: 'heading', 'aria-level': '3', 'data-group': group } },
+      if (cards) list.append(el('h3', { class: 'nrl-squad-group-name nrl-squad-card-heading', text: label, attrs: { 'data-group': group } }), grid);
+      else list.appendChild(el('div', { class: 'nrl-squad-group', attrs: { role: 'heading', 'aria-level': '3', 'data-group': group } },
         el('span', { attrs: quiet }), el('span', { class: 'nrl-squad-group-name', text: label }), el('span', { text: 'Pos', attrs: quiet }), el('span', { text: 'Rating', attrs: quiet }),
         ...keys.map((k) => el('span', { class: 'nrl-num-head', text: STAT_HEAD[k], attrs: quiet })),
         el('span', { text: 'Fitness', attrs: quiet }), el('span', { class: 'nrl-num-head', text: 'In side', attrs: quiet })));
       for (const p of men) {
         const no = numbers.get(p.id);
+        const absence = reservationText(trips, p.id);
+        const trip = nextReservation(trips, p.id);
+        const inSide = no && no <= 9 ? `#${no}` : no || onBench.has(p.id) ? 'Bench' : '—';
+        const gear = wornGear(s, p.id);
+        const contract = ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined;
+        const portrait = portraitDataUrl(p.id, kit);
+        if (cards) {
+          grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear));
+          continue;
+        }
         const pct = fitnessPct(p);
         const values = keys.map((k) => Math.round(p.stats[k]));
         const lowest = Math.min(...values);
@@ -337,16 +406,12 @@ function openSquadList(): void {
           return el('span', { class: `nrl-num nrl-squad-stat ${tone}`.trim(), text: String(v), attrs: { title: focus === k ? `${STAT_HEAD[k]}: this week's training focus` : STAT_HEAD[k] } });
         });
         const injured = p.injuredWeeks > 0;
-        const absence = reservationText(trips, p.id);
-        const trip = nextReservation(trips,p.id);
-        const inSide = trip ? tripShort(trip) : no ? (no <= 9 ? `#${no}` : 'Bench') : onBench.has(p.id) ? 'Bench' : '—';
-        const gear = wornGear(s, p.id);
-        const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label', short: true }) : availabilityNote(p), traitChips(p), ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined);
+        const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label', short: true }) : availabilityNote(p), traitChips(p), contract);
         if (gear) who.prepend(gearIcon(gear.item.id, { label: true }));
         // Away on a mission: his name on its own line, the short mission line and his chips under it (#999).
         if (trip && tripKind(trip) === 'mission') who.setAttribute('data-trip-mission', '');
         const row = tableRow(p, [
-          el('img', { class: 'nrl-squad-face', attrs: { src: portraitDataUrl(p.id, kit), alt: '', width: '28', height: '32' } }),
+          el('img', { class: 'nrl-squad-face', attrs: { src: portrait, alt: '', width: '28', height: '32' } }),
           who,
           el('span', { class: 'nrl-row-pos', text: posShort(p.position), attrs: { title: positionLabel(p.position) } }),
           starsEl(playerStars(p), { size: 12, class: 'nrl-row-ovr' }),
@@ -354,7 +419,7 @@ function openSquadList(): void {
           el('span', { class: 'nrl-squad-fit', attrs: { title: injured ? `Injured: out ${p.injuredWeeks} wk` : `Fitness ${pct}%: 100 less his injury risk (${p.injuryRisk})` } },
             statusDot(injured ? 'alert' : fitnessTone(pct), injured ? 'Injured' : `Fitness ${pct}%`),
             el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
-          el('span', { class: 'nrl-num nrl-squad-inside', text: inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
+          el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
         ], () => openPlayerPage(p, { kind: 'squad' }));
         if (absence || gear) {
           const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null].filter(Boolean).join(', ');
@@ -368,15 +433,18 @@ function openSquadList(): void {
         list.append(row);
       }
     }
-    fitChips(list);
-    fitted = list.clientWidth;
+    if (!cards) {
+      fitChips(list);
+      fitted = list.clientWidth;
+    }
   };
   // The phone turned or the window moved: the chips fold again for the room the cells have now (#614).
   let fitted = 0;
-  const turned = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
+  const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
-  const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton()] : [])], sub, controls: [squadViewSeg('list'), sort.button, squadMore()] });
-  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-squad' }, head,
+  const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton(view)] : [])], sub,
+    controls: [squadViewSeg(view), sort.button, squadMore(view)] });
+  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` }, head,
     ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list);
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, onSquadClosed, 'squad');
@@ -403,10 +471,36 @@ function ensureSquadStyles(): void {
   document.head.appendChild(style);
 }
 
-/** The list's stylesheet (SuperCOOKED 31). */
 export const SQUAD_CSS = `
-/* On phones, shorten the summary before squeezing any tap target off the row. */
-.nrl-squad .nrl-screen-titles:has([data-squad-training]) > .nrl-screen-sub { min-width: 0; }
+.nrl-sq .nrl-squad-view > .nrl-btn { min-width: 44px; gap: .25em; }
+.nrl-squad-cards .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
+.nrl-squad-cards .nrl-screen-head > .nrl-screen-titles { display: contents; }
+.nrl-squad-cards .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; gap: 4px 8px; }
+.nrl-squad-cards .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
+.nrl-squad-cards .nrl-screen-head .nrl-btn { min-width: 44px; min-height: 44px; }
+@media (max-width: 900px) {
+  /* Keep the List summary readable when the third view button takes its room. */
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head { flex-wrap: wrap; row-gap: 4px; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-titles { display: contents; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
+  html[data-text-size] .nrl-squad-view-word { display: none; }
+  html[data-text-size] .nrl-sq .nrl-squad-view > .nrl-btn { padding-inline: 8px; }
+  html[data-text-size] .nrl-squad .nrl-screen-head,
+  html[data-text-size] .nrl-squad .nrl-screen-tools,
+  html[data-text-size] .nrl-squad .nrl-screen-titles { column-gap: 4px; }
+  html[data-text-size] .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-squad-training], [data-sort-menu]) { padding-inline: 8px; }
+}
+.nrl-squad-card-list { overflow: hidden auto; }
+.nrl-squad-card-heading { flex: none; margin: 6px 6px 0; }
+.nrl-squad-card-grid {
+  flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  justify-items: center; align-items: start; gap: 12px 8px; padding: 8px 6px 14px;
+}
+.nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
+.nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
+/* The List summary gives way before the view switch, Sort and ⋯. */
+.nrl-squad .nrl-screen-titles, .nrl-squad .nrl-screen-titles > .nrl-screen-sub { min-width: 0; }
 .nrl-squad [data-squad-training] { flex: 0 0 auto; }
 /* Sized for a notched phone on its side too (844 less its safe bands): the name gives way first. */
 .nrl-squad .nrl-squad-list { --nrl-squad-cols: 36px minmax(7rem, 1fr) 2.75rem 5rem repeat(4, 2.5rem) 4.5rem 3.75rem; }
@@ -432,6 +526,11 @@ export const SQUAD_CSS = `
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-note { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
 /* A narrow phone (667): the who-cell and the stats close up; the four stats stay. */
 @media (max-width: 760px) {
+  .nrl-squad:not(.nrl-squad-cards) .nrl-squad-view-word { display: none; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head,
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-tools,
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-titles { column-gap: 4px; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-squad-training], [data-sort-menu]) { padding-inline: 8px; }
   .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(7rem, 1fr) 2.4rem 4.6rem repeat(4, 2.2rem) 4rem 3rem; column-gap: 4px; }
   .nrl-squad-list > .nrl-row, .nrl-squad-group { column-gap: 4px; }
 }

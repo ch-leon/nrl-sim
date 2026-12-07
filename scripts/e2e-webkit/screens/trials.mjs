@@ -17,9 +17,9 @@ export async function runTrials(browser) {
     const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
     try {
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Trial Club');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();

@@ -59,7 +59,7 @@ try {
       return route.continue();
     });
     await page.goto(origin + '/?e2e');
-    await page.locator('[data-nrl-town]').waitFor();
+    await page.locator('[data-nrl-clubname]').waitFor();
     assert.equal(await page.getByRole('dialog', { name: bulletin.title }).count(), 0, 'nothing shown at real startup');
     await install(page);
     return {
@@ -111,7 +111,7 @@ try {
   assert.equal(await opener.evaluate(el => el === document.activeElement), true);
   assert.equal(await page.evaluate(msg => window.announcement.show({ ...msg, title: 'Second' }), bulletin), false);
   await page.reload();
-  await page.locator('[data-nrl-town]').waitFor();
+  await page.locator('[data-nrl-clubname]').waitFor();
   await install(page);
   assert.equal(await page.evaluate(msg => window.announcement.show(msg), bulletin), false);
   assert.equal(await page.evaluate(() => sessionStorage.getItem(window.seenKey)), '1');
@@ -120,9 +120,9 @@ try {
 
   const landscape = await open(568, 320);
   const club = landscape.page;
-  await setupStep(club, 2);
+  await setupStep(club, 1);
   await club.fill('[data-nrl-clubname]', 'Test Club');
-  await setupStep(club, 3);
+  await setupStep(club, 2);
   await club.locator('[data-nrl-start]').tap();
   await club.locator('[data-nrl-league-selection]').waitFor();
   assert.equal(await club.evaluate(msg => window.announcement.show(msg), bulletin), false, 'never interrupts a league choice');

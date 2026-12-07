@@ -128,9 +128,9 @@ export async function runRecruit(browser) {
       };
       try {
         await page.goto(BASE);
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.locator('[data-nrl-clubname]').fill('Shortlist FC');
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         await page.locator(`[data-nrl-difficulty-${difficulty}]`).tap();
         await page.locator('[data-nrl-start]').tap();
         await page.evaluate(() => window.__restoreRecruitClock());

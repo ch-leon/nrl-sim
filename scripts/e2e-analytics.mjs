@@ -110,9 +110,9 @@ const phStorage = (page) => page.evaluate(() => {
 });
 
 async function newCareer(page) {
-  await setupStep(page, 2);
+  await setupStep(page, 1);
   await page.fill('[data-nrl-clubname]', 'Analytics Test FC');
-  await setupStep(page, 3);
+  await setupStep(page, 2);
   await page.click('[data-nrl-start]');
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await page.locator('[data-nrl-league-confirm]').click();
@@ -134,7 +134,7 @@ async function main() {
     {
       const { ctx, page, seen } = await open(browser);
       await page.goto(ROOT);
-      await page.waitForSelector('[data-nrl-town]');
+      await page.waitForSelector('[data-nrl-clubname]');
       // Genuine uncaught error and rejected promise on the title: queue only.
       await page.evaluate(() => {
         const url = document.querySelector('script[type=module]').src;
@@ -198,7 +198,7 @@ async function main() {
       const { ctx, page, seen } = await open(browser);
       await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }));
       await page.goto(ROOT);
-      await page.waitForSelector('[data-nrl-town]');
+      await page.waitForSelector('[data-nrl-clubname]');
       await newCareer(page);
       await page.evaluate(() => { void Promise.reject(new Error('analytics-548-probe DNT')); });
       await wait(5000);
@@ -211,7 +211,7 @@ async function main() {
     for (const [label, opts] of [['PostHog unreachable', { blockHost: true }], ['SDK chunk fails to load', { blockChunk: true }]]) {
       const { ctx, page, seen } = await open(browser, opts);
       await page.goto(ROOT);
-      await page.waitForSelector('[data-nrl-town]');
+      await page.waitForSelector('[data-nrl-clubname]');
       await newCareer(page);
       await wait(5000);
       await page.click('.nrl-nav [data-screen="squad"]');
@@ -227,7 +227,7 @@ async function main() {
       await page.goto(url);
       if (label === 'match lab') await wait(6000);
       else {
-        await page.waitForSelector('[data-nrl-town]');
+        await page.waitForSelector('[data-nrl-clubname]');
         await newCareer(page);
         await wait(6000);
       }

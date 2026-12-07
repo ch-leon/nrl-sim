@@ -20,7 +20,7 @@ beforeEach(async () => {
 afterEach(() => { setCareerNamespace(null); __setStorage(null); vi.restoreAllMocks(); });
 
 function career(pack: 'au' | 'uk' = 'au', metadata = true): GameState {
-  createNewGame('Competition boundary', 570, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+  createNewGame('Competition boundary', 570, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   initLeague(getState());
   const s = getState();
   if (metadata) s.competitions = { schemaVersion: 1, instances: [cupInstance(s.league.clubs.slice(0, 4).map(c => c.id), pack)] };
@@ -178,6 +178,14 @@ describe('definition and format boundaries', () => {
 });
 
 describe('competition import invariants', () => {
+  it('checks fixture bookings without serializing a compound object per club', () => {
+    const s = career();
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      expect(validateCompetitions(s.competitions, { pack: 'au', season: 1, clubIds: s.league.clubs.map(c => c.id) })).toBeNull();
+      expect(stringify.mock.calls.filter(([value]) => Array.isArray(value) && value.length === 3)).toHaveLength(0);
+    } finally { stringify.mockRestore(); }
+  });
   const cases: Array<[string, (s: GameState) => void]> = [
     ['schema version', s => { s.competitions!.schemaVersion = 2 as 1; }],
     ['duplicate instance ID', s => { s.competitions!.instances.push(clone(instance(s))); }],

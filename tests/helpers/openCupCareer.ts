@@ -29,7 +29,7 @@ export function installCupTestHooks() {
 }
 
 export function setup(pack: 'au' | 'uk' = 'au', enterOpenCup?: boolean, seed = 575): GameState {
-  createNewGame('Cup career', seed, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+  createNewGame('Cup career', seed, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   return setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, seed, undefined,
     enterOpenCup === undefined ? {} : { enterOpenCup });
 }

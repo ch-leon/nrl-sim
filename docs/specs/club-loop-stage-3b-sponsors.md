@@ -61,7 +61,7 @@ and fills one step of the sponsor's bar.
 | --- | --- | --- | --- | --- | --- |
 | Dazza's Discount Utes | Car yard on the hill | Open once a Sponsor Board is placed | 2 × 15 Snags | 2% each match | Dazza lends the ute: Chase the Ute costs 6 Electrolytes, not 8 |
 | The Wandering Dim Sim | Food truck | 1,350 supporters (`regulars`) | 3 × 20 Snags | 4% each home game | +2 Snags a week |
-| Dummy-Half Pizza | Pizza shop | Quest: win the derby | 3 × 20 Snags | 5% each win | A feed after a win: +3 Electrolytes |
+| Dummy-Half Pizza | Pizza shop | Quest: win three league or finals matches | 3 × 20 Snags | 5% each win | A feed after a win: +3 Electrolytes |
 | Sheds FM | Local radio | Quest: run three outreach days | 3 × 25 Snags | No cash | Every outreach day brings 30 more supporters |
 | Crackin' Backs Physio | Physio clinic | Quest: place a Physio Centre | 4 × 25 Snags | 2% each match | Ice baths cost 4 Electrolytes, not 8. Stage 4 adds Industrial Strapping Tape for the kit bag |
 | Studs & Duds Sports | Sports store | 1,800 supporters (`gotASong`) | 4 × 30 Snags | 3% each match | A pair of boots for the kit bag: Sports Store Specials (Stage 4) |
@@ -128,7 +128,7 @@ a new rate.
 
 | Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
-| Win the derby (`winDerby`) | Dummy-Half Pizza | A played league or finals win over the derby rival: the nearest club in the club's own division that season | 1 (3 league or finals wins, as Leon confirmed on 3 December, for a club with no rival) |
+| Win three league or finals matches (`winDerby`) | Dummy-Half Pizza | A played league or finals win in the club’s own league | 3 |
 | Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
 | Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
@@ -136,51 +136,31 @@ a new rate.
   screen opens: what the sponsor wants and how far along it is ("1 of 3 outreach
   days"). There is nothing to accept.
 - **Tracked.** One saved count for each quest. Counting starts when the career
-  starts, board or no board. A derby win is counted when the fixture's result is
+  starts, board or no board. A league or finals win is counted when the fixture's result is
   committed, an outreach day when it is confirmed, and the Physio Centre when a slot
   settles.
 - **Completed.** In the same saved change as the thing that completed it. A News
   line and a toast say so, and the sponsor can be approached. A completed quest is
   kept: removing the Physio Centre later does not undo it.
-- No deadline, no penalty and no dice. A forfeit or a walkover is not a derby win.
-- **The derby rival comes from the club's own division.** `derbyRival`
-  (`src/systems/derby.ts`) picks the nearest of all the career's clubs, and for
-  most clubs that one is in another division and is never met in the league: a
-  Sydney club in the Local League has a Premier League club as its nearest. The
-  quest runs the same rule over the division's clubs only, the way the board's
-  objectives narrow their field (`generateLeagueObjectives`), so the rival is a
-  club met twice a season. The row names it ("Win the derby: beat the Scorpions
-  in the league or the finals (0 of 1)"), because a finals win over them counts too.
-  It can change when the club changes division. What the rest of the game calls a
-  derby is not changed.
-- A club with no rival in its division gets "win three league or finals matches"
-  as the pizza quest. That is any club whose own ground, or every other ground in its
-  division, has no map location, which today is every UK career. A played league
-  or finals win in its own league counts, against anyone.
+- A played league or finals win in the club’s own league counts against any opponent.
+  Forfeits, walkovers, trials and Cup ties do not count. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)
 
 Built in [#1018](https://github.com/ch-leon/nrl-sim/issues/1018), in
 `src/systems/sponsorQuests.ts`. The Sponsors screen shows each quest on its row, and
 News says when one is done (#1023, On screen).
 
-- **The rival.** `questDerbyRival(state)` runs `derbyRival` over the clubs of the
-  division the club is in this season, and gives null when there is none.
-- **The derby.** `countSponsorQuestFixture` is called from `commitFixtureResult`
-  after Card Week's `settleSponsorFixture`; a career has one or the other. The
-  match commit (`commitMatchState`) installs the count with the result, so a
-  result that is not accepted or not saved counts nothing.
-- **Outreach.** `applyOutreach` counts the day in the candidate career the
-  confirm saves, so a refused or failed save counts nothing.
-- **The Physio Centre.** `payClubLoopSlot` marks it with the slot's payout, when
+- `countSponsorQuestFixture` is called from `commitFixtureResult` after Card Week's
+  `settleSponsorFixture`. The match commit (`commitMatchState`) saves the count with
+  the result. A refused result or a failed save earns no progress.
+- **Outreach.** `applyOutreach` counts the day in the candidate career saved by
+  the confirmation. A refused or failed save earns no progress.
+- **The Physio Centre.** `payClubLoopSlot` marks it with the slot's payout when
   any Physio Centre is placed.
-- **The pizza quest's saved count runs 0 to 3** (`sponsorQuestFull`), and the quest
-  is done at 3. A derby win writes 3 in one go; a club with no rival adds 1 for
-  each league win. So a done quest stays done if the club's division later has
-  no rival, and league wins banked without a rival are not a derby win if the
-  division later has one: the row then reads 0 of 1. The other two quests are
-  done at their targets.
-- **Read models.** `sponsorQuestProgress(state, id)` gives the row its name
-  ("Win the derby", or "Win three league or finals matches"), count, target, done and the
-  rival's id. `sponsorQuestDone(state, id)` is the plain question.
+- **The pizza quest's saved count runs from 0 to 3.** The same `winDerby` key
+  preserves progress and completions in older careers.
+- **Read models.** `sponsorQuestProgress(state, id)` gives the row its name,
+  count, target and completion state. `sponsorQuestDone(state, id)` reports
+  completion.
   `sponsorUnlocked(state, id)` in `src/systems/sponsors.ts` is true when the
   sponsor's milestone is reached or its quest is done, and always for Dazza's;
   needing a Sponsor Board is the sit-down's own check.
@@ -597,7 +577,7 @@ two players aged 21 or under for four matches) and a single cash payout.
 
 - **Reused:** where it hooks in. A newly committed fixture already passes through
   `settleSponsorFixture` (`commitFixtureResult`, `src/systems/competitionCalendar.ts`),
-  which is the one place a result is seen exactly once; the derby quest counts
+  which is the one place a result is seen exactly once; the league-wins quest counts
   there. Its checks for "our fixture", "a league or finals match" and "played, not
   forfeited" are in a shared helper both use (`src/systems/sponsorFixture.ts`,
   #1018).
@@ -618,7 +598,7 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
 | `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count starts again each season). The key is absent until one has run |
-| `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, which a derby win fills; see Quests). A quest at the top of its count is done and stays done |
+| `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, one per qualifying win; see Quests). A quest at the top of its count is done and stays done |
 | `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch (#1002) |
 
 And, outside `clubLoop`, the sponsors paying at each match on its kick-off record
@@ -737,7 +717,7 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   "<name> will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of
   snags." once, from wherever it happened: the slot that marks a milestone or sees
   the Physio Centre, the outreach day that reaches a milestone or is the radio's
-  third, and the match result that wins the derby (`sponsorUnlockNotices`, which
+  third, and the third qualifying league or finals win (`sponsorUnlockNotices`, which
   compares the career before and after). Dazza's opens with the board and posts
   nothing. The lines are in `src/data/sponsorCopy.ts`.
 - **Taking a sign down** ([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)).
@@ -794,9 +774,8 @@ rules (`matchCashQuote`, `payingSponsors`, `sponsorPayments`, `previewSitDown`,
 - **The season** is the 25 weeks a League career plays: trials in Weeks 1 and 4, the
   14 rounds in Weeks 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 22 and 23 (the test
   checks those weeks against a real career). Odd rounds are at home and the home
-  side wins, so seven home games and seven wins. The derby rival is met at home in
-  Round 7 (Week 14), so the pizza shop's quest is done that week. No finals and no
-  Open Cup tie.
+  side wins, so seven home games and seven wins. The third league win comes in
+  Round 5 (Week 11), completing the pizza shop's quest. No finals or Open Cup ties.
 - **Supporters move by outreach alone.** Results, cups, a title, News and the
   off-season are left out, as in Stage 2's table. Real careers gain supporters much
   faster; see "In real careers".
@@ -814,8 +793,8 @@ rules (`matchCashQuote`, `payingSponsors`, `sponsorPayments`, `previewSitDown`,
 | Club | Snags a week at the start | Snags made (with gifts) | On sit-downs | On outreach | Left over | Sit-downs | Outreach days | Supporters at the end | Signed (week) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | A level-1 Sponsor Board only, 1,200 supporters | 7 | 175 | 90 | 60 | 25 | 5 | 2 | 1,260 | Dazza's Discount Utes (6), Dummy-Half Pizza (19) |
-| Canteen and Sponsor Board at level 1, 1,200 supporters | 11 | 275 | 165 | 90 | 20 | 8 | 3 | 1,290 | Dazza's Discount Utes (4), Dummy-Half Pizza (18), Sheds FM (25) |
-| Fully built, 2,400 supporters | 32 | 845 | 605 | 200 | 40 | 23 | 8 | 2,790 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Sheds FM (12), Crackin' Backs Physio (13), Dummy-Half Pizza (17), Studs & Duds Sports (20) |
+| Canteen and Sponsor Board at level 1, 1,200 supporters | 11 | 275 | 165 | 90 | 20 | 8 | 3 | 1,290 | Dazza's Discount Utes (4), Dummy-Half Pizza (15), Sheds FM (25) |
+| Fully built, 2,400 supporters | 32 | 845 | 605 | 200 | 40 | 23 | 8 | 2,760 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Dummy-Half Pizza (14), Sheds FM (15), Crackin' Backs Physio (16), Studs & Duds Sports (20) |
 
 A sponsor pays from the first kick-off after it signs, so the first season's cash
 is part of a season's. A level-1 Sponsor Board only:
@@ -837,11 +816,11 @@ Canteen and Sponsor Board at level 1:
 | Match income (base, home games, wins, trials) | $149,600 | $224,400 | $336,600 |
 | Sponsor Board | $3,360 | $5,040 | $7,560 |
 | Dazza's Discount Utes (signed Week 4, paid at 14 matches) | $2,240 | $3,360 | $5,040 |
-| Dummy-Half Pizza (signed Week 18, paid at 2 matches) | $800 | $1,200 | $1,800 |
+| Dummy-Half Pizza (signed Week 15, paid at 3 matches) | $1,200 | $1,800 | $2,700 |
 | Sheds FM (signed Week 25, no cash) | $0 | $0 | $0 |
-| **All sponsors** | **$3,040** | **$4,560** | **$6,840** |
-| All sponsors, against match income | 2.0% | 2.0% | 2.0% |
-| Sponsor Board and all sponsors | $6,400 (4.3%) | $9,600 (4.3%) | $14,400 (4.3%) |
+| **All sponsors** | **$3,440** | **$5,160** | **$7,740** |
+| All sponsors, against match income | 2.3% | 2.3% | 2.3% |
+| Sponsor Board and all sponsors | $6,800 (4.5%) | $10,200 (4.5%) | $15,300 (4.5%) |
 
 Fully built:
 
@@ -851,13 +830,13 @@ Fully built:
 | Sponsor Board | $20,160 | $30,240 | $45,360 |
 | Dazza's Discount Utes (signed Week 3, paid at 14 matches) | $2,240 | $3,360 | $5,040 |
 | The Wandering Dim Sim (signed Week 6, paid at 6 matches) | $1,920 | $2,880 | $4,320 |
-| Dummy-Half Pizza (signed Week 17, paid at 3 matches) | $1,200 | $1,800 | $2,700 |
-| Sheds FM (signed Week 12, no cash) | $0 | $0 | $0 |
-| Crackin' Backs Physio (signed Week 13, paid at 8 matches) | $1,280 | $1,920 | $2,880 |
+| Dummy-Half Pizza (signed Week 14, paid at 4 matches) | $1,600 | $2,400 | $3,600 |
+| Sheds FM (signed Week 15, no cash) | $0 | $0 | $0 |
+| Crackin' Backs Physio (signed Week 16, paid at 6 matches) | $960 | $1,440 | $2,160 |
 | Studs & Duds Sports (signed Week 20, paid at 4 matches) | $960 | $1,440 | $2,160 |
-| **All sponsors** | **$7,600** | **$11,400** | **$17,100** |
+| **All sponsors** | **$7,680** | **$11,520** | **$17,280** |
 | All sponsors, against match income | 3.8% | 3.8% | 3.8% |
-| Sponsor Board and all sponsors | $27,760 (13.9%) | $41,640 (13.9%) | $62,460 (13.9%) |
+| Sponsor Board and all sponsors | $27,840 (13.9%) | $41,760 (13.9%) | $62,640 (13.9%) |
 
 ### Three, five and eight sponsors
 
@@ -868,12 +847,12 @@ locked is counted for whatever opened the next one: supporters or a quest.
 
 | Club | Three sponsors | Five | Eight |
 | --- | --- | --- | --- |
-| A level-1 Sponsor Board only | Season 2, Week 14. 8 sit-downs; waited 17 weeks on a quest, 14 weeks on Snags | Never: the board holds 3 | Never: the board holds 3 |
-| Canteen and Sponsor Board at level 1 | Season 1, Week 25. 8 sit-downs; waited 9 weeks on a quest, 8 weeks on Snags | Never: the board holds 3 | Never: the board holds 3 |
-| Fully built | Season 1, Week 12. 11 sit-downs; waited 1 week on Snags | Season 1, Week 17. 5 sit-downs; waited for nothing | Season 2, Week 18. 14 sit-downs; waited 11 weeks on supporters, 1 week on Snags |
+| A level-1 Sponsor Board only | Season 2, Week 14. 8 sit-downs; waited 17 weeks on Snags, 14 weeks on a quest | Never: the board holds 3 | Never: the board holds 3 |
+| Canteen and Sponsor Board at level 1 | Season 1, Week 25. 8 sit-downs; waited 10 weeks on a quest, 7 weeks on Snags | Never: the board holds 3 | Never: the board holds 3 |
+| Fully built | Season 1, Week 14. 13 sit-downs; waited 1 week on Snags | Season 1, Week 16. 2 sit-downs; waited for nothing | Season 2, Week 18. 15 sit-downs; waited 11 weeks on supporters, 1 week on Snags |
 
 - **Three:** Snags and quests, about evenly. The quest weeks are the wait for the
-  derby (Week 14) and then for the radio's three outreach days, which a small club
+  third league win (Week 11) and then for the radio's three outreach days, which a small club
   also pays for in Snags.
 - **Five and eight:** the board. A level-1 board never holds a fourth.
 - **Eight:** supporters. The fully built club's last 11 idle weeks all wait for Big
@@ -892,15 +871,15 @@ Canteen and Sponsor Board at level 1:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| 1 | 275 | 165 | 90 | 20 | 3 | 1,290 | Dazza's Discount Utes (4), Dummy-Half Pizza (18), Sheds FM (25) | 3 | $3,040 | 2.0% |
+| 1 | 275 | 165 | 90 | 20 | 3 | 1,290 | Dazza's Discount Utes (4), Dummy-Half Pizza (15), Sheds FM (25) | 3 | $3,440 | 2.3% |
 | 2 | 330 (40) | 0 | 240 | 110 | 8 | 1,770 | None | 3 | $5,040 | 3.4% |
 
 Fully built:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| 1 | 845 | 605 | 200 | 40 | 8 | 2,790 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Sheds FM (12), Crackin' Backs Physio (13), Dummy-Half Pizza (17), Studs & Duds Sports (20) | 6 | $7,600 | 3.8% |
-| 2 | 939 (50) | 340 | 200 | 439 | 8 | 3,270 | Bolts & All Hardware (1), Big Reg's Worm Farm (18) | 8 | $18,640 | 9.3% |
+| 1 | 845 | 605 | 200 | 40 | 8 | 2,760 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Dummy-Half Pizza (14), Sheds FM (15), Crackin' Backs Physio (16), Studs & Duds Sports (20) | 6 | $7,680 | 3.8% |
+| 2 | 939 (50) | 340 | 200 | 439 | 8 | 3,240 | Bolts & All Hardware (1), Big Reg's Worm Farm (18) | 8 | $18,640 | 9.3% |
 | 3 | 924 | 0 | 20 | 1,343 | 1 | 3,300 | None | 8 | $22,960 | 11.5% |
 
 ### A whole season with the board full
@@ -948,12 +927,12 @@ at a ground with no Grandstand. Against it:
 | All eight, against match income | 15% | 11.5% | The club that holds eight has a level-3 Grandstand, so its match income is $200,000 in Local. Without one it is 15.3%. The arithmetic's note said as much |
 | Level-3 board and all eight | 29% | 21.6% | The same Grandstand |
 | The first three at a level-1 board, with the board | About $10,600 (7%): Dazza's, the Dim Sim, the pizza shop | $8,400 (5.6%): Dazza's, the pizza shop, Sheds FM | On outreach alone the club is short of 1,350 supporters when the third space goes, and the cheapest open sponsor is the radio, which pays no cash. Real careers signed the arithmetic's three |
-| A new club's first season | "Only part of it" | $2,880 to $3,040 in Local, 2% of match income | Dazza's from Week 4 or 6; the pizza shop for the last two wins |
-| The fully built club's first season | Not estimated | $7,600 in Local, 3.8% | Six sign through the season; two wait for the second |
+| A new club's first season | "Only part of it" | $2,880 to $3,440 in Local, 1.9–2.3% of match income | Dazza's from Week 4 or 6; the pizza shop for the last two or three wins |
+| The fully built club's first season | Not estimated | $7,680 in Local, 3.8% | Six sign through the season; two wait for the second |
 | Snags at a new club with a Canteen and a board | 11 a week, outreach uses about 10 | 275 made: 165 on sit-downs, 90 on outreach | Three outreach days, not Stage 2's eight, so +90 supporters and not +240 |
 | Snags at a built-up club | 32 a week, outreach uses about 11 | 845 made: 605 on sit-downs, 200 on outreach, 40 left | Stage 2's 600 spare is gone in season one. It is back by season three: 924 made, 20 spent |
 | Seasons for the whole list | About four | Season 2, Week 18 for a club already fully built on 2,400 supporters | Buying the boards and reaching 2,400 are not in this count. Real careers below |
-| The wait | Snags early, supporters late | Snags and quests early, supporters late | The derby and the radio's three outreach days hold the second and third signs as long as Snags do |
+| The wait | Snags early, supporters late | Snags and quests early, supporters late | The third league win and the radio's three outreach days delay signing alongside the Snags needed |
 
 Bolts & All's 10% is worth $9,000 on a level-3 Grandstand and nothing to a club
 that has finished building, as before. The scripted clubs never build, so it is in
@@ -962,7 +941,7 @@ no table.
 ### In real careers
 
 The scripted clubs leave out what a real career adds: supporters from results, News
-and a title, a derby that comes when the fixtures say, finals and cup ties. So the
+and a title, finals and cup ties. The following career measurements predate #1148. The
 same three clubs were also played as real League careers by the min-maxer QA coach
 (AU, Normal, three seasons, the buildings placed free before Week 1, all starting
 on 1,200 supporters):
@@ -1026,8 +1005,8 @@ decision:
    sit-down before it books a day. At 11 Snags a week that is three outreach days
    in the first season, not eight. Outreach first would be the other way round;
    say if the coaches should do that.
-7. **The derby's date sets the pizza shop's.** The script wins it in Round 7. A
-   club that loses its home derby waits for the next one.
+7. **The third played league win opens the pizza shop.** The script reaches it
+   in Round 5. In play, any qualifying league or finals win can count.
 8. **Big Reg is the long wait**: 3,000 supporters, with Snags to spare well before.
 
 ### The QA coaches

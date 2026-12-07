@@ -19,7 +19,7 @@ export const AU_CAREER_PROFILE: RegionalCareerProfile = {
   calendarSlots: INITIAL_CALENDAR, trialSlots: INITIAL_TRIAL_SLOTS,
   startingDivisionId: 'au-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 10 },
   clubs: [
-    ...AU_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string], ...(c.home ? { home: { ...c.home } } : {}) })),
+    ...AU_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string] })),
     { id: 'rival-au-bellbirds', name: 'Bendigo Bellbirds', colors: ['#365c52', '#f1c870'] },
     { id: 'rival-au-cutters', name: 'Bundaberg Cane Cutters', colors: ['#375027', '#f4ce89'] },
     { id: 'rival-au-saltbush', name: 'Port Augusta Saltbush', colors: ['#80583f', '#d7e3a8'] },

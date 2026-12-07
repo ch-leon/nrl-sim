@@ -9,7 +9,6 @@ import { MICK_CARD, MICK_NAME, mickCardEarned } from '../../src/data/mickDerby';
 import { challengeEngines, challengeFixture, type IndividualChallengeRecord } from '../../src/data/individualChallenges';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { drawRogueliteOpening, openingCardAction } from '../../src/systems/cardWeek';
-import { derbyRival } from '../../src/systems/derby';
 import { changeChallenge, challengeCover, challengeEntryPreview, challengeQualified, currentIndividualChallenge, type ChallengeAction } from '../../src/systems/individualChallenges';
 import { ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
 import { SQUAD_CAP } from '../../src/config';
@@ -65,7 +64,8 @@ it('starts both clubs with identical offers and different legal derby cover', as
       expect(card.replacesId).not.toBe(branch.participantId);
       expect(state.squad.find(p => p.id === card.replacesId)?.name).toBe(card.replacesName);
     }
-    expect(derbyRival(state)).toBe(fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId);
+    expect([fixture.homeId, fixture.awayId]).toContain('rival-brollys');
+    expect(state.home).toBeUndefined();
     expect(state.squad.find(p => p.id === branch.participantId)).toMatchObject({name:MICK_NAME,age:18,position:'halfback'});
     expect(challengeCover(state,'showground',branch.participantId)).toMatchObject({role:'starter',reason:null,
       cover: {position: branch.preset === 'ready' ? 'halfback' : 'prop'}});

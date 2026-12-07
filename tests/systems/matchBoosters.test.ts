@@ -1,3 +1,5 @@
+// The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
+import '../helpers/onField100';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STAT_MAX } from '../../src/config';
@@ -319,12 +321,15 @@ describe('one-match boosters', () => {
     const next = leagueSeasonView(state)!.next!;
     expect(next.instance.definition.name).toBe('Open Cup');
     if (next.slot! > state.week) advanceWeeks(next.slot! - state.week);
+    // Earlier match injuries vary with the opening draw. This case needs exactly
+    // one unavailable starter, so clear the earlier knocks before adding depth.
+    setState({ squad: getState().squad.map(player => ({ ...player, injuredWeeks: 0, suspendedWeeks: 0 })) });
     const base = getState();
     const bench = base.lineup.bench[0]!;
     const unused = base.lineup.starters.find(p => p && p !== bench)!;
     // A 10-player start has just one bench man, and a suspension would pull him into the nine. Put a slightly
     // better twin of the suspended starter on the bench too, so he steps up and the booster lands on a bench entry.
-    const sub = base.squad.find(p => p.id === unused)!;
+    const { catalogueId: _catalogueId, ...sub } = base.squad.find(p => p.id === unused)!;
     const twin = { ...sub, id: 'depth-twin', name: 'Depth Twin',
       stats: Object.fromEntries(Object.entries(sub.stats).map(([k, v]) => [k, Math.min(STAT_MAX, (v as number) + 8)])) as unknown as typeof sub.stats };
     setState({ squad: [...base.squad, twin], lineup: { ...base.lineup, bench: [...base.lineup.bench, twin.id] } });
@@ -497,9 +502,9 @@ describe('unused match boosters', () => {
   });
 });
 
-// Snapshots captured on unmodified origin/main at 94b1b0e. Save version is the only excluded career field.
+// Pin the unboosted match and rival sheet for each version-one canonical opening.
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-it.each([577, 911])('matches main snapshots for career without Card Week and for a rival sheet (seed %i)', async seed => {
+it.each([577, 911])('matches the canonical opening snapshots without Card Week and for a rival sheet (seed %i)', async seed => {
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);

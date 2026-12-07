@@ -2,6 +2,8 @@
 // coach's most tired man off for the freshest on the bench, at the next
 // play-the-ball or stoppage (or in the sheds), once a half. Neither an attack
 // nor a defence call; it rolls no dice, so a match without it is today's.
+// Seeds 1, 2 and 4 were chosen on the 100m field to hold a paid call alongside heavy rotation.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';

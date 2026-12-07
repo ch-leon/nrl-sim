@@ -47,15 +47,14 @@ async function resume(page) {
   await continueCareer(page, raw);
 }
 
-async function startCareer(page, town, pack) {
+async function startCareer(page) {
   await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
   await page.goto(BASE);
-  await page.locator('[data-nrl-town]').fill(`${town.name}, ${town.region}, ${town.country}`);
   await setupStep(page);
   await page.locator('[data-nrl-start]').tap();
   await page.locator(CHOOSER).waitFor({ timeout: 60000 });
   const initial = await state(page);
-  assert(initial.pack === pack && initial.competitions.leagueCareer.phase === 'initial-choice', 'Wrong regional league choice');
+  assert(initial.pack === 'au' && initial.competitions.leagueCareer.phase === 'initial-choice', 'Wrong starting league choice');
   assert(!initial.competitions.openCupEntry && !await page.locator(CARD).count(), 'An offer appeared before league confirmation');
   await page.locator(CONFIRM).tap();
   await page.locator(CHOOSER).waitFor({ state: 'detached' });
@@ -339,10 +338,9 @@ async function installSave(page, raw, press = 'tap') {
 export async function runOpenCupEntry(browser) {
   const out = join(OUT_ROOT, 'webkit', 'open-cup');
   mkdirSync(out, { recursive: true });
-  const towns = JSON.parse(readFileSync('src/data/towns.json', 'utf8'));
   const landscape = { width: 844, height: 390 };
   const reports = [];
-  let openAu, firstTieAu, firstWinAu, beforeFinalAu, openUk;
+  let openAu, firstTieAu, firstWinAu, beforeFinalAu, unansweredAu;
   const record = async (name, body, { viewport = landscape, desktop = false } = {}) => {
     const context = await browser.newContext({
       viewport, serviceWorkers: 'block',
@@ -374,7 +372,7 @@ export async function runOpenCupEntry(browser) {
   await Promise.all([
     record('au-entry-and-title', async (page, report, shot) => {
       report.evidence = 'public New Game, registration and rollover; controlled player match scores';
-      await startCareer(page, towns.find(t => t.country === 'AU'), 'au');
+      await startCareer(page);
       openAu = await saved(page);
       const startingAccess = (await state(page)).competitions.leagueCareer.access;
       await inspectKeyboard(page);
@@ -455,10 +453,10 @@ export async function runOpenCupEntry(browser) {
       await shot('annual-offer');
       report.newOffer = offer(annual).offerId;
     }),
-    record('uk-decline', async (page, report, shot) => {
+    record('au-decline', async (page, report, shot) => {
       report.evidence = 'public New Game and decline; controlled player league scores, AI cup simulated';
-      await startCareer(page, towns.find(t => t.country === 'GB'), 'uk');
-      openUk = await saved(page);
+      await startCareer(page);
+      unansweredAu = await saved(page);
       await openCup(page);
       await page.locator(action('decline')).tap();
       await closeCup(page);
@@ -507,10 +505,10 @@ export async function runOpenCupEntry(browser) {
       assert((await page.locator(DIALOG).innerText()).includes(`Week ${next.slot} tie was forfeited`), 'Fulfilled withdrawal is missing its date');
       await shot('fulfilled');
     }),
-    record('uk-expiry', async (page, report, shot) => {
-      report.evidence = 'production continuation of the unanswered public UK save; controlled player league scores';
-      assert(openUk, 'UK public save is unavailable');
-      await installSave(page, openUk);
+    record('au-expiry', async (page, report, shot) => {
+      report.evidence = 'production continuation of the unanswered public Australian save; controlled player league scores';
+      assert(unansweredAu, 'Australian public save is unavailable');
+      await installSave(page, unansweredAu);
       await advanceTo(page, 7);
       await openCup(page);
       const after = await state(page);

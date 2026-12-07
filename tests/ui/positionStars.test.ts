@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
 import { createNewGame, getState } from '../../src/core/state';
+import { SQUAD_VIEW_KEY } from '../../src/core/storageKeys';
 import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { ratingText, overallRating, playerStars } from '../../src/data/player';
@@ -24,6 +25,30 @@ beforeEach(() => {
   Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
 });
 afterEach(() => { slot.close?.(); slot.close = null; vi.unstubAllGlobals(); });
+
+it('starts Squad in Cards and remembers only choices made on the switch', () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) });
+  const screen = () => slot.screen as StubNode;
+  const view = (id: string) => screen().querySelector(`[data-squad-view="${id}"]`)!;
+
+  openSquadScreen();
+  expect(view('cards').attrs['aria-pressed']).toBe('true');
+  expect(screen().querySelectorAll('[data-squad-card]')).toHaveLength(getState().squad.length);
+  expect(values.has(SQUAD_VIEW_KEY)).toBe(false);
+
+  view('list').click();
+  expect(values.get(SQUAD_VIEW_KEY)).toBe('list');
+  openSquadScreen();
+  expect(view('list').attrs['aria-pressed']).toBe('true');
+
+  openSquadScreen('cards');
+  expect(values.get(SQUAD_VIEW_KEY)).toBe('list');
+  view('cards').click();
+  expect(values.get(SQUAD_VIEW_KEY)).toBe('cards');
+  openSquadScreen();
+  expect(view('cards').attrs['aria-pressed']).toBe('true');
+});
 
 describe('temporary stars on existing screens (#537)', () => {
   it('renders stars beside existing overall on Squad', () => {

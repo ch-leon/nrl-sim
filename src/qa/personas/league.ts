@@ -33,7 +33,6 @@ import { createMissionPolicy, missionSeasonMarkdown, missionSeasonRow, type Miss
 import { createPersonaManager } from './policy';
 
 const injuryLine = WEEKLY_FATIGUE.INJURY_TIERS[1].above;
-const homes = { au: { town: 'Brisbane', country: 'AU' }, uk: { town: 'Leeds', country: 'GB' } } as const;
 type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
 interface Kickoff {
   starters: {id: string; fatigue: number}[];
@@ -275,7 +274,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     };
   }
   try {
-    const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed, home: homes[result.pack],
+    const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed, pack: result.pack,
       difficulty: result.difficulty, cardWeek: result.cardWeek}, {slot: 1, expectedOriginal: null});
     if (!started.ok) throw new Error(started.message);
     registerAllSystems();

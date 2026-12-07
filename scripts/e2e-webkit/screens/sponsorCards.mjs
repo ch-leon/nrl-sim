@@ -16,9 +16,9 @@ export async function runSponsorCards(browser) {
   let failures = 0;
   try {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     await page.locator('[data-nrl-clubname]').fill('Sign Club');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').click();
     await confirmStartingLeague(page, selector => page.locator(selector).click());
     await page.locator('[data-expansion-work]').click();

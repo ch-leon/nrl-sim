@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Side, SimEvent } from '../../../src/match/core/snapshot';
+import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { MATCH_MINUTES, measureCell, type CellResult } from '../../../src/match/balance/measure';
 import { reportMarkdown, sharesOf } from '../../../src/match/balance/report';
 import { FirstReceivers, PlayWatch, ScoreLine, Territory, type TickView } from '../../../src/match/balance/watch';
@@ -73,71 +74,79 @@ describe('try origins', () => {
   };
   const tryAt = (w: PlayWatch, tick: number, side: Side, x: number): void => w.tick([ev(tick, 'try', side)], view({ xs: x }));
 
+  // E is the try line at the far end: distances are measured from the actual field's ends.
+  const E = FIELD_LENGTH;
   it('a try from nothing in particular is other', () => {
-    expect(origin((w) => tryAt(w, 10, 'home', 100))).toEqual({ other: 1 });
+    expect(origin((w) => tryAt(w, 10, 'home', E))).toEqual({ other: 1 });
   });
   it('a try off the side own bomb, grubber, chip or cross-field within 12 s is a kick try; a long kick is not', () => {
     for (const detail of ['bomb', 'grubber', 'chip', 'cross-field']) {
-      expect(origin((w) => { w.tick([ev(10, 'kick', 'home', detail)], view()); tryAt(w, 10 + 240, 'home', 100); })).toEqual({ kick: 1 });
+      expect(origin((w) => { w.tick([ev(10, 'kick', 'home', detail)], view()); tryAt(w, 10 + 240, 'home', E); })).toEqual({ kick: 1 });
     }
-    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'long')], view()); tryAt(w, 40, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'bomb')], view()); tryAt(w, 10 + 241, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'long')], view()); tryAt(w, 40, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'bomb')], view()); tryAt(w, 10 + 241, 'home', E); })).toEqual({ other: 1 });
   });
   it("the kicker's own regather keeps the link; the other side's, a tackle or a loss of the ball ends it", () => {
     const kick = ev(10, 'kick', 'home', 'grubber');
-    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'home', 'scramble')], view()); tryAt(w, 60, 'home', 0 + 100); })).toEqual({ kick: 1 });
-    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'away')], view()); tryAt(w, 60, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'tackle', 'away')], view({ xs: 60 })); tryAt(w, 60, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'error', 'home')], view()); tryAt(w, 60, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'home', 'scramble')], view()); tryAt(w, 60, 'home', E); })).toEqual({ kick: 1 });
+    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'away')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'tackle', 'away')], view({ xs: 60 })); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'error', 'home')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
     // The defender spilling the bomb leaves it a kick try for the chasers.
-    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'bomb')], view()); w.tick([ev(30, 'drop', 'away')], view()); tryAt(w, 50, 'home', 100); })).toEqual({ kick: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'bomb')], view()); w.tick([ev(30, 'drop', 'away')], view()); tryAt(w, 50, 'home', E); })).toEqual({ kick: 1 });
   });
   it('a try the coach\'s set play ran is a set-play try until the play has had its time', () => {
-    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 40, 'home', 100); })).toEqual({ setPlay: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 71, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'play-breaks-down', 'home')], view()); tryAt(w, 30, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'tackle', 'away')], view({ xs: 70 })); tryAt(w, 40, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 40, 'home', E); })).toEqual({ setPlay: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); tryAt(w, 71, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'play-breaks-down', 'home')], view()); tryAt(w, 30, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'set-play', 'home', 'inside-ball')], view()); w.tick([ev(20, 'tackle', 'away')], view({ xs: E - 30 })); tryAt(w, 40, 'home', E); })).toEqual({ other: 1 });
   });
   it('an offload in the same play makes it an offload try, but not across a tackle', () => {
-    expect(origin((w) => { w.tick([ev(10, 'offload', 'home')], view()); tryAt(w, 40, 'home', 100); })).toEqual({ offload: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'offload', 'home')], view()); w.tick([ev(20, 'tackle', 'away')], view({ xs: 97 })); tryAt(w, 40, 'home', 100); })).toEqual({ drive: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'offload', 'home')], view()); tryAt(w, 40, 'home', E); })).toEqual({ offload: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'offload', 'home')], view()); w.tick([ev(20, 'tackle', 'away')], view({ xs: E - 3 })); tryAt(w, 40, 'home', E); })).toEqual({ drive: 1 });
   });
   it('a line break counts when the scorer got 20 m or more from it, either way up the pitch', () => {
-    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: 60 })); tryAt(w, 40, 'home', 100); })).toEqual({ break: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: 81 })); tryAt(w, 40, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: E - 40 })); tryAt(w, 40, 'home', E); })).toEqual({ break: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: E - 19 })); tryAt(w, 40, 'home', E); })).toEqual({ other: 1 });
     expect(origin((w) => { w.tick([ev(10, 'line-break', 'away')], view({ xs: 40 })); tryAt(w, 40, 'away', 0); })).toEqual({ break: 1 });
-    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: 80 })); tryAt(w, 40, 'home', 100); })).toEqual({ break: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'line-break', 'home')], view({ xs: E - 20 })); tryAt(w, 40, 'home', E); })).toEqual({ break: 1 });
     // A break by the other side is no help.
-    expect(origin((w) => { w.tick([ev(10, 'line-break', 'away')], view({ xs: 20 })); tryAt(w, 40, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([ev(10, 'line-break', 'away')], view({ xs: 20 })); tryAt(w, 40, 'home', E); })).toEqual({ other: 1 });
   });
   it('a try off a play-the-ball within 5 m is a drive, from the side that was tackled', () => {
     const tackled = (w: PlayWatch, by: Side, x: number): void => w.tick([ev(10, 'tackle', by)], view({ xs: x }));
-    expect(origin((w) => { tackled(w, 'away', 96); tryAt(w, 60, 'home', 100); })).toEqual({ drive: 1 });
-    expect(origin((w) => { tackled(w, 'away', 95); tryAt(w, 60, 'home', 100); })).toEqual({ drive: 1 });
-    expect(origin((w) => { tackled(w, 'away', 94); tryAt(w, 60, 'home', 100); })).toEqual({ other: 1 });
-    expect(origin((w) => { tackled(w, 'home', 98); tryAt(w, 60, 'away', 0); })).toEqual({ other: 1 }); // away had been the tackler's side, not the carrier
+    expect(origin((w) => { tackled(w, 'away', E - 4); tryAt(w, 60, 'home', E); })).toEqual({ drive: 1 });
+    expect(origin((w) => { tackled(w, 'away', E - 5); tryAt(w, 60, 'home', E); })).toEqual({ drive: 1 });
+    expect(origin((w) => { tackled(w, 'away', E - 6); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { tackled(w, 'home', E - 2); tryAt(w, 60, 'away', 0); })).toEqual({ other: 1 }); // away had been the tackler's side, not the carrier
     expect(origin((w) => { tackled(w, 'home', 4); tryAt(w, 60, 'away', 0); })).toEqual({ drive: 1 });
-    expect(origin((w) => { tackled(w, 'away', 98); w.tick([ev(30, 'penalty', 'away')], view()); tryAt(w, 60, 'home', 100); })).toEqual({ other: 1 });
+    expect(origin((w) => { tackled(w, 'away', E - 2); w.tick([ev(30, 'penalty', 'away')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
+  });
+  it('measures a drive from the far try line on every field length, not from 100 m', () => {
+    // On 80m a play-the-ball 3 m out at the far end (x 77) is a drive; it was 'other' when the end was taken as 100.
+    if (FIELD_LENGTH !== 100) {
+      expect(origin((w) => { w.tick([ev(10, 'tackle', 'away')], view({ xs: FIELD_LENGTH - 3 })); tryAt(w, 60, 'home', FIELD_LENGTH + 1); })).toEqual({ drive: 1 });
+    }
   });
   it('takes the first rule that fits: kick, set play, offload, break, drive', () => {
     expect(origin((w) => {
-      w.tick([ev(1, 'tackle', 'away')], view({ xs: 97 }));
+      w.tick([ev(1, 'tackle', 'away')], view({ xs: E - 3 }));
       w.tick([ev(2, 'set-play', 'home')], view());
       w.tick([ev(3, 'line-break', 'home')], view({ xs: 50 }));
       w.tick([ev(4, 'offload', 'home')], view());
-      tryAt(w, 5, 'home', 100);
+      tryAt(w, 5, 'home', E);
     })).toEqual({ setPlay: 1 });
     expect(origin((w) => {
-      w.tick([ev(1, 'tackle', 'away')], view({ xs: 97 }));
+      w.tick([ev(1, 'tackle', 'away')], view({ xs: E - 3 }));
       w.tick([ev(3, 'line-break', 'home')], view({ xs: 50 }));
       w.tick([ev(4, 'offload', 'home')], view());
-      tryAt(w, 5, 'home', 100);
+      tryAt(w, 5, 'home', E);
     })).toEqual({ offload: 1 });
   });
   it('each try is counted once and clears the play', () => {
     const w = new PlayWatch();
-    w.tick([ev(1, 'offload', 'home'), ev(2, 'try', 'home')], view({ xs: 100 }));
-    w.tick([ev(900, 'try', 'home')], view({ xs: 100 }));
+    w.tick([ev(1, 'offload', 'home'), ev(2, 'try', 'home')], view({ xs: E }));
+    w.tick([ev(900, 'try', 'home')], view({ xs: E }));
     expect(w.origins).toMatchObject({ offload: 1, other: 1 });
   });
 });

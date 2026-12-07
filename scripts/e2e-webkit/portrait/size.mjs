@@ -38,9 +38,9 @@ export async function runSize(browser, W, H) {
 
   await step('new-game', async () => {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     await page.fill('[data-nrl-clubname]', 'Safari FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

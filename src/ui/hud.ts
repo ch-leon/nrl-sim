@@ -571,9 +571,27 @@ export function createHud(opts: HudOpts = {}): Hud {
   // Initial paint from the store.
   render(getState());
 
-  // Subscribe: state:changed is the source of truth; money:changed gives a snappy
-  // money-only update (and drives the flash) between full state changes.
-  const offState = bus.on('state:changed', (s) => render(s));
+  // A fast-forwarded week publishes several changes before the browser can paint.
+  // Draw the latest snapshot once per frame. The last notification is synchronous
+  // so Stop and the normal controls swap back as soon as the run ends.
+  let advanceFrame: number | null = null;
+  const cancelAdvanceRender = (): void => {
+    if (advanceFrame !== null) cancelAnimationFrame(advanceFrame);
+    advanceFrame = null;
+  };
+  const offState = bus.on('state:changed', (s) => {
+    if (advanceInProgress() && typeof requestAnimationFrame === 'function') {
+      if (!root.hasAttribute('data-advancing')) renderAdvancing(s);
+      advanceFrame ??= requestAnimationFrame(() => {
+        advanceFrame = null;
+        render(getState());
+      });
+      return;
+    }
+    cancelAdvanceRender();
+    render(s);
+  });
+  // Booked money still updates the balance and flash between full renders.
   const offMoney = bus.on('money:changed', ({ balance }) => renderMoney(balance));
   // Save & exit shows the club again without a state change; full time clears the
   // record in the same turn as match:finished, so the label updates after that.
@@ -601,6 +619,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   return {
     el: root,
     destroy() {
+      cancelAdvanceRender();
       offState();
       offMoney();
       offParked();

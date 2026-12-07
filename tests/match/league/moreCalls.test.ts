@@ -4,6 +4,8 @@
 // with a reason otherwise; each does what it says on a seeded match; the judge
 // words its verdict; the tray never shows more than five rows; and asking the
 // sim what it would refuse never moves the match.
+// PENALTY_SEEDS and the 40/20 seeds were chosen on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { LiveSim } from '../../../src/match/league/live';
@@ -31,7 +33,7 @@ interface Inside {
 }
 const inside = (sim: LiveSim): Inside => sim as unknown as Inside;
 /** Metres from `x` to the line `side` attacks. */
-const toLine = (sim: LiveSim, side: 'home' | 'away', x: number): number => (inside(sim).dirOf(side) > 0 ? 100 - x : x);
+const toLine = (sim: LiveSim, side: 'home' | 'away', x: number): number => (inside(sim).dirOf(side) > 0 ? FIELD_LENGTH - x : x);
 
 interface Played {
   sim: LiveSim;

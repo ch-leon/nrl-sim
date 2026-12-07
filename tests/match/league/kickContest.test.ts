@@ -2,6 +2,8 @@
 // BAK-208 §4.3–4.4): the high ball (pure), the race to a grubber in the in-goal
 // (pure), and in the live sim a bomb won back, spilled into a scramble and
 // caught, a grubber scored and grounded in-goal, the scramble said and counted.
+// The in-goal grubber races are found on seeds chosen on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { KICK_CONTEST, bombPeak, chaserWins, grubberRace, highBall } from '../../../src/match/league/kickContest';
 import { KICKOFF, regatherChance } from '../../../src/match/league/kickoff';

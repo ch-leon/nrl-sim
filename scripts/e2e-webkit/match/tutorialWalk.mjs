@@ -70,7 +70,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
 
   await step('new-game', async () => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
+    await page.waitForSelector('[data-nrl-clubname]');
     if (safe.l || safe.t || safe.r || safe.b) {
       await page.evaluate((s) => {
         const st = document.documentElement.style;
@@ -78,9 +78,9 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
         st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
       }, safe);
     }
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     await page.fill('[data-nrl-clubname]', 'Tutorial FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

@@ -40,7 +40,6 @@ import { registerAgingSystem } from './systems/aging';
 import { registerMoraleSystem } from './systems/morale';
 import { registerYouthSystem } from './systems/youth';
 import { registerStatsSystem } from './systems/stats';
-import { registerDerbySystem } from './systems/derby';
 import { registerBoardSystem } from './systems/board';
 import { plantPending, registerEventsSystem } from './systems/events';
 import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
@@ -175,8 +174,9 @@ async function boot(): Promise<void> {
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
   let choice: TitleChoice = playtest
-    ? (playtest.fresh ? { mode: 'new' as const, careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' as const })
+    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
     : await showTitleFlow(uiRoot);
+  const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
   let freshGame = false;
@@ -210,7 +210,7 @@ async function boot(): Promise<void> {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
         // career and write it through the prefixed store, which never touches a normal slot.
         const { prepareLeagueCareer } = await import('./systems/leagueCareerSetup');
-        const state = await prepareLeagueCareer({ ...choice, clubName, seed });
+        const state = await prepareLeagueCareer({ ...choice, clubName, seed, pinnedPlaytest: choice === playtestOpening });
         if (!writeSlot(choice.destination.slot, state, choice.destination.expectedOriginal)) {
           failure = 'The new League career could not be saved. Check your storage and try again.';
         } else {
@@ -274,7 +274,6 @@ async function boot(): Promise<void> {
   registerYouthSystem();
   registerStatsSystem();
   registerBoardSystem();
-  registerDerbySystem();
   registerEventsSystem();
   registerCardWeekSystem();
   registerRivalsSystem();
@@ -336,9 +335,10 @@ async function boot(): Promise<void> {
   sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
+  const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
   const advanceOneWeek = (): void => {
     commitUndo();
-    askBeforeAdvance(1, () => advanceWeek());
+    askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
   const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   createHud({
@@ -346,7 +346,7 @@ async function boot(): Promise<void> {
     onAdvanceWeek: advanceOneWeek,
     onAdvanceUntil: (t) => {
       commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged));
+      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
     },
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),

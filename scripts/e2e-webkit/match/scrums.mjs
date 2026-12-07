@@ -47,7 +47,7 @@ export async function runScrums(browser) {
   page.on('pageerror', e => errors.push(e.message));
   try {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
+    await page.waitForSelector('[data-nrl-clubname]');
     await setupStep(page);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);

@@ -177,7 +177,9 @@ async function checkGear(page, rec, shot) {
   await openNav(page, 'squad');
   await page.locator('[data-squad-more]').tap();
   const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
-  if (!/Kit bag 2 of 8/.test(count)) rec.problems.push(`the Kit bag count reads "${count}"`);
+  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
+  // The menu counts the whole bag, including a Moon Boot if the club already gave one.
+  if (count !== `Kit bag ${owned} of 8`) rec.problems.push(`the Kit bag count reads "${count}"`);
   await squadMenu(page, '[data-squad-kit-bag]');
   await page.locator('[data-kit-bag]').waitFor();
   for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {
@@ -336,9 +338,9 @@ export async function runSponsors(browser) {
     const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
     try {
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Sign Club');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
