@@ -18,7 +18,7 @@ import {
   bonusZoneCorners,
   bonusZoneGrid,
 } from '../../src/scenes/matchField';
-import { FIELD_LENGTH, IN_GOAL, MID_Y } from '../../src/match/core/field';
+import { FIELD_LENGTH, IN_GOAL, MID_Y, toFieldPt } from '../../src/match/core/field';
 import { GOALS, inBonusZone, postsFor } from '../../src/match/league/goals';
 import { gridToScreen } from '../../src/world/iso';
 import { TILE_W } from '../../src/config';
@@ -45,10 +45,14 @@ describe('matchField.colorToInt', () => {
 describe('matchField.fieldToGrid', () => {
   it('maps fx 0..100 onto try-line → try-line (in-goal beyond)', () => {
     expect(fieldToGrid(0, 0)).toEqual({ gx: IN_GOAL_DEPTH, gy: 0 });
-    expect(fieldToGrid(100, 100)).toEqual({ gx: FIELD_LONG - IN_GOAL_DEPTH, gy: FIELD_WIDE });
-    expect(fieldToGrid(50, 50)).toEqual({ gx: FIELD_LONG / 2, gy: FIELD_WIDE / 2 });
-    expect(PLAY_LONG).toBe(FIELD_LONG - 2 * IN_GOAL_DEPTH);
-    expect(TEN_METRES * 10).toBeCloseTo(PLAY_LONG);
+    const far = fieldToGrid(100, 100);
+    expect(far.gx).toBeCloseTo(FIELD_LONG - IN_GOAL_DEPTH, 9);
+    expect(far.gy).toBe(FIELD_WIDE);
+    const mid = fieldToGrid(50, 50);
+    expect(mid.gx).toBeCloseTo(FIELD_LONG / 2, 9);
+    expect(mid.gy).toBe(FIELD_WIDE / 2);
+    expect(PLAY_LONG).toBeCloseTo(FIELD_LONG - 2 * IN_GOAL_DEPTH, 9);
+    expect(TEN_METRES * FIELD_LENGTH / 10).toBeCloseTo(PLAY_LONG);
   });
 
   it('places fx outside 0..100 in the in-goal areas', () => {
@@ -187,7 +191,7 @@ describe('matchField.bonusZone', () => {
     expect(l.x1).toBeCloseTo(IN_GOAL_DEPTH);
     expect(l.x0).toBeCloseTo(IN_GOAL_DEPTH - (IN_GOAL / FIELD_LENGTH) * PLAY_LONG);
     expect([l.y0, l.y1]).toEqual([r.y0, r.y1]);
-    expect(l.x0).toBeGreaterThanOrEqual(0); // inside the painted in-goal
+    expect(l.x0).toBeGreaterThanOrEqual(-1e-9); // inside the painted in-goal (exactly its back edge off 100m)
   });
 
   it('gives its corners on screen, the try-line pair first', () => {
@@ -196,11 +200,13 @@ describe('matchField.bonusZone', () => {
     const c = bonusZoneCorners(1, toWorld);
     const z = bonusZone(1);
     expect(c).toHaveLength(4);
+    // The dead-ball line in field coords: 110 on 100m, 112.5 on 80m.
+    const deadBall = toFieldPt({ x: FIELD_LENGTH + IN_GOAL, y: 0 }).fx;
     expect(c[0]).toEqual(toWorld(100, (z.y0 / 68) * 100));
     expect(c[1]).toEqual(toWorld(100, (z.y1 / 68) * 100));
-    expect(c[2]).toEqual(toWorld(110, (z.y1 / 68) * 100));
+    expect(c[2]).toEqual(toWorld(deadBall, (z.y1 / 68) * 100));
     const back = bonusZoneCorners(-1, toWorld);
     expect(back[0]).toEqual(toWorld(0, (z.y0 / 68) * 100));
-    expect(back[3]).toEqual(toWorld(-10, (z.y0 / 68) * 100));
+    expect(back[3]).toEqual(toWorld(100 - deadBall, (z.y0 / 68) * 100));
   });
 });
