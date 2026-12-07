@@ -9,6 +9,7 @@ import { makeRng, type Rng } from '../../utils/rng';
 import { AU_PACK } from '../au';
 import { AU_CAREER_PROFILE } from './au';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from './bigThree';
+import { pinnedOpeningV1 } from './pinnedOpening.v1';
 import { CAPTAIN_ID, OPENING_CATALOGUE, RIVAL_REGULARS, type CanonicalPlayer } from './playerCatalogue';
 
 interface RatedProfile {
@@ -30,7 +31,6 @@ export interface OpeningAllocation {
 interface Slot {
   owner: string;
   target: number;
-  position?: Position;
   options: readonly RatedProfile[];
 }
 
@@ -44,7 +44,7 @@ const capByClub = new Map<string, number>();
 const rivalSlots: Slot[] = [];
 
 function slot(owner: string, target: number, position: Position | undefined, options: readonly RatedProfile[]): Slot {
-  return { owner, target, ...(position ? { position } : {}), options: options.filter(person => !position || person.profile.position === position) };
+  return { owner, target, options: options.filter(person => !position || person.profile.position === position) };
 }
 
 for (const division of profile.divisions) {
@@ -126,7 +126,7 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
 function makePerson(entry: CanonicalPlayer, seed: number, owner: string): OpeningPerson {
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
   return { profile: entry, player: {
-    id: `opening:${entry.id}`, name: entry.name, age: entry.age, position: entry.position,
+    id: `opening:${seed.toString(36)}:${entry.id}`, catalogueId: entry.id, name: entry.name, age: entry.age, position: entry.position,
     stats: { ...entry.stats }, ceilings: { ...entry.ceilings }, traits: entry.traits.map(trait => ({ ...trait })),
     morale: owner !== 'player' && owner !== 'unsigned' ? 50 : rng.int(55, 85), injuryRisk: entry.injuryRisk, injuredWeeks: 0,
     xp: 0, level: 1, unspentPoints: 0, wage: marketWage(entry), contractWeeks: rng.int(1, 3) * WEEKS_PER_SEASON,
@@ -177,4 +177,28 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty, start: 
     return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets) };
   }
   throw new Error(`Opening catalogue cannot supply a ${difficulty} ${start} career for seed ${seed}`);
+}
+
+export function pinnedOpeningScenario(key: keyof typeof pinnedOpeningV1): { seed: number; version: 1 } {
+  const { seed, version } = pinnedOpeningV1[key];
+  return { seed, version };
+}
+
+function signPinnedPeople(ids: readonly string[], seed: number, owner: string): OpeningPerson[] {
+  const people = ids.map(id => makePerson(byId.get(id)!.profile, seed, owner));
+  if (owner === 'unsigned') return people;
+  const signed = admitOpeningSquad(people.map(person => person.player), capByClub.get(owner)!);
+  if (!signed) throw new Error(`Pinned roster for ${owner} exceeds its cap`);
+  return people.map(({ profile }, index) => ({ profile, player: signed[index]! }));
+}
+
+export function usePinnedOpening(key: keyof typeof pinnedOpeningV1, cover?: 'ready' | 'thin'): OpeningAllocation & { referenceSquad?: Player[] } {
+  const pinned = pinnedOpeningV1[key];
+  const squad = cover && key === 'silverCity' ? pinnedOpeningV1.silverCity[cover] : pinned.squad;
+  return {
+    squad: signPinnedPeople(squad, pinned.seed, 'player'),
+    ...(cover ? { referenceSquad: signPinnedPeople(pinned.squad, pinned.seed, 'player').map(person => person.player) } : {}),
+    rivals: Object.fromEntries(Object.entries(pinned.rivals).map(([club, roster]) => [club, signPinnedPeople(roster, pinned.seed, club)])),
+    freeAgents: signPinnedPeople(pinned.freeAgents, pinned.seed, 'unsigned'),
+  };
 }

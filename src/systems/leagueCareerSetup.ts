@@ -1,7 +1,6 @@
 import { DEFAULT_PLAYER_COLORS } from '../config';
-import { MICK_SEED } from '../data/mickDerby';
-import { mickProspect } from '../data/mickProspect';
-import { generatePlayerAround, overallRating } from '../data/player';
+import { dealOpeningPlayers, pinnedOpeningScenario, usePinnedOpening } from '../content/career/openingAllocation';
+import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION, OPENING_CLUB_NAMES } from '../content/career/playerCatalogue';
 import { makeRng } from '../utils/rng';
 import { activePack, preparePack, selectPack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
@@ -19,14 +18,16 @@ import { newStaffMember } from './staff';
 import { ACADEMY_SQUAD } from '../data/roguelite';
 import { randomName } from '../data/names';
 import { clearLiveMatch } from './liveMatchRecord';
-import { admitGeneratedPeople, initialPlayerPopulation } from './playerCareer';
-import { hashString, squadStrength } from './rivals';
+import { admitGeneratedPeople, initialPlayerPopulation, installPlayerHistory } from './playerCareer';
+import { hashString } from './rivals';
 import { commitUndo } from './undo';
 import { STARTING_FACILITIES } from '../data/facility';
 
 export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   /** Explicit only for historical QA. The title always starts in AU. */
   pack?: 'au' | 'uk';
+  /** The isolated Developer Settings Playtest starts from its published allocation. */
+  pinnedPlaytest?: boolean;
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
@@ -35,8 +36,10 @@ export interface LeagueCareerDestination { slot: number; expectedOriginal: strin
 
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
   const preset = options.roguelite ? options.mickPreset : undefined;
-  if (preset) options = { ...options, seed: MICK_SEED, clubName: 'Silver City Miners', difficulty: 'normal',
-    groundName: 'Silver City Oval', pack: 'au' };
+  const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;
+  const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
+  if (pinned) options = { ...options, seed: pinned.seed, difficulty: 'normal', pack: 'au' };
+  if (preset) options = { ...options, clubName: 'Silver City Miners', groundName: 'Silver City Oval' };
   const id = options.pack ?? 'au';
   await preparePack(id);
   const profile = id === 'uk' ? (await import('../content/career/uk')).UK_CAREER_PROFILE
@@ -48,30 +51,17 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     const base = buildNewGameState(clubName, seed, { ...options, home: undefined });
     // A Silver City preset is a Local club; it never takes the Academy squad.
     const startingClub = options.roguelite && !preset ? options.startingClub ?? 'local' : 'local';
+    const fixed = scenario ? usePinnedOpening(scenario, preset) : undefined;
+    const allocation = fixed ?? (id === 'au' ? dealOpeningPlayers(seed, base.settings.difficulty, startingClub, base.freeAgents) : undefined);
     const world = createDivisionWorld(profile, activePack(), seed, {
       name: clubName, colors: options.colors ?? DEFAULT_PLAYER_COLORS, difficulty: base.settings.difficulty, startingClub,
-    });
-    const standardSquad = world.squad;
-    let participantId: string | undefined;
-    let reserveId: string | undefined;
-    if (preset) {
-      const halves = world.squad.filter(p => p.position === 'halfback').sort((a,b) => overallRating(b)-overallRating(a));
-      // A small opening squad may hold fewer than two halfbacks: the derby takes the weakest other men
-      // for the missing places (their stats and position are replaced below, their id and name kept).
-      const weakest = world.squad.filter(p => !halves.includes(p)).sort((a,b) => overallRating(a)-overallRating(b));
-      const starter = halves[0] ?? weakest.shift();
-      const reserve = halves[1] ?? weakest.shift();
-      if (!starter || !reserve) throw new Error('The derby squad needs two players for the halfback places.');
-      participantId = starter.id;
-      reserveId = reserve.id;
-      world.squad = world.squad.map(p => {
-        if (p !== starter && p !== reserve) return p;
-        const definition = p === starter ? mickProspect(p.id)
-          : generatePlayerAround(makeRng(8371), preset === 'ready' ? 50 : 30, {position: preset === 'ready' ? 'halfback' : 'prop'});
-        return { ...p, ...definition, name: p === starter ? definition.name : p.name, id: p.id };
-      });
-    }
-    if (preset) world.clubs.find(c => c.id === base.clubId)!.strength = squadStrength(world.squad);
+    }, allocation ? {
+      squad: allocation.squad.map(p => p.player),
+      rivals: Object.fromEntries(Object.entries(allocation.rivals).map(([club, roster]) => [club, roster.map(p => p.player)])),
+      clubNames: OPENING_CLUB_NAMES,
+    } : undefined);
+    const participantId = preset ? world.squad.find(p => p.catalogueId === 'v1-preset-finn-marlow')!.id : undefined;
+    const reserveId = preset ? world.squad[world.squad.length - 1]!.id : undefined;
     const leagues = scheduleDivisionLeagues(world);
     const local = leagues.find(i => i.entrantIds.includes(base.clubId))!;
     const start = world.divisions.find(d => d.id === profile.startingDivisionId)!;
@@ -79,6 +69,16 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     // Keep the same starting nine and a nominated cover place on both benches.
     const openingLineup = autoPick(world.squad.filter(p => p.id !== reserveId));
     if (reserveId) openingLineup.bench = [reserveId, ...openingLineup.bench.slice(0,-1)];
+    const captain = world.squad.find(p => p.catalogueId === CAPTAIN_ID);
+    if (captain) {
+      if (!openingLineup.starters.includes(captain.id)) {
+        const prop = LINEUP_SLOTS.indexOf('prop');
+        const displaced = openingLineup.starters[prop];
+        openingLineup.starters[prop] = captain.id;
+        openingLineup.bench = [...openingLineup.bench.filter(id => id !== captain.id), ...(displaced ? [displaced] : [])];
+      }
+      openingLineup.captain = captain.id;
+    }
     if (startingClub === 'academy') {
       for (const junior of ACADEMY_SQUAD.juniors) {
         const slot = LINEUP_SLOTS.indexOf(junior.position);
@@ -88,12 +88,17 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
         openingLineup.starters[slot] = player.id;
       }
     }
+    const freeAgents = allocation?.freeAgents.map(({ player }) => installPlayerHistory(player, 'unsigned', { season: 1, week: 1 })) ?? [];
     const candidate: GameState = {
-      ...base, squad: world.squad, lineup: startingClub === 'academy' ? resolveLineup(openingLineup, world.squad).lineup : openingLineup, league, freeAgents: [],
+      ...base, squad: world.squad, lineup: startingClub === 'academy' ? resolveLineup(openingLineup, world.squad).lineup : openingLineup, league, freeAgents,
       ...(startingClub === 'academy' ? {
         staff: [newStaffMember(base, 'assistantCoach', randomName(makeRng((seed ^ 0x421acd12) >>> 0)))],
       } : {}),
-      playerPopulation: initialPlayerPopulation({season: 1, squad: world.squad, freeAgents: [], league}),
+      playerPopulation: {
+        ...initialPlayerPopulation({ season: 1, squad: world.squad, freeAgents, league }),
+        ...(allocation ? { catalogue: { openingVersion: pinned?.version ?? OPENING_CATALOGUE_VERSION, openingSeed: seed,
+          admittedIds: [...world.squad, ...freeAgents, ...world.clubs.flatMap(club => club.squad ?? [])].map(p => p.catalogueId!) } } : {}),
+      },
       capAccount: freshCapAccount(tierForRank(start.rank)), preseason: 0,
       rngSeed: (seed ^ hashString(profile.id + ':calendar')) >>> 0,
       competitions: {
@@ -106,16 +111,20 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
           initialFields: Object.fromEntries(world.divisions.map(d => [d.id, [...leagues.find(i => i.id === d.instanceId)!.entrantIds]])) },
       },
     };
-    const admitted = admitGeneratedPeople(candidate, base.freeAgents);
-    if (!admitted) throw new Error('Could not register the opening free agents.');
-    candidate.freeAgents = admitted.players;
-    candidate.playerPopulation = { ...admitted.playerPopulation, shortlistIds: admitted.players.map(p => p.id) };
+    if (!allocation) {
+      const admitted = admitGeneratedPeople(candidate, base.freeAgents);
+      if (!admitted) throw new Error('Could not register the opening free agents.');
+      candidate.freeAgents = admitted.players;
+      candidate.playerPopulation = { ...admitted.playerPopulation, shortlistIds: admitted.players.map(p => p.id) };
+    }
     // Card week (#846, Labs): the career remembers it, with three picks owed and the first on show.
     if ((options.cardWeek || options.roguelite) && options.openAll) candidate.unlocks = { facilities: [...STARTING_FACILITIES] };
     const cardWeek = options.cardWeek || options.roguelite ? newCardWeek(seed) : undefined;
-    let reference: GameState = {...candidate, squad: standardSquad};
+    let reference: GameState = { ...candidate, squad: fixed?.referenceSquad ?? candidate.squad };
     if (startingClub === 'academy') {
-      const squad = generateOpeningSquad(profile, seed, base.settings.difficulty);
+      const squad = allocation
+        ? dealOpeningPlayers(seed, base.settings.difficulty, 'local', base.freeAgents).squad.map(p => p.player)
+        : generateOpeningSquad(profile, seed, base.settings.difficulty);
       reference = { ...candidate, squad, lineup: autoPick(squad), staff: base.staff };
     }
     const career = options.roguelite

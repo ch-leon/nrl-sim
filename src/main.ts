@@ -209,7 +209,7 @@ async function boot(): Promise<void> {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
         // career and write it through the prefixed store, which never touches a normal slot.
         const { prepareLeagueCareer } = await import('./systems/leagueCareerSetup');
-        const state = await prepareLeagueCareer({ ...choice, clubName, seed });
+        const state = await prepareLeagueCareer({ ...choice, clubName, seed, pinnedPlaytest: true });
         if (!writeSlot(choice.destination.slot, state, choice.destination.expectedOriginal)) {
           failure = 'The new League career could not be saved. Check your storage and try again.';
         } else {
