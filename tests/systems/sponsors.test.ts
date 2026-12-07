@@ -79,7 +79,7 @@ describe('the quests', () => {
   it('has three, each for the sponsor that wants it, with the spec\'s targets', () => {
     expect([...SPONSOR_QUEST_IDS]).toEqual(['winDerby', 'outreachDays', 'physioCentre']);
     expect(SPONSOR_QUEST_IDS.map(q => [SPONSOR_QUESTS[q].sponsor, SPONSOR_QUESTS[q].target]))
-      .toEqual([['dummyHalfPizza', 1], ['shedsFm', 3], ['crackinBacks', 1]]);
+      .toEqual([['dummyHalfPizza', 3], ['shedsFm', 3], ['crackinBacks', 1]]);
   });
 
   it('is named by exactly the sponsors that unlock by quest', () => {

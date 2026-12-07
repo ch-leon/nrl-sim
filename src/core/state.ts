@@ -15,7 +15,7 @@ import type { GearId, GearSource } from '../data/gear';
 import type { SupporterMilestoneId } from '../data/supporters';
 import type { OutreachDayId } from '../data/outreach';
 import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
-import { activePack, packForCountry, selectPack } from '../content';
+import { activePack, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
 import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
@@ -151,7 +151,7 @@ export interface SponsorsState {
   steps: Partial<Record<SponsorId, number>>;
   /** The slot the last sit-down ran in. Absent until one has run. */
   lastSitDown?: CalendarSlot;
-  /** For each quest: its count so far, 0 to `sponsorQuestFull` (its target; 3 for the derby quest, which a derby win fills). */
+  /** For each quest: its count so far, 0 to `sponsorQuestFull` (the quest's target). */
   quests: Record<SponsorQuestId, number>;
   /** Sponsors whose Long Lunch has been taken, in the order taken (#1002). While a Long Lunch is out, the last is the sponsor at lunch. */
   lunched: SponsorId[];
@@ -248,7 +248,7 @@ export interface RivalClub {
   strength: number;
   /** The rival's own players (#74); absent on the player's club entry and in RIVAL_CLUBS. */
   squad?: Player[];
-  /** Fictional club home; absent in older saves. Derby status is derived, never saved. */
+  /** Coordinates stored by older saves. */
   home?: { town: string; country?: string; lat: number; lon: number };
   /** Transfer wallet. The player's cash is GameState.money, not this copy. */
   cash?: number;
@@ -681,6 +681,7 @@ export interface NewGameOptions {
   roguelite?: boolean | undefined;
   startingClub?: import('../data/roguelite').StartingClubId | undefined;
   mickPreset?: import('../data/mickDerby').MickPreset | undefined;
+  /** Historical save fixtures can retain the original home metadata. */
   home?: GameState['home'];
   groundName?: string | undefined;
 }
@@ -695,10 +696,9 @@ export interface NewGameOptions {
 export function createNewGame(
   clubName: string,
   seed: number = Date.now() >>> 0,
-  options: NewGameOptions = {},
+  options: NewGameOptions & { pack?: 'au' | 'uk' } = {},
 ): GameState {
-  const pack = packForCountry(options.home?.country);
-  selectPack(pack);
+  selectPack(options.pack ?? 'au');
   const state = buildNewGameState(clubName, seed, options);
   loadState(state);
   return state;
@@ -710,8 +710,7 @@ export function buildNewGameState(
   seed: number = Date.now() >>> 0,
   options: NewGameOptions = {},
 ): GameState {
-  const pack = packForCountry(options.home?.country);
-  if (activePack().id !== pack) throw new Error('Select the club’s regional content before building its opening state.');
+  const pack = activePack().id;
   const difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
   const rng = makeRng(seed);
 

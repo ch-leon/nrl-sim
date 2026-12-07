@@ -114,13 +114,11 @@ export async function runFlow(browser, { w: W, h: H, text }) {
 
   await step('t1-setup', async () => {
     await page.goto(BASE);
-    // The new club in three steps (SuperCOOKED 12–14): the town and Next, the names and Next, then Start.
-    await page.waitForSelector('[data-nrl-town]');
-    const out = await flowReach(page, ['[data-nrl-town]', '[data-nrl-next]', '[data-nrl-settings]']);
-    await setupStep(page, 2);
-    out.push(...await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-back]']));
+    // Set up the club, then choose the starting options.
+    await page.waitForSelector('[data-nrl-clubname]');
+    const out = await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-settings]']);
     await page.fill('[data-nrl-clubname]', 'Flow FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-open-all]').check();
     await page.waitForTimeout(250);
     out.push(...await flowReach(page, ['[data-nrl-start]']));

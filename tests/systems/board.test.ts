@@ -28,7 +28,7 @@ const outcome = (over: Partial<SeasonOutcome> = {}): SeasonOutcome => ({
 });
 
 describe('generateObjectives', () => {
-  it('scales League targets from the original 16-club policy and restricts rival/derby/RNG to the actual field', () => {
+  it('scales League targets from the original 16-club policy and restricts rival and RNG to the actual field', () => {
     const s = fresh(7, 30); const ids = s.league.clubs.slice(0, 8).map(c => c.id);
     const expected = {easy: 5, normal: 5, hard: 4};
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
@@ -61,19 +61,17 @@ describe('generateObjectives', () => {
     expect(getState().rngSeed).toBe(s.rngSeed);
   });
 
-  it('names the derby in season one, even when the old draw would choose a build goal', () => {
+  it('ignores legacy coordinates for both rival and build goals', () => {
     const s = fresh();
     const home = { town: 'Cairns', lat: -16.9203, lon: 145.771 };
-    expect(generateObjectives({ ...s, home }).find(o => o.kind === 'beatRival')).toMatchObject({
-      rivalId: 'rival-cyclones', text: 'Finish above Cairns Cyclones, our derby rival',
-    });
+    expect(generateObjectives({ ...s, home })).toEqual(generateObjectives(s));
     const buildSeason = Array.from({ length: 20 }, (_, i) => i + 1)
       .find(season => generateObjectives({ ...s, season }).some(o => o.kind === 'build'))!;
     expect(buildSeason).toBeDefined();
-    expect(generateObjectives({ ...s, season: buildSeason, home }).some(o => o.kind === 'beatRival')).toBe(true);
+    expect(generateObjectives({ ...s, season: buildSeason, home })).toEqual(generateObjectives({ ...s, season: buildSeason }));
   });
 
-  it('consumes the same private RNG draws with and without a derby', () => {
+  it('consumes the same private RNG draws with and without legacy coordinates', () => {
     const s = fresh();
     const original = rngUtils.makeRng;
     const draws: ReturnType<typeof vi.fn>[] = [];

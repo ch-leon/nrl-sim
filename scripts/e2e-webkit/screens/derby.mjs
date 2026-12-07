@@ -1,12 +1,11 @@
 // Real new-game setup and watched/skip result, with screenshots in the CI artifact only.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { advanceOnce, confirmStartingLeague, playTrials, BASE, OUT_ROOT, openNav, closeWeekSummary, log, setupStep } from '../common.mjs';
 
-export async function runDerby(browser) {
-  const out = join(OUT_ROOT, 'webkit', 'derby');
+export async function runFormerDerby(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'former-derby');
   mkdirSync(out, { recursive: true });
-  const town = JSON.parse(readFileSync('src/data/towns.json', 'utf8')).find(t => t.name === 'Launceston' && t.country === 'AU');
   const reports = [];
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
@@ -23,7 +22,6 @@ export async function runDerby(browser) {
       await page.clock.setFixedTime(new Date(417 * 4294967296 + 7));
       await page.goto(BASE);
       await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-      await page.locator('[data-nrl-town]').fill(`${town.name}, ${town.region}, ${town.country}`);
       await setupStep(page);
       await page.locator('[data-nrl-open-all]').check(); // expose Staff & Board for its screenshot
       await page.locator('[data-nrl-start]').tap();
@@ -33,25 +31,22 @@ export async function runDerby(browser) {
       await page.locator('.nrl-tutorial-skip').tap();
       await playTrials(page);
       const state = await page.evaluate(() => window.__nrlState());
-      if (state.home.lat !== town.lat || !state.objectives.some(o => o.rivalId === 'rival-larrikins' && o.text.endsWith(', our derby rival'))) throw new Error('Listed town did not produce its nearest derby objective');
+      if (state.home || state.objectives.some(o => /derby rival/i.test(o.text))) throw new Error('Geographic setup or objective is still active');
       await openNav(page, 'staff');
       await page.locator('.nrl-staff [data-seg="board"]').tap();
       const objective = page.locator('.nrl-board-obj').filter({ hasText: 'our derby rival' });
-      await objective.scrollIntoViewIfNeeded();
+      if (await objective.count()) throw new Error('Geographic Board objective is visible');
       await shot('board');
-      // The neighbour is not always week 1. Walk the calendar until that week, then play it.
+      // Launceston is not always week 1. Walk the calendar until that week, then play it.
       let found = false;
       for (let i = 0; i < 20 && !found; i++) {
         const next = await page.locator('[data-hud="next"]').innerText();
         if (/Launceston/i.test(next)) {
           await openNav(page, 'news');
           const preview = page.getByText(/Derby week against Launceston/i).last();
-          if (await preview.count()) {
-            await preview.scrollIntoViewIfNeeded();
-            await shot('news-before');
-          }
+          if (await preview.count()) throw new Error('Geographic derby preview is visible');
           await openNav(page, 'club');
-          if (await advanceOnce(page) !== 'match') throw new Error('Derby week did not start a match');
+          if (await advanceOnce(page) !== 'match') throw new Error('Launceston fixture did not start a match');
           found = true;
           break;
         }
@@ -64,18 +59,16 @@ export async function runDerby(browser) {
         }
       }
       if (!found) throw new Error('No week against Launceston Larrikins');
-      const occasion = page.locator('[data-occasion="derby"]');
-      await occasion.waitFor();
-      if ((await occasion.textContent()) !== 'DERBY') throw new Error('Missing Derby tag on the score bug');
-      await shot('derby-tag');
+      await page.locator('.nrl-mo-controls [data-pause]').waitFor();
+      if (await page.locator('[data-occasion="derby"]').count()) throw new Error('Geographic derby tag on the score bug');
+      await shot('ordinary-score-bug');
       await page.locator('.nrl-mo-controls [data-pause]').tap();
       await page.locator('.nrl-mo-sheet [data-skip]').tap();
       await page.locator('.nrl-mo-ft [data-back-to-club]').evaluate(n => n.click());
       await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
       await openNav(page, 'news');
       const result = page.getByText(/Derby (win over|loss to|draw with) Launceston Larrikins/).last();
-      await result.scrollIntoViewIfNeeded();
-      report.result = await result.textContent();
+      if (await result.count()) throw new Error('Geographic derby result posted to News');
       await shot('news-after');
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Horizontal overflow');
       report.ok = true;

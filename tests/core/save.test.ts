@@ -20,11 +20,6 @@ import { DEFAULT_PLAYER_COLORS, isValidColorPair } from '../../src/config';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
-// Setup data loads asynchronously; save-slot tests use a synthetic catalogue.
-vi.mock('../../src/data/towns.json', () => ({ default: [
-  { id: '1', name: 'Exampleton', region: '01', country: 'AU', lat: -30, lon: 150, population: 5000, nickname: 'Wombats' },
-] }));
-
 // ── Map-backed fake storage (Node env has no localStorage) ───────────────────
 
 function makeFakeStorage(): StorageLike & { map: Map<string, string> } {
@@ -423,7 +418,7 @@ describe('showTitleFlow', () => {
     const start = root.querySelector('[data-nrl-start]')!;
     start.click();
     start.click(); // second click after removal must be a no-op
-    expect(await p).toMatchObject({ mode: 'new', clubName: 'Exampleton Wombats' });
+    expect(await p).toMatchObject({ mode: 'new', clubName: 'Cavehole Crushers' });
   });
 });
 

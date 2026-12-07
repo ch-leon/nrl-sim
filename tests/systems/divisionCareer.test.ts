@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); selectPack('au'); __setStorage(null); vi.restoreAllMocks(); });
 
 function setup(pack: 'au' | 'uk' = 'au'): GameState {
-  createNewGame('Regional prototype', 573, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+  createNewGame('Regional prototype', 573, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   initLeague(getState()); // Replacing only fresh/unplayed legacy setup is allowed.
   return setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, 573);
 }
@@ -180,7 +180,7 @@ describe('existing-hook league and finals staging', () => {
 
 describe('saved world boundaries and supported migration', () => {
   it.each(['au', 'uk'] as const)('keeps %s v26 legacy data unchanged and retains original bytes', pack => {
-    createNewGame('Existing', 26, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {}); initLeague(getState());
+    createNewGame('Existing', 26, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {}); initLeague(getState());
     const old = { ...getState(), version: 26 }; const original = JSON.stringify(old);
     bytes.set(DEV_TEST_PREFIX + slotKey(1), original); bytes.set(slotKey(1), 'normal career');
     const loaded = loadSlot(); expect(loaded.status).toBe('corrupt');

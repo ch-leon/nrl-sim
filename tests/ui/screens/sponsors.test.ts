@@ -16,14 +16,13 @@ import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { SPONSOR_GAGS } from '../../../src/data/sponsorCopy';
 import { SPONSOR_IDS, SPONSORS } from '../../../src/data/sponsors';
 import { settleMissionOffers } from '../../../src/systems/missionOffers';
-import { questDerbyRival } from '../../../src/systems/sponsorQuests';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { facilityBlurb, openFacilityPopup, signSpacesCopy } from '../../../src/ui/screens/build';
 import { milestoneBrings } from '../../../src/ui/screens/supporters';
 import { SUPPORTER_MILESTONES } from '../../../src/data/supporters';
 import {
-  BOARD_FULL_TEXT, NO_BOARD_TEXT, clubMatchBase, openSponsorsScreen, signSpaceLines, sponsorPayText, sponsorPerkText, sponsorsStatus, sponsorUnlockLine,
+  BOARD_FULL_TEXT, NO_BOARD_TEXT, clubMatchBase, openSponsorsScreen, signSpaceLines, sponsorPayText, sponsorPerkText, sponsorsStatus,
 } from '../../../src/ui/screens/sponsors';
 import { setActiveGroundsScene } from '../../../src/world/placement';
 import { StubNode, stubDocument } from '../stubDom';
@@ -166,9 +165,7 @@ describe('the screen', () => {
     expect(why('bigRegs')).toBe('Opens at 3,000 supporters: 1,800 to go');
     expect(why('shedsFm')).toBe('Get on the radio\'s good side: 1 of 3 outreach days');
     expect(why('crackinBacks')).toBe('Show them a treatment table: place a Physio Centre (0 of 1)');
-    // The pizza quest names its rival, or asks for three wins when the division has none; finals wins count for both.
-    const rival = getState().league.clubs.find(c => c.id === questDerbyRival(getState()))?.name;
-    expect(why('dummyHalfPizza')).toBe(rival ? `Win the derby: beat ${rival} in the league or the finals (0 of 1)` : 'Win three league or finals matches (0 of 3)');
+    expect(why('dummyHalfPizza')).toBe('Win three league or finals matches (0 of 3)');
     expect(row('shedsFm').querySelector('[data-sponsor-bar]')).toBeNull();
   });
 
@@ -206,16 +203,6 @@ describe('the screen', () => {
     expect(action.querySelector('[data-sponsors-status]')?.textContent).toBe(why('shedsFm'));
     expect(action.querySelector('[data-price-form]')).toBeNull();
     expect(sitButton().disabled).toBe(true);
-  });
-
-  it('the pizza quest names the rival to beat, and says a finals win counts', () => {
-    install();
-    const s = getState();
-    const other = s.league.clubs.find(c => c.id !== s.clubId)!;
-    const progress = { id: 'winDerby' as const, name: 'Win the derby', count: 0, target: 1, done: false, rivalId: other.id };
-    expect(sponsorUnlockLine(s, { kind: 'quest', quest: 'winDerby', progress })).toBe(`Win the derby: beat ${other.name} in the league or the finals (0 of 1)`);
-    expect(sponsorUnlockLine(s, { kind: 'quest', quest: 'winDerby', progress: { ...progress, name: 'Win three league or finals matches', count: 2, target: 3, rivalId: null } }))
-      .toBe('Win three league or finals matches (2 of 3)');
   });
 
   it('with no Sponsor Board the list is greyed under a line saying to build one, and still says how to unlock each', () => {

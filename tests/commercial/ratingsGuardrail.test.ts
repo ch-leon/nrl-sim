@@ -114,7 +114,7 @@ describe('ratings guardrail', () => {
   // Skip the vendored engine and the real-world town list (which includes Casino, NSW).
   const findings = readdirSync('src', { encoding: 'utf8', recursive: true })
     .map(path => path.split(sep).join('/'))
-    .filter(path => /\.(?:[cm]?[jt]sx?|json)$/.test(path) && !path.startsWith('vendor/') && path !== 'data/towns.json')
+    .filter(path => /\.(?:[cm]?[jt]sx?|json)$/.test(path) && !path.startsWith('vendor/'))
     .sort()
     .map(path => checkSource(`src/${path}`, readFileSync(`src/${path}`, 'utf8')));
 

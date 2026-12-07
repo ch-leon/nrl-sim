@@ -245,7 +245,7 @@ describe('validatePack', () => {
 // Runtime selection is exercised through the same state boundaries as boot.
 import { afterEach, beforeAll } from 'vitest';
 import { UK_PACK } from '../../src/content/uk';
-import { packForCountry, preparePack, selectPack } from '../../src/content';
+import { preparePack, selectPack } from '../../src/content';
 import { createNewGame, getState, loadState, SAVE_VERSION } from '../../src/core/state';
 import { initLeague, FINALS_ROUNDS } from '../../src/systems/fixtures';
 import { FINALS_START_WEEK, MAX_RUN_WEEKS } from '../../src/core/advanceRules';
@@ -266,9 +266,8 @@ describe('UK careers (#488)', () => {
     expect(UK_PACK.vocab.iqStat).toBe('Rugby IQ');
   });
 
-  it.each(['GB', 'UK', 'gb'])('selects UK from country %s before generating names and fixtures', country => {
-    expect(packForCountry(country)).toBe('uk');
-    const s = createNewGame('Test Club', 71, { home: { town: 'Test Town', country } });
+  it('selects the explicit UK fixture pack before generating names and fixtures', () => {
+    const s = createNewGame('Test Club', 71, { pack: 'uk' });
     initLeague(s);
     expect(getState().pack).toBe('uk');
     expect(activePack()).toBe(UK_PACK);
@@ -294,7 +293,7 @@ describe('UK careers (#488)', () => {
     if (saved.ok) { loadState(saved.state); expect(activePack()).toBe(UK_PACK); }
   });
 
-  it.each(['AU', 'NZ', 'PG', 'US'])('keeps country %s identical to AU', country => {
+  it.each(['AU', 'NZ', 'PG', 'US', 'GB', 'UK'])('ignores historical country %s when choosing a pack', country => {
     const baseline = createNewGame('Test Club', 71);
     const s = createNewGame('Test Club', 71, { home: { town: 'Test Town', country } });
     expect(s.pack).toBe('au');
@@ -304,7 +303,7 @@ describe('UK careers (#488)', () => {
   });
 
   it('offers the UK seaside trip in consecutive 25-week seasons', () => {
-    const fresh = createNewGame('Test Club', 71, { home: { town: 'Test Town', country: 'GB' } });
+    const fresh = createNewGame('Test Club', 71, { pack: 'uk', home: { town: 'Test Town', country: 'GB' } });
     const first = applySeasonEvents({ ...fresh, season: 2 });
     expect(first.eventDeck.pending.filter(p => p.cardId === 'baliTrip')).toHaveLength(1);
     const next = applySeasonEvents({ ...first, season: 3, eventDeck: { ...first.eventDeck, pending: [] } });
@@ -315,7 +314,7 @@ describe('UK careers (#488)', () => {
   it('a current save without pack loads as AU even after a UK career', () => {
     const old = createNewGame('Test Club', 71);
     delete old.pack;
-    createNewGame('Test Club', 71, { home: { town: 'Test Town', country: 'GB' } });
+    createNewGame('Test Club', 71, { pack: 'uk', home: { town: 'Test Town', country: 'GB' } });
     const migrated = migrateState(JSON.parse(JSON.stringify(old)));
     expect(migrated.ok).toBe(true);
     if (migrated.ok) {

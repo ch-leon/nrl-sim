@@ -275,7 +275,7 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
   const committed = reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
     ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
-  // Card Week's deal or the club loop's derby quest (#1018): a career has one or the other.
+  // Card Week's deal or the club loop's league-wins quest (#1018): a career has one or the other.
   const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
   // Earlier careers can still have a live Cup with no cash reward policies.
   return !forfeit && isOpenCupInstance(instance) && result.winnerId === state.clubId

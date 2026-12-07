@@ -40,7 +40,7 @@ What's in the game, with the PR that added each.
 
 ## League and season
 
-- League career is the only mode. A new club starts in Local, in Australia or the UK: eight clubs in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable; it is overwritten when you start a League career in that slot.
+- League career is the only mode. New clubs all start in the Australian Local League, with eight clubs each in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable; it is overwritten when you start a League career in that slot.
 - Rivals sign ([PR](https://github.com/ch-leon/nrl-sim/pull/386)) and switch plans ([PR](https://github.com/ch-leon/nrl-sim/pull/319))
 - Fictional names, rename in-game ([PR](https://github.com/ch-leon/nrl-sim/pull/401))
 - Easy, Normal, Hard ([PR](https://github.com/ch-leon/nrl-sim/pull/153))
@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **One League world.** New Game starts on Club setup with editable names and kit colours, then goes to difficulty and starting options. Every new club joins the Australian competition. Proximity derbies have been retired, and Dummy-Half Pizza opens after three played league or finals wins. Big Mick's authored challenge is still available. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)
 
 - **Faster week advances.** The club dock refreshes once per frame during a multi-week advance. Week progress and Stop are available as soon as the run starts. [#949](https://github.com/ch-leon/nrl-sim/issues/949) The browser gets a chance to respond before match work and before the last week closes. The same week stays held until it settles.
 

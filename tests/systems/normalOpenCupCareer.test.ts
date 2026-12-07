@@ -46,9 +46,10 @@ async function start(region: 'au' | 'uk', seed: number, choice: 'enter' | 'decli
   const result = await startLeagueCareer({
     clubName: 'Rovers',
     seed,
-    ...(region === 'uk' ? { home: { town: 'Leeds', country: 'GB' } } : {})
+    pack: region,
   });
   if (!result.ok) throw Error(result.message);
+  expect(result.state.pack).toBe(region);
   enterLeague(0);
   registerAllSystems();
   const entered = confirmOpenCupChoice({ ...offer(), choice });

@@ -24,7 +24,7 @@ describe('isClassicSave', () => {
   it('recognises a UK Classic career, whose single table had 12 clubs', async () => {
     await preparePack('uk');
     try {
-      const uk = createNewGame('Ashcombe Old Boys', 7, { home: { town: 'Ashcombe', country: 'GB' } });
+      const uk = createNewGame('Ashcombe Old Boys', 7, { pack: 'uk', home: { town: 'Ashcombe', country: 'GB' } });
       uk.league = initLeague(uk);
       expect(uk.pack).toBe('uk');
       expect(uk.league.clubs).toHaveLength(UK_CLASSIC_CLUB_COUNT);

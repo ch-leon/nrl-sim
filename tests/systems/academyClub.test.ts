@@ -46,7 +46,7 @@ function enter(state: GameState): GameState {
 }
 
 async function active(country = 'AU'): Promise<GameState> {
-  const state = await prepareLeagueCareer({ ...options, home: { town: 'Test', country } });
+  const state = await prepareLeagueCareer({ ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const });
   selectPack(country === 'GB' ? 'uk' : 'au');
   const opening = state.roguelite!.opening;
   state.roguelite!.opening = { ...opening, confirmed: true, remaining: opening.pack.map(card => card.cardId) };
@@ -66,7 +66,7 @@ afterEach(() => {
 
 it.each(['AU', 'GB'])('uses the same cards and cap in %s but gives Academy the promised squad and coach', async country => {
   profile();
-  const request = { ...options, home: { town: 'Test', country } };
+  const request = { ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const };
   const local = await prepareLeagueCareer(request);
   const academy = await prepareLeagueCareer({ ...request, startingClub: 'academy' });
   expect(academy.roguelite!.opening).toEqual(local.roguelite!.opening);

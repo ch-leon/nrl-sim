@@ -133,7 +133,7 @@ describe('Classic saves are ignored, never deleted', () => {
     setActiveSlot(1);
     writeSlot(1, classicCareer('Old Club', 9));
     const { raw } = captureSlot(1);
-    const result = await startLeagueCareer({ clubName: 'New League', seed: 819, home: { town: 'Brisbane', country: 'AU' } },
+    const result = await startLeagueCareer({ clubName: 'New League', seed: 819 },
       { slot: 1, expectedOriginal: raw });
     expect(result.ok).toBe(true);
     const loaded = loadSlot(1);

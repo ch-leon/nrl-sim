@@ -86,7 +86,7 @@ describe('focused boundary validators', () => {
   });
   it('uses the saved UK season before pack preparation, regardless of the currently selected pack', async () => {
     await preparePack('uk');
-    const s = createNewGame('UK', 5, { home: { town: 'Here', country: 'GB' } }); initLeague(s);
+    const s = createNewGame('UK', 5, { pack: 'uk', home: { town: 'Here', country: 'GB' } }); initLeague(s);
     const uk = { ...getState(), week: 25 };
     selectPack('au');
     expect(migrateState(uk)).toMatchObject({ ok: true, outcome: 'valid' });

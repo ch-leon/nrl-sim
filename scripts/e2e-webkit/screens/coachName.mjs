@@ -18,11 +18,11 @@ export async function runCoachName(browser) {
       try {
         await page.goto(BASE);
         // Your name is on the Club step; Start on the Start step (SuperCOOKED 13, 14).
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.fill('[data-nrl-coachname]', name);
         // Blur the field before measuring; Playwright's tap may otherwise scroll it into view.
         await page.locator('[data-nrl-coachname]').blur();
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         record.layout = await page.evaluate(() => {
           const b = document.querySelector('[data-nrl-start]').getBoundingClientRect();
           const label = document.querySelector('[data-nrl-build]').getBoundingClientRect();

@@ -32,7 +32,6 @@ describe('authored regional career profiles', () => {
       expect(retained?.colors).toEqual(existing.colors);
       expect(retained).not.toBe(existing);
       expect(retained?.colors).not.toBe(existing.colors);
-      if (existing.home) expect(retained?.home).not.toBe(existing.home);
     }
     expect(profile.divisions.map(d => d.rank)).toEqual([0, 1, 2]);
     // Premier's 61 is its five ordinary clubs; the Big Three sit above it (#840).

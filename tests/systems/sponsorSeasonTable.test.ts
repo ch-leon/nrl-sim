@@ -57,7 +57,6 @@ describe('the sponsors\' season table', () => {
     expect(played.filter(m => m!.venue === 'home')).toHaveLength(7);
     expect(played.filter(m => m!.result === 'win')).toHaveLength(7);
     expect(matches.filter(m => m?.kind === 'trial')).toHaveLength(2);
-    expect(played.filter(m => m!.derby)).toEqual([{ kind: 'played', venue: 'home', result: 'win', derby: true }]);
   });
 
   it('match income and the board\'s own cash are the spec\'s arithmetic', () => {

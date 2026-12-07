@@ -772,7 +772,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
     initialLoad = { season: res.state.season, ok: true, repairs: res.repairs, changed: res.outcome === 'repaired' };
     loadState(res.state);
   } else {
-    createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty, ...(opts.pack === 'uk' ? { home: { town: 'Ashcombe', country: 'GB' } } : {}) });
+    createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty, pack: opts.pack ?? 'au' });
     initLeague(getState());
     if (opts.fromVersion !== undefined) {
       const res = migrateState(asOldSave(getState(), opts.fromVersion));

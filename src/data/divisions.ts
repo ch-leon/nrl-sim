@@ -17,7 +17,7 @@ import type { DivisionMetadata } from './competitionDivisions';
 import type { CompetitionCalendarSlot } from './competitionCalendar';
 export type { DivisionMetadata } from './competitionDivisions';
 
-export type CareerClubIdentity = Omit<RivalClub, 'squad' | 'strength'>;
+export type CareerClubIdentity = Omit<RivalClub, 'squad' | 'strength' | 'home'>;
 export interface DivisionProfile {
   id: string;
   name: string;
@@ -218,7 +218,7 @@ export function createDivisionWorld(
       ...(big ? [BIG_THREE_SQUAD_SIZE] : []));
     const players = admitOpeningSquad(generated, big ? publishedCap(capAccount) : tierCap(tier), 1);
     if (!players) throw new Error(`Opening squad for ${identity.id} does not fit the ${tier} cap`);
-    clubs.push({ id: identity.id, name: identity.name, colors: [...identity.colors], ...(identity.home ? { home: { ...identity.home } } : {}), strength: squadStrength(players), squad: players.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
+    clubs.push({ id: identity.id, name: identity.name, colors: [...identity.colors], strength: squadStrength(players), squad: players.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
   }
   const schedule = buildDivisionSchedule(profile, pack, 1,
     Object.fromEntries(profile.divisions.map(d => [d.id, d.entrants.map(e => e.clubId)])), seed);

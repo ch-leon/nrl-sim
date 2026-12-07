@@ -1,16 +1,14 @@
 // Title screen (SuperCOOKED 11): the wordmark on the left, the three save slots on the
 // right, each slot's exports, New club and Delete behind its ⋯. Setting up a new club
-// (SuperCOOKED 12–14) is three steps with a step bar and ◂ Back on each: 1 Town (one
-// search over the offline town list), 2 Club (names and colours with a live jersey),
-// 3 Start (the club in one card, difficulty, the veteran switch, Start). A new club
-// is always a League career (#819). There is no Classic / League choice.
+// has two steps: Club (names and colours with a live jersey) and Start (difficulty and options).
+// A new club always starts a League career.
 // The loading screen (SuperCOOKED 10) is showLeagueLoading.
 //
 // Built from document.createElement and one <style> element, no dom.ts helpers:
 // it runs before the game's UI is up, and its tests drive it through a tiny stub
 // DOM (createElement, appendChild, setAttribute, click listeners, querySelector
 // on data attributes). Every hook the tests and e2e scripts use is a data-nrl-*
-// attribute. The three steps are all built at once and only shown one at a time
+// attribute. The two steps are all built at once and only shown one at a time
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
@@ -20,8 +18,6 @@ import {
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
-import type { GameState } from '../core/state';
-import { colorsForTown, defaultClubName, foldTown, groundForTown, townColorsAllowed, townHash, type Town } from '../data/townSetup';
 import { buildLabel } from './buildInfo';
 import {
   DEFAULT_DIFFICULTY, DEFAULT_PLAYER_COLORS, DIFFICULTIES, PLAYER_PRIMARY_COLORS,
@@ -57,7 +53,6 @@ export type TitleChoice = {
   difficulty?: Difficulty;
   colors?: [string, string];
   seed?: number;
-  home?: GameState['home'];
   groundName?: string;
 } & (
   | { mode: 'continue' }
@@ -65,6 +60,7 @@ export type TitleChoice = {
 );
 
 const DEFAULT_CLUB_NAME = 'Cavehole Crushers';
+const DEFAULT_GROUND_NAME = 'Cavehole Oval';
 
 const COLOR_NAMES: Record<string, string> = {
   '#f4d03f': 'Gold', '#c0392b': 'Crimson', '#2e6fd8': 'Royal blue', '#e67e22': 'Orange',
@@ -79,9 +75,9 @@ export const DIFFICULTY_BLURB: Record<Difficulty, string> = {
   hard: 'Less money, dearer wages, sharper rivals.',
 };
 
-/** The three steps of a new club (SuperCOOKED 12–14), in order. */
-const STEPS = ['Town', 'Club', 'Start'] as const;
-type Step = 1 | 2 | 3;
+/** The two steps of a new club, in order. */
+const STEPS = ['Club', 'Start'] as const;
+type Step = 1 | 2;
 
 // The pill tint (SuperCOOKED §2): the colour at 12% under the word, 45% round it.
 const POS_TINT = 'rgba(20, 195, 142, 0.12)';
@@ -226,14 +222,13 @@ ${MOTION_CSS}
 .nrl-title-setup { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .nrl-title-setup > .nrl-title-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-title-setup[data-nrl-setup-step="1"] > :not([data-nrl-panel="1"]),
-.nrl-title-setup[data-nrl-setup-step="2"] > :not([data-nrl-panel="2"]),
-.nrl-title-setup[data-nrl-setup-step="3"] > :not([data-nrl-panel="3"]) { display: none; }
+.nrl-title-setup[data-nrl-setup-step="2"] > :not([data-nrl-panel="2"]) { display: none; }
 .nrl-title-setupfoot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
 .nrl-title-setupfoot .nrl-title-btn-go { min-height: 50px; padding: 0 24px; font-size: 1.0625rem; }
 /* The build label sits in the foot, clear of the step (N7, #181), on two lines where it must. */
 .nrl-title-setupfoot > .nrl-title-build { position: static; max-width: 12.5em; margin-right: auto; line-height: 1.3; }
-.nrl-title-setup:not([data-nrl-setup-step="3"]) ~ .nrl-title-setupfoot > :is(.nrl-title-veteran, .nrl-title-go) { display: none; }
-.nrl-title-setup[data-nrl-setup-step="3"] ~ .nrl-title-setupfoot > [data-nrl-next] { display: none; }
+.nrl-title-setup:not([data-nrl-setup-step="2"]) ~ .nrl-title-setupfoot > :is(.nrl-title-veteran, .nrl-title-go) { display: none; }
+.nrl-title-setup[data-nrl-setup-step="2"] ~ .nrl-title-setupfoot > [data-nrl-next] { display: none; }
 .nrl-title-veteran { flex: 1 1 10rem; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px;
   font-size: 0.8125rem; line-height: 1.3; color: ${C.text2}; cursor: pointer; }
 .nrl-title-veteran[hidden] { display: none; }
@@ -252,29 +247,7 @@ ${MOTION_CSS}
 .nrl-title-why { font-size: 0.6875rem; line-height: 1.2; color: ${C.neg}; }
 .nrl-title-why:empty { display: none; }
 
-/* 1 Town: one big search, the offline towns as its results. */
-.nrl-title-panel-town { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 6px; text-align: center; }
-.nrl-title-ask { margin: 0; font-family: 'Archivo Black', 'Arial Black', sans-serif; font-weight: 400; font-size: 1.875rem; line-height: 1;
-  letter-spacing: -0.02em; text-transform: uppercase; }
-.nrl-title-sub { margin: 0; font-size: 0.875rem; color: ${C.text2}; }
-.nrl-title-search { width: min(520px, 100%); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; text-align: left; }
-.nrl-title-search > .nrl-title-input { flex: 0 0 auto; min-height: 50px; padding: 0 16px; font-size: 1.0625rem; border-radius: 12px 12px 0 0; }
-.nrl-title-search:has(.nrl-title-results:empty) > .nrl-title-input { border-radius: 12px; }
-.nrl-title-results { flex: 0 1 auto; min-height: 3rem; overflow-y: auto; overscroll-behavior: contain;
-  background: ${C.navy}; border: 1px solid ${C.line}; border-top: 0; border-radius: 0 0 12px 12px; }
-.nrl-title-results:empty { display: none; }
-.nrl-title-result { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 14px; cursor: pointer;
-  border: 0; border-bottom: 1px solid ${C.raised}; background: transparent; color: ${C.text}; text-align: left; font: inherit; font-size: 0.875rem; }
-.nrl-title-result:last-child { border-bottom: 0; }
-.nrl-title-result[aria-selected="true"] { background: ${C.raised}; }
-.nrl-title-result-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.nrl-title-result-name b { font-weight: 600; }
-.nrl-title-result-where { flex: 0 0 auto; font-size: 0.75rem; color: ${C.muted}; }
-.nrl-title-result[aria-selected="true"] .nrl-title-result-where { color: ${C.text2}; }
-.nrl-title-townfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 6px; font-size: 0.75rem; color: ${C.muted}; }
-.nrl-title-townstatus { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.6875rem; color: ${C.text2}; }
-
-/* 2 Club: the jersey, the names, the two colours. */
+/* Club: the jersey, the names, the two colours. */
 .nrl-title-panel-club { display: grid; grid-template-columns: clamp(7.5rem, 20vw, 12.5rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; }
 .nrl-title-kit { margin: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   padding: 10px; border-radius: 16px; background: ${C.navy}; border: 1px solid ${C.line}; text-align: center; }
@@ -297,7 +270,7 @@ ${MOTION_CSS}
 .nrl-title-swatch:active:not(:disabled) { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
 .nrl-title-swatch-why { font-size: 0.6875rem; line-height: 1.3; color: ${C.muted}; }
 
-/* 3 Start: the club in one card, difficulty as three cards. */
+/* Start: the club in one card, difficulty as three cards. */
 .nrl-title-panel-start { display: flex; flex-direction: column; gap: 10px; }
 .nrl-title-summary { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 14px; border-radius: 14px; background: ${C.navy}; border: 1px solid ${C.line}; }
 .nrl-title-summary img { width: 48px; height: 52px; flex: 0 0 auto; image-rendering: pixelated; }
@@ -330,10 +303,6 @@ ${MOTION_CSS}
   .nrl-title-main-setup { gap: 8px; }
   .nrl-title-build { position: static; align-self: flex-end; margin-top: 8px; }
   .nrl-title-logo { max-height: 48px; }
-  .nrl-title-ask { font-size: 1.5rem; }
-  .nrl-title-sub { font-size: 0.8125rem; }
-  .nrl-title-panel-town { gap: 6px; padding-top: 0; }
-  .nrl-title-search > .nrl-title-input { min-height: 46px; }
   .nrl-title-kit img { width: 84px; height: 90px; }
   .nrl-title-details { gap: 16px; }
   .nrl-title-names, .nrl-title-colours { gap: 8px; }
@@ -348,7 +317,6 @@ ${MOTION_CSS}
 @media (max-height: 340px) {
   .nrl-title { padding-bottom: calc(18px + var(--nrl-safe-b, env(safe-area-inset-bottom, 0px))); }
   .nrl-title-main { gap: 6px; }
-  .nrl-title-sub { display: none; }
   /* The jersey gives its column to the names and colours; it is on the Start step's card. */
   .nrl-title-panel-club { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-kit { display: none; }
@@ -687,13 +655,13 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       if (notice) bus.emit('ui:notify', { text: notice, kind });
     };
 
-    // A new club for slot `s.slot`, in three steps. A slot that holds a season asks before Start replaces it.
+    // A new club for slot `s.slot`, in two steps. A slot that holds a season asks before Start replaces it.
     const showSetup = (s: SlotSummary): void => {
       main.replaceChildren();
       main.setAttribute('class', 'nrl-title-main nrl-title-main-setup');
       let step: Step = 1;
 
-      // ── The head: ◂ Back (a step back; from Town, the slots), the title, the step bar.
+      // ── The head: ◂ Back (a step back; from Club, the slots), the title, the step bar.
       const head = mk('div', 'nrl-title-head');
       const back = mkButton('◂ Back', 'data-nrl-back');
       head.appendChild(back);
@@ -715,8 +683,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
 
       // Reuse the game's existing seed, without drawing from its simulation stream.
       const seed = Date.now() >>> 0;
-      let towns: Town[] = [];
-      let selected: Town | undefined;
       let primary = DEFAULT_PLAYER_COLORS[0];
       let secondary = DEFAULT_PLAYER_COLORS[1];
       let difficulty: Difficulty = DEFAULT_DIFFICULTY;
@@ -738,38 +704,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         return row;
       };
 
-      // ── 1 Town: where the club is from names it and its ground.
-      const townPanel = panel(1, 'nrl-title-panel-town');
-      townPanel.appendChild(mk('h3', 'nrl-title-ask', "Where's your club from?"));
-      townPanel.appendChild(mk('p', 'nrl-title-sub', 'It names your club and ground. You can change both next.'));
-      const search = mk('div', 'nrl-title-search');
-      const townInput = mk('input', 'nrl-title-input');
-      townInput.type = 'text';
-      townInput.setAttribute('data-nrl-town', '');
-      townInput.setAttribute('aria-label', 'Home town');
-      townInput.setAttribute('maxlength', '80');
-      townInput.setAttribute('autocomplete', 'off');
-      townInput.setAttribute('role', 'combobox');
-      townInput.setAttribute('aria-autocomplete', 'list');
-      townInput.setAttribute('aria-expanded', 'true');
-      townInput.setAttribute('aria-controls', 'nrl-towns');
-      search.appendChild(townInput);
-      const results = mk('div', 'nrl-title-results');
-      results.id = 'nrl-towns';
-      results.setAttribute('role', 'listbox');
-      results.setAttribute('aria-label', 'Towns');
-      search.appendChild(results);
-      const townFoot = mk('div', 'nrl-title-townfoot');
-      townFoot.appendChild(mk('span', '', "Not listed? Type any name. It just won't be on the map."));
-      const townNote = mk('span', 'nrl-title-townstatus', 'Loading offline towns…');
-      townNote.setAttribute('data-nrl-town-status', '');
-      townFoot.appendChild(townNote);
-      search.appendChild(townFoot);
-      townPanel.appendChild(search);
-      const townLabel = (t: Town): string => `${t.name}, ${t.region}, ${t.country}`;
-
-      // ── 2 Club: the jersey, the names, the colours.
-      const clubPanel = panel(2, 'nrl-title-panel-club');
+      // ── 1 Club: the jersey, the names, the colours.
+      const clubPanel = panel(1, 'nrl-title-panel-club');
       const kit = mk('figure', 'nrl-title-kit');
       const jersey = mk('img', 'nrl-title-jersey');
       jersey.setAttribute('alt', 'Your jersey');
@@ -805,10 +741,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         return entry;
       };
 
-      let clubEdited = false;
-      let groundEdited = false;
       const input = mk('input', 'nrl-title-input');
-      input.addEventListener('input', () => { clubEdited = true; showNames(); });
+      input.addEventListener('input', () => showNames());
       input.type = 'text';
       input.value = DEFAULT_CLUB_NAME;
       input.setAttribute('data-nrl-clubname', '');
@@ -824,8 +758,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       names.appendChild(field('Your name', named(coachInput, NAME_MAX, 'data-nrl-coachname-why')));
 
       const ground = mk('input', 'nrl-title-input');
-      ground.addEventListener('input', () => { groundEdited = true; });
       ground.type = 'text';
+      ground.value = DEFAULT_GROUND_NAME;
       ground.setAttribute('data-nrl-groundname', '');
       ground.setAttribute('aria-label', 'Ground name');
       names.appendChild(field('Ground', named(ground, GROUND_MAX, 'data-nrl-groundname-why')));
@@ -857,19 +791,17 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         };
         return { buttons, palette, name };
       };
-      const townName = (): string => selected?.name ?? townInput.value;
-      const LOCAL = "a local club's colours";
       const prim = swatches('Main colour', 'Primary', 'data-nrl-primary', PLAYER_PRIMARY_COLORS, (c) => {
         primary = c;
-        if (!isValidColorPair(primary, secondary) || !townColorsAllowed(townName(), selected?.country, primary, secondary)) {
-          secondary = PLAYER_SECONDARY_COLORS.find((x) => isValidColorPair(primary, x) && townColorsAllowed(townName(), selected?.country, primary, x)) ?? secondary;
+        if (!isValidColorPair(primary, secondary)) {
+          secondary = PLAYER_SECONDARY_COLORS.find((x) => isValidColorPair(primary, x)) ?? secondary;
         }
       });
       const sec = swatches('Second colour', 'Secondary', 'data-nrl-secondary', PLAYER_SECONDARY_COLORS, (c) => { secondary = c; });
-      colours.appendChild(mk('span', 'nrl-title-swatch-why', "Faded = too close, or a real local club's colours"));
+      colours.appendChild(mk('span', 'nrl-title-swatch-why', 'Faded colours are too close together'));
 
-      // ── 3 Start: the club in a card, difficulty. A new club is a League career.
-      const startPanel = panel(3, 'nrl-title-panel-start');
+      // ── 2 Start: the club in a card, difficulty. A new club is a League career.
+      const startPanel = panel(2, 'nrl-title-panel-start');
       const summary = mk('div', 'nrl-title-summary');
       const summaryKit = mk('img', '');
       summaryKit.setAttribute('alt', '');
@@ -882,7 +814,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       summary.appendChild(summaryText);
       const edit = mkButton('Edit', 'data-nrl-edit', 'nrl-title-btn-text');
       edit.setAttribute('aria-label', 'Edit the club');
-      edit.addEventListener('click', () => goTo(2));
+      edit.addEventListener('click', () => goTo(1));
       summary.appendChild(edit);
       startPanel.appendChild(summary);
 
@@ -917,7 +849,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       startPanel.appendChild(blurb);
       main.appendChild(setup);
 
-      // ── The foot: Next on Town and Club; on Start, the veteran switch and Start.
+      // ── The foot: Next on Club; on Start, the veteran switch and Start.
       const foot = mk('div', 'nrl-title-setupfoot');
       const veteran = mk('input', '');
       veteran.type = 'checkbox';
@@ -990,7 +922,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         mickPreset.appendChild(option);
       }
       silverCity.appendChild(mickPreset);
-      silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners of Silverton, Silver City Oval, Normal difficulty and a fixed schedule. The club name, town, ground and difficulty entered above apply to Local.'));
+      silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners, Silver City Oval, Normal difficulty and a fixed schedule. Your club name, ground and difficulty apply to Local.'));
       silverCity.hidden = true;
       // Silver City is a Local preset, so it never pairs with the Academy Club.
       const refreshSilverCity = (): void => {
@@ -1046,18 +978,16 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       foot.appendChild(go);
       main.appendChild(foot);
 
-      /** The club name, ground and town as Start would take them, for the jersey's caption and the Start card. */
+      /** The club name and ground as Start would take them, for the jersey's caption and the Start card. */
       const showNames = (): void => {
         const club = cleanName(input.value);
         const name = club.ok ? club.name : (input.value.trim() || DEFAULT_CLUB_NAME);
         kitName.textContent = name;
         summaryName.textContent = name;
-        const where = selected?.name ?? townInput.value.trim();
         const g = cleanName(ground.value, GROUND_MAX);
         const coach = cleanName(coachInput.value);
         summaryLine.textContent = [
-          g.ok ? g.name : groundForTown(where || name, selected?.id ?? where),
-          where,
+          g.ok ? g.name : DEFAULT_GROUND_NAME,
           coach.ok ? `Coach ${coach.name}` : '',
         ].filter(Boolean).join(' · ');
       };
@@ -1065,16 +995,16 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const refresh = (): void => {
         prim.buttons.forEach((b, i) => {
           const c = prim.palette[i]!;
-          b.disabled = !PLAYER_SECONDARY_COLORS.some((x) => isValidColorPair(c, x) && townColorsAllowed(townName(), selected?.country, c, x));
+          b.disabled = !PLAYER_SECONDARY_COLORS.some((x) => isValidColorPair(c, x));
           b.setAttribute('aria-pressed', String(c === primary));
-          prim.name(b, c, b.disabled ? LOCAL : '');
+          prim.name(b, c, b.disabled ? 'no contrasting second colour' : '');
         });
         sec.buttons.forEach((b, i) => {
           const c = sec.palette[i]!;
           const close = !isValidColorPair(primary, c);
-          b.disabled = close || !townColorsAllowed(townName(), selected?.country, primary, c);
+          b.disabled = close;
           b.setAttribute('aria-pressed', String(c === secondary));
-          sec.name(b, c, close ? 'too close to your main colour' : b.disabled ? LOCAL : '');
+          sec.name(b, c, close ? 'too close to your main colour' : '');
         });
         for (const [d, b] of diffButtons) b.setAttribute('aria-pressed', String(d === difficulty));
         blurb.textContent = DIFFICULTY_BLURB[difficulty];
@@ -1104,7 +1034,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const namesOk = (): boolean => {
         const bad = [0, 1, 2].filter((i) => !checks[i]!());
         if (bad.length) {
-          if (step !== 2) goTo(2);
+          if (step !== 1) goTo(1);
           [input, coachInput, ground][bad[0]!]!.focus();
           // On a short phone the details scroll: bring the reason into view, not only the box.
           reasons[bad[0]!]!.scrollIntoView?.({ block: 'nearest' });
@@ -1112,14 +1042,12 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         return bad.length === 0;
       };
       next.addEventListener('click', () => {
-        if (step === 1) goTo(2);
-        else if (namesOk()) goTo(3);
+        if (namesOk()) goTo(2);
       });
 
       // The phone keyboard (#609): names start with a capital and are not "corrected", and the
       // return key says what it does: on to the next name, then done (the keyboard goes away).
-      // From the town it is on to the Club step's first name.
-      const nameInputs = [townInput, input, coachInput, ground];
+      const nameInputs = [input, coachInput, ground];
       nameInputs.forEach((box, i) => {
         const after = nameInputs[i + 1];
         box.setAttribute('autocapitalize', 'words');
@@ -1129,55 +1057,10 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         box.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter' || e.isComposing) return;
           e.preventDefault();
-          if (box === townInput) goTo(2);
           if (after) after.focus(); else box.blur();
         });
       });
 
-      const applyTown = (): void => {
-        const value = townInput.value.trim();
-        selected = towns.find(t => townLabel(t) === value)
-          ?? towns.find(t => foldTown(t.name) === foldTown(value));
-        const name = selected?.name ?? value;
-        const nickname = selected?.nickname ?? ['Wombats', 'Kestrels', 'Otters', 'Ironworkers'][townHash(name) % 4];
-        input.value = name ? defaultClubName(name, nickname) : DEFAULT_CLUB_NAME;
-        ground.value = name ? groundForTown(name, selected?.id ?? name) : '';
-        for (const check of checks) check();
-        if (!townColorsAllowed(name, selected?.country, primary, secondary)) {
-          [primary, secondary] = colorsForTown(name, selected?.country);
-        }
-        townNote.textContent = selected ? `${selected.region} · ${selected.country}` : 'Your own town · no coordinates';
-        refresh();
-      };
-      /** The offline towns matching what is typed, the picked one marked; a tap picks it. */
-      const suggestions = (): void => {
-        results.replaceChildren();
-        const query = foldTown(townInput.value);
-        for (const t of towns.filter(t => foldTown(townLabel(t)).includes(query)).slice(0, 20)) {
-          const option = mk('button', 'nrl-title-result');
-          option.type = 'button';
-          option.setAttribute('role', 'option');
-          option.setAttribute('data-nrl-town-option', townLabel(t));
-          option.setAttribute('aria-selected', String(t === selected));
-          const nameEl = mk('span', 'nrl-title-result-name');
-          // What was typed, in bold, where the name starts with it.
-          const folded = foldTown(t.name);
-          if (query && folded.length === t.name.length && folded.startsWith(query)) {
-            nameEl.appendChild(mk('b', '', t.name.slice(0, query.length)));
-            nameEl.appendChild(mk('span', '', t.name.slice(query.length)));
-          } else nameEl.textContent = t.name;
-          option.appendChild(nameEl);
-          option.appendChild(mk('span', 'nrl-title-result-where', `${t.region} · ${t.country}`));
-          option.addEventListener('click', () => {
-            townInput.value = townLabel(t);
-            applyTown();
-            suggestions();
-          });
-          results.appendChild(option);
-        }
-      };
-      townInput.addEventListener('input', () => { applyTown(); suggestions(); });
-      townInput.addEventListener('change', applyTown);
       goTo(1);
 
       const begin = (destination: LeagueCareerDestination): void => {
@@ -1185,21 +1068,14 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const club = cleanName(input.value);
         const name = club.ok ? club.name : DEFAULT_CLUB_NAME;
         const coach = cleanName(coachInput.value);
-        const town = selected?.name ?? townInput.value.trim();
         const groundName = cleanName(ground.value, GROUND_MAX);
-        const home = selected
-          ? { town, region: selected.region, country: selected.country, lat: selected.lat, lon: selected.lon }
-          : { town };
         finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub,
           ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
-          home, groundName: groundName.ok ? groundName.name : groundForTown(town || name, selected?.id ?? town) });
+          groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME });
       };
-      // Start waits for the town list, and says so while it does (#613).
-      const start = mkButton('Loading towns…', 'data-nrl-start', 'nrl-title-btn-go');
-      start.disabled = true;
-      const ready = (): void => { start.textContent = 'Start season ▸'; start.disabled = false; };
+      const start = mkButton('Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
-        if (start.disabled || !namesOk()) return;
+        if (!namesOk()) return;
         const {raw, result} = capturePlayerSlot(s.slot);
         if (result.status !== 'ok' && result.status !== 'empty') return showSlots(result.message);
         const destination: LeagueCareerDestination = {slot: s.slot, expectedOriginal: raw};
@@ -1222,26 +1098,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         go.appendChild(no);
       });
       go.appendChild(start);
-      // This is the sole runtime import of the data: opening setup starts it.
-      void import('../data/towns.json').then(({ default: data }) => {
-        towns = data;
-        if (!towns.length) throw new Error('Offline town catalogue is empty');
-        const initial = towns[seed % towns.length];
-        // A player can type while the chunk is loading; don't overwrite their town.
-        if (!townInput.value && initial) townInput.value = townLabel(initial);
-        const editedClub = clubEdited ? input.value : undefined;
-        const editedGround = groundEdited ? ground.value : undefined;
-        applyTown();
-        suggestions();
-        if (editedClub !== undefined) input.value = editedClub;
-        if (editedGround !== undefined) ground.value = editedGround;
-        for (const check of checks) check();
-        showNames();
-        ready();
-      }).catch(() => {
-        townNote.textContent = 'Town list unavailable. Type your own town to start.';
-        ready();
-      });
     };
 
     // Keep the Classic career before presenting its slot as available for a new club.
