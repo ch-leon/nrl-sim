@@ -360,7 +360,7 @@ export function applyMission(state: GameState, preview: MissionPreview): GameSta
   const out: MissionOut = { missionId: preview.missionId, playerId: preview.playerId, playerName: preview.playerName,
     season: state.season, leftAt: calendarCount(state), weeksToGo: MISSIONS[preview.missionId].weeks, ask: preview.ask,
     smartsPaid: preview.cost.smarts,
-    ...(preview.reward.kind === 'recruit' && hasFixedRecruitIntake(state) ? {
+    ...(hasFixedRecruitIntake(state) && preview.reward.kind === 'recruit' ? {
       recruitTerms: { target: preview.reward.rating.target, maxAge: preview.reward.maxAge },
     } : {}) };
   const balances = Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - preview.cost[c]])) as Record<ClubCurrency, number>;
