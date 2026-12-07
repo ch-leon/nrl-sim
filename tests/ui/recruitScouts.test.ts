@@ -288,7 +288,7 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
 
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
-    expect(body().querySelector('[data-facility="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces/);
+    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces/);
     closeScreen();
 
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);

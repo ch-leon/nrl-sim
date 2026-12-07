@@ -235,8 +235,12 @@ export const FREE_AGENT_SPREAD = 8;
  * without them the draws are as before.
  */
 export function generateFreeAgent(rng: Rng, target: number, opts: Omit<GenPlayerOpts, 'quality'> = {}): Player {
-  const own = Math.round(target) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD);
-  return generatePlayerAround(rng, own, opts);
+  return generatePlayerAround(rng, rollFreeAgentTarget(rng, target), opts);
+}
+
+/** Roll the player-level target before the visible stats scatter around it. */
+export function rollFreeAgentTarget(rng: Rng, target: number): number {
+  return Math.round(target) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD) + rng.int(-FREE_AGENT_SPREAD, FREE_AGENT_SPREAD);
 }
 
 /**

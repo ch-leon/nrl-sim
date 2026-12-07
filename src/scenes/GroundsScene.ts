@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { GRID_W, GRID_H, TILE_W, TILE_H } from '../config';
 import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
-import { CameraController } from '../world/camera';
-import { WalkGrid, findPath, nearestWalkable, autoPaths, onWalkway, type PathNode } from '../world/path';
+import { CameraController, fitZoom } from '../world/camera';
+import { WalkGrid, autoPaths, findPath, nearestWalkable, onWalkway, type PathNode } from '../world/path';
+import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onClubPitch, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
+import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt } from '../art/grounds/clubPitch';
+import { toTexture } from '../art/pixel';
 import {
   PlacementController,
   footprintTiles,
@@ -13,7 +16,7 @@ import {
 import { FACILITY_CATALOG, type FacilityDefId } from '../data/facility';
 import { getState, type PlacedFacility } from '../core/state';
 import { bus } from '../core/events';
-import { openFacilityPopup } from '../ui/screens/build';
+import { openBuildScreen, openFacilityPopup, openStadiumPopup } from '../ui/screens/build';
 import { attachGroundsFx } from '../fx/particles';
 import { BuildFx } from '../world/buildFx';
 import {
@@ -31,7 +34,6 @@ import { ensureFacilityTexture } from '../art/grounds';
 import {
   decorLayout,
   surroundPaths,
-  entranceColumn,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
 import { ROUGH } from '../art/grounds/palette';
@@ -73,7 +75,7 @@ const SIDE_STEP: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0
 type Material = Tile | 'rough';
 
 /**
- * GroundsScene renders the 20x20 isometric club grounds from an in-memory tile
+ * GroundsScene renders the isometric club grounds from an in-memory tile
  * array (ARCHITECTURE.md §4 — no Tiled/JSON tilemaps). Depth-sorted via iso.depth
  * so later sprites (characters, facilities) layer correctly.
  */
@@ -82,8 +84,6 @@ export class GroundsScene extends Phaser.Scene {
   private tiles: Tile[][] = [];
   // Paved cells outside the grid (walkway ring + entrance road), as "gx,gy" keys.
   private pavedSurround = new Set<string>();
-  // Floor images of the grid and the walkway ring (tiles + curbs), redrawn when
-  // the footpaths change (#395); and the facility layout the footpaths were made for.
   private floorImages: Phaser.GameObjects.Image[] = [];
   private pathsFor = '';
   // The facilities the placement tint was computed against (re-tint if they change, #395).
@@ -117,6 +117,8 @@ export class GroundsScene extends Phaser.Scene {
   private offStateChanged: (() => void) | null = null;
   // Players, staff and fans using the facilities (#23).
   private life: GroundsLife | null = null;
+  private stand!: Phaser.GameObjects.Image;
+  private standPreview: 0 | 1 | 2 | 3 | null = null;
 
   constructor() {
     super('Grounds'); // scene key per ARCHITECTURE.md §7
@@ -131,12 +133,14 @@ export class GroundsScene extends Phaser.Scene {
     this.floorImages = [];
     this.pathsFor = '';
     this.dimmedId = null;
+    this.standPreview = null;
     this.path = [];
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
     this.buildFx = undefined;
     this.tiles = this.buildTileArray();
     this.renderGround();
+    this.renderClubPitch();
     this.setupCamera();
     this.setupCharacter();
     this.setupPlacement();
@@ -182,9 +186,17 @@ export class GroundsScene extends Phaser.Scene {
    * registry). The ghost starts on the free spot nearest the middle of the screen
    * and the camera eases there if it is off screen (#395).
    */
-  enterPlacementMode(defId: FacilityDefId): void {
+  enterPlacementMode(defId: FacilityDefId, plot?: GroundCell): void {
+    if (defId === 'grandstand') {
+      openStadiumPopup(this);
+      return;
+    }
     this.undim();
-    const spot = suggestSpot(getState(), defId, this.viewCentreCell()) ?? { x: 0, y: 0 };
+    const spot = plot ?? suggestSpot(getState(), defId, this.viewCentreCell());
+    if (!spot) {
+      bus.emit('ui:notify', { text: 'There are no open plots for this facility.', kind: 'info' });
+      return;
+    }
     this.placedFor = getState().facilities;
     this.placement.enterPlacementMode(defId, spot);
     this.easeToFootprint(spot.x, spot.y, FACILITY_CATALOG[defId].footprint);
@@ -220,7 +232,7 @@ export class GroundsScene extends Phaser.Scene {
   /** Pick up a placed facility to move it (#78): the original fades until it lands. */
   enterMoveMode(facilityId: string): void {
     const f = getState().facilities.find((x) => x.id === facilityId);
-    if (!f) return;
+    if (!f || f.defId === 'grandstand') return;
     this.undim();
     this.placedFor = getState().facilities;
     this.placement.enterMoveMode(f);
@@ -250,7 +262,7 @@ export class GroundsScene extends Phaser.Scene {
     this.walkGrid = new WalkGrid(GRID_W, GRID_H);
 
     const startGx = Math.floor(GRID_W / 2);
-    const startGy = Math.floor(GRID_H / 2);
+    const startGy = GRID_H - 1;
     this.charCell = { gx: startGx, gy: startGy };
     const w = this.cellToWorld(startGx, startGy);
     this.char = this.add.sprite(w.x, w.y + CHAR_FOOT_DY, 'char-idle-s');
@@ -286,12 +298,16 @@ export class GroundsScene extends Phaser.Scene {
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!this.placement.active) return;
       const cell = this.pointerCell(pointer);
+      const plot = plotAt(cell.gx, cell.gy);
       if (this.draggingGhost && pointer.isDown) {
         const aim = this.placement.aim;
-        if (aim.x !== cell.gx || aim.y !== cell.gy) this.placement.moveGhost(cell.gx, cell.gy);
+        if (plot && (aim.x !== plot.x || aim.y !== plot.y)) this.placement.moveGhost(plot.x, plot.y);
         return;
       }
-      if (!pointer.isDown && !pointer.wasTouch) this.placement.hover(cell.gx, cell.gy);
+      if (!pointer.isDown && !pointer.wasTouch) {
+        if (plot) this.placement.hover(plot.x, plot.y);
+        else this.placement.clearHover();
+      }
     });
     this.input.on('gameout', () => this.placement.clearHover());
 
@@ -302,18 +318,28 @@ export class GroundsScene extends Phaser.Scene {
       // BAK-159 contract: ignore taps that were actually pans (or ghost drags).
       if (this.camController.wasDragging()) return;
       const cell = this.pointerCell(pointer);
+      const plot = plotAt(cell.gx, cell.gy);
 
       // Placement mode: a tap on the ghost builds; anywhere else it aims.
       if (this.placement.active) {
         if (onGhost) this.placement.confirm(); // refuses with a notice if the spot is bad
-        else this.placement.moveGhost(cell.gx, cell.gy);
+        else if (plot) this.placement.moveGhost(plot.x, plot.y);
+        return;
+      }
+
+      if (cell.gy < CLUB_PITCH.y && cell.gy >= -4 && cell.gx >= 5 && cell.gx < GRID_W - 5) {
+        openStadiumPopup(this);
         return;
       }
 
       // Tapping a placed facility opens its upgrade/info popup.
-      const hit = this.facilityAt(cell.gx, cell.gy);
+      const hit = plot ? this.facilityAt(plot.x, plot.y) : this.facilityAt(cell.gx, cell.gy);
       if (hit) {
         openFacilityPopup(hit);
+        return;
+      }
+      if (plot) {
+        openBuildScreen(this, 'all', plot);
         return;
       }
 
@@ -345,6 +371,7 @@ export class GroundsScene extends Phaser.Scene {
     const seen = new Set<string>();
 
     for (const f of facilities) {
+      if (f.defId === 'grandstand') continue;
       seen.add(f.id);
       const def = FACILITY_CATALOG[f.defId];
       // Anchor the sprite at the top vertex of the footprint's origin (x, y) tile
@@ -400,6 +427,7 @@ export class GroundsScene extends Phaser.Scene {
 
     this.syncWalkGrid(facilities);
     this.syncFootpaths(facilities);
+    this.refreshStand();
     // Facilities changed under the ghost (an Undo, a demolish): re-tint the valid spots.
     if (this.placement.active && this.placedFor !== facilities) {
       this.placedFor = facilities;
@@ -407,18 +435,50 @@ export class GroundsScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * Lay the footpaths for the current facilities (#395): derived, never saved,
-   * so a move, demolish or load all redraw them the same way. Only redraws the
-   * floor when the layout changed (state:changed fires far more often).
-   */
   private syncFootpaths(facilities: readonly PlacedFacility[]): void {
-    const layout = facilities.map((f) => `${f.defId}@${f.x},${f.y}`).join('|');
-    if (layout === this.pathsFor && this.floorImages.length > 0) return;
+    const buildings = facilities.filter(f => f.defId !== 'grandstand');
+    const layout = buildings.map(f => `${f.defId}@${f.x},${f.y}`).join('|');
+    if (layout === this.pathsFor) return;
     this.pathsFor = layout;
-    const paths = new Set(autoPaths(facilities).map((c) => `${c.x},${c.y}`));
-    this.tiles = this.buildTileArray(paths);
+    const links = autoPaths(buildings, GRID_W, GRID_H, onGroundsWalkway);
+    this.tiles = this.buildTileArray(new Set(links.map(c => `${c.x},${c.y}`)));
     this.renderFloor();
+  }
+
+  /** Preview a stadium tier in the landscape without changing the saved Grandstand. */
+  previewStadium(level: 0 | 1 | 2 | 3 | null): void {
+    this.standPreview = level;
+    this.refreshStand();
+  }
+
+  private refreshStand(): void {
+    const level = this.standPreview ?? getState().facilities.find(f => f.defId === 'grandstand')?.level ?? 0;
+    const key = `club-stand-${level}`;
+    if (!this.textures.exists(key)) toTexture(this, key, clubStandArt(level));
+    this.stand.setTexture(key);
+  }
+
+  private renderClubPitch(): void {
+    const pitch = this.cellToWorld(CLUB_PITCH.x, CLUB_PITCH.y);
+    if (!this.textures.exists('club-pitch')) toTexture(this, 'club-pitch', clubPitchArt());
+    this.add.image(pitch.x - CLUB_PITCH.h * TILE_W / 2, pitch.y, 'club-pitch').setOrigin(0).setDepth(-1);
+
+    if (!this.textures.exists('club-pitch-posts')) toTexture(this, 'club-pitch-posts', clubPostArt());
+    const postY = CLUB_PITCH.y + CLUB_PITCH.h / 2 - 1;
+    for (const x of [CLUB_PITCH.x + 2, CLUB_PITCH.x + CLUB_PITCH.w - 2]) {
+      const p = this.cellToWorld(x, postY);
+      this.add.image(p.x - CLUB_POST_ANCHOR.x, p.y - CLUB_POST_ANCHOR.y, 'club-pitch-posts')
+        .setOrigin(0).setDepth(depth(x, postY + 2, 1));
+    }
+    const mid = CLUB_PITCH.x + CLUB_PITCH.w / 2;
+    const anchor = this.cellToWorld(mid, CLUB_PITCH.y);
+    this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
+      .setOrigin(0).setDepth(depth(mid, CLUB_PITCH.y - 1, 1));
+    this.refreshStand();
+    const sign = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
+    this.add.text(sign.x, sign.y - 16, 'Stadium', {
+      fontFamily: 'system-ui', fontSize: '22px', color: '#f5ecd4', backgroundColor: '#232f3c', padding: { x: 8, y: 4 },
+    }).setOrigin(0.5).setDepth(1e4);
   }
 
   /**
@@ -537,27 +597,37 @@ export class GroundsScene extends Phaser.Scene {
       // reveal the edge of the scenery (re-applied on canvas resize).
       fitView: true,
     });
-    // Start centred on the grounds (bounds clamp this when zoomed out).
-    const mid = this.cellToWorld(GRID_W / 2, GRID_H / 2);
-    this.cameras.main.centerOn(mid.x, mid.y);
     this.cameras.main.setBackgroundColor(ROUGH.mid);
+    const fit = () => {
+      const cam = this.cameras.main;
+      const left = this.cellToWorld(0, GRID_H), right = this.cellToWorld(GRID_W, -3);
+      const top = this.cellToWorld(0, -3), bottom = this.cellToWorld(GRID_W, GRID_H);
+      const floor = fitZoom(cam, { width: maxX - minX, height: maxY - minY });
+      const zoom = Math.max(floor, Math.min(cam.width * 0.95 / (right.x - left.x), cam.height * 0.79 / (bottom.y - top.y)));
+      cam.setZoom(zoom);
+      cam.centerOn((left.x + right.x) / 2, (top.y + bottom.y) / 2 + cam.height * 0.035 / zoom);
+    };
+    fit();
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.textContent = 'Fit grounds';
+    reset.className = 'nrl-btn nrl-btn-outline nrl-fit-grounds';
+    reset.setAttribute('data-fit-grounds', '');
+    reset.addEventListener('click', fit);
+    document.getElementById('ui-root')?.append(reset);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => reset.remove());
   }
 
-  /** Grass with a Path column from the entrance gate to the front walkway, plus any footpaths (#395). */
-  private buildTileArray(footpaths: ReadonlySet<string> = new Set()): Tile[][] {
+  /** Permanent paths around the plots, from the gate to the near touchline. */
+  private buildTileArray(links: ReadonlySet<string> = new Set()): Tile[][] {
     const tiles: Tile[][] = [];
     for (let gy = 0; gy < GRID_H; gy++) {
       const row: Tile[] = [];
       for (let gx = 0; gx < GRID_W; gx++) {
-        row.push(footpaths.has(`${gx},${gy}`) ? Tile.Path : Tile.Grass);
+        const path = onGroundsWalkway(gx, gy) || links.has(`${gx},${gy}`);
+        row.push(path ? Tile.Path : Tile.Grass);
       }
       tiles.push(row);
-    }
-    // A path running the full middle column — from the entrance gate on the back
-    // edge to the walkway on the front.
-    const mid = entranceColumn(GRID_W);
-    for (let gy = 0; gy < GRID_H; gy++) {
-      tiles[gy]![mid] = Tile.Path;
     }
     return tiles;
   }
@@ -575,27 +645,38 @@ export class GroundsScene extends Phaser.Scene {
    * placement or the walk grid — it is purely visual.
    */
   private renderGround(): void {
-    this.pavedSurround = new Set(surroundPaths(GRID_W, GRID_H).map((c) => `${c.gx},${c.gy}`));
+    const surround = surroundPaths(GRID_W, GRID_H, true);
+    this.pavedSurround = new Set(surround.map((c) => `${c.gx},${c.gy}`));
     this.renderSurroundFill();
 
     // The grid and the walkway ring are drawn by renderFloor (their curbs follow
     // the footpaths); the entrance road beyond the ring never changes.
-    for (const c of surroundPaths(GRID_W, GRID_H)) {
+    for (const c of surround) {
       if (!onWalkway(c.gx, c.gy)) this.placeTile(c.gx, c.gy, KEY[Tile.Path]);
     }
 
-    for (const d of decorLayout(GRID_W, GRID_H)) {
+    for (const d of decorLayout(GRID_W, GRID_H, true)) {
       const w = this.cellToWorld(d.gx, d.gy);
       const img = this.add.image(w.x, w.y, d.key);
       // Decor textures' bottom TILE_H rows are the cell diamond (decor.ts convention).
       img.setOrigin(0.5, (img.height - TILE_H) / img.height);
       img.setDepth(depth(d.gx, d.gy, 1));
     }
+    this.renderFloor();
+    for (const plot of FACILITY_PLOTS) {
+      const border = this.add.graphics().lineStyle(2, 0xbac999, 0.75).setDepth(-0.5);
+      border.strokePoints([
+        this.cellToWorld(plot.x, plot.y),
+        this.cellToWorld(plot.x + PLOT_SIZE, plot.y),
+        this.cellToWorld(plot.x + PLOT_SIZE, plot.y + PLOT_SIZE),
+        this.cellToWorld(plot.x, plot.y + PLOT_SIZE),
+      ], true);
+    }
   }
 
-  /** (Re)draw the grid's floor and the walkway ring around it, footpaths included (#395). */
+  /** Draw the grid's floor and the walkway ring around it. */
   private renderFloor(): void {
-    for (const img of this.floorImages) img.destroy();
+    for (const image of this.floorImages) image.destroy();
     this.floorImages = [];
     for (let gy = -1; gy <= GRID_H; gy++) {
       for (let gx = -1; gx <= GRID_W; gx++) {
@@ -603,19 +684,21 @@ export class GroundsScene extends Phaser.Scene {
           if (onWalkway(gx, gy)) this.placeTile(gx, gy, KEY[Tile.Path], this.floorImages);
           continue;
         }
-        const t = this.tiles[gy]![gx]!;
-        this.placeTile(gx, gy, t === Tile.Grass ? grassVariantKey(gx, gy) : KEY[t], this.floorImages);
+        if (!onClubPitch(gx, gy)) {
+          const t = this.tiles[gy]![gx]!;
+          this.placeTile(gx, gy, t === Tile.Grass ? grassVariantKey(gx, gy) : KEY[t], this.floorImages);
+        }
       }
     }
   }
 
-  /** One floor tile (top vertex at the projected point) plus any edge overlays; `into` collects them. */
+  /** One floor tile (top vertex at the projected point) plus any edge overlays. */
   private placeTile(gx: number, gy: number, key: string, into?: Phaser.GameObjects.Image[]): void {
     const w = this.cellToWorld(gx, gy);
     const img = this.add.image(w.x, w.y, key);
     into?.push(img);
     img.setOrigin(0.5, 0); // diamond top vertex anchors at the projected point
-    img.setDepth(depth(gx, gy));
+    img.setDepth(-2);
 
     const m = this.materialAt(gx, gy);
     for (const side of SIDES) {
@@ -628,7 +711,7 @@ export class GroundsScene extends Phaser.Scene {
       const e = this.add.image(w.x, w.y, edge);
       into?.push(e);
       e.setOrigin(0.5, 0);
-      e.setDepth(depth(gx, gy) + 0.5); // above its own tile, below anything standing on it
+      e.setDepth(-1.5); // above the tiles, below the pitch and anything standing on it
     }
   }
 

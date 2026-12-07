@@ -278,7 +278,7 @@ export function entranceColumn(gridW: number): number {
  * Paved cells outside the grid: a one-cell walkway ring hugging the grid and
  * an entrance road leading out through the back gate.
  */
-export function surroundPaths(gridW: number, gridH: number): { gx: number; gy: number }[] {
+export function surroundPaths(gridW: number, gridH: number, frontGate = false): { gx: number; gy: number }[] {
   const out: { gx: number; gy: number }[] = [];
   for (let gy = -1; gy <= gridH; gy++) {
     for (let gx = -1; gx <= gridW; gx++) {
@@ -286,7 +286,7 @@ export function surroundPaths(gridW: number, gridH: number): { gx: number; gy: n
     }
   }
   const mid = entranceColumn(gridW);
-  for (let gy = -2; gy >= -SURROUND_DEPTH; gy--) out.push({ gx: mid, gy });
+  for (let i = 2; i <= SURROUND_DEPTH; i++) out.push({ gx: mid, gy: frontGate ? gridH + i - 1 : -i });
   return out;
 }
 
@@ -300,14 +300,14 @@ function inGrid(gx: number, gy: number, w: number, h: number): boolean {
  * a grid cell; tall things (trees, floodlights) only go on the back sides or
  * well clear of the front edges so they never hide buildable tiles.
  */
-export function decorLayout(gridW: number, gridH: number): DecorItem[] {
+export function decorLayout(gridW: number, gridH: number, frontGate = false): DecorItem[] {
   const items: DecorItem[] = [];
   const mid = entranceColumn(gridW);
 
   // Picket fence just outside the walkway ring; the entrance arch on the back side.
   for (let gx = -1; gx <= gridW; gx++) {
-    items.push(gx === mid ? { key: 'decor-gate', gx, gy: -1 } : { key: FENCE_KEYS.n, gx, gy: -1 });
-    items.push({ key: FENCE_KEYS.s, gx, gy: gridH });
+    items.push({ key: !frontGate && gx === mid ? 'decor-gate' : FENCE_KEYS.n, gx, gy: -1 });
+    items.push({ key: frontGate && gx === mid ? 'decor-gate' : FENCE_KEYS.s, gx, gy: gridH });
   }
   for (let gy = -1; gy <= gridH; gy++) {
     items.push({ key: FENCE_KEYS.w, gx: -1, gy });
@@ -330,7 +330,7 @@ export function decorLayout(gridW: number, gridH: number): DecorItem[] {
     for (let gx = -S; gx < gridW + S; gx++) {
       if (gx >= -1 && gy >= -1 && gx <= gridW && gy <= gridH) continue; // grid + ring
       if (taken.has(`${gx},${gy}`)) continue;
-      if (Math.abs(gx - mid) <= 1 && gy < 0) continue; // keep the entrance road clear
+      if (Math.abs(gx - mid) <= 1 && (frontGate ? gy >= gridH : gy < 0)) continue; // keep the entrance road clear
       // Distance outside the grid, and whether this cell is on a front side.
       const dx = gx < 0 ? -gx : gx - (gridW - 1);
       const dy = gy < 0 ? -gy : gy - (gridH - 1);

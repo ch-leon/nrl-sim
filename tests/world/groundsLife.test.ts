@@ -51,6 +51,17 @@ function input(over: Partial<LifeInput> = {}, ids: FacilityDefId[] = SIX): LifeI
 }
 
 describe('planLife', () => {
+  it('plans passing, cone drills and a coach at a new club before it builds any facilities', () => {
+    const passPair = [{ x: 9, y: 7 }, { x: 12, y: 8 }] as const;
+    const lane = [{ x: 4, y: 8 }, { x: 5, y: 8 }];
+    const pitchCoach = { x: 8, y: 11 };
+    const agents = planLife(input({ passPair, fieldLanes: [lane], pitchCoach, squad: squad(10, [0]) }, []));
+    expect(agents.filter(a => a.stops[0]?.kind === 'pass').map(a => a.stops[0]!.cell)).toEqual(passPair);
+    expect(agents.some(a => a.stops[0]?.kind === 'drill' && a.stops[0].cell === lane[0])).toBe(true);
+    expect(agents.find(a => a.role === 'coach')?.stops[0]?.cell).toEqual(pitchCoach);
+    expect(agents.find(a => a.injured)?.stops.some(s => s.kind === 'pass' || s.kind === 'drill')).toBe(false);
+  });
+
   it('is deterministic for the same week and differs between weeks', () => {
     const a = planLife(input());
     expect(planLife(input())).toEqual(a);

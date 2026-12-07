@@ -17,7 +17,7 @@ import { isSelectable, POSITION_SHORT } from '../../systems/lineup';
 import { ROTATE_ON_CLASS } from '../orientation';
 import { mountChallengeLane, type LaneControls } from '../challengeLane';
 import { button, closeModal, closeScreen, el, openModal } from '../dom';
-import { abilities, callHint, decided, exactPercent, lastClash, money, paragraph, report, titleOdds } from './individualChallengeCopy';
+import { abilities, callHint, decided, exactPercent, lastClash, paragraph, report, titleOdds } from './individualChallengeCopy';
 import './individualChallenges.css';
 
 const editions = Object.values(CHALLENGE_EDITIONS);
@@ -25,6 +25,7 @@ const crewKit = kitFromColors(['#b83e36','#fff2be'],'showground-crew');
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBookingNote } from '../weeklyFatigue';
 import { gearPrizeText } from '../gearCopy';
+import { fmtMoney } from '../../utils/money';
 
 const inWindow = (week: number, edition: ChallengeEdition) => week >= edition.bookingStartWeek && week <= edition.bookingEndWeek;
 const rivalClub = (s: GameState, id: string) => s.league.clubs.find(c => c.id === id)?.name ?? id;
@@ -76,7 +77,7 @@ function guide(edition: ChallengeEdition): HTMLElement {
   return el('details',{},el('summary',{text:'Scoring, rivals and rewards'}),
     paragraph('Carry once and defend once against each rival. Stopped short scores 0, held on the marker scores 1, and a clean breakthrough scores 2. Highest total after six clashes wins.'),
     paragraph('A tie gives your player one bonus carry against Big Mick. Only a clean breakthrough wins.'),
-    paragraph(`Free entry once per season. Earn ${edition.completionXp} base XP for finishing and another ${edition.winnerXp} base XP, ${money(edition.winnerCash)} and the personal ${edition.honour} honour for winning. Event XP replaces weekly training and uses your settings, age and XP traits on return.`),
+    paragraph(`Free entry once per season. Earn ${edition.completionXp} base XP for finishing and another ${edition.winnerXp} base XP, ${fmtMoney(edition.winnerCash)} and the personal ${edition.honour} honour for winning. Event XP replaces weekly training and uses your settings, age and XP traits on return.`),
     ...edition.opponents.flatMap(rival=>[el('h3',{text:rival.name}),paragraph(`Runs with ${names[rival.attack]}. Defends with ${names[rival.defence]}.`),abilities(rival)]));
 }
 
@@ -281,7 +282,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       el('strong',{text:`Auto-coach title chance · ${titleOdds(preview.titleProbability)}`}),
       el('details',{},el('summary',{text:'How this is estimated'}),paragraph(`Exact chance from the public ratings, rival plans and auto-coach policy: ${exactPercent(preview.titleProbability)}. Recalculated at departure.`)),
       paragraph(`Misses Week ${edition.eventWeek} against ${rivalClub(s,preview.opponentId)}. ${preview.cover ? preview.cover.name + ' (' + POSITION_SHORT[preview.cover.position] + ') covers the ' + preview.role + ' place.' : 'Reserve · usual matchday places remain covered.'}`),
-      paragraph(`Completion ${edition.completionXp} base XP · Title adds ${edition.winnerXp} base XP and ${money(edition.winnerCash)} for your club. Replaces the interval’s training.`)));
+      paragraph(`Completion ${edition.completionXp} base XP · Title adds ${edition.winnerXp} base XP and ${fmtMoney(edition.winnerCash)} for your club. Replaces the interval’s training.`)));
     const fatigue = bookingFatigue(s, playerId);
     if (fatigue) body.append(fatigue);
     if (review) confirmation();

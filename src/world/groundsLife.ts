@@ -12,7 +12,7 @@ import type { WalkGrid } from './path';
 
 export type Dir = 'n' | 'e' | 's' | 'w';
 export type Role = 'player' | 'coach' | 'physio' | 'groundskeeper' | 'fan';
-export type Activity = 'lift' | 'drill' | 'sit' | 'treat' | 'video' | 'meet' | 'stroll' | 'rest' | 'cheer';
+export type Activity = 'lift' | 'drill' | 'pass' | 'sit' | 'treat' | 'video' | 'meet' | 'stroll' | 'rest' | 'cheer';
 export type Emote = 'cloud' | 'cross' | null;
 
 /** Hard cap on characters on screen (phone-friendly). */
@@ -91,6 +91,9 @@ export interface LifeInput {
   reputation?: number;
   /** Cell fans fall back to when there is no grandstand (the front gate). */
   gate?: Cell;
+  fieldLanes?: readonly (readonly Cell[])[];
+  passPair?: readonly [Cell, Cell];
+  pitchCoach?: Cell;
 }
 
 interface ActivityRule {
@@ -243,6 +246,11 @@ export function planLife(input: LifeInput): LifeAgent[] {
 
   const ofType = (...ids: FacilityDefId[]) => usable.filter((f) => ids.includes(f.defId));
   const playerFacilities = usable.filter((f) => !ACTIVITY_RULES[f.defId].staffOnly);
+  const lanes = (input.fieldLanes ?? [])
+    .map(lane => lane.filter(c => reachSet.has(`${c.x},${c.y}`)))
+    .filter(lane => lane.length >= 2);
+  const coach = input.pitchCoach;
+  const passPair = input.passPair?.every(c => reachSet.has(`${c.x},${c.y}`)) ? input.passPair : undefined;
   // Injured players use the medical bay; the physio centre only if there is no bay.
   const bays = ofType('medicalBay');
   const medical = bays.length > 0 ? bays : ofType('physioCentre');
@@ -250,20 +258,23 @@ export function planLife(input: LifeInput): LifeAgent[] {
   // ── Headcount ──
   const hasStaffSpots = usable.length > 0;
   const staffRoles: Role[] = ['groundskeeper'];
-  if (hasStaffSpots) staffRoles.push('coach');
+  if (hasStaffSpots || lanes.length) staffRoles.push('coach');
   if (usable.length >= 3) staffRoles.push('physio');
   const fanCount = input.matchWeek ? Math.min(MAX_FANS, 4 + Math.floor((input.reputation ?? 40) / 20)) : 0;
   const playerBudget = Math.max(0, MAX_AGENTS - staffRoles.length - fanCount);
   const injured = input.squad.filter((p) => p.injuredWeeks > 0).sort((a, b) => (a.id < b.id ? -1 : 1));
   const fit = rng.shuffle(input.squad.filter((p) => p.injuredWeeks <= 0).sort((a, b) => (a.id < b.id ? -1 : 1)));
-  const wanted = Math.min(input.squad.length, 2 * usable.length + 2);
+  const wanted = Math.min(input.squad.length, 2 * usable.length + 2 + lanes.length + (passPair?.length ?? 0));
   const cast = [...injured, ...fit].slice(0, Math.min(playerBudget, Math.max(wanted, injured.length)));
+  const passers = cast.length - injured.length >= 2 ? passPair : undefined;
 
   const agents: LifeAgent[] = [];
   const push = (a: Omit<LifeAgent, 'phase'>) => agents.push({ ...a, phase: rng.next() });
 
   // ── Players ──
   let fitIdx = 0;
+  let fieldIdx = 0;
+  let pairIdx = 0;
   for (const p of cast) {
     const key = p.id || p.name;
     const isInjured = p.injuredWeeks > 0;
@@ -276,6 +287,15 @@ export function planLife(input: LifeInput): LifeAgent[] {
         stroll(ctx),
         ...facilityStops(ctx, bay, 'treat', TREAT_DWELL),
       ];
+    } else if (!isInjured && passers?.[pairIdx]) {
+      const cell = passers[pairIdx++]!;
+      stops = [{ kind: 'pass', cell, face: pairIdx === 1 ? 'e' : 'w', dwell: 12 }];
+    } else if (!isInjured && fieldIdx < lanes.length) {
+      stops = lanes[fieldIdx++]!.map((cell, i) => ({
+        kind: 'drill', cell, face: i === 1 ? 'w' : 'e', dwell: range(rng, [1.25, 2.5]),
+      }));
+      const facility = playerFacilities[(fieldIdx - 1) % playerFacilities.length];
+      if (facility) stops.push(...facilityStops(ctx, facility, ACTIVITY_RULES[facility.defId].activity, ACTIVITY_RULES[facility.defId].dwell));
     } else if (isInjured || playerFacilities.length === 0) {
       stops = [{ ...stroll(ctx), kind: 'rest', dwell: range(rng, [8, 12]) }, stroll(ctx)];
     } else {
@@ -305,7 +325,12 @@ export function planLife(input: LifeInput): LifeAgent[] {
   };
   for (const role of staffRoles) {
     let stops: Stop[];
-    if (role === 'coach') stops = meetStops(['coachsOffice', 'trainingPaddock', 'videoRoom', 'academy'], usable);
+    if (role === 'coach') {
+      stops = meetStops(['coachsOffice', 'trainingPaddock', 'videoRoom', 'academy'], usable);
+      if (coach && reachSet.has(`${coach.x},${coach.y}`)) {
+        stops.unshift({ kind: 'meet', cell: coach, face: 'n', dwell: 12 });
+      }
+    }
     else if (role === 'physio') stops = meetStops(['medicalBay', 'physioCentre'], usable);
     else stops = [stroll(ctx), ...meetStops(['trainingPaddock', 'grandstand'], []), stroll(ctx)];
     if (stops.length === 0) stops = [stroll(ctx), stroll(ctx)];

@@ -31,6 +31,7 @@ import { refreshPrice, scoutOfficeLevel } from '../../systems/recruitRefresh';
 import { captureRefreshPreview, confirmRefresh } from '../../systems/recruitRefreshCommit';
 import { makeRng } from '../../utils/rng';
 import type { PersonaConfig } from './types';
+import { fmtMoney } from '../../utils/money';
 
 export type MissionStyle = 'cheapest' | 'first' | 'random';
 
@@ -220,10 +221,9 @@ export function missionSeasonRow(setup: string, seasons: readonly MissionSeasonS
 
 export function missionSeasonMarkdown(rows: readonly MissionSeasonRow[]): string {
   const f1 = (n: number): string => n.toFixed(1);
-  const money = (n: number): string => `$${Math.round(n).toLocaleString('en-AU')}`;
   return [
     '| Club | Seasons | Smarts made | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Smarts on the bus | Scouts sent | Smarts on the scouts | Smarts left |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
-    ...rows.map(r => `| ${r.setup} | ${r.seasons} | ${f1(r.smartsMade)} | ${f1(r.roundabout.offered)} / ${f1(r.roundabout.taken)} | ${money(r.roundabout.cash)} | ${f1(r.bushBus.offered)} (${f1(r.bushBus.afterInjury)}) / ${f1(r.bushBus.taken)} | ${f1(r.bushBus.smarts)} | ${f1(r.scouts.sent)} | ${f1(r.scouts.smarts)} | ${f1(r.smartsLeft)} |`),
+    ...rows.map(r => `| ${r.setup} | ${r.seasons} | ${f1(r.smartsMade)} | ${f1(r.roundabout.offered)} / ${f1(r.roundabout.taken)} | ${fmtMoney(r.roundabout.cash)} | ${f1(r.bushBus.offered)} (${f1(r.bushBus.afterInjury)}) / ${f1(r.bushBus.taken)} | ${f1(r.bushBus.smarts)} | ${f1(r.scouts.sent)} | ${f1(r.scouts.smarts)} | ${f1(r.smartsLeft)} |`),
   ].join('\n');
 }

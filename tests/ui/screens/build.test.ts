@@ -21,7 +21,7 @@ describe('Build cards', () => {
     const paddock = buildCardOffer(FACILITY_CATALOG.trainingPaddock, s);
     expect(paddock.blocked).toBeNull();
     expect(paddock.face).toMatchObject({
-      artTag: '2×2', level: { current: 0 },
+      artTag: 'One only', level: { current: 0 },
       price: { kind: 'cash', amount: 7_200, was: 8_000 },
       facts: [[{ kind: 'currency', amount: 4, currency: 'electrolytes', suffix: ' a week' }]],
       hint: 'Opens Chase the Ute and Hot Potato.',
@@ -88,11 +88,10 @@ describe('the Build menu (3c)', () => {
     expect(buildBlocker(paddock, state)).toBe(message);
   });
 
-  it('keeps one-only facilities disabled when already built', () => {
+  it('keeps every facility disabled when already built', () => {
     const paddock = FACILITY_CATALOG.trainingPaddock;
     expect(buildBlocker(board, { money: 1e7, facilities: [{ defId: 'sponsorBoard' }] })).toBe('Built: upgrade it on the grounds');
-    // A second paddock is fine.
-    expect(buildBlocker(paddock, { money: 1e7, facilities: [{ defId: 'trainingPaddock' }] })).toBeNull();
+    expect(buildBlocker(paddock, { money: 1e7, facilities: [{ defId: 'trainingPaddock' }] })).toBe('Built: upgrade it on the grounds');
   });
 });
 

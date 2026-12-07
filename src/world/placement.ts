@@ -18,6 +18,7 @@
 import type Phaser from 'phaser';
 import { weekHeld } from '../core/time';
 import { GRID_W, GRID_H } from '../config';
+import { groundSites, PLOT_SIZE, sameGroundCell, type GroundCell } from '../data/grounds';
 import { isFacilityOpen, unlockReason } from '../systems/unlocks';
 import { getState, setState, type GameState, type PlacedFacility } from '../core/state';
 import { bus } from '../core/events';
@@ -38,7 +39,7 @@ export interface PlaceValidation {
 }
 
 // Machine reasons (exact strings per spec) mapped to human copy for ui:notify.
-export type PlaceReason = 'out-of-bounds' | 'overlap' | 'path' | 'duplicate' | 'insufficient-funds' | 'missing' | 'locked' | 'busy';
+export type PlaceReason = 'out-of-bounds' | 'overlap' | 'path' | 'plot' | 'duplicate' | 'insufficient-funds' | 'missing' | 'locked' | 'busy';
 
 const REASON_TEXT: Record<PlaceReason, string> = {
   busy: 'Finish the current match first.',
@@ -46,7 +47,8 @@ const REASON_TEXT: Record<PlaceReason, string> = {
   'out-of-bounds': "It won't fit there.",
   overlap: 'Something is already built there.',
   path: 'Keep the entrance path clear.',
-  duplicate: 'You already have one — a second earns nothing extra. Upgrade it instead.',
+  plot: 'Choose a marked building plot.',
+  duplicate: 'You already have one. Upgrade it on the grounds.',
   'insufficient-funds': "You can't afford that.",
   missing: 'That facility is no longer there.',
 };
@@ -145,19 +147,16 @@ export function fits(v: PlaceValidation): boolean {
   return v.ok || v.reason === 'insufficient-funds';
 }
 
-/**
- * Every origin (top-left cell) where `defId`'s footprint fits, money aside, in
- * row-major order: the cells tinted while placing. One validatePlacement per
- * grid cell, so it is computed once per placement, not per frame.
- */
-export function validCells(state: GameState, defId: FacilityDefId, opts: PlaceOpts = {}): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = [];
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) {
-      if (fits(validatePlacement(state, defId, x, y, opts))) out.push({ x, y });
-    }
-  }
-  return out;
+/** A player may only use a fixed lot, with a single copy of each facility. */
+export function validatePlotPlacement(state: GameState, defId: FacilityDefId, x: number, y: number, opts: PlaceOpts = {}): PlaceValidation {
+  if (!groundSites(defId).some(site => sameGroundCell(site, x, y))) return { ok: false, reason: 'plot' };
+  if (state.facilities.some(f => f.id !== opts.ignoreId && f.defId === defId)) return { ok: false, reason: 'duplicate' };
+  return validatePlacement(state, defId, x, y, opts);
+}
+
+/** Fixed sites where the building fits, money aside. */
+export function validCells(state: GameState, defId: FacilityDefId, opts: PlaceOpts = {}): GroundCell[] {
+  return groundSites(defId).filter(({ x, y }) => fits(validatePlotPlacement(state, defId, x, y, opts)));
 }
 
 /** Does a footprint at (x, y) touch the main path (the entrance column or the walkway ring)? */
@@ -237,7 +236,7 @@ export function demolishRefund(def: FacilityDef, level: 1 | 2 | 3, constructionS
 /** Can `facility` move to (x, y)? Same rules as a build, minus itself, paying the move fee. */
 export function validateMove(state: GameState, facility: PlacedFacility, x: number, y: number): PlaceValidation {
   const def = FACILITY_CATALOG[facility.defId];
-  return validatePlacement(state, facility.defId, x, y, { ignoreId: facility.id, cost: moveFee(def) });
+  return validatePlotPlacement(state, facility.defId, x, y, { ignoreId: facility.id, cost: moveFee(def) });
 }
 
 export type MoveResult = PlaceValidation & { fee?: number };
@@ -264,14 +263,16 @@ export function moveFacility(facilityId: string, x: number, y: number): MoveResu
 }
 
 /**
- * Buy a new building at (x, y), already validated: charge its build price (the
+ * Buy a new building on a fixed plot: charge its build price (the
  * usual one, less Bolts & All's 10% while its perk is on: buildPrice), place it
  * at level 1 and put up the 5-second Undo (#370). The Undo is handed the price
  * paid, so it refunds that even if the perk has stopped since. Null when the
  * purchase is refused.
  */
 export function buildFacility(defId: FacilityDefId, x: number, y: number): PlacedFacility | null {
-  const price = buildPrice(getState(), FACILITY_CATALOG[defId], 1);
+  const state = getState();
+  if (!isFacilityOpen(state, defId) || !validatePlotPlacement(state, defId, x, y).ok) return null;
+  const price = buildPrice(state, FACILITY_CATALOG[defId], 1);
   const placed = addFacility(defId, x, y, 1, price);
   if (placed) offerBuild(placed, price); // "built!"
   return placed;
@@ -358,7 +359,8 @@ let active: GroundsSceneLike | null = null;
 
 /** Minimal surface the build screen needs from the live GroundsScene. */
 export interface GroundsSceneLike {
-  enterPlacementMode(defId: FacilityDefId): void;
+  enterPlacementMode(defId: FacilityDefId, plot?: GroundCell): void;
+  previewStadium?(level: 0 | 1 | 2 | 3 | null): void;
   /** Pick a facility up and place it elsewhere (#78). */
   enterMoveMode(facilityId: string): void;
   /** Build (or move) at the aimed spot: the bar's Build here button (#395). */
@@ -401,7 +403,7 @@ export class PlacementController {
   // Textured facility preview + outline (GitHub #24), on top of the tile highlights.
   private preview: GhostPreview | null = null;
   // Soft tint on every origin where the footprint fits (#395), and the hover outline.
-  private validTiles: Phaser.GameObjects.Image[] = [];
+  private validTiles: Phaser.GameObjects.GameObject[] = [];
   private hoverGfx: Phaser.GameObjects.Graphics | null = null;
   private gx = 0;
   private gy = 0;
@@ -460,7 +462,7 @@ export class PlacementController {
       if (cur.x === gx && cur.y === gy) return { ok: true }; // put it back: free
       return validateMove(s, cur, gx, gy);
     }
-    return validatePlacement(s, this.defId!, gx, gy);
+    return validatePlotPlacement(s, this.defId!, gx, gy);
   }
 
   /** Snap the ghost origin to (gx, gy), retint the whole footprint ok/bad, and tell the bar. */
@@ -534,13 +536,22 @@ export class PlacementController {
     for (const img of this.validTiles) img.destroy();
     this.validTiles = [];
     if (this.defId === null) return;
-    const cells = validCells(getState(), this.defId, this.moving ? { ignoreId: this.moving.id } : {});
-    for (const c of cells) {
-      const w = this.cellToWorld(c.x, c.y);
-      const img = this.scene.add.image(w.x, w.y, 'tile-valid');
-      img.setOrigin(0.5, 0);
-      img.setDepth(this.depthFn(c.x, c.y, 0.6)); // over curbs (+0.5), under the ghost (+1)
-      this.validTiles.push(img);
+    const sites = validCells(getState(), this.defId, this.moving ? { ignoreId: this.moving.id } : {});
+    for (const site of sites) {
+      for (let dy = 0; dy < PLOT_SIZE; dy++) {
+        for (let dx = 0; dx < PLOT_SIZE; dx++) {
+          const x = site.x + dx, y = site.y + dy;
+          const w = this.cellToWorld(x, y);
+          const img = this.scene.add.image(w.x, w.y, 'tile-valid').setOrigin(0.5, 0);
+          img.setDepth(this.depthFn(x, y, 0.6)); // over curbs, under the ghost
+          this.validTiles.push(img);
+        }
+      }
+      const center = this.cellToWorld(site.x + 1.5, site.y + 1.5);
+      const plus = this.scene.add.text(center.x, center.y, '+', {
+        fontFamily: 'system-ui', fontSize: '29px', color: '#ffe390', stroke: '#182337', strokeThickness: 5,
+      }).setOrigin(0.5).setDepth(this.depthFn(site.x + 2, site.y + 2, 2));
+      this.validTiles.push(plus);
     }
   }
 
@@ -567,7 +578,7 @@ export class PlacementController {
       return { ok: false, reason: 'locked' };
     }
 
-    const v = validatePlacement(getState(), defId, this.gx, this.gy);
+    const v = validatePlotPlacement(getState(), defId, this.gx, this.gy);
     if (!v.ok) {
       bus.emit('ui:notify', {
         text: reasonText(v.reason ?? ''),
@@ -578,11 +589,8 @@ export class PlacementController {
 
     // Commit the validated placement and its cash payment together.
     const placed = buildFacility(defId, this.gx, this.gy); // emits facility:placed
-    if (placed) {
-      for (const t of footprintTiles(def, this.gx, this.gy)) {
-        this.path.setBlocked(t.x, t.y, true);
-      }
-    }
+    if (!placed) return { ok: false, reason: 'busy' };
+    for (const t of footprintTiles(def, this.gx, this.gy)) this.path.setBlocked(t.x, t.y, true);
     this.exit();
     return v;
   }

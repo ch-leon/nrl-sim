@@ -1,6 +1,7 @@
 import { FINANCE_LINES, type FinanceLine } from '../../core/state';
 import type { SoakResult } from '../soak';
 import type { CareerMatch, CareerSeason, DiaryRow } from './metrics';
+import { fmtMoneyShort } from '../../utils/money';
 
 const mean = (xs: number[]): number | null => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 const median = (xs: number[]): number | null => {
@@ -154,13 +155,8 @@ const pct = (n: number | null): string => n === null ? 'n/a' : `${(n * 100).toFi
 const table = (heads: string[], rows: (string | number)[][]): string => [
   `| ${heads.join(' | ')} |`, `| ${heads.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.join(' | ')} |`),
 ].join('\n');
-const cashShort = (n: number): string => {
-  const sign = n < 0 ? '-' : '';
-  const a = Math.abs(n);
-  if (a >= 10_000) return `${sign}$${Math.round(a / 1000)}k`;
-  if (a >= 1000) return `${sign}$${(a / 1000).toFixed(1)}k`;
-  return `${sign}$${Math.round(a)}`;
-};
+/** "$12k" from $10,000, "$1.5k" (and "$1.0k", so a column lines up) below it: the shared short money with the QA report's one decimal under $10k. */
+const cashShort = (n: number): string => fmtMoneyShort(n, { places: Math.abs(n) < 10_000 ? 1 : 0, keepZero: true });
 export interface ReportMatch {
   fieldLength: number;
   halfMinutes: number;

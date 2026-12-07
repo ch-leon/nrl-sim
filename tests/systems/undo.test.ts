@@ -207,6 +207,17 @@ describe('demolish', () => {
     expect(undoNow()).toBe(false);
     expect(getState().facilities.some((x) => x.id === f.id)).toBe(false);
   });
+
+  it('cannot put back a facility after a replacement is added at another site', () => {
+    build('trainingPaddock');
+    const original = getState().facilities[0]!;
+    commitUndo();
+    demolishWithUndo(original.id);
+    const replacement = addFacility('trainingPaddock', original.x + 3, original.y, 1)!;
+    expect(currentOffer()!.canRevert(getState())).toBe(false);
+    expect(undoNow()).toBe(false);
+    expect(getState().facilities).toEqual([replacement]);
+  });
 });
 
 describe('one offer, and when it ends', () => {

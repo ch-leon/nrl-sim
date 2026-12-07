@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { validatePlacement, footprintTiles, reasonText } from '../../src/world/placement';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import { FACILITY_CATALOG } from '../../src/data/facility';
+import { FACILITY_PLOTS } from '../../src/data/grounds';
 import { bus } from '../../src/core/events';
 import { GRID_W, GRID_H } from '../../src/config';
 
@@ -165,21 +166,23 @@ describe('move and demolish prices', () => {
 
 describe('validateMove', () => {
   it('ignores its own footprint and its own uniqueness, but not others', () => {
-    const gym = placed({ id: 'a', defId: 'weightsRoom', x: 2, y: 2 });
-    const board = placed({ id: 'b', defId: 'sponsorBoard', x: 10, y: 10 });
+    const [first, second, third] = FACILITY_PLOTS;
+    const gym = placed({ id: 'a', defId: 'weightsRoom', ...first! });
+    const board = placed({ id: 'b', defId: 'sponsorBoard', ...second! });
     setState({ facilities: [gym, board], money: 100_000 });
-    expect(validateMove(getState(), gym, 3, 2)).toEqual({ ok: true }); // overlaps only itself
-    expect(validateMove(getState(), board, 12, 10)).toEqual({ ok: true }); // unique, but it's the same one
-    expect(validateMove(getState(), gym, 9, 9)).toEqual({ ok: false, reason: 'overlap' });
-    expect(validateMove(getState(), gym, GRID_W - 1, 0)).toEqual({ ok: false, reason: 'out-of-bounds' });
+    expect(validateMove(getState(), gym, gym.x, gym.y)).toEqual({ ok: true }); // overlaps only itself
+    expect(validateMove(getState(), board, third!.x, third!.y)).toEqual({ ok: true });
+    expect(validateMove(getState(), gym, board.x, board.y)).toEqual({ ok: false, reason: 'overlap' });
+    expect(validateMove(getState(), gym, GRID_W - 1, 0)).toEqual({ ok: false, reason: 'plot' });
   });
 
   it('needs the move fee, not the build cost', () => {
     const gym = placed({ id: 'a', defId: 'weightsRoom', x: 2, y: 2 });
     setState({ facilities: [gym], money: 1_500 });
-    expect(validateMove(getState(), gym, 8, 8)).toEqual({ ok: true });
+    const plot = FACILITY_PLOTS[0]!;
+    expect(validateMove(getState(), gym, plot.x, plot.y)).toEqual({ ok: true });
     setState({ money: 1_499 });
-    expect(validateMove(getState(), gym, 8, 8)).toEqual({ ok: false, reason: 'insufficient-funds' });
+    expect(validateMove(getState(), gym, plot.x, plot.y)).toEqual({ ok: false, reason: 'insufficient-funds' });
   });
 });
 
@@ -188,18 +191,19 @@ describe('moveFacility', () => {
     setState({ facilities: [placed({ id: 'a', defId: 'weightsRoom', level: 3, x: 2, y: 2 })], money: 10_000 });
     const moves: { delta: number; reason: string }[] = [];
     bus.on('money:changed', ({ delta, reason }) => moves.push({ delta, reason }));
-    expect(moveFacility('a', 8, 9)).toEqual({ ok: true, fee: 1_500 });
-    expect(getState().facilities).toEqual([{ id: 'a', defId: 'weightsRoom', level: 3, x: 8, y: 9 }]);
+    const plot = FACILITY_PLOTS[0]!;
+    expect(moveFacility('a', plot.x, plot.y)).toEqual({ ok: true, fee: 1_500 });
+    expect(getState().facilities).toEqual([{ id: 'a', defId: 'weightsRoom', level: 3, ...plot }]);
     expect(getState().money).toBe(8_500);
     expect(moves).toEqual([{ delta: -1_500, reason: 'move:weightsRoom' }]);
   });
 
   it('putting it back on its own spot is free; an invalid move changes nothing', () => {
     const gym = placed({ id: 'a', defId: 'weightsRoom', x: 2, y: 2 });
-    const other = placed({ id: 'b', defId: 'canteen', x: 6, y: 6 });
+    const other = placed({ id: 'b', defId: 'canteen', ...FACILITY_PLOTS[1]! });
     setState({ facilities: [gym, other], money: 10_000 });
     expect(moveFacility('a', 2, 2)).toEqual({ ok: true, fee: 0 });
-    expect(moveFacility('a', 6, 6)).toEqual({ ok: false, reason: 'overlap' });
+    expect(moveFacility('a', other.x, other.y)).toEqual({ ok: false, reason: 'overlap' });
     expect(moveFacility('zzz', 1, 1)).toEqual({ ok: false, reason: 'missing' });
     expect(getState().facilities).toEqual([gym, other]);
     expect(getState().money).toBe(10_000);
