@@ -23,6 +23,7 @@ import {
   type FacilityDef,
 } from '../../data/facility';
 import type { GameState, PlacedFacility } from '../../core/state';
+import { STADIUM_SITE, STADIUM_TIERS, type GroundCell } from '../../data/grounds';
 import { isFacilityOpen, unlockReason } from '../../systems/unlocks';
 import type { LeagueReadState } from '../../systems/leagueSeasonView';
 import { getState } from '../../core/state';
@@ -51,7 +52,7 @@ import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardPrice, type CardView } from '../cards';
 import {
-  activeGroundsScene, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
+  activeGroundsScene, buildFacility, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
 } from '../../world/placement';
 
 /** The free-agent pool's lift a level, in overall points (freeagency.poolTarget). */
@@ -202,7 +203,7 @@ export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<Bu
  */
 export function buildBlocker(def: FacilityDef, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'> & BuildPriceState): string | null {
   if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state);
-  if (def.unique && state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
+  if (state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
   const price = buildPrice(state, def, 1);
   if (state.money < price) return `Need ${fmtMoney(price - state.money)} more`;
   return null;
@@ -238,7 +239,7 @@ function footprint(def: FacilityDef): string {
 
 /** What the catalogue can offer at L1, or what an existing one-only facility does now. */
 export function buildCardOffer(def: FacilityDef, s: GameState) {
-  const placed = def.unique ? s.facilities.find(f => f.defId === def.id) : undefined;
+  const placed = s.facilities.find(f => f.defId === def.id);
   const level = placed?.level ?? 1;
   const built = placed && `Built · L${level} · tap it on the grounds`;
   const blocked = buildBlocker(def, s);
@@ -257,12 +258,12 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
   const cash: CardPrice | undefined = built || locked ? undefined : { kind: 'cash', amount: price, ...(was === null ? {} : { was }) };
   const face: CardView = {
     family: 'Club', type: 'Facility', title: def.name, iconPath: FACILITY_ICONS[def.id],
-    artTag: def.unique ? 'One only' : footprint(def), level: { current: placed?.level ?? 0 },
+    artTag: 'One only', level: { current: placed?.level ?? 0 },
     facts, hint: [hint, details].filter(Boolean).join(' '),
     ...(!locked || built ? { promise: built ? 'Built' : 'Build' } : {}),
     ...(cash ? { price: blocked && was === null ? { kind: 'short', amount: price - s.money } : cash } : {}),
     ...(blocked ? { availability: { kind: locked ? 'locked' : 'refused', reason: built ?? blocked } } : {}),
-    description: [footprint(def), def.unique && 'One only', placed && `Level ${level}`, loop && productionCopy(def, level), hint, details].filter(Boolean).join('. '),
+    description: ['One only', placed && `Level ${level}`, loop && productionCopy(def, level), hint, details].filter(Boolean).join('. '),
   };
   return { face, blocked, built, cash };
 }
@@ -285,7 +286,7 @@ let lastCategory: BuildCategory = 'all';
  * `scene` is optional — defaults to the registered active GroundsScene so the
  * orchestrator can nav-register this as a zero-arg opener.
  */
-export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene(), category = lastCategory): void {
+export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene(), category = lastCategory, plot?: GroundCell): void {
   ensureBuildStyles();
   ensureCardPartStyles();
   let layout = savedBuildLayout();
@@ -296,10 +297,17 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
   const cardBar = el('div', { class: 'nrl-build-bar', attrs: { role: 'group', 'aria-label': 'Selected facility', hidden: '' } });
 
   const place = (def: FacilityDef): void => {
+    if (def.id === 'grandstand') {
+      closeScreen();
+      openStadiumPopup(scene ?? activeGroundsScene());
+      return;
+    }
     if (buildBlocker(def, getState())) return;
     closeScreen();
     // The first tutorial tap can open Build before the grounds are up.
-    (scene ?? activeGroundsScene())?.enterPlacementMode(def.id);
+    const grounds = scene ?? activeGroundsScene();
+    if (plot) grounds?.enterPlacementMode(def.id, plot);
+    else grounds?.enterPlacementMode(def.id);
   };
 
   const showOffer = (def: FacilityDef, card: HTMLElement, offer: ReturnType<typeof buildCardOffer>): void => {
@@ -313,9 +321,9 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     card.setAttribute('aria-pressed', 'true');
 
     const { blocked, built, cash } = offer;
-    const action = button('Place it ▸', () => place(def), { class: 'nrl-btn-primary' });
-    action.disabled = blocked !== null;
-    if (!blocked) action.setAttribute('data-place-facility', def.id);
+    const action = button(def.id === 'grandstand' ? 'View stadium ▸' : 'Place it ▸', () => place(def), { class: 'nrl-btn-primary' });
+    action.disabled = def.id !== 'grandstand' && blocked !== null;
+    if (!action.disabled) action.setAttribute('data-place-facility', def.id);
     const detail = el('div', { class: 'nrl-build-bar-detail' });
     if (cash) detail.append(priceBadge(cash, 'long'));
     detail.append(el('span', { text: built ?? blocked ?? 'No recurring upkeep · upgrades happen on the grounds' }));
@@ -331,6 +339,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     const officeLevel = coachsOfficeLevel(s);
     const loop = clubLoopOn(s);
     const tiles = Object.values(FACILITY_CATALOG)
+      .filter(def => !plot || def.id !== 'grandstand')
       .filter((def) => category === 'all' || facilityCategory(def) === category)
       .map((def) => {
         if (layout === 'cards') {
@@ -349,7 +358,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
           return el('div', { class: 'nrl-build-card-slot' }, card, ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []));
         }
         const blocked = buildBlocker(def, s);
-        const placed = def.unique === true ? s.facilities.find((f) => f.defId === def.id) : undefined;
+        const placed = s.facilities.find((f) => f.defId === def.id);
         const built = !!placed;
         const meta = `${footprint(def)} · one-off cost`;
         const row = el(
@@ -357,7 +366,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
           {
             class: blocked ? 'nrl-build-row nrl-build-row-disabled' : 'nrl-build-row',
             // aria-disabled is inherited: the Office's separate calls button stays available.
-            attrs: blocked ? (def.id === 'coachsOffice' ? {} : { 'aria-disabled': 'true' })
+            attrs: blocked && def.id !== 'grandstand' ? (def.id === 'coachsOffice' ? {} : { 'aria-disabled': 'true' })
               : { 'data-facility': def.id, role: 'button', tabindex: '0' },
           },
           el('div', { class: 'nrl-build-top' },
@@ -373,9 +382,10 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
               ...(built ? { attrs: { title: blocked } } : {}) })
             : el('div', { class: 'nrl-build-meta', text: meta }),
         );
+        row.setAttribute('data-build-tile', def.id);
         // The Coach's Office's tile opens the Coach calls page, built or not, buildable or not.
         if (def.id === 'coachsOffice') row.append(seeCallsButton());
-        if (!blocked) {
+        if (!blocked || def.id === 'grandstand') {
           const go = (): void => place(def);
           row.addEventListener('click', go);
           row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
@@ -410,7 +420,8 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
   }, { label: 'Build view' });
   for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-build-layout', id); b.removeAttribute('data-seg'); }
   const head = screenHead('Build', {
-    sub: el('span', { class: 'nrl-screen-sub', text: 'Pick one, then place it on the grounds' }), controls: [seg.el, layoutSwitch.el],
+    sub: el('span', { class: 'nrl-screen-sub', text: plot ? 'Choose a facility for this plot' : 'Pick a facility, then choose a plot' }),
+    controls: [seg.el, layoutSwitch.el],
   });
   const sheet = el('div', { class: 'nrl-screen nrl-build-menu' });
   function setLayout(): void {
@@ -436,6 +447,10 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
  * the dock, or a match.
  */
 export function openFacilityPopup(facility: PlacedFacility): void {
+  if (facility.defId === 'grandstand') {
+    openStadiumPopup();
+    return;
+  }
   const def = FACILITY_CATALOG[facility.defId];
   ensureBuildStyles();
 
@@ -445,6 +460,63 @@ export function openFacilityPopup(facility: PlacedFacility): void {
   guardDoubleTap(card);
   // cut: the card rises by itself (nrl-sheet-up below), so it takes no dialog's entrance as well (#606).
   openModal(card, { class: 'nrl-facility-modal', cut: true }).classList.add('nrl-facility-backdrop');
+}
+
+/** The stadium grows in its own place. The saved Grandstand still owns the gate. */
+export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsScene()): void {
+  ensureBuildStyles();
+  const card = el('div', { class: 'nrl-facility-popup', attrs: { 'data-stadium-popup': '' } });
+  guardDoubleTap(card);
+  let preview = false;
+  const draw = () => {
+    const state = getState();
+    const stand = state.facilities.find(f => f.defId === 'grandstand');
+    const level = stand?.level ?? 0;
+    const x = button('✕', closeModal, { class: 'nrl-screen-x nrl-facility-close' });
+    x.setAttribute('aria-label', 'Close');
+    const body = el('div', { class: 'nrl-facility-body' },
+      el('div', { class: 'nrl-facility-head' }, el('h2', { class: 'nrl-facility-name', text: 'Home stadium' }), x),
+      el('p', { text: `${STADIUM_TIERS[level]} · ${ECON.CAPACITY[level].toLocaleString('en-AU')} capacity` }));
+    card.replaceChildren(body);
+    if (level === 3) {
+      body.append(el('p', { class: 'nrl-facility-max', text: 'Fully upgraded' }));
+      return;
+    }
+    const next = (level + 1) as 1 | 2 | 3;
+    const def = FACILITY_CATALOG.grandstand;
+    const price = buildPriceView(state, def, next);
+    const blocked = !stand && !isFacilityOpen(state, def.id)
+      ? unlockReason(def.id, state)
+      : state.money < price.price ? `Need ${fmtMoney(price.price - state.money)} more` : null;
+    const previewButton = button(preview ? 'Show current stadium' : 'Preview next tier', () => {
+      preview = !preview;
+      scene?.previewStadium?.(preview ? next : null);
+      draw();
+      card.querySelector<HTMLButtonElement>('[data-stadium-preview]')?.focus();
+    }, { class: 'nrl-btn-outline' });
+    previewButton.setAttribute('data-stadium-preview', '');
+    const upgrade = button(`Upgrade · ${fmtMoney(price.price)}`, () => {
+      preview = false;
+      scene?.previewStadium?.(null);
+      if (stand) upgradeFacility(stand.id);
+      else buildFacility('grandstand', STADIUM_SITE.x, STADIUM_SITE.y);
+      draw();
+    }, { class: 'nrl-btn-primary' });
+    upgrade.disabled = blocked !== null;
+    upgrade.setAttribute('data-stadium-upgrade', '');
+    body.append(
+      el('div', { class: 'nrl-facility-box nrl-facility-next' },
+        el('span', { class: 'nrl-facility-box-tag', text: 'Next tier' }),
+        el('strong', { text: STADIUM_TIERS[next] }),
+        el('span', { text: `${ECON.CAPACITY[next].toLocaleString('en-AU')} capacity` }),
+        ...(price.was === null ? [] : [buildCostEl(price)])),
+      el('div', { class: 'nrl-facility-actions' }, previewButton, upgrade),
+      ...(blocked ? [el('p', { class: 'nrl-facility-why', text: blocked })] : []));
+  };
+  openModal(card, {
+    class: 'nrl-facility-modal', cut: true, onRemove: () => scene?.previewStadium?.(null),
+  }).classList.add('nrl-facility-backdrop');
+  draw();
 }
 
 /**

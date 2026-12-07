@@ -7,8 +7,8 @@ import { activeLeague, onPackChange } from './content';
 
 const league = activeLeague();
 
-export const GRID_W = 20;            // club grounds grid (tiles)
-export const GRID_H = 20;
+export const GRID_W = 36;            // club grounds grid (tiles)
+export const GRID_H = 21;
 export const TILE_W = 64;            // iso tile screen width (2:1 diamond)
 export const TILE_H = 32;
 export let SEASON_ROUNDS = league.seasonRounds;  // AU: 24, home & away vs 15 rivals + repeats

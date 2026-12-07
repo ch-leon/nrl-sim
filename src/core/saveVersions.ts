@@ -33,3 +33,6 @@ export const SUPPORTERS_SAVE_VERSION = 59;
 
 /** First save format with the boot deal in match income receipts (#1009). */
 export const BOOT_DEAL_SAVE_VERSION = 60;
+
+/** First save format whose facility coordinates use the expanded fixed grounds. */
+export const FIXED_GROUNDS_SAVE_VERSION = 61;

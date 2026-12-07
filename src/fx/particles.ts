@@ -20,7 +20,7 @@
 // unit-testable in the node env (Phaser can't import there). We re-export it.
 import Phaser from 'phaser';
 import { screenDensity } from '../world/viewport';
-import { TILE_W } from '../config';
+import { GRID_H, TILE_W } from '../config';
 import { bus } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import {
@@ -244,8 +244,8 @@ export function attachGroundsFx(scene: Phaser.Scene): FxHandle {
   clearExisting(scene);
   if (!ensureParticleTexture(scene)) return NOOP_HANDLE;
 
-  // GroundsScene centres tiles by offsetX = GRID_H * TILE_W/2 (= 20 * 32 = 640).
-  const offsetX = 20 * (TILE_W / 2);
+  // Use the same centring offset as GroundsScene.
+  const offsetX = GRID_H * (TILE_W / 2);
   const uiDepth = 100_000; // confetti/sparkle sit above everything in the scene
   const cam = scene.cameras.main;
 

@@ -123,11 +123,11 @@ export function standProfile(ground: GroundLook = CLASSIC_GROUND): StandProfile 
   const stand = normalizeGround(ground).stand;
   if (stand === 0) return { tiers: 0, wall: 0, overhang: 0, far: null, roofZ: 72 };
   const tiers = stand === 1 ? 2 : stand === 2 ? 4 : BACK_TIERS;
-  const wall = stand === 1 ? 14 : stand === 2 ? 18 : BACK_WALL_H;
-  const overhang = stand === 1 ? 0.55 : stand === 2 ? 0.85 : 1.2;
+  const wall = stand === 1 ? 0 : stand === 2 ? 18 : BACK_WALL_H;
+  const overhang = stand === 1 ? 0 : stand === 2 ? 0.85 : 1.2;
   const far = Y0 - tiers * TIER_D;
   const zTop = TIER_BASE + (tiers - 1) * TIER_RISE;
-  return { tiers, wall, overhang, far, roofZ: zTop + wall + 2 };
+  return { tiers, wall, overhang, far, roofZ: wall === 0 ? 72 : zTop + wall + 2 };
 }
 
 /** Near terraces: a step on the hill, two at a small stand, the full three from level 2. */
@@ -143,7 +143,7 @@ function nearTierCount(ground: GroundLook): number {
  */
 export function scoreboardFoot(ground: GroundLook = CLASSIC_GROUND): { gy: number; z: number } {
   const p = standProfile(ground);
-  if (p.far === null) return { gy: Y0 - 0.45, z: p.roofZ };
+  if (p.far === null || p.wall === 0) return { gy: (p.far ?? Y0) - 0.45, z: p.roofZ };
   return { gy: p.far - p.overhang * 0.5, z: p.roofZ };
 }
 
@@ -526,40 +526,43 @@ function paintBackStand(cv: Canvas3D, home: Kit, ground: GroundLook): void {
   const zTop = TIER_BASE + (tiers - 1) * TIER_RISE;
   const wallTop = zTop + wallH;
   const sponsor = normalizeGround(ground).sponsor;
+  if (wallH === 0) paintScorePole(cv, ground);
   // Back wall + roof first (farthest).
-  cv.face({ gx: X0, gy: far }, { gx: X1, gy: far }, 0, wallTop, PAL.wall, (u, v) => {
-    const px = Math.floor(u * (X1 - X0) * 32);
-    const vv = Math.floor(v);
-    if (vv >= wallTop - 4) {
-      // Sponsor panels sit in the fascia. None at level 0, so a full stand with no
-      // board is the old stripe of jersey and trim.
-      if (sponsor > 0) {
-        const panel = 22 + sponsor * 10;
-        const along = px % panel;
-        if (along > 2 && along < panel - 2 && vv <= wallTop - 1) {
-          if (sponsor === 3 && vv >= wallTop - 2) return PAL.lamp;
-          return along < panel / 2 ? home.jersey : home.trim;
+  if (wallH > 0) {
+    cv.face({ gx: X0, gy: far }, { gx: X1, gy: far }, 0, wallTop, PAL.wall, (u, v) => {
+      const px = Math.floor(u * (X1 - X0) * 32);
+      const vv = Math.floor(v);
+      if (vv >= wallTop - 4) {
+        // Sponsor panels sit in the fascia. None at level 0, so a full stand with no
+        // board is the old stripe of jersey and trim.
+        if (sponsor > 0) {
+          const panel = 22 + sponsor * 10;
+          const along = px % panel;
+          if (along > 2 && along < panel - 2 && vv <= wallTop - 1) {
+            if (sponsor === 3 && vv >= wallTop - 2) return PAL.lamp;
+            return along < panel / 2 ? home.jersey : home.trim;
+          }
         }
+        return vv >= wallTop - 2 ? home.trim : home.jersey; // fascia
       }
-      return vv >= wallTop - 2 ? home.trim : home.jersey; // fascia
-    }
-    if (vv > zTop + 4 && vv < wallTop - 7) {
-      // Corporate-box windows.
-      const inWin = px % 14 < 10 && vv % 8 < 5;
-      if (inWin) return noise2(px >> 4, vv >> 3, 5) < 0.3 ? PAL.windowLit : PAL.window;
-    }
-    return vv % 8 === 7 ? shade(PAL.wall, 0.92) : PAL.wall;
-  });
-  cv.poly(
-    [
-      { gx: X0, gy: far, z: wallTop },
-      { gx: X1, gy: far, z: wallTop },
-      { gx: X1, gy: far - overhang, z: wallTop + 2 },
-      { gx: X0, gy: far - overhang, z: wallTop + 2 },
-    ],
-    PAL.roof,
-    (x, y) => ((x + y * 2) % 12 === 0 ? PAL.roofEdge : PAL.roof),
-  );
+      if (vv > zTop + 4 && vv < wallTop - 7) {
+        // Corporate-box windows.
+        const inWin = px % 14 < 10 && vv % 8 < 5;
+        if (inWin) return noise2(px >> 4, vv >> 3, 5) < 0.3 ? PAL.windowLit : PAL.window;
+      }
+      return vv % 8 === 7 ? shade(PAL.wall, 0.92) : PAL.wall;
+    });
+    cv.poly(
+      [
+        { gx: X0, gy: far, z: wallTop },
+        { gx: X1, gy: far, z: wallTop },
+        { gx: X1, gy: far - overhang, z: wallTop + 2 },
+        { gx: X0, gy: far - overhang, z: wallTop + 2 },
+      ],
+      PAL.roof,
+      (x, y) => ((x + y * 2) % 12 === 0 ? PAL.roofEdge : PAL.roof),
+    );
+  }
   // Tiers back → front.
   for (let k = tiers - 1; k >= 0; k--) {
     const g0 = Y0 - k * TIER_D;
@@ -781,7 +784,7 @@ export function floodlightLamps(offsetX: number): { x: number; y: number }[] {
  */
 export function backStandWindowBand(offsetX: number, ground: GroundLook = CLASSIC_GROUND): { a: { x: number; y: number }; b: { x: number; y: number } } {
   const p = standProfile(ground);
-  if (p.far === null) {
+  if (p.far === null || p.wall === 0) {
     const foot = scoreboardFoot(ground);
     return { a: isoProject(SCORE_GX - 1, foot.gy, foot.z, offsetX), b: isoProject(SCORE_GX + 1, foot.gy, foot.z, offsetX) };
   }

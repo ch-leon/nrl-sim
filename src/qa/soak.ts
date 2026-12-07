@@ -13,7 +13,7 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
-import { EVENTS, GRID_H, GRID_W, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
+import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound, registerFixturesSystem } from '../systems/fixtures';
 import { registerUnlockSystem, isFacilityOpen } from '../systems/unlocks';
 import { isTrainingFocus, registerTrainingSystem, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
@@ -43,7 +43,7 @@ import { FORTY_TWENTY_ENABLED } from '../match/league/touch';
 import { overallRating } from '../data/player';
 import { cardById } from '../data/events';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../data/facility';
-import { upgradeFacility } from '../world/placement';
+import { upgradeFacility, validCells } from '../world/placement';
 import { addFacility } from '../data/club';
 import { personaById, type PersonaConfig } from './personas';
 import { createPersonaManager } from './personas/policy';
@@ -589,7 +589,7 @@ function seatTheCrowd(): void {
   }
 }
 
-/** Build `defId` on the first free spot (top-left scan), paying its cost. */
+/** Build `defId` on the first free plot, paying its cost. */
 export function buildFirstFree(defId: FacilityDefId): boolean {
   const s = getState();
   if (!isFacilityOpen(s, defId)) return false;
@@ -598,24 +598,9 @@ export function buildFirstFree(defId: FacilityDefId): boolean {
   return !!spot && !!addFacility(defId, spot.x, spot.y, 1, FACILITY_CATALOG[defId].cost);
 }
 
-/** The first free spot for `defId` (top-left scan), or null when it fits nowhere. */
+/** The first available plot, or null when no site is open. */
 export function firstFreeSpot(s: GameState, defId: FacilityDefId): { x: number; y: number } | null {
-  const def = FACILITY_CATALOG[defId];
-  const taken = new Set<string>();
-  for (const f of s.facilities) {
-    const fd = FACILITY_CATALOG[f.defId];
-    for (let x = f.x; x < f.x + fd.footprint.w; x++) for (let y = f.y; y < f.y + fd.footprint.h; y++) taken.add(`${x},${y}`);
-  }
-  const fits = (x: number, y: number): boolean => {
-    for (let i = x; i < x + def.footprint.w; i++) for (let j = y; j < y + def.footprint.h; j++) if (taken.has(`${i},${j}`)) return false;
-    return true;
-  };
-  for (let y = 0; y + def.footprint.h <= GRID_H; y++) {
-    for (let x = 0; x + def.footprint.w <= GRID_W; x++) {
-      if (fits(x, y)) return { x, y };
-    }
-  }
-  return null;
+  return validCells(s, defId)[0] ?? null;
 }
 
 /** Sign `p`, returning the fee actually paid (or null when the signing failed). */

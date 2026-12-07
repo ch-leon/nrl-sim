@@ -33,7 +33,7 @@ import { divisionForClub } from '../data/competitionDivisions';
 import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
@@ -50,6 +50,7 @@ import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
 import { browserStorage, inCareerNamespace, LocalSaveStore, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
+import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
 import { confirmNativeClassicArchive, nativeCheckpointRequired } from './storage/nativeCheckpoint';
 import type { SaveMeta, SlotListing } from './storage/types';
@@ -552,6 +553,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   } },
   // Old match receipts stay as paid. Only a newly settled fixture can earn a boot deal.
   { from: SUPPORTERS_SAVE_VERSION, to: BOOT_DEAL_SAVE_VERSION, run: old => old },
+  // Move and credit existing facilities only after the source career has passed validation.
+  { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -572,7 +575,20 @@ export type MigrateResult =
  * Future-version saves are refused with a clear message (reason 'future').
  */
 export function migrateState(raw: unknown): MigrateResult {
-  try { return migrateChecked(raw); }
+  try {
+    const result = migrateChecked(raw);
+    if (!result.ok) return result;
+    const layout = placeSavedGrounds(result.state);
+    if (layout.state === result.state) return result;
+    return {
+      ok: true, outcome: 'repaired', state: layout.state,
+      repairs: [...result.repairs, {
+        field: 'facilities', problem: 'Previous grounds layout', repair: 'Assigned fixed plots',
+        rationale: 'Kept facility levels and returned the recorded investment in duplicate buildings.',
+        notification: 'Your facilities have moved to fixed plots. The original save has been kept in recovery.',
+      }],
+    };
+  }
   catch { return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'Save could not be migrated.' }; }
 }
 

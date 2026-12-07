@@ -83,8 +83,15 @@ export async function runBuildCards(browser) {
         assert.match(await paddock.textContent(), /Chase the Ute and Hot Potato/);
         assert.ok(await paddock.locator('.nrl-loop-icon').count());
         assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
-        await paddock.click();
-        assert.equal(await paddock.getAttribute('aria-pressed'), 'true');
+        const id = width === 667 ? 'weightsRoom' : 'trainingPaddock';
+        if (width === 667) {
+          await paddock.click();
+          assert.ok(await page.locator('.nrl-build-bar .nrl-btn-primary').isDisabled());
+          assert.match(await page.locator('.nrl-build-bar-detail').textContent(), /Built/);
+        }
+        const chosen = page.locator(card(id));
+        await chosen.click();
+        assert.equal(await chosen.getAttribute('aria-pressed'), 'true');
         if (width === 667 && size === 'normal') {
           await page.evaluate(() => window.__nrlNotify({ text: 'The grounds are ready for a new facility.', kind: 'success', ms: 4000 }));
           const toast = page.locator('.nrl-toast-lane[data-lane="dock"]:not([hidden]) > .nrl-toast').first();
@@ -95,7 +102,10 @@ export async function runBuildCards(browser) {
         }
         const pane = page.locator('.nrl-build-browser');
         await pane.evaluate(el => { el.scrollTop = 0; });
-        const controls = [view('list'), view('cards'), ...['all', 'training', 'club'].map(id => `${screen} [data-seg="${id}"]`), place];
+        const controls = [
+          view('list'), view('cards'), ...['all', 'training', 'club'].map(id => `${screen} [data-seg="${id}"]`),
+          `[data-place-facility="${id}"]`,
+        ];
         assert.deepEqual(await reachProblems(page, screen, controls), []);
         for (const selector of controls) {
           const rect = await page.locator(selector).boundingBox();
