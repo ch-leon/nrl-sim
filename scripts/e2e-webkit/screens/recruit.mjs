@@ -27,6 +27,7 @@ export async function runRecruitTutorial(browser) {
         await confirmStartingLeague(page, press);
         await press('[data-expansion-work]');
         await press('[data-screen-key="build"] [data-facility="trainingPaddock"]');
+        await press('[data-screen-key="build"] [data-place-facility="trainingPaddock"]'); // Build opens in Cards (#1115)
         await press('.nrl-placebar [data-place-go]');
 
         const bubble = '.nrl-tutorial-bubble[data-step="recruit"]';
@@ -35,7 +36,7 @@ export async function runRecruitTutorial(browser) {
         await toast.waitFor({ state: 'visible' });
         await page.locator(bubble).waitFor({ state: 'attached' });
         await page.locator(list).waitFor();
-        if (cardWeek) await page.locator('[data-card-chip] .nrl-card-chip-pick').waitFor();
+        if (cardWeek) await page.locator('[data-tray-picks]').waitFor();
         await toast.waitFor({ state: 'detached' }); // Let the build Undo expire naturally.
 
         const problems = await reachProblems(page, bubble, [
@@ -127,9 +128,9 @@ export async function runRecruit(browser) {
       };
       try {
         await page.goto(BASE);
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.locator('[data-nrl-clubname]').fill('Shortlist FC');
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         await page.locator(`[data-nrl-difficulty-${difficulty}]`).tap();
         await page.locator('[data-nrl-start]').tap();
         await page.evaluate(() => window.__restoreRecruitClock());

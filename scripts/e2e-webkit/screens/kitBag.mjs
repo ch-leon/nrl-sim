@@ -35,7 +35,7 @@ async function checkGear(page, shot, size) {
   await openBag(page);
   const tiles = bag.locator('[data-kit-item]');
   assert.equal(await tiles.count(), 8);
-  assert.equal(await tiles.locator('svg').count(), 8);
+  assert.equal(await tiles.locator('.nrl-cardpart-art svg').count(), 8);
   // Every source hands its item over now: the two sponsors (#1014) and Show and Tell's scarf (#1013).
   assert.equal(await tiles.locator('[data-kit-source]', { hasText: 'Not yet' }).count(), 0);
   assert.equal((await bag.locator('[data-kit-item="nansScarf"] [data-kit-source]').textContent()).trim(), 'The Show and Tell mission comes back');
@@ -44,7 +44,7 @@ async function checkGear(page, shot, size) {
   const clipped = await tiles.evaluateAll(items => items.flatMap(tile => {
     const effect = tile.querySelector('[data-kit-effect]');
     const source = tile.querySelector('[data-kit-source]');
-    const details = tile.querySelector('.nrl-kit-details');
+    const details = tile.querySelector('.nrl-cardpart-body');
     return effect?.textContent.trim() && source?.textContent.trim() && details
       && tile.scrollWidth <= tile.clientWidth + 1 && details.scrollWidth <= details.clientWidth + 1
       ? [] : [tile.getAttribute('data-kit-item')];
@@ -54,8 +54,9 @@ async function checkGear(page, shot, size) {
   await last.scrollIntoViewIfNeeded();
   assert.equal(await last.evaluate(tile => {
     const row = tile.getBoundingClientRect();
-    const shelf = tile.parentElement.getBoundingClientRect();
-    return row.top >= shelf.top - 1 && row.bottom <= shelf.bottom + 1;
+    const shelf = tile.closest('.nrl-kit-bag-body').getBoundingClientRect();
+    const visible = Math.min(row.bottom, shelf.bottom) - Math.max(row.top, shelf.top);
+    return visible >= Math.min(row.height, shelf.height) - 1;
   }), true, 'the bottom of the kit bag can be reached');
   const item = bag.locator(ITEM);
   await item.tap();
@@ -119,9 +120,9 @@ export async function runKitBag(browser) {
       const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
       try {
         await page.goto(BASE);
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.locator('[data-nrl-clubname]').fill('Kit Bag FC');
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
         await page.locator('[data-expansion-work]').tap();

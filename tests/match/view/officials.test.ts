@@ -2,12 +2,14 @@
 // snapshot. Played over whole matches on the live sim: the referee glides (never jumps),
 // keeps off the carrier and is never drawn over him; the bench follows interchanges; a
 // binned man walks off and then sits in his side's bin.
+// The interchange (seed 3) and sin-bin seeds were chosen on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { Runner, TICK_MS, replayRange } from '../../../src/match/core/engine';
-import { MID_Y, toFieldPt } from '../../../src/match/core/field';
+import { MID_X, MID_Y, toFieldPt } from '../../../src/match/core/field';
 import type { Side, Snapshot } from '../../../src/match/core/snapshot';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot } from '../../../src/match/view/officials';
@@ -191,8 +193,8 @@ describe('the bench and the sin bin (#642)', () => {
   });
 
   it('puts the benches on the near touchline either side of halfway, the bin at the outer end', () => {
-    expect(benchSeat('home', 0).x).toBeLessThan(50);
-    expect(benchSeat('away', 0).x).toBeGreaterThan(50);
+    expect(benchSeat('home', 0).x).toBeLessThan(MID_X);
+    expect(benchSeat('away', 0).x).toBeGreaterThan(MID_X);
     expect(benchSeat('home', 0).y).toBeGreaterThan(68);
     expect(binSeat('home').x).toBeLessThan(benchSeat('home', BENCH.seats - 1).x);
     expect(binSeat('away').x).toBeGreaterThan(benchSeat('away', BENCH.seats - 1).x);

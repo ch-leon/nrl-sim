@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion: duplicate levels up</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.m4-in{position:absolute;left:0;top:0;z-index:3;animation:m4-in 3.4s cubic-bezier(.2,.8,.2,1) infinite both}
+.m4-flash{position:absolute;inset:0;z-index:4;border-radius:12px;background:#fff;opacity:0;pointer-events:none;animation:m4-flash 3.4s linear infinite both}
+.m4-sweep{position:absolute;inset:0;z-index:4;border-radius:12px;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.55) 46%,rgba(255,255,255,0) 62%);background-size:260% 100%;opacity:0;animation:m4-sweep 3.4s ease-out infinite both}
+.m4-pip{animation:m4-pip 3.4s ease infinite both}
+.m4-old{animation:m4-old 3.4s linear infinite both}
+.m4-new{animation:m4-new 3.4s linear infinite both}
+.m4-stamp{position:absolute;left:-6px;right:-6px;top:84px;z-index:5;text-align:center;font-family:var(--f-display);font-size:24px;letter-spacing:.02em;color:#fff;text-shadow:0 2px 0 #05070d,0 0 18px rgba(184,230,74,.8);opacity:0;animation:m4-stamp 3.4s cubic-bezier(.3,1.6,.5,1) infinite both}
+@keyframes m4-in{0%{transform:translateY(-300px) rotate(-8deg);opacity:0}8%{opacity:1}26%{transform:translateY(0) rotate(0deg);opacity:1}30%{transform:translateY(4px) scale(1.02);opacity:1}36%{transform:scale(1.04);opacity:1}40%,100%{transform:scale(1.08);opacity:0}}
+@keyframes m4-flash{0%,35%{opacity:0}38%{opacity:.85}46%,100%{opacity:0}}
+@keyframes m4-sweep{0%,46%{opacity:0;background-position:160% 0}50%{opacity:1}72%,100%{opacity:0;background-position:-60% 0}}
+@keyframes m4-pip{0%,39%{background:transparent;border-color:rgba(255,255,255,.55);transform:rotate(45deg) scale(1)}42%{background:#b8e64a;border-color:#b8e64a;transform:rotate(45deg) scale(1.9)}50%,94%{background:#fff;border-color:#fff;transform:rotate(45deg) scale(1)}100%{background:transparent;border-color:rgba(255,255,255,.55);transform:rotate(45deg) scale(1)}}
+@keyframes m4-old{0%,38%{opacity:1}42%,96%{opacity:0}100%{opacity:1}}
+@keyframes m4-new{0%,38%{opacity:0}44%,94%{opacity:1}100%{opacity:0}}
+@keyframes m4-stamp{0%,40%{opacity:0;transform:rotate(-8deg) scale(1.7)}46%{opacity:1;transform:rotate(-8deg) scale(1)}86%{opacity:1;transform:rotate(-8deg) scale(1)}94%,100%{opacity:0;transform:rotate(-8deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.m4-in,.m4-flash,.m4-sweep,.m4-pip,.m4-old,.m4-new,.m4-stamp{animation:none}.m4-in,.m4-old{display:none}.m4-new{opacity:1}}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app" style="background: radial-gradient(50% 70% at 50% 50%, #162544 0%, #05070d 75%)">
+  <header style="position: absolute; left: 24px; right: 24px; top: 10px; display: flex; justify-content: space-between; align-items: baseline">
+    <span class="bc-h" style="font-size: 18px">A copy of a card you hold</span>
+    <p class="bc-label">M4 · duplicate levels up · loops every 3.4 s</p>
+  </header>
+
+  <div style="position: absolute; left: 40px; top: 120px; width: 240px; display: flex; flex-direction: column; gap: 8px">
+    <p class="bc-label" style="color: #fff">Keep from a pick</p>
+    <p class="bc-text2" style="font-size: 12.5px">The copy merges into the one you hold. It uses no hand slot and no keep beyond its own.</p>
+  </div>
+
+  <div style="position: absolute; left: 337px; top: 62px; width: 170px; height: 239px">
+    <div style="position: relative; transform: scale(1.15); transform-origin: 0 0; width: 148px; height: 208px">
+      <article class="bc-card fam-matchday tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l3 2M9 2h6"></path></svg>Booster</span></div>
+        <div class="bc-card__art"><span class="bc-card__pips"><i class="on"></i><i class="m4-pip"></i><i></i></span><span class="bc-card__tier">Common</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20l6-6 6 6M6 14l6-6 6 6M6 8l6-6 6 6"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Speed booster</h3>
+          <p class="bc-card__effect" style="position: relative; height: 30px"><span class="m4-old" style="position: absolute; inset: 0">Up to <b>+10</b> Speed for one player, for one match.</span><span class="m4-new" style="position: absolute; inset: 0">Up to <b>+15</b> Speed for one player, for one match.</span></p>
+        </div>
+        <div class="bc-card__foot"><span class="bc-promise">Next match</span><span class="bc-price bc-price--free">Free</span></div><div class="bc-card__foil"></div>
+      </div></article>
+      <div class="m4-flash"></div>
+      <div class="m4-sweep"></div>
+      <div class="m4-in">
+        <article class="bc-card fam-matchday tier-common" style="box-shadow: 0 0 0 2px #fff, 0 18px 36px rgba(0,0,0,.6)"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l3 2M9 2h6"></path></svg>Booster</span></div>
+          <div class="bc-card__art"><span class="bc-upg">Upgrade → II</span><span class="bc-card__tier">Common</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20l6-6 6 6M6 14l6-6 6 6M6 8l6-6 6 6"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Speed booster</h3><p class="bc-card__effect">Up to <b>+10</b> Speed for one player, for one match.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">No hand slot</span><span class="bc-price bc-price--free">Free</span></div>
+        </div></article>
+      </div>
+      <p class="m4-stamp">Level II</p>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 560px; top: 104px; width: 250px; display: flex; flex-direction: column; gap: 8px">
+    <p class="bc-label" style="color: #fff">Booster levels</p>
+    <div class="bc-row" style="grid-template-columns: 34px minmax(0, 1fr); font-size: 12.5px"><span class="bc-num bc-muted">I</span><span>+10 speed</span></div>
+    <div class="bc-row" style="grid-template-columns: 34px minmax(0, 1fr); font-size: 12.5px"><span class="bc-num" style="color: #b8e64a">II</span><span style="color: #fff">+15 speed</span></div>
+    <div class="bc-row" style="grid-template-columns: 34px minmax(0, 1fr); font-size: 12.5px; border-bottom: 0"><span class="bc-num bc-muted">III</span><span>+20 speed · the cap</span></div>
+    <p class="bc-muted" style="font-size: 11px">A fourth copy is never offered.</p>
+  </div>
+</div>
+</body>
+</html>

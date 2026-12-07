@@ -1,15 +1,7 @@
-// src/ui/screens/sponsors.ts — Office ▸ Sponsors (#1023, docs/specs/club-loop-stage-3b-sponsors.md,
-// On screen). Club loop careers only (League, Card Week off). The left column is the
-// board and the bank: sign spaces used and free and what the next board level adds, the
-// Snags balance and whether this week's sit-down can still run, what the sponsors add
-// each week and what they have paid this season. The right column is the eight sponsors,
-// each with its gag, what it pays in dollars at the club's league, its perk, and one of:
-// how to unlock it, its bar and the next sit-down's price, or Signed. With no Sponsor
-// Board the list shows greyed under a line saying to build one. SIT DOWN in the header
-// (as Supporters' BOOK DAY) asks to confirm with the preview captureSitDownPreview took;
-// Confirm hands it to confirmSitDown, then the bar, or the sign going up, shows. With a
-// signed sponsor picked, TAKE SIGN DOWN stands in SIT DOWN's place (#1062): a confirm
-// says what stops, the gear that stays and what happens to the space.
+// src/ui/screens/sponsors.ts — Office ▸ Sponsors (#1023, docs/specs/club-loop-stage-3b-sponsors.md;
+// the card look is #1104, docs/specs/ui-cards.md §6). Club loop careers only (League, Card Week
+// off). The board and bank sit beside the catalogue of sponsor cards. The selected sponsor's
+// action opens the existing commit preview; Take sign down stands in for a signed sponsor (#1062).
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { drillDef } from '../../data/drills';
@@ -31,7 +23,8 @@ import {
 } from '../../systems/sponsors';
 import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
-import { currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
+import { currencyAmount } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { openBuildScreen } from './build';
 import { ensureDrillStyles } from './drills';
@@ -48,6 +41,21 @@ export const NO_BOARD_TEXT = 'Build a Sponsor Board. Nobody signs with a club th
 export const BOARD_FULL_TEXT = 'The board\'s full, coach. Either buy a bigger board or stop being so popular.';
 /** After a sit-down that did not sign. */
 const STEP_LINE = 'They took the snags and kept talking. That\'s a yes so far.';
+
+const SPONSOR_ICONS: Record<SponsorId, string> = {
+  dazzasUtes: 'M4 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 16v-5l3-4h7v4h8l2 3v2',
+  wanderingDimSim: 'M3 12h18a9 9 0 0 1-18 0zM8 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4',
+  dummyHalfPizza: 'M12 21L3 6c6-3 12-3 18 0zM9 10h.01M14 12h.01M12 16h.01',
+  shedsFm: 'M4 9h16v11H4zM8 9l8-5M8 14a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 13h3M14 16h3',
+  crackinBacks: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 8v8M8 12h8',
+  studsAndDuds: 'M3 6h8v6l9 3c1 .3 2 1 2 3v2H3zM3 17h19M11 12l-2 2M14 13l-2 2',
+  boltsAndAll: 'M8 3h8l5 9-5 9H8l-5-9zM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
+  bigRegs: 'M3 16c0 5 7 5 7 0V8a4 4 0 0 1 8 0v3h3M15 7h.01M18 11v4M6 18v2',
+};
+
+function sitDownPrice(def: SponsorDef): CardCurrencyAmount {
+  return { kind: 'currency', currency: 'snags', amount: def.price };
+}
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -112,11 +120,7 @@ export function sponsorUnlockLine(state: Pick<GameState, 'league' | 'facilities'
   const p = m.progress;
   const count = `${p.count} of ${p.target}`;
   switch (m.quest) {
-    case 'winDerby': {
-      const rival = p.rivalId ? state.league.clubs.find(c => c.id === p.rivalId)?.name : undefined;
-      // A finals win over them counts too, so the row says so.
-      return rival ? `${p.name}: beat ${rival} in the league or the finals (${count})` : `${p.name} (${count})`;
-    }
+    case 'winDerby': return `${p.name} (${count})`;
     case 'outreachDays': return `${p.name}: ${count} outreach days`;
     case 'physioCentre': return state.facilities.some(f => f.defId === 'physioCentre')
       ? `${p.name}: Physio Centre placed. Opens when the week settles`
@@ -196,16 +200,17 @@ let selected: SponsorId | null = null;
 export function openSponsorsScreen(): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
-  ensureLoopStyles();
+  ensureCardPartStyles();
   ensureDrillStyles();
   ensureSponsorsStyles();
   let message = '';
 
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank', attrs: { 'data-sponsors-sub': '' } });
   const info = el('div', { class: 'nrl-sup-info nrl-spon-info', attrs: { 'data-sponsors-info': '', tabindex: '0', 'aria-label': 'Sponsors' } });
-  const list = el('div', { class: 'nrl-drills-list', attrs: { role: 'radiogroup', 'aria-label': 'Sponsors', 'data-sponsors-list': '' } });
+  const list = el('div', { class: 'nrl-spon-cards', attrs: { role: 'group', 'aria-label': 'Sponsor cards', 'data-sponsors-list': '' } });
   const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', 'data-sponsors-status': '' } });
-  const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-sponsors-summary': '' } });
+  const summary = el('div', { class: 'nrl-spon-summary', attrs: { 'data-sponsors-summary': '' } });
+  const gag = el('p', { class: 'nrl-spon-gag', attrs: { 'data-sponsors-gag': '' } });
   const sit = button('Sit down', () => review(), { class: 'nrl-btn-primary' });
   sit.setAttribute('data-sponsors-sit', '');
   const build = button('Build Sponsor Board', () => openBuildScreen(undefined, 'club'), { class: 'nrl-btn-primary' });
@@ -214,7 +219,8 @@ export function openSponsorsScreen(): HTMLElement | null {
   const drop = button('Take sign down', () => reviewDrop(), { class: 'nrl-btn-outline' });
   drop.setAttribute('data-sponsor-drop', '');
   drop.hidden = true;
-  const bar = el('div', { class: 'nrl-drills-bar' }, summary, status);
+  const bar = el('div', { class: 'nrl-spon-action' },
+    el('div', { class: 'nrl-spon-action-copy' }, summary, gag, status), sit, build, drop);
 
   /** The bar as pips and words: "▮▯ 1 of 2 sit-downs". */
   function stepBar(steps: number, total: number): HTMLElement {
@@ -224,44 +230,56 @@ export function openSponsorsScreen(): HTMLElement | null {
       el('span', { class: 'nrl-num', text: `${steps} of ${plural(total, 'sit-down')}` }));
   }
 
-  function tile(o: SponsorOption, s: GameState, base: number, paid: number | undefined, lunchBy?: number): HTMLElement {
+  function sponsorCard(o: SponsorOption, s: GameState, base: number, paid: number | undefined, lunchBy?: number): HTMLElement {
     const def = o.sponsor;
-    const on = def.id === selected;
     const noBoard = o.block?.reason === 'no-board';
     const locked = noBoard || o.block?.reason === 'locked';
     const why = sponsorWhyText(s, o);
     const gives = sponsorGivesLines(def);
+    const pay = sponsorPayText(def, base);
+    const hasSteps = o.unlocked && !noBoard && !o.signed;
+    const signed = !o.signed ? undefined
+      : sponsorPerkOn(s, def.id) ? `Signed${paid ? ` · ${fmtMoney(paid)} this season` : ''}`
+        : 'Signed. No sign space: no cash and no perk until the board has room';
     const lunchName = MISSIONS.longLunch.name;
     const lunch = lunchBy !== undefined ? `${lunchName} invitation · take it by Week ${lunchBy} · up to 2 steps`
       : !locked && !o.signed && LUNCH_SPONSOR_IDS.some(id => id === def.id) && !s.clubLoop.sponsors.lunched.includes(def.id)
         ? `${lunchName} needs a half-full bar, at least 2 steps to go and a free sign space.` : null;
-    const node = el('button', {
-      class: `nrl-drills-drill nrl-spon-tile${on ? ' nrl-drills-on' : ''}${locked ? ' nrl-drills-locked' : ''}${o.signed ? ' nrl-spon-signed' : ''}`,
-      attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-sponsor': def.id,
-        'data-sponsor-state': o.signed ? 'signed' : o.block?.reason ?? 'open', ...(locked ? { 'aria-disabled': 'true' } : {}) },
-    },
-    el('span', { class: 'nrl-drills-name', text: def.name }),
-    el('span', { class: 'nrl-drills-effect', text: sponsorPayText(def, base), attrs: { 'data-sponsor-pays': '' } }),
-    el('span', { class: 'nrl-spon-row nrl-spon-gag', text: SPONSOR_GAGS[def.id] }),
-    ...(gives.perk ? [el('span', { class: 'nrl-spon-row nrl-spon-perk', text: gives.perk, attrs: { 'data-sponsor-perk': '' } })] : []),
-    // The item and what it does, before the coach signs (#1014).
-    ...(gives.gear ? [el('span', { class: 'nrl-spon-row nrl-spon-perk', text: gives.gear, attrs: { 'data-sponsor-gear': def.gear! } })] : []),
-    ...(o.signed
-      ? [el('span', { class: 'nrl-spon-row nrl-spon-state', attrs: { 'data-sponsor-signed': '' } },
-        // A signed sponsor past the last sign space pays nothing and gives nothing until there is room.
-        sponsorPerkOn(s, def.id) ? `Signed${paid ? ` · ${fmtMoney(paid)} this season` : ''}` : 'Signed. No sign space: no cash and no perk until the board has room'),
-        el('span', { class: 'nrl-spon-row nrl-spon-manage', text: 'Manage sign ▸' })]
-      : o.unlocked && !noBoard
-        ? [el('span', { class: 'nrl-spon-row nrl-loop-balance' }, stepBar(o.steps, def.sitDowns), currencyAmount('snags', def.price, { suffix: ' next' }))]
-        : []),
-    ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-sponsor-why': '' } })] : []),
-    ...(lunch ? [el('span', { class: 'nrl-spon-row nrl-spon-note', text: lunch, attrs: { 'data-sponsor-lunch': '' } })] : []));
-    node.addEventListener('click', () => {
-      selected = def.id;
-      message = '';
-      render();
-      if (o.signed && !drop.disabled) drop.focus();
+    const node = cardFace({
+      family: 'Club',
+      type: 'Sponsor',
+      title: def.name,
+      artTag: def.what,
+      iconPath: SPONSOR_ICONS[def.id],
+      facts: [[pay]],
+      ...(gives.perk ? { effect: gives.perk } : {}),
+      ...(hasSteps ? { price: sitDownPrice(def) } : {}),
+      ...(signed ? { promise: signed } : {}),
+      // Sponsor unlocks use the amber reason panel, like the other sit-down refusals.
+      ...(why ? { availability: { kind: 'refused', reason: why } } : {}),
+      description: [def.what, pay, gives.perk, gives.gear,
+        signed ? `${signed}. Manage sign.` : hasSteps ? `${o.steps} of ${plural(def.sitDowns, 'sit-down')}` : null,
+        lunch].filter(Boolean).join(' · '),
+    }, {
+      selected: def.id === selected,
+      onSelect: () => {
+        selected = def.id;
+        message = '';
+        render(def.id);
+        if (o.signed && !drop.disabled) drop.focus();
+      },
     });
+    node.setAttribute('data-sponsor', def.id);
+    node.setAttribute('data-sponsor-state', o.signed ? 'signed' : o.block?.reason ?? 'open');
+    node.querySelector('.nrl-cardpart-facts')?.setAttribute('data-sponsor-pays', '');
+    node.querySelector('.nrl-cardpart-effect')?.setAttribute('data-sponsor-perk', '');
+    node.querySelector('.nrl-cardpart-reason')?.setAttribute('data-sponsor-why', '');
+    node.querySelector('.nrl-cardpart-promise')?.setAttribute('data-sponsor-signed', '');
+    if (hasSteps) node.querySelector('.nrl-cardpart-foot')?.prepend(stepBar(o.steps, def.sitDowns));
+    const body = node.querySelector('.nrl-cardpart-body');
+    if (gives.gear && def.gear) body?.append(el('span', { class: 'nrl-cardpart-effect', text: gives.gear, attrs: { 'data-sponsor-gear': def.gear } }));
+    if (signed) body?.append(el('span', { class: 'nrl-spon-manage', text: 'Manage sign ▸' }));
+    if (lunch) body?.append(el('span', { class: 'nrl-cardpart-hint', text: lunch, attrs: { 'data-sponsor-lunch': '' } }));
     if (lunchBy === undefined) return node;
     const view = button('View lunch offer', () => {
       selected = def.id;
@@ -293,7 +311,7 @@ export function openSponsorsScreen(): HTMLElement | null {
       el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'A signed sponsor stays signed until you take its sign down. It pays from the next match that kicks off, and its perk starts at once.' }));
   }
 
-  function render(): void {
+  function render(focusSponsor?: SponsorId): void {
     const s = getState();
     if (!clubLoopOn(s)) return;
     const spaces = signSpaces(s);
@@ -307,20 +325,22 @@ export function openSponsorsScreen(): HTMLElement | null {
     const lunch = s.clubLoop.missions.offers.find(o => o.missionId === 'longLunch');
     const lunchBy = lunch ? offerLastWeek(s, lunch) : 0;
     const host = lunchBy >= s.week ? lunchOfferSponsor(lunch?.why) : null;
+    const scrollTop = list.scrollTop;
+    const focused = focusSponsor ?? document.activeElement?.getAttribute('data-sponsor');
     list.replaceChildren(
       ...(spaces ? [] : [el('p', { class: 'nrl-spon-noboard', text: NO_BOARD_TEXT, attrs: { 'data-sponsors-noboard': '' } })]),
-      ...options.map(o => tile(o, s, base, paid.get(o.sponsor.id), o.sponsor.id === host && !o.signed ? lunchBy : undefined)));
+      ...options.map(o => sponsorCard(o, s, base, paid.get(o.sponsor.id), o.sponsor.id === host && !o.signed ? lunchBy : undefined)));
     const picked = selected ? options.find(o => o.sponsor.id === selected) : undefined;
     const held = sitDownHeldProblem(s);
     const open = picked && !picked.block;
-    summary.replaceChildren(...(picked && open ? [
-      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), currencyAmount('snags', picked.sponsor.price)),
-      el('span', { class: 'nrl-drills-sumline', attrs: { 'data-sponsors-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
-        currencyAmount('snags', Math.max(0, s.clubLoop.snags - picked.sponsor.price))),
-      el('span', { class: 'nrl-drills-sumline nrl-num', attrs: { 'data-sponsors-after': '' } },
+    summary.replaceChildren(...(picked ? [el('strong', { text: picked.sponsor.name }), ...(open ? [
+      el('span', { class: 'nrl-num', attrs: { 'data-sponsors-after': '' } },
         `${picked.steps} of ${picked.sponsor.sitDowns} → ${picked.steps + 1} of ${picked.sponsor.sitDowns}${picked.steps + 1 >= picked.sponsor.sitDowns ? ' · signs' : ''}`),
-    ] : picked ? [el('span', { class: 'nrl-drills-sumlabel', text: picked.sponsor.name })]
-      : [el('span', { class: 'nrl-drills-sumlabel', text: 'One sit-down a week. Pick a sponsor.' })]));
+      priceBadge(sitDownPrice(picked.sponsor), 'long'),
+      el('span', { class: 'nrl-drills-sumline', attrs: { 'data-sponsors-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after' }),
+        currencyAmount('snags', s.clubLoop.snags - picked.sponsor.price)),
+    ] : [])] : ['One sit-down a week. Pick a sponsor.']));
+    gag.textContent = picked ? SPONSOR_GAGS[picked.sponsor.id] : '';
     const dropHeld = picked?.signed ? signDownHeldProblem(s) : null;
     const why = picked?.signed ? dropHeld?.message ?? SPONSOR_SIGNED_LINES[picked.sponsor.id]
       : picked?.block?.reason === 'no-board' ? NO_BOARD_TEXT
@@ -333,6 +353,8 @@ export function openSponsorsScreen(): HTMLElement | null {
     drop.disabled = !!dropHeld;
     status.textContent = message || (why ?? '');
     status.classList.toggle('nrl-drills-warn', !!message || !!dropHeld || (!!why && !picked?.signed));
+    list.scrollTop = scrollTop;
+    if (focused) list.querySelector<HTMLElement>(`[data-sponsor="${focused}"]`)?.focus({ preventScroll: true });
   }
 
   function review(): void {
@@ -452,9 +474,9 @@ export function openSponsorsScreen(): HTMLElement | null {
   }
 
   const screen = el('div', { class: 'nrl-screen nrl-drills nrl-sponsors', attrs: { 'data-sponsors-screen': '' } },
-    screenHead(SPONSORS_TITLE, { sub, controls: [sit, build, drop] }),
-    bar,
-    el('div', { class: 'nrl-drills-body nrl-spon-body' }, info, list));
+    screenHead(SPONSORS_TITLE, { sub }),
+    el('div', { class: 'nrl-drills-body nrl-spon-body' }, info, list),
+    bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'sponsors');
   render();
@@ -482,25 +504,58 @@ const SUPPORTERS_INFO_CSS = `
 
 /** The Drills screen's two columns: the board and the bank (scrolls), then the eight sponsors. */
 export const SPONSORS_CSS = `
-.nrl-spon-body { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-.nrl-spon-invited { display: grid; gap: 4px; }
-.nrl-spon-invited > .nrl-btn { justify-self: start; }
-.nrl-spon-tile .nrl-spon-row, .nrl-spon-tile .nrl-drills-why { grid-column: 1 / -1; }
-.nrl-spon-tile .nrl-drills-effect { white-space: nowrap; color: var(--nrl-text); font-family: var(--nrl-f-num); }
-.nrl-spon-gag { font-size: 0.75rem; font-style: italic; color: var(--nrl-text-2); line-height: 1.25; }
-.nrl-spon-perk { font-size: 0.75rem; line-height: 1.25; }
-.nrl-spon-state { font-size: 0.75rem; font-weight: 700; color: var(--nrl-pos, var(--nrl-accent)); }
-.nrl-spon-manage { justify-self: start; font-size: 0.8125rem; font-weight: 700; color: var(--nrl-accent); }
-.nrl-spon-bar { display: inline-flex; align-items: center; gap: 6px; }
+.nrl-sponsors .nrl-drills-bank { flex-wrap: wrap; }
+.nrl-sponsors .nrl-screen-titles { flex-wrap: wrap; column-gap: 10px; row-gap: 2px; }
+.nrl-spon-body { grid-template-columns: minmax(0, 24%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.nrl-spon-cards {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 148px);
+  align-content: start;
+  align-items: start;
+  gap: 16px 10px;
+  padding: 16px 6px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 16px 0 6px;
+}
+.nrl-spon-invited { display: grid; min-width: 0; gap: 4px; }
+.nrl-spon-invited > .nrl-btn { font-size: .75rem; }
+.nrl-spon-gag { margin: 0; font-size: .75rem; font-style: italic; color: var(--nrl-text-2); line-height: 1.25; }
+.nrl-spon-gag:empty { display: none; }
+.nrl-spon-cards [data-sponsor-signed] { color: var(--nrl-pos); }
+.nrl-spon-manage { font-weight: 700; color: var(--nrl-accent); }
+.nrl-spon-bar { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: .625rem; }
 .nrl-spon-pips { display: inline-flex; gap: 2px; }
-.nrl-spon-pips i { width: 10px; height: 6px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--nrl-outline, var(--nrl-line)); }
-.nrl-spon-pips i.nrl-spon-pip-on { background: var(--nrl-accent); box-shadow: none; }
-.nrl-drills-locked .nrl-spon-gag, .nrl-drills-locked .nrl-spon-perk { opacity: 0.55; }
-.nrl-spon-noboard { margin: 0 0 2px; font-size: 0.8125rem; font-weight: 600; color: var(--nrl-neg); line-height: 1.3; flex: 0 0 auto; }
-.nrl-spon-note { color: var(--nrl-text-2); font-size: 0.75rem; }
+.nrl-spon-pips i { width: 9px; height: 6px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--nrl-outline, var(--nrl-line)); }
+.nrl-spon-pips i.nrl-spon-pip-on { background: var(--nrl-cardpart-family); box-shadow: none; }
+.nrl-spon-noboard { grid-column: 1 / -1; margin: 0; font-weight: 600; color: var(--nrl-neg); line-height: 1.3; }
+.nrl-spon-note { color: var(--nrl-text-2); font-size: .75rem; }
 .nrl-spon-gives { align-items: baseline; }
 .nrl-spon-gives > span:last-child { text-align: right; }
-.nrl-sponsors .nrl-screen-tools > .nrl-btn[hidden] { display: none; }
+.nrl-spon-action {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--nrl-line);
+}
+.nrl-spon-action-copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.nrl-spon-action .nrl-drills-status { margin: 0; }
+.nrl-spon-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.nrl-spon-action > .nrl-btn, .nrl-spon-invited > .nrl-btn {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+}
+.nrl-spon-action > .nrl-btn[hidden] { display: none; }
+@media (max-width: 480px) {
+  .nrl-spon-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, min(24%, 120px)) minmax(0, 1fr); gap: 4px; }
+  .nrl-spon-action > .nrl-btn { max-width: 9.5rem; }
+}
 .nrl-spon-drop-lines { display: flex; flex-direction: column; gap: 4px; }
 .nrl-spon-drop-lines > p { margin: 0; }
 `;

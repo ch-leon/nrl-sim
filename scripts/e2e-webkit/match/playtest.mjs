@@ -58,11 +58,12 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
+        // Seed 1 on the 80m field: the planted take is the kickoff (tick 120), the contested one at tick 5362.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
           return cue?.arrivesTick === s.tick && cue.players.length === (contested ? 2 : 1)
             && s.players.some(p => p.aerialCatchTick === s.tick) && s.ball.holder;
-        }, 4000);
+        }, 6000);
         const holder = r.cur.ball.holder;
         if (!holder || r.cur.players.find(p => p.side === holder.side && p.slot === holder.slot)?.aerialCatchTick !== r.tick) return ['no fielded high kick'];
         const actor = scene.players[holder.side][holder.slot];
@@ -236,12 +237,12 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=2&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=6&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(2); // Grubber gathered on the last bounce at tick 1931.
+      ctrl.reseed(6); // 80m field: grubber gathered on the last bounce at tick 1721 (seed 2 has none on 80m).
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];

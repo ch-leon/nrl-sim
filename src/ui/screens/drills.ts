@@ -1,9 +1,7 @@
 // src/ui/screens/drills.ts — the Drills screen (#965, docs/specs/club-loop-stage-1.md).
 // Opened from Squad's ⋯. The coach picks one drill and one to three players; each
 // player shows his stat (or injury weeks) before and after to one decimal, and the
-// bar under the header shows the session price and the balance left. RUN DRILL and
-// CLEAR sit in the header, as other sheets' controls do: the bottom of a sheet is
-// where the week's toasts land, and a toast there would take the tap. RUN DRILL asks to confirm
+// bottom bar shows the session price and the balance left. RUN DRILL asks to confirm
 // with the preview captureDrillPreview took; Confirm hands it to confirmDrill,
 // which applies it only if nothing moved, then the gains applied show. A locked
 // drill names its building, an unaffordable one what it is short, and a player
@@ -20,7 +18,8 @@ import {
   type DrillBlock, type DrillPlayerPreview, type DrillPreview,
 } from '../../systems/drills';
 import { focusLabel } from '../../systems/training';
-import { balanceRow, currencyAmount, ensureLoopStyles, SHOWN_CURRENCIES } from '../clubLoop';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
+import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { ensureScreenStyles, posShort } from './recruit';
 
@@ -48,10 +47,22 @@ function changeText(p: DrillPlayerPreview): string {
   return p.stat ? `${one(p.before)} → ${one(p.after)}` : `Out ${p.before} wk → ${p.after ? `${p.after} wk` : 'fit'}`;
 }
 
-/** The price; where a sponsor's perk changed it (#1021), the usual figure struck through beside the new one. */
-function priceRow(cost: Readonly<Record<string, number>>, was?: Readonly<Record<string, number>> | null): HTMLElement {
-  return el('span', { class: 'nrl-loop-balance' }, ...SHOWN_CURRENCIES.filter(c => (cost[c] ?? 0) > 0)
-    .map(c => currencyAmount(c, cost[c]!, { was: was && was[c] !== cost[c] ? was[c]! : null })));
+const DRILL_ART: Record<DrillId, string> = {
+  chaseTheUte: 'M4 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 16v-5l3-4h7v4h8l2 3v2',
+  hotPotato: 'M5 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0M12 7v10M8 3c1 1 1 2 0 3M16 3c-1 1-1 2 0 3',
+  milkCrateMaxOut: 'M5 8h14v12H5zM5 12h14M5 16h14M9 8v12M15 8v12',
+  stairwellOfRegret: 'M3 20h6v-5h5v-5h5V5h3',
+  pauseItThereGaz: 'M3 5h18v12H3zM8 21h8M12 17v4M10 8v6M14 8v6',
+  puntItPastTheBins: 'M4 20c4-12 10-16 16-16M16 4h4v4',
+  iceBaths: 'M3 15c2 0 2-2 4.5-2s2.5 2 5 2 2.5-2 4.5-2 2.5 2 4 2M3 19c2 0 2-2 4.5-2s2.5 2 5 2 2.5-2 4.5-2 2.5 2 4 2M12 3c2 3 3 4 3 5.5a3 3 0 0 1-6 0C9 7 10 6 12 3z',
+};
+
+/** Use the current quote, including the usual price when a sponsor changes it. */
+function cardPrice(cost: DrillPreview['cost'], was?: DrillPreview['usualCost'] | null): CardCurrencyAmount[] {
+  return SHOWN_CURRENCIES.filter(c => cost[c] > 0).map(currency => ({
+    kind: 'currency', currency, amount: cost[currency],
+    ...(was && was[currency] !== cost[currency] ? { was: was[currency] } : {}),
+  }));
 }
 
 let selectedDrill: DrillId | null = null;
@@ -60,7 +71,7 @@ let selectedDrill: DrillId | null = null;
 export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensureScreenStyles();
-  ensureLoopStyles();
+  ensureCardPartStyles();
   ensureDrillStyles();
 
   let picked: string[] = [];
@@ -70,37 +81,48 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   if (activeDrill && !drillDef(activeDrill)) activeDrill = null;
 
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank' });
-  const drillsCol = el('div', { class: 'nrl-drills-list', attrs: { role: 'radiogroup', 'aria-label': 'Drills' } });
-  const playersCol = el('div', { class: 'nrl-drills-players', attrs: { 'aria-label': 'Players' } });
-  const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', 'data-drills-status': '' } });
+  const drillsCol = el('div', { class: 'nrl-drills-list', attrs: { role: 'group', 'aria-label': 'Drills' } });
+  const playersCol = el('div', { class: 'nrl-drills-players', attrs: { role: 'group', 'aria-label': 'Players' } });
+  const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', id: 'nrl-drills-status', 'data-drills-status': '' } });
   const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-drills-summary': '' } });
   const run = button('Run drill', () => review(), { class: 'nrl-btn-primary nrl-drills-run' });
   run.setAttribute('data-drills-run', '');
+  run.setAttribute('aria-describedby', 'nrl-drills-status');
   const clear = button('Clear', () => { picked = []; message = ''; render(); }, { class: 'nrl-btn-outline' });
   clear.setAttribute('data-drills-clear', '');
-  const bar = el('div', { class: 'nrl-drills-bar' }, summary, status);
+  const selection = el('strong', { class: 'nrl-drills-selection' });
+  const bar = el('div', { class: 'nrl-drills-bar' },
+    el('div', { class: 'nrl-drills-bar-info' }, selection, summary, status),
+    el('div', { class: 'nrl-drills-actions' }, clear, run));
 
-  function drillTile(drill: DrillDef): HTMLElement {
+  function drillCard(drill: DrillDef): HTMLElement {
     const s = getState();
     const unlocked = drillUnlocked(s.facilities, drill);
     const why = drillLockText(s, drill);
-    const on = drill.id === activeDrill;
-    const price = drillPriceView(drill, drillClub(s));
-    const tile = el('button', {
-      class: `nrl-drills-drill${on ? ' nrl-drills-on' : ''}${unlocked ? '' : ' nrl-drills-locked'}`,
-      attrs: { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-drill': drill.id, ...(unlocked ? {} : { 'aria-disabled': 'true', 'data-drill-locked': '' }) },
-    },
-    el('span', { class: 'nrl-drills-name', text: drill.name }),
-    el('span', { class: 'nrl-drills-effect', text: drillEffectText(drill) }),
-    priceRow(price.cost, price.was),
-    ...(why ? [el('span', { class: 'nrl-drills-why', text: why, attrs: { 'data-drill-why': '' } })] : []));
-    tile.addEventListener('click', () => {
-      if (!unlocked) { message = `${drill.name}: build a ${FACILITY_CATALOG[drill.building].name} to unlock it.`; render(); return; }
-      if (activeDrill !== drill.id) { activeDrill = selectedDrill = drill.id; picked = []; }
-      message = '';
-      render();
+    const building = FACILITY_CATALOG[drill.building].name;
+    const effect = drillEffectText(drill);
+    const { cost, was } = drillPriceView(drill, drillClub(s));
+    const card = cardFace({
+      family: 'Matchday', type: 'Drill', title: drill.name, artTag: building,
+      iconPath: DRILL_ART[drill.id], effect, description: `${building}. ${effect}`,
+      promise: `1–${DRILL_MAX_PLAYERS} players`, price: cardPrice(cost, was),
+      // A missing building still shows what the drill will cost, like other refusals.
+      ...(why ? { availability: { kind: 'refused', reason: why } } : {}),
+    }, {
+      selected: drill.id === activeDrill,
+      onSelect: () => {
+        // A locked drill only says what to build; the drill and the players already picked stay.
+        if (unlocked && activeDrill !== drill.id) { activeDrill = drill.id; picked = []; }
+        if (unlocked) selectedDrill = drill.id;
+        message = unlocked ? '' : `${drill.name}: build a ${building} to unlock it.`;
+        render();
+        drillsCol.querySelector<HTMLElement>(`[data-drill="${drill.id}"]`)?.focus({ preventScroll: true });
+      },
     });
-    return tile;
+    card.setAttribute('data-drill', drill.id);
+    if (!unlocked) card.setAttribute('data-drill-locked', '');
+    card.querySelector('.nrl-cardpart-reason')?.setAttribute('data-drill-why', '');
+    return card;
   }
 
   function playerRow(player: Player, block: DrillBlock | null, drill: DrillDef): HTMLElement {
@@ -122,13 +144,14 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
         ...(change!.stat && change!.after >= (player.ceilings[change!.stat] ?? Infinity)
           ? [el('span', { class: 'nrl-drills-cap', text: ' · ceiling', attrs: { 'data-drill-reaches-ceiling': '' } })] : [])));
     row.addEventListener('click', () => {
-      if (block) { message = `${player.name}: ${drillBlockText(block, drill)}.`; render(); return; }
-      // Read the picks as they are now, not as they were when this row was drawn.
-      if (picked.includes(player.id)) picked = picked.filter(id => id !== player.id);
-      else if (picked.length >= DRILL_MAX_PLAYERS) { message = `${DRILL_MAX_PLAYERS} is the most a session takes. Untick one first.`; render(); return; }
-      else picked = [...picked, player.id];
       message = '';
+      if (block) message = `${player.name}: ${drillBlockText(block, drill)}.`;
+      // Read the picks as they are now, not as they were when this row was drawn.
+      else if (picked.includes(player.id)) picked = picked.filter(id => id !== player.id);
+      else if (picked.length >= DRILL_MAX_PLAYERS) message = `${DRILL_MAX_PLAYERS} is the most a session takes. Untick one first.`;
+      else picked = [...picked, player.id];
       render();
+      playersCol.querySelector<HTMLElement>(`[data-drill-player="${player.id}"]`)?.focus({ preventScroll: true });
     });
     return row;
   }
@@ -137,11 +160,12 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const s = getState();
     if (!clubLoopOn(s)) return;
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
-    drillsCol.replaceChildren(...DRILLS.map(drillTile));
+    drillsCol.replaceChildren(...DRILLS.map(drillCard));
     const drill = activeDrill ? drillDef(activeDrill) : undefined;
     const club = drillClub(s);
-    if (!drill) {
-      playersCol.replaceChildren(el('p', { class: 'nrl-screen-empty', text: 'Pick a drill to see who’s up for it.' }));
+    if (!drill || !drillUnlocked(club.facilities, drill)) {
+      picked = [];
+      playersCol.replaceChildren();
     } else {
       const candidates = drillCandidates(club, drill.id);
       // Gone from the squad, or now blocked (an injury, a camp): off the selection.
@@ -156,18 +180,18 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     }
     // The bar: price and what is left, or what stops the session.
     const price = drill ? drillPriceView(drill, club) : null;
-    const cost = price?.cost ?? null;
     const held = drillHeldProblem(s);
     const lock = drill ? drillLockText(s, drill) : null;
-    summary.replaceChildren(...(drill && cost ? [
-      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(cost, price!.was)),
+    selection.textContent = drill ? `${drill.name} · ${picked.length} ${picked.length === 1 ? 'player' : 'players'}` : '';
+    summary.replaceChildren(...(price ? [
+      el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceBadge(cardPrice(price.cost, price.was), 'long')),
       el('span', { class: 'nrl-drills-sumline', attrs: { 'data-drills-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
-        balanceRow({ electrolytes: s.clubLoop.electrolytes - cost.electrolytes, smarts: s.clubLoop.smarts - cost.smarts, snags: s.clubLoop.snags })),
-    ] : [el('span', { class: 'nrl-drills-sumlabel', text: 'One drill, one to three players, one price.' })]));
-    const why = held?.message ?? lock ?? (drill && !picked.length ? 'Pick one to three players.' : null);
+        balanceRow({ electrolytes: s.clubLoop.electrolytes - price.cost.electrolytes, smarts: s.clubLoop.smarts - price.cost.smarts, snags: s.clubLoop.snags })),
+    ] : []));
+    const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
-    status.textContent = message || (drill ? why ?? '' : '');
+    status.textContent = message || why || '';
     status.classList.toggle('nrl-drills-warn', !!message || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
 
@@ -208,7 +232,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
         el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
           el('span', { class: 'nrl-pos', text: p.stat ? ` ${gainText(p.gain)}` : '' }))))),
       el('div', { class: 'nrl-drills-summary' },
-        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceRow(preview.cost, preview.usualCost)),
+        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceBadge(cardPrice(preview.cost, preview.usualCost), 'long')),
         el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }), balanceRow(preview.balanceAfter))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm));
@@ -235,10 +259,9 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   }
 
   const lead = back ? [backButton(backLabel, back)] : [];
-  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '' } },
-    screenHead('Drills', { lead, sub, controls: [clear, run] }),
-    bar,
-    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol));
+  const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
+    screenHead('Drills', { lead, controls: [sub] }),
+    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, off, 'squad');
   render();
@@ -255,7 +278,6 @@ export function ensureDrillStyles(): void {
   document.head.appendChild(style);
 }
 
-/** Two columns on a phone on its side: the drills, then who can take the one picked. Each scrolls; the header and the bar under it hold still. */
 export const DRILLS_CSS = `
 .nrl-drills-bank { display: flex; align-items: center; gap: 6px; -webkit-line-clamp: unset; min-width: 0; }
 .nrl-drills-bank-label, .nrl-drills-sumlabel { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); }
@@ -306,5 +328,34 @@ export const DRILLS_CSS = `
 @media (max-height: 340px) {
   .nrl-drills-drill, .nrl-drills-player { padding: 4px 8px; }
   .nrl-drills .nrl-screen-head { margin-bottom: 4px; }
+}
+
+
+/* The card catalogue and its bottom bar belong only to Drills. Sponsors and
+   Supporters still use the list rules above, and several screens use the dialog. */
+[data-drills-screen] .nrl-screen-tools { overflow: visible; }
+[data-drills-screen] .nrl-drills-bank { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 0 1 auto; overflow: visible; }
+[data-drills-screen] .nrl-drills-bank .nrl-loop-balance, [data-drills-screen] .nrl-drills-bar .nrl-loop-balance { flex-wrap: wrap; }
+[data-drills-screen] .nrl-drills-body { display: block; overflow: auto; overscroll-behavior: contain; }
+[data-drills-screen] .nrl-drills-list {
+  --nrl-drill-card-width: 148px;
+  display: grid; grid-template-columns: repeat(auto-fit, var(--nrl-drill-card-width)); gap: 14px 10px;
+  padding: 14px 6px 8px; overflow: visible;
+}
+[data-drills-screen] [data-drill] { --nrl-cardpart-size: var(--nrl-drill-card-width); }
+[data-drills-screen] .nrl-drills-list .nrl-cardpart-reason { margin-block-start: auto; }
+[data-drills-screen] .nrl-drills-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); padding: 4px 6px 6px; overflow: visible; }
+[data-drills-screen] .nrl-drills-players:empty { display: none; }
+[data-drills-screen] .nrl-drills-phead { position: static; grid-column: 1 / -1; }
+[data-drills-screen] .nrl-drills-on { box-shadow: inset 0 0 0 2px #b8e64a; }
+[data-drills-screen] .nrl-drills-change { white-space: normal; text-align: right; }
+[data-drills-screen] .nrl-drills-bar { gap: 4px 12px; border-top: 1px solid var(--nrl-line); padding-top: 6px; margin-bottom: 0; }
+.nrl-drills-bar-info { flex: 1 1 210px; min-width: 0; }
+.nrl-drills-selection { display: block; }
+.nrl-drills-selection:empty { display: none; }
+[data-drills-screen] .nrl-drills-bar .nrl-btn { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 450px) {
+  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 118px; }
+  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 166px; }
 }
 `;

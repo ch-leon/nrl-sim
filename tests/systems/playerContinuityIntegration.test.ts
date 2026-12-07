@@ -41,7 +41,7 @@ function roundTrip(): GameState {
 
 describe('player continuity through registered runtime hooks', () => {
   it.each(['au', 'uk'] as const)('keeps the %s recruit through sale, an opposing match, discovery, expiry, retirement and reload', pack => {
-    createNewGame('Continuity integration', 572, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+    createNewGame('Continuity integration', 572, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
     initLeague(getState());
     setState({ preseason: 0, money: 1_000_000 });
     registerAllSystems();

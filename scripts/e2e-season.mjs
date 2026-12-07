@@ -132,10 +132,11 @@ const NAV_VIA = { lineup: ['squad', '[data-squad-view="pitch"]'], recruit: ['squ
  * inside the sheet that holds it, or OFFICE then its tile. A tab tapped while its
  * own sheet is open closes it (the dock is a toggle), so an open sheet is left as is.
  */
-/** On the Squad sheet's pitch: List in its header, for the list (keyed 'squad'). */
+/** Select List, which shares its screen key with Cards. */
 const squadList = async () => {
   await page.waitForSelector('.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])');
-  if (await sheetOpen('lineup')) await press(page.locator('[data-squad-view="list"]').first());
+  const list = page.locator('[data-squad-view="list"]').first();
+  if (await list.getAttribute('aria-pressed') !== 'true') await press(list);
   await page.waitForSelector('.nrl-screen-region[data-screen-key="squad"]');
 };
 /** The match's one speed button (SuperCOOKED 40) to `speed`: each tap moves it on, 1× → 2× → 4× → 8× → 1×. */
@@ -145,7 +146,10 @@ const matchSpeed = async (speed) => {
   if ((await b.getAttribute('data-speed')) !== String(speed)) throw new Error(`the speed button reads ×${await b.getAttribute('data-speed')}, not ×${speed}`);
 };
 const navTo = async (id) => {
-  if (await sheetOpen(id)) return;
+  if (await sheetOpen(id)) {
+    if (id === 'squad') await squadList();
+    return;
+  }
   if (NAV_VIA[id]) {
     await navTo(NAV_VIA[id][0]);
     await tap(NAV_VIA[id][1]);
@@ -157,7 +161,7 @@ const navTo = async (id) => {
     // Its tab is lit for another of its sheets (Squad for Lineup, League for the ladder): a tap would close that.
     if ((await tab.first().getAttribute('aria-current')) === 'page' && (await page.locator('.nrl-screen-region').count())) await goHome();
     await press(tab.first());
-    // SQUAD opens the view last used (SuperCOOKED 30–31): the pitch is keyed 'lineup', the list 'squad'.
+    // The season walk reads List rows.
     if (id === 'squad') await squadList();
     return;
   }
@@ -475,7 +479,7 @@ async function play() {
     window.Worker = class extends Base {
       constructor(url, opts) {
         super(url, opts);
-        this.slowed = /^match-background(?:--field-(?:80|60))?$/.test(opts?.name ?? '');
+        this.slowed = /^match-background(?:--field-(?:100|80|60))?$/.test(opts?.name ?? '');
       }
       postMessage(...args) {
         const ms = this.slowed ? window.__nrlWorkerDelayMs ?? 0 : 0;
@@ -500,21 +504,21 @@ async function play() {
 
   await step('title', async (rec) => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
+    await page.waitForSelector('[data-nrl-clubname]');
     // N7 (#182): the build label on the title screen, "Build <date> <sha>".
     const label = (await page.locator('[data-nrl-build]').first().textContent().catch(() => null))?.trim();
     if (label === undefined || label === null) return 'no build label on the title screen';
     if (!/^Build \S+/.test(label)) throw new Error(`build label reads "${label}"`);
     rec.notes.push(label);
     // N14 (#263): the colour swatches are a finger's size on a touch screen (the new club's Club step).
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     const sw = await smallestBox('[data-nrl-primary], [data-nrl-secondary]');
     if (sw) rec.notes.push(`swatches ${sw.w}×${sw.h}`);
     if (tooSmall(sw)) throw new Error(`title swatches ${sw.w}×${sw.h}, under ${TOUCH_MIN}px on touch`);
   });
   await step('new-game', async () => {
     await page.fill('[data-nrl-clubname]', 'Phone Test FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
     await tap('[data-nrl-league-confirm]');
@@ -599,9 +603,11 @@ async function play() {
     if (await go.isDisabled()) throw new Error(`Build here disabled: ${(await go.textContent())?.trim()}`);
     await press(go);
   };
-  await step('build-menu', async () => { await navTo('build'); await page.waitForSelector('.nrl-build-row'); });
+  await step('build-menu', async () => { await navTo('build'); await page.waitForSelector('[data-build-card]'); });
   await step('build-placing', async () => {
-    await press(page.locator('.nrl-build-row:not(.nrl-build-row-disabled)', { hasText: 'Training Paddock' }));
+    // Build opens in Cards (#1115): pick the card, then Place it.
+    await press(page.locator('[data-build-card="trainingPaddock"]'));
+    await press(page.locator('[data-place-facility="trainingPaddock"]'));
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await wait(500);
   });
@@ -609,7 +615,8 @@ async function play() {
   await step('built-paddock', async () => { await press(page.locator('.nrl-placebar [data-place-go]')); await wait(2200); }, { quietToasts: true });
   await step('build-second', async () => {
     await navTo('build');
-    await press(page.locator('.nrl-build-row:not(.nrl-build-row-disabled)', { hasText: 'Canteen' }));
+    await press(page.locator('[data-build-card="canteen"]'));
+    await press(page.locator('[data-place-facility="canteen"]'));
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await wait(500);
     await aimThenGo(...spotB);
@@ -1191,13 +1198,14 @@ async function play() {
   await step('staff-hire', async (rec) => {
     await navTo('staff');
     await wait(300);
-    const row = page.locator('.nrl-staff-row[data-staff="welfare"]');
-    if (!(await row.count())) return 'no Staff section on this build';
-    const hire = row.locator('.nrl-btn:has-text("Hire")');
+    const card = page.locator('[data-staff-card="welfare"]');
+    if (!(await card.count())) return 'no Staff section on this build';
+    await press(card);
+    const hire = page.locator('[data-staff-action="welfare"]:has-text("Hire")');
     if (!(await hire.count())) return 'the Welfare Manager is already hired';
     await hire.scrollIntoViewIfNeeded();
     await press(hire);
-    await page.waitForSelector('.nrl-staff-row[data-staff="welfare"] .nrl-btn:has-text("Release")', { timeout: 5000 });
+    await page.waitForSelector('[data-staff-action="welfare"]:has-text("Release")', { timeout: 5000 });
     const staff = await page.evaluate(() => window.__nrlState().staff);
     const welfare = staff.find((m) => m.role === 'welfare');
     if (!welfare) throw new Error('Hire tapped but no Welfare Manager in the state');

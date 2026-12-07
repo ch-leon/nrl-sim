@@ -295,12 +295,12 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   const feed = next.matchIncome.reduce((n, r) => n + (r.receipt?.sponsors && !delivered.has(r.id) ? sponsorMatchElectrolytes(r.receipt.sponsors) : 0), 0);
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
-    // Gear (#1012), the derby quest (#1018) and the pizza shop's feed (#1021) are saved with the result that earned them.
+    // Gear (#1012), the league-wins quest (#1018) and the pizza shop's feed (#1021) are saved with the result that earned them.
     // Only those parts move: a late commit never hands back Electrolytes spent since the result.
     ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || next.clubLoop.gear !== before.clubLoop.gear || feed ? { clubLoop: { ...before.clubLoop,
       sponsors: next.clubLoop.sponsors, gear: next.clubLoop.gear, electrolytes: before.clubLoop.electrolytes + feed } } : {}),
     ...matchIncomePatch(next), ...extra });
-  // The derby won: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
+  // The league-wins quest is complete: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
   for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);
   const sponsor = next.cardWeek?.sponsorResult;
   if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {

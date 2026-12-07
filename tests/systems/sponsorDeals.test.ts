@@ -1,3 +1,5 @@
+// The played final uses the 100m match witness.
+import '../helpers/onField100';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -270,7 +272,7 @@ describe('sponsor deals', () => {
     advanceWeeks(ownLeagueFixture().slot! - getState().week);
     // A 10-player start has one bench man, who would step into the nine for the suspended starter; give the club two spare men on the bench.
     const base = getState();
-    const spare = base.squad.slice(0, 2).map((p, n) => ({ ...p, id: `depth-${n}`, name: `Depth ${n}` }));
+    const spare = base.squad.slice(0, 2).map(({ catalogueId: _catalogueId, ...p }, n) => ({ ...p, id: `depth-${n}`, name: `Depth ${n}` }));
     const state = { ...base, squad: [...base.squad, ...spare], lineup: { ...base.lineup, bench: [...base.lineup.bench, ...spare.map(p => p.id)] } };
     const [starter, late] = state.lineup.starters;
     const available = state.squad.map(p => p.id === late ? { ...p, suspendedWeeks: 1 } : p);
@@ -301,7 +303,20 @@ describe('sponsor deals', () => {
       speed: 92, handling: 92, kicking: 92, strength: 92, stamina: 92, footyIQ: 92,
     } })) });
     const last = start.competitions!.calendar!.slots.length;
-    advanceWeeks(last - 1);
+    // Settle each preceding result through the real match hooks. The final is
+    // the match under test and still runs on the full engine below.
+    for (let interval = 1; interval < last; interval++) {
+      let match: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
+      const off = bus.on('match:started', value => { match = value; });
+      try { advanceWeek(); } finally { off(); }
+      if (!match) continue;
+      const home = match.fixture.homeId === start.clubId;
+      bus.emit('match:finished', { fixture: match.fixture, result: {
+        homeScore: home ? 24 : 0, awayScore: home ? 0 : 24, events: [], injuries: [],
+        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+        weather: 'clear', momentumTimeline: [],
+      } });
+    }
     const state = getState();
     const final = leagueSeasonView(state)?.next;
     expect(final?.stageKind).toBe('knockout');

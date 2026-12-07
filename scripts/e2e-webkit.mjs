@@ -1,5 +1,11 @@
+import { runRogueliteOpening } from './e2e-webkit/screens/rogueliteOpening.mjs';
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
+import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
+import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
+import { runCardPlayReview } from './e2e-webkit/screens/cardPlayReview.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
+import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
+import { runLastMatchImpact } from './e2e-webkit/screens/lastMatchImpact.mjs';
 import { runEventOpportunities } from './e2e-webkit/screens/eventOpportunities.mjs';
 import { runIndividualChallenges } from './e2e-webkit/screens/individualChallenges.mjs';
 import { runPlayerAssignments } from './e2e-webkit/screens/playerAssignments.mjs';
@@ -12,8 +18,10 @@ import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runKitBag } from './e2e-webkit/screens/kitBag.mjs';
 import { runDrills } from './e2e-webkit/screens/drills.mjs';
 import { runScouts } from './e2e-webkit/screens/scouts.mjs';
+import { runClubOfferCards } from './e2e-webkit/screens/clubOfferCards.mjs';
 import { runMissions } from './e2e-webkit/screens/missions.mjs';
 import { runSupporters } from './e2e-webkit/screens/supporters.mjs';
+import { runSponsorCards } from './e2e-webkit/screens/sponsorCards.mjs';
 import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // scripts/e2e-webkit.mjs — Safari-shaped checks: long DOM panels (#206, #203) and
 // a phone that opens already upright (#315).
@@ -80,7 +88,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //
 // WebKit comes from WEBKIT_PATH or playwright-core's browser registry
 // (PLAYWRIGHT_BROWSERS_PATH); CI fetches it with `playwright-core install --with-deps webkit`.
-import { runDerby } from './e2e-webkit/screens/derby.mjs';
+import { runCardMotion } from './e2e-webkit/screens/cardMotion.mjs';
+import { runFormerDerby } from './e2e-webkit/screens/derby.mjs';
 import { runUnlocks } from './e2e-webkit/screens/unlocks.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -93,23 +102,27 @@ import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
+import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
+import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
+import { runSquadCards } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
 import { runDockTextSize } from './e2e-webkit/portrait/dockTextSize.mjs';
+import { runDecisionsTraits } from './e2e-webkit/screens/decisionsTraits.mjs';
 import { runPlaytest } from './e2e-webkit/match/playtest.mjs';
 import { runCoachSays } from './e2e-webkit/screens/coachSays.mjs';
 import { runCoachVoice } from './e2e-webkit/screens/coachVoice.mjs';
 import { runOfficeUnlocks } from './e2e-webkit/screens/officeUnlocks.mjs';
 import { runCoachName } from './e2e-webkit/screens/coachName.mjs';
 import { runDifficulty } from './e2e-webkit/screens/difficulty.mjs';
-import { runContentPacks } from './e2e-webkit/screens/contentPacks.mjs';
-import { runTownSetup } from './e2e-webkit/screens/townSetup.mjs';
+import { runClubSetup } from './e2e-webkit/screens/clubSetup.mjs';
 import { FLOW_RUNS, runFlow } from './e2e-webkit/screens/flow.mjs';
 import { runLargeTextTargets } from './e2e-webkit/text/largeTextTargets.mjs';
 import { runLadderForm } from './e2e-webkit/text/ladderForm.mjs';
 import { runLabsControls } from './e2e-webkit/match/labsControls.mjs';
 import { runDevSettings } from './e2e-webkit/portrait/devSettings.mjs';
 import { runCoachCalls } from './e2e-webkit/match/coachCalls.mjs';
+import { runStaffPlaybookCards } from './e2e-webkit/screens/staffPlaybookCards.mjs';
 import { runPlaybook } from './e2e-webkit/screens/playbook.mjs';
 import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 
@@ -119,7 +132,14 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 // in this same order. Each section opens its own contexts and writes its own folder
 // under e2e-output/webkit, so a section plays the same alone as after the others.
 const SECTIONS = [
+  ['runCardMotion', (b) => runCardMotion(b)],
+  ['runCardParts', (b) => runCardParts(b)],
+  ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
+  ['runCardPlayReview', (b) => runCardPlayReview(b)],
+  ['runRogueliteOpening', (b) => runRogueliteOpening(b)],
+  ['runCardTray', (b) => runCardTray(b)],
+  ['runLastMatchImpact', (b) => runLastMatchImpact(b)],
   ['runRoguelite', (b) => runRoguelite(b)],
   ['runLeagueSelection', (b) => runLeagueSelection(b)],
   ['runOpenCupEntry', (b) => runOpenCupEntry(b)],
@@ -132,11 +152,14 @@ const SECTIONS = [
   ['runPlayerSales', (b) => runPlayerSales(b)],
   ['runDrills', (b) => runDrills(b)],
   ['runKitBag', (b) => runKitBag(b)],
+  ['runManagementCards', (b) => runManagementCards(b)],
   ['runScouts', (b) => runScouts(b)],
+  ['runClubOfferCards', (b) => runClubOfferCards(b)],
   ['runMissions', (b) => runMissions(b)],
   ['runSupporters', (b) => runSupporters(b)],
+  ['runSponsorCards', (b) => runSponsorCards(b)],
   ['runSponsors', (b) => runSponsors(b)],
-  ['runDerby', (b) => runDerby(b)],
+  ['runFormerDerby', (b) => runFormerDerby(b)],
   ['runUnlocks', (b) => runUnlocks(b)],
   ['runSize', async (b) => { let f = 0; for (const [W, H] of SIZES) f += await runSize(b, W, H); return f; }],
   ['runPortrait', (b) => runPortrait(b)],
@@ -147,10 +170,12 @@ const SECTIONS = [
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
+  ['runRecruitCards', (b) => runRecruitCards(b)],
+  ['runSquadCards', (b) => runSquadCards(b)],
+  ['runBuildCards', (b) => runBuildCards(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
   ['runDockTextSize', (b) => runDockTextSize(b)],
-  ['runContentPacks', (b) => runContentPacks(b)],
-  ['runTownSetup', (b) => runTownSetup(b)],
+  ['runClubSetup', (b) => runClubSetup(b)],
   ['runFlow', async (b) => { let f = 0; for (const run of FLOW_RUNS) f += await runFlow(b, run); return f; }],
   ['runCoachName', (b) => runCoachName(b)],
   ['runOfficeUnlocks', (b) => runOfficeUnlocks(b)],
@@ -162,6 +187,7 @@ const SECTIONS = [
   ['runCoachCalls', (b) => runCoachCalls(b, [[844, 390]])],
   ['runLabsControls', (b) => runLabsControls(b)],
   ['runDevSettings', (b) => runDevSettings(b)],
+  ['runStaffPlaybookCards', (b) => runStaffPlaybookCards(b)],
   ['runPlaybook', (b) => runPlaybook(b, [[667, 375], [844, 390]])],
   ['runMatchPlays', (b) => runMatchPlays(b, [[844, 390], [667, 375], [568, 320]])],
   ['runLongNames', (b) => runLongNames(b)],
@@ -171,11 +197,16 @@ const SECTIONS = [
  * Every section is in exactly one group; the guard below fails the run otherwise.
  */
 const GROUPS = {
-  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
+  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runBuildCards', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runScouts', 'runMissions', 'runSupporters', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runLongNames'],
+  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runTrials', 'runExpansionIntro', 'runFormerDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runClubSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
+GROUPS.screens.push('runRogueliteOpening');
+
+GROUPS.screens.push('runCardTray', 'runCardPlayReview');
+GROUPS.screens.push('runLastMatchImpact', 'runCardMotion');
+GROUPS.screens.push('runSquadCards');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.
@@ -232,7 +263,7 @@ if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || 
 const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : CARDS_ONLY
-  ? SECTIONS.filter(([n]) => n === 'runCardWeek')
+  ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runEventOpportunities')
   : CHALLENGES_ONLY
@@ -256,7 +287,7 @@ const plan = ROGUELITE_ONLY
   : SUPPORTERS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSupporters')
   : SPONSORS_ONLY
-  ? SECTIONS.filter(([n]) => n === 'runSponsors')
+  ? SECTIONS.filter(([n]) => n === 'runSponsorCards' || n === 'runSponsors')
   : CALLS_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
   : SCRUMS_ONLY
@@ -264,7 +295,7 @@ const plan = ROGUELITE_ONLY
   : DEV_ONLY
     ? SECTIONS.filter(([n]) => n === 'runDevSettings')
   : PLAYBOOK_ONLY
-    ? SECTIONS.filter(([n]) => n === 'runPlaybook')
+    ? SECTIONS.filter(([n]) => n === 'runPlaybook' || n === 'runStaffPlaybookCards')
     : PLAYS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runMatchPlays')
     : CONTROLS_ONLY

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missions as cards</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <button class="bc-btn bc-btn--ghost" aria-label="Back" style="padding: 0 10px">◂</button>
+      <h1 class="bc-h" style="font-size: 20px; flex: 1">Missions</h1>
+      <span class="bc-cur bc-num" style="font-size: 12px"><i class="cur-sm"></i>14 Smarts</span>
+      <span class="bc-cur bc-num" style="font-size: 12px"><i class="cur-sn"></i>34 Snags</span>
+    </header>
+
+    <div style="display: flex; gap: 12px; flex: 1; min-height: 0">
+      <div style="display: flex; gap: 12px; align-items: flex-start; padding-top: 10px">
+        <article class="bc-card fam-club tier-common is-selected"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Mission</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Away 1 wk</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 3v5M12 16v5M3 12h5M16 12h5"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Open the New Roundabout</h3><p class="bc-card__effect">Brings back <b>$3,000</b>.</p><p class="bc-card__hint">Week 9 · 3 weeks left</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Best nine</span><span class="bc-price bc-price--free">Free</span></div>
+        </div></article>
+        <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Mission</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Away 2 wk</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H4zM4 11h16M7 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Two Weeks on the Bush Bus</h3><p class="bc-card__effect">Brings back a recruit in the position you pick.</p><p class="bc-card__hint bc-neg">This week · last chance</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Best nine</span><span class="bc-price"><span class="bc-cur"><i class="cur-sm"></i>16</span></span></div>
+        </div></article>
+        <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Mission</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Away 1 wk</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM8 9V6h8v3M12 13v3"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Show and Tell</h3><p class="bc-card__effect">Brings back <b>+90 supporters</b>. First visit: Nan's Scarf.</p><p class="bc-card__hint">Week 9 · 2 weeks left</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Best nine</span><span class="bc-price"><span class="bc-cur"><i class="cur-sn"></i>45</span></span></div>
+        </div></article>
+        <article class="bc-card fam-club tier-common is-refused"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Mission</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Away 1 wk</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14l-1 9H6zM8 11V8M12 11V6M16 11V8"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">The Long Lunch</h3><p class="bc-card__effect">Two steps of Bolts &amp; All's bar.</p><p class="bc-card__hint">Your best player · week 9</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Best player</span><span class="bc-price"><span class="bc-cur"><i class="cur-sn"></i>40</span></span></div>
+          <p class="bc-card__refusal">Need 6 more Snags</p>
+        </div></article>
+      </div>
+      <aside class="bc-panel" style="flex: 1; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+        <p class="bc-label" style="font-size: 10px">Away now</p>
+        <p class="bc-text2" style="font-size: 11.5px">Nobody's away. The whole squad's home eating the oranges.</p>
+        <p class="bc-label" style="font-size: 10px; margin-top: 6px">Needs</p>
+        <p class="bc-text2" style="font-size: 11.5px">In place: Scout Office.<br>In place: Canteen.</p>
+      </aside>
+    </div>
+  </section>
+
+  <nav class="bc-bar" aria-label="Send">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Open the New Roundabout · away 1 week</b>
+      <span class="bc-muted" style="font-size: 11px">Who: one of your best nine · Price: free · Take it by Week 11</span>
+    </span>
+    <button class="bc-btn bc-btn--ghost">Close</button>
+    <button class="bc-btn bc-btn--primary">Send someone ▸</button>
+  </nav>
+</div>
+</body>
+</html>

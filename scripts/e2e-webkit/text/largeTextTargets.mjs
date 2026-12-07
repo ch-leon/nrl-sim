@@ -125,14 +125,14 @@ export async function runLargeTextTargets(browser) {
 
       await step('new-game', async (rec) => {
         await page.goto(BASE);
-        await page.waitForSelector('[data-nrl-town]');
+        await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate((s) => {
           const st = document.documentElement.style;
           for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
         }, safe);
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.fill('[data-nrl-clubname]', 'Targets FC');
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         await page.locator('[data-nrl-open-all]').check();
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);
@@ -151,6 +151,7 @@ export async function runLargeTextTargets(browser) {
       await step('onboarding-build-undo', async (rec) => {
         await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) settles the bubble
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+        await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');
         await page.locator('.nrl-placebar [data-place-go]').tap(); // the ghost starts on a free spot (#395)
         return undoClear(rec, 'build');
@@ -242,7 +243,7 @@ export async function runLargeTextTargets(browser) {
           // be clipped by the sheet, or a fixed header/footer may cover it.
           tabbed.push(...(await page.evaluate(() => {
             const panel = document.querySelector('.nrl-player-panel');
-            const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait-what, .nrl-player-deal, .nrl-player-line');
+            const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait .nrl-cardpart-effect, .nrl-player-deal, .nrl-player-line');
             if (!text) return ['no tab text to read'];
             text.scrollIntoView({ block: 'center' });
             const r = text.getBoundingClientRect();

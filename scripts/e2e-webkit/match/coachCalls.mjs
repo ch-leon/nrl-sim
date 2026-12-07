@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
 
 /**
  * The Coach calls page (Office ▸ Coach calls): a new club opens it from the
@@ -18,6 +18,7 @@ export async function runCoachCalls(browser, sizes) {
   for (const [w, h] of sizes) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
     await ctx.addInitScript(closeWeekSummary);
+    await ctx.addInitScript(buildListView); // reads the List rows
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
     try {

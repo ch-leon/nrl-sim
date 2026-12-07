@@ -32,12 +32,13 @@ const NAV_SCREENS = [
   { id: 'fixtures', box: '.nrl-screen-region', rows: '.nrl-fixture-row', primary: ['[data-next-row]'], minRows: 2 },
   { id: 'ladder', box: '.nrl-screen-region', rows: '.nrl-ladder-table tbody tr', more: '.nrl-league-calendar .nrl-league-ladder', minRows: 2 },
   { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card' },
-  { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', primary: ['.nrl-build-list > :first-child'] },
+  // Build opens in Cards (#1140): a 208px face is taller than a row, so one whole card is the bar there; List keeps four rows.
+  { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
   { id: 'finance', box: '.nrl-screen-region', rows: '.nrl-finance-row', all: '.nrl-finance-lines > .nrl-finance-row', card: '.nrl-finance-tile', primary: ['[data-finance-contracts]'] },
-  // The three one-button roles must show whole; the attack coach's taller row of four Hire
-  // buttons (#326) comes after them and is reached by scrolling the staff list.
-  { id: 'staff', box: '.nrl-screen-region', rows: '.nrl-staff-row:not([data-staff="attackCoach"])', primary: ['.nrl-staff-row .nrl-btn'] },
+  // The card catalogue scrolls on short phones. The Staff/Board switch and
+  // the dock's exit stay in reach even when a full card needs scrolling.
+  { id: 'staff', box: '.nrl-screen-region', rows: '[data-staff-card]', minRows: 0, primary: ['[data-seg="staff"]', '[data-seg="board"]'] },
   { id: 'contracts', box: '.nrl-screen-region', rows: '.nrl-contracts-table tbody tr', primary: ['[data-back]'] },
   { id: 'history', box: '.nrl-screen-region', rows: '.nrl-history-body tr, .nrl-history-empty', card: '.nrl-history-body' },
   { id: 'help', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-guide-body :is(p, li, h3)', prose: '.nrl-guide-body', primary: ['.nrl-guide-replay'] },
@@ -337,15 +338,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
   }, safe);
-  // The title (#350 T1, #347): a fresh install opens on the new club's setup, in three steps
-  // (SuperCOOKED 12–14): the town and Next; every name and swatch reachable by scrolling the
-  // Club step's details; career mode, difficulty and Start in view, clear of the notch.
+  // Club names and swatches must be reachable on the Club step, with starting
+  // options clear of the notch on the Start step.
   await step('title-setup', async () => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
+    await page.waitForSelector('[data-nrl-clubname]');
     await setInsets();
     await page.waitForTimeout(250);
-    const problems = await controlsProblems(page, ['[data-nrl-town]', '[data-nrl-next]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
+    const problems = await controlsProblems(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-back]', '[data-nrl-settings]'], safe);
     await tap('[data-nrl-settings]');
     const developerSettings = page.locator('.nrl-settings-modal .nrl-labs-open');
     await developerSettings.tap({ trial: true });
@@ -354,8 +354,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.waitForSelector('.nrl-labs-panel');
     await tap('.nrl-dialog-region .nrl-screen-x');
     await page.waitForSelector('.nrl-dialog-region', { state: 'detached' });
-    await page.waitForSelector('[data-nrl-town]');
-    await setupStep(page, 2);
+    await page.waitForSelector('[data-nrl-clubname]');
+    await setupStep(page, 1);
     problems.push(...await controlsProblems(page, ['[data-nrl-next]', '[data-nrl-back]'], safe));
     for (const control of await page.locator('.nrl-title-details input, .nrl-title-swatch').all()) {
       await control.evaluate(e => { e.setAttribute('data-nrl-reach-probe', ''); e.scrollIntoView({ block: 'center', inline: 'nearest' }); });
@@ -363,15 +363,15 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await control.evaluate(e => e.removeAttribute('data-nrl-reach-probe'));
     }
     await page.evaluate(() => { document.querySelector('.nrl-title-details').scrollTop = 0; });
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-open-all]').check();
     problems.push(...await controlsProblems(page, ['.nrl-title-pick', '[data-nrl-start]'], safe));
     return problems;
   });
   await step('hub', async (rec) => {
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     await page.fill('[data-nrl-clubname]', 'Landscape FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await tap('[data-nrl-start]');
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
@@ -540,11 +540,13 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       else if (got.rises !== rises) out.push(`${what}: the sheet ${got.rises ? 'rises in from nothing' : 'has no entrance'}`);
       else rec.notes.push(`${what} ${rises ? 'rises' : 'swaps'}`);
     };
+    await openNav(page, 'squad');
+    await tap('[data-squad-view="cards"]');
     await grounds();
     await want('grounds → SQUAD', dockTab('squad'), 'squad', true);
     await want('SQUAD → LEAGUE', dockTab('fixtures'), 'fixtures', false);
     await want('LEAGUE → SQUAD', dockTab('squad'), 'squad', false);
-    await want('Squad → List', '[data-squad-view="list"]', 'squad', false);
+    await want('Cards → List', '[data-squad-view="list"]', 'squad', false);
     await want('List → Pitch', '[data-squad-view="pitch"]', 'lineup', false);
     await want('Pitch → Recruit', '.nrl-sq-tabs [data-seg="recruit"]', 'recruit', false);
     await tap('.nrl-nav [data-nav-more]');
@@ -1045,9 +1047,9 @@ export async function runLongNames(browser) {
     try {
       await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Long Names FC');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-open-all]').check();
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);

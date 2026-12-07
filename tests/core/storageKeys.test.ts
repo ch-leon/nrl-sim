@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LABS_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
-  liveMatchKey, recoveryKey, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
+  liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
 import { CORRUPT_KEY, SAVE_KEY, slotKey as saveSlotKey } from '../../src/core/save';
 import { liveMatchKey as recordKey } from '../../src/systems/liveMatchRecord';
@@ -32,6 +32,8 @@ describe('frozen storage keys (#360)', () => {
     expect(LIVE_MATCH_PREFIX).toBe('nrl-live-match-');
     expect([1, 2, 3].map(liveMatchKey)).toEqual(['nrl-live-match-1', 'nrl-live-match-2', 'nrl-live-match-3']);
     expect(IOS_INSTALL_HINT_KEY).toBe('nrlsim.iosInstallHintShown');
+    expect(RECRUIT_VIEW_KEY).toBe('nrlsim.recruitView');
+    expect(SQUAD_VIEW_KEY).toBe('nrlsim.squadView');
   });
 
   it('is the one source the save code and the live-match record use', () => {

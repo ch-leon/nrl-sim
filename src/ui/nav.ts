@@ -26,6 +26,7 @@ import {
   setScreenKey,
   onScreenChange,
   sheetLeaving,
+  dialogOpen,
 } from './dom';
 
 /** A tile's status line in Office: "+$3,240 / week", "3 unread" (attn: yellow). */
@@ -83,6 +84,8 @@ export interface Nav {
 
 /** What the dock tells its owner. */
 export interface NavOptions {
+  /** Career controls above the dock on Club and Squad. */
+  tray?: { el: HTMLElement; refresh(): void; destroy(): void } | undefined;
   /**
    * A dock tab tapped and its view now up (#450's tab views): CLUB, a tab's screen,
    * or Office's sheet, by id (HOME_ID, a tab's screen id, OFFICE_ID). Not a tap that
@@ -238,6 +241,8 @@ export function createNav(opts: NavOptions = {}): Nav {
   ensureStyles();
   const parts = dock();
   const root = parts.tabs;
+  const tray = opts.tray;
+  if (tray) parts.wrap.prepend(tray.el);
 
   const registry = new ScreenRegistry();
   const buttons = new Map<string, HTMLButtonElement>();
@@ -249,6 +254,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   const club = tabButton('Club', () => {
     setSheet(false);
     if (screenKey() !== HOME_ID) closeScreen();
+    tray?.refresh();
     opts.onTabView?.(HOME_ID);
   }, true);
   club.setAttribute('data-screen', HOME_ID);
@@ -338,6 +344,7 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   function mark(key: string | null): void {
     const m = navMarks(registry, key, !sheet.hidden, activeScreen() !== null);
+    if (tray) tray.el.hidden = !sheet.hidden || (activeScreen() !== null && registry.owner(key) !== 'squad');
     const all: [string, HTMLButtonElement][] = [[HOME_ID, club], ...buttons, [OFFICE_ID, more]];
     for (const [id, btn] of all) {
       if (m.current.includes(id)) btn.setAttribute('aria-current', 'page');
@@ -452,7 +459,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     if (!sheet.hidden) setSheet(false);
-    else if (activeScreen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
+    else if (activeScreen() && !dialogOpen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
   };
   document.addEventListener('keydown', onKey);
   mark(screenKey());
@@ -465,6 +472,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     open: (id) => pick(id, false),
     destroy() {
       offScreen();
+      tray?.destroy();
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
       sheet.remove();

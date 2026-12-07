@@ -1,3 +1,5 @@
+// Match fingerprints in this file were pinned on the 100m field.
+import '../helpers/onField100';
 import { cardPairingLines } from '../../src/systems/cardPairings';
 import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
@@ -483,10 +485,10 @@ describe('Card Week combinations', () => {
     expect(cardPairingLines(s).join(' ')).not.toContain('Call Offload on tackles');
   });
 
-  // Re-pinned 4 Dec 2026 for the 10-player start: seed 10 no longer draws a halfback signing in its first match offer; seed 38 does (old pins: 51.25 and 72.5 on seed 10).
-  it.each([{ signedStar: false, iq: 48.75 }, { signedStar: true, iq: 64 }])(
+  // This canonical start offers the same Common halfback card on both routes.
+  it.each([{ signedStar: false, iq: 46.5 }, { signedStar: true, iq: 63.5 }])(
     'draws a signable Common halfback with $iq IQ from the first regular match offer', async ({ signedStar, iq }) => {
-      const base = await career(38);
+      const base = await career(30);
       const quote = previewLeagueEntry(base, base.competitions!.world!.profile.startingDivisionId);
       if (!quote.ok) throw new Error(quote.message);
       const entered = acceptLeagueEntry(base, quote.preview);
@@ -1143,7 +1145,7 @@ describe('a League week with the card week on', () => {
 
 describe('card-week save migrations', () => {
   async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
-    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, home });
+    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, pack: home?.country === 'GB' ? 'uk' : 'au' });
     const version = (TRAINING_CARD_SAVE_VERSION - 1) as typeof state.version;
     return startCardWeek({ ...withoutClubLoop(state), version, unlocks: undefined } as GameState, newCardWeek(seed));
   }
@@ -1385,7 +1387,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"335d448579d15cc7d84bbb24d3d7dc4bbc99d0be120f5408bbe067dbbdbe6efa"`);
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"facdac608c9232c67dbffabf0f51974cf875dc19d7d37c9a2848de154d968e01"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1403,7 +1405,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toMatchInlineSnapshot(`"939af355fb7c314e092f7a1aea420d80f7fe1503909b64a2c36c94d7e3c4b792"`);
+    expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

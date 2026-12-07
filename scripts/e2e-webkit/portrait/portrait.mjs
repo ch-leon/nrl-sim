@@ -90,14 +90,12 @@ export async function runPortrait(browser) {
 
   await step('portrait-boot', async (rec) => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
-    // press() is a DOM click, which a disabled Start ("Loading towns…", #613) ignores: wait for the town list.
+    await page.waitForSelector('[data-nrl-clubname]');
     await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
     const title = await state();
     if (!title.coarse) throw new Error('WebKit did not report a coarse pointer, so this is not a phone');
     if (!title.card) throw new Error('the rotate card is not over the title');
-    // The new club's three steps (SuperCOOKED 12–14), by DOM clicks under the card like Start.
-    await setupStep(page, 3, { dom: true });
+    await setupStep(page, 2, { dom: true });
     await press('[data-nrl-start]');
     await confirmStartingLeague(page, press);
     await press('[data-expansion-work]');
@@ -179,8 +177,8 @@ export async function runPortrait(browser) {
           });
           // #346: "Let them go" says what is sure and, on its own line, what is risked.
           const go = document.querySelector('[data-event-choice="0"]');
-          if (!/^Sure: squad morale \+6/.test(go?.querySelector('.nrl-event-choice-hint')?.textContent ?? '')) out.push('Let them go has no "Sure:" line');
-          if (!/% risk: a 2-3 week ban/.test(go?.querySelector('.nrl-event-choice-risk')?.textContent ?? '')) out.push('Let them go has no risk line');
+          if (!/^Sure: squad morale \+6/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="positive"]')?.textContent ?? '')) out.push('Let them go has no "Sure:" line');
+          if (!/% risk: a 2-3 week ban/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="caution"]')?.textContent ?? '')) out.push('Let them go has no risk line');
           return out;
         }));
         problems.push(...found.map((p) => `${w}×${h}: ${p}`));

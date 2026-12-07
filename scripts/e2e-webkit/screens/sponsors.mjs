@@ -12,7 +12,7 @@
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const DIALOG = '[data-sitdown-dialog]';
@@ -38,9 +38,9 @@ function readProblems(page) {
     const root = document.querySelector(screen);
     if (!root) return [`${screen} not shown`];
     if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
-    for (const text of root.querySelectorAll('.nrl-drills-name, .nrl-drills-effect, .nrl-loop-amount, .nrl-drills-why, .nrl-spon-row, .nrl-spon-noboard, .nrl-sup-mick, .nrl-sup-line, .nrl-sup-list li')) {
-      const row = text.closest('.nrl-drills-drill, .nrl-screen-head');
-      const col = text.closest('.nrl-drills-list, .nrl-spon-info') ?? root;
+    for (const text of root.querySelectorAll('.nrl-cardpart-title, .nrl-loop-amount, [data-sponsor-pays], [data-sponsor-perk], [data-sponsor-gear], [data-sponsor-why], .nrl-spon-noboard, .nrl-sup-mick, .nrl-sup-line, .nrl-sup-list li')) {
+      const row = text.closest('[data-sponsor], .nrl-screen-head');
+      const col = text.closest('[data-sponsors-list], .nrl-spon-info') ?? root;
       const r = text.getBoundingClientRect();
       if (!r.width) continue;
       const label = `${text.className || text.tagName} "${text.textContent.trim().slice(0, 40)}"`;
@@ -114,7 +114,9 @@ const TAPE = 'An injured wearer heals one extra week each week.';
  * store one sit-down from signing, the physio signed with no tape, 30 Snags.
  */
 async function checkGear(page, rec, shot) {
-  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
+  // A Moon Boot is the club's own gift after a long injury in a played match (a random event), so it can already
+  // be in the bag; only the sponsors' items are what this check follows.
+  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId).filter((id) => id !== 'moonBoot'));
   await page.evaluate(() => {
     const loop = window.__nrlState().clubLoop;
     loop.snags = Math.max(loop.snags, 30);
@@ -175,7 +177,9 @@ async function checkGear(page, rec, shot) {
   await openNav(page, 'squad');
   await page.locator('[data-squad-more]').tap();
   const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
-  if (!/Kit bag 2 of 8/.test(count)) rec.problems.push(`the Kit bag count reads "${count}"`);
+  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
+  // The menu counts the whole bag, including a Moon Boot if the club already gave one.
+  if (count !== `Kit bag ${owned} of 8`) rec.problems.push(`the Kit bag count reads "${count}"`);
   await squadMenu(page, '[data-squad-kit-bag]');
   await page.locator('[data-kit-bag]').waitFor();
   for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {
@@ -326,6 +330,7 @@ export async function runSponsors(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
+    await ctx.addInitScript(buildListView); // reads the List rows
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
@@ -333,9 +338,9 @@ export async function runSponsors(browser) {
     const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
     try {
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Sign Club');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
@@ -344,7 +349,7 @@ export async function runSponsors(browser) {
       await openNav(page, 'sponsors');
       await page.locator(SCREEN).waitFor();
       if (!/Build a Sponsor Board\. Nobody signs with a club that has nowhere to hang the sign\./.test(await page.locator(`${SCREEN} [data-sponsors-noboard]`).textContent())) rec.problems.push('no board: the line saying to build one is missing');
-      if (await page.locator(`${SCREEN} [data-sponsor].nrl-drills-locked`).count() !== 8) rec.problems.push('no board: the list is not greyed');
+      if (await page.locator(`${SCREEN} [data-sponsor][data-state="refused"]`).count() !== 8) rec.problems.push('no board: the list is not greyed');
       if (await why(page, 'dazzasUtes') !== 'Needs a Sponsor Board') rec.problems.push(`no board: Dazza's reads "${await why(page, 'dazzasUtes')}"`);
       if (await why(page, 'wanderingDimSim') !== 'Opens at 1,350 supporters: 150 to go') rec.problems.push(`no board: the Dim Sim reads "${await why(page, 'wanderingDimSim')}"`);
       if (!(await page.locator(`${SCREEN} [data-sponsors-sit]`).isDisabled())) rec.problems.push('no board: SIT DOWN is live');

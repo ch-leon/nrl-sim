@@ -8,51 +8,28 @@ import type { GameState } from '../core/state';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
 import { SPONSOR_QUESTS, sponsorQuestFull, type SponsorQuestId } from '../data/sponsors';
 import { clubLoopOn } from './clubLoop';
-import { derbyRival } from './derby';
 import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from './sponsorFixture';
 
 type QuestState = Pick<GameState, 'clubLoop'>;
-type RivalState = Pick<GameState, 'home' | 'league' | 'clubId' | 'season' | 'competitions'>;
-
-/**
- * The derby rival the pizza quest means: the nearest club in the club's own
- * division this season, by `derbyRival`'s rule run over the division's clubs only
- * (the way `generateLeagueObjectives` narrows its field), so it is a club met in
- * the league. Null when the club is in no division, or its own ground or every
- * other ground in the division has no map location. It can change when the club
- * changes division. What the rest of the game calls a derby is `derbyRival`.
- */
-export function questDerbyRival(state: RivalState): string | null {
-  const field = ownLeague(state)?.entrantIds;
-  if (!field) return null;
-  return derbyRival({ ...state, league: { ...state.league, clubs: state.league.clubs.filter(c => field.includes(c.id)) } });
-}
-
 /** A quest is done once its saved count is full, and stays done. */
 export function sponsorQuestDone(state: QuestState, id: SponsorQuestId): boolean {
   return state.clubLoop.sponsors.quests[id] >= sponsorQuestFull(id);
 }
 
-/** A quest as its sponsor's row will read it (#1023): what is asked, how far along, and the rival when it is the derby. */
+/** A quest as its sponsor's row will read it (#1023): the ask and current count. */
 export interface SponsorQuestProgress {
   id: SponsorQuestId;
   name: string;
   count: number;
   target: number;
   done: boolean;
-  /** The derby quest only: the club to beat, or null when it asks for league wins instead. */
-  rivalId?: string | null;
 }
 
-export function sponsorQuestProgress(state: QuestState & RivalState, id: SponsorQuestId): SponsorQuestProgress {
+export function sponsorQuestProgress(state: QuestState, id: SponsorQuestId): SponsorQuestProgress {
   const quest = SPONSOR_QUESTS[id];
   const done = sponsorQuestDone(state, id);
   const saved = state.clubLoop.sponsors.quests[id];
-  if (id !== 'winDerby') return { id, name: quest.name, count: Math.min(saved, quest.target), target: quest.target, done };
-  const rivalId = questDerbyRival(state);
-  // With a rival the ask is one derby win: league wins banked without one do not show.
-  if (rivalId || !quest.noRival) return { id, name: quest.name, count: done ? quest.target : 0, target: quest.target, done, rivalId };
-  return { id, name: quest.noRival.name, count: Math.min(saved, quest.noRival.target), target: quest.noRival.target, done, rivalId };
+  return { id, name: quest.name, count: Math.min(saved, quest.target), target: quest.target, done };
 }
 
 function withCount(state: GameState, id: SponsorQuestId, count: number): GameState {
@@ -63,22 +40,15 @@ function withCount(state: GameState, id: SponsorQuestId, count: number): GameSta
 }
 
 /**
- * The derby quest, for a newly committed fixture (`commitFixtureResult`, the one
- * place a result is seen exactly once). Counts a played league or finals win by
- * the player's club in its own league: over the quest's rival, which completes
- * it; or, for a club with no rival in its division, any such win, three of which
- * complete it. A forfeit or walkover, a trial, a Cup tie, a draw and a loss count
- * nothing.
+ * Counts a played win by the player's club in its own league or finals.
+ * Walkovers, forfeits, trials, Cup ties, losses and draws do not count.
  */
 export function countSponsorQuestFixture(state: GameState, instance: CompetitionInstance, fixture: CompetitionFixture): GameState {
   const result = fixture.result;
   if (!clubLoopOn(state) || sponsorQuestDone(state, 'winDerby') || !ownsFixture(state, fixture)
     || fixture.status !== 'completed' || !result || !playedResult(result) || result.winnerId !== state.clubId
     || instance.id !== ownLeague(state)?.id || !isLeagueMatch(instance, fixture)) return state;
-  const rival = questDerbyRival(state);
-  if (!rival) return withCount(state, 'winDerby', state.clubLoop.sponsors.quests.winDerby + 1);
-  const beaten = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
-  return beaten === rival ? withCount(state, 'winDerby', sponsorQuestFull('winDerby')) : state;
+  return withCount(state, 'winDerby', state.clubLoop.sponsors.quests.winDerby + 1);
 }
 
 /** The radio's quest: one more outreach day, counted in the change that confirms the day. */

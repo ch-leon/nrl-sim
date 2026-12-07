@@ -4,6 +4,8 @@
 // refused ("one play a set"), the tray sees it waiting ("next play"), it is run at the
 // next play-the-ball as the coach's play, and its verdict comes back for the tag over
 // COACH. A side with no plays sees none of it.
+// Seed 2's scrums with a move on were found on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { LiveSim } from '../../../src/match/league/live';

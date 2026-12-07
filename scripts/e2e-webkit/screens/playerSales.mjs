@@ -84,9 +84,9 @@ export async function runPlayerSales(browser) {
     page.on('pageerror', error => rec.problems.push(error.message));
     try {
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Continuity FC');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-open-all]').check();
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);

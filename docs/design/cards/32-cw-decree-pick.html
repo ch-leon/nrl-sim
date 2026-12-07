@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decree pick with picks waiting</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.q{height:36px;padding:0 12px;border-radius:8px;border:0;background:#121a2e;color:#c8cdd8;font-family:var(--f-label);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px}
+.q[aria-pressed="true"]{background:#fff;color:#0b1220}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app" style="background: radial-gradient(60% 70% at 50% 45%, #14213f 0%, #05070d 75%)">
+
+  <header style="position: absolute; left: 24px; right: 16px; top: 10px; display: flex; align-items: center; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+      <h1 class="bc-h" style="font-size: 22px">Decree pick</h1>
+      <p class="bc-muted" style="font-size: 11.5px">3 picks waiting · adopt one for the rest of the season</p>
+    </div>
+    <button class="bc-btn bc-btn--outline" disabled title="Decree picks cannot be rerolled.">Reroll</button>
+    <button class="bc-btn bc-btn--ghost">Pass</button>
+  </header>
+
+  <div role="group" aria-label="Picks waiting" style="position: absolute; left: 24px; top: 62px; display: flex; gap: 6px">
+    <button class="q" aria-pressed="true">Decree pick · Season 1, Week 15</button>
+    <button class="q" aria-pressed="false">Match pick · Season 1, Week 15 <span class="bc-new">Latest</span></button>
+    <button class="q" aria-pressed="false">Match pick · Season 1, Week 12</button>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 112px; display: flex; justify-content: center; gap: 18px; align-items: flex-start">
+    <article class="bc-card fam-special tier-gold"><div class="bc-card__in">
+      <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Decree</span></div>
+      <div class="bc-card__art"><span class="bc-card__tier">Gold</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"></path></svg></div>
+      <div class="bc-card__body"><h3 class="bc-card__title">Width</h3><p class="bc-card__effect">+3 attack when you bring a width set play.</p></div>
+      <div class="bc-card__foot"><span class="bc-promise">Rest of season</span><span class="bc-price bc-price--free">Free</span></div><div class="bc-card__foil"></div>
+    </div></article>
+    <article class="bc-card fam-special tier-gold is-selected"><div class="bc-card__in">
+      <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Decree</span></div>
+      <div class="bc-card__art"><span class="bc-card__tier">Gold</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l4-3 4 3 4-3 4 3v12zM10 21v-5h4v5"></path></svg></div>
+      <div class="bc-card__body"><h3 class="bc-card__title">Fortress</h3><p class="bc-card__effect">+2 rating for every starter at home.</p></div>
+      <div class="bc-card__foot"><span class="bc-promise">Rest of season</span><span class="bc-price bc-price--free">Free</span></div><div class="bc-card__foil"></div>
+    </div></article>
+    <article class="bc-card fam-special tier-gold"><div class="bc-card__in">
+      <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Decree</span></div>
+      <div class="bc-card__art"><span class="bc-card__tier">Gold</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8l4 4-4 4M3 12h18M7 4v4M7 16v4"></path></svg></div>
+      <div class="bc-card__body"><h3 class="bc-card__title">Next man up</h3><p class="bc-card__effect">+3 rating for interchange players when they come on.</p></div>
+      <div class="bc-card__foot"><span class="bc-promise">Rest of season</span><span class="bc-price bc-price--free">Free</span></div><div class="bc-card__foil"></div>
+    </div></article>
+  </div>
+
+  <nav class="bc-bar" aria-label="Decree">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Fortress · rest of the season</b>
+      <span class="bc-muted" style="font-size: 11px">Passing asks: "Pass and go without a Decree this season?"</span>
+    </span>
+    <button class="bc-btn bc-btn--primary">Adopt ▸</button>
+  </nav>
+</div>
+</body>
+</html>

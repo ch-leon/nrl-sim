@@ -1,7 +1,8 @@
+import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -103,11 +104,11 @@ async function advance(page, inspectMatch) {
   for (let picks = 0; stage === 'ask' || stage === 'event' || stage === 'pick'; ) {
     // This journey deliberately advances past unrelated optional entries.
     if (stage === 'pick') {
-      // The pick stays waiting (the Cards tab keeps its badge). Close it with its own close button,
+      // The pick stays waiting (the tray keeps its pick badge). Close it with its own close button,
       // then press Play week again only if the week has not already advanced.
       if (++picks > 3) throw new Error('A Card Week pick kept reopening over Play week');
       // A plain DOM click: a Playwright tap would run the startMickPreset locator handler first, which closes the pick itself.
-      await page.evaluate(() => document.querySelector('.nrl-card-modal:has([data-card-pick]) .nrl-screen-x')?.click());
+      await page.evaluate(() => document.querySelector('[data-card-pick] .nrl-screen-x')?.click());
       await page.locator('[data-card-pick]').waitFor({ state: 'detached' });
       if ((await state(page)).competitions.calendar.elapsedIntervals === s.competitions.calendar.elapsedIntervals) {
         await openNav(page, 'club');
@@ -122,9 +123,7 @@ async function advance(page, inspectMatch) {
     await page.waitForFunction(k => !!localStorage.getItem(k), SIDECAR);
     if (inspectMatch) await inspectMatch();
     await skipFromPill(page);
-    await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
-    await page.locator('.nrl-mo-ft [data-back-to-club]').click();
-    await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+    await leaveFullTimeForClub(page);
   }
   await page.waitForFunction(n => window.__nrlState().competitions.calendar.elapsedIntervals === n + 1, s.competitions.calendar.elapsedIntervals);
 }
@@ -171,7 +170,7 @@ async function finish(page, checkToastReserve = false) {
 async function startMickPreset(page, preset) {
   // League matches also offer unrelated cards. Leave those picks waiting so the
   // preset roster remains comparable when the coach returns from a fixture.
-  const matchPick = page.locator('.nrl-card-modal').filter({ has: page.locator('[data-card-pick]') });
+  const matchPick = page.locator('[data-card-pick]');
   await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
   await page.addInitScript(() => {
     localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
@@ -182,6 +181,8 @@ async function startMickPreset(page, preset) {
   await page.locator('[data-nrl-roguelite]').check();
   await page.locator('[data-nrl-mick-preset]').selectOption(preset);
   await page.locator('[data-nrl-start]').tap();
+  await skipOpeningReveal(page);
+  await showOpeningLibrary(page);
   await page.locator('[data-opening-confirm]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
@@ -374,8 +375,8 @@ export async function runIndividualChallenges(browser) {
       await open(page);
       const offer = await page.locator(DIALOG).innerText();
       assert(offer.includes(half.name) && /Invitational/i.test(offer), 'Offer omitted the participant or invitation');
-      // 10-player start (4 Dec 2026): one cover man in both presets; thin plays him out of position (a prop), ready has a real halfback.
-      const replacement = 'Kane Thornwell';
+      // Both ten-player presets have one named cover player with the authored position.
+      const replacement = preset === 'thin' ? 'Reg Tie-Up' : 'Clancy Tacklebox';
       assert(preset === 'thin' ? /\(PR\) covers halfback out of position/.test(offer) : /\(HB\) covers halfback\./.test(offer), 'Offer did not show the preset cover');
       assert(offer.includes(replacement) && offer.includes('Broken Hill'), 'Offer omitted the actual derby or projected cover');
       report.offer = offer;
@@ -457,6 +458,9 @@ export async function runIndividualChallenges(browser) {
       await setupStep(page);
       await page.locator('[data-nrl-roguelite]').check();
       await page.locator('[data-nrl-start]').tap();
+      await skipOpeningReveal(page);
+      await showOpeningLibrary(page);
+      await page.locator('[data-opening-library-select="finnMarlow"]').tap();
       const pick = page.locator('[data-opening-library-card="finnMarlow"]');
       await pick.waitFor();
       await pick.scrollIntoViewIfNeeded();
@@ -467,8 +471,10 @@ export async function runIndividualChallenges(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
       await openNav(page, 'club');
-      await page.locator('[data-card-chip] button').tap();
-      await page.locator('[data-opening-card="finnMarlow"]').getByRole('button', { name: 'Play', exact: true }).tap();
+      await page.locator('[data-tray-in-play]').tap();
+      await page.locator('[data-opening-card="finnMarlow"]').tap();
+      await page.locator('[data-opening-play]').tap();
+      await page.locator('[data-card-confirm]').tap();
       await page.waitForFunction(() => window.__nrlState().squad.some(p => p.name === 'Finn Marlow'));
       const future = await state(page);
       const fresh = future.squad.filter(p => p.name === half.name);

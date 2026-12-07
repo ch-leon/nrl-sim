@@ -15,9 +15,9 @@ export async function runExpansionIntro(browser) {
     page.on('pageerror', (e) => rec.problems.push(e.message));
     try {
       await page.goto(BASE);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Test Club');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-start]').tap();
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-intro]').waitFor();

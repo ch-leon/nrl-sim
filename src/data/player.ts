@@ -112,6 +112,15 @@ export function starsForOverall(overall: number): number {
   return stars;
 }
 
+/** The card frame follows the player's displayed stars, regardless of the draw tier. */
+export function playerCardTier(overall: number): { tier: 'common' | 'rare' | 'gold'; fiveStar: boolean } {
+  const stars = starsForOverall(overall);
+  return {
+    tier: stars >= 4.5 ? 'gold' : stars >= 3 ? 'rare' : 'common',
+    fiveStar: stars === 5,
+  };
+}
+
 export function playerStars(p: Pick<Player, 'stats' | 'position'>): number {
   return starsForOverall(overallRating(p));
 }

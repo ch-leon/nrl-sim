@@ -2,9 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { createNewGame } from '../../src/core/state';
 import { COACH_NAME, COACH_ROLE, SUMMARY_REMARKS, EVENT_COMMENTS } from '../../src/ui/coachVoice';
 import { STEPS, HINTS, TUTORIAL_END_TEXT } from '../../src/ui/tutorial';
-import { NICKNAMES } from '../../scripts/gen-towns.mjs';
-import towns from '../../src/data/towns.json';
-import type { Town } from '../../src/data/townSetup';
 import { EXPANSION_COPY, expansionIntroLines } from '../../src/ui/expansionCopy';
 import { generateObjectives } from '../../src/systems/board';
 import { AU_PACK } from '../../src/content/au';
@@ -224,16 +221,7 @@ it('the fictional guide surname passes the same real-name and near-miss guard', 
   expect(realProblem(COACH_NAME.split(' ').slice(1).join(' '))).toBeNull();
 });
 
-// Cities may be real; all suggested nicknames obey the same pack block list.
-describe('town suggestions (#485)', () => {
-  it.each(BLOCKED_WORDS)('never suggests %s', word => {
-    const re = new RegExp(`\\b${word.replace(/ /g, '\\s+')}\\b`, 'i');
-    expect([...NICKNAMES, ...(towns as Town[]).map(t => t.nickname)].filter(n => re.test(n))).toEqual([]);
-  });
-});
-
 import { UK_PACK } from '../../src/content/uk';
-import { townColorsAllowed } from '../../src/data/townSetup';
 
 // Super League / Championship identities, past as well as current. Towns may be
 // real but no club takes their name, nickname or city/kit identity.
@@ -254,10 +242,5 @@ describe('UK invented content (#488)', () => {
       expect(strings(UK_PACK).filter(t => re.test(t)), mark).toEqual([]);
     }
   });
-  it('avoids real city and colour matches', () => {
-    for (const club of UK_PACK.clubs) {
-      const town = club.home?.town ?? club.name.split(' ').slice(0, -1).join(' ');
-      expect(townColorsAllowed(town, 'GB', ...club.colors)).toBe(true);
-    }
-  });
+
 });

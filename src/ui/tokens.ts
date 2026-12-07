@@ -38,3 +38,16 @@ export const COLOR_TOKENS = {
 } as const;
 
 export type ColorToken = keyof typeof COLOR_TOKENS;
+
+// Card Week choreography (ui-cards §8). Used by the Web Animations API.
+export const CARD_MOTION = {
+  dealGap: 120, deal: 320, flip: 260, goldWait: 400, goldFlash: 180,
+  lift: 120, take: 420, slotRing: 300, play: 380, burst: 400, effect: 500,
+  duplicate: 300, levelFlash: 120, stamp: 200,
+  recovery: 500, wash: 700, laneGap: 100,
+  staffTag: 250, staffDrop: 200, staffArrival: 350,
+  fade: 180,
+  easeOut: 'ease-out',
+  takeCurve: 'cubic-bezier(.2,.8,.2,1)',
+  overshoot: 'cubic-bezier(.2,.8,.25,1.45)',
+} as const;

@@ -57,6 +57,7 @@ describe('screens call their owners without reapplying effects', () => {
     const notify = vi.fn(); const movement = vi.fn();
     bus.on('ui:notify', notify); bus.on('money:changed', movement);
     openPlaybookScreen();
+    tap('[data-play-card="block-play"]');
     tap('[data-play-take="block-play"]');
     expect(getState().lineup.plays).toEqual(['block-play']); expect(getState().money).toBe(before);
     expect(saves.save).toHaveBeenCalledTimes(1);

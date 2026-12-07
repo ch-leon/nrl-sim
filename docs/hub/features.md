@@ -40,7 +40,7 @@ What's in the game, with the PR that added each.
 
 ## League and season
 
-- League career is the only mode. A new club starts in Local, in Australia or the UK: eight clubs in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable; it is overwritten when you start a League career in that slot.
+- League career is the only mode. New clubs all start in the Australian Local League, with eight clubs each in Local, Championship and Premier League. A finals title unlocks the next league (`src/content/career/`). An old Classic save is no longer loadable; it is overwritten when you start a League career in that slot.
 - Rivals sign ([PR](https://github.com/ch-leon/nrl-sim/pull/386)) and switch plans ([PR](https://github.com/ch-leon/nrl-sim/pull/319))
 - Fictional names, rename in-game ([PR](https://github.com/ch-leon/nrl-sim/pull/401))
 - Easy, Normal, Hard ([PR](https://github.com/ch-leon/nrl-sim/pull/153))
@@ -72,13 +72,46 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Familiar players in every new League career.** Your Local captain and rival regulars stay recognisable, while the other opening squads and Recruit lists vary from save to save. Players bring the same entry attributes and potential wherever they start. [#1150](https://github.com/ch-leon/nrl-sim/issues/1150)
+
+- **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
+
+- **One League world.** New Game starts on Club setup with editable names and kit colours, then goes to difficulty and starting options. Every new club joins the Australian competition. Proximity derbies have been retired, and Dummy-Half Pizza opens after three played league or finals wins. Big Mick's authored challenge is still available. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)
+
+- **Faster week advances.** The club dock refreshes once per frame during a multi-week advance. Week progress and Stop are available as soon as the run starts. [#949](https://github.com/ch-leon/nrl-sim/issues/949) The browser gets a chance to respond before match work and before the last week closes. The same week stays held until it settles.
+
+- **80m field by default.** Matches are played on an 80m field (it was 100m). Developer settings › Experiments still offers 100m and 60m; a browser that had chosen 80m or 60m keeps it. No balance numbers changed.
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
+- **Card Week motion.** Cards deal, turn and move into the hand or onto a player. Upgrades, staff cards and fatigue recovery get their own effects. Tap to skip a reveal. Reduced motion uses fades. [PR #1138](https://github.com/ch-leon/nrl-sim/pull/1138)
+- **Card Week.** Pick a player on the Squad pitch and check the effect before playing a card. Review a recruit’s fee, contract and lineup spot before signing, and see each player’s fatigue cost before a Cup tie. [PR #1136](https://github.com/ch-leon/nrl-sim/pull/1136)
+
+- **Card Week tray.** Club and Squad keep picks and your five-card hand above the dock. Open In play to use opening cards, see active cards and staff supply, check strikes or read card history. [Cards UI spec](../specs/ui-cards.md#7-card-week)
+
+- **Card Week picks.** Match, Starter and Decree picks open full screen. Tap a card to choose it, then use the action bar to Take, Upgrade, Adopt or Play now. Switch between waiting picks from the same screen. [PR #1127](https://github.com/ch-leon/nrl-sim/pull/1127)
+
+- **Card Week.** Picks, the hand, active cards and opening cards use the shared card faces. Player cards show the player’s name and a frame that follows his stars. History still names the card, and signing fees follow the original draw. [PR #1120](https://github.com/ch-leon/nrl-sim/pull/1120)
+
+- **Shared card parts.** Card Week and the management sim share a face, mini card, back and price badge. Player frames follow the star bands, with a Gold holo at five stars. [PR #1118](https://github.com/ch-leon/nrl-sim/pull/1118)
 
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
+- **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
+- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's fitness, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
+- **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
+
+- **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)
+
+- **Recruit Cards.** Recruit opens in List by default and remembers your choice of Cards or List on this device. Pick a card to see the fee and cap hit, open his player page, or sign with Undo. [PR #1124](https://github.com/ch-leon/nrl-sim/pull/1124)
 
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
 
+- **Decisions and player traits as cards.** Tap a choice to answer, with its price, sure effects, risk and default in view. On the player page, Traits shows the headline trait, level pips and what to look for on the pitch. [#1122](https://github.com/ch-leon/nrl-sim/pull/1122)
+- **Staff and Playbook cards.** Pick a Staff card to see the appointment fee and wage, then hire or release from the bar. In the Playbook, pick a play to see who it needs and buy it or take it into the match. [PR #1121](https://github.com/ch-leon/nrl-sim/pull/1121)
+- **Missions and outreach days as cards.** Pick a card to see its terms and why it might have to wait. Send someone from the Missions bar or book a day from the Supporters bar. [PR #1130](https://github.com/ch-leon/nrl-sim/pull/1130)
+
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
+- **Drills and Kit bag use cards.** Drills show the building, gain and price, with each player's change under the cards. Kit bag shows what gear does, who wears it and where to earn it. Pick the players and check the confirm before running a drill or changing gear. [PR #1123](https://github.com/ch-leon/nrl-sim/pull/1123)
+
+- **Sponsors as cards.** Browse all eight sponsors, with their pay, perks and gear on the cards. Pick one to see the next sit-down and its Snags price, or manage a sign that’s already up. [PR #1119](https://github.com/ch-leon/nrl-sim/pull/1119)
 
 - **Club loop: outreach receipts.** After booking an outreach day, the Supporters footer shows the confirmed supporter gain and when the club can book again. The balance preview appears only for a day the coach can book. [PR #1092](https://github.com/ch-leon/nrl-sim/pull/1092)
 
@@ -95,6 +128,8 @@ What's in the game, with the PR that added each.
 - **Club loop gear: Nan's Scarf.** In a League career with Card Week off, the first Show and Tell that comes back (not called home) while the club doesn't own Nan's Scarf brings it home, in the same save as the player's return, with its own News line and toast. The offer card and the confirm name the scarf and what it does until the club owns it; after that a Show and Tell brings its supporters alone. The Missions receipt says "and Nan's Scarf". Worn by a player who is fit and at the club, it adds 2 Snags a week as its own line in the week's club income (Supporters ▸ "Each week"). It pays nothing in the kit bag, before it has worn in, or while the wearer is injured, away at a camp, contest or mission, or gone. A Show and Tell back before this landed brought nothing; the next one brings it. The Kit bag no longer says "Not yet" for anything. No new save format, no dice, and no match changes. Spec: `docs/specs/club-loop-stage-4.md`. [#1013](https://github.com/ch-leon/nrl-sim/issues/1013)
 
 - **Club loop: Show and Tell.** In a League career with Card Week off, the week after an outreach day the local primary asks for a first-grader. The job turns up under Squad ▸ ⋯ ▸ Missions and stays three weeks. One of the club's best nine goes for one week, misses that week's match and earns no XP for it. It costs 45 Snags, and when he is back the club has 90 more supporters, by the same rule as an outreach day: any milestone the new count reaches is marked and its Snags paid in the same week, with its own News line. The confirm shows the count before and after and any milestone it reaches. With no minimum squad, a thin squad can still send someone and play short. It needs a placed Canteen, never turns up at random, and not at 3,300 supporters. Called home early, he brings nothing and the Snags stay spent. No new save format, no dice, and no match changes. Specs: `docs/specs/club-loop-stage-2.md` (Show and Tell) and `docs/specs/club-loop-stage-3a.md`. [#1001](https://github.com/ch-leon/nrl-sim/issues/1001)
+
+- **Club loop gear.** Select **View gear** on the Show and Tell receipt that awarded Nan’s Scarf to open its wearer picker in the Kit bag. The player’s Stats tab labels the button **Change gear**. [PR #1088](https://github.com/ch-leon/nrl-sim/pull/1088)
 
 - **A small squad to start, and no minimum squad.** A new Local League career begins with 10 players (a star and nine first-graders) instead of 20, so there is less to learn on day one; the tour's sign-a-player step takes you to 11. The game no longer insists on a number of players. You can release or sell down as far as you like, nothing is signed for you when contracts run out, and the Academy no longer adds emergency scholarship players. A club with fewer than nine fit players still plays: each missing place is a man down for the whole match (the same as a sin-bin that never ends), and a bench with nobody on it is just empty. Only a club with nobody fit at all forfeits. Missions and Skills Camp are no longer refused for leaving the club short of cover. Rivals keep their 20-player squads and are still topped up so they stay playable. Existing saves keep their players; Classic careers and the Academy Club start are unchanged.
 - **Club loop: take a sponsor's sign down.** In a League career with Card Week off, pick a signed sponsor on Office ▸ Sponsors and TAKE SIGN DOWN stands in for SIT DOWN. A confirm, with Cancel, says what stops, what stays and what happens to the space. It is free, any week, with no cooldown. The sponsor's cash and perk stop at once, and a signed sponsor waiting without a space goes up in its place. Gear it handed over stays in the kit bag, its unlock stays done and a Long Lunch already had stays had. It can be courted again from an empty bar, and signing it again hands over no second item. News and a toast say the sign is down. So Sheds FM no longer holds a level-1 space for good. No save change and no new numbers. [#1062](https://github.com/ch-leon/nrl-sim/issues/1062).

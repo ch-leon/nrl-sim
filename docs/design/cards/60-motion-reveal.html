@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion: deal and reveal</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.m1-card{position:relative;width:148px;height:208px;perspective:900px;animation:m1-deal 5s cubic-bezier(.2,.8,.2,1) infinite both}
+.m1-flip{position:relative;width:148px;height:208px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;animation:m1-flip 5s ease-in-out infinite both}
+.m1-flip.is-gold{animation-name:m1-flip-gold}
+.m1-face{position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.m1-front{transform:rotateY(180deg)}
+.m1-flash{position:absolute;inset:0;border-radius:12px;background:#fff;opacity:0;pointer-events:none;animation:m1-flash 5s linear infinite both}
+.m1-rays{position:absolute;width:440px;height:440px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(242,193,78,.3) 0deg 6deg,rgba(242,193,78,0) 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 62%);mask:radial-gradient(circle,#000 20%,transparent 62%);opacity:0;animation:m1-rays 5s linear infinite both}
+.m1-head{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ff6b1a;animation:m1-head 5s linear infinite}
+@keyframes m1-deal{0%{transform:translate(560px,-30px) rotate(14deg);opacity:0}3%{opacity:1}12%{transform:none;opacity:1}90%{transform:none;opacity:1}97%,100%{transform:translateY(14px);opacity:0}}
+@keyframes m1-flip{0%,20%{transform:rotateY(0deg)}26%,100%{transform:rotateY(180deg)}}
+@keyframes m1-flip-gold{0%,34%{transform:translateY(0) rotateY(0deg) scale(1)}37%{transform:translateY(-6px) rotateY(0deg) scale(1.04)}40%{transform:translateY(-10px) rotateY(90deg) scale(1.1)}44%{transform:translateY(-10px) rotateY(180deg) scale(1.1)}52%,100%{transform:translateY(0) rotateY(180deg) scale(1)}}
+@keyframes m1-flash{0%,43%{opacity:0}45%{opacity:.9}55%,100%{opacity:0}}
+@keyframes m1-rays{0%,43%{opacity:0;transform:scale(.5) rotate(0deg)}52%{opacity:1;transform:scale(1) rotate(30deg)}88%{opacity:.7;transform:scale(1) rotate(110deg)}96%,100%{opacity:0;transform:scale(1) rotate(130deg)}}
+@keyframes m1-head{0%{left:0}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.m1-card,.m1-flip,.m1-flash,.m1-rays,.m1-head{animation:none}.m1-flip{transform:rotateY(180deg)}.m1-rays{display:none}}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app" style="background: radial-gradient(60% 70% at 50% 45%, #14213f 0%, #05070d 75%)">
+  <header style="position: absolute; left: 24px; right: 24px; top: 12px; display: flex; justify-content: space-between; align-items: baseline">
+    <h1 class="bc-h" style="font-size: 20px">Match pick</h1>
+    <p class="bc-label">M1 · deal and reveal · loops every 5 s</p>
+  </header>
+
+  <div class="m1-rays" aria-hidden="true" style="left: 526px; top: -40px; animation-delay: 480ms"></div>
+
+  <div style="position: absolute; left: 24px; top: 70px; display: flex; gap: 14px">
+    <div class="m1-card" style="animation-delay: 0ms"><div class="m1-flip" style="animation-delay: 0ms">
+      <div class="m1-face"><div class="bc-back"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div></div>
+      <div class="m1-face m1-front">
+        <article class="bc-card fam-matchday tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l3 2M9 2h6"></path></svg>Training</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Common</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Speed training</h3><p class="bc-card__effect">Up to <b>+2</b> Speed for one player, permanently.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">On one player</span><span class="bc-price bc-price--free">Free</span></div>
+        </div></article>
+      </div>
+    </div></div>
+
+    <div class="m1-card" style="animation-delay: 120ms"><div class="m1-flip" style="animation-delay: 120ms">
+      <div class="m1-face"><div class="bc-back"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div></div>
+      <div class="m1-face m1-front">
+        <article class="bc-card fam-squad tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+          <div class="bc-card__art is-player"><span class="bc-card__pos">5/8</span><span class="bc-card__tier">Common</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#7a4a22"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Lachie Breen</h3><p class="bc-card__facts"><span class="bc-stars">★★<span class="h">★</span><span class="e">★★</span></span><span>46</span></p><p class="bc-card__effect"><b>+4</b> on your best five-eighth.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Joins now</span><span class="bc-price">$8k</span></div>
+        </div></article>
+      </div>
+    </div></div>
+
+    <div class="m1-card" style="animation-delay: 240ms"><div class="m1-flip" style="animation-delay: 240ms">
+      <div class="m1-face"><div class="bc-back"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div></div>
+      <div class="m1-face m1-front">
+        <article class="bc-card fam-special tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg>Cash</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Common</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M6 9v.01M18 15v.01"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Cash injection</h3><p class="bc-card__effect"><b>+$15,000</b> now.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Now</span><span class="bc-price bc-price--free">Free</span></div>
+        </div></article>
+      </div>
+    </div></div>
+
+    <div class="m1-card" style="animation-delay: 360ms"><div class="m1-flip" style="animation-delay: 360ms">
+      <div class="m1-face"><div class="bc-back"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div></div>
+      <div class="m1-face m1-front">
+        <article class="bc-card fam-matchday tier-common"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l3 2M9 2h6"></path></svg>Fatigue relief</span></div>
+          <div class="bc-card__art"><span class="bc-card__tier">Common</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2.5-2 4.5-2 2.5 2 4.5 2M3 19c2 0 2-2 4.5-2s2.5 2 4.5 2 2.5-2 4.5-2 2.5 2 4.5 2M12 3c2 3 3.5 5 3.5 6.5a3.5 3.5 0 0 1-7 0C8.5 8 10 6 12 3z"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Ice baths</h3><p class="bc-card__effect">Whole squad <b>−30</b> fatigue.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Any week</span><span class="bc-price bc-price--free">Free</span></div><div class="bc-card__foil"></div>
+        </div></article>
+      </div>
+    </div></div>
+
+    <div class="m1-card" style="animation-delay: 480ms"><div class="m1-flip is-gold" style="animation-delay: 480ms">
+      <div class="m1-face"><div class="bc-back"><div class="bc-back__in"><p class="bc-back__mark">Big<span>Coach</span></p></div></div></div>
+      <div class="m1-face m1-front">
+        <article class="bc-card fam-squad tier-gold"><div class="bc-card__in">
+          <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+          <div class="bc-card__art is-player"><span class="bc-card__pos">WG</span><span class="bc-card__tier">Gold</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#c98e63"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#c98e63"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div>
+          <div class="bc-card__body"><h3 class="bc-card__title">Kade Moana</h3><p class="bc-card__facts"><span class="bc-stars">★★★★<span class="h">★</span></span><span>74</span></p><p class="bc-card__effect"><b>+18</b> on your best winger.</p></div>
+          <div class="bc-card__foot"><span class="bc-promise">Joins now</span><span class="bc-price">$24k</span></div><div class="bc-card__foil"></div>
+        </div></article>
+        <div class="m1-flash" style="animation-delay: 480ms"></div>
+      </div>
+    </div></div>
+  </div>
+
+  <section aria-label="Timeline" style="position: absolute; left: 24px; right: 24px; bottom: 18px; display: flex; flex-direction: column; gap: 6px">
+    <div style="position: relative; height: 18px; display: grid; grid-template-columns: 15fr 5fr 15fr 10fr 10fr 35fr 10fr; gap: 2px">
+      <span style="background: #1a2540; border-radius: 4px; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #c8cdd8; display: grid; place-items: center">Deal</span>
+      <span></span>
+      <span style="background: #1a2540; border-radius: 4px; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #c8cdd8; display: grid; place-items: center">Flip</span>
+      <span></span>
+      <span style="background: rgba(242,193,78,.25); border-radius: 4px; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #f2c14e; display: grid; place-items: center">Gold</span>
+      <span style="background: #121a2e; border-radius: 4px; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #8f98ab; display: grid; place-items: center">Choose</span>
+      <span style="background: #1a2540; border-radius: 4px; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #c8cdd8; display: grid; place-items: center">Clear</span>
+      <span class="m1-head" aria-hidden="true"></span>
+    </div>
+    <p class="bc-num bc-muted" style="font-size: 10px; display: flex; justify-content: space-between"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span><span>4 s</span><span>5 s</span></p>
+  </section>
+</div>
+</body>
+</html>

@@ -26,6 +26,7 @@ import type { GameState, PlacedFacility } from '../../core/state';
 import { isFacilityOpen, unlockReason } from '../../systems/unlocks';
 import type { LeagueReadState } from '../../systems/leagueSeasonView';
 import { getState } from '../../core/state';
+import { BUILD_VIEW_KEY } from '../../core/storageKeys';
 import { ECON, PROGRESSION } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { bus } from '../../core/events';
@@ -48,6 +49,7 @@ import { MISSIONS } from '../../data/missions';
 import { SIGN_SPACES } from '../../data/sponsors';
 import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardPrice, type CardView } from '../cards';
 import {
   activeGroundsScene, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
 } from '../../world/placement';
@@ -154,6 +156,17 @@ function sponsorCopy({ level, reputation, tier = 'premier', loop, tile }: BlurbC
   return `+${now} per played non-trial match at L${level}. No income while idle. One only`;
 }
 
+function facilitySpecialCopy(def: FacilityDef, ctx: BlurbContext): string {
+  if (def.id === 'sponsorBoard') return sponsorCopy(ctx);
+  if (def.id === 'coachsOffice') return officeCopy(ctx);
+  return SPECIAL_COPY[def.id];
+}
+
+function extraLoopDetails(def: FacilityDef, level: 1 | 2 | 3): (string | null)[] {
+  return [def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(level)} new faces` : null,
+    def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null, signSpacesCopy(def, level, true)];
+}
+
 /**
  * Human XP / special-effect copy derived from the facility definition.
  * `ctx` is the level described (the build menu's L1, a placed facility's own)
@@ -165,19 +178,18 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
     // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces · the Bush Bus"): the facility card has the long form.
     const made = def.production ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
-    const scouts = def.id === 'scoutOffice' ? `the scouts: ${refreshNewFaces(ctx.level)} new faces` : null;
-    const bushBus = def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null;
     // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
-    const loopLine = [made, drills || null, scouts, bushBus, signSpacesCopy(def, ctx.level, true)].filter(Boolean).join(' · ');
+    const loopLine = [made, drills || null, ...extraLoopDetails(def, ctx.level)].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
   } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), signSpacesCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
-  if (def.special) parts.push(def.id === 'sponsorBoard' ? sponsorCopy(ctx) : def.id === 'coachsOffice' ? officeCopy(ctx) : SPECIAL_COPY[def.id]);
+  if (def.special) parts.push(facilitySpecialCopy(def, ctx));
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
 }
 
 /** The Build menu's categories (3c): TRAINING is every training facility (an XP boost, or drills in the club loop), CLUB the rest. */
 export type BuildCategory = 'all' | 'training' | 'club';
+type BuildLayout = 'cards' | 'list';
 
 /** Which category a facility is listed under (besides ALL). */
 export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<BuildCategory, 'all'> {
@@ -205,6 +217,62 @@ function buildCostEl(view: { price: number; was: number | null } | null): HTMLEl
     ' ', fmtMoney(view.price));
 }
 
+const FACILITY_ICONS: Record<FacilityDefId, string> = {
+  trainingPaddock: 'M3 18h18M5 18c2-5 4-7 7-7s5 2 7 7M12 11V5M9 7l3-2 3 2',
+  weightsRoom: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
+  videoRoom: 'M3 5h18v12H3zM8 21h8M12 17v4M10 8l5 3-5 3z',
+  physioCentre: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 8v8M8 12h8',
+  canteen: 'M4 10h16l-1 10H5zM8 10V7a4 4 0 0 1 8 0v3',
+  sponsorBoard: 'M3 5h18v9H3zM7 14v6M17 14v6M7 9h10',
+  grandstand: 'M3 20h18M5 20v-4h5v-4h5V8h5v12M3 9l9-5 9 2',
+  academy: 'M2 9l10-5 10 5-10 5zM6 11v6c3 4 9 4 12 0v-6M22 9v7',
+  coachsOffice: 'M6 5h12v16H6zM9 3h6v4H9zM9 11h6M9 15h6',
+  scoutOffice: 'M4 9l2-4h3l2 4m2 0 2-4h3l2 4M11 12h2M11 14a4 4 0 1 1-8 0v-2a4 4 0 1 1 8 0zm10 0a4 4 0 1 1-8 0v-2a4 4 0 1 1 8 0z',
+  medicalBay: 'M3 8h18v12H3zM8 8V4h8v4M12 11v6M9 14h6',
+  teamGym: 'M3 20h18M5 20V8l7-4 7 4v12M8 14h8M8 12v4M16 12v4',
+};
+
+function footprint(def: FacilityDef): string {
+  return `${def.footprint.w}×${def.footprint.h}`;
+}
+
+/** What the catalogue can offer at L1, or what an existing one-only facility does now. */
+export function buildCardOffer(def: FacilityDef, s: GameState) {
+  const placed = def.unique ? s.facilities.find(f => f.defId === def.id) : undefined;
+  const level = placed?.level ?? 1;
+  const built = placed && `Built · L${level} · tap it on the grounds`;
+  const blocked = buildBlocker(def, s);
+  const locked = !isFacilityOpen(s, def.id);
+  const { price, was } = buildPriceView(s, def, 1);
+  const loop = clubLoopOn(s);
+  const facts: CardFact[][] = [];
+  if (loop && def.production) facts.push([{
+    kind: 'currency', currency: def.production.currency, amount: def.production.weekly[level - 1], suffix: ' a week',
+  }]);
+  const drills = loop ? drillsFor(def.id).map(d => d.name) : [];
+  const hint = drills.length ? `Opens ${drills.join(' and ')}.` : undefined;
+  const ctx: BlurbContext = { level, reputation: s.reputation, officeLevel: coachsOfficeLevel(s), tier: matchIncomeTier(s), loop, tile: true };
+  const details = loop ? [extraLoopDetails(def, level).filter(Boolean).join(' · '), facilitySpecialCopy(def, ctx)].filter(Boolean).join('. ')
+    : facilityBlurb(def, ctx);
+  const cash: CardPrice | undefined = built || locked ? undefined : { kind: 'cash', amount: price, ...(was === null ? {} : { was }) };
+  const face: CardView = {
+    family: 'Club', type: 'Facility', title: def.name, iconPath: FACILITY_ICONS[def.id],
+    artTag: def.unique ? 'One only' : footprint(def), level: { current: placed?.level ?? 0 },
+    facts, hint: [hint, details].filter(Boolean).join(' '),
+    ...(!locked || built ? { promise: built ? 'Built' : 'Build' } : {}),
+    ...(cash ? { price: blocked && was === null ? { kind: 'short', amount: price - s.money } : cash } : {}),
+    ...(blocked ? { availability: { kind: locked ? 'locked' : 'refused', reason: built ?? blocked } } : {}),
+    description: [footprint(def), def.unique && 'One only', placed && `Level ${level}`, loop && productionCopy(def, level), hint, details].filter(Boolean).join('. '),
+  };
+  return { face, blocked, built, cash };
+}
+
+/** Cards unless the coach picked List on this device (#1115: Cards is the default view). */
+function savedBuildLayout(): BuildLayout {
+  try { return localStorage.getItem(BUILD_VIEW_KEY) === 'list' ? 'list' : 'cards'; }
+  catch { return 'cards'; }
+}
+
 /** The category the menu last showed; holds while the game is open. */
 let lastCategory: BuildCategory = 'all';
 
@@ -219,7 +287,43 @@ let lastCategory: BuildCategory = 'all';
  */
 export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsScene(), category = lastCategory): void {
   ensureBuildStyles();
+  ensureCardPartStyles();
+  let layout = savedBuildLayout();
+  let selected: FacilityDefId | null = null;
+  let selectedCard: HTMLElement | null = null;
   const list = el('div', { class: 'nrl-build-list' });
+  const browser = el('div', { class: 'nrl-build-browser' });
+  const cardBar = el('div', { class: 'nrl-build-bar', attrs: { role: 'group', 'aria-label': 'Selected facility', hidden: '' } });
+
+  const place = (def: FacilityDef): void => {
+    if (buildBlocker(def, getState())) return;
+    closeScreen();
+    // The first tutorial tap can open Build before the grounds are up.
+    (scene ?? activeGroundsScene())?.enterPlacementMode(def.id);
+  };
+
+  const showOffer = (def: FacilityDef, card: HTMLElement, offer: ReturnType<typeof buildCardOffer>): void => {
+    if (selectedCard && selectedCard !== card) {
+      selectedCard.removeAttribute('data-selected');
+      selectedCard.setAttribute('aria-pressed', 'false');
+    }
+    selected = def.id;
+    selectedCard = card;
+    card.setAttribute('data-selected', '');
+    card.setAttribute('aria-pressed', 'true');
+
+    const { blocked, built, cash } = offer;
+    const action = button('Place it ▸', () => place(def), { class: 'nrl-btn-primary' });
+    action.disabled = blocked !== null;
+    if (!blocked) action.setAttribute('data-place-facility', def.id);
+    const detail = el('div', { class: 'nrl-build-bar-detail' });
+    if (cash) detail.append(priceBadge(cash, 'long'));
+    detail.append(el('span', { text: built ?? blocked ?? 'No recurring upkeep · upgrades happen on the grounds' }));
+    cardBar.replaceChildren(el('div', { class: 'nrl-build-bar-copy' },
+      el('strong', { text: `${def.name} · ${footprint(def)}${built ? '' : ' · one-off cost'}` }), detail),
+    el('div', { class: 'nrl-build-bar-actions' }, button('Close', () => closeScreen(), { class: 'nrl-btn-outline' }), action));
+    cardBar.hidden = false;
+  };
 
   const render = (): void => {
     const s = getState();
@@ -229,10 +333,25 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     const tiles = Object.values(FACILITY_CATALOG)
       .filter((def) => category === 'all' || facilityCategory(def) === category)
       .map((def) => {
+        if (layout === 'cards') {
+          const offer = buildCardOffer(def, s);
+          const { face, built, blocked } = offer;
+          const card = cardFace(face, { onSelect: () => showOffer(def, card, offer) });
+          card.setAttribute('data-build-card', def.id);
+          if (!blocked) card.setAttribute('data-facility', def.id);
+          if (built) {
+            card.setAttribute('data-built', '');
+            card.querySelector('.nrl-cardpart-foot')?.append(el('span', {
+              class: 'nrl-cardpart-price', text: '—', attrs: { 'data-price-tone': 'free' },
+            }));
+          }
+          if (def.id === selected) showOffer(def, card, offer);
+          return el('div', { class: 'nrl-build-card-slot' }, card, ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []));
+        }
         const blocked = buildBlocker(def, s);
         const placed = def.unique === true ? s.facilities.find((f) => f.defId === def.id) : undefined;
         const built = !!placed;
-        const meta = `${def.footprint.w}×${def.footprint.h} · one-off cost`;
+        const meta = `${footprint(def)} · one-off cost`;
         const row = el(
           'div',
           {
@@ -257,11 +376,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
         // The Coach's Office's tile opens the Coach calls page, built or not, buildable or not.
         if (def.id === 'coachsOffice') row.append(seeCallsButton());
         if (!blocked) {
-          const go = (): void => {
-            closeScreen();
-            // The scene as it is now: the first tap (#370) can open Build before the grounds are up.
-            (scene ?? activeGroundsScene())?.enterPlacementMode(def.id);
-          };
+          const go = (): void => place(def);
           row.addEventListener('click', go);
           row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
         }
@@ -270,18 +385,45 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     list.replaceChildren(...tiles);
   };
 
+  const clearSelection = (): void => {
+    selected = null;
+    selectedCard = null;
+    cardBar.hidden = true;
+  };
+
   const seg = segmented<BuildCategory>(
     [{ id: 'all', label: 'All' }, { id: 'training', label: 'Training' }, { id: 'club', label: 'Club' }],
     category,
-    (id) => { category = lastCategory = id; seg.set(id); render(); list.scrollTop = 0; },
+    (id) => { category = lastCategory = id; seg.set(id); clearSelection(); render(); list.scrollTop = browser.scrollTop = 0; },
     { label: 'Category' },
   );
+  const layoutSwitch = segmented<BuildLayout>([{ id: 'cards', label: 'Cards' }, { id: 'list', label: 'List' }], layout, (id) => {
+    layout = id;
+    try { localStorage.setItem(BUILD_VIEW_KEY, id); }
+    catch { /* The switch still works while device storage is unavailable. */ }
+    layoutSwitch.set(id);
+    clearSelection();
+    setLayout();
+    render();
+    list.scrollTop = browser.scrollTop = 0;
+    layoutSwitch.buttons.get(id)?.focus({ preventScroll: true });
+  }, { label: 'Build view' });
+  for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-build-layout', id); b.removeAttribute('data-seg'); }
+  const head = screenHead('Build', {
+    sub: el('span', { class: 'nrl-screen-sub', text: 'Pick one, then place it on the grounds' }), controls: [seg.el, layoutSwitch.el],
+  });
+  const sheet = el('div', { class: 'nrl-screen nrl-build-menu' });
+  function setLayout(): void {
+    const cards = layout === 'cards';
+    list.classList.toggle('nrl-build-card-grid', cards);
+    sheet.toggleAttribute('data-screen-action-bar', cards);
+    if (cards) {
+      browser.replaceChildren(head, list);
+      sheet.replaceChildren(browser, cardBar);
+    } else sheet.replaceChildren(head, list);
+  }
+  setLayout();
   render();
-
-  const sheet = el('div', { class: 'nrl-screen nrl-build-menu' },
-    screenHead('Build', { sub: el('span', { class: 'nrl-screen-sub', text: 'Pick one, then place it on the grounds' }), controls: [seg.el] }),
-    list,
-  );
   // Money moves under an open menu (a week advanced from the dock): re-price the tiles.
   const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
   openScreen(sheet, off, 'build');
@@ -477,6 +619,47 @@ export const BUILD_CSS = `
 }
 @media (max-width: 600px) { .nrl-build-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .nrl-build-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.nrl-build-menu .nrl-screen-tools { overflow: visible; flex-wrap: wrap; justify-content: flex-end; }
+.nrl-build-menu .nrl-screen-tools > :first-child { margin-left: 0; }
+.nrl-build-menu .nrl-seg > .nrl-btn { min-height: 44px; min-width: 44px; padding-inline: 10px; }
+@media (min-width: 601px) {
+  .nrl-build-menu .nrl-screen-tools { min-width: max-content; }
+}
+@media (min-width: 601px) and (max-height: 380px) {
+  .nrl-build-menu .nrl-screen-head { margin-bottom: 2px; }
+  .nrl-build-menu .nrl-seg { padding-block: 0; }
+}
+@media (max-width: 600px) {
+  .nrl-build-menu .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
+  .nrl-build-menu .nrl-screen-titles { width: 100%; }
+  .nrl-build-menu .nrl-screen-tools { justify-content: flex-start; }
+}
+.nrl-build-browser { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-build-card-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 148px));
+  gap: 16px 12px; align-items: start; overflow: visible; padding: 16px 8px 8px;
+}
+.nrl-build-card-slot { display: grid; gap: 4px; min-width: 0; }
+.nrl-build-card-slot .nrl-cardpart-body { grid-template-columns: minmax(0, 1fr); }
+.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; align-items: baseline; }
+.nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-label { min-width: 0; white-space: normal; }
+.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
+.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-icon { opacity: 1; }
+.nrl-build-card-slot [data-built] .nrl-cardpart-promise,
+.nrl-build-card-slot [data-built] .nrl-cardpart-reason { color: var(--nrl-pos); }
+@media (max-height: 450px) {
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 188px; }
+}
+.nrl-build-bar[hidden] { display: none; }
+.nrl-build-bar {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 6px 8px; margin-top: 4px; background: var(--nrl-ink); border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--nrl-line);
+}
+.nrl-build-bar-copy { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.nrl-build-bar-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--nrl-text-2); font-size: .6875rem; }
+.nrl-build-bar-actions { margin-left: auto; display: flex; gap: 6px; }
+.nrl-build-bar-actions .nrl-btn { min-width: 44px; min-height: 44px; }
 .nrl-build-row {
   pointer-events: auto;
   cursor: pointer;

@@ -118,7 +118,7 @@ describe('Squad opens Drills', () => {
     expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 8 Electrolytes per session.');
     body().querySelector('[data-paddock-drills]')!.click();
     const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
-    expect(tile.attrs['aria-checked']).toBe('true');
+    expect(tile.attrs['aria-pressed']).toBe('true');
     expect(tile.querySelector('[data-drill-why]')).toBeNull();
     // Back returns to the Paddock it came from, not to Squad.
     const back = body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!;
@@ -161,6 +161,19 @@ describe('Squad opens Drills', () => {
 });
 
 describe('the Drills screen', () => {
+  it('renders the drill catalogue as untiered Matchday cards with the action in the bar', () => {
+    install({ electrolytes: 20, smarts: 14 });
+    const screen = openDrills();
+    const hotPotato = screen.querySelector('[data-drill="hotPotato"]')!;
+    expect(hotPotato.tagName).toBe('BUTTON');
+    expect(hotPotato.attrs['data-family']).toBe('Matchday');
+    expect(hotPotato.attrs['data-tier']).toBeUndefined();
+    expect(hotPotato.attrs['aria-label']).toBe('Drill, Hot Potato, 4 Electrolytes and 4 Smarts');
+    expect(hotPotato.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Training Paddock');
+    expect(screen.querySelector('[data-drill="iceBaths"]')!.querySelector('.nrl-cardpart-effect')!.textContent).toBe('1 week off an injury');
+    expect(screen.querySelector('.nrl-drills-bar')!.querySelector('[data-drills-run]')).not.toBeNull();
+  });
+
   it('shows each drill’s cost, and why a locked or unaffordable one can’t run', () => {
     install({ electrolytes: 20, smarts: 0 });
     const screen = openDrills();
@@ -289,6 +302,26 @@ describe('the Drills screen', () => {
 });
 
 describe('Build and the facility card in the club loop', () => {
+  it('opens in Cards for a coach who never picked a view, and keeps an explicit List (#1115)', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const pressed = (id: string): string | undefined => body().querySelector(`[data-build-layout="${id}"]`)!.attrs['aria-pressed'];
+    openBuildScreen(null);
+    expect(pressed('cards')).toBe('true');
+    expect(body().querySelector('[data-build-card="trainingPaddock"]')).not.toBeNull();
+    expect(body().querySelector('.nrl-build-row')).toBeNull();
+    body().querySelector('[data-build-layout="list"]')!.click();
+    expect(bytes.get('nrlsim.buildView')).toBe('list');
+    closeScreen();
+    openBuildScreen(null);
+    expect(pressed('list')).toBe('true');
+    expect(body().querySelector('[data-build-card="trainingPaddock"]')).toBeNull();
+    closeScreen();
+    bytes.set('nrlsim.buildView', 'cards');
+    openBuildScreen(null);
+    expect(pressed('cards')).toBe('true');
+    closeScreen();
+  });
+
   it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
@@ -299,6 +332,7 @@ describe('Build and the facility card in the club loop', () => {
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).toMatch(/^\+10% XP/);
 
     openBuildScreen(null);
+    body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     const tile = body().querySelector('[data-facility="trainingPaddock"]')!;
     expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
     expect(tile.words()).not.toMatch(/XP/);

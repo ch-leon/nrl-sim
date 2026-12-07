@@ -150,7 +150,7 @@ describe('League choice HUD routing', () => {
 
 function admittedCareer(region: 'au' | 'uk' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
-  createNewGame('Real League', 573, region === 'uk' ? { home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
+  createNewGame('Real League', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
   const profile = region === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE;
   const s = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
   const c = s.competitions!;

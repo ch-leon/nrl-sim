@@ -186,7 +186,7 @@ describe('save validation', () => {
     ['a missing quest', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0 } }), 'sponsor quests'],
     ['a negative quest count', s => withSponsors(s, { quests: { winDerby: -1, outreachDays: 0, physioCentre: 0 } }), 'sponsor quests'],
     ['a fractional quest count', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0.5, physioCentre: 0 } }), 'sponsor quests'],
-    // The derby quest saves up to 3: three league wins for a club with no rival (#1018).
+    // The saved winDerby counter tracks up to three league wins (#1148).
     ['a derby count past three', s => withSponsors(s, { quests: { winDerby: 4, outreachDays: 0, physioCentre: 0 } }), 'sponsor quests'],
     ['a quest count past its target', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 0, physioCentre: 2 } }), 'sponsor quests'],
     ['an outreach count past three', s => withSponsors(s, { quests: { winDerby: 0, outreachDays: 4, physioCentre: 0 } }), 'sponsor quests'],

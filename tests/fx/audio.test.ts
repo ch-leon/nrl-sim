@@ -2,10 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   clampVolume,
   masterGainFor,
-  noteFreq,
-  voiceLength,
-  buildLoop,
-  scheduleWindow,
   sfxForMatchEventKind,
   sfxForTry,
   soundsForMatchEvent,
@@ -19,7 +15,6 @@ import {
   AudioEngine,
   installAudioUnlock,
   UNLOCK_EVENTS,
-  type MusicLoop,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
@@ -27,7 +22,7 @@ import { bus } from '../../src/core/events';
 // DOM entry points (initAudioUi, the gesture listener in initAudio) are not
 // covered here: vitest runs in the node environment with no window/document (see
 // vite.config.ts). The engine is exercised with an injected fake AudioContext,
-// and the pure scheduling/preset math is tested directly.
+// and the pure preset and crowd math is tested directly.
 
 describe('clampVolume', () => {
   it('clamps to [0,1] and maps NaN to 0', () => {
@@ -48,22 +43,6 @@ describe('masterGainFor', () => {
     expect(masterGainFor({ muted: false, volume: 0.7 })).toBe(0.7);
     expect(masterGainFor({ muted: false, volume: 5 })).toBe(1);
     expect(masterGainFor({ muted: false, volume: -3 })).toBe(0);
-  });
-});
-
-describe('noteFreq', () => {
-  it('resolves reference pitches', () => {
-    expect(noteFreq('A4')).toBeCloseTo(440, 5);
-    expect(noteFreq('C5')).toBeCloseTo(523.2511, 3);
-    expect(noteFreq('A5')).toBeCloseTo(880, 5);
-    expect(noteFreq('A3')).toBeCloseTo(220, 5);
-  });
-  it('handles sharps', () => {
-    expect(noteFreq('C#4')).toBeCloseTo(277.1826, 3);
-  });
-  it('rejects malformed names', () => {
-    expect(() => noteFreq('H4')).toThrow();
-    expect(() => noteFreq('C')).toThrow();
   });
 });
 
@@ -207,89 +186,6 @@ describe('crowdLevel (#635)', () => {
     expect(crowdSwellFor({ kind: 'try', teamId: 'x' }, true)).toBeGreaterThan(crowdSwellFor({ kind: 'break', teamId: 'x' }, true));
     expect(crowdSwellFor({ kind: 'try', teamId: 'x' }, true)).toBeGreaterThan(crowdSwellFor({ kind: 'try', teamId: 'x' }, false));
     expect(crowdSwellFor({ kind: 'tackle', teamId: 'x' }, true)).toBe(0);
-  });
-});
-
-describe('buildLoop / voiceLength', () => {
-  it('builds voices from named notes and reports length', () => {
-    const loop = buildLoop(
-      [
-        { type: 'square', gain: 0.5, notes: [['C5', 1], ['E5', 1]] },
-        { type: 'triangle', gain: 0.7, notes: [['C3', 2]] },
-      ],
-      0.5,
-    );
-    expect(loop.length).toBeCloseTo(1.0, 5); // 2 beats * 0.5s
-    expect(voiceLength(loop.voices[0])).toBeCloseTo(1.0, 5);
-    expect(voiceLength(loop.voices[1])).toBeCloseTo(1.0, 5);
-    expect(loop.voices[0].notes[0].freq).toBeCloseTo(noteFreq('C5'), 5);
-  });
-  it('treats 0 as a rest (freq 0)', () => {
-    const loop = buildLoop([{ type: 'square', gain: 1, notes: [[0, 1]] }], 0.5);
-    expect(loop.voices[0].notes[0].freq).toBe(0);
-  });
-  it('rejects unequal-length voices (would drift over wraps)', () => {
-    expect(() =>
-      buildLoop(
-        [
-          { type: 'square', gain: 1, notes: [['C5', 1]] },
-          { type: 'square', gain: 1, notes: [['C5', 2]] },
-        ],
-        0.5,
-      ),
-    ).toThrow(/equal length/);
-  });
-});
-
-describe('scheduleWindow', () => {
-  // Simple single-voice loop: two 1s notes, 2s long total.
-  const loop: MusicLoop = {
-    length: 2,
-    voices: [
-      {
-        type: 'square',
-        gain: 0.5,
-        notes: [
-          { freq: 100, duration: 1 },
-          { freq: 200, duration: 1 },
-        ],
-      },
-    ],
-  };
-
-  it('schedules only notes strictly after cursor and at/before horizon', () => {
-    // loopStart=0, cursor=0, horizon=1.5 → note at t=0 excluded (== cursor,
-    // handled at loop start), note at t=1 included.
-    const { notes, cursor } = scheduleWindow(loop, 0, 0, 1.5);
-    expect(cursor).toBe(1.5);
-    expect(notes.map((n) => n.when)).toEqual([1]);
-    expect(notes[0].freq).toBe(200);
-  });
-
-  it('wraps gaplessly across loop boundaries', () => {
-    // From cursor=1.5 to horizon=3.5 across the wrap at t=2.
-    const { notes } = scheduleWindow(loop, 0, 1.5, 3.5);
-    // t=2 (wrap, first note freq 100) and t=3 (second note freq 200).
-    expect(notes.map((n) => n.when)).toEqual([2, 3]);
-    expect(notes.map((n) => n.freq)).toEqual([100, 200]);
-  });
-
-  it('never double-schedules the same instant across successive windows', () => {
-    const seen: number[] = [];
-    let cursor = 0;
-    for (let horizon = 0.5; horizon <= 6; horizon += 0.5) {
-      const res = scheduleWindow(loop, 0, cursor, horizon);
-      for (const n of res.notes) seen.push(n.when);
-      cursor = res.cursor;
-    }
-    const unique = new Set(seen);
-    expect(unique.size).toBe(seen.length); // no duplicates
-    // Expected note starts across [0,6]: 1,2,3,4,5,6 (t=0 excluded as == start cursor).
-    expect(seen.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
-  });
-
-  it('returns no notes for an empty window', () => {
-    expect(scheduleWindow(loop, 0, 2, 2).notes).toEqual([]);
   });
 });
 
@@ -539,16 +435,6 @@ describe('AudioEngine (fake context)', () => {
     expect(Math.max(...ramps.mock.calls.map((c) => c[0] as number))).toBeGreaterThan(half);
   });
 
-  it('the music drops under the crowd and comes back when the match ends', async () => {
-    await engine.resume();
-    engine.subscribeBus();
-    const musicGain = (engine as unknown as { musicBus: { gain: FakeParam } }).musicBus.gain;
-    bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: { clubId: 'player' }, away: { clubId: 'r1' } } as never);
-    expect(musicGain.setTargetAtTime.mock.calls[musicGain.setTargetAtTime.mock.calls.length - 1]![0]).toBeLessThan(1);
-    bus.emit('match:finished', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, result: { homeScore: 30, awayScore: 6 } } as never);
-    expect(musicGain.setTargetAtTime.mock.calls[musicGain.setTargetAtTime.mock.calls.length - 1]![0]).toBe(1);
-  });
-
   it('holds the crowd lift through routine play after the third set, then returns to the bed', async () => {
     await engine.resume();
     engine.subscribeBus();
@@ -570,37 +456,22 @@ describe('AudioEngine (fake context)', () => {
     expect(lastRamp()).toBe(bed);
   });
 
-  it('a loss plays the loss sting and does not go to the grounds track until the player moves on', async () => {
+  it('a loss plays the loss sting', async () => {
     await engine.resume();
     engine.subscribeBus();
-    const music = vi.spyOn(engine, 'playMusic');
     const sfx = vi.spyOn(engine, 'playSfx');
     bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: { clubId: 'player' }, away: { clubId: 'r1' } } as never);
-    music.mockClear();
     bus.emit('match:finished', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, result: { homeScore: 6, awayScore: 30 } } as never);
     expect(sfx).toHaveBeenCalledWith('stingLoss', expect.objectContaining({ delay: expect.any(Number) }));
-    expect(music).not.toHaveBeenCalledWith('grounds');
-    expect(engine.musicPlaying).toBe(false);
-    bus.emit('ui:openScreen', { id: 'office' });
-    expect(music).toHaveBeenCalledWith('grounds');
   });
 
-  it('a win plays the win sting, then the grounds track', async () => {
-    vi.useFakeTimers();
-    try {
-      await engine.resume();
-      engine.subscribeBus();
-      const sfx = vi.spyOn(engine, 'playSfx');
-      const music = vi.spyOn(engine, 'playMusic');
-      bus.emit('match:started', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, home: { clubId: 'r1' }, away: { clubId: 'player' } } as never);
-      bus.emit('match:finished', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, result: { homeScore: 6, awayScore: 30 } } as never);
-      expect(sfx).toHaveBeenCalledWith('stingWin', expect.anything());
-      music.mockClear();
-      vi.advanceTimersByTime(4000);
-      expect(music).toHaveBeenCalledWith('grounds');
-    } finally {
-      vi.useRealTimers();
-    }
+  it('a win plays the win sting', async () => {
+    await engine.resume();
+    engine.subscribeBus();
+    const sfx = vi.spyOn(engine, 'playSfx');
+    bus.emit('match:started', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, home: { clubId: 'r1' }, away: { clubId: 'player' } } as never);
+    bus.emit('match:finished', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, result: { homeScore: 6, awayScore: 30 } } as never);
+    expect(sfx).toHaveBeenCalledWith('stingWin', expect.anything());
   });
 
   it('a penalty whistles; mute and a suspended context silence the whole match', async () => {
@@ -621,20 +492,38 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.oscillators).toBe(before);
   });
 
-  it('playMusic is idempotent per track and switches on match events', () => {
-    const spy = vi.spyOn(engine, 'playMusic');
-    engine.subscribeBus();
-    engine.playMusic('grounds');
-    engine.playMusic('grounds'); // idempotent — no crossfade churn
-    bus.emit('match:started', {
-      fixture: { round: 1, homeId: 'player', awayId: 'r1' },
-      // sim/home/away are unused by the audio handler; cast minimally.
-    } as never);
-    expect(spy).toHaveBeenCalledWith('match');
-    bus.emit('match:finished', {
-      fixture: { round: 1, homeId: 'player', awayId: 'r1' },
-    } as never);
-    expect(spy).toHaveBeenCalledWith('grounds');
+  it('plays no background music: menus, a match and full time make no tune of their own (#977)', async () => {
+    vi.useFakeTimers();
+    try {
+      await engine.resume();
+      engine.subscribeBus();
+      // Move the audio clock with the timers, so any scheduler would have notes falling due.
+      const wait = (ms: number): void => {
+        for (let t = 0; t < ms; t += 25) {
+          fake.currentTime += 0.025;
+          vi.advanceTimersByTime(25);
+        }
+      };
+      bus.emit('ui:openScreen', { id: 'office' } as never);
+      bus.emit('week:advanced', {} as never);
+      wait(10_000);
+      expect(fake.oscillators).toBe(0);
+      bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: { clubId: 'player' }, away: { clubId: 'r1' } } as never);
+      wait(10_000);
+      expect(fake.oscillators).toBe(0); // the crowd is noise, not a tune
+      const sfx = vi.spyOn(engine, 'playSfx');
+      bus.emit('match:finished', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, result: { homeScore: 30, awayScore: 6 } } as never);
+      const afterSting = fake.oscillators;
+      expect(afterSting).toBe(SFX_PRESETS.stingWin.tones.length);
+      expect(sfx).toHaveBeenCalledTimes(1);
+      wait(10_000);
+      bus.emit('ui:openScreen', { id: 'office' } as never);
+      wait(10_000);
+      expect(fake.oscillators).toBe(afterSting);
+      expect('playMusic' in engine).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('dispose closes the context and unsubscribes handlers', async () => {
@@ -765,8 +654,6 @@ describe('AudioEngine (no context available)', () => {
     expect(engine.available).toBe(false);
     // All methods must be safe no-ops.
     expect(() => engine.playSfx('click')).not.toThrow();
-    expect(() => engine.playMusic('grounds')).not.toThrow();
-    expect(() => engine.stopMusic()).not.toThrow();
     expect(() => engine.setVolume(0.5)).not.toThrow();
     expect(() => engine.setMuted(true)).not.toThrow();
     expect(() => engine.dispose()).not.toThrow();

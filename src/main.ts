@@ -40,11 +40,12 @@ import { registerAgingSystem } from './systems/aging';
 import { registerMoraleSystem } from './systems/morale';
 import { registerYouthSystem } from './systems/youth';
 import { registerStatsSystem } from './systems/stats';
-import { registerDerbySystem } from './systems/derby';
 import { registerBoardSystem } from './systems/board';
 import { plantPending, registerEventsSystem } from './systems/events';
-import { plantCard, registerCardWeekSystem } from './systems/cardWeek';
-import { cardChipCount, initCardWeekPick, openCardPick, picksWaitingText } from './ui/cardWeek';
+import { pickBlocked, plantCard, registerCardWeekSystem } from './systems/cardWeek';
+import { initCardWeekPick, openCardPick } from './ui/cardWeek';
+import { createCardWeekTray } from './ui/cardTray';
+import { openCardHand } from './ui/screens/cardHand';
 import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
@@ -173,8 +174,9 @@ async function boot(): Promise<void> {
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
   let choice: TitleChoice = playtest
-    ? (playtest.fresh ? { mode: 'new' as const, careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' as const })
+    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
     : await showTitleFlow(uiRoot);
+  const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
   let freshGame = false;
@@ -208,7 +210,7 @@ async function boot(): Promise<void> {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
         // career and write it through the prefixed store, which never touches a normal slot.
         const { prepareLeagueCareer } = await import('./systems/leagueCareerSetup');
-        const state = await prepareLeagueCareer({ ...choice, clubName, seed });
+        const state = await prepareLeagueCareer({ ...choice, clubName, seed, pinnedPlaytest: choice === playtestOpening });
         if (!writeSlot(choice.destination.slot, state, choice.destination.expectedOriginal)) {
           failure = 'The new League career could not be saved. Check your storage and try again.';
         } else {
@@ -272,7 +274,6 @@ async function boot(): Promise<void> {
   registerYouthSystem();
   registerStatsSystem();
   registerBoardSystem();
-  registerDerbySystem();
   registerEventsSystem();
   registerCardWeekSystem();
   registerRivalsSystem();
@@ -334,9 +335,10 @@ async function boot(): Promise<void> {
   sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
+  const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
   const advanceOneWeek = (): void => {
     commitUndo();
-    askBeforeAdvance(1, () => advanceWeek());
+    askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
   const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   createHud({
@@ -344,15 +346,13 @@ async function boot(): Promise<void> {
     onAdvanceWeek: advanceOneWeek,
     onAdvanceUntil: (t) => {
       commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged));
+      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
     },
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
     onBoard: () => nav.open('staff'), // the objective at risk (#368)
     onDecisions: () => void openDecisions(),
     decisions: decisionChipItems,
-    onCards: () => nav.open('cards'),
-    cards: cardChipCount,
     onEvents: () => openEvents(),
     runwayWeeks,
   });
@@ -385,6 +385,7 @@ async function boot(): Promise<void> {
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
   const nav = createNav({
+    tray: createCardWeekTray(),
     onTabView: (id) => {
       const tab = dockTab(id);
       if (tab) track('tab_viewed', { tab });
@@ -394,21 +395,12 @@ async function boot(): Promise<void> {
   nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
   nav.registerScreen('build', 'Build', () => openBuildScreen());
   if (getState().cardWeek) {
-    const openCards = lazyOpener(
-      () => import('./ui/screens/cards'),
-      (m) => void m.openCardsScreen(),
-      screenDeps('Cards', { key: 'cards' }),
-      () => {
-        closeLoading('cards');
-        bus.emit('ui:notify', { text: "Couldn't load Cards. Check the connection and try again.", kind: 'danger' });
-      },
-    );
-    nav.registerScreen('cards', 'Cards', () => { closeModal(); void openCards(); }, { badgeLabel: picksWaitingText });
-    const refreshCardBadge = (): void => nav.setBadge('cards', cardChipCount(getState()));
-    bus.on('state:changed', refreshCardBadge);
-    refreshCardBadge();
+    // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
+    // pick (when one is waiting) and the hand, from this one shortcut.
     const portraitCards = button('Cards', () => {
-      if (!dialogOpen() && !weekHeld() && !advanceInProgress() && !g.scene.isActive('Match')) nav.open('cards');
+      if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
+      if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
+      else openCardHand();
     }, { class: 'nrl-btn-outline' });
     portraitCards.setAttribute('data-portrait-cards', '');
     document.querySelector('.nrl-rotate-card')?.append(portraitCards);

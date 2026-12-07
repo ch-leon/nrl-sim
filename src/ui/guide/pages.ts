@@ -465,7 +465,7 @@ export const CLUB_LOOP_GUIDE = {
     };
     const unlock = (d: SponsorDef): string => d.unlock.kind === 'board' ? 'open with the board'
       : d.unlock.kind === 'supporters' ? `${fmtSupporters(d.unlock.supporters)} supporters`
-        : d.unlock.quest === 'winDerby' ? 'beat your derby rival, the nearest club in your league, in a league or finals match (three league or finals wins if you have no rival)'
+        : d.unlock.quest === 'winDerby' ? 'win three played league or finals matches'
           : d.unlock.quest === 'outreachDays' ? `run ${SPONSOR_QUESTS.outreachDays.target} outreach days` : 'place a Physio Centre';
     return {
       heading: 'Sponsors',
@@ -530,7 +530,7 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     { heading: 'Choosing next season', text: 'Choose a league before play begins. At the end of the full calendar, review the completed year and deliberately choose any earned league. Time stays paused at that choice; confirming runs ageing, contracts and the new schedule once. League choice never lowers the club’s attained capacity.' },
     ...(state.cardWeek ? [{
       heading: 'Card week',
-      text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards.',
+      text: 'Card faces show the family, type, tier (Common, Rare or Gold) and play price. Family colours match across your picks, hand and active cards. On Club and Squad, use the tray to open a pick, play from your hand or see what’s In play.',
     }] : []),
     ...page.sections.slice(1),
   ] };

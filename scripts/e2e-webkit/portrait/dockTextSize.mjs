@@ -175,14 +175,14 @@ export async function runDockTextSize(browser) {
     await step('setup', async (rec) => {
       await page.clock.setFixedTime(new Date('2026-11-18T00:00:00Z'));
       await page.goto(BASE);
-      await page.waitForSelector('[data-nrl-town]');
+      await page.waitForSelector('[data-nrl-clubname]');
       await page.evaluate((s) => {
         const st = document.documentElement.style;
         for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
       }, safe);
-      await setupStep(page, 2);
+      await setupStep(page, 1);
       await page.fill('[data-nrl-clubname]', 'Dock FC');
-      await setupStep(page, 3);
+      await setupStep(page, 2);
       await page.locator('[data-nrl-open-all]').check();
       await press('[data-nrl-start]');
       await confirmStartingLeague(page, press);
@@ -190,6 +190,11 @@ export async function runDockTextSize(browser) {
       await page.waitForSelector('.nrl-tutorial-skip');
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+      // This phase checks the dock's DOM, not the pitch behind it. In the upright mouse windows the game loop is
+      // awake (only a touch phone in portrait is put to sleep), and on a slow CI runner the software-rendered
+      // portrait canvas starves the page: a click then waits out its 15s for the tab to be "stable" (the 390×844
+      // failures on main after #1146, 7 Dec 2026). Sleep the loop, as the touch portrait game does.
+      if (mouse) await page.evaluate(() => window.__nrlGame?.loop.sleep());
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();

@@ -14,6 +14,7 @@ import {
   type GroundLook,
 } from '../../../src/art/match/stadium';
 import { isoProject, isoUnproject } from '../../../src/art/match/iso3d';
+import { toFieldPt } from '../../../src/match/core/field';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, bonusZoneGrid, fieldOffsetX, fieldToWorldPoint, fieldWorldBounds } from '../../../src/scenes/matchField';
 
 /** Byte-for-byte equality of two pixel arrays. */
@@ -67,7 +68,8 @@ describe('paintBackground / paintForeground', () => {
   });
 
   it('paints grass on the field, white on the try-line and halfway', () => {
-    const grass = bgAt(fieldToWorldPoint(25, 30, off));
+    // 25 metres out: between the 20 and 30 m lines on every field length.
+    const grass = bgAt(fieldToWorldPoint(toFieldPt({ x: 25, y: 0 }).fx, 30, off));
     expect(grass.color === PAL.line).toBe(false);
     expect((grass.color >> 8) & 0xff).toBeGreaterThan((grass.color >> 16) & 0xff); // green dominant
     // Scan along the try-line for line pixels.

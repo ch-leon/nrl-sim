@@ -6,6 +6,7 @@
 // attribution rules are written up in balance/README.md ("Watchability").
 import { SET_TACKLES } from '../../config';
 import { TICK_S } from '../core/engine';
+import { FIELD_LENGTH, MID_X } from '../core/field';
 import type { Side, SimEvent } from '../core/snapshot';
 import { PLAYS } from '../league/plays';
 import { PLAYERS } from '../league/roles';
@@ -264,8 +265,8 @@ export class PlayWatch {
     if (this.setPlay && this.setPlay.side === side && tick - this.setPlay.tick <= PLAYS.scriptTicks) return 'setPlay';
     if (this.offload === side) return 'offload';
     // Distances are along the pitch to the end the try was scored at.
-    const dir = x > 50 ? 1 : -1;
-    const endX = x > 50 ? 100 : 0;
+    const dir = x > MID_X ? 1 : -1;
+    const endX = x > MID_X ? FIELD_LENGTH : 0;
     if (this.broke && this.broke.side === side && (x - this.broke.x) * dir >= BREAK_TRY_M) return 'break';
     if (this.contact && this.contact.side === side && Math.abs(endX - this.contact.x) <= DRIVE_M) return 'drive';
     return 'other';
@@ -340,8 +341,8 @@ const sideOf = (holder: number): Side => (holder < PLAYERS ? 'home' : 'away');
 /**
  * Where the ball is kicked and where sets start (#650): `earlyKicks`, kicks in
  * play on the second-last tackle of a set, a match (a count); `startM`, the
- * metres to go at the first play-the-ball after the ball changes hands (100 is
- * a side's own line), the match's mean, 0 with none.
+ * metres to go at the first play-the-ball after the ball changes hands
+ * (FIELD_LENGTH is a side's own line: 80 on the default field), the match's mean, 0 with none.
  */
 export const TERRITORY = ['earlyKicks', 'startM'] as const;
 export type TerritoryKey = (typeof TERRITORY)[number];

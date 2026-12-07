@@ -12,6 +12,7 @@ import { kickerAndCaptain, teamSheetFromSquad } from '../../src/match/league/she
 import { runMatch } from '../../src/match/league/match';
 import { LiveSim } from '../../src/match/league/live';
 import { GOALS } from '../../src/match/league/goals';
+import { FIELD_LENGTH } from '../../src/match/core/field';
 import { sideSheet } from '../../src/match/balance/measure';
 import { NEUTRAL_CAPTAIN, PENALTY, choosePenalty, type PenaltySituation } from '../../src/match/league/penalties';
 import type { Player } from '../../src/core/state';
@@ -138,12 +139,13 @@ describe('the goal-kicker and the captain (N11)', () => {
         this.clockTicks = (this.length.halfMinutes * 60 - 60) * 20;
         this.tackles = GOALS.fieldGoalFromTackle;
         for (const p of this.players) {
-          p.body.pos = { x: p.side === 'home' ? 40 : 95, y: 5 + p.slot * 7 };
+          // Staged from the try line they attack, so it reads the same on any field length.
+          p.body.pos = { x: p.side === 'home' ? FIELD_LENGTH - 60 : FIELD_LENGTH - 5, y: 5 + p.slot * 7 };
           p.body.vel = { x: 0, y: 0 };
           p.lockUntil = 0; p.busyUntil = 0; p.cooldownUntil = 0;
         }
         const carrier = this.players[slot]!;
-        carrier.body.pos = { x: 80, y: 34 };
+        carrier.body.pos = { x: FIELD_LENGTH - 20, y: 34 };
         carrier.catchTick = 0; carrier.decided = false;
         this.ball = { kind: 'held', by: slot };
         this.rng.next = () => 0.5; // attempt it, avoid the charge-down; same roll for each role

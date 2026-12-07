@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff as cards</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 10px">
+      <button class="bc-btn bc-btn--ghost" aria-label="Back to Office" style="padding: 0 10px">◂</button>
+      <div>
+        <h1 class="bc-h" style="font-size: 20px">Staff &amp; board</h1>
+        <p class="bc-muted" style="font-size: 11px; margin-top: 2px">Staff · 2 of 4 hired · wages paid with running costs</p>
+      </div>
+      <div class="bc-seg" role="group" aria-label="Section"><button aria-pressed="true">Staff</button><button aria-pressed="false">Board</button></div>
+      <span style="flex: 1"></span>
+      <span class="bc-label">Patience</span>
+      <span style="display: flex; gap: 4px" aria-label="3 of 5"><span style="width: 10px; height: 10px; border-radius: 50%; background: #14c38e"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #14c38e"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #14c38e"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3a4566"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3a4566"></span></span>
+      <span class="bc-num" style="font-size: 12px">3/5</span>
+    </header>
+
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding-top: 10px">
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Staff</span></div>
+        <div class="bc-card__art is-player"><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M26 46h12" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#e7b48f"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#e7b48f"></ellipse><path d="M20 30c-2-13 4-20 12-20s14 7 12 20c-2-6-6-9-12-9s-10 3-12 9z" fill="#2a1a12"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Assistant Coach</h3><p class="bc-card__facts"><span>Mia Tran · appointed</span></p><p class="bc-card__effect">Changes your plan at the break when you fast-forward.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise bc-pos">Hired</span><span class="bc-price">$800/wk</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Staff</span></div>
+        <div class="bc-card__art"><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M12 17v4M7 13l3-3 3 2 4-4"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Analyst</h3><p class="bc-card__facts"><span>$600/wk</span></p><p class="bc-card__effect">Says what a rival switches to when they're behind.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Hire</span><span class="bc-price">$12k once</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-selected"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Staff</span></div>
+        <div class="bc-card__art"><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Welfare Manager</h3><p class="bc-card__facts"><span>$700/wk</span></p><p class="bc-card__effect">Halves grievance odds and risky nights. Pay asks up to 3% lower.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Hire</span><span class="bc-price">$14k once</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Attack coach</span></div>
+        <div class="bc-card__art is-player"><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#8c2a3c"></path><path d="M26 46h12" fill="none" stroke="#f2c14e" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#3b2a1a"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Shift and width</h3><p class="bc-card__facts"><span>Luke Rangi · appointed</span></p><p class="bc-card__effect">Shifts, second-man plays and the cut-out ball.</p><p class="bc-card__hint">Plays you buy stay if he goes.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise bc-pos">Hired</span><span class="bc-price">$950/wk</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-refused"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Attack coach</span></div>
+        <div class="bc-card__art"><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Razzle</h3><p class="bc-card__facts"><span>$1,250/wk</span></p><p class="bc-card__effect">Risky plays off a tap or scrum.</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Hire</span><span class="bc-price">$25k once</span></div>
+        <p class="bc-card__refusal">Needs 1,800 supporters. You have 1,590.</p>
+      </div></article>
+    </div>
+    <p class="bc-muted" style="font-size: 11px">Attack Coach · one at a time. Opens a family of set plays to buy on the Playbook.</p>
+  </section>
+
+  <nav class="bc-bar" aria-label="Hire">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Welfare Manager</b>
+      <span class="bc-num bc-muted" style="font-size: 11px">$14,000 once · $700/wk with running costs</span>
+    </span>
+    <button class="bc-btn bc-btn--ghost">Close</button>
+    <button class="bc-btn bc-btn--primary">Hire · <span class="bc-num">$14,000</span> ▸</button>
+  </nav>
+</div>
+</body>
+</html>

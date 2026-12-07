@@ -1,6 +1,8 @@
 // tests/match/league/live.test.ts — the live Nines set (BAK-207 #85): every
 // carry ends on the field, the ball is always accounted for, the ruck plays
 // out in order, the set is five tackles, and it all replays from a seed.
+// Seed 1's (and seed 7's) ground-ball pickups were found on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -8,6 +10,7 @@ import { AVERAGE, OPEN, angleFrom, carrierEdge, contestOdds, interceptChance, kn
 import { gapTarget, intercept, kickTarget, kickoffTarget, pickReceiver, supportSpots } from '../../../src/match/league/tactics';
 import { MAX_SPEED, BODY_RADIUS } from '../../../src/match/core/body';
 import { TICK_S, replayTo } from '../../../src/match/core/engine';
+import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { SET_TACKLES } from '../../../src/config';
 import type { TeamSheet } from '../../../src/sim/events';
 import type { Snapshot } from '../../../src/match/core/snapshot';
@@ -213,15 +216,16 @@ describe('tactics', () => {
     expect(l).toEqual({ x: 47, y: 24 });
     expect(r).toEqual({ x: 47, y: 36 });
     for (const j of [0, 0.5, 1]) {
-      const k = kickTarget({ x: 40, y: 30 }, 1, { x: 90, y: 50 }, j);
-      expect(k.x).toBeLessThanOrEqual(96);
+      // Kicks land at least 4 m short of the try line they go at, on any field length.
+      const k = kickTarget({ x: 40, y: 30 }, 1, { x: FIELD_LENGTH - 10, y: 50 }, j);
+      expect(k.x).toBeLessThanOrEqual(FIELD_LENGTH - 4);
       expect(k.x).toBeGreaterThan(48);
       expect(k.y).toBeGreaterThanOrEqual(6);
       expect(k.y).toBeLessThanOrEqual(62);
-      const close = kickTarget({ x: 94, y: 30 }, 1, { x: 99, y: 30 }, j);
-      expect(close.x).toBeLessThanOrEqual(96);
+      const close = kickTarget({ x: FIELD_LENGTH - 6, y: 30 }, 1, { x: FIELD_LENGTH - 1, y: 30 }, j);
+      expect(close.x).toBeLessThanOrEqual(FIELD_LENGTH - 4);
       const ko = kickoffTarget(-1, j);
-      expect(ko.x).toBe(76);
+      expect(ko.x).toBe(FIELD_LENGTH - 24);
     }
   });
 });

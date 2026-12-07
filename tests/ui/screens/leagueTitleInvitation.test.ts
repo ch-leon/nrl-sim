@@ -26,7 +26,7 @@ async function startCareer() {
   __setStorage(storage);
   __unlockSaves();
   setActiveSlot(1);
-  loadState(await prepareLeagueCareer({ clubName: 'Seabirds', seed: 573, home: { town: 'Brisbane', country: 'AU' } }));
+  loadState(await prepareLeagueCareer({ clubName: 'Seabirds', seed: 573 }));
   stubDocument();
   registerAllSystems();
   const onChooseLeague = vi.fn((invitationLeagueId?: string) => openLeagueSelection({ invitationLeagueId }));

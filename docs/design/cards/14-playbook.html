@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playbook as cards</title>
+<link rel="stylesheet" href="./cards.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+</style>
+</head>
+<body style="background:#05070d">
+
+<div class="bc-app">
+  <div class="bc-grounds" aria-hidden="true"></div>
+
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 8px; height: 312px; z-index: 12; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 10px">
+      <button class="bc-btn bc-btn--ghost" aria-label="Back" style="padding: 0 10px">◂</button>
+      <div style="flex: 1">
+        <h1 class="bc-h" style="font-size: 20px">Playbook</h1>
+        <p class="bc-muted" style="font-size: 11px; margin-top: 2px">1 of 3 taken into the match: your half calls them when they're on.</p>
+      </div>
+      <span class="bc-text2" style="font-size: 11.5px; text-align: right; line-height: 1.3"><b class="bc-name" style="color: #fff">Attack Coach (shift and width): Luke Rangi</b><br>Plays you buy stay if he goes.</span>
+    </header>
+
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding-top: 10px">
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Width play</span></div>
+        <div class="bc-card__art"><span class="bc-card__tier">Expansive</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 4l4 4M19 4l-4 4M8 15c3-2 5-4 7-7"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Cut-out to the winger</h3><p class="bc-card__facts"><span class="bc-pill is-pos no-dot">✓ IQ</span></p><p class="bc-card__hint">Tackles 2–4 · halfway to their 20 · to the open side</p></div>
+        <div class="bc-card__foot"><span class="bc-promise bc-pos">Taken · 1</span><span class="bc-price bc-price--free">Yours</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Width play</span></div>
+        <div class="bc-card__art"><span class="bc-card__tier">Expansive</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 15l4 4M20 15l-4 4M8 9c2 3 5 6 9 7"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Second-man play</h3><p class="bc-card__facts"><span class="bc-pill is-pos no-dot">✓ IQ</span></p><p class="bc-card__hint">Tackles 1–4 · anywhere but your 20 · to the open side</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Not taken</span><span class="bc-price bc-price--free">Yours</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-selected"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Width play</span></div>
+        <div class="bc-card__art"><span class="bc-card__tier">Expansive</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M3 5l3 3M6 5L3 8M18 5l3 3M21 5l-3 3M11 16L5 9M13 16l6-7"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Block shift</h3><p class="bc-card__facts"><span class="bc-pill is-neg no-dot">⚠ Lane 49/58</span></p><p class="bc-card__hint">Tackles 2–3 · their half to their 20 · where the overlap is</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Buy</span><span class="bc-price">$14k</span></div>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-refused"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Direct play</span></div>
+        <div class="bc-card__art"><span class="bc-card__tier">Tight</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M7 11l5-5 5 5M5 20h14"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Block play</h3><p class="bc-card__hint">Tackles 1–3 · your half to their half</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Buy</span><span class="bc-price">$8k</span></div>
+        <p class="bc-card__refusal">Hire the direct play coach to buy.</p>
+      </div></article>
+      <article class="bc-card fam-club tier-common is-refused"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"></path></svg>Kicking play</span></div>
+        <div class="bc-card__art"><span class="bc-card__tier">Kick-chase</span><svg class="bc-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4-12 10-16 16-16M16 4h4v4"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Kick-pass to the corner</h3><p class="bc-card__hint">Tackles 4–5 · inside 25 m of their line</p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Buy</span><span class="bc-price">$11k</span></div>
+        <p class="bc-card__refusal">Hire the kicking game coach to buy.</p>
+      </div></article>
+    </div>
+  </section>
+
+  <nav class="bc-bar" aria-label="Buy">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Block shift · Expansive</b>
+      <span class="bc-num bc-muted" style="font-size: 11px">Needs: Kirk 64/65 ⚠ · Lane 49/58 ⚠ · Moana 74/50 ✓ · Spence 52/48 ✓</span>
+    </span>
+    <button class="bc-btn bc-btn--ghost">Close</button>
+    <button class="bc-btn bc-btn--primary">Buy · <span class="bc-num">$14,000</span> ▸</button>
+  </nav>
+</div>
+</body>
+</html>

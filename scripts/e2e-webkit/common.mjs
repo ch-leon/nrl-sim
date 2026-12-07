@@ -12,6 +12,14 @@ export function closeWeekSummary() {
   }).observe(document, { childList: true, subtree: true });
 }
 
+/**
+ * An init script: Build opens in List for a walk that reads the List rows' copy (#1115 made
+ * Cards the default). Only when the coach has not picked, so a tap on the switch still holds.
+ */
+export function buildListView() {
+  if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
+}
+
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));
@@ -134,8 +142,8 @@ const NAV_VIA = {
 };
 
 /**
- * SuperCOOKED 30–31: SQUAD opens whichever of its views was last used, the pitch (the
- * Lineup, keyed 'lineup') or the list (keyed 'squad'); Pitch / List in its header switch.
+ * Walks that name Squad expect List rows. Cards and List share the same screen key,
+ * so use the header switch to identify the view.
  */
 const SQUAD_VIEW = { squad: 'list', lineup: 'pitch' };
 const SQUAD_SHEET = '.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])';
@@ -153,15 +161,16 @@ export async function squadMenu(page, item) {
  */
 export async function openNav(page, id) {
   if (id === 'club') { await page.locator(SHEET_EXIT).tap(); return; }
-  if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
   if (SQUAD_VIEW[id]) {
     if (await page.locator('.nrl-screen-region[data-screen-key="recruit"]').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
     else if (!(await page.locator(SQUAD_SHEET).count())) await dockTab(page, 'squad');
     await page.locator(SQUAD_SHEET).waitFor();
-    if (!(await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count())) await page.locator(`[data-squad-view="${SQUAD_VIEW[id]}"]`).tap();
+    const view = page.locator(`${SQUAD_SHEET} [data-squad-view="${SQUAD_VIEW[id]}"]`);
+    if (await view.getAttribute('aria-pressed') !== 'true') await view.tap();
     await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).waitFor();
     return;
   }
+  if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
   if (NAV_VIA[id]) {
     const [via, sel] = NAV_VIA[id];
     await openNav(page, via);
@@ -283,8 +292,7 @@ export async function playSkippedWeek(page) {
   if (await advanceOnce(page) === 'match') {
     await page.locator('.nrl-mo-controls [data-pause]').tap();
     await page.locator('.nrl-mo-sheet [data-skip]').tap();
-    await page.locator('[data-back-to-club]:visible').first().tap({ timeout: 60000 });
-    await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+    await leaveFullTimeForClub(page);
   }
   await page.waitForFunction((b) => { const s = window.__nrlState(); return `${s.season}:${s.week}` !== b; }, before, { timeout: 60000 });
 }
@@ -295,6 +303,19 @@ export async function advanceToMatch(page) {
     if (await advanceOnce(page) === 'match') return;
   }
   throw new Error('no match within 8 advances');
+}
+
+/** Leave the played match, then defer its optional Card Week pick when one is waiting. */
+export async function leaveFullTimeForClub(page) {
+  const button = page.locator('.nrl-mo-ft [data-back-to-club]');
+  await button.waitFor({ timeout: 120000 });
+  const hasImpact = await button.evaluate(node => {
+    const opensImpact = node.textContent.startsWith('Pick cards');
+    node.click();
+    return opensImpact;
+  });
+  if (hasImpact) await page.locator('[data-impact-later]').tap();
+  await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
 }
 
 /** Play a real match through the phone controls, then wait for its held week. */
@@ -309,8 +330,7 @@ export async function playPhoneWeek(page, onResult = async () => {}) {
   await skipFromPill(page);
   await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
   await onResult();
-  await page.locator('.nrl-mo-ft [data-back-to-club]').evaluate(n => n.click());
-  await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
+  await leaveFullTimeForClub(page);
   await page.waitForFunction(b => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason}` !== b; }, before);
 }
 

@@ -109,7 +109,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
   try {
     assert(Number.isSafeInteger(options.seasons) && options.seasons > 0, 'seasons must be a positive integer');
     const setup = { clubName: `QA ${options.pack.toUpperCase()} League`, seed: options.seed,
-      home: options.pack === 'uk' ? { town: 'Leeds', country: 'GB' } : { town: 'Brisbane', country: 'AU' } };
+      pack: options.pack };
     // Detached construction is checked for determinism; start uses the same production constructor.
     const expected = await prepareLeagueCareer(setup);
     const started = await startLeagueCareer(setup, { slot: 1, expectedOriginal: null });

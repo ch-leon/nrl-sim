@@ -50,6 +50,11 @@ export async function runLabsControls(browser) {
       if (await ask.count()) await ask.first().tap();
     }
     await page.locator('.nrl-labs-badge').waitFor();
+    const continueHalfTime = async () => {
+      const card = page.locator('.nrl-mo-plan', { has: page.locator('.nrl-mo-plan-head', { hasText: /^Half-time$/ }) });
+      await card.locator('.nrl-mo-plan-go').tap();
+      await card.waitFor({ state: 'detached', timeout: 5000 });
+    };
     // The seeded kickoff can give them the first set. A 25s wall-time wait used
     // to expire on their last-tackle kick, just before our eligible reception.
     const possession = await reachLabsHintPossession({
@@ -59,11 +64,7 @@ export async function runLabsControls(browser) {
         if (!match?.live?.planSide || !pb?.controlsAvailable || pb.controlAttacking === match.live.planSide) return false;
         pb.skipSet(); return true;
       }),
-      continueHalfTime: async () => {
-        const card = page.locator('.nrl-mo-plan', { has: page.locator('.nrl-mo-plan-head', { hasText: /^Half-time$/ }) });
-        await card.locator('.nrl-mo-plan-go').tap();
-        await card.waitFor({ state: 'detached', timeout: 5000 });
-      },
+      continueHalfTime,
       wait: ms => page.waitForTimeout(ms), timeoutMs: 25000,
     });
     log(`  Labs hint eligible possession: ${JSON.stringify(possession)}`);
@@ -127,8 +128,12 @@ export async function runLabsControls(browser) {
     if (steady.problems.length) throw new Error(`tackle count not steady: ${steady.problems.slice(0, 5).join(', ')} (${steady.problems.length} of ${steady.samples})`);
     log(`  tackle count up on ${steady.samples}/${steady.samples} samples, ${steady.inFlight} with the ball in the air (${steady.labels.join(' | ')})`);
     await page.setViewportSize({ width: 667, height: 375 });
-    // Reach our last tackle without assuming who receives the seeded kickoff.
-    await page.waitForFunction(() => {
+    // Reach our last tackle without assuming who receives the seeded kickoff. On the
+    // 80m field our sets can end in a try or kick before it, and the skips run on to
+    // half-time: continue past the card, as reachLabsHintPossession does.
+    const lastTackleBy = Date.now() + 30000;
+    while (await page.waitForFunction(() => {
+      if ([...document.querySelectorAll('.nrl-mo-plan-head')].some(el => el.textContent === 'Half-time')) return 'half-time';
       const match = window.__nrlGame?.scene.getScene('Match'), pb = match?.playback;
       if (!pb?.controlsAvailable) return false;
       if (pb.controlAttacking !== match.live?.planSide || !document.querySelector('.nrl-mo-tackle-last:not([hidden])')) {
@@ -150,8 +155,8 @@ export async function runLabsControls(browser) {
       document.querySelector('.nrl-mo-tray-list').replaceChildren(tile('Hit-up', 'forwards take it in'), pair,
         tile('Offload', 'keep the ball alive'), tile('Kick early', 'kick next tackle'), tile('Fresh legs', 'fresh legs on'));
       document.querySelector('.nrl-mo-tray-foot').textContent = 'Run it, Bomb, Grubber, 40/20 from tackle 4 · Field goal when in range · Take the two, Tap and go at Coach’s Office level 2, more above';
-      return true;
-    }, null, { timeout: 30000 });
+      return 'last tackle';
+    }, null, { timeout: Math.max(1, lastTackleBy - Date.now()) }).then(h => h.jsonValue()) === 'half-time') await continueHalfTime();
     for (const [width, height] of [[667, 375], [844, 390], [956, 330]]) {
       await page.setViewportSize({ width, height });
       for (const [size, scale] of [['normal', 1], ['large', 1.15], ['larger', 1.3]]) {

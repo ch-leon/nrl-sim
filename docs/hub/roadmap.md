@@ -130,6 +130,8 @@ live gameplay change; work still open below has not shipped.
 
 ## Next
 
+- **Cards UI (approved 6 Dec 2026):** one card design for everything a coach can sign, build, hire, buy, choose or be dealt, in both the management sim and Card Week. Spec: [ui-cards.md](../specs/ui-cards.md), mockups in `docs/design/cards/`. Tracking: [issue #1115](https://github.com/ch-leon/nrl-sim/issues/1115), with the shared card parts ([#1099](https://github.com/ch-leon/nrl-sim/issues/1099)) first, then the management sim screens and the Card Week screens. Looks only: no rule changes.
+
 - **Receiver preparation merged ([PR #707](https://github.com/ch-leon/nrl-sim/pull/707), 17 November):** the ordinary dummy-half chooses his intended recipient during the existing hold, so that runner can call before release. This addresses #672 with explicit cancellation and unchanged interception/spill rules. Wider attack shapes remain #649. The balance comparison records existing target gaps; real-phone playtesting and separate QA remain release work.
 
 - **Launch plumbing (decided 2 Nov 2026):** hosting, push, analytics, pop-ups, flags, email and privacy. Tracking: [issue #456](https://github.com/ch-leon/nrl-sim/issues/456), which has Leon's setup checklist. Decisions are in [marketing.md](marketing.md#engagement-and-launch-plumbing) ([PR #457](https://github.com/ch-leon/nrl-sim/pull/457), merged 6 Nov). Implementation is still open.
@@ -276,5 +278,8 @@ they apply to and what a Scout does.
 **Labs controls phase 2 (source: Leon's brief for this hub, 1 Nov 2026). Open.**
 More hands-on match controls in Labs. Open: which controls, and in what order.
 
-The hometown team idea (31 Oct) has shipped as the offline town list, so it is
-under Recently completed.
+The offline hometown picker and proximity derbies shipped in November and were
+retired in [#1148](https://github.com/ch-leon/nrl-sim/issues/1148).
+New clubs now join the same Australian competition. Familiar player profiles
+and career-specific rosters follow in [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
+and [#1150](https://github.com/ch-leon/nrl-sim/issues/1150).

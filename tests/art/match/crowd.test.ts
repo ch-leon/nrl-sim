@@ -1,3 +1,5 @@
+// The terrace seat counts were set on the 100m stadium (a shorter field has shorter stands).
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { kitFromColors } from '../../../src/art/match/kit';
 import {

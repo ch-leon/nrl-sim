@@ -1,7 +1,7 @@
 // #482, #831, #1075: season-one League Office play-through; screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, SHEET_EXIT, setupStep, openNav } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, SHEET_EXIT, setupStep, openNav } from '../common.mjs';
 
 const HOME_LOCK = 'Opens after your first home game once the trials are done';
 
@@ -25,6 +25,7 @@ export async function runOfficeUnlocks(browser) {
     const record = { size: `${width}x${height}`, problems: [], rounds: [] };
     page.on('pageerror', (e) => record.problems.push(e.message));
     await page.addInitScript(closeWeekSummary);
+    await page.addInitScript(buildListView); // reads the List rows
     const shot = async (tag) => {
       await page.setViewportSize({ width, height });
       await page.locator('[data-nav-more]').tap();

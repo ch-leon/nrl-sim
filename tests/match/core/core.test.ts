@@ -6,7 +6,7 @@ import { ACCEL, BODY_RADIUS, MAX_SPEED, MIN_SPEED, arrive, brake, integrate, mak
 import { CARRY_LIFT, bounceFlight, flightAt, flightLift, landed, passFlight } from '../../../src/match/core/ball';
 import { decodeFlag, encodeFlag } from '../../../src/match/core/flag';
 import { RUN_SPEEDS, Runner, TICK_MS, TICK_S, replayRange, replayTo, type MatchSim } from '../../../src/match/core/engine';
-import { FIELD_WIDTH, IN_GOAL, clampToGround, fromFieldPt, inGoal, inPlay, outOfBounds, toFieldPt } from '../../../src/match/core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, clampToGround, fromFieldPt, inGoal, inPlay, outOfBounds, toFieldPt } from '../../../src/match/core/field';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 
 describe('vec', () => {
@@ -26,20 +26,25 @@ describe('vec', () => {
 
 describe('field', () => {
   it('maps metres to the engine’s 0..100 field coords and back', () => {
-    expect(toFieldPt({ x: 25, y: FIELD_WIDTH / 2 })).toEqual({ fx: 25, fy: 50 });
-    expect(fromFieldPt({ fx: 25, fy: 50 })).toEqual({ x: 25, y: FIELD_WIDTH / 2 });
+    expect(toFieldPt({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 })).toEqual({ fx: 25, fy: 50 });
+    expect(fromFieldPt({ fx: 25, fy: 50 })).toEqual({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 });
     expect(toFieldPt({ x: 0, y: FIELD_WIDTH })).toEqual({ fx: 0, fy: 100 });
+    // Every length maps try-line to try-line onto 0..100; 100m is the identity.
+    for (const length of [100, 80, 60] as const) {
+      expect(toFieldPt({ x: length / 4, y: FIELD_WIDTH / 2 }, length)).toEqual({ fx: 25, fy: 50 });
+      expect(fromFieldPt({ fx: 25, fy: 50 }, length)).toEqual({ x: length / 4, y: FIELD_WIDTH / 2 });
+    }
   });
   it('knows the in-goals, the field of play and out of bounds', () => {
-    expect(inPlay({ x: 50, y: 30 })).toBe(true);
-    expect(inPlay({ x: 101, y: 30 })).toBe(false);
-    expect(inGoal({ x: 103, y: 30 }, 1)).toBe(true);
-    expect(inGoal({ x: 103, y: 30 }, -1)).toBe(false);
+    expect(inPlay({ x: MID_X, y: 30 })).toBe(true);
+    expect(inPlay({ x: FIELD_LENGTH + 1, y: 30 })).toBe(false);
+    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, 1)).toBe(true);
+    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, -1)).toBe(false);
     expect(inGoal({ x: -3, y: 30 }, -1)).toBe(true);
-    expect(inGoal({ x: 103, y: -1 }, 1)).toBe(false);
-    expect(outOfBounds({ x: 50, y: -0.1 })).toBe(true);
-    expect(outOfBounds({ x: 100 + IN_GOAL + 0.1, y: 30 })).toBe(true);
-    expect(clampToGround({ x: 200, y: -5 }, 1)).toEqual({ x: 100 + IN_GOAL - 1, y: 1 });
+    expect(inGoal({ x: FIELD_LENGTH + 3, y: -1 }, 1)).toBe(false);
+    expect(outOfBounds({ x: MID_X, y: -0.1 })).toBe(true);
+    expect(outOfBounds({ x: FIELD_LENGTH + IN_GOAL + 0.1, y: 30 })).toBe(true);
+    expect(clampToGround({ x: 200, y: -5 }, 1)).toEqual({ x: FIELD_LENGTH + IN_GOAL - 1, y: 1 });
   });
 });
 

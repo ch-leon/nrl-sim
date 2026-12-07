@@ -403,6 +403,7 @@ export function validateCompetitions(v: unknown, context: { pack: string; season
     if (raw.stageId !== null && !def.stages.some(s => s.id === raw.stageId)) return 'competition stage';
     if (!Array.isArray(raw.fixtures) || (noEntry && raw.fixtures.length > 0)) return 'competition fixtures';
     const roundClubs = new Set<string>();
+    const dates = new Map<number, { first: number; last: number }>();
     for (const value of raw.fixtures) {
       if (!record(value) || !keys(value, ['id', 'competitionId', 'stageId', 'round', 'slot', 'homeId', 'awayId', 'neutral', 'status', 'result'])
         || !text(value.id) || fixtureIds.has(value.id) || value.competitionId !== raw.id || !text(value.stageId)
@@ -411,35 +412,41 @@ export function validateCompetitions(v: unknown, context: { pack: string; season
         || typeof value.status !== 'string' || !['pending', 'scheduled', 'completed', 'cancelled'].includes(value.status)) return 'competition fixture';
       fixtureIds.add(value.id);
       const f = value as unknown as CompetitionFixture;
-      const stage = def.stages.find(s => s.id === f.stageId);
+      const stageIndex = def.stages.findIndex(s => s.id === f.stageId);
+      const stage = def.stages[stageIndex];
       if (!stage || f.round > stage.rounds || (f.slot !== undefined && !integer(f.slot, 1, def.slotCount))) return 'competition fixture stage/slot';
       if (f.slot !== undefined && stage.slotIds && f.slot !== stage.slotIds[f.round - 1]) return 'competition fixture date';
       if ((f.status === 'scheduled' || f.status === 'completed') && f.slot === undefined) return 'competition fixture missing slot';
       const isFinal = stage.kind === 'knockout' && stage === def.stages[def.stages.length - 1] && f.round === stage.rounds;
       if (f.neutral !== (def.venues.rounds === 'neutral' || (isFinal && def.venues.final === 'neutral'))) return 'competition fixture venue';
       if ((f.status === 'completed') !== (f.result !== undefined) || (f.result !== undefined && !validResult(f.result, f, stage, def.drawnKnockout, tieOrder))) return 'competition fixture result';
-      if (f.status !== 'cancelled') for (const clubId of [f.homeId, f.awayId]) {
-        const roundKey = JSON.stringify([f.stageId, f.round, clubId]);
+      if (f.status === 'cancelled') continue;
+      for (const clubId of [f.homeId, f.awayId]) {
+        // The first two fields are integers. The complete club ID is the suffix.
+        const roundKey = `${stageIndex}:${f.round}:${clubId}`;
         if (roundClubs.has(roundKey)) return 'competition round booking';
         roundClubs.add(roundKey);
         if (f.slot !== undefined) {
-          const slotKey = JSON.stringify([raw.season, f.slot, clubId]);
+          const slotKey = `${raw.season}:${f.slot}:${clubId}`;
           if (slots.has(slotKey)) return 'competition slot booking';
           slots.add(slotKey);
         }
       }
-    }
-    const fixtures = raw.fixtures as CompetitionFixture[];
-    const dates = new Map<number, number[]>();
-    for (const f of fixtures) if (f.slot !== undefined && f.status !== 'cancelled') {
-      const position = def.stages.findIndex(s => s.id === f.stageId) * (def.slotCount + 1) + f.round;
-      dates.set(position, [...(dates.get(position) ?? []), f.slot]);
+      if (f.slot !== undefined) {
+        const position = stageIndex * (def.slotCount + 1) + f.round;
+        const extent = dates.get(position);
+        if (extent) {
+          extent.first = Math.min(extent.first, f.slot);
+          extent.last = Math.max(extent.last, f.slot);
+        } else dates.set(position, { first: f.slot, last: f.slot });
+      }
     }
     let previous = 0;
     for (const [, assigned] of [...dates].sort(([a], [b]) => a - b)) {
-      if (Math.min(...assigned) <= previous) return 'competition fixture chronology';
-      previous = Math.max(...assigned);
+      if (assigned.first <= previous) return 'competition fixture chronology';
+      previous = assigned.last;
     }
+    const fixtures = raw.fixtures as CompetitionFixture[];
     const knockout = fixtures.filter(f => f.status !== 'cancelled' && def.stages.find(s => s.id === f.stageId)!.kind === 'knockout');
     const eliminated = new Map<string, number>();
     const order = (f: CompetitionFixture): number => def.stages.findIndex(s => s.id === f.stageId) * (def.slotCount + 1) + f.round;

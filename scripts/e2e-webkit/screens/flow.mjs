@@ -114,13 +114,11 @@ export async function runFlow(browser, { w: W, h: H, text }) {
 
   await step('t1-setup', async () => {
     await page.goto(BASE);
-    // The new club in three steps (SuperCOOKED 12–14): the town and Next, the names and Next, then Start.
-    await page.waitForSelector('[data-nrl-town]');
-    const out = await flowReach(page, ['[data-nrl-town]', '[data-nrl-next]', '[data-nrl-settings]']);
-    await setupStep(page, 2);
-    out.push(...await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-back]']));
+    // Set up the club, then choose the starting options.
+    await page.waitForSelector('[data-nrl-clubname]');
+    const out = await flowReach(page, ['[data-nrl-clubname]', '[data-nrl-next]', '[data-nrl-settings]']);
     await page.fill('[data-nrl-clubname]', 'Flow FC');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-open-all]').check();
     await page.waitForTimeout(250);
     out.push(...await flowReach(page, ['[data-nrl-start]']));
@@ -233,13 +231,13 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   });
   await step('f1-staff-board', async () => {
     await openNav(page, 'staff');
-    await page.waitForSelector('.nrl-board');
+    await page.waitForSelector('[data-staff-card="welfare"]');
     await page.waitForTimeout(400); // the sheet slides in
-    const out = [];
-    if (!(await page.locator('.nrl-board-obj, .nrl-board-empty').count())) out.push('no board objectives on Staff & Board');
-    if (!(await page.locator('.nrl-staff-row').count())) out.push('no staff rows on Staff & Board');
-    out.push(...await flowReach(page, ['.nrl-staff-row .nrl-btn']));
+    await tap('[data-staff-card="welfare"]');
+    const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
+    await tap('.nrl-staff [data-seg="board"]');
+    if (!(await page.locator('.nrl-board-obj:visible, .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });
@@ -289,6 +287,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       const stopsBefore = await page.evaluate(() => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent));
       await tap('[data-keep-advancing]');
       await page.waitForTimeout(200);
+      // An Open Cup entry window closing in this run's weeks asks first, like the ×4 pick above; carry on.
+      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
       if (await page.locator('[data-advance-confirm], [data-advance-ask]').count()) out.push('Keep advancing asked again');
       await idle();
       await page.waitForTimeout(400);

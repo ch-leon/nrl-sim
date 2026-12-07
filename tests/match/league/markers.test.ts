@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BODY_RADIUS } from '../../../src/match/core/body';
+import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { dist, type Vec } from '../../../src/match/core/vec';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { LiveSim } from '../../../src/match/league/live';
@@ -67,7 +68,7 @@ class MarkerSim extends LiveSim {
 
 describe('ruck markers', () => {
   for (const dir of [1, -1] as const) {
-    for (const mark of [{ x: 50, y: 34 }, { x: 50, y: 0.5 }, { x: 50, y: 67.5 }, { x: 0.5, y: 34 }, { x: 99.5, y: 34 }]) {
+    for (const mark of [{ x: 50, y: 34 }, { x: 50, y: 0.5 }, { x: 50, y: 67.5 }, { x: 0.5, y: 34 }, { x: FIELD_LENGTH - 0.5, y: 34 }]) {
       for (const afterHeel of [false, true]) {
         it(`stands square, one behind the other: direction ${dir}, mark ${mark.x}/${mark.y}, after heel ${afterHeel}`, () => {
           const [first, second] = new MarkerSim(dir, mark).targets(afterHeel) as [Vec, Vec];

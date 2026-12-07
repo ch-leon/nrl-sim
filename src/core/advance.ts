@@ -5,8 +5,8 @@
 // whether to keep going. Stop-early reasons are reported as a ui:notify toast.
 //
 // N10.2: the run yields a frame between weeks, so the page paints and takes taps
-// (the HUD shows "Week n of 27…" and a Stop button). Each week is still one
-// synchronous advanceWeek(): no hook can observe a half-run week.
+// (the HUD shows "Week n of 27…" and a Stop button). The advance waits
+// for the interval to settle before checking the stop rules.
 // N10.3: in a browser the week may hold while the player's match plays in the
 // Worker (matchday); the run waits for the week's end before asking the rules.
 // #362: in the demo the run stops cleanly before the first week past the demo's
@@ -16,7 +16,7 @@ import { bus } from './events';
 import { closingEventOpportunities, type ClosingOpportunity } from '../systems/eventOpportunities';
 import { pendingLeagueSaveProblem, retryPendingLeagueSave } from './save';
 import { getState, stateInstallation, type GameState } from './state';
-import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward } from './time';
+import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { awayPlayerIds, projectCampDeparture } from '../systems/playerAssignments';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
@@ -79,11 +79,11 @@ function newCards(before: GameState, after: GameState): string[] {
 
 /**
  * Advance until the target is met, something needs attention or Stop is tapped,
- * then toast the outcome. Each week is one synchronous advanceWeek() (no hook can
- * observe a half-run tick); between weeks the run awaits `frame` (the next paint
- * by default). A second call while one is running does nothing.
+ * then toast the outcome. Between weeks the run awaits `frame` (the next
+ * paint by default). A second call while one is running does nothing.
  */
-export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<void> = nextFrame, acknowledgedEvents: ReadonlySet<string> = new Set()): Promise<AdvanceRun> {
+export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<void> = nextFrame, acknowledgedEvents: ReadonlySet<string> = new Set(),
+  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
   const state = getState();
   const failed = failedIntervalProblem() ?? retryPendingLeagueSave();
   if (failed) return { weeksPlayed: 0, stop: { kind: 'stopped', text: failed } };
@@ -108,7 +108,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   stopAsked = false;
   let run: AdvanceRun;
   try {
-    run = await runUntil(target, frame, acknowledgedEvents);
+    run = await runUntil(target, frame, acknowledgedEvents, scheduleTask);
   } finally {
     running = false;
     stopAsked = false;
@@ -148,7 +148,8 @@ function choiceRequired(state: GameState): boolean {
   return isPlayableLeagueCareer(state) && state.competitions!.leagueCareer!.phase !== 'active';
 }
 
-async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, acknowledgedEvents: ReadonlySet<string>): Promise<AdvanceRun> {
+async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, acknowledgedEvents: ReadonlySet<string>,
+  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
   if (target.kind === 'weeks' && target.weeks <= 0) {
     return { weeksPlayed: 0, stop: { kind: 'target', text: `Advanced ${targetLabel(target)}.` } };
   }
@@ -201,7 +202,7 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
         const offBlocked = bus.on('week:blocked', ({reason}) => { blockedReason = reason; finish(); });
         const offState = bus.on('state:changed', () => {if (installation !== stateInstallation()) finish();});
         try {
-          if (!withFastForward(() => { advanceWeek(); return weekHeld(); }, { holds: true })) finish();
+          if (!withFastForward(() => { advanceWeek(scheduleTask); return weekHeld(); }, { holds: true })) finish();
         } catch (err) {
           off(); offBlocked(); offState();
           throw err;

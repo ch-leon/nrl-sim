@@ -47,6 +47,7 @@ export class StubNode {
   removeEventListener(ev: string, fn: () => void): void { this.listeners[ev] = (this.listeners[ev] ?? []).filter((f) => f !== fn); }
   click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn(); }
   focus(): void {}
+  scrollIntoView(): void {}
 
   appendChild(c: StubNode): StubNode {
     c.parentNode?.removeChild(c);
@@ -129,6 +130,7 @@ export function stubDocument(): void {
     removeEventListener: () => {},
     querySelector: (sel: string) => body.querySelector(sel),
     createElement: (tag: string) => new StubNode(tag),
+    createElementNS: (_namespace: string, tag: string) => new StubNode(tag),
     createTextNode: (text: string) => new StubNode('#text', text),
     // A screen's own stylesheet (ensure…Styles): never found, so injected into head.
     getElementById: (id: string) => [...body.all(), ...head.all()].find((n) => n.id === id) ?? null,

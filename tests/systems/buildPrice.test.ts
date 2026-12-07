@@ -190,6 +190,7 @@ describe('the screens show the price charged', () => {
   it('the Build screen shows the usual price struck through beside $36,000 on the Team Gym tile', () => {
     setState(career(['boltsAndAll']));
     openBuildScreen(null);
+    body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     const cost = body().querySelector('[data-facility="teamGym"]')!.querySelector('.nrl-build-cost')!;
     expect(cost.getAttribute('data-build-discount')).not.toBeNull();
     expect(cost.querySelector('.nrl-build-was')!.textContent).toBe('$40,000');
@@ -206,6 +207,7 @@ describe('the screens show the price charged', () => {
   it('the Build screen shows the plain $40,000, no strike, with the perk off', () => {
     setState(career([]));
     openBuildScreen(null);
+    body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     const cost = body().querySelector('[data-facility="teamGym"]')!.querySelector('.nrl-build-cost')!;
     expect(cost.textContent).toBe('$40,000');
     expect(cost.querySelector('.nrl-build-was')).toBeNull();

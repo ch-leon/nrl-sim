@@ -95,7 +95,7 @@ function classicRaw(name = 'Generated Classic Only') {
 }
 
 const start = (dest: number, expectedOriginal: string) => startLeagueCareer({
-  clubName: 'Generated Replacement League', seed: 36281, home: { town: 'Brisbane', country: 'AU' },
+  clubName: 'Generated Replacement League', seed: 36281,
 }, { slot: dest, expectedOriginal });
 
 async function setup(mode: 'paused' | 'rejected' | 'good', destSlot = slot, sourceKey = slotKey(destSlot)) {

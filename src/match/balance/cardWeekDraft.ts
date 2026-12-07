@@ -1,6 +1,6 @@
 import { getState, loadState, type GameState } from '../../core/state';
 import { overallRating } from '../../data/player';
-import { hasWingFinish, traitLevel } from '../../data/traits';
+import { hasWingFinish, traitLevel, withTrait } from '../../data/traits';
 import { drawOffer, playPickCard } from '../../systems/cardWeek';
 import { signPlayer } from '../../systems/freeagency';
 import { prepareLeagueCareer } from '../../systems/leagueCareerSetup';
@@ -21,18 +21,24 @@ export interface DraftTrial {
 // These are offer and career seeds, selected before simulating any matches.
 // The two choices in each trial come from a single ordinary five-card draw.
 const FIXTURES = {
-  'cut-out-winger': { career: 203, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop' },
-  offload: { career: 87, offer: 148, common: 'fullbackSigning', alternative: 'rare-signing:second-row' },
+  'cut-out-winger': { career: 47, offer: 212, common: 'halfbackSigning', alternative: 'rare-signing:prop',
+    incumbent: 'v1-market-055', partner: 'v1-standout-005', trait: 'finisher' },
+  offload: { career: 2, offer: 148, common: 'fullbackSigning', alternative: 'rare-signing:second-row',
+    incumbent: undefined, partner: 'v1-captain-mick-barrow', trait: 'offloadKing' },
 } as const;
 
 export async function prepareDraftTrial(trial: DraftTrial) {
   const fixture = FIXTURES[trial.play];
   const wing = trial.play === 'cut-out-winger';
   let state = await prepareLeagueCareer({ clubName: 'Pairing trial', seed: fixture.career, cardWeek: true });
+  // The comparison holds one pairing trait constant across both legal offers.
+  // Give it to the designated player in this QA career before drawing the cards.
+  state = { ...state, squad: state.squad.map(p => p.catalogueId === fixture.partner
+    ? { ...p, traits: withTrait(p.traits, fixture.trait) } : p) };
   // A normal transfer gives this career an experienced halfback without Playmaker.
   // Both branches inherit his fee, contract and place in the side.
   if (wing) {
-    const incumbent = state.freeAgents.find(p => p.name === 'Finn Chargeworth' && p.position === 'halfback');
+    const incumbent = state.freeAgents.find(p => p.catalogueId === fixture.incumbent && p.position === 'halfback');
     if (!incumbent || traitLevel(incumbent.traits, 'playmaker')) throw new Error('Missing trial incumbent');
     loadState(state);
     const signing = signPlayer(state, incumbent.id, { intoLineup: true, toast: false });

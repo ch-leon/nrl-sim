@@ -560,6 +560,8 @@ let closedThisFrame = false;
  *
  * `onRemove` runs when closeModal takes the dialog down, whoever called it: a dock tab or
  * another dialog opening close it without telling the page (#617).
+ * A `fullScreen` dialog takes over the viewport and returns to its originating
+ * screen when closed. The caller owns its header, scroll area and actions.
  *
  * With `screen: true` the modal is a nav *screen* instead of a dialog: it is
  * confined to the screen region (HUD and nav stay visible and usable), it
@@ -581,9 +583,24 @@ let closedThisFrame = false;
  */
 export function openModal(
   content: HTMLElement,
-  opts: { class?: string; screen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
+  opts: { class?: string; screen?: boolean; fullScreen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
 ): HTMLElement {
   ensureStyles();
+  if (opts.fullScreen) {
+    closeModal();
+    const root = getRoot();
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const obscured = Array.from(root.children).filter(node => !node.classList.contains('nrl-toast-lane') && !node.hasAttribute('inert'));
+    for (const node of obscured) node.setAttribute('inert', '');
+    openModalEl = content;
+    openModalRemoved = () => {
+      for (const node of obscured) node.removeAttribute('inert');
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      opts.onRemove?.();
+    };
+    root.appendChild(content);
+    return content;
+  }
   const framed = opts.screen === true || opts.region === true;
   const box = el(
     'div',
@@ -1331,33 +1348,8 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 .nrl-hub-chips > * { flex-shrink: 0; }
 .nrl-hub-chips:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 body.nrl-match-active .nrl-hub-chips { display: none; }
-#ui-root:has(> .nrl-screen-region) > .nrl-hub-chips:has([data-card-chip]:not([hidden])) {
-  left: auto;
-  right: calc(12px + var(--nrl-safe-r));
-  z-index: 51;
-}
-#ui-root:has(> .nrl-hub-chips [data-card-chip]:not([hidden])) > .nrl-screen-region {
-  margin-top: 54px;
-}
-.nrl-dock-tabs [data-screen="cards"] .nrl-nav-dot[data-count] {
-  width: auto; min-width: 1rem; height: 1rem; border-radius: 1rem;
-  display: grid; place-items: center; font-size: 0.625rem; line-height: 1;
-  color: var(--nrl-on-accent); background: var(--nrl-accent);
-}
-.nrl-dock-tabs [data-screen="cards"] .nrl-nav-dot[data-count]::after { content: attr(data-count); }
-@media (max-width: 760px) {
-  .nrl-dock-tabs:has(> [data-screen="cards"]) > .nrl-btn { padding: 0 4px; gap: 0; }
-  .nrl-dock-tabs:has(> [data-screen="cards"]) :is(.nrl-nav-caret, .nrl-nav-room) { display: none; }
-  .nrl-dock-tabs:has(> [data-screen="cards"]) > .nrl-btn > .nrl-nav-dot { position: absolute; top: 2px; right: 2px; }
-  .nrl-dock-tabs > .nrl-btn[data-screen="cards"] { overflow: visible; }
-  .nrl-dock-tabs > .nrl-btn[data-screen="cards"] > .nrl-nav-dot[data-count] { top: -4px; right: 0; }
-}
-.nrl-decisions-chip.nrl-decisions-card[data-card-chip] { padding-block: 4px; }
-.nrl-decisions-card[data-card-chip] .nrl-btn.nrl-card-chip-pick { min-height: 44px; height: 44px; }
-.nrl-decisions-card[data-card-chip] .nrl-btn.nrl-card-chip-pick::after { inset: 0; }
 .nrl-summary-pick { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .nrl-summary-pick .nrl-btn { min-height: 44px; }
-.nrl-rotate-card [data-portrait-cards] { min-height: 44px; }
 
 .nrl-home-events {
   pointer-events: auto; width: 340px; max-width: 100%; min-width: 0;
@@ -1422,8 +1414,9 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-decisions-chip-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .nrl-decisions-card .nrl-decisions-chip-count { color: var(--nrl-text); font-size: 0.875rem; letter-spacing: 0.08em; }
 .nrl-decisions-card .nrl-decisions-chip-top { max-width: 18rem; }
-.nrl-decisions-card .nrl-btn.nrl-decisions-review, .nrl-decisions-card .nrl-btn.nrl-card-chip-pick { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px; }
-.nrl-decisions-card .nrl-btn.nrl-decisions-review::after, .nrl-decisions-card .nrl-btn.nrl-card-chip-pick::after { inset: -8px 0; }
+.nrl-rotate-card [data-portrait-cards] { min-height: 44px; }
+.nrl-decisions-card .nrl-btn.nrl-decisions-review { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px; }
+.nrl-decisions-card .nrl-btn.nrl-decisions-review::after { inset: -8px 0; }
 .nrl-dock-money-line { display: flex; align-items: baseline; gap: 5px; }
 .nrl-dock-cash { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
 /* 620 and under (568×320): no room for the word beside the money, which the dock's tabs need (webkit portrait, dock text sizes). */
@@ -1849,48 +1842,34 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
 
-/* ── A decision card (#75, #338, #346): the story, its deadline, a row per choice ── */
-.nrl-event-card { margin: 0 0 8px; }
-.nrl-event-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; padding-right: 44px; }
-/* SuperCOOKED 56: the title big in Archivo over its deadline line; the choices as ringed cards with pills. */
-.nrl-event-head { flex-direction: column; align-items: flex-start; gap: 4px; }
-.nrl-event-title { font-family: var(--nrl-f-display); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; text-transform: uppercase; line-height: 1; }
-/* The deadline wraps (#345: it was cut off at "…or it's "Ban the t"). */
-.nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; overflow-wrap: anywhere; }
-.nrl-event-text { margin: 8px 0 10px; overflow-wrap: anywhere; line-height: 1.45; font-size: 0.9375rem; color: var(--nrl-text); }
-.nrl-event-choices { display: flex; flex-direction: column; gap: 8px; }
-.nrl-btn.nrl-event-choice {
-  flex: 1 1 auto;
-  width: 100%;
-  height: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 10px 12px;
-  background: var(--nrl-panel);
-  border: 1px solid var(--nrl-line);
-  border-radius: 14px;
-  text-align: left;
-  text-transform: none;
-  letter-spacing: 0;
-  white-space: normal;
-  min-height: 48px;
+/* The decision and deadline sit beside two choice cards, or above them on narrow screens. */
+.nrl-event-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 32px 6px 4px; }
+.nrl-event-story { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.nrl-event-head { display: grid; gap: 4px; }
+.nrl-event-title { font-family: var(--nrl-f-display); font-size: 1.25rem; text-transform: uppercase; line-height: 1.1; }
+.nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; }
+.nrl-event-text { margin: 6px 0; line-height: 1.35; font-size: 0.8125rem; color: var(--nrl-text); }
+.nrl-event-later.nrl-btn { min-height: 44px; margin-top: auto; }
+.nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
+.nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
+.nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
+.nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
+@media (hover: hover) and (pointer: fine) {
+  .nrl-event-choice:not(:disabled):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
 }
-@media (hover: hover) and (pointer: fine) { .nrl-btn.nrl-event-choice:hover:not(:disabled) { background: var(--nrl-raised-hover); } }
-.nrl-btn.nrl-event-choice:active:not(:disabled) { background: var(--nrl-raised-hover); }
-.nrl-event-choice-label { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; color: var(--nrl-text); }
-/* #346: what's sure and each risk are pills of their own, so a risk never reads as a sure cost. */
-.nrl-event-choice-hint, .nrl-event-choice-risk {
-  font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; text-transform: none;
-  padding: 3px 8px; border-radius: 10px; border: 1px solid; max-width: 100%; box-sizing: border-box;
+@media (max-width: 560px) {
+  .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
+  .nrl-event-story { padding-right: 44px; }
 }
-/* Green only for the "Sure:" beside a risk; a choice with no gamble has the plain pill, gains and costs alike. */
-.nrl-event-choice-hint { color: var(--nrl-text-2); background: var(--nrl-raised); border-color: var(--nrl-line); }
-.nrl-event-choice-hint.nrl-event-choice-sure { color: var(--nrl-pos); background: color-mix(in srgb, var(--nrl-pos) 12%, transparent); border-color: color-mix(in srgb, var(--nrl-pos) 40%, transparent); }
-.nrl-event-choice-risk { color: var(--nrl-neg); background: color-mix(in srgb, var(--nrl-neg) 12%, transparent); border-color: color-mix(in srgb, var(--nrl-neg) 40%, transparent); }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
+@media (max-height: 400px) {
+  .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
+  .nrl-event-card { padding-top: 2px; }
+  .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 188px; }
+  .nrl-event-choice .nrl-cardpart-art { min-block-size: 44px; }
+}
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
 .nrl-decisions-note { margin: 0 0 12px; color: var(--nrl-text-2); }
@@ -1906,21 +1885,9 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-ask-title { font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; }
 .nrl-ask-note { color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-ask-due .nrl-ask-note { color: var(--nrl-accent); }
-/* Short landscape phones: the choices side by side, so all of them show with their hints. */
 @media (max-height: 500px) {
-  /* The pills and the big title cost height: tighter here, so both choices and their risks fit (portrait's bali-choices-fit). */
   .nrl-decisions-count { margin-bottom: 2px; min-height: 0; }
-  .nrl-event-head { gap: 2px; }
-  .nrl-event-title { font-size: 1rem; }
-  .nrl-event-text { margin: 2px 0 6px; font-size: 0.8125rem; line-height: 1.35; }
-  .nrl-btn.nrl-event-choice { padding: 8px 12px; gap: 3px; }
-  .nrl-event-choice-hint, .nrl-event-choice-risk { padding-top: 0; padding-bottom: 0; line-height: 1.3; }
-  .nrl-event-choices { flex-direction: row; align-items: stretch; }
-  .nrl-btn.nrl-event-choice { flex: 1 1 0; min-width: 0; width: auto; justify-content: flex-start; }
   .nrl-decisions h2, .nrl-ask h2 { margin-bottom: 4px; }
-}
-@media (max-width: 480px) {
-  .nrl-event-choices { flex-direction: column; }
 }
 
 /* ── The weekly summary (#368): after each advance, two columns (the squad; the
