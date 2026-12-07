@@ -6,11 +6,11 @@
 // recruitRefreshCommit.ts saves a refresh through the active slot.
 // Playtest defaults: #547 owns the numbers.
 import type { GameState, Player } from '../core/state';
-import { generateFreeAgent } from '../data/player';
+import type { CatalogueAdmissions } from '../data/playerCareer';
 import { makeRng } from '../utils/rng';
 import { clubLoopOn } from './clubLoop';
 import { poolTarget } from './freeagency';
-import { admitGeneratedPeople, shortlistWithNewFaces } from './playerCareer';
+import { admitRecruitIntake, sampleMarketIntake, shortlistWithNewFaces } from './playerCareer';
 
 /** Smarts per refresh: the first in a season costs this, and each one after costs this much more. */
 export const REFRESH_PRICE_STEP = 40;
@@ -28,6 +28,7 @@ export interface RefreshPreview {
   /** The shortlist after the refresh: the new faces first. */
   shortlistIds: readonly string[];
   nextPlayerOrdinal: number;
+  catalogue?: CatalogueAdmissions;
 }
 
 export type RefreshRefusalReason = 'off' | 'locked' | 'funds' | 'full';
@@ -82,8 +83,8 @@ export function previewRefresh(state: GameState): { ok: true; preview: RefreshPr
   if (state.clubLoop.smarts < price) return refuse('funds', `Sending the scouts costs ${price} Smarts.`);
   const rng = makeRng(refreshSeed(state, used));
   const target = poolTarget(state);
-  const made = Array.from({ length: faces }, () => generateFreeAgent(rng, target));
-  const admitted = admitGeneratedPeople(state, made);
+  const samples = Array.from({ length: faces }, () => sampleMarketIntake(rng, target));
+  const admitted = admitRecruitIntake(state, samples);
   if (!admitted) return refuse('full', 'The scouts found nobody new.');
   const shortlistIds = shortlistWithNewFaces(state, admitted.players.map(p => p.id), rng);
   return {
@@ -91,6 +92,7 @@ export function previewRefresh(state: GameState): { ok: true; preview: RefreshPr
     preview: {
       season: state.season, used, price, smartsAfter: state.clubLoop.smarts - price,
       players: admitted.players, shortlistIds, nextPlayerOrdinal: admitted.playerPopulation.nextPlayerOrdinal,
+      ...(admitted.playerPopulation.catalogue ? { catalogue: admitted.playerPopulation.catalogue } : {}),
     },
   };
 }
@@ -108,7 +110,8 @@ export function applyRefresh(state: GameState, preview: RefreshPreview): GameSta
   return {
     ...state,
     freeAgents: [...state.freeAgents, ...preview.players],
-    playerPopulation: { ...state.playerPopulation, shortlistIds: [...preview.shortlistIds], nextPlayerOrdinal: preview.nextPlayerOrdinal },
+    playerPopulation: { ...state.playerPopulation, shortlistIds: [...preview.shortlistIds], nextPlayerOrdinal: preview.nextPlayerOrdinal,
+      ...(preview.catalogue ? { catalogue: preview.catalogue } : {}) },
     clubLoop: { ...state.clubLoop, smarts: preview.smartsAfter, recruitRefresh: { season: preview.season, used: preview.used + 1 } },
   };
 }

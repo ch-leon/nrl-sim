@@ -104,6 +104,8 @@ export interface MissionOffer { missionId: MissionId; offeredAt: number; lapsesA
 export interface MissionOut {
   missionId: MissionId; playerId: string; playerName: string; season: number;
   leftAt: number; weeksToGo: 1 | 2; ask: PositionGroup | null; smartsPaid: number;
+  /** Bush Bus terms accepted when the job was sent. Older trips have no saved terms. */
+  recruitTerms?: { target: number; maxAge: number | null };
 }
 
 /** What a returned mission brought. The Long Lunch (#1002) brings steps of a sponsor's

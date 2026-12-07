@@ -1,9 +1,10 @@
 import { validCatalogueId } from '../data/playerCareer';
-import { generateFreeAgent, POSITIONS, shownStats } from '../data/player';
+import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
+import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
 import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
-import type { CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
+import type { CatalogueAdmissions, CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
 import { makeRng, type Rng } from '../utils/rng';
 
 export const MARKET_SHORTLIST_SIZE = 12;
@@ -148,23 +149,14 @@ export function archiveRetirees(state: GameState, players: readonly Player[], da
 /** Annual births are separate from discovery; the lifecycle owner calls this once. */
 export function intakeUnsignedMarket(state: GameState): GameState {
   if (state.playerPopulation.lastMarketIntakeSeason >= state.season) return state;
-  const ids = new Set([...ownedPeople(state).map(({ player }) => player.id), ...state.playerPopulation.retired.map(p => p.id)]);
-  let nextPlayerOrdinal = state.playerPopulation.nextPlayerOrdinal;
   // Discovery pinning does not create a population deficit: alumni are ordinary unsigned people.
   const deficit = Math.max(0, MARKET_SHORTLIST_SIZE - state.freeAgents.filter(p => !p.junior).length);
   const rng = makeRng(marketSeed({ ...state, week: 1 }) ^ 0x572a11);
-  const births: Player[] = [];
-  for (let i = 0; i < deficit; i++) {
-    while (nextPlayerOrdinal < MAX_PLAYER_ORDINAL && ids.has(`career-person:${nextPlayerOrdinal}`)) nextPlayerOrdinal++;
-    // Keep the entire intake atomic at exhaustion, including its season marker.
-    // The next counter must remain valid; discard any locally prepared births.
-    if (nextPlayerOrdinal >= MAX_PLAYER_ORDINAL) return state;
-    const id = `career-person:${nextPlayerOrdinal++}`;
-    ids.add(id);
-    births.push(installPlayerHistory({ ...generateFreeAgent(rng, poolTarget(state)), id }, 'unsigned', state));
-  }
-  return { ...state, freeAgents: births.length ? [...state.freeAgents, ...births] : state.freeAgents,
-    playerPopulation: { ...state.playerPopulation, nextPlayerOrdinal, lastMarketIntakeSeason: state.season } };
+  const target = poolTarget(state);
+  const batch = admitRecruitIntake(state, Array.from({ length: deficit }, () => sampleMarketIntake(rng, target)));
+  if (!batch) return state;
+  return { ...state, freeAgents: deficit ? [...state.freeAgents, ...batch.players] : state.freeAgents,
+    playerPopulation: { ...batch.playerPopulation, lastMarketIntakeSeason: state.season } };
 }
 
 function validHistory(value: unknown, clubs: Set<string>, now: CareerDate, owner: string | undefined): value is PlayerCareerHistory {
@@ -217,8 +209,12 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     || !integer(population.lastMarketIntakeSeason, 1, state.season) || !integer(population.lastAcademyIntakeSeason, 1, state.season)) return 'Invalid player population metadata';
   const clubs = new Set([state.clubId, ...state.league.clubs.map(c => c.id)]);
   const catalogue = population.catalogue;
-  if (catalogue !== undefined && (!record(catalogue) || catalogue.openingVersion !== 1
-    || !integer(catalogue.openingSeed, 0, 0xffffffff) || !Array.isArray(catalogue.admittedIds)
+  if (catalogue !== undefined && (!record(catalogue)
+    || (catalogue.openingVersion === undefined
+      ? catalogue.openingSeed !== undefined || catalogue.intakeVersion !== INTAKE_CATALOGUE_VERSION
+      : catalogue.openingVersion !== 1 || !integer(catalogue.openingSeed, 0, 0xffffffff))
+    || (catalogue.intakeVersion !== undefined && catalogue.intakeVersion !== INTAKE_CATALOGUE_VERSION)
+    || !Array.isArray(catalogue.admittedIds)
     || !catalogue.admittedIds.every(validCatalogueId) || new Set(catalogue.admittedIds).size !== catalogue.admittedIds.length)) {
     return 'Invalid player catalogue admissions';
   }
@@ -288,4 +284,35 @@ export function admitGeneratedPeople(state: GameState, generated: readonly Playe
     players.push(installPlayerHistory({ ...player, id }, owner, state, arrival));
   }
   return { players, playerPopulation: { ...state.playerPopulation, nextPlayerOrdinal } };
+}
+
+export function sampleMarketIntake(rng: Rng, target: number, options: Omit<GenPlayerOpts, 'quality'> = {}): IntakeSample {
+  const own = rollFreeAgentTarget(rng, target);
+  return { player: generatePlayerAround(rng, own, options), cohort: { kind: 'market', quality: qualityFor(own) } };
+}
+
+export function hasFixedRecruitIntake(state: GameState): boolean {
+  return !!state.competitions?.leagueCareer && state.competitions.world?.profile.pack === 'au';
+}
+
+/** Select and admit the whole batch together. A preview only returns the candidate
+ * population. The caller saves it with the players and its payment or receipt. */
+export function admitRecruitIntake(state: GameState, samples: readonly IntakeSample[]): ReturnType<typeof admitGeneratedPeople> {
+  const career = state.competitions?.leagueCareer;
+  if (samples.length === 0 || !career || !hasFixedRecruitIntake(state)) {
+    return admitGeneratedPeople(state, samples.map(sample => sample.player));
+  }
+  const saved = state.playerPopulation.catalogue;
+  const admitted = new Set(saved?.admittedIds);
+  const names = new Set(ownedPeople(state).map(({ player }) => player.name));
+  const players = samples.map(sample => {
+    const player = chooseIntakeProfileV1(sample, career.scheduleSeed, admitted, names);
+    admitted.add(player.catalogueId);
+    names.add(player.name);
+    return player;
+  });
+  const batch = admitGeneratedPeople(state, players);
+  if (!batch) return null;
+  const catalogue: CatalogueAdmissions = { ...saved, intakeVersion: INTAKE_CATALOGUE_VERSION, admittedIds: [...admitted] };
+  return { players: batch.players, playerPopulation: { ...batch.playerPopulation, catalogue } };
 }

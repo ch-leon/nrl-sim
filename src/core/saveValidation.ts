@@ -22,7 +22,7 @@ import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSI
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
-import { lunchOfferSponsor, MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
+import { BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, sponsorQuestFull, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
@@ -496,9 +496,13 @@ function clubLoopMissionsProblem(state: GameState): string | null {
     return 'mission last offered';
   const out = m.out;
   if (out !== null) {
-    if (!record(out) || !sameKeys(out, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'weeksToGo', 'ask', 'smartsPaid'])
+    const outKeys = ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'weeksToGo', 'ask', 'smartsPaid'];
+    if (!record(out) || !sameKeys(out, out.recruitTerms === undefined ? outKeys : [...outKeys, 'recruitTerms'])
       || !mission(out.missionId) || !text(out.playerId) || !text(out.playerName) || !oneOf(out.weeksToGo, [1, 2])
       || !(out.ask === null || oneOf(out.ask, POSITION_GROUP_IDS)) || !integer(out.smartsPaid)) return 'mission out';
+    if (out.recruitTerms !== undefined && (out.missionId !== 'bushBus' || out.ask === null || !record(out.recruitTerms)
+      || !sameKeys(out.recruitTerms, ['target', 'maxAge']) || !integer(out.recruitTerms.target, 1, 100)
+      || (out.recruitTerms.maxAge !== null && out.recruitTerms.maxAge !== BUSH_BUS_MAX_AGE))) return 'mission recruit terms';
     if (out.season !== state.season || !count(out.leftAt)) return 'mission out date';
     const lastWeek = state.week + (out.weeksToGo as number) - 1;
     if (lastWeek > MISSION_LAST_AWAY_WEEK) return 'mission back before the finals';
