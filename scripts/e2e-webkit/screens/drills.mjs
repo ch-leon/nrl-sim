@@ -1,8 +1,8 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
 // Paddock, plays two slots (a trial and a rest week, 4 Electrolytes each), opens Drills from
 // Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
-// gains read whole, that the locked and unaffordable drills say why, and that Cancel spends
-// nothing. Then it confirms a three-player Chase the Ute, reads the gains applied, reloads the
+// gains read whole, that locked and unaffordable drills say why, and that selecting players
+// spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-drills-screen]';
-const DIALOG = '[data-drills-dialog]';
 
 async function checkAnimationCast(scene, picked) {
   const labels = scene.locator('[data-drill-actor]');
@@ -97,15 +96,7 @@ async function checkScreen(page, rec, shot, tag) {
     await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => n.firstElementChild?.scrollIntoView({ block: 'start' }));
   }
   await shot(`${tag}-picked`);
-  // Cancel: the dialog closes and nothing is spent.
-  await page.locator(`${SCREEN} [data-drills-run]`).tap();
-  await page.locator(DIALOG).waitFor();
-  if (await page.locator(`${DIALOG} [data-drill-preview]`).count() !== 3) rec.problems.push(`${tag}: the confirm lists the wrong number of players`);
-  rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-drills-confirm]`, `${DIALOG} [data-drills-cancel]`])).map((p) => `${tag} confirm: ${p}`));
-  await shot(`${tag}-confirm`);
-  await page.locator(`${DIALOG} [data-drills-cancel]`).tap();
-  await page.locator(DIALOG).waitFor({ state: 'detached' });
-  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: Cancel spent Electrolytes`);
+  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: selecting players spent Electrolytes`);
 }
 
 export async function runDrills(browser) {
@@ -181,14 +172,13 @@ export async function runDrills(browser) {
       await checkScreen(page, rec, shot, 'normal');
       await textSize(page, 'large');
       await checkScreen(page, rec, shot, 'large');
-      // Confirm the session, read the gains, and find them saved after a reload.
+      // Run the session in one tap, read the gains, and find them saved after a reload.
       const before = await page.evaluate(() => window.__nrlState().squad.map((p) => [p.id, p.stats.speed]));
       const picked = await page.locator('[data-drill-player][aria-checked="true"]').evaluateAll(rows => rows.map(row => row.dataset.drillPlayer));
       await page.locator(`${SCREEN} [data-drills-run]`).tap();
-      await page.locator(`${DIALOG} [data-drills-confirm]`).tap();
       const chase = '[data-drill-animation="chaseTheUte"]';
       const chaseScene = page.locator(chase);
-      await chaseScene.waitFor();
+      await chaseScene.waitFor({ timeout: 3000 });
       await checkAnimationCast(chaseScene, picked);
       rec.problems.push(...(await reachProblems(page, chase, ['[data-drill-skip]'])).map(p => 'Chase the Ute: ' + p));
       await shot('chase-the-ute');
@@ -215,15 +205,14 @@ export async function runDrills(browser) {
       await page.locator('[data-squad-training]').tap();
       await page.locator('[data-training-drills]').tap();
       await page.locator('[data-drill="hotPotato"]').tap();
-      async function confirmHotPotato(count) {
+      async function runHotPotato(count) {
         const players = page.locator('[data-drill-player][aria-checked="false"]:not([data-drill-block])');
         for (let i = 0; i < count; i++) await players.first().tap();
         const ids = await page.locator('[data-drill-player][aria-checked="true"]').evaluateAll(rows => rows.map(row => row.dataset.drillPlayer));
         await page.locator('[data-drills-run]').tap();
-        await page.locator('[data-drills-confirm]').tap();
         return ids;
       }
-      const solo = await confirmHotPotato(1);
+      const solo = await runHotPotato(1);
       const hotPotato = page.locator('[data-drill-animation="hotPotato"]');
       await hotPotato.waitFor();
       await checkAnimationCast(hotPotato, solo);
@@ -239,7 +228,7 @@ export async function runDrills(browser) {
       if (await applied.locator('[data-drill-applied]').count() !== 1) throw new Error('Skip lost the solo Hot Potato gain');
       await page.locator('[data-drills-done]').tap();
 
-      const group = await confirmHotPotato(3);
+      const group = await runHotPotato(3);
       await hotPotato.waitFor();
       await checkAnimationCast(hotPotato, group);
       await shot('group-hot-potato');
@@ -248,7 +237,7 @@ export async function runDrills(browser) {
       await page.locator('[data-drills-done]').tap();
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await confirmHotPotato(2);
+      await runHotPotato(2);
       await applied.waitFor({ timeout: 1000 });
       if (await hotPotato.count() || await applied.locator('[data-drill-applied]').count() !== 2) {
         throw new Error('Reduced motion did not show the two Hot Potato gains immediately');

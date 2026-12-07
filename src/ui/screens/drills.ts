@@ -1,9 +1,8 @@
 // src/ui/screens/drills.ts — the Drills screen (#965, docs/specs/club-loop-stage-1.md).
 // Opened from Squad's ⋯. The coach picks one drill and one to three players; each
 // player shows his stat (or injury weeks) before and after to one decimal, and the
-// bottom bar shows the session price and the balance left. RUN DRILL asks to confirm
-// with the preview captureDrillPreview took; Confirm hands it to confirmDrill,
-// which applies it only if nothing moved, then the gains applied show. A locked
+// bottom bar shows the session price and the balance left. RUN DRILL checks
+// the picks against the live career, saves the session and shows the gains. A locked
 // drill names its building, an unaffordable one what it is short, and a player
 // who can't be picked says why. Only in League careers with Card Week off.
 
@@ -87,7 +86,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   const playersCol = el('div', { class: 'nrl-drills-players', attrs: { role: 'group', 'aria-label': 'Players' } });
   const status = el('p', { class: 'nrl-drills-status', attrs: { role: 'status', id: 'nrl-drills-status', 'data-drills-status': '' } });
   const summary = el('div', { class: 'nrl-drills-summary', attrs: { 'data-drills-summary': '' } });
-  const run = button('Run drill', () => review(), { class: 'nrl-btn-primary nrl-drills-run' });
+  const run = button('Run drill', runDrill, { class: 'nrl-btn-primary nrl-drills-run' });
   run.setAttribute('data-drills-run', '');
   run.setAttribute('aria-describedby', 'nrl-drills-status');
   const clear = button('Clear', () => { picked = []; message = ''; render(); }, { class: 'nrl-btn-outline' });
@@ -197,58 +196,28 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     status.classList.toggle('nrl-drills-warn', !!message || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
 
-  /** The confirm step: the preview the rules took, with Confirm and Cancel. */
-  function review(): void {
+  function runDrill(): void {
     if (!activeDrill) return;
     const captured = captureDrillPreview(activeDrill, picked);
-    if (!captured.ok) { message = captured.message; render(); return; }
-    openConfirm(captured.preview);
-  }
-
-  function openConfirm(preview: DrillPreview, notice = ''): void {
-    const drill = drillDef(preview.drillId)!;
-    const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-drills-confirm-status': '' } });
-    const confirm = button('Confirm', () => {
-      const result = confirmDrill(preview);
-      if (result.ok) {
-        picked = [];
-        message = '';
-        closeModal();
-        render();
-        const showResults = () => {
-          animationDialog = null;
-          openApplied(result.preview);
-        };
-        animationDialog = playDrillAnimation(result.preview, drill.name, result.state, showResults);
-        if (!animationDialog) showResults();
-        return;
-      }
-      // Something moved since the preview: nothing was spent; confirm the new one or cancel.
-      if (result.reason === 'changed') { openConfirm(result.preview, result.message); return; }
-      closeModal();
+    const result = captured.ok ? confirmDrill(captured.preview) : captured;
+    if (!result.ok) {
       message = result.message;
       render();
-    }, { class: 'nrl-btn-primary' });
-    confirm.setAttribute('data-drills-confirm', '');
-    const cancel = button('Cancel', () => closeModal(), { class: 'nrl-btn-outline' });
-    cancel.setAttribute('data-drills-cancel', '');
-    const card = el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Run ${drill.name}`, 'data-drills-dialog': '' } },
-      el('h2', { text: `Run ${drill.name}?` }),
-      el('div', { class: 'nrl-drills-dlist' }, ...preview.players.map(p => el('div', { class: 'nrl-drills-dline', attrs: { 'data-drill-preview': p.playerId } },
-        el('span', { class: 'nrl-drills-pname', text: p.name }),
-        el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,
-          el('span', { class: 'nrl-pos', text: p.stat ? ` ${gainText(p.gain)}` : '' }))))),
-      el('div', { class: 'nrl-drills-summary' },
-        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Price ' }), priceBadge(cardPrice(preview.cost, preview.usualCost), 'long')),
-        el('span', { class: 'nrl-drills-sumline' }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }), balanceRow(preview.balanceAfter))),
-      note,
-      el('div', { class: 'nrl-drills-actions' }, cancel, confirm));
-    // On a short phone at a large text size the player lines scroll; the title and the buttons hold still.
-    openModal(card, { region: true, class: 'nrl-drills-modal' });
-    confirm.focus();
+      return;
+    }
+
+    picked = [];
+    message = '';
+    render();
+    const showResults = () => {
+      animationDialog = null;
+      openApplied(result.preview);
+    };
+    const drill = drillDef(result.preview.drillId)!;
+    animationDialog = playDrillAnimation(result.preview, drill.name, result.state, showResults);
+    if (!animationDialog) showResults();
   }
 
-  /** After a confirm: the gains that were applied. */
   function openApplied(preview: DrillPreview): void {
     const drill = drillDef(preview.drillId)!;
     const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
@@ -327,7 +296,7 @@ export const DRILLS_CSS = `
 .nrl-drills-summary { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; min-width: 0; }
 .nrl-drills-sumline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .nrl-drills-actions { display: flex; gap: 8px; margin-left: auto; }
-/* The confirm and the gains: the list scrolls if it must; the head and the buttons hold still. */
+/* Drill and club action dialogs: the list scrolls if it must; the head and the buttons hold still. */
 .nrl-drills-modal .nrl-drills-dialog { display: flex; flex-direction: column; gap: 6px; max-height: 100%; min-height: 0; }
 .nrl-modal.nrl-drills-modal { display: flex; flex-direction: column; overflow: hidden; }
 .nrl-modal.nrl-drills-modal > .nrl-drills-dialog { flex: 1 1 auto; }
