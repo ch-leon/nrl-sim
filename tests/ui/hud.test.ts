@@ -6,6 +6,7 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerT
 import { getState, setState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
+import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
 import { ECON } from '../../src/config';
 
@@ -283,6 +284,61 @@ import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 import { screenLockReason } from '../../src/systems/unlocks';
 import { tickContracts } from '../../src/systems/economy';
+
+describe('HUD refresh during a multi-week advance', () => {
+  beforeEach(() => {
+    stubDocument(); bus.clear(); clearTickHooks(); clearHeldWeek();
+    createNewGame('Advance FC', 2);
+  });
+  afterEach(() => { clearHeldWeek(); clearTickHooks(); vi.unstubAllGlobals(); });
+
+  it('renders the latest state once per frame and clears progress as soon as the advance ends', async () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameId = 0;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+      frames.set(++frameId, draw);
+      return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const drawFrame = (): void => {
+      const queued = [...frames.values()];
+      frames.clear();
+      queued.forEach(draw => draw(0));
+    };
+    let release: (() => void) | undefined;
+    registerTickHook('many-changes', TICK_ORDER.match, ctx => {
+      setState({ money: 201_000 });
+      setState({ money: 203_000 });
+      release = ctx.hold?.();
+    }, { trials: true });
+
+    const runway = vi.fn((_state: GameState) => null);
+    const hud = createHud({ runwayWeeks: runway, onAdvanceWeek: () => {} });
+    const dock = hud.el as unknown as StubNode;
+    const advancing = advanceUntil({ kind: 'weeks', weeks: 4 }, async () => {});
+    try {
+      expect(release).toBeDefined();
+      expect(runway).toHaveBeenCalledTimes(1);
+      expect(frames.size).toBe(1);
+      expect(dock.hasAttribute('data-advancing')).toBe(true);
+      drawFrame();
+      expect(runway).toHaveBeenCalledTimes(2);
+      expect(runway.mock.lastCall?.[0]).toMatchObject({ money: 203_000 });
+      expect(dock.getAttribute('data-advancing')).not.toBeNull();
+
+      stopAdvance();
+      release!();
+      expect(await advancing).toMatchObject({ weeksPlayed: 1, stop: { kind: 'stopped' } });
+      expect(dock.getAttribute('data-advancing')).toBeNull();
+      expect(frames.size).toBe(0);
+    } finally {
+      stopAdvance();
+      release?.();
+      await advancing;
+      hud.destroy();
+    }
+  });
+});
 
 describe('the money tile in debt (N12.5, #607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Debt', 2); });
