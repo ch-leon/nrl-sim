@@ -419,10 +419,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     layoutSwitch.buttons.get(id)?.focus({ preventScroll: true });
   }, { label: 'Build view' });
   for (const [id, b] of layoutSwitch.buttons) { b.setAttribute('data-build-layout', id); b.removeAttribute('data-seg'); }
-  const head = screenHead('Build', {
-    sub: el('span', { class: 'nrl-screen-sub', text: plot ? 'Choose a facility for this plot' : 'Pick a facility, then choose a plot' }),
-    controls: [seg.el, layoutSwitch.el],
-  });
+  const head = screenHead('Build', { controls: [seg.el, layoutSwitch.el] });
   const sheet = el('div', { class: 'nrl-screen nrl-build-menu' });
   function setLayout(): void {
     const cards = layout === 'cards';
