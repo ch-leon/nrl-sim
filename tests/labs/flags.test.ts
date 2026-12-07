@@ -35,18 +35,18 @@ describe('browser-local Labs', () => {
     expect(labsBlocksAnalytics()).toBe(true);
   });
   it('keeps a stored choice inert while the page is hidden and the switch is off', () => {
-    const hidden = { visible: false, on: { 'match-controls': true }, hintsSeen: [], overrides: { [OPEN_SCREENS]: true }, fieldLength: 80 as const };
+    const hidden = { visible: false, on: { 'match-controls': true }, hintsSeen: [], overrides: { [OPEN_SCREENS]: true }, fieldLength: 100 as const };
     vi.stubEnv('VITE_DEV_SETTINGS', '0');
     __setLabs(hidden);
     expect(experimentOn('match-controls')).toBe(false);
     expect(overrideOn(OPEN_SCREENS)).toBe(false);
-    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(100);
+    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(80);
     expect(labsBlocksAnalytics()).toBe(false);
     vi.unstubAllEnvs();
     __setLabs(hidden);
     expect(experimentOn('match-controls')).toBe(true);
     expect(overrideOn(OPEN_SCREENS)).toBe(true);
-    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(80);
+    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(100);
     expect(labsBlocksAnalytics()).toBe(true);
   });
   it('defaults off, switches independently, and turns everything including visibility off', () => {
