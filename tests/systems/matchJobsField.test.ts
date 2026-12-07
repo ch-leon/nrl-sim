@@ -7,7 +7,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
 it.each([100, 80, 60] as const)('freezes %sm into each match worker name and keeps fallback results identical', async length => {
   vi.resetModules();
-  vi.stubGlobal('name', length === 100 ? 'match-background' : `match-background--field-${length}`);
+  vi.stubGlobal('name', length === 80 ? 'match-background': `match-background--field-${length}`);
   const { FIELD_LENGTH } = await import('../../src/match/core/field');
   const { playMatchesInWorker, playReplayInWorker, playMatchJob } = await import('../../src/systems/matchJobs');
   expect(FIELD_LENGTH).toBe(length);
@@ -36,7 +36,8 @@ it.each([100, 80, 60] as const)('freezes %sm into each match worker name and kee
   fail = false;
   const replay = { home: jobs[0]!.home, away: jobs[0]!.away, opts: {}, seed: 127, from: 0, to: 1 };
   expect(await playReplayInWorker(replay, 10_000)).toEqual([]);
-  const suffix = length === 100 ? '' : `--field-${length}`;
+  // The 80m default keeps plain worker names; 100m and 60m carry their length.
+  const suffix = length === 80 ? '': `--field-${length}`;
   expect(names).toEqual(['match-background', 'match-skip', 'match-replay'].map(name => name + suffix));
   expect(requests[0]).toEqual(jobs);
   expect(requests[2]).toEqual({ kind: 'replay', ...replay });
