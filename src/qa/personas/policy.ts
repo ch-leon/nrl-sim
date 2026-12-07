@@ -33,6 +33,7 @@ import type { OutreachDayId } from '../../data/outreach';
 import type { SponsorId } from '../../data/sponsors';
 import { cheapestSitDown } from '../../systems/sponsors';
 import { captureSitDownPreview, confirmSitDown } from '../../systems/sponsorCommit';
+import { fmtMoney } from '../../utils/money';
 
 export interface SoakOperations {
   buildFirstFree(id: FacilityDefId): boolean;
@@ -252,7 +253,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         if (!signPlayer(s, p.id).ok) break;
         const fee = before - getState().money;
         out.count++; out.fees += fee; out.overall += overallRating(p);
-        log.signings.push(`${p.name} ${Math.round(overallRating(p))} $${Math.round(fee)}`);
+        log.signings.push(`${p.name} ${Math.round(overallRating(p))} ${fmtMoney(fee)}`);
         if (!short || config.recruits.policy === 'stars') break;
       }
     }
