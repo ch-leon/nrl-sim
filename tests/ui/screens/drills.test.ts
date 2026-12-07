@@ -10,6 +10,7 @@ import { getState, loadState, newCardWeek, setState, type GameState } from '../.
 import { slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
+import { drillDef, type DrillId } from '../../../src/data/drills';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
@@ -393,7 +394,7 @@ describe('the Guide in the club loop', () => {
   });
 });
 
-describe('Training Paddock playback', () => {
+describe('Drill playback', () => {
   function runHotPotato(): string {
     install({ electrolytes: 8, smarts: 8 });
     const screen = openDrills();
@@ -403,6 +404,34 @@ describe('Training Paddock playback', () => {
     screen.querySelector('[data-drills-run]')!.click();
     return player.attrs['data-drill-player']!;
   }
+
+  it.each([
+    'milkCrateMaxOut', 'stairwellOfRegret', 'pauseItThereGaz', 'puntItPastTheBins', 'iceBaths',
+  ] as const satisfies readonly DrillId[])('runs %s in one tap with the selected squad and skips to their gains', id => {
+    vi.useFakeTimers();
+    install({ electrolytes: 24, smarts: 24 }, {
+      facilities: [{ id: 'animation-facility', defId: drillDef(id)!.building, level: 1, x: 0, y: 0 }],
+    });
+    if (id === 'iceBaths') {
+      setState({ squad: getState().squad.map((player, i) => i < 3 ? { ...player, injuredWeeks: 2 } : player) });
+    }
+    const screen = openDrillsScreen(undefined, id) as unknown as StubNode;
+    const ids = screen.querySelectorAll('[data-drill-player]').filter(row => !('data-drill-block' in row.attrs))
+      .slice(0, 3).map(row => row.attrs['data-drill-player']);
+    expect(ids).toHaveLength(3);
+    for (const playerId of ids) screen.querySelector('[data-drill-player="' + playerId + '"]')!.click();
+
+    screen.querySelector('[data-drills-run]')!.click();
+
+    const scene = body().querySelector('[data-drill-animation="' + id + '"]');
+    expect(scene?.querySelectorAll('[data-drill-actor]').map(label => label.attrs['data-drill-actor'])).toEqual(ids);
+    expect(body().querySelector('[data-drills-applied]')).toBeNull();
+    scene!.querySelector('[data-drill-skip]')!.click();
+    expect(body().querySelector('[data-drills-applied]')!.querySelectorAll('[data-drill-applied]')
+      .map(row => row.attrs['data-drill-applied'])).toEqual(ids);
+    vi.advanceTimersByTime(3000);
+    expect(body().querySelector('[data-drill-animation]')).toBeNull();
+  });
 
   it('keeps the picks and shows the refusal if Run drill cannot save', () => {
     install({ electrolytes: 8, smarts: 8 });

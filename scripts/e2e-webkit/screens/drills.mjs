@@ -10,6 +10,21 @@ import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-drills-screen]';
+const FACILITY_DRILLS = [
+  ['milkCrateMaxOut', 'weightsRoom', 'milk-crate-max-out'],
+  ['stairwellOfRegret', 'teamGym', 'stairwell-of-regret'],
+  ['pauseItThereGaz', 'videoRoom', 'pause-it-there-gaz'],
+  ['puntItPastTheBins', 'coachsOffice', 'punt-it-past-the-bins'],
+  ['iceBaths', 'physioCentre', 'ice-baths'],
+];
+
+async function checkCanvasMoves(page, scene, selector) {
+  const firstFrame = await scene.locator('canvas').evaluate(node => node.toDataURL());
+  await page.waitForFunction(([selector, before]) => {
+    const canvas = document.querySelector(selector)?.querySelector('canvas');
+    return canvas && canvas.toDataURL() !== before;
+  }, [selector, firstFrame], { timeout: 1200 });
+}
 
 async function checkAnimationCast(scene, picked) {
   const labels = scene.locator('[data-drill-actor]');
@@ -199,36 +214,35 @@ export async function runDrills(browser) {
       if (JSON.stringify(reloaded) !== JSON.stringify(after)) throw new Error('the drill did not survive the reload');
       rec.notes.push(`drill saved: ${trained.map(([id, s]) => `${id} ${s}`).join(', ')}`);
 
-      // Fund three Hot Potato sessions after proving the preceding drill saved.
-      await page.evaluate(() => Object.assign(window.__nrlState().clubLoop, { electrolytes: 12, smarts: 12 }));
+      // Fund and unlock every drill before the cards read the live state.
+      await page.evaluate((drills) => {
+        const s = window.__nrlState();
+        Object.assign(s.clubLoop, { electrolytes: 36, smarts: 28 });
+        s.facilities.push(...drills.map(([, defId], i) => ({ id: 'drill-test-' + defId, defId, level: 1, x: i * 3, y: 3 })));
+      }, FACILITY_DRILLS);
       await openNav(page, 'squad');
       await page.locator('[data-squad-training]').tap();
       await page.locator('[data-training-drills]').tap();
       await page.locator('[data-drill="hotPotato"]').tap();
-      async function runHotPotato(count) {
+      async function runPickedDrill(count) {
         const players = page.locator('[data-drill-player][aria-checked="false"]:not([data-drill-block])');
         for (let i = 0; i < count; i++) await players.first().tap();
         const ids = await page.locator('[data-drill-player][aria-checked="true"]').evaluateAll(rows => rows.map(row => row.dataset.drillPlayer));
         await page.locator('[data-drills-run]').tap();
         return ids;
       }
-      const solo = await runHotPotato(1);
+      const solo = await runPickedDrill(1);
       const hotPotato = page.locator('[data-drill-animation="hotPotato"]');
       await hotPotato.waitFor();
       await checkAnimationCast(hotPotato, solo);
-      const canvas = hotPotato.locator('canvas');
-      const firstFrame = await canvas.evaluate(node => node.toDataURL());
-      await page.waitForFunction(before => {
-        const canvas = document.querySelector('[data-drill-animation="hotPotato"] canvas');
-        return canvas && canvas.toDataURL() !== before;
-      }, firstFrame, { timeout: 1200 });
+      await checkCanvasMoves(page, hotPotato, '[data-drill-animation="hotPotato"]');
       await shot('solo-hot-potato');
       await hotPotato.locator('[data-drill-skip]').tap();
       await applied.waitFor();
       if (await applied.locator('[data-drill-applied]').count() !== 1) throw new Error('Skip lost the solo Hot Potato gain');
       await page.locator('[data-drills-done]').tap();
 
-      const group = await runHotPotato(3);
+      const group = await runPickedDrill(3);
       await hotPotato.waitFor();
       await checkAnimationCast(hotPotato, group);
       await shot('group-hot-potato');
@@ -237,12 +251,39 @@ export async function runDrills(browser) {
       await page.locator('[data-drills-done]').tap();
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await runHotPotato(2);
+      await runPickedDrill(2);
       await applied.waitFor({ timeout: 1000 });
       if (await hotPotato.count() || await applied.locator('[data-drill-applied]').count() !== 2) {
         throw new Error('Reduced motion did not show the two Hot Potato gains immediately');
       }
-      rec.notes.push('both animations shown, Skip and reduced motion verified');
+      await page.locator('[data-drills-done]').tap();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+      for (const [drill, , shotName] of FACILITY_DRILLS) {
+        if (drill === 'iceBaths') {
+          await page.evaluate(() => window.__nrlState().squad.slice(0, 3).forEach(p => { p.injuredWeeks = 2; }));
+        }
+        await page.locator('[data-drill="' + drill + '"]').tap();
+        // Generated squads can have fewer than three eligible kickers.
+        const eligible = await page.locator('[data-drill-player]:not([data-drill-block])').count();
+        assert.ok(eligible > 0, 'No eligible players for ' + drill);
+        const picked = await runPickedDrill(Math.min(3, eligible));
+        const selector = '[data-drill-animation="' + drill + '"]';
+        const scene = page.locator(selector);
+        await scene.waitFor({ timeout: 3000 });
+        await checkAnimationCast(scene, picked);
+        assert.deepEqual(await reachProblems(page, selector, ['[data-drill-skip]']), []);
+        await checkCanvasMoves(page, scene, selector);
+        await page.waitForTimeout(450);
+        await checkAnimationCast(scene, picked);
+        await shot(shotName);
+        await scene.locator('[data-drill-skip]').tap();
+        await applied.waitFor();
+        const trained = await applied.locator('[data-drill-applied]').evaluateAll(rows => rows.map(row => row.dataset.drillApplied));
+        assert.deepEqual(trained.sort(), picked.sort());
+        await page.locator('[data-drills-done]').tap();
+      }
+      rec.notes.push('all seven animations shown, Skip and reduced motion verified');
     } catch (e) {
       rec.problems.push(e.stack ?? String(e));
       await shot('failure').catch(() => {});
