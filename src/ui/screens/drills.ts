@@ -21,6 +21,7 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
 import { ensureScreenStyles, posShort } from './recruit';
 
 /** One decimal, as the screen shows a stat. */
@@ -76,6 +77,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
 
   let picked: string[] = [];
   let message = '';
+  let animationDialog: HTMLElement | null = null;
   // A shortcut picks the drill in this visit only; remember explicit choices as before.
   let activeDrill = first ?? selectedDrill;
   if (activeDrill && !drillDef(activeDrill)) activeDrill = null;
@@ -213,7 +215,12 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
         message = '';
         closeModal();
         render();
-        openApplied(result.preview);
+        const showResults = () => {
+          animationDialog = null;
+          openApplied(result.preview);
+        };
+        animationDialog = playDrillAnimation(result.preview, drill.name, result.state, showResults);
+        if (!animationDialog) showResults();
         return;
       }
       // Something moved since the preview: nothing was spent; confirm the new one or cancel.
@@ -263,7 +270,10 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     screenHead('Drills', { lead, controls: [sub] }),
     el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
-  openScreen(screen, off, 'squad');
+  openScreen(screen, () => {
+    off();
+    if (animationDialog?.isConnected) closeModal();
+  }, 'squad');
   render();
   return screen;
 }
@@ -274,7 +284,7 @@ export function ensureDrillStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(DRILLS_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = DRILLS_STYLE_ID;
-  style.textContent = DRILLS_CSS;
+  style.textContent = DRILLS_CSS + DRILL_ANIMATION_CSS;
   document.head.appendChild(style);
 }
 

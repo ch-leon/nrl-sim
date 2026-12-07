@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Training Paddock animations.** Confirm Chase the Ute or Hot Potato to watch your selected players sprint after the ute or trade passes in club kit. A solo Hot Potato uses a rebound wall. Each scene takes about two seconds, with **Skip** and instant results under reduced motion.
+
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
 - **Card Week motion.** Cards deal, turn and move into the hand or onto a player. Upgrades, staff cards and fatigue recovery get their own effects. Tap to skip a reveal. Reduced motion uses fades. [PR #1138](https://github.com/ch-leon/nrl-sim/pull/1138)
 - **Card Week.** Pick a player on the Squad pitch and check the effect before playing a card. Review a recruit’s fee, contract and lineup spot before signing, and see each player’s fatigue cost before a Cup tie. [PR #1136](https://github.com/ch-leon/nrl-sim/pull/1136)

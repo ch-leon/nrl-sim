@@ -44,6 +44,7 @@ beforeEach(() => {
   stubDocument();
   vi.stubGlobal('HTMLElement', StubNode);
   vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('cancelAnimationFrame', () => {});
   bytes.clear();
   const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
@@ -60,6 +61,7 @@ afterEach(() => {
   clearTickHooks();
   bus.clear();
   __setStorage(null);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -285,6 +287,12 @@ describe('the Drills screen', () => {
     // Confirm: the gains applied, shown, and saved.
     screen.querySelector('[data-drills-run]')!.click();
     body().querySelector('[data-drills-confirm]')!.click();
+    const animation = body().querySelector('[data-drill-animation="chaseTheUte"]')!;
+    expect(animation.querySelectorAll('[data-drill-actor]').map(n => n.attrs['data-drill-actor'])).toEqual(ids);
+    expect(animation.words()).toContain(before.squad.find(p => p.id === ids[0])!.name);
+    expect(body().querySelector('[data-drills-applied]')).toBeNull();
+    expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(12);
+    animation.querySelector('[data-drill-skip]')!.click();
     const applied = body().querySelector('[data-drills-applied]')!;
     expect(applied.querySelectorAll('[data-drill-applied]').map(n => n.attrs['data-drill-applied'])).toEqual(ids);
     expect(applied.words()).toMatch(/Speed \d+\.\d → \d+\.\d\s+\+0\.\d+/);
@@ -396,5 +404,58 @@ describe('the Guide in the club loop', () => {
     expect(section('squad', 'Training and age', cardWeek).bullets).toEqual(section('squad', 'Training and age', null).bullets);
     expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): stamina/);
     expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/IQ, handling and kicking, and morale/);
+  });
+});
+
+describe('Training Paddock playback', () => {
+  function confirmHotPotato(): string {
+    install({ electrolytes: 8, smarts: 8 });
+    const screen = openDrills();
+    screen.querySelector('[data-drill="hotPotato"]')!.click();
+    const player = screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!;
+    player.click();
+    screen.querySelector('[data-drills-run]')!.click();
+    body().querySelector('[data-drills-confirm]')!.click();
+    return player.attrs['data-drill-player']!;
+  }
+
+  it('plays the solo Hot Potato scene once, then reveals the same player’s gain', () => {
+    vi.useFakeTimers();
+    const id = confirmHotPotato();
+    const animation = body().querySelector('[data-drill-animation="hotPotato"]')!;
+    expect(animation.querySelectorAll('[data-drill-actor]').map(n => n.attrs['data-drill-actor'])).toEqual([id]);
+    vi.advanceTimersByTime(1800);
+    expect(body().querySelector('[data-drills-applied]')).toBeNull();
+    vi.advanceTimersByTime(500);
+    expect(body().querySelector('[data-drill-animation]')).toBeNull();
+    expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
+    expect(getState().clubLoop.smarts).toBe(4);
+  });
+
+  it('shows the drill gains immediately with reduced motion', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+    const id = confirmHotPotato();
+    expect(body().querySelector('[data-drill-animation]')).toBeNull();
+    expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
+  });
+
+  it('does not reopen results after the animation dialog is dismissed', () => {
+    vi.useFakeTimers();
+    confirmHotPotato();
+    expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
+    closeModal();
+    vi.advanceTimersByTime(3000);
+    expect(body().querySelector('[data-drills-applied]')).toBeNull();
+    expect(getState().clubLoop.smarts).toBe(4);
+  });
+
+  it('closes the animation when the Drills screen is closed', () => {
+    vi.useFakeTimers();
+    confirmHotPotato();
+    expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
+    closeScreen();
+    expect(Boolean(body().querySelector('[data-drill-animation]'))).toBe(false);
+    vi.advanceTimersByTime(3000);
+    expect(body().querySelector('[data-drills-applied]')).toBeNull();
   });
 });
