@@ -141,3 +141,40 @@ describe('whole-save validation in a League week (#739)', () => {
     expect(round).toEqual(oneByOne(source, results));
   });
 });
+
+describe('browser League interval checkpoints', () => {
+  it('pauses on the same cursor before matches, then resumes the original work once', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const order: string[] = [];
+    time.registerTickHook('before-matches', time.TICK_ORDER.match - 1, () => order.push('before'), { trials: true });
+    time.registerTickHook('match-stub', time.TICK_ORDER.match, () => order.push('match'), { trials: true });
+    const season = getState().season;
+    const week = getState().week;
+    time.advanceWeek(resume => callbacks.push(resume));
+    expect(order).toEqual(['before']);
+    expect(time.weekHeld()).toBe(true);
+    expect(getState()).toMatchObject({ season, week });
+    time.advanceWeek();
+    expect(order).toEqual(['before']);
+    callbacks[0]!();
+    callbacks[0]!();
+    expect(order).toEqual(['before', 'match']);
+    expect(time.weekHeld()).toBe(false);
+    expect(getState().week).toBe(week + 1);
+  });
+
+  it('discards scheduled work when another career is installed', async () => {
+    loadState(await activeLeague());
+    const callbacks: (() => void)[] = [];
+    const matches = vi.fn();
+    time.registerTickHook('match-stub', time.TICK_ORDER.match, matches, { trials: true });
+    time.advanceWeek(resume => callbacks.push(resume));
+    const replacement = await activeLeague();
+    loadState(replacement);
+    callbacks[0]!();
+    expect(matches).not.toHaveBeenCalled();
+    expect(getState()).toEqual(replacement);
+    expect(time.weekHeld()).toBe(false);
+  });
+});
