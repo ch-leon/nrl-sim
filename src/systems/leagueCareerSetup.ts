@@ -49,8 +49,8 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     selectPack(id);
     const { seed, clubName } = options;
     const base = buildNewGameState(clubName, seed, { ...options, home: undefined });
-    // A Silver City preset is a Local club; it never takes the Academy squad.
-    const startingClub = options.roguelite && !preset ? options.startingClub ?? 'local' : 'local';
+    // The authored Silver City and Playtest scenarios have fixed Local squads.
+    const startingClub = options.roguelite && !scenario ? options.startingClub ?? 'local' : 'local';
     const fixed = scenario ? usePinnedOpening(scenario, preset) : undefined;
     const allocation = fixed ?? (id === 'au' ? dealOpeningPlayers(seed, base.settings.difficulty, startingClub, base.freeAgents) : undefined);
     const world = createDivisionWorld(profile, activePack(), seed, {
