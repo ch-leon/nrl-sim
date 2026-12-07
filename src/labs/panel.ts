@@ -3,7 +3,7 @@
 // Finding it is not security: nothing here unlocks anything paid for.
 import { EXPERIMENTS } from './experiments';
 import { commentaryMode, setCommentaryMode, devSettingsBuildOn, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
-import { FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
+import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
 import { syncDevMarker } from './marker';
@@ -18,10 +18,10 @@ export function labsPanelModel(on: (id: string) => boolean) {
 }
 
 /** Browser-local physical field choice; applying restarts the frozen geometry. */
-export function fieldSelectionModel(selected: FieldLength = 100, wait: string | null = null) {
+export function fieldSelectionModel(selected: FieldLength = DEFAULT_FIELD_LENGTH, wait: string | null = null) {
   return {
     selected, label: 'Field length', applyLabel: 'Apply', wait,
-    options: FIELD_LENGTHS.map(value => ({ value, label: value === 100 ? '100m (default)' : `${value}m` })),
+    options: FIELD_LENGTHS.map(value => ({ value, label: value === DEFAULT_FIELD_LENGTH ? `${value}m (default)` : `${value}m` })),
     note: 'On this browser only; never saved as a career rule.',
     smallPrint: 'Apply saves your progress and reloads between matches.' + (selected === 60 ? ' 40/20 is off on a 60m field.' : ''),
   };
@@ -177,7 +177,7 @@ export function openLabsPanel(onRemove?: () => void): void {
     syncDevMarker();
     closeModal();
   }, { class: 'nrl-labs-off' });
-  const resetWait = FIELD_LENGTH !== 100 ? transitionRefusal(currentProbe()) : null;
+  const resetWait = FIELD_LENGTH !== DEFAULT_FIELD_LENGTH ? transitionRefusal(currentProbe()) : null;
   if (resetWait) {
     off.disabled = true;
     resetWhy.id = 'nrl-dev-reset-why';
@@ -189,7 +189,7 @@ export function openLabsPanel(onRemove?: () => void): void {
     el('small', { text: (inTest
       ? `Leaves the playtest career as Return does, turns everything here off${hides}. Hints you have seen stay.`
       : `Turns everything here off${hides}. Your career and the hints you have seen stay.`)
-      + (FIELD_LENGTH !== 100 ? ' Returns to a 100m field and reloads.' : '') }),
+      + (FIELD_LENGTH !== DEFAULT_FIELD_LENGTH ? ` Returns to a ${DEFAULT_FIELD_LENGTH}m field and reloads.` : '') }),
     off, resetWhy));
   openModal(content, { region: true, closeButton: true, ...(onRemove ? { onRemove } : {}) });
 }
