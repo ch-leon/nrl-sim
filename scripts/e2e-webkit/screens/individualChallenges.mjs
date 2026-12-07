@@ -375,8 +375,8 @@ export async function runIndividualChallenges(browser) {
       await open(page);
       const offer = await page.locator(DIALOG).innerText();
       assert(offer.includes(half.name) && /Invitational/i.test(offer), 'Offer omitted the participant or invitation');
-      // 10-player start (4 Dec 2026): one cover man in both presets; thin plays him out of position (a prop), ready has a real halfback.
-      const replacement = 'Kane Thornwell';
+      // Both ten-player presets have one named cover player with the authored position.
+      const replacement = preset === 'thin' ? 'Reg Tie-Up' : 'Clancy Tacklebox';
       assert(preset === 'thin' ? /\(PR\) covers halfback out of position/.test(offer) : /\(HB\) covers halfback\./.test(offer), 'Offer did not show the preset cover');
       assert(offer.includes(replacement) && offer.includes('Broken Hill'), 'Offer omitted the actual derby or projected cover');
       report.offer = offer;

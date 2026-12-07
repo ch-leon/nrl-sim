@@ -173,10 +173,10 @@ async function boot(): Promise<void> {
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
-  const playtestOpening: TitleChoice | undefined = playtest?.fresh
-    ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) }
-    : undefined;
-  let choice: TitleChoice = playtestOpening ?? (playtest ? { mode: 'continue' } : await showTitleFlow(uiRoot));
+  let choice: TitleChoice = playtest
+    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
+    : await showTitleFlow(uiRoot);
+  const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
   let freshGame = false;
