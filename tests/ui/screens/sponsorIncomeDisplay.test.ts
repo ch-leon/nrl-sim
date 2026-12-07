@@ -31,6 +31,7 @@ describe('Sponsor Board displays use the actual sporting income basis', () => {
       it('quotes the L1 purchase in the Build menu', () => {
         setState({ facilities: [] });
         openBuildScreen(null);
+        body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
         const row = body().querySelector('[data-facility="sponsorBoard"]');
         expect(row).not.toBeNull();
         // A club loop career's tile carries Snags and sign spaces too, so its cash is brief (#1023).

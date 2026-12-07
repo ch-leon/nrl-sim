@@ -267,9 +267,10 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
   return { face, blocked, built, cash };
 }
 
+/** Cards unless the coach picked List on this device (#1115: Cards is the default view). */
 function savedBuildLayout(): BuildLayout {
-  try { return localStorage.getItem(BUILD_VIEW_KEY) === 'cards' ? 'cards' : 'list'; }
-  catch { return 'list'; }
+  try { return localStorage.getItem(BUILD_VIEW_KEY) === 'list' ? 'list' : 'cards'; }
+  catch { return 'cards'; }
 }
 
 /** The category the menu last showed; holds while the game is open. */

@@ -11,7 +11,7 @@
 // e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-screen-key="recruit"]';
 const BUTTON = `${SCREEN} [data-recruit-scouts]`;
@@ -149,6 +149,7 @@ export async function runScouts(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
+    await ctx.addInitScript(buildListView); // reads the List rows
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };

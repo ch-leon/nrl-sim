@@ -539,6 +539,7 @@ describe('what the Scout Office and the Guide say about missions', () => {
     const def = FACILITY_CATALOG.scoutOffice;
     expect(facilityBlurb(def, { level: 1, reputation: 30, loop: true })).toMatch(/Sends the scouts from Recruit: 4 new faces from 40 Smarts\. Lets the Bush Bus turn up: a player away 2 weeks for 16 Smarts, home with a recruit/);
     openBuildScreen(null);
+    body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     expect(body().querySelector('[data-facility="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces · the Bush Bus/);
     closeScreen();
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);

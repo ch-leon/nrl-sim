@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, SHEET_EXIT, closeWeekSummary, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, SHEET_EXIT, buildListView, closeWeekSummary, log, setupStep } from '../common.mjs';
 
 /** Facility ladder + both veteran exits, played through round 8 on the required phones. */
 export async function runUnlocks(browser) {
@@ -23,6 +23,7 @@ export async function runUnlocks(browser) {
     };
     try {
       await page.addInitScript(closeWeekSummary);
+      await page.addInitScript(buildListView); // reads the List rows
       await page.goto(BASE);
       await setupStep(page);
       const start = await page.locator('[data-nrl-start]').boundingBox();
@@ -96,6 +97,7 @@ export async function runUnlocks(browser) {
       await context.close();
       const veteranContext = await browser.newContext({ viewport: { width, height }, hasTouch: true });
       const veteran = await veteranContext.newPage();
+      await veteran.addInitScript(buildListView);
       await veteran.goto(BASE);
       await setupStep(veteran);
       await veteran.locator('[data-nrl-open-all]').check();
