@@ -3,8 +3,8 @@ import * as config from '../src/config';
 
 describe('config constants', () => {
   it('matches the documented values in ARCHITECTURE.md §3', () => {
-    expect(config.GRID_W).toBe(20);
-    expect(config.GRID_H).toBe(20);
+    expect(config.GRID_W).toBe(36);
+    expect(config.GRID_H).toBe(21);
     expect(config.TILE_W).toBe(64);
     expect(config.TILE_H).toBe(32);
     expect(config.SEASON_ROUNDS).toBe(24);

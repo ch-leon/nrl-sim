@@ -1,6 +1,7 @@
 import { shownStats } from '../../src/data/player';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { GRID_H, GRID_W } from '../../src/config';
 import { isCardWeek, isPlayer, isPlayerStats, isPlacedFacility, REPAIR_NOTICE, validateInput } from '../../src/core/saveValidation';
 import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, setActiveSlot, writeSlot } from '../../src/core/save';
 import { initLeague } from '../../src/systems/fixtures';
@@ -51,9 +52,9 @@ describe('focused boundary validators', () => {
   });
   const facility = { id: 'f1', defId: 'trainingPaddock', level: 1, x: 0, y: 0 };
   it('accepts catalogue facility levels and grid edges', () => {
-    for (const level of [1, 2, 3]) expect(isPlacedFacility({ ...facility, level, x: 18, y: 18 })).toBe(true);
+    for (const level of [1, 2, 3]) expect(isPlacedFacility({ ...facility, level, x: GRID_W - 2, y: GRID_H - 2 })).toBe(true);
   });
-  it.each([null, { ...facility, id: 2 }, { ...facility, defId: 'missing' }, { ...facility, defId: 'toString' }, { ...facility, level: 4 }, { ...facility, x: Infinity }, { ...facility, y: -1 }, { ...facility, x: 19 }, { ...facility, x: 0.5 }])('refuses malformed facility %j', value => {
+  it.each([null, { ...facility, id: 2 }, { ...facility, defId: 'missing' }, { ...facility, defId: 'toString' }, { ...facility, level: 4 }, { ...facility, x: Infinity }, { ...facility, y: -1 }, { ...facility, x: GRID_W - 1 }, { ...facility, x: 0.5 }])('refuses malformed facility %j', value => {
     expect(isPlacedFacility(value)).toBe(false);
     expect(migrateState({ ...fresh(), facilities: [value] }).ok).toBe(false);
   });

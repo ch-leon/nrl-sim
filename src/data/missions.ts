@@ -37,6 +37,9 @@ export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress', 'supp
 /** The first week a mission can leave: Round 1. */
 export const MISSION_FIRST_WEEK = 5;
 
+/** A level-three Scout Office sends the Bush Bus looking for a player this age or younger. */
+export const BUSH_BUS_MAX_AGE = 21;
+
 /** The last week a mission can be away: a one-week mission leaves by Week 23 and a
  *  two-week one by Week 22, so everyone is back before the finals. */
 export const MISSION_LAST_AWAY_WEEK = 23;

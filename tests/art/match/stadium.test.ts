@@ -139,6 +139,8 @@ describe('paintBackground / paintForeground', () => {
     expect(at(small, gx, roof.far!, roof.roofZ - 8)).not.toBe(roofPx);
     expect(at(big, gx, roof.far!, roof.roofZ - 8)).toBe(roofPx);
     const midRoof = standProfile(look(2));
+    expect(standProfile(look(1)).overhang).toBe(0);
+    expect(midRoof.overhang).toBeGreaterThan(0);
     expect(midRoof.tiers).toBeGreaterThan(standProfile(look(1)).tiers);
     expect(midRoof.tiers).toBeLessThan(roof.tiers);
     expect(at(mid, gx, midRoof.far!, midRoof.roofZ - 6)).not.toBe(at(small, gx, midRoof.far!, midRoof.roofZ - 6));

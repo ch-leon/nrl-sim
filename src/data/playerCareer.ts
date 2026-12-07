@@ -19,11 +19,10 @@ export type RetiredPlayerRecord = Pick<Player,
     retiredAt: CareerDate;
     clubHistory: PlayerCareerHistory;
   };
-export interface CatalogueAdmissions {
-  openingVersion: 1;
-  openingSeed: number;
-  admittedIds: string[];
-}
+export type CatalogueAdmissions = { admittedIds: string[] } & (
+  | { openingVersion: 1; openingSeed: number; intakeVersion?: 1 }
+  | { openingVersion?: never; openingSeed?: never; intakeVersion: 1 }
+);
 
 export const validCatalogueId = (value: unknown): value is string => typeof value === 'string' && value.length <= 80
   && /^v[1-9][0-9]*-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);

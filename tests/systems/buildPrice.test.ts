@@ -7,10 +7,10 @@ import { bus } from '../../src/core/events';
 import { createNewGame, getState, setState, type GameState, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDef, type FacilityDefId } from '../../src/data/facility';
 import type { SponsorId } from '../../src/data/sponsors';
-import { GRID_H, GRID_W, GROUNDS } from '../../src/config';
+import { GROUNDS } from '../../src/config';
 import { buildDiscountPercent, buildPrice, buildPriceView } from '../../src/systems/buildPrice';
 import { commitUndo, undoNow } from '../../src/systems/undo';
-import { buildFacility, demolishFacility, demolishRefund, moveFee, upgradeFacility, validatePlacement } from '../../src/world/placement';
+import { buildFacility, demolishFacility, demolishRefund, moveFee, upgradeFacility, validatePlacement, validCells } from '../../src/world/placement';
 import { placementBarModel } from '../../src/ui/placementBar';
 import { buildBlocker, openBuildScreen, openFacilityPopup } from '../../src/ui/screens/build';
 import { closeModal, closeScreen } from '../../src/ui/dom';
@@ -35,10 +35,11 @@ function career(signed: SponsorId[], opts: { board?: boolean; cardWeek?: boolean
   return s;
 }
 
-/** The first free spot for `defId`, scanning row by row. */
+/** The first open building plot for `defId`. */
 function freeSpot(s: GameState, defId: FacilityDefId): { x: number; y: number } {
-  for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) if (validatePlacement(s, defId, x, y, { cost: 0 }).ok) return { x, y };
-  throw new Error(`no spot for ${defId}`);
+  const spot = validCells(s, defId)[0];
+  if (!spot) throw new Error(`no spot for ${defId}`);
+  return spot;
 }
 
 beforeEach(() => { bus.clear(); commitUndo(); stubDocument(); });
