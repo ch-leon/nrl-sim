@@ -1,4 +1,10 @@
 # BAK-200 — Add sound effects and music
+
+> **Music removed (7 Dec 2026, #977).** The two chiptune loops below (grounds and match), their
+> scheduler, `playMusic` / `stopMusic` and the music bus are gone: the game plays no background music
+> anywhere. Sound effects, the crowd bed, the full-time stings and the spoken-commentary experiment are
+> unchanged, and the one volume slider and mute switch still cover all of them. A replacement soundtrack
+> is undecided (#977). The music parts of this spec are kept below as history only.
 **Linear:** https://linear.app/bakinglions/issue/BAK-200/add-sound-effects-and-music | **Priority:** Medium | **Work unit:** WU-13
 
 ## Problem
@@ -77,7 +83,7 @@ reads `getState().settings`. Toggling either calls the store `setState` so save 
 - Volume must be clamped to `[0,1]`; slider is `[0,100]` → divide.
 
 ## Acceptance criteria
-- Music loops with no audible gap at the wrap point; switching grounds↔match crossfades.
+- *(Removed 7 Dec 2026, #977.)* Music loops with no audible gap at the wrap point; switching grounds↔match crossfades.
 - Each mapped bus event triggers the correct SFX exactly once per emission.
 - Mute and volume changes persist across reload (via `state.settings` + existing save).
 - No audio starts before a user gesture (no console autoplay warnings).
@@ -126,10 +132,10 @@ event's `x` is) + 0.10 x |momentum|/100; the gain node gets that times `CROWD_OU
 Position is the last `match:event`'s `x` (tackles and set starts arrive every few seconds); momentum is folded from
 the same events as the recorder (`applyMomentumEvent`, decay at `set-start`). Swells on top, decaying over about
 2 s: try 0.4 (0.14 for a try against), clean break 0.22, any other break 0.06, big hit 0.08, goal 0.10. The filter opens with the level.
-Music sits behind a `musicBus` gain that drops to 0.4 while the crowd is up.
+~~Music sits behind a `musicBus` gain that drops to 0.4 while the crowd is up.~~ (No music since #977.)
 
 **Full time.** `full-time` event: whistle and siren. `match:finished`: the coached side's win, draw or loss
-sting (`stingWin` / `stingDraw` / `stingLoss`) 1.4 s later. After a win or draw the grounds track returns after
+sting (`stingWin` / `stingDraw` / `stingLoss`) 1.4 s later. *(Until #977 removed the music:)* After a win or draw the grounds track returns after
 3.5 s; after a loss the music stops and the grounds track waits for the next `ui:openScreen` or `week:advanced`,
 so a loss never crossfades to the cheerful tune. (`match:finished` fires at the whistle, so "held until the
 full-time card is dismissed" is approximated by that wait, not tied to the card.)
