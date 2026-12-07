@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
+
 - **One League world.** New Game starts on Club setup with editable names and kit colours, then goes to difficulty and starting options. Every new club joins the Australian competition. Proximity derbies have been retired, and Dummy-Half Pizza opens after three played league or finals wins. Big Mick's authored challenge is still available. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)
 
 - **Faster week advances.** The club dock refreshes once per frame during a multi-week advance. Week progress and Stop are available as soon as the run starts. [#949](https://github.com/ch-leon/nrl-sim/issues/949) The browser gets a chance to respond before match work and before the last week closes. The same week stays held until it settles.
