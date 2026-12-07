@@ -1,6 +1,8 @@
 // A repeat one-on-one is said by the playback, and a tactic counter on a tagged
 // clean bust is still heard (#468, #662, #815). Step live playback from kick-off
 // with rating 70 and clear weather to the identified clean busts.
+// The tagged clean busts are found on seeds recorded on the 100m field.
+import '../../helpers/onField100';
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';

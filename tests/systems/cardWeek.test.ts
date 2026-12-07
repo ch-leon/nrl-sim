@@ -1,3 +1,5 @@
+// Match fingerprints in this file were pinned on the 100m field.
+import '../helpers/onField100';
 import { cardPairingLines } from '../../src/systems/cardPairings';
 import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each

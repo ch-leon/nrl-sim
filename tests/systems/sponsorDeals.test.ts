@@ -1,3 +1,5 @@
+// The seeded season reaching a final was recorded on the 100m field.
+import '../helpers/onField100';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';

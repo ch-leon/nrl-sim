@@ -1,6 +1,8 @@
 // tests/match/view/commentary.test.ts — the ticker's lines for the live sim (N15.2):
 // every kind live.ts emits has lines of its own, three or more; the same seed reads
 // the same; no line is wider than the ticker at 844×390.
+// The catch/scoop counts come from seeds played on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { Commentator, LINES, TICKER_FIT_CHARS, fillLine, lineKey, shortName, summaryLines, variantIndex } from '../../../src/match/view/commentary';
 import { LiveSim } from '../../../src/match/league/live';

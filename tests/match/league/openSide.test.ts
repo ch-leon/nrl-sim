@@ -1,3 +1,5 @@
+// The open-side movements are found on seeds (6, 13) chosen on the 100m field.
+import '../../helpers/onField100';
 import { describe, expect, it } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import type { PlayId } from '../../../src/data/plays';
