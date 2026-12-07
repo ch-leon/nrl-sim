@@ -174,8 +174,9 @@ async function boot(): Promise<void> {
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
   let choice: TitleChoice = playtest
-    ? (playtest.fresh ? { mode: 'new' as const, careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' as const })
+    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
     : await showTitleFlow(uiRoot);
+  const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
   let freshGame = false;
@@ -209,7 +210,7 @@ async function boot(): Promise<void> {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
         // career and write it through the prefixed store, which never touches a normal slot.
         const { prepareLeagueCareer } = await import('./systems/leagueCareerSetup');
-        const state = await prepareLeagueCareer({ ...choice, clubName, seed });
+        const state = await prepareLeagueCareer({ ...choice, clubName, seed, pinnedPlaytest: choice === playtestOpening });
         if (!writeSlot(choice.destination.slot, state, choice.destination.expectedOriginal)) {
           failure = 'The new League career could not be saved. Check your storage and try again.';
         } else {

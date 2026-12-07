@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Familiar players in every new League career.** Your Local captain and rival regulars stay recognisable, while the other opening squads and Recruit lists vary from save to save. Players bring the same entry attributes and potential wherever they start. [#1150](https://github.com/ch-leon/nrl-sim/issues/1150)
+
 - **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
 
 - **One League world.** New Game starts on Club setup with editable names and kit colours, then goes to difficulty and starting options. Every new club joins the Australian competition. Proximity derbies have been retired, and Dummy-Half Pizza opens after three played league or finals wins. Big Mick's authored challenge is still available. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)

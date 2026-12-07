@@ -1,19 +1,19 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
+exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
 {
-  "career": "65aa796577bd789861079880a7e4abe622c3ea9a106777cbfaffca057fd9226a",
-  "match": "7ab43046571324bfd9557d279343752cbdd03ad7ba58054e17d77400f2a9a0d2",
+  "career": "a7abf6c68bd73efa3f3179313d070897427d31a41dc37c1e8911e2a83fc7191c",
+  "match": "2332d2a4e00b769761d0c8a8b66c6caf40ef4086372c19011f159e315916e918",
 }
 `;
 
-exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 577) > rival 1`] = `"d702970090cf4b482fea0569d79d5bc7aaa09bf290e5c56632d37cb260ba9ad0"`;
+exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 577) > rival 1`] = `"d6d4b1ae124dc723fe6a664da5372ed980adc5d5d8fb24507a8182ddb475e286"`;
 
-exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 911) > no cards 1`] = `
+exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 911) > no cards 1`] = `
 {
-  "career": "6cb5b976d4e7297f16b2ed2eb4d31879b46c4924d62efafa5fca6a7578edf8df",
-  "match": "636e1eef5f29c1cceaa09f03873a9ca036183f3e6e6d6772c0a27516499b4213",
+  "career": "e8ea3c2e05155dfe8daa4115dfa7c7564321eac0cb54ca67654269ddb82ac5ba",
+  "match": "b4c58f8d9eb27fd9b91d786f3c9706915560b9a22978876980d410becdc65743",
 }
 `;
 
-exports[`matches main snapshots for career without Card Week and for a rival sheet (seed 911) > rival 1`] = `"3c5f332e37c2ae1d62035544d60ae78ee3502f829b49354ae1386a5762077354"`;
+exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 911) > rival 1`] = `"b68dec60ec98923721290c9a0a0226a098b2533a65fdd300723180891a8ded61"`;

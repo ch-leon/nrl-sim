@@ -9,6 +9,7 @@ import { makeRng, type Rng } from '../../utils/rng';
 import { AU_PACK } from '../au';
 import { AU_CAREER_PROFILE } from './au';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from './bigThree';
+import { pinnedOpeningV1 } from './pinnedOpening.v1';
 import { CAPTAIN_ID, OPENING_CATALOGUE, RIVAL_REGULARS, type CanonicalPlayer } from './playerCatalogue';
 
 interface RatedProfile {
@@ -30,7 +31,6 @@ export interface OpeningAllocation {
 interface Slot {
   owner: string;
   target: number;
-  position?: Position;
   options: readonly RatedProfile[];
 }
 
@@ -44,7 +44,7 @@ const capByClub = new Map<string, number>();
 const rivalSlots: Slot[] = [];
 
 function slot(owner: string, target: number, position: Position | undefined, options: readonly RatedProfile[]): Slot {
-  return { owner, target, ...(position ? { position } : {}), options: options.filter(person => !position || person.profile.position === position) };
+  return { owner, target, options: options.filter(person => !position || person.profile.position === position) };
 }
 
 for (const division of profile.divisions) {
@@ -130,7 +130,7 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
 function makePerson(entry: CanonicalPlayer, seed: number, owner: string): OpeningPerson {
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
   return { profile: entry, player: {
-    id: `opening:${entry.id}`, name: entry.name, age: entry.age, position: entry.position,
+    id: `opening:${seed.toString(36)}:${entry.id}`, catalogueId: entry.id, name: entry.name, age: entry.age, position: entry.position,
     stats: { ...entry.stats }, ceilings: { ...entry.ceilings }, traits: entry.traits.map(trait => ({ ...trait })),
     morale: owner !== 'player' && owner !== 'unsigned' ? 50 : rng.int(55, 85), injuryRisk: entry.injuryRisk, injuredWeeks: 0,
     xp: 0, level: 1, unspentPoints: 0, wage: marketWage(entry), contractWeeks: rng.int(1, 3) * WEEKS_PER_SEASON,
@@ -139,10 +139,11 @@ function makePerson(entry: CanonicalPlayer, seed: number, owner: string): Openin
 }
 
 const market = stock.filter(p => p.profile.cohort === 'market');
-function openingMarket(seed: number, desired: readonly Player[]): OpeningPerson[] {
+const clubStock = stock.filter(p => tiers.some(tier => tier === p.profile.cohort) && !regulars.has(p.profile.id));
+function openingMarket(seed: number, desired: readonly Player[], occupied: ReadonlySet<string>): OpeningPerson[] {
   const rng = makeRng((seed ^ hashString('opening-market:1')) >>> 0);
   const available = new Set(market);
-  return desired.map(target => {
+  const reference = desired.map(target => {
     const rating = overallRating(target);
     const salary = salaryDemand(target);
     const options = [...available].map(person => ({ person, score: Math.abs(person.rating - rating) * 1.8
@@ -150,6 +151,18 @@ function openingMarket(seed: number, desired: readonly Player[]): OpeningPerson[
       + (person.profile.position === target.position ? 0 : 9) + rng.next() * 5 }));
     const selected = options.reduce((best, item) => item.score < best.score ? item : best).person;
     available.delete(selected);
+    return selected;
+  });
+  // Unplaced club players can enter Recruit when they fit the same position,
+  // ability, age and price as the reference offer drawn above.
+  const unsigned = new Set(clubStock.filter(person => !occupied.has(person.profile.id)));
+  const mix = makeRng((seed ^ hashString('opening-market:1:unsigned')) >>> 0);
+  return reference.map(person => {
+    const similar = [...unsigned].filter(candidate => candidate.profile.position === person.profile.position
+      && Math.abs(candidate.rating - person.rating) <= 1 && Math.abs(candidate.salary - person.salary) <= 2_000
+      && Math.abs(candidate.profile.age - person.profile.age) <= 3);
+    const selected = mix.pick([person, ...similar]);
+    unsigned.delete(selected);
     return makePerson(selected.profile, seed, 'unsigned');
   });
 }
@@ -178,7 +191,32 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty, start: 
     signed.delete('player');
     const marketRng = makeRng(seed);
     const targets = desiredMarket ?? Array.from({ length: 12 }, () => generateFreeAgent(marketRng, 52, { names: AU_PACK.names }));
-    return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets) };
+    const occupied = new Set([...teams.values()].flatMap(team => team.map(person => person.profile.id)));
+    return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets, occupied) };
   }
   throw new Error(`Opening catalogue cannot supply a ${difficulty} ${start} career for seed ${seed}`);
+}
+
+export function pinnedOpeningScenario(key: keyof typeof pinnedOpeningV1): { seed: number; version: 1 } {
+  const { seed, version } = pinnedOpeningV1[key];
+  return { seed, version };
+}
+
+function signPinnedPeople(ids: readonly string[], seed: number, owner: string): OpeningPerson[] {
+  const people = ids.map(id => makePerson(byId.get(id)!.profile, seed, owner));
+  if (owner === 'unsigned') return people;
+  const signed = admitOpeningSquad(people.map(person => person.player), capByClub.get(owner)!);
+  if (!signed) throw new Error(`Pinned roster for ${owner} exceeds its cap`);
+  return people.map(({ profile }, index) => ({ profile, player: signed[index]! }));
+}
+
+export function usePinnedOpening(key: keyof typeof pinnedOpeningV1, cover?: 'ready' | 'thin'): OpeningAllocation & { referenceSquad?: Player[] } {
+  const pinned = pinnedOpeningV1[key];
+  const squad = cover && key === 'silverCity' ? pinnedOpeningV1.silverCity[cover] : pinned.squad;
+  return {
+    squad: signPinnedPeople(squad, pinned.seed, 'player'),
+    ...(cover ? { referenceSquad: signPinnedPeople(pinned.squad, pinned.seed, 'player').map(person => person.player) } : {}),
+    rivals: Object.fromEntries(Object.entries(pinned.rivals).map(([club, roster]) => [club, signPinnedPeople(roster, pinned.seed, club)])),
+    freeAgents: signPinnedPeople(pinned.freeAgents, pinned.seed, 'unsigned'),
+  };
 }

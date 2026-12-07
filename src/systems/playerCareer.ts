@@ -1,3 +1,4 @@
+import { validCatalogueId } from '../data/playerCareer';
 import { generateFreeAgent, POSITIONS, shownStats } from '../data/player';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
@@ -114,7 +115,7 @@ export function closeClubSpell(player: Player, date: CareerDate, departure: Club
 function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {
   const p = player.clubHistory?.spells.some(s => !s.end) ? closeClubSpell(player, date, 'retirement') : player;
   if (!p.clubHistory) throw new Error('Retirement requires installed history');
-  return structuredClone({ id: p.id, name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
+  return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
     ...(p.career === undefined ? {} : { career: p.career }), ...(p.seasonStats === undefined ? {} : { seasonStats: p.seasonStats }),
     ...(p.xp === undefined ? {} : { xp: p.xp }), ...(p.level === undefined ? {} : { level: p.level }),
     ...(p.unspentPoints === undefined ? {} : { unspentPoints: p.unspentPoints }), ...(p.joinedSeason === undefined ? {} : { joinedSeason: p.joinedSeason }),
@@ -215,8 +216,25 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     || !integer(population.nextPlayerOrdinal, 1, MAX_PLAYER_ORDINAL)
     || !integer(population.lastMarketIntakeSeason, 1, state.season) || !integer(population.lastAcademyIntakeSeason, 1, state.season)) return 'Invalid player population metadata';
   const clubs = new Set([state.clubId, ...state.league.clubs.map(c => c.id)]);
+  const catalogue = population.catalogue;
+  if (catalogue !== undefined && (!record(catalogue) || catalogue.openingVersion !== 1
+    || !integer(catalogue.openingSeed, 0, 0xffffffff) || !Array.isArray(catalogue.admittedIds)
+    || !catalogue.admittedIds.every(validCatalogueId) || new Set(catalogue.admittedIds).size !== catalogue.admittedIds.length)) {
+    return 'Invalid player catalogue admissions';
+  }
+  const admitted = catalogue ? new Set(catalogue.admittedIds) : undefined;
+  const encountered = new Set<string>();
+  function recordCatalogue(player: Pick<Player, 'catalogueId'>): boolean {
+    const key = player.catalogueId;
+    if (key === undefined) return true;
+    if (!admitted?.has(key) || encountered.has(key)) return false;
+    encountered.add(key);
+    return true;
+  }
   const ids = new Set<string>(); const unsigned = new Set<string>();
-  for (const { player, owner } of ownedPeople(state)) {
+  const live = ownedPeople(state);
+  for (const { player, owner } of live) {
+    if (!recordCatalogue(player)) return 'Invalid or duplicate player catalogue ownership';
     if (ids.has(player.id)) return 'Duplicate live player ownership';
     ids.add(player.id);
     if (owner === 'unsigned') unsigned.add(player.id);
@@ -228,12 +246,13 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
   for (const player of population.retired) {
     if (!validRetired(player) || !validDate(player.retiredAt) || compareDates(player.retiredAt, state) > 0
       || !validHistory(player.clubHistory, clubs, player.retiredAt, undefined)) return 'Invalid retired player record';
+    if (!recordCatalogue(player)) return 'Invalid or duplicate player catalogue ownership';
     if (ids.has(player.id)) return 'Live/archive player collision';
     ids.add(player.id);
   }
   const scholarshipReceipts = new Set<string>();
-  const known = [...ownedPeople(state).map(x => x.player), ...population.retired];
-  for (const { player, owner } of ownedPeople(state)) {
+  const known = [...live.map(x => x.player), ...population.retired];
+  for (const { player, owner } of live) {
     if (player.emergencyDealEndSeason === undefined) continue;
     const receipt = `${owner}:${player.emergencyDealEndSeason}:${player.emergencyForPlayerId}`;
     const source = known.find(p => p.id === player.emergencyForPlayerId);

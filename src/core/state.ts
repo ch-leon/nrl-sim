@@ -53,6 +53,7 @@ export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
 export interface Player {
   clubHistory?: PlayerCareerHistory; // required once installed in a canonical roster
   id: string; // seeded deterministic id (no crypto)
+  catalogueId?: string; // fixed identity carried through transfers, release and retirement
   name: string;
   age: number; // 17-36
   position: Position;

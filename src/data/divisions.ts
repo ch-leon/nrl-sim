@@ -199,11 +199,13 @@ export function createDivisionWorld(
   pack: ContentPack,
   seed: number,
   player: { name: string; colors: [string, string]; difficulty?: Difficulty; startingClub?: StartingClubId },
+  opening?: { squad: Player[]; rivals: Readonly<Record<string, Player[]>>; clubNames: Readonly<Partial<Record<string, string>>> },
 ): DivisionWorld {
   const problems = validateRegionalCareerProfile(profile, pack);
   if (problems.length || activePack() !== pack || !integer(seed, 0, 0xffffffff) || !present(player.name)
     || player.colors.length !== 2 || !player.colors.every(c => hex.test(c))) throw new Error(`Invalid regional career: ${problems.join(', ') || 'active pack, seed or player'}`);
-  const squad = generateOpeningSquad(profile, seed, player.difficulty ?? 'normal', player.startingClub);
+  const squad = opening?.squad.map(p => installPlayerHistory(p, 'player', { season: 1, week: 1 }))
+    ?? generateOpeningSquad(profile, seed, player.difficulty ?? 'normal', player.startingClub);
   const targets = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, e.strength] as const)));
   const tierOf = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, tierForRank(d.rank)] as const)));
   const clubs: RivalClub[] = [{ id: 'player', name: player.name, colors: [...player.colors], strength: squadStrength(squad) }];
@@ -214,11 +216,11 @@ export function createDivisionWorld(
     const tier = tierOf.get(identity.id)!;
     const big = !!bigThree && identity.id in bigThree;
     const capAccount: CapAccount = big ? { ...freshCapAccount(tier), ...BIG_THREE_CAP } : freshCapAccount(tier);
-    const generated = generateRivalSquad({ id: identity.id, strength: target }, rivalSquadSeed(streamSeed(seed, profile.id, 'rivals'), identity.id),
-      ...(big ? [BIG_THREE_SQUAD_SIZE] : []));
-    const players = admitOpeningSquad(generated, big ? publishedCap(capAccount) : tierCap(tier), 1);
+    const players = opening ? opening.rivals[identity.id] : admitOpeningSquad(
+      generateRivalSquad({ id: identity.id, strength: target }, rivalSquadSeed(streamSeed(seed, profile.id, 'rivals'), identity.id),
+        ...(big ? [BIG_THREE_SQUAD_SIZE] : [])), big ? publishedCap(capAccount) : tierCap(tier), 1);
     if (!players) throw new Error(`Opening squad for ${identity.id} does not fit the ${tier} cap`);
-    clubs.push({ id: identity.id, name: identity.name, colors: [...identity.colors], strength: squadStrength(players), squad: players.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
+    clubs.push({ id: identity.id, name: opening?.clubNames[identity.id] ?? identity.name, colors: [...identity.colors], strength: squadStrength(players), squad: players.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
   }
   const schedule = buildDivisionSchedule(profile, pack, 1,
     Object.fromEntries(profile.divisions.map(d => [d.id, d.entrants.map(e => e.clubId)])), seed);
