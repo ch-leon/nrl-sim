@@ -1,4 +1,4 @@
-// src/fx/audio.ts — WebAudio-synthesised SFX + chiptune music. See BAK-200 (WU-13)
+// src/fx/audio.ts — WebAudio-synthesised SFX and the match crowd. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). No binary assets: every sound
 // is generated at runtime from oscillators and noise buffers.
 //
@@ -6,9 +6,10 @@
 //  - All WebAudio construction is guarded behind typeof-window / AudioContext
 //    checks so Vitest's node environment never builds a real context. Tests inject
 //    a minimal fake context into the AudioEngine constructor.
-//  - The pure math (volume clamp, master gain, sfx preset tables, note→schedule
-//    windowing, loop construction) is exported as free functions and unit-tested
-//    without any audio at all.
+//  - The pure math (volume clamp, master gain, sfx preset tables, crowd levels) is
+//    exported as free functions and unit-tested without any audio at all.
+//  - There is no background music: the old chiptune loops were removed on 7 Dec
+//    2026 (#977). A replacement is still undecided.
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
@@ -39,8 +40,6 @@ export type SfxName =
   | 'callPaid'
   // The set-play tap itself (#825): a short hit, not the pay-off.
   | 'playCalled';
-
-export type MusicTrack = 'grounds' | 'match';
 
 // ── Pure helpers (unit-tested; no WebAudio) ────────────────────────────────
 
@@ -203,7 +202,7 @@ export const SFX_PRESETS: Record<SfxName, SfxPreset> = {
     noises: [{ filter: 'lowpass', freqStart: 900, start: 0, duration: 0.14, gain: 0.5, attack: 0.001 }],
   },
   // Full-time stings, played just after the whistle (the engine delays them). A win is a bright run up, a
-  // draw two level notes, a loss a slow fall; none of them is the cheerful grounds tune.
+  // draw two level notes, a loss a slow fall; none of them is a cheerful jingle.
   stingWin: {
     tones: [
       { type: 'square', freq: 523.25, start: 0.0, duration: 0.12, gain: 0.22, attack: 0.003 },
@@ -247,133 +246,6 @@ export const SFX_PRESETS: Record<SfxName, SfxPreset> = {
     noises: [],
   },
 };
-
-/** A single note in a music loop voice. freq=0 means a rest. */
-export interface Note {
-  freq: number; // Hz; 0 = rest
-  duration: number; // seconds
-}
-
-/** A voice (monophonic instrument line) in a loop. */
-export interface Voice {
-  type: OscillatorType;
-  gain: number; // relative gain 0..1
-  notes: Note[];
-}
-
-export interface MusicLoop {
-  voices: Voice[];
-  /** Total loop length in seconds (all voices are equal length). */
-  length: number;
-}
-
-// ── Note frequency table (equal temperament, A4=440) ───────────────────────
-
-const SEMITONES: Record<string, number> = {
-  C: -9, 'C#': -8, D: -7, 'D#': -6, E: -5, F: -4,
-  'F#': -3, G: -2, 'G#': -1, A: 0, 'A#': 1, B: 2,
-};
-
-/** Convert a note name like "C4" / "F#5" to a frequency (Hz). */
-export function noteFreq(name: string): number {
-  const m = /^([A-G]#?)(\d)$/.exec(name);
-  if (!m) throw new Error(`bad note name: ${name}`);
-  const semi = SEMITONES[m[1]];
-  const octave = Number(m[2]);
-  const n = semi + (octave - 4) * 12; // A4 = 440 at octave 4, semitone 0.
-  return 440 * Math.pow(2, n / 12);
-}
-
-/** Sum of note durations in a voice = its length in seconds. */
-export function voiceLength(voice: Voice): number {
-  return voice.notes.reduce((s, n) => s + n.duration, 0);
-}
-
-/**
- * Build a MusicLoop from named-note voice specs. `beat` is seconds per duration
- * unit. Validates that all voices share the same total length so the loop is
- * gapless (unequal voices would drift across wraps).
- */
-export function buildLoop(
-  voiceSpecs: { type: OscillatorType; gain: number; notes: [string | 0, number][] }[],
-  beat: number,
-): MusicLoop {
-  const voices: Voice[] = voiceSpecs.map((spec) => ({
-    type: spec.type,
-    gain: spec.gain,
-    notes: spec.notes.map(([nm, d]) => ({
-      freq: nm === 0 ? 0 : noteFreq(nm),
-      duration: d * beat,
-    })),
-  }));
-  const lengths = voices.map(voiceLength);
-  const length = lengths.length ? Math.max(...lengths) : 0;
-  for (const l of lengths) {
-    if (Math.abs(l - length) > 1e-6) {
-      throw new Error(`loop voices must be equal length; got ${lengths.join(', ')}`);
-    }
-  }
-  return { voices, length };
-}
-
-/** One note occurrence to schedule at an absolute context time. */
-export interface ScheduledNote {
-  type: OscillatorType;
-  freq: number;
-  when: number; // absolute ctx time (seconds)
-  duration: number;
-  gain: number;
-}
-
-/**
- * Pure lookahead scheduler math. Given a loop, the loop's absolute bar-0 start
- * time (`loopStart`), the time already scheduled up to (`cursor`, absolute) and a
- * `horizon` (absolute ctx time to schedule up to), return every note whose start
- * falls in (cursor, horizon] plus the advanced cursor. Wrapping is handled by
- * walking note offsets across loop iterations, so looping is gapless and
- * sample-accurate. Rests (freq 0) advance time but emit nothing.
- */
-export function scheduleWindow(
-  loop: MusicLoop,
-  loopStart: number,
-  cursor: number,
-  horizon: number,
-): { notes: ScheduledNote[]; cursor: number } {
-  const notes: ScheduledNote[] = [];
-  if (loop.length <= 0 || horizon <= cursor) return { notes, cursor: Math.max(cursor, horizon) };
-
-  for (const voice of loop.voices) {
-    // Precompute note start offsets within one iteration.
-    let offset = 0;
-    const starts: { freq: number; duration: number; offset: number }[] = [];
-    for (const note of voice.notes) {
-      starts.push({ freq: note.freq, duration: note.duration, offset });
-      offset += note.duration;
-    }
-    // First iteration index the cursor sits in.
-    const elapsed = cursor - loopStart;
-    let iter = Math.max(0, Math.floor(elapsed / loop.length));
-    for (;;) {
-      const base = loopStart + iter * loop.length;
-      if (base > horizon) break;
-      for (const s of starts) {
-        const when = base + s.offset;
-        if (when > cursor && when <= horizon && s.freq > 0) {
-          notes.push({
-            type: voice.type,
-            freq: s.freq,
-            when,
-            duration: s.duration,
-            gain: voice.gain,
-          });
-        }
-      }
-      iter += 1;
-    }
-  }
-
-  return { notes, cursor: horizon };
-}
 
 /** Map a match-event kind to an SFX (or null). Exported for testing. */
 export function sfxForMatchEventKind(kind: string): SfxName | null {
@@ -499,74 +371,6 @@ export function sfxForTry(ours: boolean): SfxName[] {
   return ours ? ['try', 'cheer'] : ['groan'];
 }
 
-// ── Music loop definitions (precomputed note arrays) ───────────────────────
-
-// ~120 BPM → 0.5s per beat for the ambient theme; the match theme is faster.
-const GROUNDS_BEAT = 0.5;
-const MATCH_BEAT = 0.375;
-
-/** Cheerful square lead + triangle bass. 8 bars @ 4/4. */
-function groundsLoop(): MusicLoop {
-  const lead: [string | 0, number][] = [
-    ['C5', 1], ['E5', 1], ['G5', 1], ['E5', 1],
-    ['F5', 1], ['A5', 1], ['G5', 1], ['E5', 1],
-    ['D5', 1], ['F5', 1], ['A5', 1], ['F5', 1],
-    ['G5', 1], ['B4', 1], ['C5', 1], [0, 1],
-    ['C5', 1], ['E5', 1], ['G5', 1], ['C6', 1],
-    ['A5', 1], ['G5', 1], ['E5', 1], ['C5', 1],
-    ['D5', 1], ['G5', 1], ['F5', 1], ['D5', 1],
-    ['C5', 2], [0, 2],
-  ];
-  const bass: [string | 0, number][] = [
-    ['C3', 2], ['C3', 2],
-    ['F3', 2], ['F3', 2],
-    ['D3', 2], ['D3', 2],
-    ['G3', 2], ['G3', 2],
-    ['C3', 2], ['C3', 2],
-    ['A2', 2], ['C3', 2],
-    ['G3', 2], ['G3', 2],
-    ['C3', 2], ['C3', 2],
-  ];
-  return buildLoop(
-    [
-      { type: 'square', gain: 0.5, notes: lead },
-      { type: 'triangle', gain: 0.7, notes: bass },
-    ],
-    GROUNDS_BEAT,
-  );
-}
-
-/** Driving faster match loop: square lead + square bass. */
-function matchLoop(): MusicLoop {
-  const lead: [string | 0, number][] = [
-    ['E5', 1], ['E5', 1], ['G5', 1], ['E5', 1],
-    ['A5', 1], ['G5', 1], ['E5', 1], ['D5', 1],
-    ['E5', 1], ['E5', 1], ['B5', 1], ['A5', 1],
-    ['G5', 1], ['E5', 1], ['D5', 1], ['E5', 1],
-    ['E5', 1], ['E5', 1], ['G5', 1], ['E5', 1],
-    ['C6', 1], ['B5', 1], ['G5', 1], ['E5', 1],
-    ['A5', 1], ['G5', 1], ['E5', 1], ['D5', 1],
-    ['E5', 2], [0, 2],
-  ];
-  const bass: [string | 0, number][] = [
-    ['E3', 1], ['E3', 1], ['E3', 1], ['E3', 1],
-    ['A2', 1], ['A2', 1], ['A2', 1], ['A2', 1],
-    ['E3', 1], ['E3', 1], ['E3', 1], ['E3', 1],
-    ['G2', 1], ['G2', 1], ['B2', 1], ['B2', 1],
-    ['E3', 1], ['E3', 1], ['E3', 1], ['E3', 1],
-    ['A2', 1], ['A2', 1], ['C3', 1], ['C3', 1],
-    ['A2', 1], ['A2', 1], ['E3', 1], ['E3', 1],
-    ['E3', 2], ['E3', 2],
-  ];
-  return buildLoop(
-    [
-      { type: 'square', gain: 0.45, notes: lead },
-      { type: 'square', gain: 0.55, notes: bass },
-    ],
-    MATCH_BEAT,
-  );
-}
-
 // ── Environment guard ──────────────────────────────────────────────────────
 
 interface AudioCtor {
@@ -583,18 +387,7 @@ function resolveAudioCtor(): AudioCtor | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
-const LOOKAHEAD_MS = 25; // scheduler tick interval
-const SCHEDULE_AHEAD = 0.1; // schedule notes up to 100ms ahead (tolerates throttle)
-const CROSSFADE = 0.15; // music crossfade seconds
 const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped (one burst, one sound)
-
-interface ActiveMusic {
-  track: MusicTrack;
-  loop: MusicLoop;
-  gain: GainNode;
-  loopStart: number;
-  cursor: number;
-}
 
 // ── AudioEngine ────────────────────────────────────────────────────────────
 
@@ -602,8 +395,6 @@ export class AudioEngine {
   private ctx: AudioContext | null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
-  /** Music runs through this so the crowd can sit over it during play. */
-  private musicBus: GainNode | null = null;
   private crowdBus: GainNode | null = null;
   private commentaryDucking = false;
   private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
@@ -615,16 +406,6 @@ export class AudioEngine {
   private homeId: string | null = null;
   private sfxCount = 0;
   private timers = new Set<ReturnType<typeof setTimeout>>();
-  /** After a loss the cheerful grounds track waits for the next screen. */
-  private holdGrounds = false;
-  private schedulerId: ReturnType<typeof setInterval> | null = null;
-  private active: ActiveMusic | null = null;
-
-  /** True once any music track is playing (or fading in). */
-  get musicPlaying(): boolean {
-    return this.active !== null;
-  }
-  private fadingOut: ActiveMusic[] = [];
   private unsubs: (() => void)[] = [];
   private disposed = false;
   /** When each SFX last started (audio time), for SFX_GAP. */
@@ -643,7 +424,7 @@ export class AudioEngine {
     if (this.ctx) {
       this.master = this.ctx.createGain();
       this.master.gain.value = masterGainFor(getState().settings);
-      // A limiter after the master (#636): music, a tackle and a cheer can sum past full scale, which clips.
+      // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
       this.limiter = this.ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
       this.limiter.knee.value = 8;
@@ -652,9 +433,6 @@ export class AudioEngine {
       this.limiter.release.value = 0.25;
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
-      this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 1;
-      this.musicBus.connect(this.master);
     }
   }
 
@@ -774,36 +552,6 @@ export class AudioEngine {
     for (const noise of preset.noises) this.renderNoise(noise, at, gain, pitch);
   }
 
-  /** Start (or crossfade to) a music track. Idempotent per track. */
-  playMusic(track: MusicTrack): void {
-    if (!this.ctx || !this.master) return;
-    if (this.active && this.active.track === track) return; // idempotent
-    const loop = track === 'grounds' ? groundsLoop() : matchLoop();
-    const now = this.ctx.currentTime;
-
-    if (this.active) {
-      this.fadeOut(this.active, now);
-      this.active = null;
-    }
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + CROSSFADE);
-    gain.connect(this.musicBus ?? this.master);
-    this.active = { track, loop, gain, loopStart: now, cursor: now };
-    this.ensureScheduler();
-  }
-
-  /** Fade out the current track. Scheduler keeps running (cheap when idle). */
-  stopMusic(): void {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    if (this.active) {
-      this.fadeOut(this.active, now);
-      this.active = null;
-    }
-  }
-
   // ── The crowd bed (#635) ────────────────────────────────────────────────
 
   /** The steady crowd level now (before swells): what the tests and the browser check read. */
@@ -816,7 +564,7 @@ export class AudioEngine {
     return this.crowd?.gain.gain ?? null;
   }
 
-  /** Start the looping crowd (filtered noise) if the context is running; the music drops under it. Idempotent. */
+  /** Start the looping crowd (filtered noise) if the context is running. Idempotent. */
   startCrowd(): void {
     if (!this.ctx || !this.master || this.crowd || this.ctx.state !== 'running') return;
     const buffer = this.makeNoiseBuffer(3);
@@ -840,11 +588,10 @@ export class AudioEngine {
     gain.connect(this.crowdBus);
     src.start(now);
     this.crowd = { src, filter, gain };
-    this.setMusicDuck(true);
     this.setCrowdBase(this.crowdBase);
   }
 
-  /** Fade the crowd out and let the music back up. */
+  /** Fade the crowd out. */
   stopCrowd(fade = 1.5): void {
     this.crowdStandUntil = 0;
     const c = this.crowd;
@@ -866,14 +613,6 @@ export class AudioEngine {
         /* gone */
       }
     }, (fade + 0.2) * 1000);
-    this.setMusicDuck(false);
-  }
-
-  /** Music sits at under half while the crowd is up, so the crowd reads as the match. */
-  private setMusicDuck(on: boolean): void {
-    if (!this.ctx || !this.musicBus) return;
-    this.musicBus.gain.cancelScheduledValues(this.ctx.currentTime);
-    this.musicBus.gain.setTargetAtTime(on ? 0.4 : 1, this.ctx.currentTime, 0.4);
   }
 
   /** Move the steady crowd level (gently), and brighten the filter as it rises. */
@@ -950,28 +689,8 @@ export class AudioEngine {
     this.ballX = null;
     this.crowdBase = CROWD_BASE;
     this.stopCrowd(2.5);
-    if (own === null) {
-      this.playMusic('grounds');
-      return;
-    }
-    const sting = stingForResult(own, theirs);
-    this.playSfx(sting, { delay: 1.4 });
-    if (sting === 'stingLoss') {
-      // No cheerful tune on the way out of a loss: the grounds track waits for the next screen.
-      this.stopMusic();
-      this.holdGrounds = true;
-    } else {
-      this.later(() => {
-        if (!this.active || this.active.track === 'match') this.playMusic('grounds');
-      }, 3500);
-    }
-  }
-
-  /** Bring the grounds track back after a loss, once the player has moved on. */
-  private releaseGrounds(): void {
-    if (!this.holdGrounds) return;
-    this.holdGrounds = false;
-    if (!this.active) this.playMusic('grounds');
+    if (own === null) return;
+    this.playSfx(stingForResult(own, theirs), { delay: 1.4 });
   }
 
   private later(fn: () => void, ms: number): void {
@@ -982,21 +701,15 @@ export class AudioEngine {
     this.timers.add(t);
   }
 
-  /** Tear down: stop scheduler, unsubscribe bus handlers, close context. */
+  /** Tear down: unsubscribe bus handlers, close context. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.schedulerId !== null) {
-      clearInterval(this.schedulerId);
-      this.schedulerId = null;
-    }
     for (const off of this.unsubs) off();
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.crowd = null;
-    this.active = null;
-    this.fadingOut = [];
     if (this.ctx && this.ctx.state !== 'closed') {
       void this.ctx.close();
     }
@@ -1030,8 +743,6 @@ export class AudioEngine {
         this.momentum = 0;
         this.ballX = null;
         this.crowdStandUntil = 0;
-        this.holdGrounds = false;
-        this.playMusic('match');
         this.startCrowd();
       }),
     );
@@ -1042,68 +753,9 @@ export class AudioEngine {
         this.stopCrowd();
       }),
     );
-    this.unsubs.push(bus.on('ui:openScreen', () => this.releaseGrounds()));
-    this.unsubs.push(bus.on('week:advanced', () => this.releaseGrounds()));
   }
 
   // ── internals ──────────────────────────────────────────────────────────
-
-  private fadeOut(m: ActiveMusic, now: number): void {
-    m.gain.gain.cancelScheduledValues(now);
-    m.gain.gain.setValueAtTime(m.gain.gain.value, now);
-    m.gain.gain.linearRampToValueAtTime(0, now + CROSSFADE);
-    this.fadingOut.push(m);
-    const gainNode = m.gain;
-    setTimeout(
-      () => {
-        try {
-          gainNode.disconnect();
-        } catch {
-          /* already disconnected */
-        }
-        this.fadingOut = this.fadingOut.filter((x) => x !== m);
-      },
-      CROSSFADE * 1000 + 50,
-    );
-  }
-
-  private ensureScheduler(): void {
-    if (this.schedulerId !== null) return;
-    this.schedulerId = setInterval(() => this.tick(), LOOKAHEAD_MS);
-  }
-
-  private tick(): void {
-    if (!this.ctx) return;
-    const active = this.active;
-    if (!active) return;
-    const horizon = this.ctx.currentTime + SCHEDULE_AHEAD;
-    const { notes, cursor } = scheduleWindow(
-      active.loop,
-      active.loopStart,
-      active.cursor,
-      horizon,
-    );
-    active.cursor = cursor;
-    for (const note of notes) this.renderNote(note, active.gain);
-  }
-
-  private renderNote(note: ScheduledNote, dest: GainNode): void {
-    if (!this.ctx) return;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = note.type;
-    osc.frequency.setValueAtTime(note.freq, note.when);
-    const peak = note.gain;
-    const atk = Math.min(0.01, note.duration * 0.2);
-    g.gain.setValueAtTime(0, note.when);
-    g.gain.linearRampToValueAtTime(peak, note.when + atk);
-    g.gain.setValueAtTime(peak, note.when + note.duration * 0.7);
-    g.gain.linearRampToValueAtTime(0.0001, note.when + note.duration);
-    osc.connect(g);
-    g.connect(dest);
-    osc.start(note.when);
-    osc.stop(note.when + note.duration + 0.02);
-  }
 
   private renderTone(tone: SfxTone, now: number, gain = 1, pitch = 1): void {
     if (!this.ctx || !this.master) return;
@@ -1233,8 +885,7 @@ export function installAudioUnlock(
 
 /**
  * Create (once) the AudioEngine singleton, subscribe it to the bus, and register
- * a one-time self-removing gesture listener that resumes the context and starts
- * the ambient theme. Safe in non-browser envs (engine exists but has no context).
+ * a one-time self-removing gesture listener that resumes the context. Safe in non-browser envs (engine exists but has no context).
  */
 export function initAudio(): AudioEngine {
   if (engine) return engine;
@@ -1243,11 +894,7 @@ export function initAudio(): AudioEngine {
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const eng = engine;
-    const removeAudioUnlock = eng.available ? installAudioUnlock(eng, window, document, () => {
-      // The gesture may itself have triggered a match (Advance Week click);
-      // don't crossfade grounds music over a track that already started.
-      if (!eng.musicPlaying) eng.playMusic('grounds');
-    }) : undefined;
+    const removeAudioUnlock = eng.available ? installAudioUnlock(eng, window, document) : undefined;
     const unlockSpeech = (): void => {
       if (commentaryMode() === 'phone') unlockPhoneVoice();
     };
