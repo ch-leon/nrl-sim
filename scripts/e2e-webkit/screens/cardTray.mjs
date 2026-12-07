@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep } from '../common.mjs';
 
 export async function runCardTray(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-tray');
@@ -49,7 +49,7 @@ export async function runCardTray(browser) {
       for (const [width, height] of [[844, 390], [667, 375]]) {
         const name = `${width}x${height}-${size}`;
         await page.setViewportSize({ width, height });
-        await page.locator('[data-screen="squad"]').tap();
+        await openNav(page, 'lineup');
         const pitch = page.locator('.nrl-lineup-field');
         await pitch.waitFor();
         await page.waitForFunction(() => {

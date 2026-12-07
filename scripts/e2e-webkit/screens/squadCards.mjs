@@ -26,6 +26,10 @@ async function startClub(page, cardWeek = false) {
 
 async function checkCards(page, inset) {
   assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(selector => {
+    const sheet = document.querySelector(selector);
+    return sheet && !sheet.getAnimations().some(animation => animation.playState === 'running');
+  }, squad);
   assert.deepEqual(await reachProblems(page, squad, controls), []);
   const geometry = await page.locator(squad).evaluate(sheet => {
     const list = sheet.querySelector('.nrl-squad-card-list');
@@ -52,7 +56,8 @@ async function checkCards(page, inset) {
   const viewport = page.viewportSize();
   for (const selector of controls) {
     const bounds = await page.locator(selector).boundingBox();
-    assert.ok(bounds?.width >= 44 && bounds.height >= 44, `${selector} is smaller than 44×44`);
+    // WebKit can round a 44px box down by a fraction when converting its corners.
+    assert.ok(bounds?.width >= 43.99 && bounds.height >= 43.99, `${selector} is smaller than 44×44: ${JSON.stringify(bounds)}`);
     assert.ok(bounds.x >= inset && bounds.x + bounds.width <= viewport.width - inset, `${selector} crosses a safe inset`);
   }
 }
