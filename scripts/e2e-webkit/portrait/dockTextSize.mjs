@@ -190,6 +190,11 @@ export async function runDockTextSize(browser) {
       await page.waitForSelector('.nrl-tutorial-skip');
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
+      // This phase checks the dock's DOM, not the pitch behind it. In the upright mouse windows the game loop is
+      // awake (only a touch phone in portrait is put to sleep), and on a slow CI runner the software-rendered
+      // portrait canvas starves the page: a click then waits out its 15s for the tab to be "stable" (the 390×844
+      // failures on main after #1146, 7 Dec 2026). Sleep the loop, as the touch portrait game does.
+      if (mouse) await page.evaluate(() => window.__nrlGame?.loop.sleep());
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();
