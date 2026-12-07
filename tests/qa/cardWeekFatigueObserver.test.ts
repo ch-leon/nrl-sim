@@ -14,7 +14,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
   const starter = entered.state.lineup.starters[0]!;
   const bench = entered.state.lineup.bench[0]!;
   // A 10-player start has no spare man outside the lineup, so add one (4 Dec 2026).
-  const spare = {...entered.state.squad.find(p=>p.id!==starter && p.id!==bench)!,id:'qa-reserve',name:'QA Reserve'};
+  const { catalogueId: _catalogueId, ...source } = entered.state.squad.find(p => p.id !== starter && p.id !== bench)!;
+  const spare = { ...source, id: 'qa-reserve', name: 'QA Reserve' };
   const reserve = spare.id;
   const state = {...entered.state,squad:[...entered.state.squad,{...spare,injuredWeeks:3}],
     cardWeek:{...entered.state.cardWeek!,weeklyFatigue:{[starter]:81,[bench]:35}}};
@@ -46,8 +47,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // This career holds and plays a Level III card within twelve weeks. Seed moved 87205 → 87209 on 4 Dec 2026 (10-player start changed the draws).
-  const common = {seed:87209,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
+  // This canonical opening holds and plays a Level III card within twelve weeks.
+  const common = {seed:87205,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});
