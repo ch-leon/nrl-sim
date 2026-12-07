@@ -479,6 +479,11 @@ export const SQUAD_CSS = `
 .nrl-squad-cards .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
 .nrl-squad-cards .nrl-screen-head .nrl-btn { min-width: 44px; min-height: 44px; }
 @media (max-width: 900px) {
+  /* Keep the List summary readable when the third view button takes its room. */
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head { flex-wrap: wrap; row-gap: 4px; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-titles { display: contents; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; }
+  .nrl-squad:not(.nrl-squad-cards) .nrl-screen-sub { order: 1; flex-basis: 100%; display: block; }
   html[data-text-size] .nrl-squad-view-word { display: none; }
   html[data-text-size] .nrl-sq .nrl-squad-view > .nrl-btn { padding-inline: 8px; }
   html[data-text-size] .nrl-squad .nrl-screen-head,
