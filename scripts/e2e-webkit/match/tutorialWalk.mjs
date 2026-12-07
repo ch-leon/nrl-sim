@@ -247,14 +247,14 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     rec.notes.push('shown once');
     return out;
   });
-  // #370: a build's Undo inside 5 s takes the facility away and gives every dollar back.
+  // #370: Undo the new Weights Room. The only Training Paddock was built in the tutorial.
   await step('undo-build', async (rec) => {
     await page.locator('.nrl-nav [data-nav-home]').tap();
     const before = await money();
     const built = await page.evaluate(() => window.__nrlState().facilities.length);
     await openNav(page, 'build');
-    await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
-    await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap();
+    await page.locator('[data-screen-key="build"] [data-facility="weightsRoom"]').tap();
+    await page.locator('[data-screen-key="build"] [data-place-facility="weightsRoom"]').tap();
     await page.waitForSelector('.nrl-placebar:not([hidden])');
     await page.locator('.nrl-placebar [data-place-go]').tap(); // the ghost starts on a free spot (#395)
     await page.waitForFunction((k) => window.__nrlState().facilities.length === k + 1, built);
