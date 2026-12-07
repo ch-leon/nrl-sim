@@ -89,7 +89,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // WebKit comes from WEBKIT_PATH or playwright-core's browser registry
 // (PLAYWRIGHT_BROWSERS_PATH); CI fetches it with `playwright-core install --with-deps webkit`.
 import { runCardMotion } from './e2e-webkit/screens/cardMotion.mjs';
-import { runDerby } from './e2e-webkit/screens/derby.mjs';
+import { runFormerDerby } from './e2e-webkit/screens/derby.mjs';
 import { runUnlocks } from './e2e-webkit/screens/unlocks.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -115,8 +115,7 @@ import { runCoachVoice } from './e2e-webkit/screens/coachVoice.mjs';
 import { runOfficeUnlocks } from './e2e-webkit/screens/officeUnlocks.mjs';
 import { runCoachName } from './e2e-webkit/screens/coachName.mjs';
 import { runDifficulty } from './e2e-webkit/screens/difficulty.mjs';
-import { runContentPacks } from './e2e-webkit/screens/contentPacks.mjs';
-import { runTownSetup } from './e2e-webkit/screens/townSetup.mjs';
+import { runClubSetup } from './e2e-webkit/screens/clubSetup.mjs';
 import { FLOW_RUNS, runFlow } from './e2e-webkit/screens/flow.mjs';
 import { runLargeTextTargets } from './e2e-webkit/text/largeTextTargets.mjs';
 import { runLadderForm } from './e2e-webkit/text/ladderForm.mjs';
@@ -160,7 +159,7 @@ const SECTIONS = [
   ['runSupporters', (b) => runSupporters(b)],
   ['runSponsorCards', (b) => runSponsorCards(b)],
   ['runSponsors', (b) => runSponsors(b)],
-  ['runDerby', (b) => runDerby(b)],
+  ['runFormerDerby', (b) => runFormerDerby(b)],
   ['runUnlocks', (b) => runUnlocks(b)],
   ['runSize', async (b) => { let f = 0; for (const [W, H] of SIZES) f += await runSize(b, W, H); return f; }],
   ['runPortrait', (b) => runPortrait(b)],
@@ -176,8 +175,7 @@ const SECTIONS = [
   ['runBuildCards', (b) => runBuildCards(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
   ['runDockTextSize', (b) => runDockTextSize(b)],
-  ['runContentPacks', (b) => runContentPacks(b)],
-  ['runTownSetup', (b) => runTownSetup(b)],
+  ['runClubSetup', (b) => runClubSetup(b)],
   ['runFlow', async (b) => { let f = 0; for (const run of FLOW_RUNS) f += await runFlow(b, run); return f; }],
   ['runCoachName', (b) => runCoachName(b)],
   ['runOfficeUnlocks', (b) => runOfficeUnlocks(b)],
@@ -201,7 +199,7 @@ const SECTIONS = [
 const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runBuildCards', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runContentPacks', 'runTrials', 'runExpansionIntro', 'runDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runTownSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
+  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runTrials', 'runExpansionIntro', 'runFormerDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runClubSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
   portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
 };
 GROUPS.screens.push('runRogueliteOpening');

@@ -278,5 +278,8 @@ they apply to and what a Scout does.
 **Labs controls phase 2 (source: Leon's brief for this hub, 1 Nov 2026). Open.**
 More hands-on match controls in Labs. Open: which controls, and in what order.
 
-The hometown team idea (31 Oct) has shipped as the offline town list, so it is
-under Recently completed.
+The offline hometown picker and proximity derbies shipped in November and were
+retired in [#1148](https://github.com/ch-leon/nrl-sim/issues/1148).
+New clubs now join the same Australian competition. Familiar player profiles
+and career-specific rosters follow in [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
+and [#1150](https://github.com/ch-leon/nrl-sim/issues/1150).

@@ -465,7 +465,7 @@ export const CLUB_LOOP_GUIDE = {
     };
     const unlock = (d: SponsorDef): string => d.unlock.kind === 'board' ? 'open with the board'
       : d.unlock.kind === 'supporters' ? `${fmtSupporters(d.unlock.supporters)} supporters`
-        : d.unlock.quest === 'winDerby' ? 'beat your derby rival, the nearest club in your league, in a league or finals match (three league or finals wins if you have no rival)'
+        : d.unlock.quest === 'winDerby' ? 'win three played league or finals matches'
           : d.unlock.quest === 'outreachDays' ? `run ${SPONSOR_QUESTS.outreachDays.target} outreach days` : 'place a Physio Centre';
     return {
       heading: 'Sponsors',

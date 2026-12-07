@@ -357,17 +357,16 @@ async function run() {
 
   await timed('load → title', async () => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-town]');
+    await page.waitForSelector('[data-nrl-clubname]');
     const t = await page.evaluate(() => Math.round(performance.now()));
     return `${t} ms since navigation start in-page`;
   });
   // The new club's Club and Start steps (SuperCOOKED 13, 14), outside the timings.
   await page.evaluate(() => window.__nrlRestoreClock());
-  await setupStep(page, 2);
+  await setupStep(page, 1);
   await page.fill('[data-nrl-clubname]', 'Budget FC');
-  await setupStep(page, 3);
+  await setupStep(page, 2);
   await timed('Start → grounds (textures painted, HUD up)', async () => {
-    // Start is disabled ("Loading towns…") until the town list is in (#613); a DOM click before that does nothing.
     await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
     await clickTimed('[data-nrl-start]');
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });

@@ -3,7 +3,7 @@ import { MICK_SEED } from '../data/mickDerby';
 import { mickProspect } from '../data/mickProspect';
 import { generatePlayerAround, overallRating } from '../data/player';
 import { makeRng } from '../utils/rng';
-import { activePack, packForCountry, preparePack, selectPack } from '../content';
+import { activePack, preparePack, selectPack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
 import { academyClubUnlocked, openingLibrary } from '../core/rogueliteProfile';
@@ -24,7 +24,9 @@ import { hashString, squadStrength } from './rivals';
 import { commitUndo } from './undo';
 import { STARTING_FACILITIES } from '../data/facility';
 
-export interface LeagueCareerOptions extends NewGameOptions {
+export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
+  /** Explicit only for historical QA. The title always starts in AU. */
+  pack?: 'au' | 'uk';
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
@@ -34,8 +36,8 @@ export interface LeagueCareerDestination { slot: number; expectedOriginal: strin
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
   const preset = options.roguelite ? options.mickPreset : undefined;
   if (preset) options = { ...options, seed: MICK_SEED, clubName: 'Silver City Miners', difficulty: 'normal',
-    groundName: 'Silver City Oval', home: { town: 'Silverton', country: 'AU', lat: -31.89, lon: 141.22 } };
-  const id = packForCountry(options.home?.country);
+    groundName: 'Silver City Oval', pack: 'au' };
+  const id = options.pack ?? 'au';
   await preparePack(id);
   const profile = id === 'uk' ? (await import('../content/career/uk')).UK_CAREER_PROFILE
     : (await import('../content/career/au')).AU_CAREER_PROFILE;
@@ -43,7 +45,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
   try {
     selectPack(id);
     const { seed, clubName } = options;
-    const base = buildNewGameState(clubName, seed, options);
+    const base = buildNewGameState(clubName, seed, { ...options, home: undefined });
     // A Silver City preset is a Local club; it never takes the Academy squad.
     const startingClub = options.roguelite && !preset ? options.startingClub ?? 'local' : 'local';
     const world = createDivisionWorld(profile, activePack(), seed, {

@@ -5,7 +5,7 @@ import type { ContentPack, LeagueShape, MatchRules, Vocabulary } from './pack';
 export type { ContentPack } from './pack';
 export { AU_PACK } from './au';
 
-export const DEFAULT_PACK_ID = String(import.meta.env.VITE_CONTENT_PACK ?? 'au').toLowerCase();
+export const DEFAULT_PACK_ID = 'au';
 const packs = new Map<string, ContentPack>([['au', AU_PACK]]);
 let current = AU_PACK;
 let ukLoading: Promise<void> | undefined;

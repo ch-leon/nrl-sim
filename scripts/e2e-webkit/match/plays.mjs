@@ -221,7 +221,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
       const problems = [];
       try {
         await page.goto(BASE);
-        await page.waitForSelector('[data-nrl-town]');
+        await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate(() => window.__restoreMatchPlaysClock());
         await setupStep(page);
         await page.locator('[data-nrl-start]').tap();

@@ -22,9 +22,9 @@ export async function runClubOfferCards(browser) {
   page.on('pageerror', (error) => problems.push(error.message));
   try {
     await page.goto(BASE);
-    await setupStep(page, 2);
+    await setupStep(page, 1);
     await page.locator('[data-nrl-clubname]').fill('Card Club');
-    await setupStep(page, 3);
+    await setupStep(page, 2);
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();

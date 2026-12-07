@@ -1145,7 +1145,7 @@ describe('a League week with the card week on', () => {
 
 describe('card-week save migrations', () => {
   async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
-    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, home });
+    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, pack: home?.country === 'GB' ? 'uk' : 'au' });
     const version = (TRAINING_CARD_SAVE_VERSION - 1) as typeof state.version;
     return startCardWeek({ ...withoutClubLoop(state), version, unlocks: undefined } as GameState, newCardWeek(seed));
   }

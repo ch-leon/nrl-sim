@@ -4,7 +4,6 @@
 // state always yields the same goals and the main rngSeed stream is untouched.
 import { EXPANSION_COPY } from '../ui/expansionCopy';
 import { bigThreeOf } from '../content/career/bigThree';
-import { derbyRival } from './derby';
 import { coachAddress } from '../ui/coachName';
 import { getState, setState, type GameState, type Objective } from '../core/state';
 import { bus } from '../core/events';
@@ -74,7 +73,7 @@ export function buildsTheCashCovers(money: number): number {
 }
 
 /**
- * The board's goals for `state.season`: a finals target, and a derby, rival or
+ * The board's goals for `state.season`: a finals target, and a rival or
  * building goal when the club is known enough. Cash solvency is not a goal:
  * a season is not failed because the bank moved.
  */
@@ -122,22 +121,19 @@ function objectivesForField(state: GameState, top: number): Objective[] {
   const out: Objective[] = [
     { id: `s${season}-finals`, kind: 'finals', text: finalsObjectiveText(top), target: top, status: 'pending' },
   ];
-  const derby = derbyRival(state);
-  if (state.reputation < 25 && !derby) return out;
+  if (state.reputation < 25) return out;
 
-  // A Big Three club (#840) is never the club to finish above, unless it is the derby.
+  // The Big Three do not get picked for the board’s rival objective.
   const bigThree = bigThreeOf(state.competitions?.world);
-  const rivals = state.league.clubs.filter((c) => c.id !== state.clubId && (!bigThree.has(c.id) || c.id === derby))
+  const rivals = state.league.clubs.filter((c) => c.id !== state.clubId && !bigThree.has(c.id))
     .sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
-  // Consume precisely the old draw, even when geography chooses the objective.
-  const rivalDraw = state.reputation >= 25 && rivals.length > 0 && rng.next() < 0.5;
-  if (rivals.length > 0 && (rivalDraw || derby)) {
+  if (rivals.length > 0 && rng.next() < 0.5) {
     // Reach for a rival a little above the club: better reputation → stronger rival.
     const idx = Math.min(rivals.length - 1, Math.round((1 - state.reputation / 100) * (rivals.length - 1) * 0.7));
-    const rival = rivals.find((c) => c.id === derby) ?? rivals[idx]!;
+    const rival = rivals[idx]!;
     out.push({
       id: `s${season}-rival`, kind: 'beatRival', target: 0, rivalId: rival.id, status: 'pending',
-      text: `Finish above ${rival.name}${derby ? ", our derby rival" : ""}`,
+      text: `Finish above ${rival.name}`,
     });
   } else {
     // The draw is already consumed. A goal the cash cannot pay for is not set,

@@ -151,7 +151,7 @@ export interface SponsorsState {
   steps: Partial<Record<SponsorId, number>>;
   /** The slot the last sit-down ran in. Absent until one has run. */
   lastSitDown?: CalendarSlot;
-  /** For each quest: its count so far, 0 to `sponsorQuestFull` (its target; 3 for the derby quest, which a derby win fills). */
+  /** For each quest: its count so far, 0 to `sponsorQuestFull` (the quest's target). */
   quests: Record<SponsorQuestId, number>;
   /** Sponsors whose Long Lunch has been taken, in the order taken (#1002). While a Long Lunch is out, the last is the sponsor at lunch. */
   lunched: SponsorId[];
@@ -710,8 +710,7 @@ export function buildNewGameState(
   seed: number = Date.now() >>> 0,
   options: NewGameOptions = {},
 ): GameState {
-  const pack = packForCountry(options.home?.country);
-  if (activePack().id !== pack) throw new Error('Select the club’s regional content before building its opening state.');
+  const pack = activePack().id;
   const difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
   const rng = makeRng(seed);
 

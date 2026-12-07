@@ -22,10 +22,17 @@ const options = { clubName: 'Expansion', seed: 574, coachName: 'Coach', groundNa
 
 afterEach(() => { __setStorage(null); selectPack('au'); vi.unstubAllGlobals(); });
 
+it('defaults to the Australian world even with an old geographic option', async () => {
+  const candidate = await prepareLeagueCareer(options);
+  expect(candidate.pack).toBe('au');
+  expect(candidate.competitions?.world?.profile?.id).toBe('au-career-3x8');
+  expect(candidate).not.toHaveProperty('home');
+});
+
 it.each(['AU', 'GB'])('prepares and installs the complete regional opening gate for %s', async country => {
   const { bytes } = storage();
   const classic = createNewGame('Existing', 31);
-  const request = { ...options, home: {...options.home, country} };
+  const request = { ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const };
   const candidate = await prepareLeagueCareer(request);
   expect(getState()).toBe(classic);
   expect(activePack().id).toBe('au');
@@ -39,7 +46,7 @@ it.each(['AU', 'GB'])('prepares and installs the complete regional opening gate 
   // 20-player rivals, 18-player Big Three (#840), the player's 10 (4 Dec 2026; was 20 → 486) and 12 free agents.
   expect(new Set(people.map(p => p.id)).size).toBe(476);
   expect(candidate.league.clubs.find(c => c.id === candidate.clubId)?.colors).toEqual(options.colors);
-  expect(candidate).toMatchObject({ home:request.home, coachName:'Coach',groundName:'The Park' });
+  expect(candidate).toMatchObject({ coachName:'Coach',groundName:'The Park' });
   expect(await startLeagueCareer(request)).toEqual({ok:true,state:candidate});
   expect(activePack().id).toBe(country === 'GB' ? 'uk' : 'au');
   expect(loadSlot()).toMatchObject({status:'ok',repairs:[],state:candidate});
@@ -76,7 +83,7 @@ it('refuses unsupported, future and invalid marked snapshots before normalizatio
   const candidate = await prepareLeagueCareer(options);
   // v32/v33 League saves have supported migrations; v31 marked careers do not.
   for(const bad of [{...candidate,version:31},{...candidate,version:SAVE_VERSION+1},
-    {...candidate,pack:'au'}, {...candidate,competitions:{...candidate.competitions,leagueCareer:null}}]){
+    {...candidate,pack:'uk'}, {...candidate,competitions:{...candidate.competitions,leagueCareer:null}}]){
     const raw=JSON.stringify(bad);
     bytes.set(slotKey(1),raw);
     expect(importSave(raw).ok).toBe(false);
@@ -100,7 +107,7 @@ it('publishes only after a confirmed historical replacement retains the old save
   try {
     expect((await startLeagueCareer(options,{slot:1,expectedOriginal:original})).ok).toBe(true);
     expect(seen).toHaveBeenCalledTimes(1);
-    expect(seen).toHaveBeenCalledWith({saved:true,pack:'uk',parked:false});
+    expect(seen).toHaveBeenCalledWith({saved:true,pack:'au',parked:false});
     expect(exportRecoverySaves(1)).toContain(original);
     expect(getSlotMeta(1)!.revision).toBe(revision + 1);
   } finally { off(); }

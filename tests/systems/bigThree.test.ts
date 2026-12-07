@@ -18,9 +18,9 @@ import { buildDivisionTrials } from '../../src/systems/divisionCareer';
 import { generateLeagueObjectives } from '../../src/systems/board';
 import { makeRng } from '../../src/utils/rng';
 
-const regions: [string, RegionalCareerProfile, { home?: { town: string; country: string } }][] = [
+const regions: [string, RegionalCareerProfile, { pack?: 'au' | 'uk' }][] = [
   ['AU', AU_CAREER_PROFILE, {}],
-  ['UK', UK_CAREER_PROFILE, { home: { town: 'Here', country: 'GB' } }],
+  ['UK', UK_CAREER_PROFILE, { pack: 'uk' as const }],
 ];
 
 const premierOf = (profile: RegionalCareerProfile) => profile.divisions.find(d => d.rank === 2)!;

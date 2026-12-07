@@ -125,14 +125,14 @@ export async function runLargeTextTargets(browser) {
 
       await step('new-game', async (rec) => {
         await page.goto(BASE);
-        await page.waitForSelector('[data-nrl-town]');
+        await page.waitForSelector('[data-nrl-clubname]');
         await page.evaluate((s) => {
           const st = document.documentElement.style;
           for (const k of ['l', 't', 'r', 'b']) st.setProperty(`--nrl-safe-${k}`, `${s[k]}px`);
         }, safe);
-        await setupStep(page, 2);
+        await setupStep(page, 1);
         await page.fill('[data-nrl-clubname]', 'Targets FC');
-        await setupStep(page, 3);
+        await setupStep(page, 2);
         await page.locator('[data-nrl-open-all]').check();
         await page.locator('[data-nrl-start]').tap();
         await confirmStartingLeague(page);

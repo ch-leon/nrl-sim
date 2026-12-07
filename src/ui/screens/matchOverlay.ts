@@ -1300,8 +1300,8 @@ export interface MatchOverlayOptions {
   worn?: { home: string; away: string };
   /** The coach's side: his club is starred on the score bug (#348 M8), and his calls are his in the log. */
   mine?: 'home' | 'away';
-  /** What the match is beyond a round: a final (a knockout: golden point if level) or the player's derby (#640). Tagged on the score bug for the whole match. */
-  occasion?: 'final' | 'derby';
+  /** A knockout final, tagged on the score bug for the whole match. */
+  occasion?: 'final';
 }
 
 /** A 0xRRGGBB colour as CSS. */
@@ -1384,8 +1384,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const scoreEl = el('span', { class: 'nrl-mo-score nrl-mo-sr', text: '0 – 0' });
   // The team-colour split under the score bug is the momentum line (#366): who is on top, the last few minutes.
   const momentum = momentumLine(worn, codes);
-  // A final or a derby (#640): its tag at the foot of the bug's left end, the momentum line's own row.
-  if (opts.occasion) momentum.row.prepend(el('span', { class: 'nrl-mo-occasion', text: opts.occasion === 'final' ? 'FINAL' : 'DERBY', attrs: { 'data-occasion': opts.occasion } }));
+  // The final tag sits at the foot of the bug's left end.
+  if (opts.occasion) momentum.row.prepend(el('span', { class: 'nrl-mo-occasion', text: 'FINAL', attrs: { 'data-occasion': opts.occasion } }));
   const board = el(
     'button',
     { class: 'nrl-mo-scoreboard', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nrl-mo-stats', title: 'Match stats' } },

@@ -122,11 +122,8 @@ export async function runPlayerAssignments(browser) {
   };
 
   await record('new-league-week-1', [844, 390], async (page, report, shot) => {
-    const towns = JSON.parse(readFileSync('src/data/towns.json', 'utf8'));
-    const town = towns.find(t => t.country === 'AU');
     await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
     await page.goto(BASE);
-    await page.locator('[data-nrl-town]').fill(`${town.name}, ${town.region}, ${town.country}`);
     await setupStep(page);
     await page.locator('[data-nrl-start]').click();
     await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });

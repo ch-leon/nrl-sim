@@ -106,7 +106,7 @@ export interface CardText {
 }
 
 export interface ContentPack {
-  /** Short id, as VITE_CONTENT_PACK names it: 'au'. */
+  /** Stable id used in saves, such as 'au'. */
   id: string;
   league: LeagueShape;
   rules: MatchRules;
