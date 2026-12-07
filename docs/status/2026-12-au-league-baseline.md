@@ -37,3 +37,17 @@ comparison, run the multi-seed cohorts and facility cases in the
 The same seed after geography removal produced an identical career report. The
 only difference in each of the six saved snapshots was the removal of the
 optional hometown field.
+
+## Opening-market reference for the roster draw
+
+With geography removed and the existing generators still active, run
+`prepareLeagueCareer` for seeds 1–64 in each difficulty using standard Local
+starts and default facilities. Measure every ordinary unsigned player with
+`overallRating`, `starsForOverall`, `signingFee` and `capRoomFor`. All 12 opening
+free agents in all 192 careers met both cash and cap checks individually.
+
+| Difficulty | Players | Mean overall | Overall range | 2½–3½ stars | Five stars | Fee range | Positions per pool | Best affordable overall |
+| --- | ---: | ---: | --- | ---: | ---: | --- | --- | --- |
+| Easy | 768 | 51.76 | 33.25–70.25 | 617 | 0 | $11,500–$32,300 | 5–9 | 56.75–70.25 |
+| Normal | 768 | 51.76 | 33.25–70.25 | 617 | 0 | $11,500–$32,300 | 5–9 | 56.75–70.25 |
+| Hard | 768 | 52.16 | 33.5–70 | 638 | 0 | $11,800–$32,300 | 4–9 | 55.5–70 |
