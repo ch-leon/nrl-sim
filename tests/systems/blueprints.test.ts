@@ -9,6 +9,7 @@ import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/cor
 import { slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
+import { FACILITY_PLOTS, groundSites, sameGroundCell } from '../../src/data/grounds';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { cardOfferView, chooseCard, discardCard, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -92,7 +93,8 @@ it('refuses real placement until the free card is played, then charges the uncha
   const path = { setBlocked: vi.fn() } as unknown as ConstructorParameters<typeof PlacementController>[1];
   const controller = new PlacementController({} as ConstructorParameters<typeof PlacementController>[0], path,
     { cellToWorld: () => ({ x: 0, y: 0 }), depth: () => 0 });
-  Object.assign(controller, { defId: physio.id, gx: 2, gy: 2 });
+  const plot = FACILITY_PLOTS[0]!;
+  Object.assign(controller, { defId: physio.id, gx: plot.x, gy: plot.y });
   const news = vi.fn(); bus.on('ui:notify', news);
   expect(controller.confirm()).toEqual({ ok: false, reason: 'locked' });
   expect(news).toHaveBeenCalledWith(expect.objectContaining({ text: 'Needs its blueprint card' }));
@@ -109,7 +111,7 @@ it('refuses real placement until the free card is played, then charges the uncha
   expect(news).toHaveBeenCalledWith(expect.objectContaining({ from: 'coach', text: 'Physio Centre is open. Build when the club can afford it.' }));
   expect(controller.confirm()).toEqual({ ok: true });
   expect(getState().money).toBe(played.money - physio.cost);
-  expect(getState().facilities).toEqual([expect.objectContaining({ defId: physio.id, x: 2, y: 2, constructionSpend: physio.cost })]);
+  expect(getState().facilities).toEqual([expect.objectContaining({ defId: physio.id, ...plot, constructionSpend: physio.cost })]);
 });
 
 it('keeps a played blueprint and other locks through a real League rollover and reload', async () => {
@@ -186,8 +188,18 @@ it('loads the v43 facility fixture and preserves an absent ledger as all open', 
   const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v43-card-week-facilities.json.gz', import.meta.url))).toString();
   const original = JSON.parse(bytes) as GameState;
   const store = storage(); store.setItem(slotKey(1), bytes);
-  const state = reload();
-  expect(state).toMatchObject({ version: SAVE_VERSION, facilities: original.facilities, unlocks: original.unlocks, cardWeek: original.cardWeek });
+  const loaded = loadSlot(1);
+  if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+  const { state } = loaded;
+  expect(loaded.repairs).toEqual([expect.objectContaining({ field: 'facilities' })]);
+  expect(state).toMatchObject({ version: SAVE_VERSION, unlocks: original.unlocks, cardWeek: original.cardWeek });
+  const withoutLocation = ({ x: _x, y: _y, ...f }: GameState['facilities'][number]) => f;
+  expect(state.facilities.map(withoutLocation)).toEqual(original.facilities.map(withoutLocation));
+  for (const f of state.facilities) {
+    expect(groundSites(f.defId).some(plot => sameGroundCell(plot, f.x, f.y))).toBe(true);
+  }
+  expect(saveIfChanged(state)).toBe(true);
+  expect(reload().facilities).toEqual(state.facilities);
   expect(state.facilities.map(f => f.defId)).toContain('physioCentre');
   expect(isFacilityOpen(state, 'physioCentre')).toBe(true);
   expect(isFacilityOpen(state, 'medicalBay')).toBe(false);

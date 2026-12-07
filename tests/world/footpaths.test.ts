@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { autoPaths, onEntrancePath, onWalkway, type SitedFacility } from '../../src/world/path';
 import { FACILITY_CATALOG } from '../../src/data/facility';
+import { FACILITY_PLOTS, onGroundsWalkway } from '../../src/data/grounds';
 import { FACILITY_DOOR } from '../../src/art/grounds/facilities';
 import { GRID_W, GRID_H } from '../../src/config';
 
@@ -30,20 +31,25 @@ describe('main path (#395)', () => {
 });
 
 describe('autoPaths (#395)', () => {
+  it('joins a fixed plot to the walkway directly outside the lot', () => {
+    const site = FACILITY_PLOTS[0]!;
+    const paths = autoPaths([{ defId: 'trainingPaddock', ...site }], GRID_W, GRID_H, onGroundsWalkway);
+    expect(paths).toEqual([{ x: site.x + 1, y: site.y + 2 }]);
+  });
+
   it('no facilities, no footpaths', () => {
     expect(autoPaths([])).toEqual([]);
   });
 
   it('runs straight from the door (middle of the front edge) to the nearest path', () => {
-    // A 2×2 paddock at (4, 4): door on the 's' side, middle cell (5, 6). The entrance
-    // column (x = 10) is 5 cells east; the walkway ring (y = 20) is 14 south; x = -1 is 6 west.
-    const paths = autoPaths([{ defId: 'trainingPaddock', x: 4, y: 4 }]);
+    const x = Math.floor(GRID_W / 2) - 6;
+    const paths = autoPaths([{ defId: 'trainingPaddock', x, y: 4 }]);
     expect(FACILITY_DOOR.trainingPaddock).toBe('s');
     expect(paths[0]).toBeDefined();
-    expect(paths.some((c) => c.x === 5 && c.y === 6)).toBe(true); // starts at the door
+    expect(paths.some((c) => c.x === x + 1 && c.y === 6)).toBe(true); // starts at the door
     // It joins the main path: some cell is next to a paved cell.
     expect(paths.some((c) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => paved(c.x + dx!, c.y + dy!)))).toBe(true);
-    // Shortest: door (5,6) to x = 9 (next to the column) is 5 cells.
+    // The door is five cells west of the column.
     expect(paths).toHaveLength(5);
   });
 
@@ -116,9 +122,9 @@ describe('autoPaths (#395)', () => {
 
   it('starts from the video room door on its +gx side', () => {
     expect(FACILITY_DOOR.videoRoom).toBe('e');
-    // Video room 2×2 at (4, 4): door cell (6, 5); straight east to x = 9.
-    const paths = autoPaths([{ defId: 'videoRoom', x: 4, y: 4 }]);
-    expect(paths).toEqual([{ x: 6, y: 5 }, { x: 7, y: 5 }, { x: 8, y: 5 }, { x: 9, y: 5 }]);
+    const x = Math.floor(GRID_W / 2) - 6;
+    const paths = autoPaths([{ defId: 'videoRoom', x, y: 4 }]);
+    expect(paths).toEqual([2, 3, 4, 5].map(dx => ({ x: x + dx, y: 5 })));
   });
 
   it('an old-save facility sitting on the entrance column is routed around', () => {

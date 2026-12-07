@@ -3,6 +3,7 @@ import { bus } from '../../src/core/events';
 import { createNewGame, getState, loadState, setState } from '../../src/core/state';
 import { addFacility } from '../../src/data/club';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
+import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
 import { STAFF_APPOINTMENT_PRICES, hireStaff, hireAttackCoach, releaseStaff } from '../../src/systems/staff';
 import { demolishFacility, moveFacility, moveFee, upgradeFacility } from '../../src/world/placement';
 import { commitUndo, demolishWithUndo, offerBuild, undoNow } from '../../src/systems/undo';
@@ -45,16 +46,17 @@ describe('recorded construction spend', () => {
     expect([1, 2, 3].map(l => upgradeCost(FACILITY_CATALOG.grandstand, l as 1 | 2 | 3))).toEqual([30_000, 60_000, 90_000]);
     expect(moveFee(FACILITY_CATALOG.grandstand)).toBe(3_000);
   });
-  it('pays and places together, accumulates upgrades, preserves spend through reload/move and refunds once', () => {
-    setState({ money: 183_000 });
+  it('accumulates the stadium upgrades on its fixed site, preserves spend after reload and refunds once', () => {
+    setState({ money: 180_000 });
     const cap = structuredClone(getState().capAccount);
-    const f = addFacility('grandstand', 2, 2, 1, 30_000)!;
+    const f = addFacility('grandstand', STADIUM_SITE.x, STADIUM_SITE.y, 1, 30_000)!;
     expect(f.constructionSpend).toBe(30_000);
     expect(upgradeFacility(f.id)).toBe(true);
     expect(upgradeFacility(f.id)).toBe(true);
     expect(upgradeFacility(f.id)).toBe(false);
     loadState(JSON.parse(JSON.stringify(getState())));
-    expect(moveFacility(f.id, 2, 8).ok).toBe(true);
+    const plot = FACILITY_PLOTS[0]!;
+    expect(moveFacility(f.id, plot.x, plot.y)).toEqual({ ok: false, reason: 'plot' });
     expect(getState().money).toBe(0);
     expect(getState().facilities[0]!.constructionSpend).toBe(180_000);
     expect(demolishFacility(f.id)).toBe(54_000);

@@ -189,8 +189,8 @@ League-shaped values come from the active content pack (`src/content/au.ts`); th
 are the AU pack's.
 
 ```ts
-export const GRID_W = 20;            // club grounds grid (tiles)
-export const GRID_H = 20;
+export const GRID_W = 36;            // club grounds grid (tiles)
+export const GRID_H = 21;
 export const TILE_W = 64;            // iso tile screen width (2:1 diamond)
 export const TILE_H = 32;
 export const SEASON_ROUNDS = 24;     // home & away vs 15 rivals + repeats

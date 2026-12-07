@@ -229,7 +229,12 @@ function doorCells(f: SitedFacility): { x: number; y: number; out: Step }[] {
  * run in straight legs. A facility with no route gets no path. Pure and
  * deterministic: same facilities, same cells, row-major order.
  */
-export function autoPaths(facilities: readonly SitedFacility[], gridW = GRID_W, gridH = GRID_H): PathNode[] {
+export function autoPaths(
+  facilities: readonly SitedFacility[],
+  gridW = GRID_W,
+  gridH = GRID_H,
+  onMainPath = onEntrancePath,
+): PathNode[] {
   // Work on the grid plus the walkway ring: index (y + 1) * W2 + (x + 1).
   const W2 = gridW + 2;
   const H2 = gridH + 2;
@@ -245,7 +250,7 @@ export function autoPaths(facilities: readonly SitedFacility[], gridW = GRID_W, 
   for (let y = -1; y <= gridH; y++) {
     for (let x = -1; x <= gridW; x++) {
       if (blocked[idx(x, y)]) continue;
-      if (onWalkway(x, y, gridW, gridH) || onEntrancePath(x, y, gridW, gridH)) paved[idx(x, y)] = 1;
+      if (onWalkway(x, y, gridW, gridH) || onMainPath(x, y, gridW, gridH)) paved[idx(x, y)] = 1;
     }
   }
 

@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+  buildFacility,
   validatePlacement,
+  validatePlotPlacement,
   validateMove,
   validCells,
   suggestSpot,
@@ -9,12 +11,14 @@ import {
   reasonText,
   fits,
 } from '../../src/world/placement';
-import { onEntrancePath, autoPaths } from '../../src/world/path';
+import { onEntrancePath } from '../../src/world/path';
 import { migrateState } from '../../src/core/save';
+import { BOOT_DEAL_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, setState, SAVE_VERSION, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { bus } from '../../src/core/events';
 import { GRID_W, GRID_H } from '../../src/config';
+import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
 
 const MID = Math.floor(GRID_W / 2); // the entrance column
 
@@ -36,11 +40,12 @@ describe("validatePlacement — 'path' (#395)", () => {
     expect(reasonText('path')).toBe('Keep the entrance path clear.');
   });
 
-  it('applies to moves too, but an old-save facility already on the path can stay', () => {
+  it('moves must use a fixed plot even when the existing building was placed on the old path', () => {
     place({ id: 'old', defId: 'trainingPaddock', x: MID, y: 5 }); // a save from before #395
     const f = getState().facilities[0]!;
-    expect(validateMove(getState(), f, MID, 8)).toEqual({ ok: false, reason: 'path' });
-    expect(validateMove(getState(), f, 2, 2).ok).toBe(true);
+    expect(validateMove(getState(), f, MID, 8)).toEqual({ ok: false, reason: 'plot' });
+    const { x, y } = FACILITY_PLOTS[0]!;
+    expect(validateMove(getState(), f, x, y).ok).toBe(true);
     // It still blocks overlap as usual.
     expect(validatePlacement(getState(), 'weightsRoom', MID - 1, 6)).toEqual({ ok: false, reason: 'overlap' });
   });
@@ -51,53 +56,65 @@ describe("validatePlacement — 'path' (#395)", () => {
 });
 
 describe('validCells (#395)', () => {
-  it('lists every origin where the footprint fits, money aside, never over the entrance path', () => {
+  it('lists the sixteen plots, money aside, clear of the entrance path', () => {
     setState({ money: 0 });
     const cells = validCells(getState(), 'trainingPaddock');
-    // 2×2 on a 20×20 grid: 19 columns of origins minus the two that cover x = MID, × 19 rows.
-    expect(cells).toHaveLength((GRID_W - 1 - 2) * (GRID_H - 1));
+    expect(cells).toEqual(FACILITY_PLOTS);
+    expect(cells).toHaveLength(16);
     for (const c of cells) {
       expect(onEntrancePath(c.x, c.y) || onEntrancePath(c.x + 1, c.y)).toBe(false);
-      expect(fits(validatePlacement(getState(), 'trainingPaddock', c.x, c.y))).toBe(true);
+      expect(fits(validatePlotPlacement(getState(), 'trainingPaddock', c.x, c.y))).toBe(true);
     }
   });
 
   it('leaves out spots under existing facilities; a move ignores the facility itself', () => {
-    place({ id: 'a', defId: 'trainingPaddock', x: 2, y: 2 });
+    const site = FACILITY_PLOTS[0]!;
+    place({ id: 'a', defId: 'trainingPaddock', ...site });
     const build = validCells(getState(), 'weightsRoom');
-    expect(build.some((c) => c.x === 2 && c.y === 2)).toBe(false);
-    expect(build.some((c) => c.x === 1 && c.y === 1)).toBe(false); // would overlap (2,2)
+    expect(build).not.toContainEqual(site);
     const move = validCells(getState(), 'trainingPaddock', { ignoreId: 'a' });
-    expect(move.some((c) => c.x === 2 && c.y === 2)).toBe(true);
+    expect(move).toContainEqual(site);
   });
 
-  it('is empty for a unique facility already built', () => {
+  it('is empty for any facility already built', () => {
     place({ id: 'g', defId: 'grandstand', x: 2, y: 2 });
     expect(FACILITY_CATALOG.grandstand.unique).toBe(true);
     expect(validCells(getState(), 'grandstand')).toEqual([]);
+    place({ id: 'p', defId: 'trainingPaddock', ...FACILITY_PLOTS[0]! });
+    expect(validCells(getState(), 'trainingPaddock')).toEqual([]);
+  });
+
+  it('the purchase command rejects free placement, duplicate facilities, and a stand on an ordinary lot', () => {
+    const [first, second] = FACILITY_PLOTS;
+    expect(buildFacility('trainingPaddock', 4, 4)).toBeNull();
+    expect(buildFacility('trainingPaddock', first!.x, first!.y)).not.toBeNull();
+    expect(buildFacility('trainingPaddock', second!.x, second!.y)).toBeNull();
+    expect(buildFacility('grandstand', second!.x, second!.y)).toBeNull();
+    expect(getState().facilities).toHaveLength(1);
+    expect(getState().money).toBe(992_000);
   });
 });
 
 describe('suggestSpot (#395)', () => {
   it('picks the free spot nearest the middle of the screen', () => {
-    const spot = suggestSpot(getState(), 'trainingPaddock', { x: 4.5, y: 4.5 });
-    expect(spot).toEqual({ x: 4, y: 4 }); // footprint centre (4.5, 4.5)
+    const spot = suggestSpot(getState(), 'trainingPaddock', { x: 5.5, y: 13.5 });
+    expect(spot).toEqual(FACILITY_PLOTS[1]);
   });
 
-  it('never picks the entrance path, and prefers a spot beside it when the distance ties', () => {
-    // Screen centred on the entrance column: the nearest spots sit either side of it.
-    const spot = suggestSpot(getState(), 'trainingPaddock', { x: MID, y: 9.5 })!;
+  it('picks a plot next to the entrance rather than on it', () => {
+    const spot = suggestSpot(getState(), 'trainingPaddock', { x: MID, y: 13.5 })!;
     expect(spot).not.toBeNull();
     expect(onEntrancePath(spot.x, spot.y) || onEntrancePath(spot.x + 1, spot.y)).toBe(false);
-    expect(besidePath(FACILITY_CATALOG.trainingPaddock, spot.x, spot.y)).toBe(true);
-    expect(Math.abs(spot.x + 0.5 - MID)).toBeLessThanOrEqual(2);
+    expect(spot).toEqual(FACILITY_PLOTS[4]);
+    expect(besidePath(FACILITY_CATALOG.trainingPaddock, MID + 1, spot.y)).toBe(true);
   });
 
   it('steps around what is already built', () => {
-    place({ id: 'a', defId: 'trainingPaddock', x: 4, y: 4 });
-    const spot = suggestSpot(getState(), 'weightsRoom', { x: 4.5, y: 4.5 })!;
+    const site = FACILITY_PLOTS[1]!;
+    place({ id: 'a', defId: 'trainingPaddock', ...site });
+    const spot = suggestSpot(getState(), 'weightsRoom', { x: site.x + 0.5, y: site.y + 0.5 })!;
     expect(validatePlacement(getState(), 'weightsRoom', spot.x, spot.y).ok).toBe(true);
-    expect(Math.hypot(spot.x + 0.5 - 4.5, spot.y + 0.5 - 4.5)).toBeLessThanOrEqual(2.5);
+    expect(spot).not.toEqual(site);
   });
 
   it('still suggests a spot when money is short (the bar says what is missing)', () => {
@@ -133,30 +150,38 @@ describe('overlapping (#395)', () => {
 
 describe('saved facility placements (#395)', () => {
 
-  it('a save with a facility on the entrance path still loads, keeps it there, and gets footpaths', () => {
+  it('moves older buildings to different fixed plots and keeps the saved stadium level and spend', () => {
     const raw = createNewGame('Path', 395);
     raw.facilities = [
       { id: 'onpath', defId: 'trainingPaddock', level: 1, x: MID - 1, y: 5 }, // covers the entrance column
       { id: 'canteen', defId: 'canteen', level: 1, x: 3, y: 3 },
+      { id: 'stand', defId: 'grandstand', level: 2, x: 5, y: 7, constructionSpend: 90_000 },
     ];
-    const res = migrateState(raw);
+    const res = migrateState({ ...raw, version: BOOT_DEAL_SAVE_VERSION });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.version).toBe(SAVE_VERSION);
-    expect(res.state.facilities.map((f) => [f.id, f.x, f.y])).toEqual([['onpath', MID - 1, 5], ['canteen', 3, 3]]);
-    const paths = autoPaths(res.state.facilities);
-    expect(paths.length).toBeGreaterThan(0);
-    expect(paths.some((c) => c.x >= MID - 1 && c.x <= MID && c.y >= 5 && c.y <= 6)).toBe(false);
-    // Moving it is still possible, just not along the path; putting it back is a no-op move.
-    setState(res.state);
-    const f = getState().facilities[0]!;
-    expect(validateMove(getState(), f, 2, 12).ok).toBe(true);
+    expect(res.state.facilities.map(f => f.id)).toEqual(['onpath', 'canteen', 'stand']);
+    expect(res.state.facilities[2]).toMatchObject({ ...STADIUM_SITE, level: 2, constructionSpend: 90_000 });
+    expect(res.repairs.some(r => r.field === 'facilities')).toBe(true);
+    expect(raw.facilities[0]!.y).toBe(5);
+    expect(res.state.facilities.slice(0, 2).map(f => ({ x: f.x, y: f.y }))).toEqual([
+      FACILITY_PLOTS[4], FACILITY_PLOTS[0],
+    ]);
   });
 
-  it('a current saved career yields deterministic footpaths', () => {
+  it('retains the highest duplicate level, and refunds its lower copy exactly once', () => {
     const s = createNewGame('Paths', 395);
-    const res = migrateState(s);
+    s.facilities = [
+      { id: 'kept', defId: 'weightsRoom', level: 2, x: 5, y: 8, constructionSpend: 45_000 },
+      { id: 'duplicate', defId: 'weightsRoom', level: 1, x: 10, y: 7, constructionSpend: 13_500 },
+    ];
+    const res = migrateState({ ...s, version: BOOT_DEAL_SAVE_VERSION });
     expect(res.ok).toBe(true);
-    if (res.ok) expect(autoPaths(res.state.facilities)).toEqual(autoPaths(s.facilities));
+    if (!res.ok) return;
+    expect(res.state.facilities).toEqual([{ ...s.facilities[0], ...FACILITY_PLOTS[1] }]);
+    expect(res.state.money).toBe(s.money + 13_500);
+    expect(res.state.finance[0]?.facilities).toBe(13_500);
+    expect(migrateState(res.state)).toMatchObject({ state: res.state, repairs: [] });
   });
 });
