@@ -7,27 +7,18 @@
 // There is no minimum squad and no automatic fill-in signing: the prospects wait in
 // the pool and the coach decides whether to sign any. (Scholarships already on a
 // saved squad still run their term.)
-import { admitGeneratedPeople } from './playerCareer';
-import { createCeilings } from './potential';
+import { admitRecruitIntake } from './playerCareer';
+import { academyProspect, academyStatRange, JUNIOR_MAX_AGE, JUNIOR_MIN_AGE } from '../data/academyProspect';
 import { bus, type Events } from '../core/events';
 import { getState, setState } from '../core/state';
 import type { GameState, Player } from '../core/state';
-import { withTrait, withoutTrait } from '../data/traits';
 import { registerSeasonHook } from '../core/time';
 import { STAT_MAX } from '../config';
-import { overallRating, shownStats, withShownStats, generatePlayer, POSITIONS } from '../data/player';
+import { withShownStats, generatePlayer, POSITIONS } from '../data/player';
 import type { Rng } from '../utils/rng';
 import { makeRng } from '../utils/rng';
 
-export const JUNIOR_MIN_AGE = 17;
-export const JUNIOR_MAX_AGE = 19;
-/** Prospects start well below the ceiling so the training curve has room. */
-const BASE_BAND = [26, 42] as const;
-const BAND_PER_LEVEL = [4, 5] as const;
-/** Arrival-only headroom: +2 per shown stat per Academy level (+6 at L3),
- * on top of the existing starting-stat bands. No extra RNG draws; saved
- * ceilings stay fixed when the Academy is upgraded or demolished. */
-const CEILING_BONUS_PER_LEVEL = 2;
+export { JUNIOR_MIN_AGE, JUNIOR_MAX_AGE } from '../data/academyProspect';
 
 /** Prospects per intake: 3 with no Academy, 4 at L1-2, 5 at L3. */
 export function juniorCount(academyLevel: number): number {
@@ -40,8 +31,7 @@ export function academyLevel(facilities: readonly { defId: string; level: number
 
 /** Deterministically generate one intake of prospects for an Academy level. */
 export function generateProspects(rng: Rng, level: number): Player[] {
-  const lo = BASE_BAND[0] + BAND_PER_LEVEL[0] * level;
-  const hi = BASE_BAND[1] + BAND_PER_LEVEL[1] * level;
+  const [lo, hi] = academyStatRange(level);
   const out: Player[] = [];
   const n = juniorCount(level);
   for (let i = 0; i < n; i++) {
@@ -56,22 +46,7 @@ export function generateProspects(rng: Rng, level: number): Player[] {
     };
     rolled.kicking = rolled.handling;
     const stats = withShownStats(base.position, base.stats, rolled);
-    const ceilings = { ...createCeilings({ ...base, stats }) };
-    for (const key of shownStats(base.position)) {
-      ceilings[key] = Math.min(STAT_MAX, ceilings[key]! + CEILING_BONUS_PER_LEVEL * level);
-    }
-    const overall = overallRating({ stats, position: base.position });
-    let traits = withoutTrait(withoutTrait(base.traits, 'youngGun'), 'veteran');
-    if (level >= 2) traits = withTrait(traits, 'youngGun');
-    out.push({
-      ...base,
-      stats,
-      ceilings,
-      traits,
-      junior: true,
-      wage: Math.round(overall * 8 + 60), // cheap contract
-      contractWeeks: 0,
-    });
+    out.push(academyProspect({ ...base, stats }, level));
   }
   return out;
 }
@@ -85,7 +60,8 @@ export function applyAnnualYouth(state: GameState): AnnualYouthResult {
   const season = state.season;
   if (state.playerPopulation.lastAcademyIntakeSeason >= season) return { ok: true, state, notices: [] };
   const rng = makeRng((state.rngSeed ^ Math.imul(season, 0x9e3779b1)) >>> 0);
-  const admitted = admitGeneratedPeople(state, generateProspects(rng, academyLevel(state.facilities)));
+  const level = academyLevel(state.facilities);
+  const admitted = admitRecruitIntake(state, generateProspects(rng, level).map(player => ({ player, cohort: { kind: 'academy', level } })));
   if (!admitted) return { ok: false, state, notices: [], error: 'Academy birth admission failed' };
   const prospects = admitted.players;
   // No minimum squad and no automatic fill-ins (Leon, 4 Dec 2026): expiry and retirement leave the

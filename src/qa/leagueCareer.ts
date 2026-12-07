@@ -49,8 +49,9 @@ export async function runLeagueCareerQA(options: LeagueQAOptions): Promise<Leagu
 
 /** Valid normal saves for UI coverage, with explicitly controlled match scores.
  * These are not evidence of simulated sporting outcomes or game balance. */
-export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'>): Promise<LeagueQAResult> {
-  return exerciseLeagueCareer({ ...options, seasons: 4 }, { targetRanks: [0, 1, 0, 1], winSeasons: 3 });
+export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number }): Promise<LeagueQAResult> {
+  const seasons = options.seasons ?? 4;
+  return exerciseLeagueCareer({ ...options, seasons }, { targetRanks: [0, 1, 0, 1], winSeasons: options.seasons ?? 3 });
 }
 
 function controlledSportingInterval(win: boolean): void {
@@ -173,7 +174,9 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       roundTrip(`season-${year}-closed`);
       const gated = JSON.stringify(getState()); advanceWeek(); advanceWeek();
       assert(JSON.stringify(getState()) === gated, 'closed gate advanced or replayed settlement');
-      const targetLeagueId = control ? getState().competitions!.world!.divisions.find(d => d.rank === control.targetRanks[year - 1])!.id : result.initialLeagueId;
+      const targetRank = control?.targetRanks[year - 1];
+      const targetLeagueId = targetRank !== undefined ? closed.competitions!.world!.divisions.find(d => d.rank === targetRank)!.id
+        : control ? progress.accepted!.leagueId : result.initialLeagueId;
       preview = previewLeagueEntry(getState(), targetLeagueId);
       assert(preview.ok, !preview.ok ? preview.message : 'annual preview failed');
       if (!preview.ok) throw new Error('unreachable');

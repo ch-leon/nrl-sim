@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Familiar players keep arriving.** Annual Academy prospects, unsigned market top-ups, Send the Scouts and the Bush Bus draw from fixed profiles in Australian League careers. Facilities and reputation still control the quality of each intake. [Later recruitment evidence](../status/2026-12-later-recruit-intakes.md)
+
 - **Familiar players in every new League career.** Your Local captain and rival regulars stay recognisable, while the other opening squads and Recruit lists vary from save to save. Players bring the same entry attributes and potential wherever they start. [#1150](https://github.com/ch-leon/nrl-sim/issues/1150)
 
 - **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)

@@ -12,11 +12,11 @@ import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
 import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
-  lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS,
+  BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS,
   type LunchSponsorId, type MissionDef, type MissionId,
 } from '../data/missions';
 import { SPONSORS, type SponsorId } from '../data/sponsors';
-import { freeAgentRange, generateFreeAgent, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
+import { freeAgentRange, overallRating, POSITION_GROUPS, POSITIONS, type PositionGroup } from '../data/player';
 import { milestonesPassed, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
 import { SUPPORTERS_TOP } from '../data/outreach';
 import { clubLoopOn, settleMilestones } from './clubLoop';
@@ -30,14 +30,14 @@ import { isFieldable } from './lineup';
 import { drawOpenCup } from './openCup';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
-import { admitGeneratedPeople } from './playerCareer';
+import { admitGeneratedPeople, admitRecruitIntake, hasFixedRecruitIntake, sampleMarketIntake } from './playerCareer';
 import { scoutOfficeLevel } from './recruitRefresh';
 import { addSponsorSteps, sponsorAtLunch, sponsorSigned, sponsorSignedNotice, sponsorSteps, sponsorStepsPreview } from './sponsors';
 import { makeRng } from '../utils/rng';
 
 /** The Bush Bus recruit is 21 or under when the Scout Office is at this level. */
 export const BUSH_BUS_YOUNG_LEVEL = 3;
-export const BUSH_BUS_MAX_AGE = 21;
+export { BUSH_BUS_MAX_AGE } from '../data/missions';
 
 /** The groups the coach can ask the Bush Bus for. */
 export const MISSION_ASKS: readonly PositionGroup[] = [...new Set(Object.values(POSITION_GROUPS))];
@@ -359,7 +359,10 @@ export function applyMission(state: GameState, preview: MissionPreview): GameSta
   const m = state.clubLoop.missions;
   const out: MissionOut = { missionId: preview.missionId, playerId: preview.playerId, playerName: preview.playerName,
     season: state.season, leftAt: calendarCount(state), weeksToGo: MISSIONS[preview.missionId].weeks, ask: preview.ask,
-    smartsPaid: preview.cost.smarts };
+    smartsPaid: preview.cost.smarts,
+    ...(preview.reward.kind === 'recruit' && hasFixedRecruitIntake(state) ? {
+      recruitTerms: { target: preview.reward.rating.target, maxAge: preview.reward.maxAge },
+    } : {}) };
   const balances = Object.fromEntries(CLUB_CURRENCIES.map(c => [c, state.clubLoop[c] - preview.cost[c]])) as Record<ClubCurrency, number>;
   // The Long Lunch (#1002): its sponsor goes on the end of `lunched`, which is how the
   // return (and a sit-down's `at-lunch`) knows who he is with. That lunch is now used up.
@@ -506,9 +509,10 @@ export function bushBusRecruit(state: GameState, out: MissionOut): { player: Pla
   const rng = makeRng(bushBusSeed(state, out));
   const group = out.ask ?? 'forwards';
   const position = rng.pick(POSITIONS.filter(p => POSITION_GROUPS[p] === group));
-  const maxAge = bushBusMaxAge(state);
-  const opts = maxAge === null ? { position } : { position, age: rng.int(17, maxAge) };
-  const admitted = admitGeneratedPeople(state, [generateFreeAgent(rng, poolTarget(state), opts)]);
+  const terms = out.recruitTerms ?? { target: poolTarget(state), maxAge: bushBusMaxAge(state) };
+  const opts = terms.maxAge === null ? { position } : { position, age: rng.int(17, terms.maxAge) };
+  const sample = sampleMarketIntake(rng, terms.target, opts);
+  const admitted = out.recruitTerms ? admitRecruitIntake(state, [sample]) : admitGeneratedPeople(state, [sample.player]);
   // The player ids run to 2^53; a career never runs out.
   if (!admitted) throw Error('No player id left for the Bush Bus recruit.');
   return { player: admitted.players[0]!, playerPopulation: admitted.playerPopulation };

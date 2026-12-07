@@ -14,9 +14,11 @@ const out = option('--out', 'e2e-output/league-career');
 mkdirSync(out, { recursive: true });
 const results = [];
 for (const pack of packs as Array<'au' | 'uk'>) {
-  const runner = args.includes('--controlled-only') ? generateLeagueCareerUIFixtures : runLeagueCareerQA;
-  const result = await runner({ pack, seed, seasons,
-    snapshot: (name, state) => writeFileSync(join(out, `${pack}-${name}.json`), JSON.stringify(state)) });
+  const options = { pack, seed,
+    snapshot: (name: string, state: import('../src/core/state').GameState) => writeFileSync(join(out, `${pack}-${name}.json`), JSON.stringify(state)) };
+  const result = args.includes('--controlled-only')
+    ? await generateLeagueCareerUIFixtures(args.includes('--seasons') ? { ...options, seasons } : options)
+    : await runLeagueCareerQA({ ...options, seasons });
   results.push(result);
   console.log(JSON.stringify(result, null, 2));
 }
