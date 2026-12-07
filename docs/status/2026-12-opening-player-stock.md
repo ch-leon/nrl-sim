@@ -1,11 +1,12 @@
 # Opening player stock v1
 
 The opening catalogue for [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
-holds 792 fixed profiles. Every row stores its identity, entry age, position, six
+holds 816 fixed profiles. Every row stores its identity, entry age, position, six
 attributes, ceilings, injury risk and traits. The file is written once by
-`scripts/build-opening-player-stock.ts`. Do not regenerate released rows. New
-stock gets a new revision or an unused cohort and index. Names, stats and
-potential travel with the same profile into each career.
+`scripts/build-opening-player-stock.ts`. The version-one fixture pins the row
+count and a digest of the rows and club regulars. Put later cohorts or opening
+editions in separate files. A version-one draw reads only version-one opening
+stock. Names, stats and potential travel with the same profile into each career.
 
 | Cohort | Profiles |
 | --- | ---: |
@@ -15,7 +16,7 @@ potential travel with the same profile into each career.
 | Local captain | 1 |
 | Rotating standouts | 21 |
 | Opening market | 108 |
-| Academy opening | 78 |
+| Academy opening | 102 |
 | Silver City | 3 |
 | Later free agent | 1 |
 
@@ -24,10 +25,14 @@ alternatives around scarce positions and rating bands. The market has stock
 across all nine positions from cheap depth through its usual upper tail. The
 1,008 trial deals covered both Local and Academy in all three difficulties
 with seeds 1–168 for each setting. All met squad size, coverage, salary-cap and
-unique-ownership checks. Every one of the 431 flexible rival places had at
+unique-ownership checks. Each flexible Local and Academy place had at least
+two viable assignments in a complete draw for every difficulty. The most
+frequent draw averaged 13.5% per flexible Local place and 46.9% per Academy
+place. Their highest repeat rates were 21.4% and 70.8%. Every one of the 431 flexible rival places had at
 least two viable assignments in complete deals. The most frequently assigned
 player at each place averaged 22.2% of deals. Three places exceeded 75%, with a
-maximum of 84.8%.
+maximum of 84.8%. Emergency scholarships and Card Week have separate cohort
+keys. Their actual stock and admission routes arrive with #1151 and #1152.
 
 | Opening group | First-grade strength range | Mean |
 | --- | ---: | ---: |
@@ -36,7 +41,7 @@ maximum of 84.8%.
 | Premier ordinary rivals | 55–66 | 60.42 |
 | Premier Big Three | 72–77 | 74.86 |
 | User's Local club, Easy / Normal / Hard | 48–50 / 45–46 / 41–44 | 48.64 / 45.44 / 42.47 |
-| User's Academy club, Easy / Normal / Hard | 45–47 / 42–44 / 38–41 | 46.32 / 42.88 / 39.17 |
+| User's Academy club, Easy / Normal / Hard | 45–47 / 42–44 / 38–40 | 46.32 / 42.88 / 39.09 |
 
 Merv Clatterbuck, Darryl Halfstep and Kel Paddock all sit at 61 overall.
 The match mechanics comparisons use a balanced 61 in the same role. Merv

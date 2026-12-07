@@ -24,6 +24,7 @@ describe('opening catalogue supply', () => {
   it('can fill over 1,000 budgeted openings with rival regulars and room to vary', () => {
     const starters = new Set<string>();
     const strengths = new Map<string, Set<string>>();
+    const flexibleSlots = new Map<string, Set<string>>();
     for (const start of starts) for (const difficulty of settings) for (let seed = 1; seed <= 168; seed++) {
       const opening = dealOpeningPlayers(seed, difficulty, start);
       const everyone = [...opening.squad, ...opening.freeAgents, ...Object.values(opening.rivals).flat()];
@@ -36,6 +37,13 @@ describe('opening catalogue supply', () => {
         expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
         starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
       }
+      for (const [index, person] of opening.squad.entries()) {
+        if (person.profile.id === CAPTAIN_ID) continue;
+        const key = `${start}/${difficulty}/${index}`;
+        const seen = flexibleSlots.get(key) ?? new Set<string>();
+        seen.add(person.profile.id);
+        flexibleSlots.set(key, seen);
+      }
       for (const [id, squad] of Object.entries(opening.rivals)) {
         expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : 20);
         expect(cover(squad.map(p => p.profile), [...POSITIONS, ...POSITIONS])).toBe(true);
@@ -46,6 +54,7 @@ describe('opening catalogue supply', () => {
       }
     }
     expect(starters.size).toBeGreaterThan(10);
+    expect([...flexibleSlots].filter(([, choices]) => choices.size < 2).map(([slot]) => slot)).toEqual([]);
     expect(Math.min(...[...strengths.values()].map(seen => seen.size))).toBeGreaterThan(40);
   }, 60_000);
 });

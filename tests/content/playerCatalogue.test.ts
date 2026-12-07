@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { CAPTAIN_ID, OPENING_CATALOGUE, OPENING_CATALOGUE_VERSION, RIVAL_REGULARS,
@@ -17,6 +18,12 @@ describe('the versioned opening player catalogue', () => {
     expect(new Set(Object.keys(RIVAL_REGULARS))).toEqual(new Set(AU_CAREER_PROFILE.clubs.map(club => club.id)));
     expect(player(CAPTAIN_ID)).toMatchObject({ name: 'Mick Barrow', position: 'prop', cohort: 'captain' });
     for (const clubId of Object.keys(RIVAL_REGULARS)) expect(player(RIVAL_REGULARS[clubId]!)).toBeDefined();
+  });
+
+  it('pins the released identity rows and club anchors for version one', () => {
+    expect(OPENING_CATALOGUE).toHaveLength(816);
+    const content = JSON.stringify({ players: OPENING_CATALOGUE, regulars: RIVAL_REGULARS });
+    expect(createHash('sha256').update(content).digest('hex')).toBe('1755124947b35835325aeef59b89e19596fd37414298e823bcb3aec4841f0fa8');
   });
 
   it('reports invalid entries without relying on the live generator', () => {
