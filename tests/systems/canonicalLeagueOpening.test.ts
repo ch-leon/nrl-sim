@@ -34,6 +34,24 @@ describe('canonical League Career openings', () => {
     expect(validatePlayerPopulation(opening)).toMatch(/catalogue ownership/i);
   });
 
+  it('can show the same fixed person in Recruit or on a rival roster in different openings', async () => {
+    const market = new Set<string>();
+    const rivals = new Set<string>();
+    for (let seed = 1; seed <= 48; seed++) {
+      const opening = await prepare({ seed });
+      for (const player of opening.freeAgents) market.add(player.catalogueId!);
+      for (const club of opening.league.clubs) for (const player of club.squad ?? []) rivals.add(player.catalogueId!);
+    }
+    expect([...market].filter(id => rivals.has(id)).length).toBeGreaterThan(4);
+  });
+
+  it('keeps the same opening competition schedule when the roster settings vary', async () => {
+    const easy = await prepare({ difficulty: 'easy' });
+    const hard = await prepare({ difficulty: 'hard' });
+    expect(easy.squad).not.toEqual(hard.squad);
+    expect(easy.competitions?.instances).toEqual(hard.competitions?.instances);
+  });
+
   it('retains admissions and identity when a player retires', async () => {
     const opening = await prepare();
     const captain = opening.squad.find(p => p.catalogueId === CAPTAIN_ID)!;

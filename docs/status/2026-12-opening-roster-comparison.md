@@ -12,11 +12,13 @@ tolerances. Test seeds 1–64 in every difficulty with default facilities.
 
 | Difficulty | Mean overall | Overall range | 2½–3½ stars | Five stars | Fee range | Positions per pool | Affordable |
 | --- | ---: | --- | ---: | ---: | --- | --- | ---: |
-| Easy | 51.70 | 32.75–70.5 | 589 of 768 | 0 | $11,900–$34,300 | 5–9 | 768 of 768 |
-| Normal | 51.70 | 32.75–70.5 | 589 of 768 | 0 | $11,900–$34,300 | 5–9 | 768 of 768 |
-| Hard | 52.13 | 32.75–70.25 | 599 of 768 | 0 | $11,900–$32,000 | 4–9 | 768 of 768 |
+| Easy | 51.72 | 32.75–70.5 | 590 of 768 | 0 | $11,900–$34,300 | 5–9 | 768 of 768 |
+| Normal | 51.72 | 32.75–70.5 | 590 of 768 | 0 | $11,900–$34,300 | 5–9 | 768 of 768 |
+| Hard | 52.13 | 32.75–70.25 | 600 of 768 | 0 | $11,900–$32,000 | 4–9 | 768 of 768 |
 
-The mean stayed within 0.06 points of the reference. Easy and Normal had the
+The mean stayed within 0.05 points of the reference. A legal unplaced club
+player can appear in Recruit if his position, ability, age and salary are close
+to a regular market draw. Easy and Normal had the
 same most common best affordable player in eight out of 64 openings. Hard
 also shared its most common best pick in eight out of 64. Players at the top
 now repeat by design and the best available pick continues to vary by career.

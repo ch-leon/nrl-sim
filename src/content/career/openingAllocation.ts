@@ -139,10 +139,11 @@ function makePerson(entry: CanonicalPlayer, seed: number, owner: string): Openin
 }
 
 const market = stock.filter(p => p.profile.cohort === 'market');
-function openingMarket(seed: number, desired: readonly Player[]): OpeningPerson[] {
+const clubStock = stock.filter(p => tiers.some(tier => tier === p.profile.cohort) && !regulars.has(p.profile.id));
+function openingMarket(seed: number, desired: readonly Player[], occupied: ReadonlySet<string>): OpeningPerson[] {
   const rng = makeRng((seed ^ hashString('opening-market:1')) >>> 0);
   const available = new Set(market);
-  return desired.map(target => {
+  const reference = desired.map(target => {
     const rating = overallRating(target);
     const salary = salaryDemand(target);
     const options = [...available].map(person => ({ person, score: Math.abs(person.rating - rating) * 1.8
@@ -150,6 +151,18 @@ function openingMarket(seed: number, desired: readonly Player[]): OpeningPerson[
       + (person.profile.position === target.position ? 0 : 9) + rng.next() * 5 }));
     const selected = options.reduce((best, item) => item.score < best.score ? item : best).person;
     available.delete(selected);
+    return selected;
+  });
+  // Unplaced club players can enter Recruit when they fit the same position,
+  // ability, age and price as the reference offer drawn above.
+  const unsigned = new Set(clubStock.filter(person => !occupied.has(person.profile.id)));
+  const mix = makeRng((seed ^ hashString('opening-market:1:unsigned')) >>> 0);
+  return reference.map(person => {
+    const similar = [...unsigned].filter(candidate => candidate.profile.position === person.profile.position
+      && Math.abs(candidate.rating - person.rating) <= 1 && Math.abs(candidate.salary - person.salary) <= 2_000
+      && Math.abs(candidate.profile.age - person.profile.age) <= 3);
+    const selected = mix.pick([person, ...similar]);
+    unsigned.delete(selected);
     return makePerson(selected.profile, seed, 'unsigned');
   });
 }
@@ -178,7 +191,8 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty, start: 
     signed.delete('player');
     const marketRng = makeRng(seed);
     const targets = desiredMarket ?? Array.from({ length: 12 }, () => generateFreeAgent(marketRng, 52, { names: AU_PACK.names }));
-    return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets) };
+    const occupied = new Set([...teams.values()].flatMap(team => team.map(person => person.profile.id)));
+    return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets, occupied) };
   }
   throw new Error(`Opening catalogue cannot supply a ${difficulty} ${start} career for seed ${seed}`);
 }
