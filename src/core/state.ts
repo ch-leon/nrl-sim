@@ -15,7 +15,7 @@ import type { GearId, GearSource } from '../data/gear';
 import type { SupporterMilestoneId } from '../data/supporters';
 import type { OutreachDayId } from '../data/outreach';
 import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
-import { activePack, packForCountry, selectPack } from '../content';
+import { activePack, selectPack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
 import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
@@ -248,7 +248,7 @@ export interface RivalClub {
   strength: number;
   /** The rival's own players (#74); absent on the player's club entry and in RIVAL_CLUBS. */
   squad?: Player[];
-  /** Fictional club home; absent in older saves. Derby status is derived, never saved. */
+  /** Coordinates stored by older saves. */
   home?: { town: string; country?: string; lat: number; lon: number };
   /** Transfer wallet. The player's cash is GameState.money, not this copy. */
   cash?: number;
@@ -681,6 +681,7 @@ export interface NewGameOptions {
   roguelite?: boolean | undefined;
   startingClub?: import('../data/roguelite').StartingClubId | undefined;
   mickPreset?: import('../data/mickDerby').MickPreset | undefined;
+  /** Historical save fixtures can retain the original home metadata. */
   home?: GameState['home'];
   groundName?: string | undefined;
 }
@@ -695,10 +696,9 @@ export interface NewGameOptions {
 export function createNewGame(
   clubName: string,
   seed: number = Date.now() >>> 0,
-  options: NewGameOptions = {},
+  options: NewGameOptions & { pack?: 'au' | 'uk' } = {},
 ): GameState {
-  const pack = packForCountry(options.home?.country);
-  selectPack(pack);
+  selectPack(options.pack ?? 'au');
   const state = buildNewGameState(clubName, seed, options);
   loadState(state);
   return state;

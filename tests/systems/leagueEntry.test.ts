@@ -27,7 +27,7 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 async function initial(region: 'au' | 'uk' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
   await preparePack(region);
-  createNewGame('Selection', 573, region === 'uk' ? { home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
+  createNewGame('Selection', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
   const profile = region === 'au' ? AU_CAREER_PROFILE : UK_CAREER_PROFILE;
   const state = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
   const c = state.competitions!;

@@ -75,7 +75,7 @@ export const DIFFICULTY_BLURB: Record<Difficulty, string> = {
   hard: 'Less money, dearer wages, sharper rivals.',
 };
 
-/** The three steps of a new club (SuperCOOKED 12–14), in order. */
+/** The two steps of a new club, in order. */
 const STEPS = ['Club', 'Start'] as const;
 type Step = 1 | 2;
 
@@ -270,7 +270,7 @@ ${MOTION_CSS}
 .nrl-title-swatch:active:not(:disabled) { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
 .nrl-title-swatch-why { font-size: 0.6875rem; line-height: 1.3; color: ${C.muted}; }
 
-/* 3 Start: the club in one card, difficulty as three cards. */
+/* Start: the club in one card, difficulty as three cards. */
 .nrl-title-panel-start { display: flex; flex-direction: column; gap: 10px; }
 .nrl-title-summary { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 14px; border-radius: 14px; background: ${C.navy}; border: 1px solid ${C.line}; }
 .nrl-title-summary img { width: 48px; height: 52px; flex: 0 0 auto; image-rendering: pixelated; }
@@ -849,7 +849,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       startPanel.appendChild(blurb);
       main.appendChild(setup);
 
-      // ── The foot: Next on Town and Club; on Start, the veteran switch and Start.
+      // ── The foot: Next on Club; on Start, the veteran switch and Start.
       const foot = mk('div', 'nrl-title-setupfoot');
       const veteran = mk('input', '');
       veteran.type = 'checkbox';

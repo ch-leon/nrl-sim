@@ -16,7 +16,7 @@ export const UK_CAREER_PROFILE: RegionalCareerProfile = {
   calendarSlots: INITIAL_CALENDAR, trialSlots: INITIAL_TRIAL_SLOTS,
   startingDivisionId: 'uk-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 10 },
   clubs: [
-    ...UK_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string], ...(c.home ? { home: { ...c.home } } : {}) })),
+    ...UK_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string] })),
     { id: 'rival-uk-buntings', name: 'Mossford Buntings', colors: ['#4c6144', '#e6d29e'] },
     { id: 'rival-uk-looms', name: 'Nettlebridge Looms', colors: ['#64416d', '#e5b5a0'] },
     { id: 'rival-uk-beacons', name: 'Oatfen Beacons', colors: ['#3d5b77', '#eec778'] },

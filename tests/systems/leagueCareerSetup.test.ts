@@ -25,6 +25,7 @@ afterEach(() => { __setStorage(null); selectPack('au'); vi.unstubAllGlobals(); }
 it('defaults to the Australian world even with an old geographic option', async () => {
   const candidate = await prepareLeagueCareer(options);
   expect(candidate.pack).toBe('au');
+  expect(candidate.league.clubs.every(club => club.home === undefined)).toBe(true);
   expect(candidate.competitions?.world?.profile?.id).toBe('au-career-3x8');
   expect(candidate).not.toHaveProperty('home');
 });

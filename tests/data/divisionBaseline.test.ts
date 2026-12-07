@@ -20,7 +20,7 @@ const baseline = {
 };
 it.each(['au', 'uk'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   selectPack(pack); setCareerNamespace(DEV_TEST_PREFIX);
-  createNewGame('Schedule witness', 574, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+  createNewGame('Schedule witness', 574, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   const state = setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, 574);
   const { version: _version, competitionRewards, clubLoop, ...unchanged } = state;
   expect(competitionRewards).toEqual([]);

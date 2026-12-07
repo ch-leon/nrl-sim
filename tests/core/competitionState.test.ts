@@ -20,7 +20,7 @@ beforeEach(async () => {
 afterEach(() => { setCareerNamespace(null); __setStorage(null); vi.restoreAllMocks(); });
 
 function career(pack: 'au' | 'uk' = 'au', metadata = true): GameState {
-  createNewGame('Competition boundary', 570, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+  createNewGame('Competition boundary', 570, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   initLeague(getState());
   const s = getState();
   if (metadata) s.competitions = { schemaVersion: 1, instances: [cupInstance(s.league.clubs.slice(0, 4).map(c => c.id), pack)] };

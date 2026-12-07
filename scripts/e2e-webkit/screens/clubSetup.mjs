@@ -13,9 +13,9 @@ export async function runClubSetup(browser) {
       ...(width < 1000 ? { hasTouch: true, isMobile: true, userAgent: IPHONE_UA } : {}),
     });
     const page = await context.newPage();
-    const townRequests = [];
+    const retiredSetupRequests = [];
     page.on('request', request => {
-      if (/\/towns-[^/]+\.js(?:\?|$)/.test(request.url())) townRequests.push(request.url());
+      if (/\/(?:towns|uk)-[^/]+\.js(?:\?|$)/.test(request.url())) retiredSetupRequests.push(request.url());
     });
     const club = page.locator('[data-nrl-clubname]');
     const ground = page.locator('[data-nrl-groundname]');
@@ -44,7 +44,8 @@ export async function runClubSetup(browser) {
         throw new Error('Club names were not saved');
       }
       if (state.pack !== 'au' || state.competitions.world.profile.id !== 'au-career-3x8'
-        || state.league.clubs.length !== 24 || state.home || townRequests.length) {
+        || state.league.clubs.length !== 24 || state.home || state.league.clubs.some(club => club.home)
+        || retiredSetupRequests.length) {
         throw new Error('New Game did not start its one Australian competition without a town');
       }
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Horizontal overflow');

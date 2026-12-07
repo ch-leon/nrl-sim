@@ -11,11 +11,6 @@ let current = AU_PACK;
 let ukLoading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 
-/** Only a UK home selects UK. Missing country uses the build default. */
-export function packForCountry(country?: string): string {
-  return country ? (['GB', 'UK'].includes(country.toUpperCase()) ? 'uk' : 'au') : DEFAULT_PACK_ID;
-}
-
 /** AU never fetches the UK chunk; failed loads can be retried. */
 export async function preparePack(id: string = DEFAULT_PACK_ID): Promise<void> {
   if (id !== 'uk' || packs.has(id)) return;
