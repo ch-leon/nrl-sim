@@ -130,7 +130,15 @@ for (const offset of [-4, 0, 4]) {
   }
 }
 
+// Reserve ages and the difficulty-specific rating bands make these eight
+// roles the tightest Academy slots. Give each role a second candidate.
+for (const offset of [-4, 0, 4]) {
+  for (const position of ACADEMY_SQUAD.reserves.positions) {
+    generateProfile('academy', position, ACADEMY_SQUAD.reserves.target + offset, { age: rng.int(...ACADEMY_SQUAD.reserves.ages) });
+  }
+}
+
 const entryLines = players.map(player => `    ${JSON.stringify(player)},`).join('\n');
-const output = `// Materialised by scripts/build-opening-player-stock.ts. Append to released stock.\nimport type { CanonicalPlayer } from './playerCatalogue';\n\nexport const openingPlayersV1 = {\n  regulars: ${JSON.stringify(regulars, null, 2).replaceAll('\n', '\n  ')},\n  players: [\n${entryLines}\n  ] satisfies readonly CanonicalPlayer[],\n};\n`;
+const output = `// Materialised by scripts/build-opening-player-stock.ts. Frozen opening edition. Add new cohorts in separate files.\nimport type { CanonicalPlayer } from './playerCatalogue';\n\nexport const openingPlayersV1 = {\n  regulars: ${JSON.stringify(regulars, null, 2).replaceAll('\n', '\n  ')},\n  players: [\n${entryLines}\n  ] satisfies readonly CanonicalPlayer[],\n};\n`;
 writeFileSync(new URL('../src/content/career/players.v1.ts', import.meta.url), output, { flag: 'wx' });
 console.log(Object.fromEntries(counts), `total ${players.length}`);

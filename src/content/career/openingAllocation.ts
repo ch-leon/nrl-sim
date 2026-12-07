@@ -72,7 +72,11 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
   const captain = byId.get(CAPTAIN_ID)!;
   const standout = rng.pick(stock.filter(p => p.profile.cohort === 'standout'));
   const positions = [...LINEUP_SLOTS];
-  for (const person of [captain, standout]) positions.splice(positions.indexOf(person.profile.position), 1);
+  for (const person of [captain, standout]) {
+    const index = positions.indexOf(person.profile.position);
+    if (index < 0) throw new Error(`No lineup slot for ${person.profile.id}`);
+    positions.splice(index, 1);
+  }
   const eligible = stock.filter(p => p.profile.cohort === 'local' && !regulars.has(p.profile.id) && Math.abs(p.rating - firstGrade) <= 3.75);
   return { fixed: [captain, standout], slots: [...positions.map(position => slot('player', firstGrade, position, eligible)),
     slot('player', firstGrade, undefined, eligible)] };
