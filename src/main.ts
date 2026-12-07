@@ -336,9 +336,10 @@ async function boot(): Promise<void> {
   sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
+  const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
   const advanceOneWeek = (): void => {
     commitUndo();
-    askBeforeAdvance(1, () => advanceWeek());
+    askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
   const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   createHud({
@@ -346,7 +347,7 @@ async function boot(): Promise<void> {
     onAdvanceWeek: advanceOneWeek,
     onAdvanceUntil: (t) => {
       commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged));
+      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
     },
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),

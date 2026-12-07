@@ -261,14 +261,14 @@ function runIntervalWork(interval: LeagueInterval | undefined, work: () => void)
  * Advance a single (interactive) week.
  *
  * 1. Read {week, season} from state.
- * 2. Run every tick hook in ascending order (insertion order for ties),
- *    synchronously, with ctx.fastForward = fastForwardFlag.
+ * 2. Run tick hooks in ascending order (insertion order for ties). League UI
+ *    callers can schedule task breaks while the same week stays held.
  * 3. Compute nextWeek. If it exceeds WEEKS_PER_SEASON, roll the season over;
  *    otherwise persist the new week.
  * 4. Emit 'week:advanced' LAST with the post-tick counters (§5 step 8) so
  *    subscribers read fully-settled state.
  */
-export function advanceWeek(): void {
+export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   if (retryPendingLeagueSave()) return;
   if (getState().sacked) return; // game over (#47): the save stays, time stops
   if (failedIntervalProblem()) return;
@@ -321,11 +321,7 @@ export function advanceWeek(): void {
         if (tokens.size > 0) return;
         const h = held!;
         held = null;
-        for (const entry of h.rest) {
-          if (interval && !ownsInterval(interval)) return;
-          entry.fn(h.ctx);
-        }
-        if (!interval || ownsInterval(interval)) finishWeek(week, interval);
+        h.resume();
       });
     }, {
       current: () => ownsToken() && sameCursor() && !structuralAdvanceProblem(getState()),
@@ -344,6 +340,49 @@ export function advanceWeek(): void {
   const canHold = !fastForwardFlag || fastForwardHolds;
   const ctx: TickContext = {week, season, fastForward: fastForwardFlag, ...(canHold ? {hold} : {})};
 
+  const schedule = interval?.kind === 'league' && canHold ? scheduleTask : undefined;
+  let beforeMatches = !!schedule;
+  const closeThisWeek = !!schedule && week === competitions?.calendar?.slots.length;
+
+  function pause(resume: () => void): void {
+    const release = hold();
+    held = { resume, tokens, identity, installation };
+    schedule!(() => release());
+  }
+
+  function finish(): void {
+    if (interval && !ownsInterval(interval)) return;
+    if (closeThisWeek) pause(() => finishWeek(week, interval));
+    else finishWeek(week, interval);
+  }
+
+  function runEntries(entries: readonly TickEntry[], start: number): void {
+    for (let i = start; i < entries.length; i++) {
+      const entry = entries[i]!;
+      if (beforeMatches && entry.order >= TICK_ORDER.match) {
+        beforeMatches = false;
+        pause(() => runEntries(entries, i));
+        return;
+      }
+      entry.fn(ctx);
+      if (interval && !ownsInterval(interval)) return;
+      // Finish this order before waiting for the player's match and rival round.
+      if (tokens.size > 0 && entries[i + 1]?.order !== entry.order) {
+        const resume = (): void => {
+          const restContext = { week, season, fastForward: ctx.fastForward };
+          for (let after = i + 1; after < entries.length; after++) {
+            if (interval && !ownsInterval(interval)) return;
+            entries[after]!.fn(restContext);
+          }
+          finish();
+        };
+        held = { resume, tokens, identity, installation };
+        return;
+      }
+    }
+    finish();
+  }
+
   runIntervalWork(interval, () => {
     if (interval?.kind === 'league' && verifiedCupInterval(interval)) {
       const contest = dueIndividualChallenge(checkpoint.source);
@@ -355,23 +394,14 @@ export function advanceWeek(): void {
         if (!ownsInterval(interval)) return;
       }
     }
-    const entries = sortedEntries(tickHooks).filter((entry) => !inTrials(getState()) || entry.trials);
-    for (let i = 0; i < entries.length; i++) {
-      entries[i]!.fn(ctx);
-      if (interval && !ownsInterval(interval)) return;
-      // Held: finish this order's hooks (the player's match and the rival round
-      // run side by side), then wait for every hold to be released.
-      if (tokens.size > 0 && entries[i + 1]?.order !== entries[i]!.order) {
-        held = { ctx: { week, season, fastForward: fastForwardFlag }, rest: entries.slice(i + 1), tokens, identity, installation };
-        return;
-      }
-    }
-    finishWeek(week, interval);
+    runEntries(sortedEntries(tickHooks).filter(entry => !inTrials(getState()) || entry.trials), 0);
   });
 }
 
-/** A held week (coach calls #73; N9.2): the hooks still to run, and how many holds are still out. */
-let held: { ctx: TickContext; rest: TickEntry[]; tokens: Set<WeekRelease>; identity: object; installation: number } | null = null;
+export type TickTaskScheduler = (resume: () => void) => void;
+
+/** A held week keeps its original cursor and continuation until all holds release. */
+let held: { resume: () => void; tokens: Set<WeekRelease>; identity: object; installation: number } | null = null;
 let failedInterval: {installation: number; reason: string; checkpoint: IntervalCheckpoint} | null = null;
 
 /** Unexpected post-hook failure is quarantined until a full career reload. */
