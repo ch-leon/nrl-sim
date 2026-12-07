@@ -611,9 +611,8 @@ export class GroundsScene extends Phaser.Scene {
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.textContent = 'Fit grounds';
-    reset.className = 'nrl-btn nrl-btn-outline';
+    reset.className = 'nrl-btn nrl-btn-outline nrl-fit-grounds';
     reset.setAttribute('data-fit-grounds', '');
-    reset.style.cssText = 'position:absolute;left:12px;bottom:calc(var(--nrl-nav-h, 0px) + 10px);z-index:38;pointer-events:auto';
     reset.addEventListener('click', fit);
     document.getElementById('ui-root')?.append(reset);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => reset.remove());
