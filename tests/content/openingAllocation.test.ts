@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { AU_CAREER_PROFILE } from '../../src/content/career/au';
+import { BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from '../../src/content/career/bigThree';
+import { dealOpeningPlayers } from '../../src/content/career/openingAllocation';
+import { CAPTAIN_ID, RIVAL_REGULARS } from '../../src/content/career/playerCatalogue';
+import { overallRating, POSITIONS } from '../../src/data/player';
+import { LINEUP_SLOTS } from '../../src/systems/lineup';
+
+const profile = AU_CAREER_PROFILE;
+const big = bigThreeForProfile(profile.id)!;
+const settings = ['easy', 'normal', 'hard'] as const;
+const starts = ['local', 'academy'] as const;
+
+function cover(people: readonly { position: string }[], slots: readonly string[]): boolean {
+  return slots.every(position => people.filter(player => player.position === position).length
+    >= slots.filter(slot => slot === position).length);
+}
+
+describe('opening catalogue supply', () => {
+  it('makes identical deals for identical inputs', () => {
+    expect(dealOpeningPlayers(12, 'normal', 'local')).toEqual(dealOpeningPlayers(12, 'normal', 'local'));
+  });
+
+  it('can fill over 1,000 budgeted openings with rival regulars and room to vary', () => {
+    const starters = new Set<string>();
+    const strengths = new Map<string, Set<string>>();
+    for (const start of starts) for (const difficulty of settings) for (let seed = 1; seed <= 168; seed++) {
+      const opening = dealOpeningPlayers(seed, difficulty, start);
+      const everyone = [...opening.squad, ...opening.freeAgents, ...Object.values(opening.rivals).flat()];
+      expect(new Set(everyone.map(player => player.profile.id)).size, `${start} ${difficulty} ${seed}`).toBe(everyone.length);
+      expect(opening.squad).toHaveLength(start === 'local' ? 10 : 17);
+      expect(cover(opening.squad.map(p => p.profile), LINEUP_SLOTS)).toBe(true);
+      expect(opening.freeAgents).toHaveLength(12);
+      expect(opening.freeAgents.every(p => overallRating(p.profile) < 82)).toBe(true);
+      if (start === 'local') {
+        expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
+        starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
+      }
+      for (const [id, squad] of Object.entries(opening.rivals)) {
+        expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : 20);
+        expect(cover(squad.map(p => p.profile), [...POSITIONS, ...POSITIONS])).toBe(true);
+        expect(squad.some(p => p.profile.id === RIVAL_REGULARS[id])).toBe(true);
+        const seen = strengths.get(id) ?? new Set<string>();
+        seen.add(squad.map(p => p.profile.id).sort().join(','));
+        strengths.set(id, seen);
+      }
+    }
+    expect(starters.size).toBeGreaterThan(10);
+    expect(Math.min(...[...strengths.values()].map(seen => seen.size))).toBeGreaterThan(40);
+  }, 60_000);
+});

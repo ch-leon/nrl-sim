@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Fixed player catalogue.** The first edition stores familiar rivals, club regulars, opening squad candidates and memorable specialists with permanent entry attributes. The roster draw will put this stock into new careers. [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
+
 - **One League world.** New Game starts on Club setup with editable names and kit colours, then goes to difficulty and starting options. Every new club joins the Australian competition. Proximity derbies have been retired, and Dummy-Half Pizza opens after three played league or finals wins. Big Mick's authored challenge is still available. [#1148](https://github.com/ch-leon/nrl-sim/issues/1148)
 
 - **80m field by default.** Matches are played on an 80m field (it was 100m). Developer settings › Experiments still offers 100m and 60m; a browser that had chosen 80m or 60m keeps it. No balance numbers changed.
