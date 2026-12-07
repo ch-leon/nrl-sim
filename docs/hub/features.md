@@ -86,6 +86,7 @@ What's in the game, with the PR that added each.
 
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 - **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to aim on the grounds. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
+- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's fitness, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
 
 - **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)

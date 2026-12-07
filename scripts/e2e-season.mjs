@@ -132,10 +132,11 @@ const NAV_VIA = { lineup: ['squad', '[data-squad-view="pitch"]'], recruit: ['squ
  * inside the sheet that holds it, or OFFICE then its tile. A tab tapped while its
  * own sheet is open closes it (the dock is a toggle), so an open sheet is left as is.
  */
-/** On the Squad sheet's pitch: List in its header, for the list (keyed 'squad'). */
+/** Select List, which shares its screen key with Cards. */
 const squadList = async () => {
   await page.waitForSelector('.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])');
-  if (await sheetOpen('lineup')) await press(page.locator('[data-squad-view="list"]').first());
+  const list = page.locator('[data-squad-view="list"]').first();
+  if (await list.getAttribute('aria-pressed') !== 'true') await press(list);
   await page.waitForSelector('.nrl-screen-region[data-screen-key="squad"]');
 };
 /** The match's one speed button (SuperCOOKED 40) to `speed`: each tap moves it on, 1× → 2× → 4× → 8× → 1×. */
@@ -145,7 +146,10 @@ const matchSpeed = async (speed) => {
   if ((await b.getAttribute('data-speed')) !== String(speed)) throw new Error(`the speed button reads ×${await b.getAttribute('data-speed')}, not ×${speed}`);
 };
 const navTo = async (id) => {
-  if (await sheetOpen(id)) return;
+  if (await sheetOpen(id)) {
+    if (id === 'squad') await squadList();
+    return;
+  }
   if (NAV_VIA[id]) {
     await navTo(NAV_VIA[id][0]);
     await tap(NAV_VIA[id][1]);
@@ -157,7 +161,7 @@ const navTo = async (id) => {
     // Its tab is lit for another of its sheets (Squad for Lineup, League for the ladder): a tap would close that.
     if ((await tab.first().getAttribute('aria-current')) === 'page' && (await page.locator('.nrl-screen-region').count())) await goHome();
     await press(tab.first());
-    // SQUAD opens the view last used (SuperCOOKED 30–31): the pitch is keyed 'lineup', the list 'squad'.
+    // The season walk reads List rows.
     if (id === 'squad') await squadList();
     return;
   }

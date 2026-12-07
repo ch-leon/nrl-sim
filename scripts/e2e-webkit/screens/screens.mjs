@@ -541,11 +541,13 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       else if (got.rises !== rises) out.push(`${what}: the sheet ${got.rises ? 'rises in from nothing' : 'has no entrance'}`);
       else rec.notes.push(`${what} ${rises ? 'rises' : 'swaps'}`);
     };
+    await openNav(page, 'squad');
+    await tap('[data-squad-view="cards"]');
     await grounds();
     await want('grounds → SQUAD', dockTab('squad'), 'squad', true);
     await want('SQUAD → LEAGUE', dockTab('fixtures'), 'fixtures', false);
     await want('LEAGUE → SQUAD', dockTab('squad'), 'squad', false);
-    await want('Squad → List', '[data-squad-view="list"]', 'squad', false);
+    await want('Cards → List', '[data-squad-view="list"]', 'squad', false);
     await want('List → Pitch', '[data-squad-view="pitch"]', 'lineup', false);
     await want('Pitch → Recruit', '.nrl-sq-tabs [data-seg="recruit"]', 'recruit', false);
     await tap('.nrl-nav [data-nav-more]');

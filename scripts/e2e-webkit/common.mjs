@@ -142,8 +142,8 @@ const NAV_VIA = {
 };
 
 /**
- * SuperCOOKED 30–31: SQUAD opens whichever of its views was last used, the pitch (the
- * Lineup, keyed 'lineup') or the list (keyed 'squad'); Pitch / List in its header switch.
+ * Walks that name Squad expect List rows. Cards and List share the same screen key,
+ * so use the header switch to identify the view.
  */
 const SQUAD_VIEW = { squad: 'list', lineup: 'pitch' };
 const SQUAD_SHEET = '.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])';
@@ -161,15 +161,16 @@ export async function squadMenu(page, item) {
  */
 export async function openNav(page, id) {
   if (id === 'club') { await page.locator(SHEET_EXIT).tap(); return; }
-  if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
   if (SQUAD_VIEW[id]) {
     if (await page.locator('.nrl-screen-region[data-screen-key="recruit"]').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
     else if (!(await page.locator(SQUAD_SHEET).count())) await dockTab(page, 'squad');
     await page.locator(SQUAD_SHEET).waitFor();
-    if (!(await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count())) await page.locator(`[data-squad-view="${SQUAD_VIEW[id]}"]`).tap();
+    const view = page.locator(`${SQUAD_SHEET} [data-squad-view="${SQUAD_VIEW[id]}"]`);
+    if (await view.getAttribute('aria-pressed') !== 'true') await view.tap();
     await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).waitFor();
     return;
   }
+  if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
   if (NAV_VIA[id]) {
     const [via, sel] = NAV_VIA[id];
     await openNav(page, via);
