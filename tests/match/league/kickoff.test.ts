@@ -60,7 +60,8 @@ describe('the kick-off depth (#397)', () => {
     expect(kickoffTarget(-1, 0.5).x).toBe(FIELD_LENGTH - 24);
   });
 
-  it('the deeper default lands on the receivers’ 15–8 m line by the kicker’s Skill: 35–42 m from halfway', () => {
+  // From halfway the distance depends on the field: 35–42 m on 100m, 25–32 m on 80m.
+  it('the deeper default lands on the receivers’ 15–8 m line by the kicker’s Skill: halfway less 15–8 m', () => {
     expect(kickoffLineM(null, 30, true)).toBe(15);
     expect(kickoffLineM(null, 10, true)).toBe(15);
     expect(kickoffLineM(null, 90, true)).toBe(8);
@@ -68,8 +69,8 @@ describe('the kick-off depth (#397)', () => {
     expect(kickoffLineM(null, 60, true)).toBeCloseTo(11.5);
     for (let handling = 0; handling <= 100; handling += 5) {
       const from = FIELD_LENGTH / 2 - kickoffLineM(null, handling, true);
-      expect(from).toBeGreaterThanOrEqual(35);
-      expect(from).toBeLessThanOrEqual(42);
+      expect(from).toBeGreaterThanOrEqual(FIELD_LENGTH / 2 - 15);
+      expect(from).toBeLessThanOrEqual(FIELD_LENGTH / 2 - 8);
       expect(kickoffLineM(null, handling + 5, true)).toBeLessThanOrEqual(kickoffLineM(null, handling, true));
     }
     expect(kickoffLanding(null, 1, 0.5, 60, false, true).peak).toBeGreaterThan(16);
@@ -86,17 +87,18 @@ describe('the kick-off depth (#397)', () => {
     expect(pinnedDeep(15)).toBe(false);
   });
 
-  it('with the deeper default on, a match’s kick-offs go 35–42 m on average (today about 26 m)', () => {
+  // On 100m: 35–42 m on average, today's about 26 m; on 80m 25–32 m and about 16 m.
+  it('with the deeper default on, a match’s kick-offs go halfway less 15–8 m on average (today about halfway less 24 m)', () => {
     const avg = (deep: number): number => {
       KICKOFF.deepDefault = deep;
       let sum = 0;
       for (let seed = 1; seed <= 30; seed++) sum += Math.abs(firstKickoff(seed, null).to.x - FIELD_LENGTH / 2);
       return sum / 30;
     };
-    expect(avg(0)).toBeCloseTo(26, 5);
+    expect(avg(0)).toBeCloseTo(FIELD_LENGTH / 2 - 24, 5);
     const deep = avg(1);
-    expect(deep).toBeGreaterThanOrEqual(35);
-    expect(deep).toBeLessThanOrEqual(42);
+    expect(deep).toBeGreaterThanOrEqual(FIELD_LENGTH / 2 - 15);
+    expect(deep).toBeLessThanOrEqual(FIELD_LENGTH / 2 - 8);
   }, 60_000);
 });
 

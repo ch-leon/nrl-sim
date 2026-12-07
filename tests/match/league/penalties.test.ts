@@ -2,6 +2,8 @@
 // 2e): the captain's call, six again resetting the count, the call shown and
 // played out (a shot at goal for two, a tap, a kick for touch then a tap), and
 // Rush paying for its line speed in offside penalties.
+// The penalty seeds and their staged calls were recorded on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect, afterEach } from 'vitest';
 import { PENALTY, choosePenalty, offsideChance, type PenaltySituation } from '../../../src/match/league/penalties';
 import { LiveSim } from '../../../src/match/league/live';

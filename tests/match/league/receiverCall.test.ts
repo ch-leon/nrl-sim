@@ -1,3 +1,5 @@
+// The seed-1 call171→release175→catch181 sequence was recorded on the 100m field.
+import '../../helpers/onField100';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { sideSheet } from '../../../src/match/balance/measure';

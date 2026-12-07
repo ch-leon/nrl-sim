@@ -2,6 +2,8 @@
 // knobs by name with a clean way back, plans that fail fast on a typo, sweeps
 // expanded in order, the report's bands and luck test, and a measured cell
 // that is deterministic and actually feels its overrides.
+// The match pins (score:events:hash) were recorded on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import enabledPlan from '../../../balance/plans/counters-enabled.json';
 import { BASE, MOMENTUM, OPEN, contestOdds } from '../../../src/match/league/contest';

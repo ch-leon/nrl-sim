@@ -479,7 +479,7 @@ async function play() {
     window.Worker = class extends Base {
       constructor(url, opts) {
         super(url, opts);
-        this.slowed = /^match-background(?:--field-(?:80|60))?$/.test(opts?.name ?? '');
+        this.slowed = /^match-background(?:--field-(?:100|80|60))?$/.test(opts?.name ?? '');
       }
       postMessage(...args) {
         const ms = this.slowed ? window.__nrlWorkerDelayMs ?? 0 : 0;

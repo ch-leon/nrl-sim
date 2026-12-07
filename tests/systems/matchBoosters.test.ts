@@ -1,3 +1,5 @@
+// The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
+import '../helpers/onField100';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STAT_MAX } from '../../src/config';

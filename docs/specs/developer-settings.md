@@ -27,6 +27,11 @@ Everything is kept in the existing `nrl-sim-labs` key. Old values read as before
 and the newer fields (`overrides`, `testCareer`, `fieldLength`, `commentary`) are optional. A bad value in one
 of them drops only that field, never the rest.
 
+Leon, 7 Dec 2026: 80m is the default field (it was 100m). `fieldLength` is left
+out for the default, so a value saved before the change with no `fieldLength`
+(the old 100m default) now reads as 80m; a stored 80 reads as the default and a
+stored 60 stays. Choosing 100m stores `fieldLength: 100`. Reset all returns to 80m.
+
 ## The page
 
 | Part | What it does | When it applies |
@@ -86,7 +91,7 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
 ## Marker contract (analytics and anything else that must leave testing out)
 
 - Analytics stays off when `?labs=1` is in the URL, or when a developer
-  override, experiment, short field or playtest career is actually on
+  override, experiment, non-default field (100m or 60m) or playtest career is actually on
   (`labsBlocksAnalytics` in `src/labs/flags.ts`, read by `src/analytics/index.ts`,
   reason `labs`). A playtest career counts even after the page is hidden.
   Seeing Developer settings because the build switch is on does not turn
@@ -112,7 +117,7 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
   Live ingestion still awaits the public project token from the accounts side.
 - `developerSession()` in `src/labs/flags.ts` returns `null` on a normal career.
   With the build switch on, the page being listed is not a session: null until
-  an override, experiment, short field or playtest career is on. With the switch
+  an override, experiment, non-default field or playtest career is on. With the switch
   off, it returns `{ testCareer, overrides, experiments }` whenever the page has
   been shown (`labsVisible()`), even if every control is off. Treat any non-null
   value as a developer session: either send nothing, or tag every event

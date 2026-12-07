@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { TOUCH, exitPoint, inOwnInGoal, isFortyTwenty, outOfPlay, touchRestartSpot, twentySpot } from '../../../src/match/league/touch';
 import { LiveSim } from '../../../src/match/league/live';
+import { FIELD_LENGTH, IN_GOAL } from '../../../src/match/core/field';
 import { runMatch } from '../../../src/match/league/match';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -17,25 +18,25 @@ describe('touch and dead ball (pure)', () => {
     expect(t.at.y).toBeCloseTo(0, 6);
     expect(t.at.x).toBeCloseTo(45, 6);
     // Over the touchline beyond the try line is touch-in-goal: dead.
-    expect(exitPoint({ x: 104, y: 5 }, { x: 106, y: -5 })!.how).toBe('dead');
+    expect(exitPoint({ x: FIELD_LENGTH + 4, y: 5 }, { x: FIELD_LENGTH + 6, y: -5 })!.how).toBe('dead');
     // Over the dead-ball line.
-    const d = exitPoint({ x: 105, y: 34 }, { x: 115, y: 34 })!;
+    const d = exitPoint({ x: FIELD_LENGTH + 5, y: 34 }, { x: FIELD_LENGTH + 15, y: 34 })!;
     expect(d.how).toBe('dead');
-    expect(d.at.x).toBeCloseTo(110, 6);
+    expect(d.at.x).toBeCloseTo(FIELD_LENGTH + IN_GOAL, 6);
     expect(outOfPlay({ x: 50, y: -0.1 })).toBe(true);
-    expect(outOfPlay({ x: 109, y: 34 })).toBe(false);
+    expect(outOfPlay({ x: FIELD_LENGTH + 9, y: 34 })).toBe(false);
   });
 
   it('restarts: 10 m in from touch and off the try lines; the 20 m line; own in-goal; the 40/20', () => {
     expect(touchRestartSpot({ x: 37, y: 0 })).toEqual({ x: 37, y: TOUCH.restartInM });
-    expect(touchRestartSpot({ x: 98, y: 68 })).toEqual({ x: 100 - TOUCH.restartFromLineM, y: 68 - TOUCH.restartInM });
+    expect(touchRestartSpot({ x: FIELD_LENGTH - 2, y: 68 })).toEqual({ x: FIELD_LENGTH - TOUCH.restartFromLineM, y: 68 - TOUCH.restartInM });
     expect(twentySpot(1, 2)).toEqual({ x: 20, y: TOUCH.restartInM });
-    expect(twentySpot(-1, 34)).toEqual({ x: 80, y: 34 });
+    expect(twentySpot(-1, 34)).toEqual({ x: FIELD_LENGTH - 20, y: 34 });
     expect(inOwnInGoal({ x: -2, y: 30 }, 1)).toBe(true);
     expect(inOwnInGoal({ x: -2, y: 30 }, -1)).toBe(false);
-    expect(isFortyTwenty(65, 15)).toBe(true); // kicked from his own 35, out at their 15
-    expect(isFortyTwenty(55, 15)).toBe(false); // not from inside his own 40
-    expect(isFortyTwenty(65, 25)).toBe(false); // not inside their 20
+    expect(isFortyTwenty(FIELD_LENGTH - 35, 15)).toBe(true); // kicked from his own 35, out at their 15
+    expect(isFortyTwenty(FIELD_LENGTH - 45, 15)).toBe(false); // not from inside his own 40
+    expect(isFortyTwenty(FIELD_LENGTH - 35, 25)).toBe(false); // not inside their 20
   });
 });
 

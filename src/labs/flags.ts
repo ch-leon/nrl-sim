@@ -10,7 +10,7 @@
 import { browserStorage } from '../core/storage/local';
 import { LABS_KEY } from '../core/storageKeys';
 import type { CommentaryMode } from '../fx/voiceCommentary';
-import { isFieldLength, type FieldLength } from './fieldLength';
+import { DEFAULT_FIELD_LENGTH, isFieldLength, type FieldLength } from './fieldLength';
 
 /** The playtest career in use on this browser (#519): what it was set up as, and the slot of the career put away. */
 export interface TestCareerMarker {
@@ -27,7 +27,7 @@ export interface LabsState {
   hintsSeen: string[];
   /** Developer overrides (#519), e.g. OPEN_SCREENS. Absent in a value from before them. */
   overrides?: Record<string, boolean>;
-  /** Physical field experiment, applied by restarting between matches. */
+  /** Physical field choice, applied by restarting between matches. Absent means DEFAULT_FIELD_LENGTH. */
   fieldLength?: FieldLength;
   /** Spoken match commentary, off when absent. */
   commentary?: Exclude<CommentaryMode, 'off'>;
@@ -60,7 +60,7 @@ export function readLabs(raw: unknown): LabsState {
     const out: LabsState = { visible: s.visible, on: { ...s.on }, hintsSeen: [...s.hintsSeen] };
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
-    if (isFieldLength(s.fieldLength) && s.fieldLength !== 100) out.fieldLength = s.fieldLength;
+    if (isFieldLength(s.fieldLength) && s.fieldLength !== DEFAULT_FIELD_LENGTH) out.fieldLength = s.fieldLength;
     if (s.commentary === 'stock' || s.commentary === 'phone') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
     if (marker) out.testCareer = marker;
@@ -135,14 +135,14 @@ export function setCommentaryMode(mode: CommentaryMode): void {
 }
 export function fieldLengthPreference(): FieldLength {
   const s = state();
-  return (s.visible || s.testCareer !== undefined || devSettingsBuildOn()) ? s.fieldLength ?? 100 : 100;
+  return (s.visible || s.testCareer !== undefined || devSettingsBuildOn()) ? s.fieldLength ?? DEFAULT_FIELD_LENGTH : DEFAULT_FIELD_LENGTH;
 }
 /** Roll back an unsaved choice: physics must agree with the setting after reload. */
 export function setFieldLengthPreference(length: FieldLength): boolean {
   if (!isFieldLength(length)) return false;
   const previous = state();
   cached = { ...previous };
-  if (length === 100) delete cached.fieldLength;
+  if (length === DEFAULT_FIELD_LENGTH) delete cached.fieldLength;
   else cached.fieldLength = length;
   if (persist()) return true;
   cached = previous;
@@ -160,7 +160,7 @@ function developerChangesOn(): boolean {
   if (s.testCareer !== undefined) return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
   if (Object.values(s.on).some((v) => v === true)) return true;
-  return fieldLengthPreference() !== 100 || commentaryMode() !== 'off';
+  return fieldLengthPreference() !== DEFAULT_FIELD_LENGTH || commentaryMode() !== 'off';
 }
 
 /**
@@ -229,7 +229,7 @@ export function developerSession(): DeveloperSession | null {
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
   const experiments = on(s.on);
   if (commentaryMode() !== 'off') experiments.push('spoken-commentary');
-  if (fieldLengthPreference() !== 100) experiments.push(`field-${fieldLengthPreference()}m`);
+  if (fieldLengthPreference() !== DEFAULT_FIELD_LENGTH) experiments.push(`field-${fieldLengthPreference()}m`);
   return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: experiments.sort() };
 }
 

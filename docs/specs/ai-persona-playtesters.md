@@ -52,8 +52,9 @@ npm run soak:personas:classic -- --pack uk --seasons 5 --seeds 20 --jobs 4 --jso
 
 Persona matches use `fullMatch()`: two halves of `rules.halfMinutes` (2.5), five
 minutes of match clock. Field length is the process's frozen `FIELD_LENGTH`.
-Headless Node reads it from the worker name. `NRL_SOAK_FIELD=80` sets that name
-to `match-skip--field-80` before the field module loads. `runMatch` has no
+Headless Node reads it from the worker name; with no suffix it is the default 80m
+(100m before 7 Dec 2026). `NRL_SOAK_FIELD=100` (or 60) sets that name to
+`match-skip--field-100` before the field module loads. `runMatch` has no
 field-length argument. The report states the values the process actually used.
 
 These are 240 careers per pack before sharding (20 seeds × four personas × three

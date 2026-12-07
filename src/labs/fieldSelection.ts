@@ -4,7 +4,7 @@ import { saveIfChanged } from '../core/save';
 import { getState, hasCareer } from '../core/state';
 import { FIELD_LENGTH } from '../match/core/field';
 import { currentProbe, resetAll, transitionRefusal, type MatchProbe, type SwitchResult } from './devCareer';
-import { isFieldLength, type FieldLength } from './fieldLength';
+import { DEFAULT_FIELD_LENGTH, isFieldLength, type FieldLength } from './fieldLength';
 import { setFieldLengthPreference, testCareer } from './flags';
 
 export interface FieldSelectionDeps {
@@ -40,19 +40,19 @@ const resetPageDeps = (): FieldResetDeps => ({
   ...pageDeps(), activeLength: FIELD_LENGTH, inTest: testCareer() !== null, reset: () => resetAll(),
 });
 
-/** A short field must return to the default before Reset all refreshes the page. */
+/** A non-default field must return to the default before Reset all refreshes the page. */
 export function resetFieldSelection(deps: FieldResetDeps = resetPageDeps()): SwitchResult {
-  if (deps.activeLength === 100) return deps.reset();
+  if (deps.activeLength === DEFAULT_FIELD_LENGTH) return deps.reset();
   const wait = transitionRefusal(deps.probe);
   if (wait) return { ok: false, why: wait };
   if (!deps.save()) return { ok: false, why: "Your career's latest change didn't save, so nothing was reset." };
-  if (!deps.persist(100)) return { ok: false, why: "The default field couldn't be saved on this browser, so nothing was reset." };
+  if (!deps.persist(DEFAULT_FIELD_LENGTH)) return { ok: false, why: "The default field couldn't be saved on this browser, so nothing was reset." };
   const result = deps.reset();
   if (!result.ok) {
     // The career switch can still refuse after the default was written. Keep the
     // stored choice aligned with this page's frozen field when backing out.
     if (isFieldLength(deps.activeLength) && deps.persist(deps.activeLength)) return result;
-    return { ok: false, why: `${result.why} The previous field choice couldn't be restored. Your saved field choice may have changed to 100m; reapply your field choice before reloading.` };
+    return { ok: false, why: `${result.why} The previous field choice couldn't be restored. Your saved field choice may have changed to ${DEFAULT_FIELD_LENGTH}m; reapply your field choice before reloading.` };
   }
   // Leaving the playtest career already reloads through its existing reset flow.
   if (!deps.inTest) deps.reload();

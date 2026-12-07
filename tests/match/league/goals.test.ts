@@ -1,6 +1,8 @@
 // tests/match/league/goals.test.ts — goal kicking (BAK-207 §5.1 2c): where a
 // conversion is taken from, the odds by angle, distance, Skill and Big Boot,
 // a conversion after every try, and field goals late with the scores close.
+// The bonus-try seeds (29, 38, 15) and drop-goal seeds were chosen on the 100m field.
+import '../../helpers/onField100';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { GOALS, conversionSpot, goalChance, inBonusZone, postsAngleDeg, postsFor } from '../../../src/match/league/goals';
 import { LiveSim } from '../../../src/match/league/live';
@@ -9,6 +11,7 @@ import { NINES } from '../../../src/match/league/rules';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { SimEvent, Snapshot } from '../../../src/match/core/snapshot';
+import { FIELD_LENGTH, MID_X } from '../../../src/match/core/field';
 
 const posts = postsFor(1, 100, 34);
 
@@ -117,7 +120,7 @@ describe('field goals in the live sim', () => {
     for (const d of drops) {
       expect(d.snap.conversion).toBeUndefined();
       const toPosts = d.snap.players.find((p) => p.side === d.e.side && p.slot === d.e.slot)!;
-      const px = d.e.side === 'home' ? 100 : 0;
+      const px = d.e.side === 'home' ? FIELD_LENGTH : 0;
       expect(Math.hypot(toPosts.x - px, toPosts.y - 34)).toBeLessThanOrEqual(GOALS.fieldGoalRangeM + 3);
     }
     expect(results.length).toBeGreaterThan(0);
@@ -155,12 +158,12 @@ describe('bonus-zone tries (Nines)', () => {
         this.dir = this.dirOf('home');
         this.phase = { kind: 'play' };
         for (const p of this.players) {
-          p.body.pos = { x: p.side === 'home' ? 75 : 63, y: 22 + p.slot * 2 };
+          p.body.pos = { x: p.side === 'home' ? FIELD_LENGTH - 25 : FIELD_LENGTH - 37, y: 22 + p.slot * 2 };
           p.body.vel = { x: 0, y: 0 };
           p.lockUntil = 0;
         }
         const carrier = this.at('home', 2);
-        carrier.body.pos = { x: 100.1, y: 39 };
+        carrier.body.pos = { x: FIELD_LENGTH + 0.1, y: 39 };
         carrier.body.vel = { x: 3, y: 0 };
         carrier.body.heading = { x: 1, y: 0 };
         this.ball = { kind: 'held', by: this.indexOf(carrier) };
@@ -170,6 +173,7 @@ describe('bonus-zone tries (Nines)', () => {
     while (!sim.tickEvents.some(e => e.kind === 'set-start')) sim.step();
     sim.breakClear();
     const crossing = sim.snapshot();
+    const posts = postsFor(1, FIELD_LENGTH, 34); // the actual field's posts
     expect(inBonusZone(crossing.ball, posts, 1)).toBe(false);
     sim.step();
     expect(sim.points.home).toBe(0);
@@ -194,8 +198,8 @@ describe('bonus-zone tries (Nines)', () => {
       const events = seeds.flatMap(seed => play(seed).events);
       for (const t of events.filter((x) => x.e.kind === 'try')) {
         const scorer = t.snap.players.find((p) => p.side === t.e.side && p.slot === t.e.slot)!;
-        const dir = scorer.x > 50 ? 1 : -1;
-        expect(inBonusZone(scorer, postsFor(dir, 100, 34), dir)).toBe(t.e.detail === 'bonus');
+        const dir = scorer.x > MID_X ? 1 : -1;
+        expect(inBonusZone(scorer, postsFor(dir, FIELD_LENGTH, 34), dir)).toBe(t.e.detail === 'bonus');
         if (t.e.detail === 'bonus') {
           bonus++;
           expect(t.e.text).toMatch(/under the posts/);
