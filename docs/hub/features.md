@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [Issue #1168](https://github.com/ch-leon/nrl-sim/issues/1168)
+- **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [PR #1169](https://github.com/ch-leon/nrl-sim/pull/1169)
 
 - **Training Drill animations.** Tap **Run drill** to watch the players you picked do any of the seven drills in club kit. Each scene takes about two seconds, with **Skip** and instant results under reduced motion. [PR #1145](https://github.com/ch-leon/nrl-sim/pull/1145)
 
