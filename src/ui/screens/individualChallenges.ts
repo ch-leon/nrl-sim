@@ -292,9 +292,10 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     content.setAttribute('data-live','');
     const viewport=el('div',{class:'duel-lane',attrs:{'data-challenge-lane':'',role:'img','aria-label':caption}});
     stage.append(el('div',{class:'duel-score'},el('strong',{text:caption}),el('span',{text:score})),viewport);
-    const position=s.squad.find(p=>p.id===contest.actor.id)?.position;
+    const player=s.squad.find(p=>p.id===contest.actor.id);
     lane=mountChallengeLane({element:viewport,clubId:s.clubId,colors:s.league.clubs.find(c=>c.id===s.clubId)?.colors ?? DEFAULT_PLAYER_COLORS,
-      playerId:contest.actor.id,...(position ? {position}:{}),opponentId,role,...(clash?{clash}:{}),
+      playerId:contest.actor.id,...(player ? {position:player.position} : {}),
+      ...(player?.appearanceKey ? {appearanceKey:player.appearanceKey} : {}),opponentId,role,...(clash?{clash}:{}),
       onFinish:()=>{ if (clash && watching === clash && viewport.isConnected) checkpoint(); },
     });
   }

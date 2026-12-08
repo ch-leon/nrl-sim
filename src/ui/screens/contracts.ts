@@ -155,7 +155,7 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
       ? el('span', { class: 'nrl-contract-meta nrl-contract-why', text: whyRenewOff(blocked), attrs: { 'data-contract-why': p.id } })
       : el('span', { class: 'nrl-contract-meta', text: meta });
     const who = el('td', { class: 'nrl-contract-info', attrs: { title: meta } }, el('div', { class: 'nrl-contract-id' },
-      el('img', { class: 'nrl-contract-face', attrs: { src: portraitDataUrl(p.id, kit), alt: '', width: '28', height: '32' } }),
+      el('img', { class: 'nrl-contract-face', attrs: { src: portraitDataUrl(p, kit), alt: '', width: '28', height: '32' } }),
       el('div', { class: 'nrl-contract-who' },
         el('span', { class: 'nrl-contract-name', text: p.name }),
         metaLine,

@@ -417,7 +417,7 @@ function potmPlayer(potm: NonNullable<MatchReport['potm']>): { face: string; sta
     const men = s.squad.filter((p) => p.name === potm.name);
     if (men.length !== 1) return null;
     const kit = kitFromColors(s.league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
-    return { face: portraitDataUrl(men[0]!.id, kit), stars: playerStars(men[0]!) };
+    return { face: portraitDataUrl(men[0]!, kit), stars: playerStars(men[0]!) };
   } catch {
     return null; // no game loaded
   }

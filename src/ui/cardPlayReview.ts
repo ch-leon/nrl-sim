@@ -135,7 +135,7 @@ function targetPitch(
     const probe = target ? null : preview(p.id);
     const refusal = typeof probe === 'string' ? probe : null;
     const label = target?.label ?? refusal ?? '';
-    const card = playerCard({ name: shortName(p.name), portrait: portraitDataUrl(p.id, kit),
+    const card = playerCard({ name: shortName(p.name), portrait: portraitDataUrl(p, kit),
       position: POSITION_SHORT[p.position], stars: playerStars(p), fitness: { tone: 'muted', word: '' } });
     const suited = !!(target?.suited && face.trait?.suits);
     if (suited) card.setAttribute('data-card-suited', '');

@@ -83,6 +83,7 @@ function toRosterEntry(p: Player): RosterEntry {
     position: p.position,
     stats: { ...p.stats },
     id: p.id,
+    ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}),
     injuryRisk: p.injuryRisk,
     ...(p.traits.length > 0 ? { traits: [...p.traits] } : {}),
   };

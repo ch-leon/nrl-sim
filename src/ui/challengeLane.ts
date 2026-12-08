@@ -8,6 +8,7 @@ export interface ChallengeLane {
   clubId: string;
   colors: readonly [string, string];
   playerId: string;
+  appearanceKey?: string;
   position?: Position;
   opponentId: string;
   role: ChallengeRole;

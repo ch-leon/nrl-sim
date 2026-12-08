@@ -4,6 +4,7 @@ import { hashString, kitFromColors, type Kit } from './match/kit';
 import { drawPortraitHead, MOUTHS, type Mouth } from './portraitHead';
 import type { HeadLook } from './prototype/head';
 import { appearanceFor } from './prototype/player';
+import type { PlayerAppearanceIdentity } from '../data/playerAppearance';
 
 export const PORTRAIT_W = 48;
 export const PORTRAIT_H = 52;
@@ -28,14 +29,15 @@ export function kitKey(kit: Kit): string {
 /** Cache key for a look + kit pair: `look|kit`. */
 export function portraitKey(look: HeadLook, kit: Kit, mouth: Mouth): string {
   const facialHair = look.beard ? 'beard' : look.facialHair ?? 'clean';
-  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${mouth}|${kitKey(kit)}`;
+  const headwear = look.headwear ? `${look.headwear.kind}.${look.headwear.color}` : '';
+  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${look.features ?? 'soft'}.${mouth}.${headwear}|${kitKey(kit)}`;
 }
 
 export function mouthForPlayer(playerKey: string): Mouth {
   return MOUTHS[(hashString(`${playerKey}/portrait-mouth`) >>> 8) % MOUTHS.length]!;
 }
 
-/** Put the match head in a three-quarter pose, with enough jersey to identify the club. */
+/** Put the match head in a forward-facing pose with enough jersey to identify the club. */
 export function buildPortrait(look: HeadLook, kit: Kit, mouth: Mouth): PixelBuffer {
   const buf = new PixelBuffer(PORTRAIT_W, PORTRAIT_H);
   buf.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H, FRAME);
@@ -87,10 +89,10 @@ const MAX_CACHED_PORTRAITS = 512;
 
 /**
  * Data URL for a player's portrait, drawn once per look + kit and then reused.
- * `playerKey` is the id the match keys on (`id ?? name`), so a player has the
- * same face on their card and on the pitch.
+ * The art key comes from the same identity used on the match sheet.
  */
-export function portraitDataUrl(playerKey: string, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
+export function portraitDataUrl(player: string | PlayerAppearanceIdentity, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
+  const playerKey = typeof player === 'string' ? player : player.appearanceKey ?? player.id;
   const look = appearanceFor(playerKey);
   const mouth = mouthForPlayer(playerKey);
   const key = portraitKey(look, kit, mouth);

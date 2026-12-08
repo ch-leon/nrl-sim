@@ -77,7 +77,7 @@ export function openKitDesigner(): HTMLElement {
   const [primary] = clubColors(state);
   let draft = startingDesign(state);
   const star = [...state.squad].sort((a, b) => overallRating(b) - overallRating(a))[0];
-  const playerKey = star?.id ?? 'kit';
+  const playerKey = star?.appearanceKey ?? star?.id ?? 'kit';
   const look = appearanceFor(playerKey, star?.position);
 
   const preview = el('div', { class: 'nrl-kit-preview' });

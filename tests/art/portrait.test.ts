@@ -6,8 +6,12 @@ import {
 import { kitFromColors, luminance } from '../../src/art/match/kit';
 import { PixelBuffer } from '../../src/art/pixel';
 import { drawPortraitHead, MOUTHS, type Mouth } from '../../src/art/portraitHead';
-import { HEAD_OPTIONS, JAWS, paintHeadwear, type HeadLook } from '../../src/art/prototype/head';
+import { HEAD_OPTIONS, PROFILE_JAWS, drawHead, paintHeadwear, type HeadLook } from '../../src/art/prototype/head';
 import { appearanceFor, castLooks } from '../../src/art/prototype/player';
+import { dealOpeningPlayers } from '../../src/content/career/openingAllocation';
+import { CAPTAIN_ID, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
+import { profileAppearanceKey } from '../../src/data/playerAppearance';
+import { teamSheetFromSquad } from '../../src/match/league/sheets';
 
 const KIT = kitFromColors(['#8e1c1c', '#f2c14e'], 'player');
 
@@ -55,7 +59,7 @@ describe('buildPortrait', () => {
   it('draws and caches each jaw and facial hair option distinctly', () => {
     const { skin, hair, head } = LOOK;
     const clean = { skin, hair, head, beard: false };
-    const looks: HeadLook[] = JAWS.flatMap(jaw => [
+    const looks: HeadLook[] = PROFILE_JAWS.flatMap(jaw => [
       { ...clean, jaw }, { ...clean, jaw, beard: true },
       { ...clean, jaw, facialHair: 'stubble' }, { ...clean, jaw, facialHair: 'moustache' },
     ]);
@@ -64,11 +68,28 @@ describe('buildPortrait', () => {
   });
 
   it('keeps the near ear within the cheek outline for every portrait jaw', () => {
-    for (const jaw of JAWS) {
+    for (const jaw of PROFILE_JAWS) {
       const head = drawPortraitHead({ ...LOOK, head: 'buzz', jaw }, KIT, 'closed');
       expect(head.get(28, 19).alpha).toBe(255);
       expect(head.get(29, 19).alpha).toBe(0);
       expect(head.get(29, 20).alpha).toBe(0);
+    }
+  });
+
+  it('keeps profile headwear visible, clear of the pupils and independent of the kit', () => {
+    for (const [kind, color] of [['cap', 0x397968], ['tape', 0xebdfc9], ['tape', 0x333444], ['band', 0xb35244]] as const) {
+      const look: HeadLook = { ...LOOK, head: kind === 'cap' ? 'headgear' : 'short', headwear: { kind, color } };
+      const portrait = drawPortraitHead(look, KIT, 'closed');
+      expect(portrait.data).toEqual(drawPortraitHead(look, TRAINING_KIT, 'closed').data);
+      const bare = drawPortraitHead({ ...LOOK, head: look.head }, KIT, 'closed');
+      for (const x of [13, 22]) expect(portrait.get(x, 19)).toEqual(bare.get(x, 19));
+      for (const facing of ['front', 'side', 'back'] as const) {
+        const sprite = drawHead(look, KIT, facing);
+        const x = kind === 'cap' ? 7 : 10;
+        const y = kind === 'cap' ? 5 : 7;
+        expect(sprite.get(x, y).color).toBe(color);
+        expect(sprite.data).toEqual(drawHead(look, TRAINING_KIT, facing).data);
+      }
     }
   });
 
@@ -128,6 +149,27 @@ describe('portraitDataUrl', () => {
     const id = 'p-abc';
     const matchLook = castLooks([{ roster: [{ id, name: 'Renamed Player', position: 'prop' }] }])(id);
     expect(portraitDataUrl(id, KIT, fakeEncode)).toBe(fakeEncode(buildPortrait(matchLook, KIT, mouthForPlayer(id))));
+  });
+
+  it('draws a fixed profile identically across careers and after moving clubs', () => {
+    const opening = (seed: number) => dealOpeningPlayers(seed, 'normal', 'local').squad.find(p => p.profile.id === CAPTAIN_ID)!.player;
+    const first = opening(41);
+    const second = opening(42);
+    expect(first.id).not.toBe(second.id);
+    expect(first.appearanceKey).toBeDefined();
+    expect(second.appearanceKey).toBe(first.appearanceKey);
+    const portrait = portraitDataUrl(first, KIT, fakeEncode);
+    expect(portraitDataUrl(second, KIT, fakeEncode)).toBe(portrait);
+    const legacy = { id: first.id, catalogueId: first.catalogueId };
+    expect(portraitDataUrl(legacy, KIT, fakeEncode)).toBe(portraitDataUrl(first.id, KIT, fakeEncode));
+    const transferred = teamSheetFromSquad([{ ...second, name: 'Renamed Player' }], 'new-club', 'New Club', ['#ffff00', '#243444']);
+    const matchLook = castLooks([transferred])(second.id);
+    expect(fakeEncode(buildPortrait(matchLook, KIT, mouthForPlayer(first.appearanceKey!)))).toBe(portrait);
+  });
+
+  it('gives the opening profiles distinct portraits even in the same kit', () => {
+    const portraits = new Set(OPENING_CATALOGUE.map(({ id }) => portraitDataUrl(profileAppearanceKey(id), TRAINING_KIT, fakeEncode)));
+    expect(portraits.size).toBe(OPENING_CATALOGUE.length);
   });
 
   it('different players with different looks get different portraits', () => {
