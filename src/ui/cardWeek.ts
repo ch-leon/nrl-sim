@@ -267,7 +267,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     render();
     if (selected !== undefined) screen.querySelector<HTMLElement>(`[data-card-select="${selected}"]`)?.focus();
   };
-  const choose = (index: number, play = false, targetId?: string): boolean => {
+  const choose = (index: number, play = false, targetId?: string, expected?: string): boolean => {
     const before = getState();
     const kind = before.cardWeek?.offers.find(o => o.grant === showing)?.kind;
     const face = cardOfferView(before, showing).cards.find(card => card.index === index);
@@ -277,7 +277,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       ? cardSnapshot(document.querySelector<HTMLElement>(`[data-tray-slot="${held}"] > .nrl-cardpart`))
         ?? { box: source.box, node: cardFace(cardWeekFaceView(face, null)) }
       : undefined;
-    const r = play ? playChosenCard('pick', index, targetId, showing) : chooseCard(index, showing);
+    const r = play ? playChosenCard('pick', index, targetId, showing, expected) : chooseCard(index, showing, expected);
     problem = r.ok ? '' : r.reason;
     step = { kind: 'cards' };
     const after = getState();
@@ -464,7 +464,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
         actions.append(manage);
       }
       const action = decree ? 'Adopt' : face?.upgrade ? 'Upgrade' : 'Take';
-      const take = cardAction(action, () => { if (face) choose(face.index); }, face ? face.takeRefusal : noSelection, true);
+      const take = cardAction(action, () => { if (face) choose(face.index, false, undefined, face.selectionKey); }, face ? face.takeRefusal : noSelection, true);
       if (face) {
         take.setAttribute('data-card-choice', String(face.index));
         take.setAttribute('aria-label', `${action} ${face.title}`);
@@ -477,8 +477,8 @@ export function openCardPick(grant?: number): HTMLElement | null {
             const currentFace = cardOfferView(current, showing).cards.find(card => card.index === face.index && card.cardId === face.cardId);
             if (!currentFace || currentFace.refusal) { render(); return; }
             openCardPlayReview(current, currentFace, id => playPickCard(current, face.index, id, showing),
-              id => choose(face.index, true, id), screen, faces.get(face.index));
-          } else choose(face.index, true);
+              id => choose(face.index, true, id, face.selectionKey), screen, faces.get(face.index));
+          } else choose(face.index, true, undefined, face.selectionKey);
         }, face ? face.refusal : noSelection);
         if (face) {
           play.setAttribute('data-card-play-now', String(face.index));

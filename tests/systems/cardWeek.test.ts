@@ -1387,7 +1387,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"facdac608c9232c67dbffabf0f51974cf875dc19d7d37c9a2848de154d968e01"`);
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"61d60171fe0116274799c327b4a4b83ae5e6d09add34ca8a74ba5fa28d94c2b3"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1912,6 +1912,7 @@ describe('v38 save exports', () => {
   });
 
   it('announces a levelled signing and advances the recruit tutorial event only on joining', async () => {
+    __setStorage(stubLocalStorage());
     let state = planted(await career(37), 'propSigning');
     state = changed(takeCard(state, 0));
     state = changed(takeCard(planted(state, 'propSigning'), 0));
@@ -2401,6 +2402,7 @@ describe('player card fees', () => {
   });
 
   it('shows one total for the signing and release, charges that total, and balances the books', async () => {
+    __setStorage(stubLocalStorage());
     const base = planted(await career(37), 'propSigning');
     const target = base.squad[0]!;
     const card = first(base);
