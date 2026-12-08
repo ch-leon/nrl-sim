@@ -4,7 +4,8 @@ import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
 import { WalkGrid, autoPaths, findPath, nearestWalkable, onWalkway, type PathNode } from '../world/path';
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onClubPitch, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
-import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt } from '../art/grounds/clubPitch';
+import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
+import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
 import { toTexture } from '../art/pixel';
 import {
   PlacementController,
@@ -56,6 +57,10 @@ const CHAR_FOOT_DY = TILE_H / 2;
 // Characters sort one layer above facilities (layer 1) so that on a depth tie
 // (standing just in front of a building's front row) they draw in front.
 const CHAR_LAYER = 2;
+const OCCUPIED_STAND = 'club-stand-occupied';
+const PLOT_MARKER = 'club-plot-marker';
+const STADIUM_MARKER = 'club-stadium-marker';
+const MARKER_DEPTH = 10000;
 
 // Tile ids -> generated texture keys (BAK-158). Grass picks a lawn variant per cell.
 enum Tile {
@@ -118,7 +123,11 @@ export class GroundsScene extends Phaser.Scene {
   // Players, staff and fans using the facilities (#23).
   private life: GroundsLife | null = null;
   private stand!: Phaser.GameObjects.Image;
+  private stadiumMarker!: Phaser.GameObjects.Image;
+  private plotMarkers: { plot: GroundCell; icon: Phaser.GameObjects.Image }[] = [];
   private standPreview: 0 | 1 | 2 | 3 | null = null;
+  private standCrowd: StandCrowd | undefined;
+  private crowdStandLevel: number | undefined;
 
   constructor() {
     super('Grounds'); // scene key per ARCHITECTURE.md §7
@@ -131,9 +140,12 @@ export class GroundsScene extends Phaser.Scene {
     this.facilitySprites.clear();
     this.facilitySpots.clear();
     this.floorImages = [];
+    this.plotMarkers = [];
     this.pathsFor = '';
     this.dimmedId = null;
     this.standPreview = null;
+    this.standCrowd = undefined;
+    this.crowdStandLevel = undefined;
     this.path = [];
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
@@ -156,9 +168,27 @@ export class GroundsScene extends Phaser.Scene {
     // (e.g. an upgrade bumps a level). Kept unsubscribed on shutdown.
     this.offFacilityPlaced = bus.on('facility:placed', () => this.renderFacilities());
     this.offStateChanged = bus.on('state:changed', () => this.renderFacilities());
-    this.life = new GroundsLife({ scene: this, walkGrid: () => this.walkGrid, cellToWorld: (gx, gy) => this.cellToWorld(gx, gy) });
+    this.life = new GroundsLife({
+      scene: this,
+      walkGrid: () => this.walkGrid,
+      cellToWorld: (gx, gy) => this.cellToWorld(gx, gy),
+      crowd: crowd => this.setStandCrowd(crowd),
+      dusk: () => {
+        const { minX, minY, maxX, maxY } = this.worldBounds();
+        const { x, y, w, h } = CLUB_PITCH;
+        return this.add.graphics().setDepth(9000)
+          .fillStyle(0x102745, 0.42).fillRect(minX, minY, maxX - minX, maxY - minY)
+          .fillStyle(0xf5eec0, 0.17).fillPoints([
+            this.cellToWorld(x, y), this.cellToWorld(x + w, y),
+            this.cellToWorld(x + w, y + h), this.cellToWorld(x, y + h),
+          ], true);
+      },
+    });
     // Leaving move mode (placed or cancelled) restores the picked-up facility.
-    this.offPlacementMode = onPlacementMode((mode) => { if (!mode) this.undim(); });
+    this.offPlacementMode = onPlacementMode((mode) => {
+      if (!mode) this.undim();
+      this.refreshGroundMarkers();
+    });
     this.input.keyboard?.on('keydown-ESC', () => this.cancelPlacement());
 
     // Detach camera listeners + bus subs when the scene shuts down (Grounds -> Match).
@@ -327,7 +357,8 @@ export class GroundsScene extends Phaser.Scene {
         return;
       }
 
-      if (cell.gy < CLUB_PITCH.y && cell.gy >= -4 && cell.gx >= 5 && cell.gx < GRID_W - 5) {
+      const stadiumSide = cell.gy < CLUB_PITCH.y && cell.gy >= -4 && cell.gx >= 5 && cell.gx < GRID_W - 5;
+      if (stadiumSide || this.stadiumMarker.getBounds().contains(pointer.worldX, pointer.worldY)) {
         openStadiumPopup(this);
         return;
       }
@@ -428,11 +459,18 @@ export class GroundsScene extends Phaser.Scene {
     this.syncWalkGrid(facilities);
     this.syncFootpaths(facilities);
     this.refreshStand();
+    this.refreshGroundMarkers();
     // Facilities changed under the ghost (an Undo, a demolish): re-tint the valid spots.
     if (this.placement.active && this.placedFor !== facilities) {
       this.placedFor = facilities;
       this.placement.refresh();
     }
+  }
+
+  private refreshGroundMarkers(): void {
+    const show = !this.placement.active;
+    this.stadiumMarker.setVisible(show);
+    for (const { plot, icon } of this.plotMarkers) icon.setVisible(show && !this.facilityAt(plot.x, plot.y));
   }
 
   private syncFootpaths(facilities: readonly PlacedFacility[]): void {
@@ -451,11 +489,33 @@ export class GroundsScene extends Phaser.Scene {
     this.refreshStand();
   }
 
+  /** Local playtest controls call this on the real Club scene. */
+  previewMatchWeek(kind: 'home' | 'away' | 'final' | 'auto'): void {
+    if (import.meta.env.DEV) this.life?.previewMatchWeek(kind);
+  }
+
+  private setStandCrowd(crowd: StandCrowd | undefined): void {
+    if (!crowd && !this.standCrowd) return;
+    this.standCrowd = crowd;
+    this.crowdStandLevel = undefined;
+    if (this.stand.scene) this.refreshStand();
+    if (!crowd && this.textures.exists(OCCUPIED_STAND)) this.textures.remove(OCCUPIED_STAND);
+  }
+
   private refreshStand(): void {
     const level = this.standPreview ?? getState().facilities.find(f => f.defId === 'grandstand')?.level ?? 0;
     const key = `club-stand-${level}`;
     if (!this.textures.exists(key)) toTexture(this, key, clubStandArt(level));
-    this.stand.setTexture(key);
+    if (!this.standCrowd) {
+      this.stand.setTexture(key);
+      return;
+    }
+    if (this.crowdStandLevel !== level) {
+      this.stand.setTexture(key);
+      toTexture(this, OCCUPIED_STAND, clubStandArt(level, this.standCrowd));
+      this.crowdStandLevel = level;
+    }
+    this.stand.setTexture(OCCUPIED_STAND);
   }
 
   private renderClubPitch(): void {
@@ -475,10 +535,9 @@ export class GroundsScene extends Phaser.Scene {
     this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
       .setOrigin(0).setDepth(depth(mid, CLUB_PITCH.y - 1, 1));
     this.refreshStand();
-    const sign = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
-    this.add.text(sign.x, sign.y - 16, 'Stadium', {
-      fontFamily: 'system-ui', fontSize: '22px', color: '#f5ecd4', backgroundColor: '#232f3c', padding: { x: 8, y: 4 },
-    }).setOrigin(0.5).setDepth(1e4);
+    if (!this.textures.exists(STADIUM_MARKER)) toTexture(this, STADIUM_MARKER, stadiumMarkerArt());
+    const marker = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
+    this.stadiumMarker = this.add.image(marker.x, marker.y - 19, STADIUM_MARKER).setDepth(MARKER_DEPTH);
   }
 
   /**
@@ -512,9 +571,9 @@ export class GroundsScene extends Phaser.Scene {
     }
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     this.stepCharacter(delta);
-    this.life?.update(delta);
+    this.life?.update(delta, time);
   }
 
   private stepCharacter(delta: number): void {
@@ -654,6 +713,7 @@ export class GroundsScene extends Phaser.Scene {
       img.setDepth(depth(d.gx, d.gy, 1));
     }
     this.renderFloor();
+    if (!this.textures.exists(PLOT_MARKER)) toTexture(this, PLOT_MARKER, plotMarkerArt());
     for (const plot of FACILITY_PLOTS) {
       const border = this.add.graphics().lineStyle(2, 0xbac999, 0.75).setDepth(-0.5);
       border.strokePoints([
@@ -662,6 +722,9 @@ export class GroundsScene extends Phaser.Scene {
         this.cellToWorld(plot.x + PLOT_SIZE, plot.y + PLOT_SIZE),
         this.cellToWorld(plot.x, plot.y + PLOT_SIZE),
       ], true);
+      const center = this.cellToWorld(plot.x + PLOT_SIZE / 2, plot.y + PLOT_SIZE / 2);
+      const icon = this.add.image(center.x, center.y - 4, PLOT_MARKER).setDepth(MARKER_DEPTH);
+      this.plotMarkers.push({ plot, icon });
     }
   }
 

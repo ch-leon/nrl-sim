@@ -72,6 +72,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
+
+- **Match weeks at the club.** Home crowds follow the gate forecast. For away fixtures, the team boards the bus at the gate. Home finals bring the opposition out to warm up under lights. [Club match weeks](../../src/world/groundsMatchWeek.ts)
+
 - **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [PR #1169](https://github.com/ch-leon/nrl-sim/pull/1169)
 
 - **More detailed player portraits.** Player portraits use a higher-resolution pixel canvas with rounded jaw contours, cheek and nose shading, and different mouths tied to player ID. The Squad Cards view gives the artwork more room. [PR #1179](https://github.com/ch-leon/nrl-sim/pull/1179)

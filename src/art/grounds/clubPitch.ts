@@ -1,5 +1,5 @@
 import { CLUB_PITCH, PITCH_DRILL_LANES } from '../../data/grounds';
-import { PixelBuffer, noise2 } from '../pixel';
+import { PixelBuffer, mix, noise2 } from '../pixel';
 import { IsoPainter, UNIT } from './iso3d';
 
 const WHITE = 0xf2efcf;
@@ -63,13 +63,38 @@ export function clubPostArt(): PixelBuffer {
 
 /** Ground anchor is the centre of the far touchline. Each tier changes the silhouette. */
 export const CLUB_STAND_ANCHOR = { x: 410, y: 280 } as const;
-export function clubStandArt(level: 0 | 1 | 2 | 3): PixelBuffer {
+export interface StandCrowd {
+  occupancy: number;
+  home: readonly [number, number];
+  away: readonly [number, number];
+}
+
+/** Small seated silhouettes, painted with their row so a roof can cover them. */
+function paintCrowd(iso: IsoPainter, crowd: StandCrowd, extent: number, row: number, v: number, z: number): void {
+  for (let u = -extent + 10; u < extent - 8; u += 11) {
+    if (Math.round(u / 11) % 9 === 0 || noise2(u, row, 832) >= crowd.occupancy) continue;
+    const { x, y } = iso.p(u, v, z);
+    const palette = u > extent * 0.6 ? crowd.away : crowd.home;
+    const shirt = palette[noise2(u, row, 730) < 0.45 ? 0 : 1];
+    const skin = noise2(u, row, 329) < 0.66 ? 0xdba273 : 0x9b6548;
+    iso.buf.fillRect(x - 3, y - 8, 7, 8, 0x292839);
+    iso.buf.fillRect(x - 2, y - 7, 5, 5, shirt);
+    iso.buf.fillRect(x - 1, y - 12, 4, 5, skin);
+    iso.buf.fillRect(x - 1, y - 13, 4, 2, mix(skin, 0x1c1820, 0.78));
+  }
+}
+
+export function clubStandArt(level: 0 | 1 | 2 | 3, crowd?: StandCrowd): PixelBuffer {
   const buf = new PixelBuffer(820, 460);
   const iso = new IsoPainter(buf, CLUB_STAND_ANCHOR.x, CLUB_STAND_ANCHOR.y);
   const bank = 344;
   iso.poly([[-bank, -3, 0], [-275, -74, 13], [-205, -98, 22], [210, -98, 22], [bank, -42, 6], [bank, -3, 0]], 0x557e3b);
   iso.poly([[-bank, -2, 0], [-230, -48, 16], [211, -48, 16], [bank, -2, 0]], 0x659547);
   if (level === 0) {
+    if (crowd) {
+      paintCrowd(iso, crowd, 220, 1, -34, 12);
+      paintCrowd(iso, crowd, 270, 0, -17, 6);
+    }
     for (let u = -300; u < 300; u += 22) iso.line([u, -2, 0], [u, -2, 8], 0xb4b997);
     iso.line([-300, -2, 8], [300, -2, 8], 0xd4d9b2);
     return buf;
@@ -85,6 +110,7 @@ export function clubStandArt(level: 0 | 1 | 2 | 3): PixelBuffer {
       if (Math.round(u / 11) % 9 === 0) continue;
       iso.top(u, head - 12, u + 8, head - 5, z + 1, i % 3 === 0 ? GOLD : 0xbbc2bf);
     }
+    if (crowd) paintCrowd(iso, crowd, extent, i, head - 5, z + 1);
   }
   if (level === 1) return buf;
   const roof = 69 + (level - 2) * 8;

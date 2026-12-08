@@ -8,15 +8,18 @@
 // it after the facilities render; it rebuilds itself when the week, facilities or
 // the squad's injury/morale bands change.
 import Phaser from 'phaser';
-import { DEFAULT_PLAYER_COLORS, GRID_H, GRID_W, TILE_H } from '../config';
+import { DEFAULT_PLAYER_COLORS, TILE_H } from '../config';
 import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds';
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
-import { getState } from '../core/state';
+import { getState, type Fixture, type GameState } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
 import { awayPlayerIds } from '../systems/playerAvailability';
+import { resolveLineup } from '../systems/lineup';
 import { kitFromColors, type Kit } from '../art/match/kit';
+import { resolveKits } from '../art/match/kitClash';
+import type { StandCrowd } from '../art/grounds/clubPitch';
 import { drawBall } from '../art/match/props';
 import { toTexture } from '../art/pixel';
 import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W } from '../art/grounds/manager';
@@ -31,6 +34,8 @@ import {
   type PersonKind,
 } from '../art/grounds/people';
 import { planLife, type Dir, type LifeAgent, type Stop } from '../world/groundsLife';
+import { groundsMatchWeek, type GroundsMatchWeek } from '../world/groundsMatchWeek';
+import { GroundsOccasion } from './groundsOccasion';
 
 const CHAR_LAYER = 2;
 const WALK_SPEED = 80; // px/s — an amble; the manager's tap-to-move is 120
@@ -43,6 +48,8 @@ interface Hooks {
   scene: Phaser.Scene;
   walkGrid: () => WalkGrid;
   cellToWorld: (gx: number, gy: number) => { x: number; y: number };
+  crowd: (crowd: StandCrowd | undefined) => void;
+  dusk: () => Phaser.GameObjects.GameObject;
 }
 
 interface Live {
@@ -74,9 +81,13 @@ export class GroundsLife {
   private passers: Live[] = [];
   private passingBall: Phaser.GameObjects.Image;
   private passingClock = 0;
+  private occasion: GroundsOccasion;
+  private occasionKey = '';
+  private preview: GroundsMatchWeek | undefined;
 
   constructor(private readonly h: Hooks) {
     this.ensureProps();
+    this.occasion = new GroundsOccasion({ ...h, atlas: look => this.ensureAtlas(look) });
     if (!h.scene.textures.exists(TRAINING_BALL)) toTexture(h.scene, TRAINING_BALL, drawBall());
     this.passingBall = h.scene.add.image(0, 0, TRAINING_BALL).setScale(0.55).setVisible(false);
     // Registered after GroundsScene's own handlers, so walk-grid blocking is up to date.
@@ -93,6 +104,7 @@ export class GroundsLife {
   destroy(): void {
     for (const off of this.offs) off();
     this.offs = [];
+    this.occasion.destroy();
     this.clear();
     this.passingBall.destroy();
     for (const key of this.atlases) if (this.h.scene.textures.exists(key)) this.h.scene.textures.remove(key);
@@ -101,50 +113,69 @@ export class GroundsLife {
 
   // ── Planning ──
 
-  private currentSignature(): string {
-    const s = getState();
-    const facs = s.facilities.map((f) => `${f.id}:${f.defId}@${f.x},${f.y}`).join('|');
-    const away = awayPlayerIds(s);
+  private currentSignature(s: GameState, away: ReadonlySet<string>, fixture: Fixture | undefined): string {
+    const facs = s.facilities.map((f) => `${f.id}:${f.defId}:${f.level}@${f.x},${f.y}`).join('|');
     const squad = s.squad.filter(p => !away.has(p.id))
-      .map((p) => `${p.id}${p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : ''}`).join(',');
+      .map((p) => `${p.id}${p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : ''}${p.suspendedWeeks ? 's' : ''}`).join(',');
     // The kit design (#79) re-dresses the cast when it changes.
     const kit = s.kit ? `${s.kit.pattern}${s.kit.trim}` : '';
-    return `${s.season}/${s.week}/${this.matchWeek() ? 1 : 0}/${facs}/${squad}/${kit}`;
+    const tie = fixture ? [fixture.competitionId, fixture.id ?? fixture.round, fixture.homeId, fixture.awayId, !!fixture.result, !!fixture.unplayed].join('/') : '';
+    const opposition = s.league.clubs.find(c => c.id === (fixture?.homeId === s.clubId ? fixture.awayId : fixture?.homeId));
+    return JSON.stringify([s.season, s.week, tie, facs, squad, kit, opposition?.colors, s.reputation,
+      s.lineup.starters, s.lineup.bench, s.eventDeck.flags]);
   }
 
-  private matchWeek(): boolean {
+  /** The local playtest uses the same cast as the career, without changing any save. */
+  previewMatchWeek(kind: 'home' | 'away' | 'final' | 'auto'): void {
+    if (!import.meta.env.DEV) return;
     const s = getState();
-    return getCurrentFixture(s, 'player')?.homeId === s.clubId;
-  }
-
-  private kit(): Kit {
-    const s = getState();
-    const club = s.league.clubs.find((c) => c.id === s.clubId);
-    return kitFromColors(club?.colors ?? FALLBACK_COLORS, s.clubId);
+    const opponentId = s.league.clubs.find(c => c.id !== s.clubId)?.id ?? 'visitor';
+    this.preview = kind === 'auto' ? undefined : kind === 'away' ? { kind, opponentId }
+      : { kind, opponentId, occupancy: kind === 'home' ? 0.25 : 0.94 };
+    this.signature = '';
+    this.occasionKey = '';
+    this.refresh();
   }
 
   private refresh(): void {
-    const sig = this.currentSignature();
+    const s = getState();
+    const away = awayPlayerIds(s);
+    const fixture = getCurrentFixture(s, s.clubId);
+    const sig = this.currentSignature(s, away, fixture);
     if (sig === this.signature) return;
     this.signature = sig;
     this.clear();
-    const s = getState();
-    const away = awayPlayerIds(s);
+    const week = this.preview ?? groundsMatchWeek(s, fixture);
+    const available = s.squad.filter(p => !away.has(p.id));
+    const travelling = week.kind === 'away';
+    const club = s.league.clubs.find(c => c.id === s.clubId);
+    const homeColours = club?.colors ?? FALLBACK_COLORS;
+    const kit = kitFromColors(homeColours, s.clubId);
     const agents = planLife({
       season: s.season,
       week: s.week,
       grid: this.h.walkGrid(),
       facilities: s.facilities.map((f) => ({ id: f.id, defId: f.defId, x: f.x, y: f.y })),
-      squad: s.squad.filter(p => !away.has(p.id)),
-      matchWeek: this.matchWeek(),
-      reputation: s.reputation,
-      gate: { x: Math.floor(GRID_W / 2), y: GRID_H - 1 },
-      fieldLanes: PITCH_DRILL_LANES,
-      passPair: PITCH_PASS_PAIR,
-      pitchCoach: PITCH_COACH,
+      squad: travelling ? available.filter(p => p.injuredWeeks > 0) : available,
+      matchWeek: false,
+      ...(!travelling && {
+        fieldLanes: week.kind === 'final' ? PITCH_DRILL_LANES.slice(0, 2) : PITCH_DRILL_LANES,
+        passPair: PITCH_PASS_PAIR,
+        pitchCoach: PITCH_COACH,
+      }),
     });
-    const kit = this.kit();
     for (const a of agents) this.spawn(a, kit);
+
+    const opponent = week.kind !== 'training' ? s.league.clubs.find(c => c.id === week.opponentId) : undefined;
+    const visitor = opponent ? resolveKits({ clubId: s.clubId, colors: homeColours }, { clubId: opponent.id, colors: opponent.colors }).away
+      : kitFromColors(['#942446', '#ead5b9'], 'visitor');
+    const selected = travelling ? resolveLineup(s.lineup, s.squad, away) : undefined;
+    const travellers = selected ? [...selected.starters, ...selected.bench].flatMap(p => p ? [p.id] : []) : [];
+    const visitors = opponent?.squad?.length ? opponent.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks).map(p => p.id)
+      : Array.from({ length: 8 }, (_, i) => `${opponent?.id ?? 'visitor'}-${i}`);
+    const key = `${s.season}/${s.week}/${week.kind}/${week.kind === 'training' ? '' : week.opponentId}`;
+    this.occasion.show(week, kit, visitor, travellers, visitors, this.occasionKey !== key);
+    this.occasionKey = key;
   }
 
   private clear(): void {
@@ -219,7 +250,7 @@ export class GroundsLife {
     this.place(live);
   }
 
-  update(deltaMs: number): void {
+  update(deltaMs: number, timeMs: number): void {
     for (const l of this.live) {
       l.clock += deltaMs;
       if (l.mode === 'walk') this.stepWalk(l, deltaMs);
@@ -227,6 +258,7 @@ export class GroundsLife {
       this.place(l);
     }
     this.updatePass(deltaMs);
+    this.occasion.update(timeMs);
   }
 
   private updatePass(deltaMs: number): void {
