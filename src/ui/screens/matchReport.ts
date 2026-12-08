@@ -830,7 +830,7 @@ export const REPORT_CSS = `
 .nrl-ft-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .nrl-ft-chips[hidden] { display: none; }
 .nrl-ft-potm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); }
-.nrl-ft-face { flex: 0 0 44px; width: 44px; height: 50px; border-radius: 8px; background: var(--nrl-raised); image-rendering: pixelated; }
+.nrl-ft-face { flex: 0 0 44px; width: 44px; height: 50px; border-radius: 8px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-ft-badge {
   flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
   background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-label); font-size: 1.125rem; font-weight: 700;

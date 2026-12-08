@@ -272,7 +272,7 @@ export const PARTS_CSS = `
 .nrl-pcard:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-pcard:active { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
 .nrl-pcard-face { flex: 0 0 34px; background: var(--nrl-raised); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
-.nrl-pcard-face > img { width: 34px; height: 38px; image-rendering: pixelated; }
+.nrl-pcard-face > img { width: 34px; height: 38px; image-rendering: auto; }
 .nrl-pcard-tag { position: absolute; top: 0; left: 27px; padding: 3px 4px; border-radius: 0 0 4px 4px; background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-display); font-size: 0.5625rem; line-height: 1; }
 .nrl-pcard-body { flex: 1 1 auto; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
 .nrl-pcard-name { padding-right: 10px; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }

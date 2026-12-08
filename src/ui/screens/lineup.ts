@@ -120,7 +120,7 @@ const LINEUP_CSS = `
 .nrl-lineup-row:active { background: var(--nrl-raised-hover); }
 .nrl-lineup-row:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
 .nrl-lineup-row[data-injured], .nrl-lineup-row[data-banned], .nrl-lineup-row[data-away] { opacity: 0.55; cursor: default; }
-.nrl-swap-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: pixelated; }
+.nrl-swap-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-lineup-row-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nrl-lineup-row-name { font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-swap-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }

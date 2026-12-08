@@ -326,7 +326,7 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 .nrl-cardpart-mini .nrl-cardpart-band { min-block-size: 0; padding: 2px 3px; font-size: .5625rem; letter-spacing: .03em; }
 .nrl-cardpart-mini .nrl-cardpart-glyph { display: none; }
 .nrl-cardpart-mini .nrl-cardpart-art { min-block-size: 38px; padding: 2px 3px; grid-template-columns: minmax(0, 1fr) auto; }
-.nrl-cardpart-mini .nrl-cardpart-portrait { width: 38px; height: 38px; }
+.nrl-cardpart-mini .nrl-cardpart-portrait { width: 38px; height: 38px; image-rendering: auto; }
 .nrl-cardpart-mini .nrl-cardpart-icon { width: 24px; height: 24px; }
 .nrl-cardpart-mini .nrl-cardpart-pips { gap: 2px; margin: 2px 1px; }
 .nrl-cardpart-mini .nrl-cardpart-pips > span { width: 5px; height: 5px; }

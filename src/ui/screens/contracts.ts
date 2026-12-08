@@ -307,7 +307,7 @@ export const CONTRACTS_CSS = `
 /* The stars sit in their own column; the narrowest sheets fold them under the name instead. */
 .nrl-contract-sub { display: none; }
 .nrl-contract-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.nrl-contract-face { flex: 0 0 auto; width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: pixelated; }
+.nrl-contract-face { flex: 0 0 auto; width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-contract-id > .nrl-contract-who { flex: 1 1 auto; }
 .nrl-contract-name { font-size: 0.875rem; }
 .nrl-contract-rating { white-space: nowrap; }
