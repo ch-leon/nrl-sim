@@ -356,6 +356,22 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const {secondPass:_,leadRead:_read,openSide:_wide,backDoor,...choice}=shape;
       snap.attackShape = {...choice,...(backDoor?{backDoor:{originY:backDoor.originY,caller:{...backDoor.caller},lead:{...backDoor.lead},support:{...backDoor.support}}}:{})};
     }
+    const script = this.scripted;
+    if (script && ph.kind === 'play' && script.side === this.attacking) {
+      const runner = script.men[Math.min(script.step, script.men.length) - 1];
+      const ballRunner = b.kind === 'held' ? b.by : b.kind === 'flight' && b.via === 'pass' ? b.receiver : null;
+      if (runner !== undefined && runner === ballRunner) {
+        const ref = (p: Player) => ({ side: p.side, slot: p.slot, who: p.key });
+        const free = (p: Player) => this.onField(p) && !this.locked(p) && p.subFor === null;
+        const decoys = script.decoys
+          .filter(d => !script.men.includes(d.idx) && free(this.players[d.idx]!))
+          .map(d => ref(this.players[d.idx]!));
+        const nextIndex = script.men[script.step];
+        const next = nextIndex === undefined ? undefined : this.players[nextIndex];
+        snap.setPlay = { runner: ref(this.players[runner]!), decoys,
+          ...(next && next !== this.players[runner] && free(next) ? { next: ref(next) } : {}) };
+      }
+    }
     const contact = this.visualContact;
     if (contact) {
       const c = this.players.find(p => p.key === contact.carrier.who && p.side === contact.carrier.side && p.slot === contact.carrier.slot);

@@ -1,6 +1,4 @@
-// tests/match/view/traitLayer.test.ts — traits you can see (N15.4): a move is drawn
-// only when the event names the trait that fired, it lasts a second, and a
-// Playmaker's line goes through the man on it.
+// tests/match/view/traitLayer.test.ts — trait and ordinary moves on the pitch.
 import { describe, it, expect } from 'vitest';
 import {
   CUT_END_M, CUT_NEAR_M, LAST_LINE_BEATEN, LAST_MEN_BEHIND, TRAIT_FAST_FROM, TRAIT_FAST_HOLD, TRAIT_MOVE_MS, WORKHORSE_TACKLES, TackleTally, TraitRoster,
@@ -78,6 +76,24 @@ describe('trait moves', () => {
     const trailer = { x: 41.2, y: 32, slot: 4 };
     expect(manOnTheLine(from, far, [trailer, near])).toEqual(near);
     expect(CUT_END_M).toBeLessThan(1);
+  });
+
+  it('uses the palmed defender, the actual side of the step and a short cue for an ordinary bust', () => {
+    const runner = { ...players[0]!, who: 'runner' };
+    const defender = { ...players[3]!, who: 'defender' };
+    const duel = { winner: { side: 'home' as const, slot: 6, who: 'runner', name: 'Runner' },
+      loser: { side: 'away' as const, slot: 1, who: 'defender', name: 'Defender' } };
+    expect(traitCuesFor(ev('fend', { duel }), snap([runner, defender]))).toEqual([
+      expect.objectContaining({ kind: 'fend', ordinary: true, other: { side: 'away', slot: 1, x: 42, y: 30 } }),
+    ]);
+    expect(traitCuesFor(ev('break-tackle'), s)).toEqual([expect.objectContaining({ kind: 'drive', ordinary: true })]);
+    for (const lateral of [-1.5, 1.5]) {
+      const moved = snap([{ ...runner, step: { role: 'carrier', startedTick: 10, untilTick: 17, lateral } }]);
+      expect(traitCuesFor(ev('step'), moved)).toEqual([expect.objectContaining({ kind: 'step', ordinary: true, lateral })]);
+      const named = traitCuesFor(ev('step', { trait: 'Dancing Feet' }), moved);
+      expect(named).toEqual([expect.objectContaining({ kind: 'step', lateral })]);
+      expect(named[0]?.ordinary).toBeUndefined();
+    }
   });
 
   it('lasts a second and no longer', () => {

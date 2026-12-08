@@ -8,7 +8,8 @@
 // Last Line (the last man's tackle on a break) and Workhorse (his third tackle
 // in a set, counted here from the tackle events). Jets is the sprint streak
 // (sprintLayer.ts), and Big Boot the kick's own trail (kickLayer.ts). A second
-// or less, then gone. Pure over the events, the snapshot and the sheets: no
+// or less, then gone. Ordinary fends, steps and busts also get a short cue.
+// Pure over the events, the snapshot and the sheets: no
 // dice, nothing the sim reads.
 import type Phaser from 'phaser';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
@@ -45,6 +46,8 @@ export const CUT_NEAR_M = 2.5;
 export const CUT_END_M = 0.4;
 /** The arm, the cut and the shock, in the trait colour (popups.ts TRAIT_COLOR). */
 const MOVE_COLOR = 0xd9a5ff;
+const ORDINARY_COLOR = 0xffe29c;
+const ORDINARY_MOVE_MS = 620;
 const DUST_COLOR = 0xd9c9a3;
 
 export type MoveKind =
@@ -73,6 +76,10 @@ export interface TraitMove {
   y: number;
   /** Which way he faces along the field (+1 towards the right-hand dead-ball line). */
   headX: number;
+  /** A normal contest result with no trait animation or slowdown. */
+  ordinary?: boolean;
+  /** The across-field cut as executed by the carrier. */
+  lateral?: number;
   /** A cut-out: the man he found. */
   to?: { x: number; y: number; slot: number };
   /** A cut-out: the teammate the line passes through, when one stands on it. */
@@ -219,9 +226,8 @@ export function manOnTheLine<T extends { x: number; y: number }>(
 
 /**
  * The move an event draws, or null. Null without a named trait, for a kind
- * with no move, and when the player is not on the snapshot. A fend or a step
- * with no trait credited (the plan, not Don't Argue or Dancing Feet) draws
- * nothing here: the pop-up and the pose already say it happened.
+ * with no move, and when the player is not on the snapshot. Ordinary moves
+ * also use this layer, but do not get the trait's emphasis.
  */
 export function traitMoveFor(e: SimEvent, snap: Snapshot): TraitMove | null {
   if (!e.trait || e.side === undefined || e.slot === undefined) return null;
@@ -279,6 +285,16 @@ export function traitCuesFor(e: SimEvent, snap: Snapshot, roster?: TraitRoster |
   const who = snap.players.find((p) => sameMan(p, e.side!, e.slot!));
   if (!who) return out;
   const at = (kind: MoveKind): TraitMove => ({ kind, side: who.side, slot: who.slot, x: who.x, y: who.y, headX: who.headX || 1 });
+  const openMove = e.kind === 'step' || e.kind === 'fend' ? e.kind : e.kind === 'break-tackle' ? 'drive' : null;
+  if (openMove && !who.binned) {
+    const move = base ?? { ...at(openMove), ordinary: true };
+    if (openMove === 'step' && who.step?.role === 'carrier' && who.step.startedTick === e.tick) move.lateral = who.step.lateral;
+    if (openMove === 'fend') {
+      const defender = flightPlayer(snap, e.duel?.loser ?? e.contact?.defenders[0]);
+      if (defender && defender.side !== who.side) move.other = { x: defender.x, y: defender.y, side: defender.side, slot: defender.slot };
+    }
+    if (!base) out.push(move);
+  }
   const man = (side: Side, slot: number) => {
     const p = snap.players.find((q) => sameMan(q, side, slot));
     return p ? { x: p.x, y: p.y, side: p.side, slot: p.slot } : undefined;
@@ -427,12 +443,13 @@ export class TraitLayer {
     const px = 1 / Math.max(0.25, zoom);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i]!;
-      const a = moveAlpha(this.now - l.born);
+      const age = (this.now - l.born) * (l.move.ordinary ? TRAIT_MOVE_MS / ORDINARY_MOVE_MS : 1);
+      const a = moveAlpha(age);
       if (a <= 0) {
         this.live.splice(i, 1);
         continue;
       }
-      this.draw(l.move, a, px, (this.now - l.born) / TRAIT_MOVE_MS, toWorld, feet);
+      this.draw(l.move, a, px, age / TRAIT_MOVE_MS, toWorld, feet);
     }
   }
 
@@ -444,26 +461,35 @@ export class TraitLayer {
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
   ): void {
-    const at = feet(move.side, move.slot) ?? worldOf(move.x, move.y, toWorld);
+    const origin = worldOf(move.x, move.y, toWorld);
+    const at = move.ordinary ? origin : feet(move.side, move.slot) ?? origin;
     const fwd = facing(move, toWorld);
     const g = this.g;
+    const ink = move.ordinary ? ORDINARY_COLOR : MOVE_COLOR;
     if (move.kind === 'fend') {
-      // The straight arm: out along the way he faces, the palm at the end.
-      const end = { x: at.x + fwd.x * 18 - fwd.y * 6, y: at.y + fwd.y * 18 + fwd.x * 6 - 8 };
-      g.lineStyle(4 * px, MOVE_COLOR, 0.95 * a);
-      g.lineBetween(at.x, at.y - 10, end.x, end.y);
-      g.fillStyle(MOVE_COLOR, 0.9 * a).fillCircle(end.x, end.y, 4 * px);
+      // Pin the contact to the place the palm met the actual defender.
+      const d = move.other && worldOf(move.other.x, move.other.y, toWorld);
+      const start = d ? origin : at;
+      const dx = d ? d.x - start.x : fwd.x * 18 * px;
+      const dy = d ? d.y - start.y : fwd.y * 18 * px;
+      const end = { x: start.x + dx * 0.7, y: start.y + dy * 0.7 - 8 * px };
+      g.lineStyle(4 * px, 0x151c24, 0.75 * a).lineBetween(start.x, start.y - 8 * px, end.x, end.y);
+      g.lineStyle(2 * px, ink, 0.95 * a).lineBetween(start.x, start.y - 8 * px, end.x, end.y);
+      this.burst(end.x, end.y, (4 + 3 * t) * px, 5, ink, 0xffffff, a);
       return;
     }
     if (move.kind === 'step') {
-      // The cut: a sidestep off his line and back onto it.
-      const side = { x: -fwd.y, y: fwd.x };
-      const p0 = { x: at.x - fwd.x * 8, y: at.y - fwd.y * 8 };
-      const p1 = { x: at.x + side.x * 14, y: at.y + side.y * 14 };
-      const p2 = { x: at.x + fwd.x * 16, y: at.y + fwd.y * 16 };
-      g.lineStyle(3 * px, MOVE_COLOR, 0.95 * a);
-      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
-      g.lineBetween(p1.x, p1.y, p2.x, p2.y);
+      if (move.lateral === undefined && move.ordinary) return;
+      const side = worldOf(move.x, move.y + Math.sign(move.lateral ?? 1), toWorld);
+      const dx = side.x - origin.x, dy = side.y - origin.y;
+      const scale = 12 * px / (Math.hypot(dx, dy) || 1);
+      const p0 = { x: origin.x - fwd.x * 8 * px, y: origin.y - fwd.y * 8 * px };
+      const p1 = { x: origin.x + dx * scale, y: origin.y + dy * scale };
+      const p2 = { x: p1.x + fwd.x * 15 * px, y: p1.y + fwd.y * 15 * px };
+      const cut = [p0, p1, p2];
+      g.lineStyle(4 * px, 0x151c24, 0.75 * a).strokePoints(cut, false);
+      g.lineStyle(2 * px, ink, 0.95 * a).strokePoints(cut, false);
+      g.fillStyle(0xffffff, 0.85 * a).fillCircle(p1.x, p1.y, 2 * px);
       return;
     }
     if (move.kind === 'cut-out' && move.to) {
@@ -483,12 +509,14 @@ export class TraitLayer {
     }
     if (move.kind === 'drive') {
       // Through the tackle: dust behind him, a chevron ahead.
-      const back = { x: at.x - fwd.x * 10, y: at.y - fwd.y * 10 };
-      g.fillStyle(DUST_COLOR, 0.55 * a).fillEllipse(back.x, back.y, 14, 6);
-      const tip = { x: at.x + fwd.x * 16, y: at.y + fwd.y * 16 - 4 };
-      g.lineStyle(3 * px, MOVE_COLOR, 0.95 * a);
-      g.lineBetween(tip.x, tip.y, tip.x - fwd.x * 10 + fwd.y * 6, tip.y - fwd.y * 10 - fwd.x * 6);
-      g.lineBetween(tip.x, tip.y, tip.x - fwd.x * 10 - fwd.y * 6, tip.y - fwd.y * 10 + fwd.x * 6);
+      if (!move.ordinary) {
+        const back = { x: at.x - fwd.x * 10, y: at.y - fwd.y * 10 };
+        g.fillStyle(DUST_COLOR, 0.55 * a).fillEllipse(back.x, back.y, 14, 6);
+      }
+      const tip = { x: at.x + fwd.x * 16 * px, y: at.y + (fwd.y * 16 - 4) * px };
+      g.lineStyle(2 * px, ink, 0.95 * a);
+      g.lineBetween(tip.x, tip.y, tip.x + (-fwd.x * 10 + fwd.y * 6) * px, tip.y + (-fwd.y * 10 - fwd.x * 6) * px);
+      g.lineBetween(tip.x, tip.y, tip.x + (-fwd.x * 10 - fwd.y * 6) * px, tip.y + (-fwd.y * 10 + fwd.x * 6) * px);
       return;
     }
     if (move.kind === 'hit') {

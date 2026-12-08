@@ -42,6 +42,7 @@ import { HALF_BREAK, shownBreak } from './lineBreak';
 import { KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
+import { SetPlayLayer } from './setPlayLayer';
 import { DuelTimeline } from './duels';
 import { DuelLayer } from './duelLayer';
 import type { PopupView } from './popups';
@@ -317,6 +318,7 @@ export class LivePlayback {
   private readonly traits: TraitLayer;
   /** Line-break flash and the driven tackle's dust (N15.6). */
   private readonly contest: ContestLayer;
+  private readonly setPlayInk: SetPlayLayer;
   private readonly duels = new DuelTimeline();
   private readonly duelLayer: DuelLayer;
   private readonly recorder: MatchRecorder;
@@ -381,6 +383,7 @@ export class LivePlayback {
     this.traits = new TraitLayer(scene, DEPTH_POPUP - 0.5);
     this.traits.setRoster(new TraitRoster({ home, away }));
     this.contest = new ContestLayer(scene, DEPTH_POPUP - 3);
+    this.setPlayInk = new SetPlayLayer(scene, (fx, fy) => scene.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(scene, DEPTH_POPUP - 3);
     this.speed = playbackSpeedOf(opts.speed);
     opts.voice?.setSpeed(this.speed);
@@ -926,6 +929,10 @@ export class LivePlayback {
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
     const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.runner.cur;
+    this.setPlayInk.update(shown, zoom, (side, slot) => {
+      const a = this.scene.players[side][slot];
+      return a ? { x: a.sprite.x, y: a.groundY ?? a.sprite.y } : null;
+    });
     if (this.replay) this.duelLayer.clear();
     else this.duelLayer.update(deltaMs, zoom, shown, (side, slot) => {
       const actor = this.scene.players[side][slot];
@@ -949,6 +956,7 @@ export class LivePlayback {
     this.kickLayer.destroy();
     this.traits.destroy();
     this.contest.destroy();
+    this.setPlayInk.destroy();
     this.duelLayer.destroy();
   }
 
@@ -1003,7 +1011,7 @@ export class LivePlayback {
         this.kicks.event(e, cur);
         // At ×4 and ×8 a one-second move is gone before it can be read. Ease the match; the mark also holds longer.
         const cue = this.traits.note(e, cur);
-        if (cue && this.runner.speed >= TRAIT_FAST_FROM) this.runner.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
+        if (cue && !cue.ordinary && this.runner.speed >= TRAIT_FAST_FROM) this.runner.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
         // A cue that earns a beat its own event lacks (Last Line's held frame): note() asks for one only when the moment has none.
         if (cue?.tier && playImpact(cue.tier, { runner: this.runner, camera: this.scene.cameras.main })) this.closeupUntil = this.now + CLOSEUP_MS;
         this.contest.note(e, cur);
@@ -1115,7 +1123,8 @@ export class LivePlayback {
 
   /** One replayed tick: its kicks and trait moves, on the replay's own watch. */
   private feedReplay(snap: Snapshot): void {
-    for (const e of snap.events) {
+    for (const sim of snap.events) {
+      const e = shownBreak(sim, snap);
       this.replayKicks.event(e, snap);
       this.traits.note(e, snap);
       this.contest.note(e, snap);
