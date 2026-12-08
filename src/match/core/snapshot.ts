@@ -19,6 +19,12 @@ export interface AttackShapeSnap {
   kind: 'spread' | 'pod' | 'edge' | 'back-door'; side: Side; dir: 1 | -1; edge: 1 | -1; startedTick: number; linkSlot?: 4 | 5;
   backDoor?: { caller: ContactPlayer; lead: ContactPlayer; support: ContactPlayer; originY: number };
 }
+/** Players in a launched move. The runner is carrying the ball or is the target of the actual pass. */
+export interface SetPlaySnap {
+  runner: ContactPlayer;
+  next?: ContactPlayer;
+  decoys: ContactPlayer[];
+}
 /** A pass motion on an open-play carry. The held ball stays with the carrier. */
 export interface DummyPassSnap {
   carrier: ContactPlayer;
@@ -248,6 +254,7 @@ export interface Snapshot {
   interchangeExits?: InterchangeExit[];
   /** Actual structure prepared during contact (or a standalone PTB); renderers still use real positions. */
   attackShape?: AttackShapeSnap;
+  setPlay?: SetPlaySnap;
   /** The ordinary dummy-half's committed intended recipient, before release. Interceptions/spills can prevent the catch. */
   passCall?: { from: ContactPlayer; to: ContactPlayer; startedTick: number; releasesTick: number };
   tick: number;

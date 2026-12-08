@@ -16,6 +16,7 @@ import { toFieldPt } from '../core/field';
 import { BreakClock } from '../view/walkOff';
 import { PopupLayer } from '../view/popupLayer';
 import { ContestLayer } from '../view/contestLayer';
+import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor, type PopupView } from '../view/popups';
@@ -50,6 +51,7 @@ export class LabScene extends MatchScene {
   private view: LiveView | null = null;
   private popups: PopupLayer | null = null;
   private contest: ContestLayer | null = null;
+  private setPlayInk: SetPlayLayer | null = null;
   private duelLayer: DuelLayer | null = null;
   private duelSim: MatchSim | null = null;
   private traits: TraitLayer | null = null;
@@ -85,6 +87,7 @@ export class LabScene extends MatchScene {
     this.view = new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
     this.contest = new ContestLayer(this, DEPTH_POPUP - 3);
+    this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(this, DEPTH_POPUP - 3);
     this.traits = new TraitLayer(this, DEPTH_POPUP - 0.5);
     this.traits.setRoster(new TraitRoster({ home: this.sheets.home, away: this.sheets.away }));
@@ -125,6 +128,8 @@ export class LabScene extends MatchScene {
       this.popups = null;
       this.contest?.destroy();
       this.contest = null;
+      this.setPlayInk?.destroy();
+      this.setPlayInk = null;
       this.duelLayer?.destroy();
       this.duelLayer = null;
       this.duelSim = null;
@@ -150,7 +155,7 @@ export class LabScene extends MatchScene {
       this.contest?.note(e, r.cur);
       // The trait cues (#654): the same layer a real match draws, so the lab can sign each one off.
       const cue = this.traits?.note(e, r.cur);
-      if (cue && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
+      if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
       const p = popupFor(e);
       if (p && e.side !== undefined && e.slot !== undefined) {
@@ -214,6 +219,10 @@ export class LabScene extends MatchScene {
     const cam = this.cameras.main;
     // The layers are screen-sized in CSS px: they take the camera's zoom in CSS terms (#627).
     const zoom = cssZoom(cam);
+    this.setPlayInk?.update(r.cur, zoom, (side, slot) => {
+      const a = this.players[side][slot];
+      return a ? { x: a.sprite.x, y: a.groundY } : null;
+    });
     const v = cam.worldView;
     const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
     this.popups?.update(delta, zoom, feet, view);
@@ -241,5 +250,7 @@ export class LabScene extends MatchScene {
     if (sim === this.duelSim) return;
     this.duelSim = sim;
     this.duelLayer?.clear();
+    this.traits?.clear();
+    this.contest?.clear();
   }
 }

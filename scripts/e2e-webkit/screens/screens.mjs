@@ -612,14 +612,22 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   // Popups: the player page, the kit designer, a rival's squad, a decision card.
   await step('popup-player', async (rec) => {
     await openNav(page, 'squad');
+    const thumbnail = await page.locator('.nrl-screen-region [data-player-open] .nrl-squad-face').first().getAttribute('src');
     await tap('.nrl-screen-region [data-player-open] .nrl-row-name');
     await page.waitForSelector('[data-player-page]');
     // No ✕ (Broadcast Quiet): ◂ SQUAD is its one way out.
     // SuperCOOKED 35–37: Stats first; the deals on the Deal tab.
     const out = await check(rec, { box: '.nrl-player-modal', rows: '.nrl-player-stats .nrl-statrow', card: '.nrl-player-stats', exit: '.nrl-player-modal [data-back]',
-      primary: ['[data-player-tab="traits"]', '[data-player-tab="deal"]', '[data-player-tab="record"]'] }, null);
+      primary: ['[data-player-tab="traits"]', '[data-player-tab="deal"]', '[data-player-tab="record"]'] }, null) ?? [];
+    out.push(...await page.locator('.nrl-player-portrait').evaluate(async (img, thumbnail) => {
+      await img.decode();
+      const problems = [];
+      if (img.getAttribute('src') !== thumbnail) problems.push('Squad and player page use different portraits');
+      if (img.getBoundingClientRect().width <= 40) problems.push('player page portrait is missing or too small');
+      return problems;
+    }, thumbnail));
     await tap('[data-player-tab="deal"]');
-    return [...(out ?? []), ...await reachProblems(page, '.nrl-player-modal', ['[data-player-action="renew"]', '[data-player-action="release"]'])];
+    return [...out, ...await reachProblems(page, '.nrl-player-modal', ['[data-player-action="renew"]', '[data-player-action="release"]'])];
   });
   // #538: the temporary Potential line also fits a phone on its side, without a redesign.
   await step('popup-player-potential-667x375', async () => {

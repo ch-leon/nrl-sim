@@ -29,7 +29,8 @@ export function logoTapCounter(): (at: number) => boolean {
  * Listen for the gesture on `logo`. A plain click listener: no role, no cursor, no focus, so the
  * logo does not look like a control; TITLE_CSS stops text selection, the callout and double-tap
  * zoom on it. Once the entry is unlocked, taps do nothing; with the build switch off
- * (VITE_DEV_SETTINGS=0) they always do nothing, so a launch build has no way in but ?labs=1.
+ * (VITE_DEV_SETTINGS=0) they always do nothing, though ?labs=1 still shows the page. A release
+ * build (VITE_RELEASE, labs/flags.ts releaseBuild) turns the switch off and shuts ?labs=1 too.
  */
 export function watchLogoTaps(logo: HTMLElement, now: () => number = Date.now): void {
   const tap = logoTapCounter();

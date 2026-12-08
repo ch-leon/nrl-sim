@@ -6,8 +6,14 @@
 // The Settings entry needs the build switch (on unless VITE_DEV_SETTINGS is 0, see
 // devSettingsFrom) and, since Leon's testing build (8 Dec 2026), five quick taps on
 // the title's logo on this device (DEV_SETTINGS_UNLOCK_KEY, its own key, outside this
-// JSON). Neither is written into this key, so turning the switch off before launch
-// hides the entry again for anyone who never opened ?labs=1.
+// JSON). Neither is written into this key, so turning the switch off hides the entry
+// again for anyone who never opened ?labs=1.
+//
+// A release build (VITE_RELEASE, see releaseFrom) has no way in at all: ?labs=1, a
+// stored page, a playtest career's marker and the logo taps are all ignored, and every
+// experiment, override, field length and commentary choice reads as its default.
+// releaseBuild() is that one rule; main.ts and fx/pwa.ts ask it before booting #lab,
+// #artlab or the ?e2e hooks.
 /// <reference types="vite/client" />
 import { browserStorage } from '../core/storage/local';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
@@ -77,6 +83,24 @@ export function labsVisibleFrom(search: string, stored: unknown): boolean {
 /** Build env the Developer settings switch reads (`import.meta.env` in the game). */
 export interface DevSettingsEnv {
   VITE_DEV_SETTINGS?: string;
+  VITE_RELEASE?: string;
+}
+
+/**
+ * A release build (the production site): `VITE_RELEASE` is `1`, `true`, `on` or `yes`.
+ * Unset (or anything else) is a testing build, exactly as before the switch.
+ */
+export function releaseFrom(env: DevSettingsEnv): boolean {
+  const v = (env.VITE_RELEASE ?? '').trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'on' || v === 'yes';
+}
+
+/**
+ * This is a release build: Developer settings and every developer back door are shut,
+ * whatever the address or storage says. Read on each call so a test can stub the env.
+ */
+export function releaseBuild(): boolean {
+  return releaseFrom({ VITE_RELEASE: import.meta.env.VITE_RELEASE });
 }
 
 /**
@@ -89,9 +113,25 @@ export function devSettingsFrom(env: DevSettingsEnv): boolean {
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
 }
 
-/** This build shows the Settings entry. Read on each call so a test can stub the env. */
+/** This build shows the Settings entry. Never in a release build. Read on each call so a test can stub the env. */
 export function devSettingsBuildOn(): boolean {
-  return devSettingsFrom({ VITE_DEV_SETTINGS: import.meta.env.VITE_DEV_SETTINGS });
+  return !releaseBuild() && devSettingsFrom({ VITE_DEV_SETTINGS: import.meta.env.VITE_DEV_SETTINGS });
+}
+
+/**
+ * Which dev tool the address boots instead of the game: `#artlab`, the match lab
+ * (`isLabHash`, passed in so this file does not pull in the lab), or none. Always
+ * none in a release build, where the normal game boots.
+ */
+export function devBootTarget(hash: string, isLabHash: (hash: string) => boolean): 'artlab' | 'lab' | null {
+  if (releaseBuild()) return null;
+  if (hash === '#artlab') return 'artlab';
+  return isLabHash(hash) ? 'lab' : null;
+}
+
+/** `?e2e` installs the window.__nrl* hooks for the end-to-end scripts. Never in a release build. */
+export function e2eHooksOn(search: string): boolean {
+  return !releaseBuild() && new URLSearchParams(search).has('e2e');
 }
 let cached: LabsState | null = null;
 function state(): LabsState {
@@ -99,12 +139,23 @@ function state(): LabsState {
     let raw: string | null = null;
     try { raw = browserStorage()?.getItem(LABS_KEY) ?? null; } catch { /* Storage blocked. */ }
     cached = readLabs(raw);
-    if (labsVisibleFrom(typeof location === 'undefined' ? '' : location.search, raw)) {
+    // A release build never takes ?labs=1, nor writes it down.
+    if (!releaseBuild() && labsVisibleFrom(typeof location === 'undefined' ? '' : location.search, raw)) {
       cached.visible = true;
       persist();
     }
   }
   return cached;
+}
+/**
+ * What applies on this page. In a release build only the hints seen: every developer
+ * field (page shown, experiments, overrides, field length, commentary, the playtest
+ * career's marker) reads as unset, whatever is stored. Readers use this; the setters
+ * below refuse in a release build.
+ */
+function applied(): LabsState {
+  const s = state();
+  return releaseBuild() ? { ...empty(), hintsSeen: s.hintsSeen } : s;
 }
 /** Write the value; false when it did not land (storage full or blocked). */
 function persist(): boolean {
@@ -117,16 +168,18 @@ function persist(): boolean {
   } catch { return false; /* Local session still works. */ }
 }
 /** The old unlock: ?labs=1 was opened here, or a playtest career is on (its way back is here). */
-export function labsVisible(): boolean { const s = state(); return s.visible || s.testCareer !== undefined; }
+export function labsVisible(): boolean { const s = applied(); return s.visible || s.testCareer !== undefined; }
 /**
  * Five quick taps on the title's logo showed Developer settings on this device (Leon, 8 Dec 2026).
  * Read from storage on each call; false when storage is blocked.
  */
 export function devSettingsUnlocked(): boolean {
+  if (releaseBuild()) return false;
   try { return browserStorage()?.getItem(DEV_SETTINGS_UNLOCK_KEY) === '1'; } catch { return false; }
 }
 /** Show (the logo taps) or hide (Hide developer settings) the entry. Touches no other value. */
 export function setDevSettingsUnlocked(on: boolean): void {
+  if (releaseBuild()) return;
   try {
     const s = browserStorage();
     if (on) s?.setItem(DEV_SETTINGS_UNLOCK_KEY, '1');
@@ -141,27 +194,28 @@ export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn(
 /** What the page sets applies: this build, or the old unlock. Not the logo unlock, so hiding the entry changes nothing. */
 function devSettingsApply(): boolean { return devSettingsBuildOn() || labsVisible(); }
 export function experimentOn(id: string): boolean {
-  const s = state();
+  const s = applied();
   // A stored experiment stays inert while the page is hidden and the build switch is off.
   return (s.visible || devSettingsBuildOn()) && s.on[id] === true;
 }
-export function setExperiment(id: string, on: boolean): void { state().on[id] = on; persist(); }
+export function setExperiment(id: string, on: boolean): void { if (releaseBuild()) return; state().on[id] = on; persist(); }
 export function commentaryMode(): CommentaryMode {
-  return devSettingsApply() ? state().commentary ?? 'off' : 'off';
+  return devSettingsApply() ? applied().commentary ?? 'off' : 'off';
 }
 export function setCommentaryMode(mode: CommentaryMode): void {
+  if (releaseBuild()) return;
   const s = state();
   if (mode === 'off') delete s.commentary;
   else s.commentary = mode;
   persist();
 }
 export function fieldLengthPreference(): FieldLength {
-  const s = state();
+  const s = applied();
   return (s.visible || s.testCareer !== undefined || devSettingsBuildOn()) ? s.fieldLength ?? DEFAULT_FIELD_LENGTH : DEFAULT_FIELD_LENGTH;
 }
 /** Roll back an unsaved choice: physics must agree with the setting after reload. */
 export function setFieldLengthPreference(length: FieldLength): boolean {
-  if (!isFieldLength(length)) return false;
+  if (releaseBuild() || !isFieldLength(length)) return false;
   const previous = state();
   cached = { ...previous };
   if (length === DEFAULT_FIELD_LENGTH) delete cached.fieldLength;
@@ -172,13 +226,13 @@ export function setFieldLengthPreference(length: FieldLength): boolean {
 }
 /** A developer override (#519): while the page is unlocked, or while this build shows it. Off until switched on. */
 export function overrideOn(id: string): boolean {
-  const s = state();
+  const s = applied();
   return (labsVisible() || devSettingsBuildOn()) && s.overrides?.[id] === true;
 }
 
 /** An override, experiment, short field or playtest career is actually on. The entry being listed is not. */
 function developerChangesOn(): boolean {
-  const s = state();
+  const s = applied();
   if (s.testCareer !== undefined) return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
   if (Object.values(s.on).some((v) => v === true)) return true;
@@ -189,19 +243,24 @@ function developerChangesOn(): boolean {
  * Analytics treats this browser as Labs. With the build switch on, only
  * `developerChangesOn` does — seeing the entry does not. `?labs=1` is the
  * analytics guard's own URL check. With the switch off, today's rule: the page
- * having been shown, or a playtest career.
+ * having been shown, or a playtest career. In a release build nothing stored
+ * counts, so this is false: a player there is a normal player. The guard's own
+ * `?labs=1` URL check still keeps that one page load out (a release player has
+ * no reason to type it, and the team checking the site does).
  */
 export function labsBlocksAnalytics(): boolean {
   if (!devSettingsBuildOn()) return labsVisible();
   return developerChangesOn();
 }
 export function setOverride(id: string, on: boolean): void {
+  if (releaseBuild()) return;
   const s = state();
   s.overrides = { ...s.overrides, [id]: on };
   persist();
 }
 /** Experiments and overrides off and the page hidden; hints seen and the playtest career's marker stay (the reset flow clears that one). */
 export function turnAllOff(): void {
+  if (releaseBuild()) return;
   const s = state();
   cached = { ...empty(), hintsSeen: [...s.hintsSeen], ...(s.testCareer ? { testCareer: s.testCareer } : {}) };
   persist();
@@ -212,9 +271,10 @@ export function markHintSeen(id: string): void {
   persist();
 }
 /** The playtest career on this browser, or null when the normal careers are in use (#519). */
-export function testCareer(): TestCareerMarker | null { return state().testCareer ?? null; }
+export function testCareer(): TestCareerMarker | null { return applied().testCareer ?? null; }
 /** Set or clear the playtest career's marker. False when it did not land, so a switch must not go ahead. */
 export function setTestCareer(marker: TestCareerMarker | null): boolean {
+  if (releaseBuild()) return false;
   const s = state();
   if (marker) s.testCareer = { ...marker };
   else {
@@ -247,7 +307,7 @@ export function developerSession(): DeveloperSession | null {
   if (devSettingsBuildOn()) {
     if (!developerChangesOn()) return null;
   } else if (!labsVisible()) return null;
-  const s = state();
+  const s = applied();
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
   const experiments = on(s.on);
   if (commentaryMode() !== 'off') experiments.push('spoken-commentary');

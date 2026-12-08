@@ -6,7 +6,7 @@
 // draws. Pure over the event and the snapshot: no dice, nothing the sim reads.
 import type Phaser from 'phaser';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
-import { toFieldPt } from '../core/field';
+import { FIELD_WIDTH, toFieldPt } from '../core/field';
 
 /** How long a mark stays up, real ms. */
 export const CONTEST_MS = 800;
@@ -19,6 +19,7 @@ export const BREAK_SPAN_M = 12;
 
 const DUST_COLOR = 0xd9c9a3;
 const BREAK_COLOR = 0xfff2b0;
+const BREAK_GAP_M = 2.2;
 
 export type ContestKind = 'dust' | 'break';
 
@@ -132,14 +133,21 @@ export class ContestLayer {
     const g = this.g;
     const at = feet(mark.side, mark.slot) ?? worldOf(mark.x, mark.y, toWorld);
     if (mark.kind === 'break') {
-      // On the line where he went through. His feet have already left it.
+      // Leave a gap where the carrier split the line, with the open side of
+      // the marks facing upfield. Pin both halves to the spot he went through.
       const half = BREAK_SPAN_M / 2;
-      const onLine = worldOf(mark.x, mark.y, toWorld);
-      const left = worldOf(mark.x, mark.y - half, toWorld);
-      const right = worldOf(mark.x, mark.y + half, toWorld);
-      g.lineStyle(7 * px, 0xffffff, 0.35 * a).lineBetween(left.x, left.y, right.x, right.y);
-      g.lineStyle(3 * px, BREAK_COLOR, 0.95 * a).lineBetween(left.x, left.y, right.x, right.y);
-      g.fillStyle(0xffffff, 0.9 * a).fillCircle(onLine.x, onLine.y, 4 * px);
+      const dir = Math.sign(mark.headX);
+      for (const side of [-1, 1]) {
+        const edge = Math.max(0, Math.min(FIELD_WIDTH, mark.y + side * half));
+        const inside = mark.y + side * BREAK_GAP_M;
+        if ((edge - inside) * side <= 0) continue;
+        const out = worldOf(mark.x, edge, toWorld);
+        const inLine = worldOf(mark.x, inside, toWorld);
+        const tip = worldOf(mark.x + dir * 1.3, inside, toWorld);
+        const wing = [out, inLine, tip];
+        g.lineStyle(5 * px, 0x151b22, 0.75 * a).strokePoints(wing, false);
+        g.lineStyle(2.4 * px, BREAK_COLOR, 0.9 * a).strokePoints(wing, false);
+      }
       return;
     }
     // Dust a metre behind him: the shove the sim already drove.

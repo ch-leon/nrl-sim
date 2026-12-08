@@ -204,9 +204,14 @@ describe('the launch and the script (plan §3.3)', () => {
       expect(launch.player).toBe(sim.man('home', 5).name); // the halfback calls it
       expect(launch.text).toMatch(/calls the block play/);
       expect(sim.script?.men.map((i) => i % 9)).toEqual([5, 8]);
+      expect(sim.snapshot().setPlay).toMatchObject({
+        runner: { side: 'home', slot: 5 }, next: { side: 'home', slot: 8 }, decoys: [{ side: 'home', slot: 7 }],
+      });
       let took = -1;
       while (sim.tick < launch.tick + 80 && took < 0) {
         sim.step();
+        const picture = sim.snapshot();
+        if (picture.setPlay && picture.ball.flight) expect(picture.setPlay.runner).toEqual(picture.ball.flight.receiver);
         const h = sim.holderNow();
         if (h && h.side === 'home' && h.slot === 8) took = sim.tick;
       }
@@ -217,6 +222,7 @@ describe('the launch and the script (plan §3.3)', () => {
       expect(took).toBeGreaterThan(launch.tick);
       expect(sim.playsRun.launched.home).toBeGreaterThan(1);
       expect(sim.playsRun.launched.away).toBe(0);
+      if (sim.phaseKind === 'play') expect(sim.snapshot().setPlay?.runner.slot).toBe(8);
       checked = true;
     }
     expect(checked).toBe(true);

@@ -1348,15 +1348,6 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 .nrl-hub-chips > * { flex-shrink: 0; }
 .nrl-hub-chips:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 body.nrl-match-active .nrl-hub-chips { display: none; }
-.nrl-fit-grounds {
-  position: absolute;
-  left: calc(12px + var(--nrl-safe-l));
-  bottom: calc(var(--nrl-nav-h, 0px) + 10px);
-  z-index: 38;
-  pointer-events: auto;
-}
-body.nrl-match-active .nrl-fit-grounds,
-#ui-root:has(> .nrl-screen-region) .nrl-fit-grounds { display: none; }
 .nrl-summary-pick { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .nrl-summary-pick .nrl-btn { min-height: 44px; }
 
@@ -2019,7 +2010,7 @@ body:has(.nrl-placebar:not([hidden])) .nrl-hub-chips { visibility: hidden; }
 /* Rename is the field's own outlined button; Save kit stays the screen's one primary. */
 .nrl-kit .nrl-rename-row > .nrl-btn { flex: 0 0 auto; padding: 0 14px; }
 .nrl-kit .nrl-btn.nrl-rename-save, .nrl-kit-actions .nrl-btn:not(.nrl-btn-primary) { background: transparent; color: var(--nrl-text); border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); }
-.nrl-kit-sprite { width: 72px; height: 77px; image-rendering: pixelated; }
+.nrl-kit-sprite { width: 72px; height: 77px; object-fit: contain; image-rendering: pixelated; }
 .nrl-kit-portrait { width: 60px; image-rendering: pixelated; }
 .nrl-kit-controls { flex: 1 1 16rem; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-kit-label { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); margin: 6px 0 4px; }
