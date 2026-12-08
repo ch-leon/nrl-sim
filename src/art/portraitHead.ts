@@ -1,6 +1,7 @@
 import { PixelBuffer, mix, shade } from './pixel';
 import { OUTLINE, type Kit } from './match/kit';
-import { paintHeadwear, type HeadLook } from './prototype/head';
+import type { HeadLook } from './prototype/head';
+import { paintPortraitHair } from './portraitHair';
 
 export const MOUTHS = ['closed', 'smirk', 'parted', 'smile'] as const;
 export type Mouth = typeof MOUTHS[number];
@@ -38,7 +39,7 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
   b.set(28, 19, skin); // The near ear sits within the cheek edge.
   b.set(28, 20, shadow);
 
-  paintHeadwear(b, look, kit, 'front', 0, 2);
+  paintPortraitHair(b, look, kit);
 
   // Keep the far eye narrower and centre both pupils for a straight-ahead gaze.
   const brow = mix(shadow, look.hair, .68);
