@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, skipFromPill, setMatchSpeed, setupStep } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
- *   - Settings shows Developer settings with no `?labs=1` (the build switch is on). Nothing
+ *   - Settings shows Developer settings with no `?labs=1` (the build switch is on, and the
+ *     title-logo unlock is set before load: unlockDevSettings). Nothing
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
  *     The page has its Screens, Playtest career, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
@@ -26,6 +27,8 @@ export async function runDevSettings(browser) {
   mkdirSync(OUT, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
   await ctx.addInitScript(closeWeekSummary);
+  // As after five quick taps on the title logo; runDevUnlock walks the taps themselves.
+  await ctx.addInitScript(unlockDevSettings);
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -51,7 +54,7 @@ export async function runDevSettings(browser) {
       const panel = document.querySelector('.nrl-labs-panel');
       const problems = [];
       const heads = [...panel.querySelectorAll('h2, h3')].map((h) => h.textContent);
-      if (heads.join('|') !== 'Developer settings|Screens|Playtest career|Experiments|Reset') problems.push(`headings ${heads.join('|')}`);
+      if (heads.join('|') !== 'Developer settings|Screens|Playtest career|Experiments|Reset|Hide') problems.push(`headings ${heads.join('|')}`);
       for (const t of panel.querySelectorAll('button, label, select')) {
         const r = t.getBoundingClientRect();
         if (r.height < 44 - 0.5) problems.push(`"${t.textContent.slice(0, 24)}" is ${r.height.toFixed(1)}px tall`);

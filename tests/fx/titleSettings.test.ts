@@ -5,6 +5,7 @@ import { captureInstallPrompt } from '../../src/fx/pwa';
 import { closeModal, getRoot } from '../../src/ui/dom';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from '../ui/stubDom';
+import { unlockDevSettings } from '../labs/unlock';
 
 beforeEach(() => {
   stubDocument();
@@ -19,6 +20,7 @@ afterEach(() => {
 
 it('opens without a career and closes back to the title host', () => {
   vi.stubEnv('VITE_DEV_SETTINGS', '1');
+  unlockDevSettings();
   expect(state.hasCareer()).toBe(false);
   const getState = vi.spyOn(state, 'getState');
   const host = getRoot() as unknown as StubNode;
@@ -40,6 +42,22 @@ it('opens without a career and closes back to the title host', () => {
   modal.querySelector('.nrl-screen-x')!.click();
   expect(onRemove).toHaveBeenCalledOnce();
   expect(host.children).toEqual([title]);
+});
+
+it('leaves Developer settings out until the title logo unlocks it on this device', () => {
+  vi.stubEnv('VITE_DEV_SETTINGS', '1');
+  const host = getRoot() as unknown as StubNode;
+  openTitleSettings();
+  expect(host.querySelector('.nrl-labs-open')).toBeNull();
+  closeModal();
+  unlockDevSettings();
+  openTitleSettings();
+  expect(host.querySelector('.nrl-labs-open')).not.toBeNull();
+  closeModal();
+  // The build switch off keeps it hidden whatever the logo did.
+  vi.stubEnv('VITE_DEV_SETTINGS', '0');
+  openTitleSettings();
+  expect(host.querySelector('.nrl-labs-open')).toBeNull();
 });
 
 it('offers installation on the title when the browser supplies a prompt', () => {

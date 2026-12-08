@@ -69,8 +69,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // Lineup's Plays sheet; see runPlaybook; --playbook-only runs just that). Then the match's
 // coach tray with and without plays at 844×390, 667×375 and 568×320 (#326 phase 3, see
 // runMatchPlays; --match-plays-only runs just that). Then Developer settings at phone landscape, its
-// playtest career through a real match and back (#519, see runDevSettings; --dev-settings-only runs
-// just that). Exits 1 on any failure.
+// playtest career through a real match and back (#519, see runDevSettings), and the title-logo
+// unlock that shows it (Leon, 8 Dec 2026, see runDevUnlock); --dev-settings-only runs just those. Exits 1 on any failure.
 //
 //   npm run e2e:webkit
 //   npm run e2e:webkit -- --open-cup-entry-only    (public cup entry, draw, rewards and trophies)
@@ -121,6 +121,7 @@ import { runLargeTextTargets } from './e2e-webkit/text/largeTextTargets.mjs';
 import { runLadderForm } from './e2e-webkit/text/ladderForm.mjs';
 import { runLabsControls } from './e2e-webkit/match/labsControls.mjs';
 import { runDevSettings } from './e2e-webkit/portrait/devSettings.mjs';
+import { runDevUnlock } from './e2e-webkit/portrait/devUnlock.mjs';
 import { runCoachCalls } from './e2e-webkit/match/coachCalls.mjs';
 import { runStaffPlaybookCards } from './e2e-webkit/screens/staffPlaybookCards.mjs';
 import { runPlaybook } from './e2e-webkit/screens/playbook.mjs';
@@ -187,6 +188,7 @@ const SECTIONS = [
   ['runCoachCalls', (b) => runCoachCalls(b, [[844, 390]])],
   ['runLabsControls', (b) => runLabsControls(b)],
   ['runDevSettings', (b) => runDevSettings(b)],
+  ['runDevUnlock', (b) => runDevUnlock(b)],
   ['runStaffPlaybookCards', (b) => runStaffPlaybookCards(b)],
   ['runPlaybook', (b) => runPlaybook(b, [[667, 375], [844, 390]])],
   ['runMatchPlays', (b) => runMatchPlays(b, [[844, 390], [667, 375], [568, 320]])],
@@ -200,7 +202,7 @@ const GROUPS = {
   match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runBuildCards', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
   text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
   screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runTrials', 'runExpansionIntro', 'runFormerDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runClubSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
-  portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings'],
+  portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings', 'runDevUnlock'],
 };
 GROUPS.screens.push('runRogueliteOpening');
 
@@ -293,7 +295,7 @@ const plan = ROGUELITE_ONLY
   : SCRUMS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runScrums' || n === 'runCornerScrumLab')
   : DEV_ONLY
-    ? SECTIONS.filter(([n]) => n === 'runDevSettings')
+    ? SECTIONS.filter(([n]) => n === 'runDevSettings' || n === 'runDevUnlock')
   : PLAYBOOK_ONLY
     ? SECTIONS.filter(([n]) => n === 'runPlaybook' || n === 'runStaffPlaybookCards')
     : PLAYS_ONLY

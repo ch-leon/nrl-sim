@@ -3,12 +3,14 @@
 // overrides switched on, the hints seen, and the playtest career's marker. Old
 // values (visible, on, hintsSeen only) still read as they always did.
 //
-// The Settings entry is on in every build unless VITE_DEV_SETTINGS is 0 (see
-// devSettingsFrom). That switch is not written into this key, so turning it off
-// before launch hides the entry again for anyone who never opened ?labs=1.
+// The Settings entry needs the build switch (on unless VITE_DEV_SETTINGS is 0, see
+// devSettingsFrom) and, since Leon's testing build (8 Dec 2026), five quick taps on
+// the title's logo on this device (DEV_SETTINGS_UNLOCK_KEY, its own key, outside this
+// JSON). Neither is written into this key, so turning the switch off before launch
+// hides the entry again for anyone who never opened ?labs=1.
 /// <reference types="vite/client" />
 import { browserStorage } from '../core/storage/local';
-import { LABS_KEY } from '../core/storageKeys';
+import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
 import type { CommentaryMode } from '../fx/voiceCommentary';
 import { DEFAULT_FIELD_LENGTH, isFieldLength, type FieldLength } from './fieldLength';
 
@@ -116,8 +118,28 @@ function persist(): boolean {
 }
 /** The old unlock: ?labs=1 was opened here, or a playtest career is on (its way back is here). */
 export function labsVisible(): boolean { const s = state(); return s.visible || s.testCareer !== undefined; }
-/** The Settings entry: this build, or the old unlock. Showing it writes nothing. */
-export function devSettingsEntryVisible(): boolean { return devSettingsBuildOn() || labsVisible(); }
+/**
+ * Five quick taps on the title's logo showed Developer settings on this device (Leon, 8 Dec 2026).
+ * Read from storage on each call; false when storage is blocked.
+ */
+export function devSettingsUnlocked(): boolean {
+  try { return browserStorage()?.getItem(DEV_SETTINGS_UNLOCK_KEY) === '1'; } catch { return false; }
+}
+/** Show (the logo taps) or hide (Hide developer settings) the entry. Touches no other value. */
+export function setDevSettingsUnlocked(on: boolean): void {
+  try {
+    const s = browserStorage();
+    if (on) s?.setItem(DEV_SETTINGS_UNLOCK_KEY, '1');
+    else s?.removeItem(DEV_SETTINGS_UNLOCK_KEY);
+  } catch { /* Storage blocked: the entry stays as it was. */ }
+}
+/**
+ * The Settings entry: this build after the logo unlock, or the old unlock (?labs=1, a playtest
+ * career). Showing or hiding it writes nothing else.
+ */
+export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && devSettingsUnlocked()) || labsVisible(); }
+/** What the page sets applies: this build, or the old unlock. Not the logo unlock, so hiding the entry changes nothing. */
+function devSettingsApply(): boolean { return devSettingsBuildOn() || labsVisible(); }
 export function experimentOn(id: string): boolean {
   const s = state();
   // A stored experiment stays inert while the page is hidden and the build switch is off.
@@ -125,7 +147,7 @@ export function experimentOn(id: string): boolean {
 }
 export function setExperiment(id: string, on: boolean): void { state().on[id] = on; persist(); }
 export function commentaryMode(): CommentaryMode {
-  return devSettingsEntryVisible() ? state().commentary ?? 'off' : 'off';
+  return devSettingsApply() ? state().commentary ?? 'off' : 'off';
 }
 export function setCommentaryMode(mode: CommentaryMode): void {
   const s = state();
