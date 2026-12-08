@@ -3,7 +3,7 @@ import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shown
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
-import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
+import { emptyFinance, type GameState, type OfferedCard, type Player, type FinanceLine } from '../core/state';
 import type { CatalogueAdmissions, CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
 import { makeRng, type Rng } from '../utils/rng';
 
@@ -246,6 +246,23 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     if (ids.has(player.id)) return 'Live/archive player collision';
     ids.add(player.id);
   }
+  const reservations = new Map<string, { cardId: string; snapshot: string }>();
+  for (const card of reservedCardRecruits(state)) {
+    const key = card.player.catalogueId;
+    if (key === undefined) continue;
+    // Upgrades point to an admitted player. A held recruit can also be shown
+    // again as the same pending card, so equal faces share one reservation.
+    if (card.player.clubHistory?.spells.some(spell => !spell.end)) {
+      if (!admitted?.has(key)) return 'Invalid admitted card recruit';
+      continue;
+    }
+    if (!validCatalogueId(key) || !key.startsWith('v1-card-week-offer-')
+      || card.player.id !== key || admitted?.has(key)) return 'Invalid card recruit reservation';
+    const prior = reservations.get(key);
+    const snapshot = stableJson(card.player);
+    if (prior && (prior.cardId !== card.cardId || prior.snapshot !== snapshot)) return 'Duplicate card recruit reservation';
+    reservations.set(key, { cardId: card.cardId, snapshot });
+  }
   const scholarshipReceipts = new Set<string>();
   const known = [...live.map(x => x.player), ...population.retired];
   for (const { player, owner } of live) {
@@ -272,18 +289,37 @@ export function reconcileShortlist(state: GameState): GameState {
   return { ...state, playerPopulation: { ...state.playerPopulation, shortlistIds: state.playerPopulation.shortlistIds.filter(id => unsigned.has(id)) } };
 }
 
+type RecruitOffer = Extract<OfferedCard, { kind: 'player' | 'dilemma' }>;
+
+export function reservedCardRecruits(state: GameState): RecruitOffer[] {
+  const opening = state.roguelite?.opening;
+  const openingCards = opening && Array.isArray(opening.pack) && Array.isArray(opening.library) && Array.isArray(opening.remaining)
+    ? [...opening.pack, ...opening.library].filter(c => !opening.confirmed || opening.remaining.includes(c.cardId)) : [];
+  const cards = [...(state.cardWeek?.offers?.flatMap(offer => offer.cards) ?? []),
+    ...(state.cardWeek?.hand?.map(held => held.offered) ?? []), ...openingCards];
+  return cards.filter((card): card is RecruitOffer => (card.kind === 'player' || card.kind === 'dilemma') && !card.fromClubId);
+}
+
 /** Assign durable IDs to a complete generated batch, or admit nobody on exhaustion. */
 export function admitGeneratedPeople(state: GameState, generated: readonly Player[], owner: string = 'unsigned', arrival: ClubArrival = 'opening'): { players: Player[]; playerPopulation: PlayerPopulation } | null {
   const ids = new Set([...ownedPeople(state).map(x => x.player.id), ...state.playerPopulation.retired.map(p => p.id)]);
   let nextPlayerOrdinal = state.playerPopulation.nextPlayerOrdinal;
   const players: Player[] = [];
+  const saved = state.playerPopulation.catalogue;
+  const admitted = new Set(saved?.admittedIds);
   for (const player of generated) {
+    if (player.catalogueId !== undefined) {
+      if (!validCatalogueId(player.catalogueId) || admitted.has(player.catalogueId)) return null;
+      admitted.add(player.catalogueId);
+    }
     while (nextPlayerOrdinal < MAX_PLAYER_ORDINAL && ids.has(`career-person:${nextPlayerOrdinal}`)) nextPlayerOrdinal++;
     if (nextPlayerOrdinal >= MAX_PLAYER_ORDINAL) return null;
     const id = `career-person:${nextPlayerOrdinal++}`; ids.add(id);
     players.push(installPlayerHistory({ ...player, id }, owner, state, arrival));
   }
-  return { players, playerPopulation: { ...state.playerPopulation, nextPlayerOrdinal } };
+  const catalogue = admitted.size === (saved?.admittedIds.length ?? 0) ? saved
+    : { ...saved, intakeVersion: INTAKE_CATALOGUE_VERSION, admittedIds: [...admitted] } satisfies CatalogueAdmissions;
+  return { players, playerPopulation: { ...state.playerPopulation, nextPlayerOrdinal, ...(catalogue ? { catalogue } : {}) } };
 }
 
 export function sampleMarketIntake(rng: Rng, target: number, options: Omit<GenPlayerOpts, 'quality'> = {}): IntakeSample {
@@ -311,8 +347,5 @@ export function admitRecruitIntake(state: GameState, samples: readonly IntakeSam
     names.add(player.name);
     return player;
   });
-  const batch = admitGeneratedPeople(state, players);
-  if (!batch) return null;
-  const catalogue: CatalogueAdmissions = { ...saved, intakeVersion: INTAKE_CATALOGUE_VERSION, admittedIds: [...admitted] };
-  return { players: batch.players, playerPopulation: { ...batch.playerPopulation, catalogue } };
+  return admitGeneratedPeople(state, players);
 }

@@ -18,6 +18,7 @@ import { bigThreeOf } from '../content/career/bigThree';
 //     the squad back up (rolloverRivals). This replaces the old strength drift.
 // Pure functions plus one tick hook. No Phaser.
 import { admitGeneratedPeople, archiveRetirees, closeClubSpell, installPlayerHistory, openClubSpell, reconcileShortlist, intakeUnsignedMarket, refreshMarketShortlist } from './playerCareer';
+import { specialRecruitDraw } from './specialRecruitment';
 import { getState, setState, type GameState, type Player, type Position, type RivalClub } from '../core/state';
 import { bus } from '../core/events';
 import { registerTickHook } from '../core/time';
@@ -637,10 +638,13 @@ function rolloverRivalPopulationCandidate(state: GameState, rng: Rng, checked = 
   const result = rolloverRivals(state.league.clubs, rng, state.clubId, state.season, state.freeAgents);
   let next = { ...state, league: { ...state.league, clubs: result.clubs }, freeAgents: result.freeAgents };
   const beforeIds = new Set(state.league.clubs.flatMap(c => c.squad ?? []).map(p => p.id));
+  let fixed: ReturnType<typeof specialRecruitDraw> | undefined;
   for (const club of [...result.clubs].sort((a, b) => a.id.localeCompare(b.id))) {
     const births = club.squad?.filter(p => p.emergencyDealEndSeason === state.season && !beforeIds.has(p.id)) ?? [];
     if (!births.length) continue;
-    const admitted = admitGeneratedPeople(next, births, club.id, 'emergency');
+    const draw = fixed ??= specialRecruitDraw(next);
+    const candidates = births.map(player => draw(player, 'emergency', 34));
+    const admitted = admitGeneratedPeople(next, candidates, club.id, 'emergency');
     if (!admitted) return { ok: false, state, notices: [], error: 'Rival emergency birth admission failed' };
     const replacements = new Map(births.map((p, i) => [p.id, admitted.players[i]!]));
     next = { ...next, playerPopulation: admitted.playerPopulation, league: { ...next.league, clubs: next.league.clubs.map(c => c.id !== club.id ? c : { ...c,

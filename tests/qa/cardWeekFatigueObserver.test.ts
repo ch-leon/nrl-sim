@@ -47,8 +47,8 @@ it('separates stored fatigue, projected kickoff and injury recovery for each exa
 });
 
 it('joins opt-in projections to real Cup and League kickoff without changing any settled outcome', async () => {
-  // This canonical opening holds and plays a Level III card within sixteen weeks.
-  const common = {seed:87207,seasons:1,weeks:16,mode:'persona' as const,persona:'min-maxer',
+  // This canonical opening holds and plays a Level III card within twelve weeks.
+  const common = {seed:87208,seasons:1,weeks:12,mode:'persona' as const,persona:'min-maxer',
     difficulty:'normal' as const,pack:'au' as const,careerMode:'league' as const,bonusEvents:'cup-showground' as const,cardWeek:true};
   const unchanged = await runLeaguePersona(common);
   const result = await runLeaguePersona({...common,observeFatigue:true});
@@ -73,4 +73,4 @@ it('joins opt-in projections to real Cup and League kickoff without changing any
   const level = seasons[0]!.fatigueDiagnostics!.levelIII;
   expect(level.activated.length).toBeGreaterThan(0);
   expect(new Set([...level.held,...level.activated].map(l=>l.cardId))).toEqual(new Set(seasons[0]!.levelIII.map(l=>l.cardId)));
-}, 60_000);
+}, 30_000);

@@ -30,6 +30,7 @@ import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
 import { MICK_CARD } from '../data/mickDerby';
 import { mickProspect } from '../data/mickProspect';
+import { finnMarlowV1 } from '../content/career/finnMarlow.v1';
 import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -40,7 +41,7 @@ import { releasedState } from './freeagency';
 import { effectiveRating, FIT, placeSigning, positionFit } from './lineup';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
 import { rosterIntervalProblem } from './playerAssignmentCommit';
-import { admitGeneratedPeople, bookPlayerMovement, closeClubSpell, openClubSpell } from './playerCareer';
+import { admitGeneratedPeople, bookPlayerMovement, closeClubSpell, hasFixedRecruitIntake, openClubSpell } from './playerCareer';
 import { buyRefusal, ownsPlay } from './playbook';
 import { appointFeeWaived, ATTACK_COACHES, hireRefusal, newStaffMember, STAFF, STAFF_APPOINTMENT_PRICES, staffWages, type StaffHire } from './staff';
 import { emptyTally, foldEvents } from './stats';
@@ -54,6 +55,7 @@ import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
 import { cardPairingLines } from './cardPairings';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
+import { specialRecruitDraw } from './specialRecruitment';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
 
@@ -252,7 +254,8 @@ export function replacementFor(state: GameState, position: Position, salary: num
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
 /** A player card's man: generated around the card floor at his position plus the card's margin, and better than the floor. */
-function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' | 'dilemma' }>, rng: Rng): OfferedCard | null {
+function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' | 'dilemma' }>, rng: Rng,
+  fixed: ReturnType<typeof specialRecruitDraw>): OfferedCard | null {
   const position = def.kind === 'player' ? def.position : weakestPosition(state.squad);
   const floor = cardFloor(state.squad, position);
   // No card at the position of the club's best player: built on his rating, a gold man there came out in the 90s.
@@ -267,7 +270,7 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
     const replaces = replacementFor(state, position, salary);
     if (replaces === null) return null;
     return {
-      cardId: def.id, kind: def.kind, player, salary,
+      cardId: def.id, kind: def.kind, player: fixed(player, 'card-week-offer', target, floor), salary,
       ...(replaces ? { replacesId: replaces.id, replacesName: replaces.name } : {}),
     };
   }
@@ -292,11 +295,12 @@ function existingCardFace(state: GameState, def: CardDef): OfferedCard | undefin
 }
 
 /** Settle what a drawn card brings (pure, rolls `rng`), or null when it can't be offered after all. */
-function resolveCard(state: GameState, def: CardDef, rng: Rng, excludePlays: readonly PlayId[] = []): OfferedCard | null {
+function resolveCard(state: GameState, def: CardDef, rng: Rng, fixed: ReturnType<typeof specialRecruitDraw>,
+  excludePlays: readonly PlayId[] = []): OfferedCard | null {
   const existing = existingCardFace(state, def);
   if (existing) return existing.kind === 'setPlay' && excludePlays.includes(existing.playId) ? null : existing;
   switch (def.kind) {
-    case 'player': case 'dilemma': return resolvePlayer(state, def, rng);
+    case 'player': case 'dilemma': return resolvePlayer(state, def, rng, fixed);
     case 'staff': return { cardId: def.id, kind: 'staff', name: randomName(rng, state.pack === 'uk' ? UK_NAMES : AU_PACK.names) };
     case 'setPlay': {
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
@@ -329,8 +333,9 @@ function rivalHasDepth(squad: readonly Player[]): boolean {
 export function drawRogueliteOpening(reference: GameState, seed: number, owned: readonly string[],
   club: GameState = reference, protectedId?: string): RogueliteOpening {
   const rng = makeRng((seed ^ 0x6ac1753d) >>> 0);
+  const fixed = specialRecruitDraw(club);
   const resolved = OPENING_CARD_DEFS.flatMap(def => {
-    const card = resolveCard(reference, def, rng);
+    const card = resolveCard(reference, def, rng, fixed);
     return card ? [{ def, card }] : [];
   });
   const pack: OfferedCard[] = [];
@@ -345,7 +350,12 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   while (pack.length < OPENING_PACK_SIZE) draw(resolved);
   const library = resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card);
   if (owned.includes(MICK_CARD)) {
-    const player = mickProspect('mick-' + seed.toString(36));
+    const legacy = mickProspect('mick-' + seed.toString(36));
+    const { name, age, position, stats, ceilings, traits, injuryRisk } = finnMarlowV1;
+    const player = hasFixedRecruitIntake(club)
+      ? { ...legacy, name, age, position, stats: { ...stats }, ceilings: { ...ceilings },
+        traits: traits.map(trait => ({ ...trait })), injuryRisk }
+      : legacy;
     const salary = salaryDemand(player);
     library.push({cardId: MICK_CARD, kind: 'player', player, salary});
   }
@@ -393,10 +403,11 @@ export function drawOffer(
   const signature = (cards: readonly OfferedCard[]): string => cards.map(c => c.cardId).sort().join(',');
   const repeats = new Set(waiting.map(o => signature(o.cards)));
   const cards: OfferedCard[] = [];
+  const fixed = specialRecruitDraw(state, waiting.flatMap(offer => offer.cards));
   const drawNext = (): void => {
     const def = pickWeighted(left, rng)!;
     left = left.filter((c) => c !== def);
-    const card = resolveCard(state, def, rng, excludePlays);
+    const card = resolveCard(state, def, rng, fixed, excludePlays);
     if (card) cards.push(card);
   };
   while (cards.length < size && left.length > 0) drawNext();
@@ -477,7 +488,7 @@ export function plantCard(state: GameState, cardId: string): GameState | string 
   if (!def) return 'No such card.';
   if (!eligibleBeforeDice(state, def)) return 'That card cannot be offered now.';
   const rng = makeRng(cw.rng);
-  const card = resolveCard(state, def, rng);
+  const card = resolveCard(state, def, rng, specialRecruitDraw(state));
   if (!card) return 'That card cannot be offered now.';
   const current = cw.offers[0];
   if (current?.kind === 'decree') return 'A Decree pick is waiting.';
@@ -520,11 +531,13 @@ function moveStolenPlayer(state: GameState, card: RecruitCard): { state: GameSta
 
   const cw = state.cardWeek!;
   const rng = makeRng(cw.rng);
-  const generated = rivalPlayer(rng, club.id, player.position, Math.round(overallRating(player)));
-  const admitted = admitGeneratedPeople(state, [generated], club.id, 'signing');
+  const target = Math.round(overallRating(player));
+  const generated = rivalPlayer(rng, club.id, player.position, target);
+  const fixed = specialRecruitDraw(state)(generated, 'card-week-replacement', target);
+  const admitted = admitGeneratedPeople(state, [fixed], club.id, 'signing');
   if (!admitted) return 'The player register is full.';
   const replacement = signForRestOfSeason(admitted.players[0]!, clock.season, clock.week, clock.duration);
-  const squad = [...remaining, { ...replacement, deal: { ...replacement.deal!, salary: Math.min(replacement.deal!.salary, room) } }];
+  const squad = [...remaining, { ...replacement, deal: { ...replacement.deal!, salary: Math.min(salaryDemand(generated), room) } }];
   const updated = withDerivedStrength({ ...club, squad, capAccount });
   return { player: closeClubSpell(player, clock, 'transfer'), state: {
     ...state, playerPopulation: admitted.playerPopulation, cardWeek: { ...cw, rng: rng.state() },
@@ -570,10 +583,31 @@ function upgradedRecruit(player: Player, kind: RecruitCard['kind'], levels: numb
   return kind === 'dilemma' ? withRatingBonus(player, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(player, levels);
 }
 
+/** A held recruit may still be on show in a later pick. Once signed, those
+ * copies point to the real player and use the usual upgrade and stale-card rules. */
+function bindSignedRecruit(state: GameState, joined: Player): GameState {
+  if (!joined.catalogueId) return state;
+  const bind = (card: OfferedCard): OfferedCard => (card.kind === 'player' || card.kind === 'dilemma')
+    && !card.fromClubId && card.player.catalogueId === joined.catalogueId && card.player.id === joined.catalogueId
+    ? { ...card, player: joined } : card;
+  const cw = state.cardWeek!;
+  const career = state.roguelite;
+  const opening = career?.opening;
+  return { ...state, cardWeek: { ...cw,
+    offers: cw.offers.map(offer => ({ ...offer, cards: offer.cards.map(bind) })),
+    hand: cw.hand.map(held => ({ ...held, offered: bind(held.offered) })) },
+    ...(career && opening ? { roguelite: { ...career, opening: {
+      ...opening, pack: opening.pack.map(bind), library: opening.library.map(bind),
+    } } } : {}) };
+}
+
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
 function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
+  const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
     return 'Finn Marlow is already in your squad.';
+  if (authoredFinn && state.playerPopulation.catalogue?.admittedIds.includes(authoredFinn))
+    return 'Finn Marlow has already joined this career.';
   let s = state;
   const money: Applied['money'] = [];
   let released: string | undefined;
@@ -603,7 +637,8 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
     s = out.state;
     fresh = out.player;
   } else {
-    const admitted = admitGeneratedPeople(s, [{ ...card.player, career: emptyTally() }]);
+    const admitted = admitGeneratedPeople(s, [{ ...card.player, career: emptyTally(),
+      ...(authoredFinn ? { catalogueId: authoredFinn } : {}) }]);
     if (!admitted) return 'The player register is full.';
     s = { ...s, playerPopulation: admitted.playerPopulation };
     fresh = admitted.players[0]!;
@@ -616,7 +651,7 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
   const squad = [...s.squad, joined];
   const placed = placeSigning(s.lineup, squad, joined, awayPlayerIds(s));
   s = { ...s, squad, lineup: placed.lineup };
-  return { state: s, money, joined, ...(released ? { released } : {}) };
+  return { state: card.fromClubId ? s : bindSignedRecruit(s, joined), money, joined, ...(released ? { released } : {}) };
 }
 
 function gambleRefusal(state: GameState, def: CardDef): string | null {
@@ -696,8 +731,12 @@ function takeAvailableCard(state: GameState, card: OfferedCard, spent: CardWeekS
   // A paid upgrade can wait in the hand until the coach wants to spend the fee.
   if (card.kind === 'decree' || (!held && existing && existing.kind !== 'cash' && card.kind !== 'player')) return applyCard({ ...state, cardWeek: spent }, card, level);
   if (!held && cw.hand.length >= CARD_WEEK.HAND_CAP) return 'Your hand is full. Play or discard a card first.';
+  // A named pick can become an upgrade while it waits if another offer
+  // brought the club this card. Keep the actual incumbent on its saved face.
+  const recruitUpgrade = !!existing && card.kind === 'player' && !card.fromClubId && !!card.player.catalogueId;
+  const offered = recruitUpgrade ? existingCardFace(state, def) ?? card : card;
   const hand = held ? cw.hand.map(h => h === held ? { ...h, level } : h)
-    : [...cw.hand, { cardId: card.cardId, offered: card, level, gotSeason: state.season, gotWeek: state.week }];
+    : [...cw.hand, { cardId: card.cardId, offered, level, gotSeason: state.season, gotWeek: state.week }];
   return {
     state: { ...state, cardWeek: { ...spent, hand } }, money: [],
     news: [{ kind: 'success', text: held ? `${def.title} upgraded to Level ${ROMAN[level]} in your hand.` : `${def.title} added to your hand.` }],
@@ -1114,6 +1153,7 @@ export function cardFaceDetails(state: GameState, def: CardDef, card?: OfferedCa
 
 /** One card on show, as the pick screen draws it. */
 export interface CardFaceView extends CardFaceDetails {
+  selectionKey?: string;
   index: number;
   cardId: string;
   kind: CardKind;
@@ -1212,14 +1252,20 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   sponsor: 'you can meet the deal.',
 };
 
+function cardSelectionKey(card: OfferedCard | undefined): string | undefined {
+  if (card?.kind === 'player' || card?.kind === 'dilemma') return `${card.cardId}:${card.player.id}`;
+  return card?.cardId;
+}
+
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
   const def = cardDefById(card.cardId);
   if (!def) return [];
+  const selectionKey = cardSelectionKey(card)!;
   const current = upgrade ? existingCardFace(state, def) : undefined;
   const staffSource = card.staffSource;
   if (current) card = { ...current, ...(card.fromClubId ? { fromClubId: card.fromClubId } : {}) };
   const view: CardFaceView = {
-    index, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def, card), level, upgrade, effect: effectLine(state, def, card, level),
+    index, selectionKey, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def, card), level, upgrade, effect: effectLine(state, def, card, level),
     ...(staffSource ? { source: STAFF_CARD_SOURCE_LABEL[staffSource] }
       : card.fromClubId ? { source: state.league.clubs.find(c => c.id === card.fromClubId)?.name ?? card.fromClubId } : {}),
     hint: def.kind === 'decree' ? '' : `Good if ${GOOD_IF[def.kind]}`, refusal: null,
@@ -1377,8 +1423,9 @@ export function openingCardAction(state: GameState, cardId: string, action: 'tak
   const result = action === 'discard' ? { state: { ...state, cardWeek: spent }, money: [], news: [] }
     : action === 'take' ? takeAvailableCard(state, face, spent) : playAvailableOpeningCard(state, face, targetId);
   if (typeof result === 'string') return result;
-  return { ...result, state: { ...result.state, roguelite: { ...state.roguelite!,
-    opening: { ...opening, remaining: opening.remaining.filter(id => id !== cardId) },
+  const updated = result.state.roguelite!;
+  return { ...result, state: { ...result.state, roguelite: { ...updated,
+    opening: { ...updated.opening, remaining: opening.remaining.filter(id => id !== cardId) },
   } } };
 }
 
@@ -1400,38 +1447,49 @@ export function activeCardStaff(state: GameState): StaffMember[] {
 // ── Store glue ───────────────────────────────────────────────────────────────
 
 /** Publish the pick, squad and any payment together. */
-function commit(t: CardTake): void {
+function commit(t: CardTake): boolean {
   const s = t.money.reduce((state, m) => m.booked ? state
     : bookPlayerMovement(state, m.amount, 'events', careerActionClock(state)), t.state);
+  const recruitment = !!t.joined && hasFixedRecruitIntake(s);
+  if (recruitment && !saveIfChanged(s, true)) return false;
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
-    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks,
+    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop,
     ...(s.roguelite ? { roguelite: s.roguelite } : {}),
   });
   if (t.joined) bus.emit('player:signed', t.joined);
   for (const m of t.money) bus.emit('money:changed', {
     delta: m.amount, reason: m.reason, balance: s.money, booked: true, stamp: careerActionClock(s),
   });
+  if (!recruitment) saveIfChanged(getState());
+  return true;
 }
 
 type CardActionResult = { ok: true; outcome: string } | { ok: false; reason: string };
 
-export function chooseCard(index: number, grant?: number): CardActionResult {
+export function chooseCard(index: number, grant?: number, expected?: string): CardActionResult {
   const s = getState();
+  const cw = s.cardWeek;
+  if (expected !== undefined && cw && cardSelectionKey(cw.offers[offerIndex(cw, grant)]?.cards[index]) !== expected)
+    return { ok: false, reason: 'That card has changed. Check the current pick.' };
   const out = pickBlocked(s) ?? takeCardResult(s, index, grant);
   if (typeof out === 'string') return { ok: false, reason: out };
-  commit(out);
-  saveIfChanged(getState());
+  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
   return { ok: true, outcome: out.news.map(n => n.text).join(' ') };
 }
 
-export function playChosenCard(source: 'pick' | 'hand', index: number, targetId?: string, grant?: number): CardActionResult {
+export function playChosenCard(source: 'pick' | 'hand', index: number, targetId?: string, grant?: number,
+  expected?: string): CardActionResult {
   const s = getState();
+  const cw = s.cardWeek;
+  if (expected !== undefined && cw) {
+    const offered = source === 'pick' ? cw.offers[offerIndex(cw, grant)]?.cards[index] : cw.hand[index]?.offered;
+    if (cardSelectionKey(offered) !== expected) return { ok: false, reason: 'That card has changed. Check the current pick.' };
+  }
   const out = pickBlocked(s) ?? (source === 'pick' ? playPickCard(s, index, targetId, grant) : playCard(s, index, targetId));
   if (typeof out === 'string') return { ok: false, reason: out };
-  commit(out);
-  saveIfChanged(getState());
+  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
   for (const n of out.news) bus.emit('ui:notify', n);
   return { ok: true, outcome: out.news.map((n) => n.text).join(' ') };
 }
@@ -1440,8 +1498,7 @@ export function useOpeningCard(cardId: string, action: 'take' | 'play' | 'discar
   const state = getState();
   const out = pickBlocked(state) ?? openingCardAction(state, cardId, action, targetId);
   if (typeof out === 'string') return { ok: false, reason: out };
-  commit(out);
-  saveIfChanged(getState());
+  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
   for (const note of out.news) bus.emit('ui:notify', note);
   return { ok: true, outcome: out.news.map(note => note.text).join(' ') };
 }

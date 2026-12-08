@@ -1,5 +1,6 @@
 // Materialised by scripts/build-opening-player-stock.ts. Frozen opening edition. Add new cohorts in separate files.
 import type { CanonicalPlayer } from './playerCatalogue';
+import { finnMarlowV1 } from './finnMarlow.v1';
 import { johnSampsonV1 } from './johnSampson.v1';
 
 export const openingPlayersV1 = {
@@ -34,7 +35,7 @@ export const openingPlayersV1 = {
     {"id":"v1-premier-darryl-halfstep","cohort":"premier","name":"Darryl Halfstep","age":23,"position":"winger","stats":{"speed":85,"strength":57,"stamina":21,"handling":39,"kicking":14,"footyIQ":63},"ceilings":{"speed":95,"strength":70,"stamina":21,"handling":43,"kicking":14,"footyIQ":75},"injuryRisk":23,"traits":[]},
     {"id":"v1-premier-kel-paddock","cohort":"premier","name":"Kel Paddock","age":26,"position":"halfback","stats":{"speed":52,"strength":21,"stamina":19,"handling":67,"kicking":84,"footyIQ":41},"ceilings":{"speed":65,"strength":21,"stamina":19,"handling":80,"kicking":100,"footyIQ":45},"injuryRisk":23,"traits":[]},
     johnSampsonV1,
-    {"id":"v1-preset-finn-marlow","cohort":"preset","name":"Finn Marlow","age":18,"position":"halfback","stats":{"speed":61,"strength":18,"stamina":25,"handling":53,"kicking":53,"footyIQ":63},"ceilings":{"speed":91,"strength":18,"stamina":25,"handling":78,"kicking":82,"footyIQ":86},"injuryRisk":16,"traits":[{"id":"youngGun","level":1}]},
+    finnMarlowV1,
     {"id":"v1-preset-clancy-tacklebox","cohort":"preset","name":"Clancy Tacklebox","age":26,"position":"halfback","stats":{"speed":46,"strength":22,"stamina":19,"handling":51,"kicking":50,"footyIQ":53},"ceilings":{"speed":61,"strength":22,"stamina":19,"handling":61,"kicking":65,"footyIQ":67},"injuryRisk":38,"traits":[]},
     {"id":"v1-preset-reg-tie-up","cohort":"preset","name":"Reg Tie-Up","age":32,"position":"prop","stats":{"speed":28,"strength":34,"stamina":25,"handling":17,"kicking":12,"footyIQ":33},"ceilings":{"speed":30,"strength":38,"stamina":29,"handling":17,"kicking":12,"footyIQ":35},"injuryRisk":26,"traits":[]},
     {"id":"v1-local-001","cohort":"local","name":"Nev Turnstile","age":21,"position":"fullback","stats":{"speed":33,"strength":40,"stamina":10,"handling":35,"kicking":10,"footyIQ":33},"ceilings":{"speed":59,"strength":64,"stamina":10,"handling":53,"kicking":10,"footyIQ":54},"injuryRisk":23,"traits":[]},

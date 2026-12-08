@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createLegacyGame } from '../helpers/legacyGame';
+import { stubLocalStorage } from '../commercial/memStorage';
 import { getState, loadState, setState, SAVE_VERSION } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { earnMoney } from '../../src/data/club';
@@ -135,6 +136,8 @@ describe('AI personas (#534)', () => {
   }, 60_000);
 
   it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {
+    stubLocalStorage();
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const config = personaById('min-maxer');
     const policy = createCardPolicy(config, 37);
     const planted = plantCard(await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, cardWeek: true }), 'propSigning');
