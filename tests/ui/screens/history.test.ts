@@ -15,6 +15,7 @@ import { bus } from '../../../src/core/events';
 import { buildNewGameState, getState, loadState } from '../../../src/core/state';
 import { closeScreen } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+import { competitions } from '../../data/leagueCareerFixtures';
 
 describe('fmtSeasonSummary', () => {
   it('formats a regular finish', () => {
@@ -140,6 +141,47 @@ describe('the History table (3l)', () => {
     // Before the extended record (v4) and the review (v12): dashes, and the rules it was played under.
     expect(historyRowView(s3, state)).toMatchObject({ wl: '—', pts: '—', player: '—', note: PRE_NINES_NOTE });
   });
+});
+
+it('shows the division played and the cash actually awarded for each saved season', () => {
+  stubDocument();
+  try {
+    const state = buildNewGameState('League Club', 11);
+    const career = competitions(4, false);
+    const [local, championship] = career.world!.divisions;
+    state.competitions = career;
+    state.season = 4;
+
+    const localFacts = {
+      closeId: 'close-s2', leagueId: local!.id, instanceId: 'pruned-local-season-2',
+      startInterval: 25, endingInterval: 50, slotCount: 25, fieldSize: 8, regularRounds: 14, finalsSize: 4,
+    };
+    state.history = [
+      { season: 1, ladderPosition: 1, premiership: true },
+      { season: 2, ladderPosition: 1, premiership: true, league: {
+        ...localFacts, championId: state.clubId,
+        titlePrize: { version: 1, amount: 10_000, prizeBefore: 8_000, reason: 'repeat-title' },
+      } },
+      { season: 3, ladderPosition: 3, premiership: false, league: {
+        ...localFacts, closeId: 'close-s3', leagueId: championship!.id, instanceId: 'pruned-championship-season-3',
+        startInterval: 50, endingInterval: 75,
+      } },
+    ];
+    loadState(state);
+    const before = structuredClone(getState());
+    const history = openHistoryScreen() as unknown as StubNode;
+    const row = (season: number) => history.querySelector(`[data-history-season="${season}"]`)!;
+    expect(row(2).words()).toContain(local!.name);
+    expect(row(2).words()).toContain('Title prize $10,000');
+    expect(row(3).words()).toContain(championship!.name);
+    expect(row(3).words()).not.toContain('Title prize');
+    expect(row(1).words()).not.toContain('Title prize');
+    expect(row(1).words()).not.toContain(local!.name);
+    expect(getState()).toEqual(before);
+  } finally {
+    closeScreen();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('shows the saved champion and whole registered title squad under Trophies without changing state', () => {
