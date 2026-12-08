@@ -492,6 +492,8 @@ export const SQUAD_CSS = `
   flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
   justify-items: center; align-items: start; gap: 12px 8px; padding: 8px 6px 14px;
 }
+.nrl-squad-card-grid .nrl-cardpart-art { min-block-size: 70px; }
+.nrl-squad-card-grid .nrl-cardpart-portrait { width: 66px; height: 70px; }
 .nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
 /* The List summary gives way before the view switch, Sort and ⋯. */

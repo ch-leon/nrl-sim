@@ -1,11 +1,12 @@
 // Head-and-shoulders portraits for the cards, using the match's face and kit.
 import { PixelBuffer, shade } from './pixel';
-import { kitFromColors, type Kit } from './match/kit';
-import { drawHead, type HeadLook } from './prototype/head';
+import { hashString, kitFromColors, type Kit } from './match/kit';
+import { drawPortraitHead, MOUTHS, type Mouth } from './portraitHead';
+import type { HeadLook } from './prototype/head';
 import { appearanceFor } from './prototype/player';
 
-export const PORTRAIT_W = 24;
-export const PORTRAIT_H = 26;
+export const PORTRAIT_W = 48;
+export const PORTRAIT_H = 52;
 
 /** Backdrop behind the figure: a flat navy that sits under the card's UI palette. */
 const BACKDROP = 0x2b3150;
@@ -25,46 +26,43 @@ export function kitKey(kit: Kit): string {
 }
 
 /** Cache key for a look + kit pair: `look|kit`. */
-export function portraitKey(look: HeadLook, kit: Kit): string {
+export function portraitKey(look: HeadLook, kit: Kit, mouth: Mouth): string {
   const facialHair = look.beard ? 'beard' : look.facialHair ?? 'clean';
-  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}|${kitKey(kit)}`;
+  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${mouth}|${kitKey(kit)}`;
+}
+
+export function mouthForPlayer(playerKey: string): Mouth {
+  return MOUTHS[(hashString(`${playerKey}/portrait-mouth`) >>> 8) % MOUTHS.length]!;
 }
 
 /** Put the match head in a three-quarter pose, with enough jersey to identify the club. */
-export function buildPortrait(look: HeadLook, kit: Kit): PixelBuffer {
+export function buildPortrait(look: HeadLook, kit: Kit, mouth: Mouth): PixelBuffer {
   const buf = new PixelBuffer(PORTRAIT_W, PORTRAIT_H);
   buf.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H, FRAME);
-  buf.fillRect(1, 1, PORTRAIT_W - 2, PORTRAIT_H - 2, BACKDROP);
-  buf.sprite([
-    '......jjjjjjjjjj......',
-    '....jjJJJJJJJJJJjj....',
-    '...jJJJJJJJJJJJJJJj...',
-    '..jJJJJJJJJJJJJJJJJj..',
-    '.jJJJJJJJJJJJJJJJJJJj.',
-    '.jjJJJJJJJJJJJJJJJJjj.',
-    'jjjJJJJJJJJJJJJJJJJjjj',
-    'jjjJJJJJJJJJJJJJJJJjjj',
-  ], { j: kit.jerseyShade, J: kit.jersey }, 1, 17);
+  buf.fillRect(2, 2, PORTRAIT_W - 4, PORTRAIT_H - 4, BACKDROP);
+  const paint = (points: readonly (readonly [number, number])[], color: number) =>
+    buf.fillPoly(points.map(([x, y]) => ({ x, y })), color);
+  paint([[3, 50], [6, 43], [11, 39], [18, 35], [30, 35], [38, 39], [43, 44], [45, 50]], kit.jerseyShade);
+  paint([[7, 50], [9, 44], [14, 40], [20, 36], [30, 36], [37, 41], [41, 45], [42, 50]], kit.jersey);
+  buf.line(11, 42, 17, 38, kit.jerseyLight);
+  buf.line(32, 37, 38, 41, kit.jerseyLight);
   switch (kit.pattern) {
     case 'v':
-      buf.line(7, 20, 12, 23, kit.trim);
-      buf.line(12, 23, 16, 20, kit.trim);
+      paint([[12, 41], [24, 47], [36, 41], [35, 44], [24, 49], [13, 44]], kit.trim);
       break;
-    case 'hoops': buf.fillRect(3, 22, 18, 2, kit.trim); break;
+    case 'hoops': buf.fillRect(7, 45, 35, 3, kit.trim); break;
     case 'stripes':
-      for (const x of [7, 11, 15]) buf.fillRect(x, 20, 1, 5, kit.trim);
+      for (const x of [14, 22, 30]) buf.fillRect(x, 41, 2, 9, kit.trim);
       break;
     case 'sleeves':
-      buf.line(4, 22, 3, 24, kit.trim);
-      buf.line(19, 22, 20, 24, kit.trim);
+      paint([[7, 42], [12, 41], [10, 46], [8, 50], [3, 50]], kit.trim);
+      paint([[37, 41], [42, 43], [45, 50], [40, 50]], kit.trim);
       break;
-    case 'plain': buf.fillRect(10, 20, 4, 1, kit.trim); break;
+    case 'plain': buf.fillRect(16, 43, 3, 2, kit.trim); break;
   }
-  buf.fillRect(10, 17, 5, 3, shade(look.skin, .83));
-  buf.line(9, 19, 11, 21, kit.jerseyShade);
-  buf.line(11, 21, 13, 21, kit.jerseyShade);
-  buf.line(13, 21, 15, 19, kit.jerseyShade);
-  buf.blit(drawHead(look, kit, 'portrait'), 4, 2);
+  paint([[17, 37], [31, 37], [29, 42], [24, 44], [19, 42]], kit.jerseyShade);
+  paint([[20, 33], [28, 33], [29, 39], [25, 42], [22, 41], [19, 39]], shade(look.skin, .82));
+  buf.blit(drawPortraitHead(look, kit, mouth), 7, 3);
   return buf;
 }
 
@@ -94,10 +92,11 @@ const MAX_CACHED_PORTRAITS = 512;
  */
 export function portraitDataUrl(playerKey: string, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
   const look = appearanceFor(playerKey);
-  const key = portraitKey(look, kit);
+  const mouth = mouthForPlayer(playerKey);
+  const key = portraitKey(look, kit, mouth);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const url = encode(buildPortrait(look, kit));
+  const url = encode(buildPortrait(look, kit, mouth));
   if (cache.size >= MAX_CACHED_PORTRAITS) cache.delete(cache.keys().next().value!);
   cache.set(key, url);
   return url;
