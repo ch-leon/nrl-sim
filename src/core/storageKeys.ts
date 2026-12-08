@@ -37,6 +37,12 @@ export function liveMatchKey(slot: number): string {
 
 /** Local experiments, never part of a career (Labs: match controls (Leon, 30 Oct)). */
 export const LABS_KEY = 'nrl-sim-labs';
+/**
+ * Developer settings shown in Settings on this device (Leon, 8 Dec 2026): `'1'` after five quick
+ * taps on the title's logo, removed by Hide developer settings. A device preference of its own,
+ * outside LABS_KEY, so Reset all never touches it, and never in a save.
+ */
+export const DEV_SETTINGS_UNLOCK_KEY = 'nrl-sim-dev-settings-unlocked';
 export const ROGUELITE_CARD_PREFIX = 'nrl-sim-roguelite-card:';
 export const ACADEMY_CLUB_KEY = 'nrl-sim-roguelite-club:academy';
 export const ACADEMY_PIN_KEY = 'nrl-sim-roguelite-pin:academy';

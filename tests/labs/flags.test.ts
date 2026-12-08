@@ -6,8 +6,9 @@ import {
 import { exportSave } from '../../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
 import { resolveBootField } from '../../src/match/fieldSettings';
+import { unlockDevSettings } from './unlock';
 
-afterEach(() => { __setLabs(null); vi.unstubAllEnvs(); });
+afterEach(() => { __setLabs(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('browser-local Labs', () => {
   it('is visible from labs=1 on every build or remembered visibility', () => {
     expect(labsVisibleFrom('?labs=1', null)).toBe(true);
@@ -24,6 +25,9 @@ describe('browser-local Labs', () => {
     expect(devSettingsFrom({ VITE_DEV_SETTINGS: 'no' })).toBe(false);
     __setLabs({ visible: false, on: {}, hintsSeen: [] });
     expect(devSettingsBuildOn()).toBe(true);
+    // Leon, 8 Dec 2026: hidden until five taps on the title logo unlock it on this device.
+    expect(devSettingsEntryVisible()).toBe(false);
+    unlockDevSettings();
     expect(devSettingsEntryVisible()).toBe(true);
     expect(labsVisible()).toBe(false);
     expect(labsBlocksAnalytics()).toBe(false);
@@ -50,6 +54,7 @@ describe('browser-local Labs', () => {
     expect(labsBlocksAnalytics()).toBe(true);
   });
   it('defaults off, switches independently, and turns everything including visibility off', () => {
+    unlockDevSettings();
     __setLabs({ visible: true, on: {}, hintsSeen: [] });
     expect(experimentOn('match-controls')).toBe(false);
     setExperiment('match-controls', true);

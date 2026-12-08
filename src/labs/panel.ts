@@ -1,8 +1,9 @@
 // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Pure models, thin sheet.
-// In Settings when VITE_DEV_SETTINGS is on (the default), after ?labs=1, or in a playtest career.
+// In Settings when VITE_DEV_SETTINGS is on (the default) and five quick taps on the title logo
+// unlocked it on this device, after ?labs=1, or in a playtest career.
 // Finding it is not security: nothing here unlocks anything paid for.
 import { EXPERIMENTS } from './experiments';
-import { commentaryMode, setCommentaryMode, devSettingsBuildOn, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
+import { commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
@@ -191,5 +192,17 @@ export function openLabsPanel(onRemove?: () => void): void {
       : `Turns everything here off${hides}. Your career and the hints you have seen stay.`)
       + (FIELD_LENGTH !== DEFAULT_FIELD_LENGTH ? ` Returns to a ${DEFAULT_FIELD_LENGTH}m field and reloads.` : '') }),
     off, resetWhy));
+
+  // The logo unlock (Leon, 8 Dec 2026) undone: the entry leaves Settings on this device. Nothing
+  // here or in the career changes. ?labs=1 or a playtest career still show it.
+  if (devSettingsUnlocked()) {
+    const hide = button('Hide developer settings', () => {
+      setDevSettingsUnlocked(false);
+      closeModal();
+    }, { class: 'nrl-dev-hide' });
+    content.append(section('nrl-dev-hide', 'Hide',
+      el('small', { text: 'Takes Developer settings out of Settings on this device. Everything here stays as it is. Five quick taps on the title logo bring it back.' }),
+      hide));
+  }
   openModal(content, { region: true, closeButton: true, ...(onRemove ? { onRemove } : {}) });
 }

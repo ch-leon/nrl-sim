@@ -20,6 +20,16 @@ export function buildListView() {
   if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
 }
 
+/**
+ * An init script: Developer settings shown in Settings, as after five quick taps on the title
+ * logo (Leon, 8 Dec 2026; the key is DEV_SETTINGS_UNLOCK_KEY in storageKeys.ts). For a walk
+ * that opens the page; runDevUnlock (portrait/devUnlock.mjs) walks the taps themselves.
+ * It runs on every load, so it would undo Hide developer settings on a reload.
+ */
+export function unlockDevSettings() {
+  localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
+}
+
 export const argv = process.argv.slice(2);
 const sizeArg = argv.includes('--size') ? argv[argv.indexOf('--size') + 1] : process.env.E2E_SIZES;
 export const SIZES = (sizeArg ?? '956x330 844x390').split(/\s+/).filter(Boolean).map((s) => s.split('x').map(Number));
