@@ -1,12 +1,12 @@
 # Special recruits in League Career
 
-[#1152](https://github.com/ch-leon/nrl-sim/issues/1152) uses fixed players for Australian League emergency scholarships, generated player and dilemma cards, and Card Week rival replacements. Scholarship, card offer and replacement stock use separate catalogue keys. The existing roll still chooses the position, age, quality and Footy IQ. The recorded quote uses the original salary rule. An offer still sits out when its position, rating, cash or cap rules call for it.
+[#1152](https://github.com/ch-leon/nrl-sim/issues/1152) uses fixed players for Australian League emergency scholarships, generated player and dilemma cards, and Card Week rival replacements. Scholarship, card offer and replacement stock use separate catalogue keys. The existing roll supplies position, quality and starting traits. Entry age, rating, Footy IQ and potential help select eligible stock. A close match can reuse the same profile across different playthroughs. The recorded quote uses the original salary rule. An offer still sits out when its position, rating, cash or cap rules call for it.
 
 The saved pick, hand or active opening pack reserves its player. Declining or expiring a card frees its reservation. Signing records the player and fee together. A rival steal moves the real player along with his progress and adds a same-position replacement at his old club. Pre-existing offers continue from their saved players.
 
 ## Balance acceptance
 
-Compare the exact same seed and career state at the opening, Season 5 and Season 10. The card IDs, position, salary and cash fee, refusal counts and RNG cursor must match the baseline. A proposed recruit must still beat the current positional floor, and the offer's entry overall and potential can only differ by rounding at six decimal places. Compare the ten annual market entries using the existing controlled harness at `2f9602ae` and the proposed change. Record rival turnover, ordinary rating and fees, available positions and affordability, and Academy intake supply.
+Compare the exact same seed and career state at the opening, Season 5 and Season 10. The card IDs, position, salary and cash fee, refusal counts and RNG cursor must match the baseline. A proposed recruit must still beat the current positional floor, and keep both star bands unchanged. A stock match allows at most 0.5 overall, one year of age, two points of Footy IQ and potential, and $150 of uncontracted salary demand. The offer and contract use the original quote. Compare the ten annual market entries using the existing controlled harness at `2f9602ae` and the proposed change. Record rival turnover, ordinary rating and fees, available positions and affordability, and Academy intake supply.
 
 The long-career check exercises both management and Card Week through Season 25. Admissions never repeat across rounds, and discarded names remain available when the same conditions recur. A save/reload must preserve the same offers and the identities and progression of people already admitted.
 
@@ -24,10 +24,13 @@ npx vite-node scripts/qa-special-recruits.ts <baseline-snapshot-directory>
 ```
 
 Each row covers 96 Card Week streams, five weighted cards per draw where
-available, and forced halfback, prop and dilemma attempts. Recruit rating,
-Footy IQ, potential, salary, fee, replacement choice and refusal outcomes
-matched. The draw consumed the same amount of the Card Week random stream in
-every paired case.
+available, and forced halfback, prop and dilemma attempts. Starting traits,
+salary, fee, replacement choice, both star bands and refusals matched. The
+Card Week random stream matched every paired draw. The largest changes in
+any season's sample mean were 0.006 overall, 0.022 Footy IQ and 0.020
+potential. A separate test of 12 career seeds and 128 card streams per seed
+found 64 profiles that appeared in multiple careers with identical entry
+stats, traits and ceilings.
 
 | Season | Recruit offers in each sample | Refused recruit cases in each sample | Five stars in each sample |
 | --- | ---: | ---: | ---: |

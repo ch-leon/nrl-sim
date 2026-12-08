@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, __unlockSaves, exportSave, importSave, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, type GameState, type OfferedCard } from '../../src/core/state';
+import { getState, loadState, newCardWeek, type GameState, type OfferedCard } from '../../src/core/state';
 import { generatePlayerAround, overallRating, shownStats } from '../../src/data/player';
-import { cardFloor, cardOfferView, discardCard, passCard, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
+import { cardFloor, cardOfferView, discardCard, drawOffer, passCard, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { archiveRetirees, validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { rolloverRivalPopulationChecked } from '../../src/systems/rivals';
@@ -29,6 +29,21 @@ afterEach(() => {
 const start = () => prepareLeagueCareer({ clubName: 'Special Intake FC', seed: 60, cardWeek: true });
 
 describe('fixed special recruits', () => {
+  it('draws the same named stock from distinct career and card streams', async () => {
+    const id = 'v1-card-week-offer-stock-centre-32-qsi80-i1';
+    const streams = [[1, 31], [2, 11]] as const;
+    const draws = await Promise.all(streams.map(async ([seed, stream]) => {
+      const state = await prepareLeagueCareer({ clubName: 'Stock test', seed, cardWeek: true });
+      const { offer } = drawOffer({ ...state, cardWeek: newCardWeek(Math.imul(seed, 4919) + stream) });
+      const card = offer?.cards.find(candidate => (candidate.kind === 'player' || candidate.kind === 'dilemma')
+        && candidate.player.catalogueId === id);
+      const { name, age, position, stats, ceilings, traits, injuryRisk } = recruit(card).player;
+      return { name, age, position, stats, ceilings, traits, injuryRisk };
+    }));
+    expect(draws[0]).toMatchObject({ name: 'Levi Faleolo', age: 32, position: 'centre' });
+    expect(draws[1]).toEqual(draws[0]);
+  });
+
   it('reserves fixed generated faces while waiting and moves the reservation to the hand', async () => {
     const state = await start();
     const first = value(plantCard({ ...state, money: 10_000_000 }, 'propSigning'));

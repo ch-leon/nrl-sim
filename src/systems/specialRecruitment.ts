@@ -15,8 +15,8 @@ export function specialRecruitDraw(state: GameState, waiting: readonly OfferedCa
       names.add(card.player.name);
     }
   }
-  return (sample: Player, source: SpecialRecruitSource, target: number): Player => {
-    const player = selectSpecialRecruitV1(sample, source, target, career.scheduleSeed, unavailable, names);
+  return (sample: Player, source: SpecialRecruitSource, target: number, floor?: number): Player => {
+    const player = selectSpecialRecruitV1(sample, source, target, career.scheduleSeed, unavailable, names, floor);
     unavailable.add(player.catalogueId);
     names.add(player.name);
     return player;

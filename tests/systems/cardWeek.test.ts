@@ -1387,7 +1387,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"61d60171fe0116274799c327b4a4b83ae5e6d09add34ca8a74ba5fa28d94c2b3"`);
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"457dfdc7089ddc693bb57e660d2b49333c58cd19acca45aafc69194d86fe6cb1"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {

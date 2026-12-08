@@ -24,12 +24,12 @@ function distribution(players: readonly Player[]) {
     fiveStars: ratings.filter(rating => starsForOverall(rating) === 5).length };
 }
 
-function quote(state: GameState, player: Player) {
+function quote(player: Player) {
   const rating = overallRating(player);
   const bars = shownStats(player.position);
   return { position: player.position, rating, age: player.age, iq: player.stats.footyIQ,
     potential: bars.reduce((sum, stat) => sum + player.ceilings[stat]!, 0) / bars.length,
-    demand: salaryDemand(player), catalogueId: player.catalogueId, stars: starsForOverall(rating) };
+    demand: salaryDemand(player), traits: player.traits, catalogueId: player.catalogueId, stars: starsForOverall(rating) };
 }
 
 const opening = snapshot(1);
@@ -59,7 +59,7 @@ const cards = [1, 5, 10].map(season => {
     const faces = (drawn.offer?.cards ?? []).map((card, index) => {
       if (card.kind !== 'player' && card.kind !== 'dilemma') return { id: card.cardId };
       const played = playPickCard(live, index);
-      return { id: card.cardId, ...quote(state, card.player),
+      return { id: card.cardId, ...quote(card.player),
         salary: card.salary, fee: cardPlayPrice(state, cardDefById(card.cardId)!, card),
         replaces: card.replacesId, refusal: typeof played === 'string' ? played : undefined };
     });
@@ -68,7 +68,7 @@ const cards = [1, 5, 10].map(season => {
       if (typeof placed === 'string') return { id, refusal: placed };
       const card = placed.cardWeek!.offers[0]!.cards[0]!;
       if (card.kind !== 'player' && card.kind !== 'dilemma') throw new Error('Expected a recruit');
-      return { id, ...quote(state, card.player), salary: card.salary, replaces: card.replacesId,
+      return { id, ...quote(card.player), salary: card.salary, replaces: card.replacesId,
         fee: cardPlayPrice(state, cardDefById(id)!, card) };
     });
     rows.push({ seed, rng: drawn.rng, faces, forced });

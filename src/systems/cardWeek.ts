@@ -30,6 +30,7 @@ import { randomName } from '../data/names';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
 import { MICK_CARD } from '../data/mickDerby';
 import { mickProspect } from '../data/mickProspect';
+import { finnMarlowV1 } from '../content/career/finnMarlow.v1';
 import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -269,7 +270,7 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
     const replaces = replacementFor(state, position, salary);
     if (replaces === null) return null;
     return {
-      cardId: def.id, kind: def.kind, player: fixed(player, 'card-week-offer', target), salary,
+      cardId: def.id, kind: def.kind, player: fixed(player, 'card-week-offer', target, floor), salary,
       ...(replaces ? { replacesId: replaces.id, replacesName: replaces.name } : {}),
     };
   }
@@ -349,7 +350,12 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   while (pack.length < OPENING_PACK_SIZE) draw(resolved);
   const library = resolved.filter(({def}) => owned.includes(def.id)).map(({card}) => card);
   if (owned.includes(MICK_CARD)) {
-    const player = mickProspect('mick-' + seed.toString(36));
+    const legacy = mickProspect('mick-' + seed.toString(36));
+    const { name, age, position, stats, ceilings, traits, injuryRisk } = finnMarlowV1;
+    const player = hasFixedRecruitIntake(club)
+      ? { ...legacy, name, age, position, stats: { ...stats }, ceilings: { ...ceilings },
+        traits: traits.map(trait => ({ ...trait })), injuryRisk }
+      : legacy;
     const salary = salaryDemand(player);
     library.push({cardId: MICK_CARD, kind: 'player', player, salary});
   }
@@ -597,7 +603,7 @@ function bindSignedRecruit(state: GameState, joined: Player): GameState {
 
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
 function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
-  const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? 'v1-preset-finn-marlow' : undefined;
+  const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
     return 'Finn Marlow is already in your squad.';
   if (authoredFinn && state.playerPopulation.catalogue?.admittedIds.includes(authoredFinn))
