@@ -52,7 +52,7 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
   b.fillRect(13, 19, 1, 2, pupil);
   b.fillRect(20, 19, 5, 1, white);
   b.fillRect(20, 20, 4, 1, whiteShade);
-  b.fillRect(22, 19, 2, 2, pupil);
+  b.fillRect(23, 19, 1, 2, pupil);
 
   paint([[16, 19], [18, 20], [20, 23], [18, 24], [15, 23]], shadow);
   b.line(17, 20, 18, 22, light);
