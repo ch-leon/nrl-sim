@@ -13,9 +13,32 @@ Android test APK and local dev. The build switch is `VITE_DEV_SETTINGS`, on unle
 remove Developer settings.** The switch is not saved on the browser, so turning
 it off hides the entry again for anyone who never opened `?labs=1`.
 
+Leon, 8 Dec 2026 (a build testers can't fiddle with): even with the switch on, the
+entry is **hidden by default**. To show it, tap the game's logo (the **BIG COACH**
+wordmark, `h1.nrl-title-name`, on the title screen's save slots) **five times within
+about 2 seconds** from the first tap to the fifth. A toast says **Developer settings
+unlocked** and the entry is in Settings (title and Office) from then on, on this
+device, across reloads. **Hide developer settings**, at the foot of the page, takes
+it out again. The new-club setup and the loading screen have no gesture; the parent
+line "A SUPERCOOKED GAME" is not the logo. The logo does not look or act like a
+control: no cursor, role or tab stop, and no text selection, callout or double-tap
+zoom (`user-select`, `-webkit-touch-callout`, `touch-action: manipulation`). Once
+unlocked, further taps do nothing. With the switch off the taps do nothing at all.
+
+The unlock is a device preference under its own key, `nrl-sim-dev-settings-unlocked`
+(`DEV_SETTINGS_UNLOCK_KEY`, `'1'` or absent), never in a save and not inside
+`nrl-sim-labs`, so Reset all never touches it. Showing or hiding the entry changes
+no experiment, override, field length or commentary choice, and does not change
+whether they apply: they still apply while the switch is on (or `?labs=1`/a
+playtest career), hidden or not, as before, and the DEV tag still shows when one is
+on. So the rule is: entry shown = (switch on **and** logo-unlocked) **or** `?labs=1`
+remembered **or** a playtest career.
+
 `?labs=1` still shows it, including when the switch is off, and that visit is
-remembered on this browser. It also shows while a playtest career is on, because
-the way back lives here. With the switch off, that is the only way in, as before.
+remembered on this browser. It does not set the logo unlock. It also shows while a
+playtest career is on, because the way back lives here. With the switch off, that
+is the only way in, as before. While one of those shows it, Hide developer settings
+is offered only if the logo unlock is also set, and the entry stays.
 
 It sits in Settings, which has a **Developer settings** button (class
 `nrl-labs-open`, kept from Labs). Finding the page is not security. Nothing on
@@ -41,7 +64,7 @@ stored 60 stays. Choosing 100m stores `fieldLength: 100`. Reset all returns to 8
 | **Playtest career** | Set up playtest career, or Return to my career (below). | Refused during a live, parked or resumable match, on the Match scene, and during Advance Until |
 | **Experiments → Match controls** | Unchanged from Labs. Off by default. | The next match |
 | **Experiments → Spoken match commentary** | Off, Stock clips or Phone voice. Stock clips use placeholder recordings for the spike. [Voice commentary spike](voice-commentary-spike.md). | The next watched match |
-| **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off. In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
+| **Reset all** (class `nrl-labs-off`) | Turns the experiments and overrides off. The hints already seen stay. It hides the page only when `VITE_DEV_SETTINGS` is off; while the switch is on, the entry stays in Settings with everything off (the logo unlock is left as it is). In a playtest career it first leaves the way Return does; any playtest keys left behind are cleared. | Mid-match in a playtest career it is refused and changes nothing |
 
 Every control is at least 44px tall and every section is labelled. The page scrolls
 inside its frame at phone landscape (844×390, 667×375 and 568×320).
@@ -137,4 +160,13 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
   the preset, reload, Return byte for byte (including keys changed elsewhere),
   Reset all, the screen override and the marker.
 - `scripts/e2e-webkit/portrait/devSettings.mjs` (`--dev-settings-only`, portrait
-  shard): the real route on WebKit as an iPhone, in landscape.
+  shard): the real route on WebKit as an iPhone, in landscape. It sets the logo
+  unlock before load (`unlockDevSettings` in `scripts/e2e-webkit/common.mjs`).
+- `tests/labs/logoUnlock.test.ts`: hidden by default, five taps within 2s unlock
+  (fake clock), four taps or five over more than 2s don't, the build switch off,
+  persistence, Hide, Reset all leaving the unlock, and no setting changed.
+  `tests/labs/unlock.ts` is the unit helper that sets the unlock.
+- `scripts/e2e-webkit/portrait/devUnlock.mjs` (`runDevUnlock`, portrait shard, also
+  under `--dev-settings-only`): at 844×390 and 667×375, hidden by default, five quick
+  taps on the logo show the toast and the entry with no selection, zoom or
+  navigation, a reload keeps it, Hide removes it and a reload keeps that.

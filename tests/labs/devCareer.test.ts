@@ -24,6 +24,7 @@ import { attackCoach } from '../../src/systems/staff';
 import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
 import { PLAYS_BY_ID } from '../../src/data/plays';
 import { devMarkerText } from '../../src/labs/marker';
+import { unlockDevSettings } from './unlock';
 
 class FakeStorage implements StorageLike {
   map = new Map<string, string>();
@@ -374,6 +375,10 @@ describe('the screen override', () => {
     initLeague(getState());
     const before = JSON.stringify(getState());
     __setLabs({ visible: false, on: {}, hintsSeen: [], overrides: { [OPEN_SCREENS]: true } });
+    // The entry waits for the logo unlock; a stored override applies either way (hiding changes nothing).
+    expect(devSettingsEntryVisible()).toBe(false);
+    expect(uiScreenLockReason(getState(), 'staff')).toBeNull();
+    unlockDevSettings();
     expect(devSettingsEntryVisible()).toBe(true);
     expect(uiScreenLockReason(getState(), 'staff')).toBeNull();
     expect(JSON.stringify(getState())).toBe(before);

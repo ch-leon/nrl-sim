@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, deleteSlot, listSlotMeta, loadSlot, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 import { createNewGame, getState } from '../../src/core/state';
 import {
-  ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
+  ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_SETTINGS_UNLOCK_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY, LOG_MODE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
@@ -109,14 +109,14 @@ describe('which keys are mirrored', () => {
   it('the career and the player\'s choices, named from storageKeys.ts', () => {
     const mirrored = [
       ...[1, 2, 3].flatMap((s) => [slotKey(s), saveMetaKey(s), liveMatchKey(s), recoveryKey(s)]),
-      LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, IOS_INSTALL_HINT_KEY, LOG_MODE_KEY,
+      LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, IOS_INSTALL_HINT_KEY, LOG_MODE_KEY,
       ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX + 'blueprint:academy',
       ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY,
     ];
     for (const key of mirrored) expect(isMirroredKey(key), key).toBe(true);
     expect(mirrored).toEqual(expect.arrayContaining([
       'nrl-sim-save-slot-1', 'nrl-sim-save-meta-2', 'nrl-live-match-3', 'nrl-sim-save-recovery-1', 'nrl-sim-save-v1',
-      'nrl-sim-device-id', 'nrl-sim-labs', 'nrlsim.iosInstallHintShown', 'nrlsim.logMode',
+      'nrl-sim-device-id', 'nrl-sim-labs', 'nrl-sim-dev-settings-unlocked', 'nrlsim.iosInstallHintShown', 'nrlsim.logMode',
       'nrl-sim-entitlements-cache', 'nrl-sim-entitlements-stub', 'nrl-sim-commercial-first-run',
     ]));
   });
