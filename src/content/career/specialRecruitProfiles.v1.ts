@@ -1,5 +1,6 @@
 import type { Player } from '../../core/state';
-import { AROUND_SPREAD, generatePlayer, marketWage, overallRating, qualityFor, shownStats, starsForOverall } from '../../data/player';
+import { AROUND_SPREAD, generatePlayer, marketWage, overallRating, POSITIONS, qualityFor, shownStats, starsForOverall } from '../../data/player';
+import { validCatalogueId } from '../../data/playerCareer';
 import { TRAIT_IDS } from '../../data/traits';
 import { salaryDemand } from '../../systems/cap';
 import { createCeilings } from '../../systems/potential';
@@ -110,7 +111,10 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
   const first = seedFor(`${careerSeed}:${sample.id}`) % STARTING_VARIANTS;
   for (let offset = 0; ; offset++) {
     const index = offset < STARTING_VARIANTS ? (first + offset) % STARTING_VARIANTS : offset;
-    const id = `${key}-${index}`;
+    const variant = index.toString(36);
+    const verboseId = `${key}-${variant}`;
+    const id = validCatalogueId(verboseId) ? verboseId
+      : `${key.replace(`-${position}-`, `-p${POSITIONS.indexOf(position)}-`)}-${variant}`;
     if (unavailable.has(id)) continue;
     const player = materialise(sample, source, id, { target: fixedTarget, rating: rated, iq,
       ceiling: Math.round(ceiling * PRECISION) / PRECISION, spread: AROUND_SPREAD });

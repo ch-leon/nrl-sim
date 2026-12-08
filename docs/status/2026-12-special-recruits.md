@@ -16,11 +16,15 @@ Use the same saved snapshots for both versions. The Season 5 and 10 offer
 probes use the opening lineup with stronger attributes and current-season
 contracts, since the controlled rollover witness is an idle coach who may end
 up with an empty squad. The probes keep the saved tier, fees and reputation.
-Run the following in both checkouts, copying only this comparison script into
-the earlier checkout.
+Create the snapshots in a checkout of the baseline at `2f9602ae`. Copy only
+`scripts/qa-special-recruits.ts` into that checkout. Run the comparison script
+in both checkouts and pass the same absolute snapshot directory each time.
 
 ```sh
-npx vite-node scripts/qa-special-recruits.ts <baseline-snapshot-directory>
+# Baseline checkout.
+npx vite-node scripts/qa-league-career.ts --pack au --seed 573 --seasons 9 --controlled-only --out /tmp/special-recruit-baseline
+# Both checkouts.
+npx vite-node scripts/qa-special-recruits.ts /tmp/special-recruit-baseline
 ```
 
 Each row covers 96 Card Week streams, five weighted cards per draw where

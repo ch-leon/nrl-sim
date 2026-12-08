@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, __unlockSaves, exportSave, importSave, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, type GameState, type OfferedCard } from '../../src/core/state';
+import { getState, loadState, newCardWeek, type GameState, type OfferedCard, type Player } from '../../src/core/state';
 import { generatePlayerAround, overallRating, shownStats } from '../../src/data/player';
+import { validCatalogueId } from '../../src/data/playerCareer';
 import { cardFloor, cardOfferView, discardCard, drawOffer, passCard, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
+import { grantGear } from '../../src/systems/gear';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { archiveRetirees, validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { rolloverRivalPopulationChecked } from '../../src/systems/rivals';
@@ -92,6 +94,23 @@ describe('fixed special recruits', () => {
     expect(passed.playerPopulation).toBe(state.playerPopulation);
   });
 
+  it('returns a released player’s gear in memory and in the same saved signing', async () => {
+    __setStorage(stubLocalStorage()); __unlockSaves(); setActiveSlot(1);
+    const state = grantGear({ ...await start(), money: 10_000_000 }, 'whiteBoots', 'micksInvitational').state;
+    const target = state.squad[0]!;
+    state.clubLoop.gear.worn.whiteBoots = { playerId: target.id, season: state.season, elapsedIntervals: 0 };
+    const offered = value(plantCard(state, 'propSigning'));
+    const card = recruit(offered.cardWeek!.offers[0]?.cards[0]);
+    Object.assign(card, { replacesId: target.id, replacesName: target.name });
+    loadState(offered);
+    expect(playChosenCard('pick', 0).ok).toBe(true);
+    expect(getState().clubLoop.gear.worn.whiteBoots).toBeUndefined();
+    expect(getState().clubLoop.gear.owned).toHaveLength(1);
+    const saved = loadSlot(1);
+    expect(saved.status).toBe('ok');
+    if (saved.status === 'ok') expect(saved.state.clubLoop.gear).toEqual(getState().clubLoop.gear);
+  });
+
   it('keeps the offer and cash after a failed save and admits once on retry', async () => {
     const storage = stubLocalStorage();
     __setStorage(storage); __unlockSaves(); setActiveSlot(1);
@@ -172,6 +191,21 @@ describe('fixed special recruits', () => {
       used.add(person.catalogueId);
       names.add(person.name);
     }
+  });
+
+  it('keeps even crowded replacement profiles within the save key limit', () => {
+    const original = generatePlayerAround(makeRng(573), 99, { age: 31, position: 'five-eighth' });
+    const sample: Player = { ...original, traits: [
+      { id: 'playmaker', level: 1 }, { id: 'bigBoot', level: 1 }, { id: 'veteran', level: 1 },
+      { id: 'razzleDazzle', level: 1 }, { id: 'hothead', level: 1 },
+    ] };
+    const keys = new Set<string>();
+    for (let i = 0; i < 48; i++) {
+      const candidate = selectSpecialRecruitV1(sample, 'card-week-replacement', 99, 573, keys, new Set());
+      expect(validCatalogueId(candidate.catalogueId)).toBe(true);
+      keys.add(candidate.catalogueId);
+    }
+    expect(keys.size).toBe(48);
   });
 
   it('moves the actual rival and admits one same-position fixed replacement', async () => {
