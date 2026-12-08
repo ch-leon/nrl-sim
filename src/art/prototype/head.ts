@@ -11,6 +11,7 @@ export const PROFILE_JAWS = [...JAWS, 'broad', 'long', 'soft'] as const;
 export interface HeadLook {
   skin: number;
   hair: number;
+  hairTie?: number;
   head: Head;
   beard: boolean;
   jaw?: typeof PROFILE_JAWS[number];
@@ -23,6 +24,7 @@ export interface HeadLook {
 export function paintHeadwear(b: PixelBuffer, a: HeadLook, kit: Kit, facing: Facing, sway: number, scale = 1): void {
   const hairShade = shade(a.hair, .65);
   const hairLight = mix(a.hair, 0xf6dcc2, .3);
+  const hairTie = a.hairTie ?? kit.trim;
   const gear = mix(kit.trim, 0xb0cddd, .4);
   const rect = (x: number, y: number, w: number, h: number, color: number) =>
     b.fillRect(x * scale, y * scale, w * scale, h * scale, color);
@@ -46,13 +48,13 @@ export function paintHeadwear(b: PixelBuffer, a: HeadLook, kit: Kit, facing: Fac
   }
   if (a.head === 'ponytail') {
     polygon([[2, 5], [4, 6], [3, 10 + s], [3, 14 + s], [1, 16 + s], [0, 13 + s], [0, 8 + s]], a.hair);
-    rect(1, 7, 2, 1, kit.trim); rect(0, 9 + s, 1, 4, hairLight);
+    rect(1, 7, 2, 1, hairTie); rect(0, 9 + s, 1, 4, hairLight);
   }
   if (a.head === 'braids') {
     for (const x of [4, 7, 10, 13]) line(x, 2, x - 1, 6, hairShade);
     rect(1, 8, 2, 8 + s, a.hair); rect(4, 11 + s, 1, 6, hairShade);
     for (const y of [9, 12, 15]) dot(1, y + s, hairLight);
-    dot(1, 16 + s, kit.trim);
+    dot(1, 16 + s, hairTie);
   }
   if (a.head === 'buzz') {
     polygon([[4, 4], [6, 2], [11, 2], [14, 4], [14, 6], [6, 5], [3, 7]], mix(a.hair, a.skin, .25));

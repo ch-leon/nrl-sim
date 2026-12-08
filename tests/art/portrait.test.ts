@@ -168,8 +168,16 @@ describe('portraitDataUrl', () => {
   });
 
   it('gives the opening profiles distinct portraits even in the same kit', () => {
-    const portraits = new Set(OPENING_CATALOGUE.map(({ id }) => portraitDataUrl(profileAppearanceKey(id), TRAINING_KIT, fakeEncode)));
-    expect(portraits.size).toBe(OPENING_CATALOGUE.length);
+    const faces = new Set<string>();
+    for (const { id } of OPENING_CATALOGUE) {
+      const key = profileAppearanceKey(id);
+      const look = appearanceFor(key);
+      const mouth = mouthForPlayer(key);
+      const neutralFace = fakeEncode(drawPortraitHead(look, TRAINING_KIT, mouth));
+      expect(fakeEncode(drawPortraitHead(look, KIT, mouth))).toBe(neutralFace);
+      faces.add(neutralFace);
+    }
+    expect(faces.size).toBe(OPENING_CATALOGUE.length);
   });
 
   it('different players with different looks get different portraits', () => {

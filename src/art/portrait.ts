@@ -30,7 +30,8 @@ export function kitKey(kit: Kit): string {
 export function portraitKey(look: HeadLook, kit: Kit, mouth: Mouth): string {
   const facialHair = look.beard ? 'beard' : look.facialHair ?? 'clean';
   const headwear = look.headwear ? `${look.headwear.kind}.${look.headwear.color}` : '';
-  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${look.features ?? 'soft'}.${mouth}.${headwear}|${kitKey(kit)}`;
+  const face = `${look.skin}.${look.hair}.${look.hairTie ?? ''}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${look.features ?? 'soft'}`;
+  return `${face}.${mouth}.${headwear}|${kitKey(kit)}`;
 }
 
 export function mouthForPlayer(playerKey: string): Mouth {

@@ -108,6 +108,7 @@ function profileHead(id: string): HeadLook {
   const head = headwear?.kind === 'cap' ? 'headgear' : PROFILE_HAIR_OVERRIDES[id.slice(PROFILE_APPEARANCE_V1.length)] ?? hairstyle;
   return {
     skin, hair, head, jaw, features, beard: facialHair === 'beard',
+    ...(head === 'braids' || head === 'ponytail' ? { hairTie: 0xcbb997 } : {}),
     ...(facialHair === 'moustache' || facialHair === 'stubble' ? { facialHair } : {}),
     ...(headwear ? { headwear } : {}),
   };
