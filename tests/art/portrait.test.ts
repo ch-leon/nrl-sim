@@ -66,6 +66,14 @@ describe('buildPortrait', () => {
     }
   });
 
+  it('keeps the portrait pupils on a single row', () => {
+    const head = drawHead({ ...LOOK, head: 'buzz' }, KIT, 'portrait');
+    const pupil = head.get(7, 10).color;
+    expect(head.get(11, 10).color).toBe(pupil);
+    expect(head.get(7, 11).color).not.toBe(pupil);
+    expect(head.get(11, 11).color).not.toBe(pupil);
+  });
+
   it('the same look in a different club kit gives different pixels', () => {
     const other = kitFromColors(['#1a237e', '#ffd54f'], 'rival-thunder');
     expect(pixels(LOOK, KIT)).not.toEqual(pixels(LOOK, other));

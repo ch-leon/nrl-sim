@@ -132,13 +132,14 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
     if (up && !a.beard) b.fillRect(9, 14, 3, 1, skinLight);
   } else if (facing === 'front' || portrait) {
     if (portrait) {
-      // At card size the far eye is narrower and the lids soften the gaze.
-      const pupil = mix(a.skin, OUTLINE, .85);
-      b.fillRect(6, eyeY, 2, 1, skinShade);
-      b.fillRect(11, eyeY, 2, 1, skinShade);
-      b.fillRect(7, eyeY + 1, 1, 2, pupil);
-      b.fillRect(11, eyeY + 1, 2, 1, pupil);
-      b.set(12, eyeY + 2, pupil);
+      // Short lids and single-pixel pupils keep the gaze readable in the card crop.
+      const lid = mix(a.skin, OUTLINE, .43);
+      const pupil = mix(a.skin, OUTLINE, .76);
+      for (const x of [6, 10]) {
+        b.fillRect(x, eyeY, 2, 1, lid);
+        b.set(x, eyeY + 1, skinLight);
+        b.set(x + 1, eyeY + 1, pupil);
+      }
     } else {
       b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
       const whiteY = eyeY + (up ? 2 : 0);
