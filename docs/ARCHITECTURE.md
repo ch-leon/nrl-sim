@@ -613,7 +613,7 @@ CI (`.github/workflows/`):
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
 `pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the
 Cloudflare Pages dev site and `deploy-prod.yml` deploys a `vX.Y.Z` tag to prod with
-Developer settings compiled out (`docs/deployment.md`).
+Developer settings switched off (`docs/deployment.md`).
 
 ## 9. Known constraints
 

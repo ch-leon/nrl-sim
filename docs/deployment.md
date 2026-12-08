@@ -9,7 +9,7 @@ The web game has two Cloudflare Pages sites, both fed from GitHub Actions by Dir
 | Cloudflare Pages project | `nrl-sim-dev` | `nrl-sim` |
 | Updates when | every push to `main` (every merged PR) | a release tag `vX.Y.Z` is pushed, or Leon runs it by hand |
 | Workflow | `.github/workflows/deploy-dev.yml` | `.github/workflows/deploy-prod.yml` |
-| Developer settings | available: five quick taps on the title logo | **off**: compiled out, no way in |
+| Developer settings | available: five quick taps on the title logo | **off**: switched off in the build, no way in |
 | Who it's for | day-to-day play-testing | real players |
 
 Both are built with base `/` (each site is served from the root of its own address).
@@ -21,7 +21,7 @@ publishes the Android test APK from `main`.
 ## What a prod build switches off
 
 `deploy-prod.yml` builds with `VITE_DEV_SETTINGS=0` and `VITE_RELEASE=1`
-(src/labs/flags.ts). In that build:
+(src/labs/flags.ts). The code is still in the bundle, but nothing can reach it. In that build:
 
 - Developer settings never appear: the logo taps do nothing, `?labs=1` is ignored, and a
   stored Developer settings value or playtest career on that browser is ignored.
@@ -50,8 +50,8 @@ publishes the Android test APK from `main`.
    auto-generated notes (the PRs merged since the last tag).
 
 Version numbers: `v1.0.0` for the first launch; bump the last number for fixes (`v1.0.1`),
-the middle one for new features (`v1.1.0`). Tags must look like `vX.Y.Z`; a suffix such as
-`v1.1.0-rc.1` also works.
+the middle one for new features (`v1.1.0`). Tags must be plain `vX.Y.Z`: a suffixed tag
+such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates on dev).
 
 Tagging the web release does not build or publish the store apps; those are their own
 process (docs/android-test-build.md, docs/ios-test-build.md).
@@ -85,8 +85,8 @@ loads it into a free slot.
 
 ## Secrets and setup (one-off, already done)
 
-- Cloudflare account `26be6749976c7390d74819818beece89`, projects `nrl-sim-dev` and
-  `nrl-sim` (Direct Upload, production branch `main`).
+- Cloudflare account (Leon's), projects `nrl-sim-dev` and `nrl-sim` (Direct Upload,
+  production branch `main`).
 - Repo secrets: `CLOUDFLARE_API_TOKEN` (a token limited to Account > Cloudflare Pages: Edit
   on that account) and `CLOUDFLARE_ACCOUNT_ID`. If the token is ever revoked or expires,
   make a new one with the same single permission and replace the secret
