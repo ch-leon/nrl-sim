@@ -48,8 +48,20 @@ affordable under those sample limits.
 
 ## Ten-season market
 
-Run `npx vite-node scripts/qa-league-career.ts --pack au --seed 573 --seasons 9 --controlled-only`
-at both revisions. The careers played 225 intervals and round-tripped 21
+Use the fixed-intake checkout at [`d0eee769`](https://github.com/ch-leon/nrl-sim/commit/d0eee76984005d0bf9c387d9a16fbea949b4b346).
+In a separate baseline checkout at `49c0eb2f`, copy only the two QA harness
+files from that fixed-intake commit. The older harness always ran four seasons
+in controlled mode.
+
+```sh
+# In the baseline checkout only.
+git fetch origin refs/pull/1162/head
+git restore --source=d0eee769 -- scripts/qa-league-career.ts src/qa/leagueCareer.ts
+# In each checkout.
+npx vite-node scripts/qa-league-career.ts --pack au --seed 573 --seasons 9 --controlled-only
+```
+
+The careers played 225 intervals and round-tripped 21
 saves apiece. Sporting results were controlled to keep the league choices
 comparable. The ordinary market held 12 people at all ten entries in both
 versions. Each offer met the club's actual cash and cap limits individually.

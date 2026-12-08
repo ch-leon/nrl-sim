@@ -1,6 +1,7 @@
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
+import { validCatalogueId } from '../data/playerCareer';
 import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
@@ -57,7 +58,8 @@ function tally(v: unknown): boolean {
   return record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
 }
 export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
-  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)) return false;
+  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)
+    || (v.catalogueId !== undefined && !validCatalogueId(v.catalogueId))) return false;
   // Missing means a pre-ceiling v24 career. Present ceilings must be complete.
   // Do not reject legacy v24 training above a stored ceiling. The weekly
   // progression tick clamps those stats; never lift the stored ceiling.

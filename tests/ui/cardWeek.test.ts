@@ -399,6 +399,7 @@ describe('Cards and new grants', () => {
   });
 
   it('shows a departed recruit’s refusal with a full hand and lets the player pass', async () => {
+    stubLocalStorage();
     const base = await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, cardWeek: true });
     loadState(plant({ ...base, money: 1_000_000 }, 'propSigning'));
     expect(playChosenCard('pick', 0).ok).toBe(true);
@@ -913,6 +914,7 @@ it('shows a refused player on the pitch and keeps the card until a target is con
 });
 
 it('quotes a player card against the real signing result and charges only on confirmation', async () => {
+  stubLocalStorage();
   const base = await fresh();
   const waiting = plant({ ...base, money: 1_000_000 }, 'propSigning');
   const card = waiting.cardWeek!.offers[0]!.cards[0]!;

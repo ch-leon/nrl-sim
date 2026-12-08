@@ -40,6 +40,7 @@ import { ordinal } from './hud';
 import { academyClubUnlocked, academyGoalPinned, pinAcademyGoal } from '../core/rogueliteProfile';
 import { ACADEMY_REQUIREMENT, type StartingClubId } from '../data/roguelite';
 import { experimentOn } from '../labs/flags';
+import { watchLogoTaps } from '../labs/logoUnlock';
 
 export type TitleChoice = {
   clubName?: string;
@@ -111,6 +112,9 @@ ${MOTION_CSS}
 .nrl-title h1 { margin: 0; text-align: center; font-family: 'Archivo Black', 'Arial Black', sans-serif;
   font-weight: 400; font-size: 4.75rem; letter-spacing: -0.04em; line-height: 0.88; text-transform: uppercase; }
 .nrl-title h1 .nrl-wordmark-accent { color: ${C.accent}; }
+/* The logo takes the Developer settings taps (labs/logoUnlock.ts) without looking or acting like a control:
+   no selection, callout or double-tap zoom, and no cursor of its own. */
+.nrl-title-name, .nrl-title-name * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-user-drag: none; }
 .nrl-title-logo { display: block; margin: 0 auto; max-width: min(70vw, 360px); max-height: 72px; object-fit: contain; }
 .nrl-title-parent { margin: 0; line-height: 1.2; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.625rem;
   letter-spacing: 0.2em; text-transform: uppercase; color: ${C.muted}; }
@@ -610,7 +614,10 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       menus = [];
       opened = null;
       const brand = mk('div', 'nrl-title-brand');
-      for (const e of titleHeading()) brand.appendChild(e);
+      const heading = titleHeading();
+      for (const e of heading) brand.appendChild(e);
+      // Five quick taps on the logo show Developer settings in Settings (Leon, 8 Dec 2026).
+      watchLogoTaps(heading[0]!);
       main.appendChild(brand);
       const side = mk('div', 'nrl-title-side');
       const slots = mk('div', 'nrl-title-slots');

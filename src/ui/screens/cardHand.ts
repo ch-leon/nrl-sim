@@ -45,7 +45,7 @@ export function openCardHand(): void {
 
     const apply = (action: 'play' | 'discard', targetId?: string): boolean => {
       const before = getState();
-      const result = action === 'play' ? playChosenCard('hand', face.index, targetId) : discardHeldCard(face.index);
+      const result = action === 'play' ? playChosenCard('hand', face.index, targetId, undefined, face.selectionKey) : discardHeldCard(face.index);
       problem = result.ok ? '' : result.reason;
       outcome = result.ok ? result.outcome : '';
       scroll.scrollTop = 0;

@@ -410,11 +410,13 @@ describe('each card does what its face says', () => {
 
 describe('Card Week combinations', () => {
   const cut = 'cut-out-winger' as const;
-  async function pairingSide() {
+  async function pairingSide(keepCompetition = false) {
     const s = await career(37);
-    // No fixture has been booked. The IQ below is the selected nine's projection before the opponent spread.
-    delete s.competitions;
-    s.league.fixtures = [];
+    // Without a fixture, the selected nine's IQ is projected before the opponent spread.
+    if (!keepCompetition) {
+      delete s.competitions;
+      s.league.fixtures = [];
+    }
     s.money = 1_000_000;
     s.lineup.plays = [cut];
     s.playbook.owned = [cut];
@@ -527,6 +529,38 @@ describe('Card Week combinations', () => {
     expect(taken.joined).toMatchObject({ name: player.player.name, position: 'halfback', deal: { salary: player.salary } });
     expect(traitLevel(taken.joined!.traits, 'playmaker')).toBeGreaterThan(0);
     expect(commitment(taken.state.squad, taken.state.season)).toBeLessThanOrEqual(publishedCap(taken.state.capAccount));
+  });
+
+  it.each(['pick', 'hand'] as const)('previews the offered halfback from the %s even with a bench Playmaker', async source => {
+    const { s, at } = await pairingSide(true);
+    const benchHalf = s.squad.find(p => p.id === s.lineup.bench[0])!;
+    benchHalf.position = 'halfback';
+    benchHalf.traits = [{ id: 'playmaker', level: 1 }];
+    at(5).traits = [];
+    for (const p of [benchHalf, at(5)]) {
+      p.stats = { speed: 45, strength: 45, kicking: 45, handling: 45, footyIQ: 45, stamina: 45 };
+    }
+    at(8).stats = { speed: 99, strength: 99, kicking: 99, handling: 99, footyIQ: 99, stamina: 99 };
+    const offered = planted(s, 'halfbackSigning');
+    const card = first(offered);
+    if (card.kind !== 'player') throw new Error('Expected a Common halfback');
+    expect(card.player.catalogueId).toBeDefined();
+    expect(card.player.name).not.toBe(benchHalf.name);
+
+    const inHand = source === 'hand';
+    const ready = inHand ? changed(takeCard(offered, 0)) : offered;
+    const index = inHand ? ready.cardWeek!.hand.length - 1 : 0;
+    const before = JSON.stringify(ready);
+    const face = inHand ? cardHandView(ready)[index]! : cardOfferView(ready).cards[index]!;
+    expect(face.pairingLines?.find(line => line.startsWith('Left open edge')))
+      .toContain(`${card.player.name} (Playmaker) to ${at(1).name} (Finisher)`);
+    expect(face.pairingLines?.join(' ')).not.toContain(benchHalf.name);
+    expect(JSON.stringify(ready)).toBe(before);
+
+    const joined = taken(inHand ? playCard(ready, index) : playPickCard(ready, index));
+    expect(joined.joined).toMatchObject({ catalogueId: card.player.catalogueId, deal: { salary: card.salary } });
+    expect(joined.state.lineup.starters[5]).toBe(joined.joined!.id);
+    expect(cardPairingLines(joined.state, joined.joined)).toEqual(face.pairingLines);
   });
 
   it('projects a real Common signing before purchase and excludes the winger the club must release', async () => {
@@ -1387,7 +1421,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"facdac608c9232c67dbffabf0f51974cf875dc19d7d37c9a2848de154d968e01"`);
+    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"457dfdc7089ddc693bb57e660d2b49333c58cd19acca45aafc69194d86fe6cb1"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1912,6 +1946,7 @@ describe('v38 save exports', () => {
   });
 
   it('announces a levelled signing and advances the recruit tutorial event only on joining', async () => {
+    __setStorage(stubLocalStorage());
     let state = planted(await career(37), 'propSigning');
     state = changed(takeCard(state, 0));
     state = changed(takeCard(planted(state, 'propSigning'), 0));
@@ -2401,6 +2436,7 @@ describe('player card fees', () => {
   });
 
   it('shows one total for the signing and release, charges that total, and balances the books', async () => {
+    __setStorage(stubLocalStorage());
     const base = planted(await career(37), 'propSigning');
     const target = base.squad[0]!;
     const card = first(base);
