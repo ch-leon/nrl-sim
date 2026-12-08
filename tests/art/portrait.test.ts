@@ -6,7 +6,7 @@ import {
 import { kitFromColors, luminance } from '../../src/art/match/kit';
 import { PixelBuffer } from '../../src/art/pixel';
 import { drawPortraitHead, MOUTHS, type Mouth } from '../../src/art/portraitHead';
-import { JAWS, paintHeadwear, type HeadLook } from '../../src/art/prototype/head';
+import { HEAD_OPTIONS, JAWS, paintHeadwear, type HeadLook } from '../../src/art/prototype/head';
 import { appearanceFor, castLooks } from '../../src/art/prototype/player';
 
 const KIT = kitFromColors(['#8e1c1c', '#f2c14e'], 'player');
@@ -35,7 +35,7 @@ describe('buildPortrait', () => {
   });
 
   it('draws the shared headwear at portrait resolution in both club kit and a training top', () => {
-    const look = { ...LOOK, head: 'braids' as const, jaw: 'square' as const };
+    const look = { ...LOOK, head: 'headband' as const, jaw: 'square' as const };
     for (const kit of [KIT, TRAINING_KIT]) {
       const hair = new PixelBuffer(34, 36);
       paintHeadwear(hair, look, kit, 'front', 0, 2);
@@ -45,6 +45,11 @@ describe('buildPortrait', () => {
         if (pixel.alpha) expect(portrait.get(x + 7, y + 3)).toEqual(pixel);
       }
     }
+  });
+
+  it('draws a distinct portrait for every assigned hairstyle and headgear option', () => {
+    const portraits = HEAD_OPTIONS.map(head => fakeEncode(buildPortrait({ ...LOOK, head }, KIT, 'closed')));
+    expect(new Set(portraits).size).toBe(HEAD_OPTIONS.length);
   });
 
   it('draws and caches each jaw and facial hair option distinctly', () => {
@@ -72,10 +77,10 @@ describe('buildPortrait', () => {
     expect(new Set(MOUTHS.map(mouth => portraitKey(LOOK, KIT, mouth))).size).toBe(MOUTHS.length);
   });
 
-  it('keeps both pupils one pixel wide with visible whites on light and dark skin', () => {
-    for (const skin of [0xf3c9a0, 0x8a5636]) {
-      const head = drawPortraitHead({ ...LOOK, head: 'buzz', skin }, KIT, 'closed');
-      for (const pupilX of [13, 23]) {
+  it('keeps both pupils one pixel wide and centred for every hairstyle on light and dark skin', () => {
+    for (const style of HEAD_OPTIONS) for (const skin of [0xf3c9a0, 0x8a5636]) {
+      const head = drawPortraitHead({ ...LOOK, head: style, skin }, KIT, 'closed');
+      for (const pupilX of [13, 22]) {
         const pupil = head.get(pupilX, 19);
         expect(luminance(pupil.color)).toBeLessThan(luminance(skin));
         expect(head.get(pupilX, 20)).toEqual(pupil);
@@ -84,6 +89,8 @@ describe('buildPortrait', () => {
           expect(head.get(adjacentX, 20).color).not.toBe(pupil.color);
         }
       }
+      expect(head.get(11, 19).color).not.toBe(head.get(14, 19).color);
+      expect(head.get(20, 19)).toEqual(head.get(24, 19));
     }
   });
 
