@@ -88,6 +88,7 @@ import { initCommercial, recordFirstRun } from './commercial/demo';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { syncDevMarker } from './labs/marker';
+import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { startAnalytics, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
@@ -123,15 +124,17 @@ async function boot(): Promise<void> {
   // its native copy, and mirror every write from here on, before anything reads a save.
   // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
+  // A release build (VITE_RELEASE) boots neither: the normal game boots instead.
+  const devTool = devBootTarget(location.hash, isLabHash);
   // Isolated visual rehearsal: boot before any career reads or autosave hooks.
-  if (location.hash === '#artlab') {
+  if (devTool === 'artlab') {
     const { bootArtLab } = await import('./labs/art/boot');
     bootArtLab();
     return;
   }
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
-  if (isLabHash(location.hash)) {
+  if (devTool === 'lab') {
     const { bootLab } = await import('./match/lab/boot');
     bootLab();
     return;
@@ -300,7 +303,8 @@ async function boot(): Promise<void> {
   // `?e2e` exposes the game to the end-to-end playthrough (scripts/e2e-season.mjs),
   // which checks what the grounds actually draw and dumps the live state for the
   // save corpus (tests/fixtures/saves) before the first autosave. Nothing else reads these.
-  if (new URLSearchParams(location.search).has('e2e')) {
+  // Never in a release build (VITE_RELEASE).
+  if (e2eHooksOn(location.search)) {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;

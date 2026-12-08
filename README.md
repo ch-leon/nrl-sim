@@ -22,7 +22,8 @@ npm run e2e:season   # phone-sized (844×390) playthrough of a full season in Ch
 or set `CHROMIUM_PATH`); it never downloads a browser.
 
 CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
-GitHub Pages automatically. Architecture notes live in `docs/ARCHITECTURE.md`
+GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; prod
+(https://nrl-sim.pages.dev) only updates for a release tag (`docs/deployment.md`). Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
 ## Progression report

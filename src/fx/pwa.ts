@@ -31,6 +31,7 @@ import { browserStorage } from '../core/storage/local';
 import { IOS_INSTALL_HINT_KEY } from '../core/storageKeys';
 import { MATCH_PREVIEW } from '../match/preview';
 import { isNativeApp } from '../platform';
+import { e2eHooksOn } from '../labs/flags';
 
 /** The `beforeinstallprompt` event, typed minimally (not in lib.dom yet). */
 interface BeforeInstallPromptEvent extends Event {
@@ -143,7 +144,8 @@ export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {})
 
   // `?e2e` (scripts/e2e-season.mjs): let the playthrough raise the update bar
   // without deploying a build, so it can check the bar waits for full time.
-  if (new URLSearchParams(location.search).has('e2e')) {
+  // Never in a release build (VITE_RELEASE).
+  if (e2eHooksOn(location.search)) {
     const w = window as unknown as { __nrlUpdateReady?: () => void };
     w.__nrlUpdateReady = () => onNewBuildWaiting(() => Promise.resolve());
   }
