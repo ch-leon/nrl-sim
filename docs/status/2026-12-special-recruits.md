@@ -59,7 +59,7 @@ in [the later intake report](2026-12-later-recruit-intakes.md).
 New rival ownership counts and the year's Academy and emergency-supply
 counts match at each entry. All 50 new emergency scholarships in Seasons
 4–10 used fixed identities. The average rival rating differed by at most
-0.028 overall. Academy added three prospects per rollover in this default
+0.038 overall. Academy added three prospects per rollover in this default
 setup. The managed supply witness separately used both facilities at level 3.
 
 ## Season 25 supply
