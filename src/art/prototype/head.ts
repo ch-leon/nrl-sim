@@ -6,14 +6,22 @@ export type Head = typeof HEAD_OPTIONS[number];
 // Front/back are the familiar three-quarter turns; side is a right-facing profile.
 // The actor mirrors every view for leftward travel.
 export type Facing = 'front' | 'back' | 'side';
-export interface HeadLook { skin: number; hair: number; head: Head; beard: boolean }
+export const JAWS = ['round', 'square', 'narrow'] as const;
+export interface HeadLook {
+  skin: number;
+  hair: number;
+  head: Head;
+  beard: boolean;
+  jaw?: typeof JAWS[number];
+  facialHair?: 'stubble' | 'moustache';
+}
 
 /**
  * Large, original three-quarter heads: two eyes, visible cheek and recognisable hair outlines.
  * `sway` (#670) lifts (-1) or drops (+1) the long hair a pixel against the stride: mullet, ponytail,
  * braids and the headband's tails. The two upward gazes are drawn within the same head and collar.
  */
-export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp = 0): PixelBuffer {
+export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', sway = 0, lookUp = 0): PixelBuffer {
   const b = new PixelBuffer(17, 18);
   const skinShade = shade(a.skin, .74);
   const skinLight = mix(a.skin, 0xffefd9, .17);
@@ -21,21 +29,28 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
   const hairLight = mix(a.hair, 0xf6dcc2, .3);
   const gear = mix(kit.trim, 0xb0cddd, .4);
   const polygon = (points: number[][], colour: number) => b.fillPoly(points.map(([x, y]) => ({ x: x!, y: y! })), colour);
+  const portrait = facing === 'portrait';
   const profile = facing === 'side';
   const up = Math.max(0, Math.min(2, Math.round(lookUp)));
   const rearEarY = facing === 'back' ? 9 - up : 9;
   // The eye line, nose and mouth travel together. A fringe or headband still covers the brow.
   const eyeY = Math.max(['headband', 'headgear', 'curls'].includes(a.head) ? 8 : 7, 9 - up);
+  // Keep the ears, eye line and neck anchor fixed. Only the lower face changes shape.
+  const jaw = a.jaw === 'square' ? 1 : a.jaw === 'narrow' ? -1 : 0;
   const face = profile
-    ? [[7, 3], [12, 3], [14, 6], [14, 9 - up], [16, 11 - up], [14, 13 - up], [14, 14], [11, 16], [7, 16], [4, 12], [4, 7]]
-    : [[5, 3], [12, 3], [15, 6], [15, 12], [12, 16], [5, 16], [2, 12], [2, 7]];
+    ? [[7, 3], [12, 3], [14, 6], [14, 9 - up], [16, 11 - up], [14, 13 - up], [14, 14], [11 + jaw, 16], [7 - jaw, 16], [4, 12], [4, 7]]
+    : [[5, 3], [12, 3], [15, 6], [15, 12 + jaw], [12 + jaw, 16], [5 - jaw, 16], [2, 12 + jaw], [2, 7]];
   polygon(face, skinShade);
-  polygon([[6, 4], [12, 4], [14, 6], [14, 12], [11, 15], [6, 14], [4, 11], [4, 7]], a.skin);
+  polygon([[6, 4], [12, 4], [14, 6], [14, 12], [11 + jaw, 15], [6 - jaw, 14], [4, 11], [4, 7]], a.skin);
   b.fillRect(6, 5, 6, 2, skinLight);
-  b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
+  if (portrait) b.fillRect(3, 9, 1, 2, a.skin);
+  else b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
   if (profile) {
     b.fillRect(6, 9, 2, 3, skinShade); // Ear behind the single visible eye.
     b.fillRect(14, 10 - up, 2, 2, skinLight); // Nose breaks the cheek silhouette.
+  } else if (portrait) {
+    // A small highlight inside the cheek outline hints at the near ear.
+    b.set(14, 10, mix(a.skin, skinShade, .45));
   } else b.fillRect(14, rearEarY, 2, 3, skinLight); // Near ear.
 
   // Rear hair volume keeps the same outer silhouette; the far eye never leaks through.
@@ -106,22 +121,42 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
     b.fillRect(12, eyeY, 2, 2, OUTLINE); b.set(12, eyeY + (up ? 1 : 0), 0xfff4dc);
     b.set(15, 11 - up, skinLight);
     if (a.beard) {
-      polygon([[8, 12], [11, 14], [14, 13], [14, 15], [11, 17], [7, 16], [6, 13]], a.hair);
+      polygon([[8, 12], [11, 14], [14, 13], [14, 15], [11 + jaw, 17], [7 - jaw, 16], [6, 13]], a.hair);
       b.fillRect(9, 16, 3, 1, hairShade);
+    } else if (a.facialHair === 'stubble') {
+      polygon([[7, 13], [10, 15], [13, 14], [11 + jaw, 16], [7 - jaw, 15]], mix(a.skin, a.hair, .48));
+    } else if (a.facialHair === 'moustache') {
+      b.fillRect(12, 13 - up, 3, 1, a.hair);
     }
     b.fillRect(13, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
     if (up && !a.beard) b.fillRect(9, 14, 3, 1, skinLight);
-  } else if (facing === 'front') {
-    b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
-    const whiteY = eyeY + (up ? 2 : 0);
-    b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
+  } else if (facing === 'front' || portrait) {
+    if (portrait) {
+      // Short lids and single-pixel pupils keep the gaze readable in the card crop.
+      const lid = mix(a.skin, OUTLINE, .43);
+      const pupil = mix(a.skin, OUTLINE, .76);
+      for (const x of [6, 10]) {
+        b.fillRect(x, eyeY, 2, 1, lid);
+        b.set(x, eyeY + 1, skinLight);
+        b.set(x + 1, eyeY + 1, pupil);
+      }
+    } else {
+      b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
+      const whiteY = eyeY + (up ? 2 : 0);
+      b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
+    }
     b.set(10, 12 - up, skinLight);
     if (a.beard) {
-      polygon([[4, 12], [6, 13], [8, 14], [12, 13], [14, 12], [13, 15], [11, 17], [6, 16]], a.hair);
+      polygon([[4, 12], [6, 13], [8, 14], [12, 13], [14, 12], [13 + jaw, 15], [11 + jaw, 17], [6 - jaw, 16]], a.hair);
       b.fillRect(8, 14, 3, 1, a.skin); b.fillRect(7, 16, 4, 1, hairShade);
+    } else if (a.facialHair === 'stubble') {
+      polygon([[4, 13], [8, 15], [13, 13], [12 + jaw, 15], [10 + jaw, 16], [6 - jaw, 15]], mix(a.skin, a.hair, .48));
+    } else if (a.facialHair === 'moustache') {
+      b.fillRect(7, 13 - up, 2, 1, a.hair);
+      b.fillRect(10, 13 - up, 2, 1, a.hair);
     }
     // A closed, two-pixel mouth: stronger than cheek shading, softer than the eyes.
-    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
+    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, portrait ? .48 : .65));
     if (up && !a.beard) b.fillRect(7, 14, 4, 1, skinLight);
   } else if (up) {
     // From behind, the crown settles toward the collar and the visible nape shortens.

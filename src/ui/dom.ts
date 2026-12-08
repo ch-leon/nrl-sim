@@ -2010,7 +2010,7 @@ body:has(.nrl-placebar:not([hidden])) .nrl-hub-chips { visibility: hidden; }
 /* Rename is the field's own outlined button; Save kit stays the screen's one primary. */
 .nrl-kit .nrl-rename-row > .nrl-btn { flex: 0 0 auto; padding: 0 14px; }
 .nrl-kit .nrl-btn.nrl-rename-save, .nrl-kit-actions .nrl-btn:not(.nrl-btn-primary) { background: transparent; color: var(--nrl-text); border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); }
-.nrl-kit-sprite { width: 72px; height: 77px; image-rendering: pixelated; }
+.nrl-kit-sprite { width: 72px; height: 77px; object-fit: contain; image-rendering: pixelated; }
 .nrl-kit-portrait { width: 60px; image-rendering: pixelated; }
 .nrl-kit-controls { flex: 1 1 16rem; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-kit-label { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nrl-muted); margin: 6px 0 4px; }

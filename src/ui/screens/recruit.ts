@@ -15,8 +15,7 @@ import { RECRUIT_VIEW_KEY } from '../../core/storageKeys';
 import { cardsListSwitch, layoutPref, type CardsList } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, type PositionGroup } from '../../data/player';
 import { potentialStars } from '../../systems/potential';
-import { kitFromColors } from '../../art/match/kit';
-import { portraitDataUrl } from '../../art/portrait';
+import { portraitDataUrl, TRAINING_KIT } from '../../art/portrait';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import {
   scoutFeeDiscount, signingFee, signingFeeBasis, weeksToPoolRefresh,
@@ -514,9 +513,6 @@ const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'halves', label: 'Halves' }, { id: 'hooker', label: 'Hooker' },
   { id: 'forwards', label: 'Forwards' }, { id: 'outside-backs', label: 'Backs' },
 ];
-/** A free agent's shirt on his face: no club's colours yet. */
-const FREE_AGENT_COLORS: [string, string] = ['#3a4566', '#8f98ab'];
-
 /** List unless the coach picked Cards on this device. */
 const recruitLayoutPref = layoutPref<CardsList>(RECRUIT_VIEW_KEY, ['cards', 'list'], 'list');
 
@@ -776,7 +772,6 @@ export function openRecruitScreen(): void {
       : full
         ? 'Squad full: release or sell a player first, or show all free agents.'
         : 'No affordable shortlist today. Show all free agents to browse the pool.' }));
-    const kit = kitFromColors(FREE_AGENT_COLORS, 'free-agent');
     for (const { p: agent, fee, ovr } of visible) {
       const reach = !fullView && agent.id === shortlist.reachId;
       const salary = salaryDemand(agent);
@@ -817,7 +812,7 @@ export function openRecruitScreen(): void {
           : 'The signing fee against weekly income. Gates and spending can change it. The salary sits on the cap, not the bank.';
         reachLine = el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title } });
       }
-      const portrait = portraitDataUrl(agent.id, kit);
+      const portrait = portraitDataUrl(agent.id, TRAINING_KIT);
       if (layout === 'cards') {
         const usualFee = signingFee({ facilities: [] }, agent);
         const discount = fee < usualFee ? ` (Scout Office −${Math.round(scoutFeeDiscount(s) * 100)}%)` : '';
