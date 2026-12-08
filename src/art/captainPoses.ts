@@ -9,7 +9,7 @@
 import { PixelBuffer, shade } from './pixel';
 import { buildKit, OUTLINE, type Kit } from './match/kit';
 import { drawLivePlayer } from './match/livePlayer';
-import { appearanceFor, ballPixels, stand, WIDTH, PAINT_H, type Appearance } from './prototype/player';
+import { ballPixels, stand, WIDTH, PAINT_H, type Appearance } from './prototype/player';
 import { body, contactPainter, type Point } from './prototype/tackle';
 import { tiltedHead } from './prototype/contact';
 import { bentContactArm, fitLegs } from './match/limbs';
@@ -18,8 +18,11 @@ import { COLOR_TOKENS } from '../ui/tokens';
 export type CaptainPose = 'carry' | 'try' | 'tackle' | 'fulltime';
 export const CAPTAIN_POSES: readonly CaptainPose[] = ['carry', 'try', 'tackle', 'fulltime'];
 
-/** The one generic player: fixed id and position, so every build draws the same man (spec §6 Q11). */
-export const CAPTAIN_LOOK: Appearance = appearanceFor('captain', 'centre');
+/** The fixed brand character used by every build of the Live Activity (spec §6 Q11). */
+export const CAPTAIN_LOOK: Appearance = {
+  skin: 0x8a5636, hair: 0x3a2416, head: 'flatTop', beard: true, jaw: 'round',
+  build: 'lean', tape: true, boots: 0xe6be57, stature: 0,
+};
 
 /** Brand colours: the accent jersey, navy trim and shorts (the club-kit builder derives the rest). */
 export function brandKit(): Kit {
