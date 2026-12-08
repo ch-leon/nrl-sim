@@ -57,6 +57,15 @@ describe('buildPortrait', () => {
     expect(new Set(looks.map(look => portraitKey(look, KIT))).size).toBe(looks.length);
   });
 
+  it('keeps the near ear within the cheek outline for every portrait jaw', () => {
+    for (const jaw of JAWS) {
+      const head = drawHead({ ...LOOK, head: 'buzz', jaw }, KIT, 'portrait');
+      expect(head.get(14, 10).alpha).toBe(255);
+      expect(head.get(15, 10).alpha).toBe(0);
+      expect(head.get(15, 11).alpha).toBe(0);
+    }
+  });
+
   it('the same look in a different club kit gives different pixels', () => {
     const other = kitFromColors(['#1a237e', '#ffd54f'], 'rival-thunder');
     expect(pixels(LOOK, KIT)).not.toEqual(pixels(LOOK, other));

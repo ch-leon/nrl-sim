@@ -49,8 +49,8 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
     b.fillRect(6, 9, 2, 3, skinShade); // Ear behind the single visible eye.
     b.fillRect(14, 10 - up, 2, 2, skinLight); // Nose breaks the cheek silhouette.
   } else if (portrait) {
-    b.fillRect(14, 10, 2, 2, skinShade);
-    b.set(14, 10, a.skin);
+    // A small highlight inside the cheek outline hints at the near ear.
+    b.set(14, 10, mix(a.skin, skinShade, .45));
   } else b.fillRect(14, rearEarY, 2, 3, skinLight); // Near ear.
 
   // Rear hair volume keeps the same outer silhouette; the far eye never leaks through.
