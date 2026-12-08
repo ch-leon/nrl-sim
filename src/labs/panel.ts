@@ -1,9 +1,10 @@
 // Developer settings (was Labs: match controls, Leon, 30 Oct; #519). Pure models, thin sheet.
 // In Settings when VITE_DEV_SETTINGS is on (the default) and five quick taps on the title logo
-// unlocked it on this device, after ?labs=1, or in a playtest career.
+// unlocked it on this device, after ?labs=1, or in a playtest career. Never in a release build
+// (VITE_RELEASE): nothing lists it and openLabsPanel opens nothing.
 // Finding it is not security: nothing here unlocks anything paid for.
 import { EXPERIMENTS } from './experiments';
-import { commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, setExperiment, setOverride, testCareer } from './flags';
+import { commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, releaseBuild, setExperiment, setOverride, testCareer } from './flags';
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
@@ -133,6 +134,7 @@ function commentaryRow(): HTMLElement {
 }
 
 export function openLabsPanel(onRemove?: () => void): void {
+  if (releaseBuild()) return;
   ensurePanelStyles();
   const inTest = testCareer() !== null;
   const content = el('div', { class: 'nrl-labs-panel' },
