@@ -2032,7 +2032,7 @@ body:has(.nrl-placebar:not([hidden])) .nrl-hub-chips { visibility: hidden; }
   .nrl-kit-side { gap: 6px; }
   .nrl-kit-preview { padding: 4px 8px; }
   .nrl-kit-sprite { width: 48px; height: 52px; }
-  .nrl-kit-portrait { width: 42px; }
+  .nrl-kit-portrait { width: 42px; image-rendering: auto; }
 }
 /* ── Guide, under Office (N7, #188, #344) ─────────────────────────────────── */
 /* SuperCOOKED Phase 6: a screen header (title, topic count, Replay at the right), then the topics as News-style rows

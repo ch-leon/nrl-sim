@@ -760,7 +760,7 @@ export const CARD_CSS = `
     --nrl-cardpart-height: 64px;
   }
   .nrl-card-hand-choices :is(.nrl-cardpart-art, .nrl-cardpart-portrait) { min-block-size: 27px; }
-  .nrl-card-hand-choices .nrl-cardpart-portrait { width: 27px; height: 27px; }
+  .nrl-card-hand-choices .nrl-cardpart-portrait { width: 27px; height: 27px; image-rendering: auto; }
   .nrl-card-hand-choices .nrl-card-hand-slot { width: 48px; min-height: 64px; }
 }
 @media (max-width: 560px) {

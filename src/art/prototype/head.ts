@@ -16,12 +16,82 @@ export interface HeadLook {
   facialHair?: 'stubble' | 'moustache';
 }
 
+/** Paint the same hair and gear at match or portrait scale. */
+export function paintHeadwear(b: PixelBuffer, a: HeadLook, kit: Kit, facing: Facing, sway: number, scale = 1): void {
+  const hairShade = shade(a.hair, .65);
+  const hairLight = mix(a.hair, 0xf6dcc2, .3);
+  const gear = mix(kit.trim, 0xb0cddd, .4);
+  const rect = (x: number, y: number, w: number, h: number, color: number) =>
+    b.fillRect(x * scale, y * scale, w * scale, h * scale, color);
+  const dot = (x: number, y: number, color: number) => rect(x, y, 1, 1, color);
+  const line = (x: number, y: number, x2: number, y2: number, color: number) =>
+    b.line(x * scale, y * scale, x2 * scale, y2 * scale, color);
+  const polygon = (points: number[][], color: number) =>
+    b.fillPoly(points.map(([x, y]) => ({ x: x! * scale, y: y! * scale })), color);
+
+  // Hair has broad light/shade clusters and genuinely different outer shapes.
+  if (a.head === 'short' || a.head === 'headband' || a.head === 'mullet' || a.head === 'ponytail' || a.head === 'braids') {
+    polygon([[3, 3], [6, 1], [12, 1], [15, 4], [15, 7], [11, 6], [9, 7], [6, 6], [4, 10], [2, 9], [2, 5]], a.hair);
+    line(4, 3, 10, 2, hairLight); rect(3, 4, 3, 2, hairLight);
+    rect(2, 7, 2, 5, hairShade);
+  }
+  const s = Math.max(-1, Math.min(1, Math.round(sway)));
+  if (a.head === 'mullet') {
+    // The roots stay at the neck; the tail below them swings.
+    polygon([[2, 7], [5, 8], [5, 16 + s], [2, 17 + s], [1, 13 + s]], a.hair);
+    rect(2, 10 + s, 1, 5, hairLight); rect(4, 12 + s, 1, 5, hairShade);
+  }
+  if (a.head === 'ponytail') {
+    polygon([[2, 5], [4, 6], [3, 10 + s], [3, 14 + s], [1, 16 + s], [0, 13 + s], [0, 8 + s]], a.hair);
+    rect(1, 7, 2, 1, kit.trim); rect(0, 9 + s, 1, 4, hairLight);
+  }
+  if (a.head === 'braids') {
+    for (const x of [4, 7, 10, 13]) line(x, 2, x - 1, 6, hairShade);
+    rect(1, 8, 2, 8 + s, a.hair); rect(4, 11 + s, 1, 6, hairShade);
+    for (const y of [9, 12, 15]) dot(1, y + s, hairLight);
+    dot(1, 16 + s, kit.trim);
+  }
+  if (a.head === 'buzz') {
+    polygon([[4, 4], [6, 2], [11, 2], [14, 4], [14, 6], [6, 5], [3, 7]], mix(a.hair, a.skin, .25));
+    line(5, 3, 11, 3, hairLight); rect(3, 6, 1, 3, hairShade);
+    if (facing === 'back') polygon([[3, 6], [14, 6], [14, 12], [11, 14], [5, 13]], mix(a.hair, a.skin, .35));
+  }
+  if (a.head === 'flatTop') {
+    polygon([[3, 1], [13, 1], [14, 3], [14, 7], [5, 6], [4, 10], [2, 9], [2, 3]], a.hair);
+    rect(3, 1, 9, 2, hairLight); rect(2, 6, 2, 6, hairShade);
+  }
+  if (a.head === 'curls') {
+    polygon([[2, 2], [5, 2], [5, 0], [10, 0], [10, 1], [14, 1], [14, 3], [16, 3], [16, 7], [13, 8], [10, 6], [7, 8], [4, 7], [3, 12], [1, 11], [0, 6], [0, 3]], a.hair);
+    for (const [x, y] of [[2, 3], [5, 1], [9, 2], [12, 3], [4, 5]]) rect(x!, y!, 2, 2, hairLight);
+    rect(1, 7, 2, 4, hairShade);
+  }
+  if (a.head === 'mohawk') {
+    polygon([[7, 0], [10, 0], [12, 3], [11, 7], [8, 6], [7, 3]], a.hair);
+    rect(7, 1, 2, 3, hairLight);
+    if (facing === 'back') rect(8, 5, 3, 10, a.hair);
+  }
+  if (a.head === 'headgear') {
+    polygon([[4, 2], [12, 2], [15, 5], [15, 8], [12, 7], [5, 7], [4, 13], [2, 12], [1, 6]], gear);
+    line(4, 3, 11, 3, mix(gear, 0xffffff, .5));
+    rect(2, 7, 3, 6, shade(gear, .65));
+    for (const x of [5, 8, 11]) rect(x, 4, 1, 2, OUTLINE);
+    rect(3, 9, 1, 2, mix(gear, 0xffffff, .4));
+    line(4, 13, 8, 16, shade(gear, .65)); line(8, 16, 12, 15, gear);
+  }
+  if (a.head === 'headband') {
+    rect(2, 6, 13, 2, 0xf3e8d2);
+    rect(2, 7, 13, 1, mix(kit.trim, 0xf3e8d2, .4));
+    line(2, 8, 0, 11 + s, 0xf3e8d2); line(2, 8, 2 + Math.min(0, s), 13 + s, 0xf3e8d2);
+  }
+
+}
+
 /**
  * Large, original three-quarter heads: two eyes, visible cheek and recognisable hair outlines.
  * `sway` (#670) lifts (-1) or drops (+1) the long hair a pixel against the stride: mullet, ponytail,
  * braids and the headband's tails. The two upward gazes are drawn within the same head and collar.
  */
-export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', sway = 0, lookUp = 0): PixelBuffer {
+export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp = 0): PixelBuffer {
   const b = new PixelBuffer(17, 18);
   const skinShade = shade(a.skin, .74);
   const skinLight = mix(a.skin, 0xffefd9, .17);
@@ -29,7 +99,6 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
   const hairLight = mix(a.hair, 0xf6dcc2, .3);
   const gear = mix(kit.trim, 0xb0cddd, .4);
   const polygon = (points: number[][], colour: number) => b.fillPoly(points.map(([x, y]) => ({ x: x!, y: y! })), colour);
-  const portrait = facing === 'portrait';
   const profile = facing === 'side';
   const up = Math.max(0, Math.min(2, Math.round(lookUp)));
   const rearEarY = facing === 'back' ? 9 - up : 9;
@@ -43,14 +112,10 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
   polygon(face, skinShade);
   polygon([[6, 4], [12, 4], [14, 6], [14, 12], [11 + jaw, 15], [6 - jaw, 14], [4, 11], [4, 7]], a.skin);
   b.fillRect(6, 5, 6, 2, skinLight);
-  if (portrait) b.fillRect(3, 9, 1, 2, a.skin);
-  else b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
+  b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
   if (profile) {
     b.fillRect(6, 9, 2, 3, skinShade); // Ear behind the single visible eye.
     b.fillRect(14, 10 - up, 2, 2, skinLight); // Nose breaks the cheek silhouette.
-  } else if (portrait) {
-    // A small highlight inside the cheek outline hints at the near ear.
-    b.set(14, 10, mix(a.skin, skinShade, .45));
   } else b.fillRect(14, rearEarY, 2, 3, skinLight); // Near ear.
 
   // Rear hair volume keeps the same outer silhouette; the far eye never leaks through.
@@ -62,60 +127,7 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
     b.fillRect(7, 15, 5, 1, skinShade);
   }
 
-  // Hair has broad light/shade clusters and genuinely different outer shapes.
-  if (a.head === 'short' || a.head === 'headband' || a.head === 'mullet' || a.head === 'ponytail' || a.head === 'braids') {
-    polygon([[3, 3], [6, 1], [12, 1], [15, 4], [15, 7], [11, 6], [9, 7], [6, 6], [4, 10], [2, 9], [2, 5]], a.hair);
-    b.line(4, 3, 10, 2, hairLight); b.fillRect(3, 4, 3, 2, hairLight);
-    b.fillRect(2, 7, 2, 5, hairShade);
-  }
-  const s = Math.max(-1, Math.min(1, Math.round(sway)));
-  if (a.head === 'mullet') {
-    // The roots stay at the neck; the tail below them swings.
-    polygon([[2, 7], [5, 8], [5, 16 + s], [2, 17 + s], [1, 13 + s]], a.hair);
-    b.fillRect(2, 10 + s, 1, 5, hairLight); b.fillRect(4, 12 + s, 1, 5, hairShade);
-  }
-  if (a.head === 'ponytail') {
-    polygon([[2, 5], [4, 6], [3, 10 + s], [3, 14 + s], [1, 16 + s], [0, 13 + s], [0, 8 + s]], a.hair);
-    b.fillRect(1, 7, 2, 1, kit.trim); b.fillRect(0, 9 + s, 1, 4, hairLight);
-  }
-  if (a.head === 'braids') {
-    for (const x of [4, 7, 10, 13]) b.line(x, 2, x - 1, 6, hairShade);
-    b.fillRect(1, 8, 2, 8 + s, a.hair); b.fillRect(4, 11 + s, 1, 6, hairShade);
-    for (const y of [9, 12, 15]) b.set(1, y + s, hairLight);
-    b.set(1, 16 + s, kit.trim);
-  }
-  if (a.head === 'buzz') {
-    polygon([[4, 4], [6, 2], [11, 2], [14, 4], [14, 6], [6, 5], [3, 7]], mix(a.hair, a.skin, .25));
-    b.line(5, 3, 11, 3, hairLight); b.fillRect(3, 6, 1, 3, hairShade);
-    if (facing === 'back') polygon([[3, 6], [14, 6], [14, 12], [11, 14], [5, 13]], mix(a.hair, a.skin, .35));
-  }
-  if (a.head === 'flatTop') {
-    polygon([[3, 1], [13, 1], [14, 3], [14, 7], [5, 6], [4, 10], [2, 9], [2, 3]], a.hair);
-    b.fillRect(3, 1, 9, 2, hairLight); b.fillRect(2, 6, 2, 6, hairShade);
-  }
-  if (a.head === 'curls') {
-    polygon([[2, 2], [5, 2], [5, 0], [10, 0], [10, 1], [14, 1], [14, 3], [16, 3], [16, 7], [13, 8], [10, 6], [7, 8], [4, 7], [3, 12], [1, 11], [0, 6], [0, 3]], a.hair);
-    for (const [x, y] of [[2, 3], [5, 1], [9, 2], [12, 3], [4, 5]]) b.fillRect(x!, y!, 2, 2, hairLight);
-    b.fillRect(1, 7, 2, 4, hairShade);
-  }
-  if (a.head === 'mohawk') {
-    polygon([[7, 0], [10, 0], [12, 3], [11, 7], [8, 6], [7, 3]], a.hair);
-    b.fillRect(7, 1, 2, 3, hairLight);
-    if (facing === 'back') b.fillRect(8, 5, 3, 10, a.hair);
-  }
-  if (a.head === 'headgear') {
-    polygon([[4, 2], [12, 2], [15, 5], [15, 8], [12, 7], [5, 7], [4, 13], [2, 12], [1, 6]], gear);
-    b.line(4, 3, 11, 3, mix(gear, 0xffffff, .5));
-    b.fillRect(2, 7, 3, 6, shade(gear, .65));
-    for (const x of [5, 8, 11]) b.fillRect(x, 4, 1, 2, OUTLINE);
-    b.fillRect(3, 9, 1, 2, mix(gear, 0xffffff, .4));
-    b.line(4, 13, 8, 16, shade(gear, .65)); b.line(8, 16, 12, 15, gear);
-  }
-  if (a.head === 'headband') {
-    b.fillRect(2, 6, 13, 2, 0xf3e8d2);
-    b.fillRect(2, 7, 13, 1, mix(kit.trim, 0xf3e8d2, .4));
-    b.line(2, 8, 0, 11 + s, 0xf3e8d2); b.line(2, 8, 2 + Math.min(0, s), 13 + s, 0xf3e8d2);
-  }
+  paintHeadwear(b, a, kit, facing, sway);
 
   if (profile) {
     b.fillRect(12, eyeY, 2, 2, OUTLINE); b.set(12, eyeY + (up ? 1 : 0), 0xfff4dc);
@@ -130,21 +142,10 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
     }
     b.fillRect(13, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
     if (up && !a.beard) b.fillRect(9, 14, 3, 1, skinLight);
-  } else if (facing === 'front' || portrait) {
-    if (portrait) {
-      // Short lids and single-pixel pupils keep the gaze readable in the card crop.
-      const lid = mix(a.skin, OUTLINE, .43);
-      const pupil = mix(a.skin, OUTLINE, .76);
-      for (const x of [6, 10]) {
-        b.fillRect(x, eyeY, 2, 1, lid);
-        b.set(x, eyeY + 1, skinLight);
-        b.set(x + 1, eyeY + 1, pupil);
-      }
-    } else {
-      b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
-      const whiteY = eyeY + (up ? 2 : 0);
-      b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
-    }
+  } else if (facing === 'front') {
+    b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
+    const whiteY = eyeY + (up ? 2 : 0);
+    b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
     b.set(10, 12 - up, skinLight);
     if (a.beard) {
       polygon([[4, 12], [6, 13], [8, 14], [12, 13], [14, 12], [13 + jaw, 15], [11 + jaw, 17], [6 - jaw, 16]], a.hair);
@@ -156,7 +157,7 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', swa
       b.fillRect(10, 13 - up, 2, 1, a.hair);
     }
     // A closed, two-pixel mouth: stronger than cheek shading, softer than the eyes.
-    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, portrait ? .48 : .65));
+    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
     if (up && !a.beard) b.fillRect(7, 14, 4, 1, skinLight);
   } else if (up) {
     // From behind, the crown settles toward the collar and the visible nape shortens.
