@@ -37,7 +37,8 @@ describe('dummy-and-go in ordinary play', () => {
       expect(f.ball.holder).toEqual({ side: h.side, slot: h.slot });
       expect(f.ball.flight).toBeUndefined();
       const picture = playerPicture(h, carrier, f.tick, f.ball.holder, 1, pictureContext(f));
-      expect(picture).toMatchObject({ action: tick < fake + 6 ? 'dummyPass' : 'carry', possession: true });
+      const reaching = f.dummyPass && tick - fake < (f.dummyPass.untilTick - fake) * 2 / 3;
+      expect(picture).toMatchObject({ action: reaching ? 'dummyPass' : 'carry', possession: true });
       expect(picture.strideFrame).toBeGreaterThanOrEqual(0);
     }
     const after = toTick(game, breakTick);
@@ -47,7 +48,7 @@ describe('dummy-and-go in ordinary play', () => {
   }
 
   it('keeps the ball in the reaching hands while drawing the defender across and breaking the line', () => {
-    breaksLine(11, 6197, 6210);
+    breaksLine(27, 7584, 7600);
     const beforeScrums = applyTuning({ 'scrum.on': 0 });
     try { breaksLine(2, 2607, 2616); } finally { beforeScrums(); }
   });
@@ -68,7 +69,7 @@ describe('dummy-and-go in ordinary play', () => {
       expect(contact.contact?.defenders[0]).toEqual(cue.defender);
       expect(toTick(game, tackleTick).events).toContainEqual(expect.objectContaining({ kind: 'tackle', slot: cue.defender.slot, side: cue.defender.side }));
     };
-    square(1, 2111, 2117, 2128);
+    square(2, 6366, 6372, 6392);
     const beforeScrums = applyTuning({ 'scrum.on': 0 });
     try {
       square(5, 1077, 1080, 1092);
@@ -80,7 +81,7 @@ describe('dummy-and-go in ordinary play', () => {
   it('restores the ordinary carry when the attempt knob is off', () => {
     const restore = applyTuning({ 'live.dummyChance': 0 });
     try {
-      for (const [seed, tick] of [[11, 6197], [1, 2111], [2, 2607], [5, 1077], [6, 4050]] as const) {
+      for (const [seed, tick] of [[27, 7584], [2, 6366], [2, 2607], [5, 1077], [6, 4050]] as const) {
         const s = toTick(sim(seed), tick);
         expect(s.dummyPass).toBeUndefined();
         expect(s.events.some(e => e.kind === 'dummy-pass')).toBe(false);
