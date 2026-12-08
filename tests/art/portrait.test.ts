@@ -31,14 +31,17 @@ describe('buildPortrait', () => {
     expect(pixels(LOOK)).toEqual(pixels(LOOK));
   });
 
-  it('draws the matching match head pixel for pixel, with both a club kit and a training top', () => {
+  it('uses the shared head with a card expression in both club kit and a training top', () => {
     const look = { ...LOOK, head: 'braids' as const, jaw: 'square' as const };
     for (const kit of [KIT, TRAINING_KIT]) {
-      const head = drawHead(look, kit, 'front');
+      const head = drawHead(look, kit, 'portrait');
+      const matchHead = drawHead(look, kit, 'front');
+      const hairRows = head.w * 8 * 4;
+      expect(head.data.subarray(0, hairRows)).toEqual(matchHead.data.subarray(0, hairRows));
       const portrait = buildPortrait(look, kit);
       for (let y = 0; y < head.h; y++) for (let x = 0; x < head.w; x++) {
         const pixel = head.get(x, y);
-        if (pixel.alpha) expect(portrait.get(x + 4, y + 1)).toEqual(pixel);
+        if (pixel.alpha) expect(portrait.get(x + 4, y + 2)).toEqual(pixel);
       }
     }
   });

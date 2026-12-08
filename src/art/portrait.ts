@@ -36,14 +36,15 @@ export function buildPortrait(look: HeadLook, kit: Kit): PixelBuffer {
   buf.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H, FRAME);
   buf.fillRect(1, 1, PORTRAIT_W - 2, PORTRAIT_H - 2, BACKDROP);
   buf.sprite([
-    '.......jjjjjjjj.......',
-    '.....jjJJJJJJJJjj.....',
+    '......jjjjjjjjjj......',
+    '....jjJJJJJJJJJJjj....',
     '...jJJJJJJJJJJJJJJj...',
     '..jJJJJJJJJJJJJJJJJj..',
     '.jJJJJJJJJJJJJJJJJJJj.',
     '.jjJJJJJJJJJJJJJJJJjj.',
     'jjjJJJJJJJJJJJJJJJJjjj',
-  ], { j: kit.jerseyShade, J: kit.jersey }, 1, 18);
+    'jjjJJJJJJJJJJJJJJJJjjj',
+  ], { j: kit.jerseyShade, J: kit.jersey }, 1, 17);
   switch (kit.pattern) {
     case 'v':
       buf.line(7, 20, 12, 23, kit.trim);
@@ -59,8 +60,11 @@ export function buildPortrait(look: HeadLook, kit: Kit): PixelBuffer {
       break;
     case 'plain': buf.fillRect(10, 20, 4, 1, kit.trim); break;
   }
-  buf.fillRect(10, 16, 4, 4, shade(look.skin, .78));
-  buf.blit(drawHead(look, kit, 'front'), 4, 1);
+  buf.fillRect(10, 17, 5, 3, shade(look.skin, .83));
+  buf.line(9, 19, 11, 21, kit.jerseyShade);
+  buf.line(11, 21, 13, 21, kit.jerseyShade);
+  buf.line(13, 21, 15, 19, kit.jerseyShade);
+  buf.blit(drawHead(look, kit, 'portrait'), 4, 2);
   return buf;
 }
 

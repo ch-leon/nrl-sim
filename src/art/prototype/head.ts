@@ -21,7 +21,7 @@ export interface HeadLook {
  * `sway` (#670) lifts (-1) or drops (+1) the long hair a pixel against the stride: mullet, ponytail,
  * braids and the headband's tails. The two upward gazes are drawn within the same head and collar.
  */
-export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp = 0): PixelBuffer {
+export function drawHead(a: HeadLook, kit: Kit, facing: Facing | 'portrait', sway = 0, lookUp = 0): PixelBuffer {
   const b = new PixelBuffer(17, 18);
   const skinShade = shade(a.skin, .74);
   const skinLight = mix(a.skin, 0xffefd9, .17);
@@ -29,6 +29,7 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
   const hairLight = mix(a.hair, 0xf6dcc2, .3);
   const gear = mix(kit.trim, 0xb0cddd, .4);
   const polygon = (points: number[][], colour: number) => b.fillPoly(points.map(([x, y]) => ({ x: x!, y: y! })), colour);
+  const portrait = facing === 'portrait';
   const profile = facing === 'side';
   const up = Math.max(0, Math.min(2, Math.round(lookUp)));
   const rearEarY = facing === 'back' ? 9 - up : 9;
@@ -42,10 +43,14 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
   polygon(face, skinShade);
   polygon([[6, 4], [12, 4], [14, 6], [14, 12], [11 + jaw, 15], [6 - jaw, 14], [4, 11], [4, 7]], a.skin);
   b.fillRect(6, 5, 6, 2, skinLight);
-  b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
+  if (portrait) b.fillRect(3, 9, 1, 2, a.skin);
+  else b.fillRect(2, 9, 2, 3, a.skin); // Far ear.
   if (profile) {
     b.fillRect(6, 9, 2, 3, skinShade); // Ear behind the single visible eye.
     b.fillRect(14, 10 - up, 2, 2, skinLight); // Nose breaks the cheek silhouette.
+  } else if (portrait) {
+    b.fillRect(14, 10, 2, 2, skinShade);
+    b.set(14, 10, a.skin);
   } else b.fillRect(14, rearEarY, 2, 3, skinLight); // Near ear.
 
   // Rear hair volume keeps the same outer silhouette; the far eye never leaks through.
@@ -125,10 +130,20 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
     }
     b.fillRect(13, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
     if (up && !a.beard) b.fillRect(9, 14, 3, 1, skinLight);
-  } else if (facing === 'front') {
-    b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
-    const whiteY = eyeY + (up ? 2 : 0);
-    b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
+  } else if (facing === 'front' || portrait) {
+    if (portrait) {
+      // At card size the far eye is narrower and the lids soften the gaze.
+      const pupil = mix(a.skin, OUTLINE, .85);
+      b.fillRect(6, eyeY, 2, 1, skinShade);
+      b.fillRect(11, eyeY, 2, 1, skinShade);
+      b.fillRect(7, eyeY + 1, 1, 2, pupil);
+      b.fillRect(11, eyeY + 1, 2, 1, pupil);
+      b.set(12, eyeY + 2, pupil);
+    } else {
+      b.fillRect(6, eyeY, 2, 3, OUTLINE); b.fillRect(11, eyeY, 2, 3, OUTLINE);
+      const whiteY = eyeY + (up ? 2 : 0);
+      b.set(6, whiteY, 0xfff4dc); b.set(11, whiteY, 0xfff4dc);
+    }
     b.set(10, 12 - up, skinLight);
     if (a.beard) {
       polygon([[4, 12], [6, 13], [8, 14], [12, 13], [14, 12], [13 + jaw, 15], [11 + jaw, 17], [6 - jaw, 16]], a.hair);
@@ -140,7 +155,7 @@ export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp
       b.fillRect(10, 13 - up, 2, 1, a.hair);
     }
     // A closed, two-pixel mouth: stronger than cheek shading, softer than the eyes.
-    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, .65));
+    b.fillRect(8, 14 - up, 2, 1, mix(a.skin, 0x4a252b, portrait ? .48 : .65));
     if (up && !a.beard) b.fillRect(7, 14, 4, 1, skinLight);
   } else if (up) {
     // From behind, the crown settles toward the collar and the visible nape shortens.
