@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Set plays and open-play moves on the pitch.** During a set play, the ball runner, next receiver and decoys have different foot markings. The pass leaves a trail when it comes out. Fends mark the contact, steps show the actual cut, and clean breaks open a gap in the defensive line. [Match watchability](https://github.com/ch-leon/nrl-sim/issues/1175)
 
+- **Club grounds.** Removed the floating Fit grounds button to clear the landscape view. [Grounds camera](../../src/scenes/GroundsScene.ts)
+
 - **Card Week and scholarship recruits.** Australian League careers use familiar players for generated cards, rival replacements and emergency scholarships. Saved card offers hold their player until the offer is used or removed. [Special recruits](../status/2026-12-special-recruits.md)
 
 - **Developer settings hidden for testers.** Settings no longer lists Developer settings by default. Tap the **BIG COACH** logo on the title's save slots five times within about 2 seconds: a toast says "Developer settings unlocked" and the entry stays in Settings on that device until **Hide developer settings** on the page. Hiding or showing changes no setting; `?labs=1` and a playtest career still show it, and `VITE_DEV_SETTINGS=0` still hides it. [Finding it](../specs/developer-settings.md#finding-it)

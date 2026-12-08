@@ -597,25 +597,16 @@ export class GroundsScene extends Phaser.Scene {
       // reveal the edge of the scenery (re-applied on canvas resize).
       fitView: true,
     });
-    this.cameras.main.setBackgroundColor(ROUGH.mid);
-    const fit = () => {
-      const cam = this.cameras.main;
-      const left = this.cellToWorld(0, GRID_H), right = this.cellToWorld(GRID_W, -3);
-      const top = this.cellToWorld(0, -3), bottom = this.cellToWorld(GRID_W, GRID_H);
-      const floor = fitZoom(cam, { width: maxX - minX, height: maxY - minY });
-      const zoom = Math.max(floor, Math.min(cam.width * 0.95 / (right.x - left.x), cam.height * 0.79 / (bottom.y - top.y)));
-      cam.setZoom(zoom);
-      cam.centerOn((left.x + right.x) / 2, (top.y + bottom.y) / 2 + cam.height * 0.035 / zoom);
-    };
-    fit();
-    const reset = document.createElement('button');
-    reset.type = 'button';
-    reset.textContent = 'Fit grounds';
-    reset.className = 'nrl-btn nrl-btn-outline nrl-fit-grounds';
-    reset.setAttribute('data-fit-grounds', '');
-    reset.addEventListener('click', fit);
-    document.getElementById('ui-root')?.append(reset);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => reset.remove());
+
+    // Open on the whole club before the player pans or zooms in.
+    const cam = this.cameras.main;
+    cam.setBackgroundColor(ROUGH.mid);
+    const left = this.cellToWorld(0, GRID_H), right = this.cellToWorld(GRID_W, -3);
+    const top = this.cellToWorld(0, -3), bottom = this.cellToWorld(GRID_W, GRID_H);
+    const floor = fitZoom(cam, { width: maxX - minX, height: maxY - minY });
+    const zoom = Math.max(floor, Math.min(cam.width * 0.95 / (right.x - left.x), cam.height * 0.79 / (bottom.y - top.y)));
+    cam.setZoom(zoom);
+    cam.centerOn((left.x + right.x) / 2, (top.y + bottom.y) / 2 + cam.height * 0.035 / zoom);
   }
 
   /** Permanent paths around the plots, from the gate to the near touchline. */
