@@ -72,10 +72,10 @@ describe('buildPortrait', () => {
     expect(new Set(MOUTHS.map(mouth => portraitKey(LOOK, KIT, mouth))).size).toBe(MOUTHS.length);
   });
 
-  it('keeps both pupils one pixel wide with visible whites on light and dark skin', () => {
+  it('keeps both pupils one pixel wide and centred on light and dark skin', () => {
     for (const skin of [0xf3c9a0, 0x8a5636]) {
       const head = drawPortraitHead({ ...LOOK, head: 'buzz', skin }, KIT, 'closed');
-      for (const pupilX of [13, 23]) {
+      for (const pupilX of [13, 22]) {
         const pupil = head.get(pupilX, 19);
         expect(luminance(pupil.color)).toBeLessThan(luminance(skin));
         expect(head.get(pupilX, 20)).toEqual(pupil);
@@ -84,6 +84,8 @@ describe('buildPortrait', () => {
           expect(head.get(adjacentX, 20).color).not.toBe(pupil.color);
         }
       }
+      expect(head.get(11, 19).color).not.toBe(head.get(14, 19).color);
+      expect(head.get(20, 19)).toEqual(head.get(24, 19));
     }
   });
 

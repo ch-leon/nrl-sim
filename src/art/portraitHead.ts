@@ -40,19 +40,19 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
 
   paintHeadwear(b, look, kit, 'front', 0, 2);
 
-  // Warm whites frame the pupils. The far eye is a pixel narrower in this view.
+  // Keep the far eye narrower and centre both pupils for a straight-ahead gaze.
   const brow = mix(shadow, look.hair, .68);
   const pupil = mix(skin, OUTLINE, .84);
   const white = mix(skin, 0xffead9, .72);
   const whiteShade = mix(white, shadow, .25);
   b.line(10, 17, 13, 16, brow);
   b.line(19, 16, 23, 16, brow);
-  b.fillRect(11, 19, 4, 1, white);
+  b.fillRect(12, 19, 3, 1, white);
   b.fillRect(12, 20, 3, 1, whiteShade);
   b.fillRect(13, 19, 1, 2, pupil);
   b.fillRect(20, 19, 5, 1, white);
-  b.fillRect(20, 20, 4, 1, whiteShade);
-  b.fillRect(23, 19, 1, 2, pupil);
+  b.fillRect(21, 20, 3, 1, whiteShade);
+  b.fillRect(22, 19, 1, 2, pupil);
 
   paint([[16, 19], [18, 20], [20, 23], [18, 24], [15, 23]], shadow);
   b.line(17, 20, 18, 22, light);
