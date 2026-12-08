@@ -453,12 +453,12 @@ export const PLAYER_CSS = `
   .nrl-player-pills { gap: 4px; }
   .nrl-player-pills .nrl-pill { min-height: 1.375rem; padding: 0 7px; font-size: 0.6875rem; gap: 4px; }
   .nrl-player-head .nrl-stars { font-size: 1.125rem; }
-  .nrl-player-portrait { width: 44px; }
+  .nrl-player-portrait { width: 44px; image-rendering: auto; }
 }
 /* Give long names room without squeezing the scrollable tab below a readable line. */
 @media (max-width: 600px) {
   .nrl-player-pills { flex-direction: column; align-items: flex-start; }
-  .nrl-player-portrait { width: 36px; }
+  .nrl-player-portrait { width: 36px; image-rendering: auto; }
 }
 /* A short, narrow sheet cannot fit the full header, tabs and Deal actions around
    a readable panel. Scroll the whole sheet so every line and control stays reachable. */

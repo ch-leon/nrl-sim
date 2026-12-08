@@ -53,5 +53,5 @@
 
 .duel-crew { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; padding:6px 8px; border-block:1px solid var(--nrl-line); background:var(--nrl-panel); }
 .duel-crew div { display:flex; align-items:center; gap:5px; }
-.duel-crew img { image-rendering:pixelated; }
+.duel-crew img { image-rendering:auto; }
 .duel-crew strong { font-family:var(--nrl-f-label); font-size:.875rem; }

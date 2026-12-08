@@ -492,6 +492,8 @@ export const SQUAD_CSS = `
   flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
   justify-items: center; align-items: start; gap: 12px 8px; padding: 8px 6px 14px;
 }
+.nrl-squad-card-grid .nrl-cardpart-art { min-block-size: 70px; }
+.nrl-squad-card-grid .nrl-cardpart-portrait { width: 66px; height: 70px; }
 .nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
 /* The List summary gives way before the view switch, Sort and ⋯. */
@@ -505,7 +507,7 @@ export const SQUAD_CSS = `
 .nrl-squad-group { min-height: 20px; padding: 2px 4px; font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); position: sticky; top: 0; background: var(--nrl-sheet); z-index: 1; }
 .nrl-squad-group-name { font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.1em; color: var(--nrl-text); }
 .nrl-squad-group .nrl-num-head, .nrl-squad-stat, .nrl-squad-inside { text-align: right; }
-.nrl-squad-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: pixelated; }
+.nrl-squad-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-squad-stat { font-size: 0.8125rem; }
 .nrl-squad-focus-stat { color: var(--nrl-accent); }
 .nrl-squad-fit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
