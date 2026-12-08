@@ -3,7 +3,7 @@ import {
   TRAINING_KIT, PORTRAIT_W, PORTRAIT_H, buildPortrait, clearPortraitCache, kitKey,
   mouthForPlayer, portraitCacheSize, portraitDataUrl, portraitKey,
 } from '../../src/art/portrait';
-import { kitFromColors } from '../../src/art/match/kit';
+import { kitFromColors, luminance } from '../../src/art/match/kit';
 import { PixelBuffer } from '../../src/art/pixel';
 import { drawPortraitHead, MOUTHS, type Mouth } from '../../src/art/portraitHead';
 import { JAWS, paintHeadwear, type HeadLook } from '../../src/art/prototype/head';
@@ -70,6 +70,17 @@ describe('buildPortrait', () => {
   it('draws and caches each mouth distinctly for the same face', () => {
     expect(new Set(MOUTHS.map(mouth => fakeEncode(buildPortrait(LOOK, KIT, mouth)))).size).toBe(MOUTHS.length);
     expect(new Set(MOUTHS.map(mouth => portraitKey(LOOK, KIT, mouth))).size).toBe(MOUTHS.length);
+  });
+
+  it('keeps the eye whites and pupils distinct on light and dark skin', () => {
+    for (const skin of [0xf3c9a0, 0x8a5636]) {
+      const head = drawPortraitHead({ ...LOOK, head: 'buzz', skin }, KIT, 'closed');
+      for (const [whiteX, pupilX] of [[12, 13], [21, 22]] as const) {
+        expect(luminance(head.get(whiteX, 19).color)).toBeGreaterThan(luminance(skin));
+        expect(luminance(head.get(pupilX, 19).color)).toBeLessThan(luminance(skin));
+        expect(head.get(pupilX, 20)).toEqual(head.get(pupilX, 19));
+      }
+    }
   });
 
   it('the same look in a different club kit gives different pixels', () => {
