@@ -251,7 +251,7 @@ describe('the voice is seeded, never rolled', () => {
     const said = (key: string, p: { line: string; player: string }): boolean => LINES[key]!.some((t) => fillLine(t, { player: p.player }) === p.line);
     let caught = 0;
     let scooped = 0;
-    for (const seed of [22, 26, 34, 40]) {
+    for (const seed of [22, 26, 34, 40, 41, 42]) {
       for (const p of play(seed).pickups) {
         if (p.text.includes('takes the kick')) {
           caught++;

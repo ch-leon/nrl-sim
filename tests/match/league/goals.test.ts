@@ -188,7 +188,7 @@ describe('bonus-zone tries (Nines)', () => {
   });
 
   it.each([
-    { rules: 'physical scrums', seeds: [29, 38] },
+    { rules: 'physical scrums', seeds: [2, 13] },
     { rules: 'historical restarts', seeds: [15] },
   ])('scores four- and five-point tries at their actual grounding spots in ordinary matches ($rules)', ({ rules, seeds }) => {
     let bonus = 0;

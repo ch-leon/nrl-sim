@@ -228,7 +228,7 @@ describe('live match (beta): the match on screen is the match', () => {
 
   it.each([
     { play: 'cut-out-winger', seed: 2 },
-    { play: 'offload', seed: 3 },
+    { play: 'offload', seed: 1 },
   ] as const)('reproduces a named $play carry on watch, skip and reload from a Card Week kickoff', ({ play, seed }) => {
     fakeStorage();
     newGame(seed);
@@ -261,7 +261,7 @@ describe('live match (beta): the match on screen is the match', () => {
       receiver: { name: expect.any(String) }, metres: expect.any(Number),
     });
     expect(receivers.map(id => state.squad.find(p => p.id === id)!.name)).toContain(carry!.cardWeekPlay!.receiver!.name);
-    if (!cutOut) expect(carry!.cardWeekPlay!.metres).toBe(3);
+    if (!cutOut) expect(carry!.cardWeekPlay!.metres).toBe(6);
     const rec = readLiveMatch()!;
     expect(rec.tick).toBeGreaterThan(0);
     expect(rec.tick).toBeLessThan(shown.tick);

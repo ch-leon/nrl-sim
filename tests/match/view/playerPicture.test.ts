@@ -31,9 +31,7 @@ describe('dummy-pass pictures', () => {
     expect(picture.frame % DUMMY_PASS_PHASES).toBe(1);
     expect(playerPicture(p, p, 121, carrier, 1, { dummyPass }).action).toBe('carry');
   });
-  // Seed 6's square at 4050 moved with the open-side shift. Seeds 1–5, Reapers v Crocs: the first
-  // square dummy still on screen four ticks later is seed 1, fake at 6223 and cleared at 6228.
-  // Seed 2's bite is unchanged. With only the shift off, seed 6 at 4050–4055 still shows it.
+  // The scrum exit changes moved seed 1's square dummy to tick 1681. Seed 2 still supplies the bite.
   const showsDummy = (seed: number, start: number, end: number) => {
     const runner = new Runner(n => new LiveSim(labSheet('rival-reapers'), labSheet('rival-crocs'), n), seed);
     runner.seek(start);
@@ -65,7 +63,7 @@ describe('dummy-pass pictures', () => {
     const { picture, ordinary } = current(1);
     expect(picture).toEqual(ordinary);
   };
-  it.each([[2, 2041, 2047], [1, 2111, 2117]])('shows, retracts and clears on time in seed %i', showsDummy);
+  it.each([[2, 2041, 2047], [1, 1681, 1688]])('shows, retracts and clears on time in seed %i', showsDummy);
   it('replays the original seed 6 with the shift and scrums off and still shows, retracts and clears on time', () => {
     const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { showsDummy(6, 4050, 4055); } finally { restore(); }

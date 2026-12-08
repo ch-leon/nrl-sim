@@ -1020,6 +1020,8 @@ describe('a League week with the card week on', () => {
     });
     registerFixturesSystem(); registerPlayerMatchSystem();
     advanceWeeks(leagueSlot(getState()) - 1);
+    // This case needs a reserve to verify the saved boost, even if the trials leave someone unavailable.
+    setState({ squad: getState().squad.map(p => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 })) });
     let recorded: Parameters<typeof bus.emit<'match:started'>>[1] | undefined;
     bus.on('match:started', match => { recorded = match; });
     advanceWeek();
@@ -1096,8 +1098,9 @@ describe('a League week with the card week on', () => {
     // #1024: nor the car yard, the food truck or the pizza shorts, so seed 577's News, and its matches, moved again
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
-    [577, '5220121de9800b7becbdf4295df16487ed4ef73fb50cf9535fbbd4aac8289b95'],
-    [911, 'a3c3cedfdc715b8fe18baf44d20229619da9811fd589500c209321c6c1dfd7fa'],
+    // Revision 27 changes pass choices and formation at the scrum exit.
+    [577, '559fd5aeda30169a46552015841cd21229d98cb85c1dcd6342aadc34165687c1'],
+    [911, '2df7618d0c06d2bce94a3f379b19ac1ea5def3c330acb411c83e598b458f627e'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
@@ -1138,7 +1141,6 @@ describe('a League week with the card week on', () => {
       return [...weeks, ...matches, JSON.stringify(rolled.state)];
     };
     expect(run(true)).toEqual(run(false));
-    // Revision 26 includes the career rival scrum moves and the new restart outcomes.
     expect(fingerprint).toBe(expectedFingerprint);
   }, 60000);
 });
