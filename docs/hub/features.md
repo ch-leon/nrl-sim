@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Player portraits.** Cards and matches use the same face for each player, with different jaws, beards, moustaches and stubble. The face follows the player if he changes clubs, and the player page gives it more room where the layout allows. [PR #1173](https://github.com/ch-leon/nrl-sim/pull/1173)
+
 - **Club grounds.** Removed the floating Fit grounds button to clear the landscape view. [Grounds camera](../../src/scenes/GroundsScene.ts)
 
 - **Card Week and scholarship recruits.** Australian League careers use familiar players for generated cards, rival replacements and emergency scholarships. Saved card offers hold their player until the offer is used or removed. [Special recruits](../status/2026-12-special-recruits.md)

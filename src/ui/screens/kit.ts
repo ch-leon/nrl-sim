@@ -12,7 +12,7 @@ import {
   type KitDesign, type KitPattern,
 } from '../../art/match/kit';
 import { hexToInt } from '../../art/pixel';
-import { LOOKS, drawPlayerFrame, lookForPlayer } from '../../art/match/players';
+import { appearanceFor, drawPrototypePlayer } from '../../art/prototype/player';
 import { buildPortrait, encodeCanvas } from '../../art/portrait';
 import { overallRating } from '../../data/player';
 import {
@@ -77,7 +77,7 @@ export function openKitDesigner(): HTMLElement {
   const [primary] = clubColors(state);
   let draft = startingDesign(state);
   const star = [...state.squad].sort((a, b) => overallRating(b) - overallRating(a))[0];
-  const look = lookForPlayer(star?.id ?? 'kit');
+  const look = appearanceFor(star?.id ?? 'kit', star?.position);
 
   const preview = el('div', { class: 'nrl-kit-preview' });
   const controls = el('div', { class: 'nrl-kit-controls' });
@@ -109,10 +109,9 @@ export function openKitDesigner(): HTMLElement {
   const renderPreview = (): void => {
     const home = kitFromDesign(primary, draft);
     const alt = kitFromDesign(primary, draft, true);
-    const lk = LOOKS[look] ?? LOOKS[0]!;
     preview.replaceChildren(
-      el('figure', {}, spriteImg(encodeCanvas(drawPlayerFrame(home, lk, 'idle', 0)), 'nrl-kit-sprite', 'Home kit'), el('figcaption', { text: 'Home' })),
-      el('figure', {}, spriteImg(encodeCanvas(drawPlayerFrame(alt, lk, 'idle', 0)), 'nrl-kit-sprite', 'Alternate kit'), el('figcaption', { text: 'Alternate' })),
+      el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, home, 'idle', 0)), 'nrl-kit-sprite', 'Home kit'), el('figcaption', { text: 'Home' })),
+      el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, alt, 'idle', 0)), 'nrl-kit-sprite', 'Alternate kit'), el('figcaption', { text: 'Alternate' })),
       el('figure', {}, spriteImg(encodeCanvas(buildPortrait(look, home)), 'nrl-kit-portrait', 'Card portrait'), el('figcaption', { text: 'Card' })),
     );
   };

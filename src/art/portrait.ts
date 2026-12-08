@@ -1,26 +1,11 @@
-// src/art/portrait.ts — head-and-shoulders pixel portraits for player cards (#26).
-//
-// A portrait is the same figure the match draws, cropped to the head and
-// shoulders of the idle frame: same LOOKS entry (lookForPlayer on the player id,
-// exactly as MatchScene keys it), same kit palette. Squad players wear their club
-// kit; free agents wear TRAINING_KIT. Pure and Phaser-free except encodeCanvas,
-// which is the only DOM step and is injectable so tests run under node.
-import { PixelBuffer } from './pixel';
+// Head-and-shoulders portraits for the cards, using the match's face and kit.
+import { PixelBuffer, shade } from './pixel';
 import { kitFromColors, type Kit } from './match/kit';
-import { LOOKS, drawPlayerFrame, lookForPlayer } from './match/players';
+import { drawHead, type HeadLook } from './prototype/head';
+import { appearanceFor } from './prototype/player';
 
-/** Portrait size in source pixels; the UI shows it at PORTRAIT_SCALE×. */
-export const PORTRAIT_W = 16;
-export const PORTRAIT_H = 16;
-export const PORTRAIT_SCALE = 3;
-
-/**
- * Top-left of the crop inside an idle frame (FRAME_W × FRAME_H = 28 × 30). The
- * head starts on row 5 and the torso ends on row 18, so this box holds the head,
- * the shoulders and a sliver of shorts, centred on the body origin (x = 13).
- */
-const CROP_X = 6;
-const CROP_Y = 4;
+export const PORTRAIT_W = 24;
+export const PORTRAIT_H = 26;
 
 /** Backdrop behind the figure: a flat navy that sits under the card's UI palette. */
 const BACKDROP = 0x2b3150;
@@ -40,30 +25,46 @@ export function kitKey(kit: Kit): string {
 }
 
 /** Cache key for a look + kit pair: `look|kit`. */
-export function portraitKey(look: number, kit: Kit): string {
-  return `${look}|${kitKey(kit)}`;
+export function portraitKey(look: HeadLook, kit: Kit): string {
+  const facialHair = look.beard ? 'beard' : look.facialHair ?? 'clean';
+  return `${look.skin}.${look.hair}.${look.head}.${look.jaw ?? 'round'}.${facialHair}|${kitKey(kit)}`;
 }
 
-/**
- * Paint one portrait: a framed backdrop with the cropped head-and-shoulders of
- * the idle pose. Pure and deterministic for a given look index and kit.
- */
-export function buildPortrait(look: number, kit: Kit): PixelBuffer {
-  const lk = LOOKS[look] ?? LOOKS[0]!;
-  const figure = drawPlayerFrame(kit, lk, 'idle', 0);
+/** Put the match head in a three-quarter pose, with enough jersey to identify the club. */
+export function buildPortrait(look: HeadLook, kit: Kit): PixelBuffer {
   const buf = new PixelBuffer(PORTRAIT_W, PORTRAIT_H);
-  buf.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H, BACKDROP);
-  for (let y = 0; y < PORTRAIT_H; y++) {
-    for (let x = 0; x < PORTRAIT_W; x++) {
-      const { color, alpha } = figure.get(CROP_X + x, CROP_Y + y);
-      if (alpha > 0) buf.set(x, y, color, alpha / 255);
-    }
+  buf.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H, FRAME);
+  buf.fillRect(1, 1, PORTRAIT_W - 2, PORTRAIT_H - 2, BACKDROP);
+  buf.sprite([
+    '......jjjjjjjjjj......',
+    '....jjJJJJJJJJJJjj....',
+    '...jJJJJJJJJJJJJJJj...',
+    '..jJJJJJJJJJJJJJJJJj..',
+    '.jJJJJJJJJJJJJJJJJJJj.',
+    '.jjJJJJJJJJJJJJJJJJjj.',
+    'jjjJJJJJJJJJJJJJJJJjjj',
+    'jjjJJJJJJJJJJJJJJJJjjj',
+  ], { j: kit.jerseyShade, J: kit.jersey }, 1, 17);
+  switch (kit.pattern) {
+    case 'v':
+      buf.line(7, 20, 12, 23, kit.trim);
+      buf.line(12, 23, 16, 20, kit.trim);
+      break;
+    case 'hoops': buf.fillRect(3, 22, 18, 2, kit.trim); break;
+    case 'stripes':
+      for (const x of [7, 11, 15]) buf.fillRect(x, 20, 1, 5, kit.trim);
+      break;
+    case 'sleeves':
+      buf.line(4, 22, 3, 24, kit.trim);
+      buf.line(19, 22, 20, 24, kit.trim);
+      break;
+    case 'plain': buf.fillRect(10, 20, 4, 1, kit.trim); break;
   }
-  // Frame: the outermost ring of pixels.
-  buf.fillRect(0, 0, PORTRAIT_W, 1, FRAME);
-  buf.fillRect(0, PORTRAIT_H - 1, PORTRAIT_W, 1, FRAME);
-  buf.fillRect(0, 0, 1, PORTRAIT_H, FRAME);
-  buf.fillRect(PORTRAIT_W - 1, 0, 1, PORTRAIT_H, FRAME);
+  buf.fillRect(10, 17, 5, 3, shade(look.skin, .83));
+  buf.line(9, 19, 11, 21, kit.jerseyShade);
+  buf.line(11, 21, 13, 21, kit.jerseyShade);
+  buf.line(13, 21, 15, 19, kit.jerseyShade);
+  buf.blit(drawHead(look, kit, 'portrait'), 4, 2);
   return buf;
 }
 
@@ -84,6 +85,7 @@ export function encodeCanvas(buf: PixelBuffer): string {
 }
 
 const cache = new Map<string, string>();
+const MAX_CACHED_PORTRAITS = 512;
 
 /**
  * Data URL for a player's portrait, drawn once per look + kit and then reused.
@@ -91,11 +93,12 @@ const cache = new Map<string, string>();
  * same face on their card and on the pitch.
  */
 export function portraitDataUrl(playerKey: string, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
-  const look = lookForPlayer(playerKey);
+  const look = appearanceFor(playerKey);
   const key = portraitKey(look, kit);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const url = encode(buildPortrait(look, kit));
+  if (cache.size >= MAX_CACHED_PORTRAITS) cache.delete(cache.keys().next().value!);
   cache.set(key, url);
   return url;
 }

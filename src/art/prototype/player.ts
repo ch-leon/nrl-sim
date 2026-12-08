@@ -3,7 +3,7 @@
 import { PixelBuffer, shade } from '../pixel';
 import { LOOKS, lookForPlayer } from '../match/players';
 import { hashString, OUTLINE, type Kit } from '../match/kit';
-import { drawHead, HEAD_OPTIONS, type Head, type Facing } from './head';
+import { drawHead, HEAD_OPTIONS, JAWS, type HeadLook, type Head, type Facing } from './head';
 import { drawText, textWidth } from '../match/font';
 import type { Position } from '../../core/state';
 export { HEAD_OPTIONS, type Head, type Facing } from './head';
@@ -18,11 +18,7 @@ export interface ArmPose {
   elbow: readonly [number, number];
   hand: readonly [number, number];
 }
-export interface Appearance {
-  skin: number;
-  hair: number;
-  head: Head;
-  beard: boolean;
+export interface Appearance extends HeadLook {
   build: Build;
   tape: boolean;
   boots: number;
@@ -85,16 +81,19 @@ function headFor(id: string, legacy: Head): Head {
 
 /**
  * A pure function of the player: the same id and position give the same man in every
- * match and on every screen. Colours and beard come from the legacy look; head, build
- * and height from their own hashes, build and height biased by position.
+ * match and on every screen. Colours and full beards come from the legacy look.
+ * Only build and height depend on position.
  */
 export function appearanceFor(id: string, position?: Position): Appearance {
   const legacy = LOOKS[lookForPlayer(id)]!;
   const h = hashString(`${id}/body-v1`);
+  const facialHair = hashString(`${id}/facial-hair-v1`) % 8;
   const builds = (position && BUILD_BY_POSITION[position]) || BUILDS;
   const [low, high] = position ? STATURE_BY_POSITION[position] : [-1, 1];
   return {
     skin: legacy.skin, hair: legacy.hair, head: headFor(id, legacy.style), beard: legacy.beard,
+    jaw: JAWS[hashString(`${id}/jaw-v1`) % JAWS.length]!,
+    ...(!legacy.beard && facialHair < 3 ? { facialHair: facialHair === 0 ? 'moustache' : 'stubble' } : {}),
     build: builds[h % 3 % builds.length]!,
     tape: (h >>> 4) % 2 === 0,
     boots: [0xe6be57, 0xf3eee0, 0xd66a50, 0x293449][(h >>> 6) % 4]!,
