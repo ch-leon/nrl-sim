@@ -13,6 +13,21 @@ Android test APK and local dev. The build switch is `VITE_DEV_SETTINGS`, on unle
 remove Developer settings.** The switch is not saved on the browser, so turning
 it off hides the entry again for anyone who never opened `?labs=1`.
 
+**Release builds (`VITE_RELEASE`).** `VITE_DEV_SETTINGS=0` only hides the logo-tap
+entry: `?labs=1`, a stored page and a playtest career still open it. The production
+site sets `VITE_RELEASE=1` (`true`, `on` and `yes` count too; unset is a testing
+build, exactly as above). A release build has no way in at all
+(`releaseBuild()` in `src/labs/flags.ts`, the one rule):
+
+- the entry is never listed and the page never opens; `?labs=1` is ignored and not
+  written to storage; a stored page, playtest marker or logo unlock is ignored (and
+  left as stored); the logo taps do nothing;
+- every experiment, override, field length (`src/match/fieldSettings.ts` too) and
+  commentary choice reads as its default, and the setters refuse; only the hints
+  seen still apply;
+- `#lab` and `#artlab` boot the normal game, and `?e2e` installs no `window.__nrl*`
+  hooks (`devBootTarget` and `e2eHooksOn`, read by `src/main.ts` and `src/fx/pwa.ts`).
+
 Leon, 8 Dec 2026 (a build testers can't fiddle with): even with the switch on, the
 entry is **hidden by default**. To show it, tap the game's logo (the **BIG COACH**
 wordmark, `h1.nrl-title-name`, on the title screen's save slots) **five times within
@@ -122,6 +137,9 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
   the old rule is back: analytics stays off whenever `labsVisible()` is true,
   including a browser that only opened `?labs=1` and turned nothing on. If that
   rule ever changes to classify instead of drop, use the marker below.
+  In a release build (`VITE_RELEASE`) nothing stored counts, so `labsBlocksAnalytics`
+  is false and the player is a normal player; the analytics guard's own `?labs=1`
+  and `#lab` URL checks still keep that one page load out.
 - JavaScript error tracking (#548) uses the same off-switches, including test
   careers. DNT/GPC are also checked before SDK loading, because the SDK can
   otherwise send in cookieless-always mode despite `respect_dnt: true`. Guarded window error/rejection listeners keep at most ten sanitized

@@ -29,7 +29,7 @@ import { playerMatchPending } from '../systems/matchday';
 import { readLiveMatch } from '../systems/liveMatchRecord';
 import { hireAttackCoach } from '../systems/staff';
 import { buyPlay, ownedPlays, togglePlay } from '../systems/playbook';
-import { setTestCareer, testCareer, turnAllOff, type TestCareerMarker } from './flags';
+import { releaseBuild, setTestCareer, testCareer, turnAllOff, type TestCareerMarker } from './flags';
 
 /** Every key a career keeps: what the backup holds and what the playtest namespace may hold. */
 export function careerKeys(slots = SLOT_COUNT): string[] {
@@ -153,6 +153,7 @@ const pageDeps = (): SwitchDeps => ({
  * Save & quit makes); after the backup this page writes no save at all.
  */
 export function enterTestCareer(deps: SwitchDeps = pageDeps()): SwitchResult {
+  if (releaseBuild()) return { ok: false, why: 'There is no playtest career in this build.' };
   const wait = transitionRefusal(deps.probe);
   if (wait) return { ok: false, why: wait };
   if (testCareer()) return { ok: false, why: 'The playtest career is already on.' };
@@ -231,7 +232,8 @@ export function resetAll(deps: SwitchDeps = pageDeps()): SwitchResult {
 /**
  * At boot, before any save is read: in a playtest career, put the career keys
  * under its prefix and say whether the preset still has to be built. Null on a
- * normal boot.
+ * normal boot. Always null in a release build (testCareer() reads no marker there), so a
+ * stray marker can never load the playtest namespace.
  */
 export function bootCareerNamespace(): { fresh: boolean } | null {
   const marker = testCareer();
