@@ -470,10 +470,12 @@ async function checkSponsorDeal(page, out) {
 async function checkPlayerCombination(page) {
   await page.setViewportSize({ width: 667, height: 375 });
   await openNav(page, 'club');
-  const winger = await page.evaluate(() => {
+  const { winger, benchHalfback } = await page.evaluate(() => {
     const s = window.__nrlState();
-    // Give this test a stable, legal partner at left wing in the active career.
     const wing = s.squad.find(p => p.id === s.lineup.starters[1]);
+    const starter = s.squad.find(p => p.id === s.lineup.starters[5]);
+    const bench = s.squad.find(p => p.id === s.lineup.bench[0]);
+    if (!wing || !starter || !bench) throw new Error('The pairing needs a winger and two halfbacks');
     wing.traits = [{ id: 'finisher', level: 1 }];
     wing.position = 'winger';
     for (const stat of Object.keys(wing.stats)) wing.stats[stat] = 85;
@@ -485,15 +487,19 @@ async function checkPlayerCombination(page) {
     s.lineup.plays = ['cut-out-winger'];
     s.cardWeek.hand = [];
     s.cardWeek.offers = [];
-    // The squad is random. Take the two ways it made this check flaky out of the setup (#1097):
-    // a bench halfback who already holds the Playmaker trait makes the card face lead with
-    // "Potential Cut-out · … (on the bench)" instead of the signing's own pairing, and a strong
-    // natural halfback sets a card floor the signing may not clear. The signing brings his own trait.
+    // Keep a fit Playmaker on the bench. Give the card room to improve the
+    // starter's position regardless of which fixed players the career dealt.
+    bench.position = 'halfback';
+    bench.traits = [{ id: 'playmaker', level: 1 }];
+    bench.injuredWeeks = 0;
+    bench.suspendedWeeks = 0;
+    starter.traits = starter.traits.filter(trait => trait.id !== 'playmaker');
     for (const p of s.squad) {
-      p.traits = (p.traits ?? []).filter(t => t.id !== 'playmaker');
-      if (p.position === 'halfback') for (const stat of Object.keys(p.stats)) p.stats[stat] = Math.min(p.stats[stat], 45);
+      if (p.position === 'halfback' || p === starter) {
+        for (const stat of Object.keys(p.stats)) p.stats[stat] = Math.min(p.stats[stat], 45);
+      }
     }
-    return wing.name;
+    return { winger: wing.name, benchHalfback: bench.name };
   });
   const planted = await page.evaluate(() => {
     const refused = window.__nrlShowCardWeek('halfbackSigning');
@@ -503,9 +509,12 @@ async function checkPlayerCombination(page) {
   });
   assert.equal(planted, null);
   const face = page.locator(`${PICK} .nrl-card-face`).filter({ has: page.locator('[data-card-id="halfbackSigning"]') });
-  assert.ok((await face.textContent()).includes(winger));
-  assert.match(await face.textContent(), /Left open edge.*Cut-out I · equipped/s);
   const half = await face.locator('.nrl-cardpart-title').textContent();
+  const preview = await face.textContent();
+  assert.notEqual(half, benchHalfback);
+  assert.ok(preview.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
+  assert.ok(!preview.includes(benchHalfback));
+  assert.match(preview, /Left open edge.*Cut-out I · equipped/s);
   await face.locator('.nrl-cardpart-face').tap();
   await page.locator(PICK).getByRole('button', { name: 'Play Halfback off the market now' }).tap();
   await page.locator('[data-card-confirm]').tap();
@@ -514,9 +523,10 @@ async function checkPlayerCombination(page) {
   const pairs = page.locator('[data-lineup-pairings]');
   await pairs.locator('summary').tap();
   const read = await pairs.textContent();
-  assert.ok(read.includes(winger) && read.includes(half));
+  assert.ok(read.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
+  assert.ok(!read.includes(benchHalfback));
   assert.match(read, /Left open edge.*Cut-out I · equipped/s);
-  log('ok Common halfback names his winger on the phone pick and Lineup');
+  log('ok Common halfback names his winger on the phone pick and Lineup with a bench Playmaker');
 }
 
 export async function runCardWeek(browser) {
