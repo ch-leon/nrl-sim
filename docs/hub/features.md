@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [Issue #1168](https://github.com/ch-leon/nrl-sim/issues/1168)
+
 - **Training Drill animations.** Tap **Run drill** to watch the players you picked do any of the seven drills in club kit. Each scene takes about two seconds, with **Skip** and instant results under reduced motion. [PR #1145](https://github.com/ch-leon/nrl-sim/pull/1145)
 
 - **Familiar players keep arriving.** Annual Academy prospects, unsigned market top-ups, Send the Scouts and the Bush Bus draw from fixed profiles in Australian League careers. Facilities and reputation still control the quality of each intake. [Later recruitment evidence](../status/2026-12-later-recruit-intakes.md)

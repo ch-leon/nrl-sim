@@ -687,6 +687,8 @@ Tests: `tests/match/league/touch.test.ts`.
 | `scrum.stealBase` | 0.125 | Chance of a steal with two equal, fresh packs. |
 | `scrum.shovePerPoint` / `strikePerPoint` | 0.004 / 0.001 | Chance added per point of opposing shove or acting hooker IQ advantage. Mean shove weights each pack member's Strength by 0.5 plus half their remaining energy fraction. |
 | `scrum.minSteal` / `maxSteal` | 0.025 / 0.36 | Lower and upper bounds on steal probability. |
+| `scrum.firstReceiverDepthM` / `firstReceiverWidthM` | 7 / 6 | First receiver's depth behind the feed mark and width toward the open side. The non-feeding side uses the defensive line for depth. |
+| `scrum.exitPassBase` | 0.8 | Baseline probability of passing to an available back without a named move, plus the attack plan's pass modifier. |
 
 The balance report counts scrum awards by cause, retentions and steals. Elapsed seconds include stoppages at normal simulation speed. The Match Lab's corner fixture uses a knock-on directly into touch. Replay the retained feed with `#lab?scrum=corner&seed=2&home=rival-reapers&away=rival-crocs` and the steal with the same teams and seed 1.
 
