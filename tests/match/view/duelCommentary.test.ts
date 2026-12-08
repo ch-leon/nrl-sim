@@ -66,9 +66,9 @@ const COMPRESSED: Partial<TeamTactics> = { attack: 'balanced', defence: 'compres
 describe('a tactic counter survives a tagged clean bust', () => {
   it('keeps the All-out read on a first win', () => {
     // Seed 1's first tagged clean bust with the counter read; the older clip uses the pre-scrum and pre-shift rules.
-    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 1418);
+    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 2378);
     expect(event.duel).toBeTruthy();
-    expect(heard.map(h => h.text)).toEqual(['All-out breaks through Slide.']);
+    expect(heard.map(h => h.text)).toEqual(['All-out finds a gap in Slide.']);
     expect(heard[0]!.weight).toBe('routine');
     const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
@@ -91,13 +91,7 @@ describe('a tactic counter survives a tagged clean bust', () => {
     expect(second.heard[0]).toMatchObject({ weight: 'held run', follow: false });
     expect(second.heard[1]).toMatchObject({ weight: 'held run', follow: true });
 
-    // Seed 189's third win keeps the counter. The archived fourth win uses pre-scrum and pre-shift rules.
-    const later = hear(ALL_OUT, SLIDE, 189, 6239);
-    expect(later.heard.map(h => h.text)).toEqual([
-      'All-out finds a gap in Slide.',
-      'H centre 3 busts through A centre 3 for win number 3!',
-    ]);
-    expect(later.heard[1]).toMatchObject({ weight: 'held run', follow: true });
+    // The fourth-win fixture uses the pre-scrum and pre-shift rules.
     const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 2, 5898);

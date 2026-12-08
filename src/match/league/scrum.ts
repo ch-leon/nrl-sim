@@ -1,6 +1,6 @@
 import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, clampToGround } from '../core/field';
 import { clamp, type Vec } from '../core/vec';
-import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES, formationTarget } from './roles';
+import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, ONSIDE_M, PROP, ROLES, formationTarget } from './roles';
 import { TOUCH } from './touch';
 
 export type ScrumCause = 'knock-on' | 'forward-pass';
@@ -13,6 +13,8 @@ export const SCRUM = {
   formMaxTicks: 190,
   stealBase: 0.125, shovePerPoint: 0.004, strikePerPoint: 0.001,
   minSteal: 0.025, maxSteal: 0.36,
+  firstReceiverDepthM: 7, firstReceiverWidthM: 6,
+  exitPassBase: 0.8,
 };
 
 /** Both axes are clamped independently. An error in midfield stays where it happened. */
@@ -68,7 +70,7 @@ export function scrumStealChance(feed: ScrumPack, opposition: ScrumPack,
 
 /** Three bound shoulders across the mark, a half at the tunnel and a receiving winger one cut-out away. */
 export function scrumPosition(slot: number, pack: ScrumPack, spot: Vec, attackDir: 1 | -1,
-  feeding: boolean, fed: boolean, openWing: number | undefined): Vec {
+  feeding: boolean, fed: boolean, openWing: number | undefined, firstReceiver: number | undefined): Vec {
   const dir = feeding ? attackDir : -attackDir;
   const open = spot.y < MID_Y ? 1 : -1;
   if (inPack(pack, slot)) {
@@ -79,5 +81,9 @@ export function scrumPosition(slot: number, pack: ScrumPack, spot: Vec, attackDi
     return { x: spot.x - dir * (fed || !feeding ? 3.6 : 1.5), y: spot.y - open * (fed || !feeding ? 0.8 : 3.7) };
   }
   if (feeding && slot === openWing) return clampToGround({ x: spot.x - dir * 6, y: spot.y + open * 20 }, 1.5);
+  if (slot === firstReceiver) {
+    const depth = feeding ? SCRUM.firstReceiverDepthM : ONSIDE_M;
+    return { x: spot.x - dir * depth, y: spot.y + open * SCRUM.firstReceiverWidthM };
+  }
   return formationTarget(ROLES[slot]!, spot, attackDir, feeding);
 }

@@ -193,6 +193,7 @@ export interface ScriptedPlay {
   /** The man carrying the bonus (−1 until the last man has the ball), and whether his first contact has used it. */
   bonusFor: number;
   bonusUsed: boolean;
+  fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
 }

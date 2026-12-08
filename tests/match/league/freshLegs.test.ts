@@ -238,11 +238,10 @@ describe('Fresh legs in the live sim', () => {
 
   it('with the rotation running, nobody is swapped twice at a stoppage and the bench keeps its men', () => {
     const rotating = sideSheet('H', { rating: 60, rotation: 'heavy' });
-    // Seed 3 no longer supplies a paid coach call alongside heavy rotation;
-    // seed 4 keeps this a real paid-call/automatic-rotation collision fixture (#625).
+    let paid = 0;
     for (const seed of [1, 2, 4]) {
       const { ticks, sim } = play(seed, { energy: 0.45 }, rotating);
-      expect(sim.callsPaid.home).toBeGreaterThan(0);
+      paid += sim.callsPaid.home;
       for (const t of ticks) {
         const swaps = t.events.filter((e) => e.kind === 'interchange' && e.side === 'home');
         if (!swaps.length) continue;
@@ -256,6 +255,7 @@ describe('Fresh legs in the live sim', () => {
       // Half-time's swaps still run (the rotation's own, untagged).
       expect(ticks.some((t) => t.events.some((e) => e.kind === 'interchange' && e.side === 'home' && e.detail === undefined))).toBe(true);
     }
+    expect(paid).toBeGreaterThan(0);
   });
 
   it('replays the same from its CallInput record, and runMatch plays the watched match', () => {

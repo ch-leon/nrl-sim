@@ -2,6 +2,7 @@ import { rollFlight } from '../../core/ball';
 import { MID_Y } from '../../core/field';
 import type { Side } from '../../core/snapshot';
 import { dist, type Vec } from '../../core/vec';
+import { FIVE_EIGHTH, FULLBACK, KICKER } from '../roles';
 import { SCRUM, inPack, scrumMark, scrumPack, scrumPosition, scrumStealChance, scrumWing, type ScrumCause } from '../scrum';
 import { pickReceiver } from '../tactics';
 import { LiveContact } from './contact';
@@ -49,11 +50,16 @@ export abstract class LiveScrums extends LiveContact {
   protected assignScrumTargets(ph: Scrum): void {
     for (const side of ['home', 'away'] as const) {
       const pack = ph.packs[side];
-      const wing = scrumWing(pack, ph.spot.y < MID_Y ? 2 : 1, slot => this.onField(this.at(side, slot)));
+      const feeding = side === ph.side;
+      const available = (slot: number) => this.onField(this.at(side, slot)) && this.at(side, slot).subFor === null;
+      const wing = feeding ? scrumWing(pack, ph.spot.y < MID_Y ? 2 : 1, available) : undefined;
+      // Set a back within a short pass of the heel, even for the defending half after a steal.
+      const firstReceiver = [FIVE_EIGHTH, KICKER, 3, FULLBACK, 1, 2].find(slot =>
+        slot !== pack.half && slot !== wing && !inPack(pack, slot) && available(slot));
       for (const p of this.side(side)) {
         p.through = false;
         p.target = p.subFor !== null ? p.subSpot : scrumPosition(p.slot, pack, ph.spot, this.dir,
-          side === ph.side, ph.stage === 'fed', wing);
+          feeding, ph.stage === 'fed', wing, firstReceiver);
       }
     }
   }
@@ -145,7 +151,7 @@ export abstract class LiveScrums extends LiveContact {
       const plan = this.atkPlan(half);
       const outside = this.candidates(half, plan).filter(c => !inPack(pack, this.players[c.idx]!.slot));
       const passTo = pickReceiver(half.body.pos, this.dir, outside);
-      if (passTo !== null && this.rng.next() < 0.5 + plan.pass) this.pass(half, this.players[passTo]!);
+      if (passTo !== null && this.rng.next() < SCRUM.exitPassBase + plan.pass) this.pass(half, this.players[passTo]!);
       else { half.decided = true; this.burst(half); }
     }
     this.assignTargets();

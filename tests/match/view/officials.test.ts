@@ -201,9 +201,18 @@ describe('the bench and the sin bin (#642)', () => {
   });
 
   it('a binned man walks off as the sim has him, then sits in his side’s bin until he is back on', () => {
-    // In the current rules, seed 2 sends a man from the far side to the bin and back.
-    const cycle = (seed: number) => {
-      const sim = new LiveSim(home, away, seed, { length: { halves: 2, halfMinutes: 7 } });
+    const length = { halves: 2, halfMinutes: 7 } as const;
+    class BinningSim extends LiveSim {
+      whistle(): void {
+        const defender = this.at('away', 3);
+        defender.body.pos = { x: MID_X, y: MID_Y / 2 };
+        const draw = this.rng.next;
+        this.rng.next = () => 0;
+        this.penalize(defender.body.pos, 'high tackle', defender, 'high');
+        this.rng.next = draw;
+      }
+    }
+    const cycle = (sim: LiveSim) => {
       const saw = { walking: false, seated: false, returned: false };
       let first: { side: Side; slot: number } | undefined;
       while (!sim.finished && !saw.returned) {
@@ -232,14 +241,17 @@ describe('the bench and the sin bin (#642)', () => {
       }
       expect(saw).toEqual({ walking: true, seated: true, returned: true });
     };
-    cycle(2);
+    const current = new BinningSim(home, away, 2, { length });
+    current.whistle();
+    cycle(current);
+    const historical = (seed: number) => cycle(new LiveSim(home, away, seed, { length }));
     const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
-    try { cycle(27); } finally { shiftOff(); }
+    try { historical(27); } finally { shiftOff(); }
     const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
-      cycle(6);
+      historical(6);
       const diveOff = applyTuning({ 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'penalty.advantageTicks': 0 });
-      try { cycle(10); } finally { diveOff(); }
+      try { historical(10); } finally { diveOff(); }
     } finally { restore(); }
   });
 

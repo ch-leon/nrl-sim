@@ -118,9 +118,18 @@ describe('named scrum launches', () => {
     expect(sim.call('away', 'set-play', 'long-ball')).toBeNull();
     while (sim.phaseKind === 'scrum' && sim.tick < 600) sim.step();
     expect(sim.script).toMatchObject({ id: 'long-ball', by: 'coach', outcome: 'ok' });
-    while (sim.script?.step === 1 && sim.tick < 700) sim.step();
+    sim.step();
     expect(sim.receiver).toMatchObject({ side: 'away', slot: 1 });
     expect(sim.tickEvents.find(e => e.kind === 'cut-out')).toMatchObject({ side: 'away', slot: 5, toSlot: 1 });
+  });
+
+  it('prefers the long ball when the half is left to choose between two eligible moves', () => {
+    const sim = withPlays(['tap-rambo', 'long-ball']);
+    sim.start('home');
+    sim.bind();
+    expect(sim.scrumOffer?.plays).toEqual(['tap-rambo', 'long-ball']);
+    expect(sim.retain(0.99)).toBe(true);
+    expect(sim.script).toMatchObject({ by: 'half', id: 'long-ball' });
   });
 
   it('releases the stand-in prop into the Rambo decoy line after the ball comes out', () => {

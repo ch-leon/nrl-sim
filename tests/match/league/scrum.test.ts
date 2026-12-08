@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { FIELD_LENGTH, FIELD_WIDTH } from '../../../src/match/core/field';
 import { TICK_S } from '../../../src/match/core/engine';
@@ -28,6 +28,11 @@ class ScrumMatch extends LiveSim {
   tenTicksToSiren(): void { this.clockTicks = Math.round(this.length.halfMinutes * 60 / TICK_S) - 10; }
   formOnMark(): void {
     for (const p of this.players) p.body.pos = { ...p.target };
+  }
+  playOut(shoveRoll: number, passRoll: number): void {
+    this.formOnMark();
+    vi.spyOn(this.rng, 'next').mockReturnValueOnce(shoveRoll).mockReturnValueOnce(passRoll).mockReturnValue(0.99);
+    while (this.phaseKind === 'scrum' && this.tick < 200) this.step();
   }
 }
 
@@ -91,6 +96,43 @@ describe('the scrum', () => {
     expect(bound).toHaveLength(3);
     expect(home).toHaveLength(8);
     expect(sim.scrum.packs.home.hooker).toBe(6);
+  });
+
+  it.each([
+    { side: 'home', y: 10, steal: false },
+    { side: 'home', y: FIELD_WIDTH / 2, steal: false },
+    { side: 'away', y: FIELD_WIDTH - 10, steal: false },
+    { side: 'home', y: 10, steal: true },
+    { side: 'away', y: FIELD_WIDTH - 10, steal: true },
+  ] as const)('gives the winning half a first pass from a $side feed at y=$y (steal=$steal)', ({ side, y, steal }) => {
+    const sim = match();
+    const winner = steal ? side === 'home' ? 'away' : 'home' : side;
+    sim.award(side, { x: FIELD_LENGTH / 2, y });
+    const pack = sim.scrum.packs[winner];
+    sim.playOut(steal ? 0 : 0.99, 0.6);
+    const flight = sim.snapshot().ball.flight;
+    expect(flight?.via).toBe('pass');
+    expect(flight?.source?.player).toMatchObject({ side: winner, slot: pack.half });
+    expect(flight?.receiver?.side).toBe(winner);
+    expect([pack.prop, pack.hooker, pack.secondRow, pack.half]).not.toContain(flight?.receiver?.slot);
+    for (let i = 0; i < 50 && sim.snapshot().ball.flight; i++) sim.step();
+    expect(sim.snapshot().ball.holder).toMatchObject({ side: winner, slot: flight?.receiver?.slot });
+  });
+
+  it('sets another back for the pass when the five-eighth feeds for the binned halfback', () => {
+    const sim = match();
+    sim.bin('home', 5);
+    sim.award('home', { x: FIELD_LENGTH / 2, y: 10 });
+    sim.playOut(0.99, 0.6);
+    expect(sim.snapshot().ball.flight?.source?.player.slot).toBe(4);
+    expect(sim.snapshot().ball.flight?.receiver).toMatchObject({ side: 'home', slot: 3 });
+  });
+
+  it('can still run from the base of a scrum', () => {
+    const sim = match();
+    sim.award();
+    sim.playOut(0.99, 0.99);
+    expect(sim.snapshot().ball.holder).toMatchObject({ side: 'home', slot: 5 });
   });
 
   it('plays on when the siren sounds during the shove and ends the half at the next dead ball', () => {

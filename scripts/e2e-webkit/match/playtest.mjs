@@ -49,7 +49,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=1&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=2&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     await page.locator('.nrl-lab-collapse').click();
@@ -58,7 +58,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 1 on the 80m field: the planted take is the kickoff (tick 120), the contested one at tick 5362.
+        // Seed 2 on the 80m field (engine revision 27; seed 1 lost its contested take): the planted take is the kickoff (tick 120), the contested one at tick 671.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
           return cue?.arrivesTick === s.tick && cue.players.length === (contested ? 2 : 1)

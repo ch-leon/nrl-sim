@@ -45,8 +45,8 @@ interface Played {
   refusals: Set<string>;
 }
 
-/** In the current rules, seed 16 offers Take the two and seed 8 offers Tap and go. */
-const PENALTY_SEEDS = [16, 8];
+/** In the current rules, seed 1 offers Take the two and seed 13 offers Tap and go. */
+const PENALTY_SEEDS = [1, 13];
 const BEFORE_DUMMY_PENALTY_SEEDS = [19, 40];
 
 /** Play with the home coach making `call` whenever he may (as a player at the tray does: a tap, in on the next tick). */
@@ -215,8 +215,9 @@ describe('five more calls (#396): each does what it says', () => {
     let kicks = 0;
     let inReach = 0;
     let found = 0;
-    // 40/20s are rare: 60 seeds hold one with the last-tackle call (#650) on and off (was 40).
-    for (let seed = 1; seed <= 60; seed++) {
+    // Keep the fixed 60-seed sample and include seed 89 for a completed 40/20 with the revised scrum exits.
+    const seeds = [...Array.from({ length: 60 }, (_, i) => i + 1), 89];
+    for (const seed of seeds) {
       const calls: CallInput[] = [];
       const sim = new LiveSim(H, A, seed, { length: { halves: 1, halfMinutes: 6 }, calls });
       let aimed = false;

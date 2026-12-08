@@ -438,8 +438,9 @@ describe('the lab and the harness', () => {
   // inside-ball was seed 10, at tick 2972. The open-side shift moves it. The first such
   // breakdown is seed 6, at tick 11899. With only the shift off, seed 10 is still tick 2972.
   // With the shift and advantage off, seed 36 is still tick 1609. With the shift, the dummy
-  // and advantage off, seed 22 is still tick 2579. With scrums on the first such seed is 2.
-  it('the lab’s named seeds: a block play launched (seed 3, tick 688) and a home inside-ball breakdown (seed 2, tick 2519)', () => {
+  // and advantage off, seed 22 is still tick 2579. Revision 26 had a home inside-ball breakdown at tick 2519 on seed 2.
+  // With the revised scrum exits, that match instead has a home block play break down.
+  it('the lab’s named seeds: a block play launched (seed 3, tick 688) and a home block play breakdown (seed 2, tick 13504)', () => {
     const lab = (seed: number): PlaySim =>
       new PlaySim(withPlays({ ...labSheet(DEFAULT_HOME, 'gen', { attack: 'grind' }), rotation: 'standard' }, true), withPlays({ ...labSheet(DEFAULT_AWAY, 'gen', {}), rotation: 'standard' }, true), seed, { energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [] });
     const one = lab(3);
@@ -447,7 +448,7 @@ describe('the lab and the harness', () => {
     expect([launch?.tick, launch?.detail, one.script?.outcome]).toEqual([688, 'block-play', 'ok']);
     expect(one.script?.decoys.map((d) => d.idx % 9)).toEqual([7]);
     const breakdown = until(lab(2), e => e.kind === 'play-breaks-down' && e.side === 'home');
-    expect([breakdown?.tick, breakdown?.detail, breakdown?.side]).toEqual([2519, 'inside-ball', 'home']);
+    expect([breakdown?.tick, breakdown?.detail, breakdown?.side]).toEqual([13504, 'block-play', 'home']);
     const scrumOff = applyTuning({ 'scrum.on': 0 });
     try {
       const bd = until(lab(6), e => e.kind === 'play-breaks-down' && e.side === 'home');

@@ -322,7 +322,9 @@ export abstract class LivePlay extends LiveKicks {
       }
       return 'carry';
     }
-    if (!(nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown)) return 'carry';
+    // A clean scrum pass uses the set formation before the packs come around the half.
+    const scrumRelease = s.fromScrum && s.step === 1 && s.outcome === 'ok';
+    if (h.decided || (!scrumRelease && (nearD >= LIVE.engageM || this.tick - h.catchTick < LIVE.passCooldown))) return 'carry';
     h.decided = true;
     if (s.outcome !== 'ok') {
       const toward = this.playTarget(s);

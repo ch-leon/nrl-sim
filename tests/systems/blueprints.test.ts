@@ -83,7 +83,7 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // The weekly unlocks retain their original fingerprint even when the new match results change the opposition.
   const unlockWeeks = rounds.filter(row => typeof row === 'object' && row !== null && 'week' in row);
   expect(createHash('sha256').update(JSON.stringify(unlockWeeks)).digest('hex')).toBe('5038e80e33b208fef3c31f2f3b46bbdef48e4cb390f2cebe2666dc04ab3ceda4');
-  expect(createHash('sha256').update(JSON.stringify(rounds)).digest('hex')).toMatchInlineSnapshot(`"33d4ece428d3c485b48fa80bc5e7cce8bbd0d894c34585925f0897f2ca472cfe"`);
+  expect(createHash('sha256').update(JSON.stringify(rounds)).digest('hex')).toMatchInlineSnapshot(`"6a81ddb21078e38de66a07087bd86212ca11c183ecc7ae94892bc5e873b60f4e"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {

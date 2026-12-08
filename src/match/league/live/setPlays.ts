@@ -180,7 +180,11 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (pending) id = list.includes(pending) && playWhen(PLAYS_BY_ID[pending], facts) === null ? pending : null;
     else if (!this.playUsed[side]) {
       const used = this.autoUsed[side];
-      id = pickAutoPlay(list, facts, used.half === this.half ? used : { ...used, launched: 0 }, this.sets[side]);
+      const usage = used.half === this.half ? used : { ...used, launched: 0 };
+      const set = this.sets[side];
+      // With a set platform, look for a shift before calling a solo scrum move.
+      if (scrum) id = pickAutoPlay(list.filter(id => PLAYS_BY_ID[id].script.length > 1), facts, usage, set);
+      id ??= pickAutoPlay(list, facts, usage, set);
     }
     if (!id) return null;
     const play = PLAYS_BY_ID[id];
@@ -247,6 +251,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       bonus: playBonus(play, this.tactics[side].attack, this.planFit[side].attack),
       bonusFor: -1,
       bonusUsed: false,
+      fromScrum: from === 'scrum',
       until: this.tick + PLAYS.scriptTicks,
     };
     if (caller !== launcher) this.pass(launcher, caller, 0, 0);

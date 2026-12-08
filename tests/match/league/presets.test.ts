@@ -107,9 +107,11 @@ describe('tactics in the live sim', () => {
   const away = sheet('A');
 
   it('Tight and Expansive both offload, while the wide side uses cut-outs and Tight prefers long kicks', () => {
-    // Four times the seeds: cut-outs and steps are rare enough that a couple of dozen short matches is within the noise.
-    const grind = events(sheet('H', 'grind'), away, SEEDS * 4, SECS);
-    const wide = events(sheet('H', 'expansive'), away, SEEDS * 4, SECS);
+    // Many seeds: cut-outs and steps are rare enough that a couple of dozen short matches is within the noise.
+    // Since the scrum exit pass (revision 27) 48 seeds flipped the long-kick share once (0.36 v 0.40); at 200 seeds
+    // it is 0.51 Tight v 0.38 Expansive, as it was on 0.50 v 0.35 before.
+    const grind = events(sheet('H', 'grind'), away, 200, SECS);
+    const wide = events(sheet('H', 'expansive'), away, 200, SECS);
     // Tight is now offload-heavy for its pack (#465); the old wide > 2× Tight
     // assertion described the retired Grind mechanic. Both styles offload.
     expect(count(grind, 'offload', 'home')).toBeGreaterThan(0);
@@ -127,7 +129,7 @@ describe('tactics in the live sim', () => {
     const longShare = (es: SimEvent[]): number => count(es, 'kick', 'home', 'long') / Math.max(1, count(es, 'kick', 'home'));
     expect(longShare(grind)).toBeGreaterThan(longShare(wide));
     expect(count(grind, 'step', 'home')).toBeLessThan(count(wide, 'step', 'home'));
-  }, 60_000);
+  }, 240_000);
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
     // Kick-chase on both sides against Balanced on both, over 10-minute matches: one side's
     // extra kicks in a 2½-minute window are within the noise.
