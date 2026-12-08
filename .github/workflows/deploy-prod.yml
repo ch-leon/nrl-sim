@@ -1,12 +1,13 @@
 name: Deploy prod (Cloudflare Pages)
 
-# A release tag (v1.0.0, v1.2.3, ...) builds that exact commit as the launch build and
+# A release tag (v1.0.0, v1.2.3, ...; a suffixed tag like v1.1.0-rc.1 is refused) builds that exact commit as the launch build and
 # publishes it to the prod site, https://nrl-sim.pages.dev (Cloudflare Pages project
 # "nrl-sim", Direct Upload), then creates the GitHub Release for the tag with
 # auto-generated notes. Nothing else ever deploys prod. See docs/deployment.md.
 #
 # The launch build sets VITE_DEV_SETTINGS=0 and VITE_RELEASE=1: Developer settings and
-# every developer back door (?labs=1, #lab, #artlab, ?e2e) are switched off, not just hidden.
+# every developer back door (?labs=1, #lab, #artlab, ?e2e) are switched off when the game
+# runs, not just hidden.
 #
 # Run it by hand (Actions > Deploy prod > Run workflow) with an existing tag to redeploy
 # that release, e.g. to roll back to an older one.
@@ -44,13 +45,18 @@ jobs:
     steps:
       - name: Check the tag
         run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::'$TAG' is not a release tag like v1.0.0"
+          # Plain vX.Y.Z only: a suffixed tag such as v1.1.0-rc.1 never replaces prod.
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a release tag like v1.0.0; only plain vX.Y.Z tags deploy to prod"
             exit 1
           fi
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+      # The tag's own commit: on a manual run github.sha is the branch it was started from.
+      - name: Tag commit
+        id: tag
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,7 +73,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name nrl-sim --branch main --commit-hash ${{ github.sha }} --commit-message ${{ env.TAG }} --commit-dirty=true
+          command: pages deploy dist --project-name nrl-sim --branch main --commit-hash ${{ steps.tag.outputs.sha }} --commit-message "${{ env.TAG }}" --commit-dirty=true
       # A redeploy of an older tag (a rollback) finds its Release already there and leaves it.
       - name: GitHub Release
         env:
