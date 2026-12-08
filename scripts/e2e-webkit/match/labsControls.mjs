@@ -201,8 +201,13 @@ export async function runLabsControls(browser) {
       document.documentElement.style.setProperty('--nrl-text-scale', '1');
       window.__nrlGame.scene.getScene('Match').playback.release();
     });
-    await page.waitForFunction(() => {
+    // The release can land where our set has already ended (a kick, a try, half-time): as in the loop above, move the
+    // opposition's sets on and continue past the half-time card until we are on our own last tackle again.
+    const kickBy = Date.now() + 90000;
+    while (await page.waitForFunction(() => {
+      if ([...document.querySelectorAll('.nrl-mo-plan-head')].some(el => el.textContent === 'Half-time')) return 'half-time';
       const match = window.__nrlGame.scene.getScene('Match'), pb = match.playback;
+      if (pb.controlsAvailable && pb.controlAttacking !== match.live.planSide) { pb.skipSet(); return false; }
       if (!pb.controlsAvailable || pb.controlAttacking !== match.live.planSide || pb.controlPhase !== 'play' || !pb.controlPicture.ball.holder) return false;
       if (!document.querySelector('.nrl-mo-tackle-last:not([hidden])') || pb.sim.pendingKick) return false;
       const o = match.fieldToWorld(0, 0), f = match.fieldToWorld(1, 0);
@@ -216,8 +221,8 @@ export async function runLabsControls(browser) {
         canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 42, pointerType: 'touch', bubbles: true }));
       }
       if (pb.controls.at(-1)?.kind !== 'kick') throw new Error('quick backward drag did not queue kick');
-      return true;
-    }, null, { timeout: 20000 });
+      return 'kick queued';
+    }, null, { timeout: Math.max(1, Math.min(60000, kickBy - Date.now())) }).then(h => h.jsonValue()) === 'half-time') await continueHalfTime();
     await page.waitForFunction(() => {
       const pb = window.__nrlGame.scene.getScene('Match').playback;
       return pb.recorder.events.filter((e) => e.kind === 'kick').length > window.__kickEventsBefore;
