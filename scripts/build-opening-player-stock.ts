@@ -6,7 +6,7 @@ import { AU_CAREER_PROFILE } from '../src/content/career/au';
 import { BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from '../src/content/career/bigThree';
 import type { Player, PlayerStats, Position } from '../src/core/state';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../src/data/player';
-import { mickProspect } from '../src/data/mickProspect';
+import { finnMarlowV1 } from '../src/content/career/finnMarlow.v1';
 import { ACADEMY_SQUAD } from '../src/data/roguelite';
 import { LINEUP_SLOTS } from '../src/systems/lineup';
 import { createCeilings } from '../src/systems/potential';
@@ -66,8 +66,7 @@ authored('premier', 'Darryl Halfstep', 'winger', 23, { speed: 85, strength: 57, 
 authored('premier', 'Kel Paddock', 'halfback', 26, { speed: 52, strength: 21, stamina: 19, handling: 67, kicking: 84, footyIQ: 41 }, { footyIQ: 45 });
 authored('later', 'John Sampson', 'centre', 24, { speed: 87, strength: 82, stamina: 23, handling: 90, kicking: 18, footyIQ: 77 });
 
-const finn = mickProspect('v1-preset-finn-marlow');
-players.push(signedProfile(finn, finn.id, 'preset', finn.name, finn.ceilings));
+players.push(finnMarlowV1);
 authored('preset', 'Clancy Tacklebox', 'halfback', 26,
   { speed: 46, strength: 22, stamina: 19, handling: 51, kicking: 50, footyIQ: 53 });
 authored('preset', 'Reg Tie-Up', 'prop', 32,
@@ -138,7 +137,8 @@ for (const offset of [-4, 0, 4]) {
   }
 }
 
-const entryLines = players.map(player => player.id === 'v1-later-john-sampson' ? '    johnSampsonV1,' : `    ${JSON.stringify(player)},`).join('\n');
-const output = `// Materialised by scripts/build-opening-player-stock.ts. Frozen opening edition. Add new cohorts in separate files.\nimport type { CanonicalPlayer } from './playerCatalogue';\nimport { johnSampsonV1 } from './johnSampson.v1';\n\nexport const openingPlayersV1 = {\n  regulars: ${JSON.stringify(regulars, null, 2).replaceAll('\n', '\n  ')},\n  players: [\n${entryLines}\n  ] satisfies readonly CanonicalPlayer[],\n};\n`;
+const namedEntries = { [finnMarlowV1.id]: 'finnMarlowV1', 'v1-later-john-sampson': 'johnSampsonV1' };
+const entryLines = players.map(player => `    ${namedEntries[player.id] ?? JSON.stringify(player)},`).join('\n');
+const output = `// Materialised by scripts/build-opening-player-stock.ts. Frozen opening edition. Add new cohorts in separate files.\nimport type { CanonicalPlayer } from './playerCatalogue';\nimport { finnMarlowV1 } from './finnMarlow.v1';\nimport { johnSampsonV1 } from './johnSampson.v1';\n\nexport const openingPlayersV1 = {\n  regulars: ${JSON.stringify(regulars, null, 2).replaceAll('\n', '\n  ')},\n  players: [\n${entryLines}\n  ] satisfies readonly CanonicalPlayer[],\n};\n`;
 writeFileSync(new URL('../src/content/career/players.v1.ts', import.meta.url), output, { flag: 'wx' });
 console.log(Object.fromEntries(counts), `total ${players.length}`);

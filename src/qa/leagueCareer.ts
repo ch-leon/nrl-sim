@@ -28,6 +28,8 @@ export interface LeagueQAOptions {
   pack: 'au' | 'uk'; seed: number; seasons: number;
   /** Optional artifact sink; snapshots remain normal, strictly loadable saves. */
   snapshot?: (name: string, state: GameState) => void;
+  /** Opt-in management policy for the long recruitment supply run. */
+  recruitment?: { cardWeek: boolean; beforeInterval(state: GameState): void; finish(): void };
 }
 export interface LeagueQAResult {
   pack: 'au' | 'uk'; seed: number; difficulty: 'normal'; evidence: 'actual-production-seasons' | 'controlled-sporting-results'; namespace: string | null;
@@ -110,7 +112,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
   try {
     assert(Number.isSafeInteger(options.seasons) && options.seasons > 0, 'seasons must be a positive integer');
     const setup = { clubName: `QA ${options.pack.toUpperCase()} League`, seed: options.seed,
-      pack: options.pack };
+      pack: options.pack, ...(options.recruitment ? { cardWeek: options.recruitment.cardWeek } : {}) };
     // Detached construction is checked for determinism; start uses the same production constructor.
     const expected = await prepareLeagueCareer(setup);
     const started = await startLeagueCareer(setup, { slot: 1, expectedOriginal: null });
@@ -148,7 +150,9 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       for (let interval = 0; interval < slotCount; interval++) {
         stage = `season ${year}, interval ${interval + 1}`;
         if (control && year === 1 && interval === slotCount - 1) roundTrip('season-1-before-final');
+        options.recruitment?.beforeInterval(getState());
         const before = getState();
+        const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;
         assert(before.competitions!.leagueCareer!.phase === 'active', 'season closed before its saved final interval');
         if (control) controlledSportingInterval(year <= control.winSeasons);
         else advanceWeekAsTapped();
@@ -157,7 +161,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         assert(state.competitions!.calendar!.elapsedIntervals === before.competitions!.calendar!.elapsedIntervals + 1, 'interval clock did not advance exactly once');
         assert(same(clubs, state.league.clubs.map(c => c.id)), 'club identity changed during play');
         for (const { player, owner } of people(state)) {
-          const old = initialPeople.get(player.id);
+          const old = priorPeople.get(player.id);
           if (old) { assert(player.age === old.player.age, `${player.id} aged before annual acceptance`);
             assert(owner === old.owner, `${player.id} changed owner during an idle season`); }
         }
@@ -245,6 +249,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       assert(JSON.stringify(getState()) === acceptedBytes, 'replayed annual selection changed state');
     }
     result.finalSeason = getState().season;
+    options.recruitment?.finish();
   } catch (error) { result.problems.push(`${stage}: ${error instanceof Error ? error.message : String(error)}`); }
   finally {
     flushSaveMeta(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear();
