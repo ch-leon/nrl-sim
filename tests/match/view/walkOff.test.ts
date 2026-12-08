@@ -1,6 +1,6 @@
 // tests/match/view/walkOff.test.ts — the whistle's pictures (#675): the walk-off at half-time and
 // full time, the huddle before golden point, and nobody snapping when the next phase takes over.
-// Seed 33 was chosen on the 100m field as a decided golden-point match.
+// The golden-point fixtures use the 100m field.
 import '../../helpers/onField100';
 import { describe, expect, it } from 'vitest';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -36,7 +36,7 @@ function surface() {
 }
 
 /** A decided full-time match after golden point, using the lab's default sides and seven-minute halves.
- * With impact interchanges off, seed 33 wins 5–4 in golden point. Pre-scrum replay settings
+ * With impact interchanges off, seed 11 wins 14–10 in golden point. Pre-scrum replay settings
  * retain the 14–15 result with the shift off and the 13–12 result with the dummy off as well.
  * A draw at the end has no winner, so the pose check needs a decided score.
  */
@@ -56,8 +56,8 @@ function decidedGolden(snaps: Snapshot[]): boolean {
 function play(): Snapshot[] {
   const restore = applyTuning({ 'bench.impact.on': 0 });
   try {
-    const snaps = goldenSnaps(33);
-    if (!decidedGolden(snaps)) throw new Error('seed 33 is not a decided golden-point match');
+    const snaps = goldenSnaps(11);
+    if (!decidedGolden(snaps)) throw new Error('seed 11 is not a decided golden-point match');
     const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       if (!decidedGolden(goldenSnaps(103))) throw new Error('seed 103 is not a decided golden-point match with the shift off');
@@ -77,9 +77,9 @@ describe('the whistle (#675)', () => {
   const gp = at((s) => s.phase?.kind === 'half-time' && !!s.phase.golden);
   const ft = snaps.length - 1;
 
-  it('reaches 4–4 at the end of regulation and decides seed 33 at 5–4 in golden point', () => {
-    expect(snaps[gp]?.score).toEqual({ home: 4, away: 4 });
-    expect(snaps[ft]?.score).toEqual({ home: 5, away: 4 });
+  it('reaches 10–10 at the end of regulation and decides seed 11 at 14–10 in golden point', () => {
+    expect(snaps[gp]?.score).toEqual({ home: 10, away: 10 });
+    expect(snaps[ft]?.score).toEqual({ home: 14, away: 10 });
   });
 
   it('reports the phase and the tick it began, the same on every read', () => {
