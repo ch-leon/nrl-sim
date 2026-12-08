@@ -234,6 +234,16 @@ function buildSeasonsTable(state: GameState): HTMLElement {
     if (entry.review) actions.append(button('Review', () => openSeasonReview(entry, { back: () => { openHistoryScreen(); } }), { class: 'nrl-history-review' }));
     actions.append(button('Books', () => openSeasonBooks(entry, { back: () => { openHistoryScreen(); } }), { class: 'nrl-history-books' }));
     const net = v.net === null ? '—' : `${v.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(v.net))}`;
+    const league = entry.league;
+    const leagueName = league && (
+      state.competitions?.instances.find(instance => instance.id === league.instanceId)?.definition.name
+      ?? state.competitions?.world?.divisions.find(division => division.id === league.leagueId)?.name
+    );
+    const prize = league?.titlePrize;
+    const leagueDetails = leagueName || prize ? el('div', { class: 'nrl-history-league' },
+      ...(leagueName ? [el('span', { text: leagueName })] : []),
+      ...(prize ? [el('span', { text: `Title prize ${fmtMoney(prize.amount)}` })] : []),
+    ) : null;
     rows.append(el('div', { class: `nrl-history-row${v.premiers ? ' nrl-history-premiers' : ''}`, attrs: { role: 'row', 'data-history-season': String(entry.season) } },
       el('span', { class: 'nrl-num nrl-history-season', text: v.season }),
       el('span', { class: `nrl-history-finish${v.best ? ' nrl-history-best' : ''}` }, v.finish, ...(v.premiers ? [el('small', { text: '★ Premiers' })] : [])),
@@ -242,6 +252,7 @@ function buildSeasonsTable(state: GameState): HTMLElement {
       el('span', { class: 'nrl-history-player', attrs: v.note ? { title: v.note } : {} }, v.player, ...(v.note ? [el('small', { text: v.note })] : [])),
       el('span', { class: `nrl-num nrl-history-net${v.net === null ? '' : v.net < 0 ? ' nrl-neg' : ' nrl-pos'}`, text: net }),
       actions,
+      ...(leagueDetails ? [leagueDetails] : []),
     ));
   }
   grid.append(rows);
@@ -410,6 +421,8 @@ export const HISTORY_CSS = `
 .nrl-history-finish.nrl-history-best { color: var(--nrl-pos); }
 .nrl-history-finish small { color: var(--nrl-accent); font-family: var(--nrl-f-label); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .nrl-history-player { overflow-wrap: anywhere; }
+.nrl-history-row:has(.nrl-history-league) { flex-shrink: 0; }
+.nrl-history-league { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; color: var(--nrl-text-2); overflow-wrap: anywhere; }
 .nrl-history-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .nrl-history-actions .nrl-btn { min-height: 34px; padding: 0 12px; font-size: 0.75rem; border-radius: 10px; background: transparent; border: 1px solid color-mix(in srgb, var(--nrl-text) 30%, transparent); font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 @media (pointer: coarse) { .nrl-history-actions .nrl-btn { min-height: 44px; } }
@@ -421,7 +434,7 @@ export const HISTORY_CSS = `
   .nrl-history-actions { gap: 4px; }
   .nrl-history-actions .nrl-btn { padding: 0 8px; font-size: 0.75rem; }
 }
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .nrl-history-row { grid-template-columns: minmax(34px, 0.6fr) minmax(56px, 1fr) minmax(54px, 1fr) minmax(26px, 0.5fr) minmax(0, 1.4fr); row-gap: 4px; }
   .nrl-history-row > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
   .nrl-history-row > :nth-child(6) { grid-column: 5; grid-row: 1; text-align: right; }
