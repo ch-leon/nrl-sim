@@ -611,7 +611,9 @@ CI (`.github/workflows/`):
 | QA `qa`, `perf` | nightly and on demand (`qa.yml`) | soak and playthroughs; the phone perf budget (`scripts/perf-budget.json`) |
 
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
-`pages.yml` deploys `main` to GitHub Pages.
+`pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the
+Cloudflare Pages dev site and `deploy-prod.yml` deploys a `vX.Y.Z` tag to prod with
+Developer settings switched off (`docs/deployment.md`).
 
 ## 9. Known constraints
 

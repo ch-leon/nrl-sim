@@ -107,6 +107,7 @@ export async function runPortrait(browser) {
   await step('landscape-boot', async (rec) => {
     await turn(844, 390);
     await awake('turned sideways from boot');
+    await page.getByRole('button', { name: 'Fit grounds', includeHidden: true }).waitFor({ state: 'detached' });
     const o = await state();
     rec.notes.push(`loop awake, canvas ${o.canvas}`);
   });
@@ -243,7 +244,6 @@ export async function runPortrait(browser) {
   await step('parked-landscape', async (rec) => {
     await turn(844, 390);
     await awake('parked at the club');
-    await page.locator('[data-fit-grounds]').waitFor({ state: 'visible' });
     const o = await state();
     if (o.advance !== RESUME) throw new Error(`the parked match was dropped (${o.advance})`);
     rec.notes.push(`still ${RESUME}, canvas ${o.canvas}`);
@@ -269,7 +269,6 @@ export async function runPortrait(browser) {
     await turn(844, 390);
     await awake('reopened match');
     await page.waitForSelector('.nrl-mo-controls');
-    await page.locator('[data-fit-grounds]').waitFor({ state: 'hidden' });
     const before = (await state()).clock;
     await page.waitForFunction((from) => {
       const t = document.querySelector('.nrl-mo-clock')?.textContent?.trim();

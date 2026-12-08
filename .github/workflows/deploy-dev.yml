@@ -1,0 +1,45 @@
+name: Deploy dev (Cloudflare Pages)
+
+# Every push to main builds the game and publishes it to the dev site,
+# https://nrl-sim-dev.pages.dev (Cloudflare Pages project "nrl-sim-dev", Direct Upload).
+# Developer settings stay available (five quick taps on the title logo), as on GitHub Pages.
+# Prod is deploy-prod.yml, which only runs for a release tag. See docs/deployment.md.
+#
+# Needs the repo secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages: Edit only)
+# and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push wins: an older deploy still running is cancelled.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: dev
+      url: https://nrl-sim-dev.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # No BASE_PATH: the site is served from the root of its own address, so base is '/'.
+      - name: Build (base '/', Developer settings available)
+        run: npm run build
+      - name: Deploy to Cloudflare Pages (nrl-sim-dev)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name nrl-sim-dev --branch main --commit-hash ${{ github.sha }} --commit-dirty=true

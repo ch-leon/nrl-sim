@@ -1348,15 +1348,6 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 .nrl-hub-chips > * { flex-shrink: 0; }
 .nrl-hub-chips:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 body.nrl-match-active .nrl-hub-chips { display: none; }
-.nrl-fit-grounds {
-  position: absolute;
-  left: calc(12px + var(--nrl-safe-l));
-  bottom: calc(var(--nrl-nav-h, 0px) + 10px);
-  z-index: 38;
-  pointer-events: auto;
-}
-body.nrl-match-active .nrl-fit-grounds,
-#ui-root:has(> .nrl-screen-region) .nrl-fit-grounds { display: none; }
 .nrl-summary-pick { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .nrl-summary-pick .nrl-btn { min-height: 44px; }
 
