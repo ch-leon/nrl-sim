@@ -154,8 +154,9 @@ describe('the memory is a function of what was heard', () => {
   };
 
   it('reads a match the same way twice, and says memory lines in a real match', () => {
-    const a = play(31);
-    expect(play(31)).toEqual(a);
+    // Seed 11 has five memory lines (revision 27); most seeds have some, and seed 31 no longer does.
+    const a = play(11);
+    expect(play(11)).toEqual(a);
     expect(a.flatMap((l) => l.slice(1)).length).toBeGreaterThan(0);
   });
 });
