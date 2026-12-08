@@ -263,14 +263,18 @@ export async function runLeagueSelection(browser) {
           const savedLeague = source.history.find(entry => entry.season === season).league;
           const division = source.competitions.world.divisions.find(d => d.id === savedLeague.leagueId);
           const leagueDetails = row.locator('.nrl-history-league');
+          await leagueDetails.scrollIntoViewIfNeeded();
           const historyText = await leagueDetails.innerText();
           const prize = savedLeague.titlePrize;
           assert(historyText.includes(division.name), 'Season history omits the league played');
           assert(prize ? historyText.includes(`Title prize $${prize.amount.toLocaleString('en-US')}`) : !historyText.includes('Title prize'),
             'Season history disagrees with the saved title prize');
           assert(await leagueDetails.evaluate(detail => {
-            const rowBounds = detail.parentElement.getBoundingClientRect();
-            return detail.scrollWidth <= detail.clientWidth && detail.getBoundingClientRect().bottom <= rowBounds.bottom;
+            const bounds = detail.getBoundingClientRect();
+            const row = detail.parentElement.getBoundingClientRect();
+            const viewport = detail.closest('.nrl-history-rows').getBoundingClientRect();
+            return detail.scrollWidth <= detail.clientWidth && bounds.bottom <= row.bottom
+              && bounds.top >= viewport.top - 1 && bounds.bottom <= viewport.bottom + 1;
           }), 'Season history clips the league or prize text');
           if (season === 1 || season === 3) await shot('history-league');
           await row.locator('.nrl-history-review').tap();

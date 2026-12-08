@@ -434,7 +434,7 @@ export const HISTORY_CSS = `
   .nrl-history-actions { gap: 4px; }
   .nrl-history-actions .nrl-btn { padding: 0 8px; font-size: 0.75rem; }
 }
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .nrl-history-row { grid-template-columns: minmax(34px, 0.6fr) minmax(56px, 1fr) minmax(54px, 1fr) minmax(26px, 0.5fr) minmax(0, 1.4fr); row-gap: 4px; }
   .nrl-history-row > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
   .nrl-history-row > :nth-child(6) { grid-column: 5; grid-row: 1; text-align: right; }
