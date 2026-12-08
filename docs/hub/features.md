@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Player portraits.** Cards and matches use the same face for each player, with different jaws, beards, moustaches and stubble. The face follows the player if he changes clubs, and the player page gives it more room on larger screens.
+
 - **Card Week and scholarship recruits.** Australian League careers use familiar players for generated cards, rival replacements and emergency scholarships. Saved card offers hold their player until the offer is used or removed. [Special recruits](../status/2026-12-special-recruits.md)
 
 - **Developer settings hidden for testers.** Settings no longer lists Developer settings by default. Tap the **BIG COACH** logo on the title's save slots five times within about 2 seconds: a toast says "Developer settings unlocked" and the entry stays in Settings on that device until **Hide developer settings** on the page. Hiding or showing changes no setting; `?labs=1` and a playtest career still show it, and `VITE_DEV_SETTINGS=0` still hides it. [Finding it](../specs/developer-settings.md#finding-it)

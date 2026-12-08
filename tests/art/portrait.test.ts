@@ -4,7 +4,8 @@ import {
   portraitCacheSize, portraitDataUrl, portraitKey,
 } from '../../src/art/portrait';
 import { kitFromColors } from '../../src/art/match/kit';
-import { LOOKS, lookForPlayer } from '../../src/art/match/players';
+import { drawHead, JAWS, type HeadLook } from '../../src/art/prototype/head';
+import { appearanceFor, castLooks } from '../../src/art/prototype/player';
 
 const KIT = kitFromColors(['#8e1c1c', '#f2c14e'], 'player');
 
@@ -15,32 +16,51 @@ const fakeEncode = (buf: { data: Uint8ClampedArray; w: number; h: number }) => {
   return `data:test/${buf.w}x${buf.h}/${h.toString(16)}`;
 };
 
-const pixels = (look: number, kit = KIT) => Array.from(buildPortrait(look, kit).data);
+const LOOK = appearanceFor('p-7');
+const pixels = (look: HeadLook, kit = KIT) => Array.from(buildPortrait(look, kit).data);
 
 describe('buildPortrait', () => {
   it('paints a fixed-size, fully opaque framed portrait', () => {
-    const p = buildPortrait(0, KIT);
+    const p = buildPortrait(LOOK, KIT);
     expect(p.w).toBe(PORTRAIT_W);
     expect(p.h).toBe(PORTRAIT_H);
     expect(p.opaqueCount()).toBe(PORTRAIT_W * PORTRAIT_H);
   });
 
   it('is deterministic for the same look and kit', () => {
-    expect(pixels(3)).toEqual(pixels(3));
+    expect(pixels(LOOK)).toEqual(pixels(LOOK));
   });
 
-  it('different looks give different pixels', () => {
-    const outputs = new Set(LOOKS.map((_, i) => pixels(i).join(',')));
-    expect(outputs.size).toBe(LOOKS.length);
+  it('draws the matching match head pixel for pixel, with both a club kit and a training top', () => {
+    const look = { ...LOOK, head: 'braids' as const, jaw: 'square' as const };
+    for (const kit of [KIT, TRAINING_KIT]) {
+      const head = drawHead(look, kit, 'front');
+      const portrait = buildPortrait(look, kit);
+      for (let y = 0; y < head.h; y++) for (let x = 0; x < head.w; x++) {
+        const pixel = head.get(x, y);
+        if (pixel.alpha) expect(portrait.get(x + 4, y + 1)).toEqual(pixel);
+      }
+    }
+  });
+
+  it('draws and caches each jaw and facial hair option distinctly', () => {
+    const { skin, hair, head } = LOOK;
+    const clean = { skin, hair, head, beard: false };
+    const looks: HeadLook[] = JAWS.flatMap(jaw => [
+      { ...clean, jaw }, { ...clean, jaw, beard: true },
+      { ...clean, jaw, facialHair: 'stubble' }, { ...clean, jaw, facialHair: 'moustache' },
+    ]);
+    expect(new Set(looks.map(look => pixels(look).join(','))).size).toBe(looks.length);
+    expect(new Set(looks.map(look => portraitKey(look, KIT))).size).toBe(looks.length);
   });
 
   it('the same look in a different club kit gives different pixels', () => {
     const other = kitFromColors(['#1a237e', '#ffd54f'], 'rival-thunder');
-    expect(pixels(2, KIT)).not.toEqual(pixels(2, other));
+    expect(pixels(LOOK, KIT)).not.toEqual(pixels(LOOK, other));
   });
 
   it('the training kit differs from a club kit', () => {
-    expect(pixels(2, TRAINING_KIT)).not.toEqual(pixels(2, KIT));
+    expect(pixels(LOOK, TRAINING_KIT)).not.toEqual(pixels(LOOK, KIT));
   });
 });
 
@@ -49,10 +69,8 @@ describe('portrait keys', () => {
     expect(kitKey(kitFromColors(['#8e1c1c', '#f2c14e'], 'player'))).toBe(kitKey(KIT));
   });
 
-  it('portraitKey combines look and kit', () => {
-    expect(portraitKey(4, KIT)).toBe(`4|${kitKey(KIT)}`);
-    expect(portraitKey(4, KIT)).not.toBe(portraitKey(5, KIT));
-    expect(portraitKey(4, KIT)).not.toBe(portraitKey(4, TRAINING_KIT));
+  it('portraitKey keeps two kits for the same look separate', () => {
+    expect(portraitKey(LOOK, KIT)).not.toBe(portraitKey(LOOK, TRAINING_KIT));
   });
 });
 
@@ -67,15 +85,15 @@ describe('portraitDataUrl', () => {
   });
 
   it('uses the look the match uses for that player id', () => {
-    const url = portraitDataUrl('p-abc', KIT, fakeEncode);
-    expect(url).toBe(fakeEncode(buildPortrait(lookForPlayer('p-abc'), KIT)));
+    const id = 'p-abc';
+    const matchLook = castLooks([{ roster: [{ id, name: 'Renamed Player', position: 'prop' }] }])(id);
+    expect(portraitDataUrl(id, KIT, fakeEncode)).toBe(fakeEncode(buildPortrait(matchLook, KIT)));
   });
 
   it('different players with different looks get different portraits', () => {
     const ids = Array.from({ length: 30 }, (_, i) => `p-${i}`);
     const urls = new Set(ids.map((id) => portraitDataUrl(id, KIT, fakeEncode)));
-    // 30 players across 12 looks: every distinct look must yield a distinct URL.
-    const looks = new Set(ids.map((id) => lookForPlayer(id)));
+    const looks = new Set(ids.map((id) => portraitKey(appearanceFor(id), KIT)));
     expect(urls.size).toBe(looks.size);
   });
 
@@ -90,9 +108,8 @@ describe('portraitDataUrl', () => {
 
   it('a second player who shares a look and kit reuses the same entry', () => {
     const encode = vi.fn(fakeEncode);
-    // Find two ids that hash to the same look.
-    const target = lookForPlayer('p-0');
-    const twin = Array.from({ length: 200 }, (_, i) => `twin-${i}`).find((id) => lookForPlayer(id) === target)!;
+    const target = portraitKey(appearanceFor('p-0'), KIT);
+    const twin = Array.from({ length: 2000 }, (_, i) => `twin-${i}`).find((id) => portraitKey(appearanceFor(id), KIT) === target)!;
     portraitDataUrl('p-0', KIT, encode);
     portraitDataUrl(twin, KIT, encode);
     expect(encode).toHaveBeenCalledTimes(1);
