@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **More detailed player portraits.** Player portraits use a higher-resolution pixel canvas with rounded jaw contours, cheek and nose shading, and different mouths tied to player ID. The Squad Cards view gives the artwork more room.
+- **More detailed player portraits.** Player portraits use a higher-resolution pixel canvas with rounded jaw contours, cheek and nose shading, and different mouths tied to player ID. The Squad Cards view gives the artwork more room. [PR #1179](https://github.com/ch-leon/nrl-sim/pull/1179)
 
 - **Set plays and open-play moves on the pitch.** During a set play, the ball runner, next receiver and decoys have different foot markings. The pass leaves a trail when it comes out. Fends mark the contact, steps show the actual cut, and clean breaks open a gap in the defensive line. [Match watchability](https://github.com/ch-leon/nrl-sim/issues/1175)
 
