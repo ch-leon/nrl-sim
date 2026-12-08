@@ -218,6 +218,15 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
     expect(high.to.x - high.from.x).toBeGreaterThan(0);
     expect(previous.to.y).toBeGreaterThanOrEqual(FIELD_WIDTH - 12);
     expect(previous.to.x - previous.from.x).toBeLessThan(0);
+    // Toward −x under current rules (engine revision 27 moved the earlier clips: Mariners/Brumbies seed 26, Reapers/Wolves seed 6).
+    const mariners = new BombSim(labSheet('rival-mariners'), labSheet('rival-brumbies'), 154).firstCornerBomb(5_000, -1, -1);
+    if (!mariners) throw new Error('Expected the Mariners bomb to the low corner');
+    expect(mariners.to.y).toBeLessThanOrEqual(12);
+    expect(mariners.to.x - mariners.from.x).toBeLessThan(0);
+    const highBack = new BombSim(reapers, wolves, 156).firstCornerBomb(5_300, 1, -1);
+    if (!highBack) throw new Error('Expected a natural bomb to the high corner toward −x');
+    expect(highBack.to.y).toBeGreaterThanOrEqual(FIELD_WIDTH - 12);
+    expect(highBack.to.x - highBack.from.x).toBeLessThan(0);
     const diveOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
     let seed42: ReturnType<BombSim['firstCornerBomb']>;
     try {
