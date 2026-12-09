@@ -17,8 +17,9 @@ export interface FullTimeLadderRow {
 }
 
 export function snapshotLadder(ladder: LadderRow[], leagueOrder: boolean): FullTimeLadderRow[] {
-  // Calendar careers already apply their saved standings policy and tie order.
-  return (leagueOrder ? ladder : sortLadder(ladder)).map(({ clubId, played, points }, index) => ({
+  // Keep the calendar's tie policy and the legacy opening order as published.
+  const publishedOrder = leagueOrder || ladder.every(row => row.played === 0);
+  return (publishedOrder ? ladder : sortLadder(ladder)).map(({ clubId, played, points }, index) => ({
     clubId, played, points, position: index + 1,
   }));
 }

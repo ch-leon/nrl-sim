@@ -44,6 +44,12 @@ describe('full-time standings snapshot', () => {
     ]);
   });
 
+  it('keeps the published legacy order before any club has played', () => {
+    const player = { ...row('player', 0), played: 0 };
+    const rival = { ...row('a-rival', 0), played: 0 };
+    expect(snapshotLadder([player, rival], false).map(r => r.clubId)).toEqual(['player', 'a-rival']);
+  });
+
   it('keeps the saved League tie order when points and points difference are equal', () => {
     const snapshot = snapshotLadder([row('rival', 8), row('player', 8)], true);
     expect(snapshot.map(r => r.clubId)).toEqual(['rival', 'player']);
