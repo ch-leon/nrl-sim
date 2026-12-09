@@ -399,7 +399,7 @@ export function fatigueCrossingLines(before: GameState, after: GameState): strin
  * switching it back on never shows weeks it was off for. `onAdvance` is the
  * HUD's Advance Week (pending decisions still ask first). Returns unsubscribe.
  */
-export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: GameState) => number | null; onPick?: () => void; onClubWeek?: (week: WeekStart) => void }): { pending: () => boolean; destroy: () => void } {
+export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: GameState) => number | null; onPick?: () => void; onClubWeek?: (week: WeekStart) => void; onClubWeekDeferred?: () => void }): { pending: () => boolean; destroy: () => void } {
   const snap = (): WeekSnapshot => weekSnapshot(getState(), opts.runwayWeeks(getState()));
   let before = snap();
   let payments: ClubLoopPayment[] = [];
@@ -425,18 +425,23 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
     }
     const clubLoop = clubLoopOn(s);
     if (clubLoop && document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
+    const matchOnScreen = typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS);
     const can = summaryCanShow({
       due,
       enabled: true,
       sacked: !!s.sacked,
       advancing: advanceInProgress(),
       held: weekHeld(),
-      matchOnScreen: typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS),
+      matchOnScreen,
       dialog: dialogOpen(),
       screen: activeScreen() !== null || (clubLoop && !!document.querySelector('.nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]')),
       tutorial: isTutorialActive(),
     });
-    if (!can) return;
+    if (!can) {
+      // Keep the balances current if the visible grounds have to wait for the receipt.
+      if (clubLoop && !matchOnScreen) opts.onClubWeekDeferred?.();
+      return;
+    }
     const after = snap();
     due = false;
     if (poll) clearInterval(poll);

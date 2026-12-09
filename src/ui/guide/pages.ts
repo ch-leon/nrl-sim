@@ -212,7 +212,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: [
           `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
           `Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point. Spend a point to raise one of the four ratings by 1, up to that player’s ceiling. A player can reach Level 2 with Speed 50 and raise it to 51 by spending the point there.`,
-          'The Stats tab shows Development and XP. New points wait there for you to spend. To assign them automatically, turn off Spend points myself in Settings and choose a Training focus. In Card Week, the weekly summary shows rating gains and points ready to spend.',
+          'The Stats tab shows Development and XP. Standard League banks new points by default. Card Week uses the squad’s Training focus to spend them. Use Spend points myself in Settings to choose how points are spent. The Card Week summary shows rating gains and points ready to spend.',
           'Younger players earn XP faster. Workhorse and Young Gun boost XP. From age 31, a player’s Speed and Stamina can fall if those ratings are shown for his position.',
           'Traits are rare special skills with a level (I–III) that fire in a moment: a step, a big hit, an offload. Double-edged ones (Hothead, Razzle Dazzle, Gambler) are brilliant some days and costly on others.',
           'At the rollover everyone is a year older; retirement starts at 34 and is certain at 38.',

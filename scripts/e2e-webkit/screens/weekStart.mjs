@@ -31,7 +31,7 @@ export async function runWeekStart(browser) {
       Element.prototype.animate = function (...args) {
         const effect = animate.apply(this, args);
         const counters = [...document.querySelectorAll('.nrl-resource-number')].map(node => node.textContent);
-        window.weekAnimations.push({ effect, counters });
+        window.weekAnimations.push({ effect, counters, at: performance.now() });
         return effect;
       };
     });
@@ -98,6 +98,16 @@ export async function runWeekStart(browser) {
           const sprite = window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id);
           return sprite?.scaleX > 1 && sprite.scaleY < 1;
         }, paddock, { timeout: 4000 });
+        const firstLanding = () => window.weekAnimations.find(({ effect }) => effect.id === 'week-slot-glow'
+          && effect.effect.target.dataset.resource === 'electrolytes');
+        await page.waitForFunction(firstLanding);
+        const countAt = await page.evaluate(firstLandingSource => {
+          const chip = window.weekAnimations.find(({ effect }) => effect.id === 'week-chip');
+          const landing = window.weekAnimations.find(({ effect }) => effect.id === 'week-slot-glow'
+            && effect.effect.target.dataset.resource === firstLandingSource);
+          return landing.at - chip.at;
+        }, 'electrolytes');
+        assert.ok(countAt >= 1400 && countAt < 1620, 'Protein starts counting with the first icon near 1470 ms (got ' + countAt + ' ms)');
       }
       await page.locator(report).waitFor();
       assert.equal(await page.evaluate(id => window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id)?.scaleX, paddock), 1);
@@ -129,6 +139,30 @@ export async function runWeekStart(browser) {
         await page.locator('.nrl-dock [data-screen="squad"]').tap();
         await page.locator('.nrl-screen-region').waitFor();
         assert.equal(await page.locator(effects).count(), 0, 'The tap skips motion and opens the tab');
+        await openNav(page, 'club');
+        // Keep the report gate closed while the week settles, as when a dock menu is open.
+        await page.evaluate(() => {
+          const gate = document.createElement('span');
+          gate.id = 'week-start-test-menu';
+          gate.hidden = true;
+          gate.setAttribute('data-nav-more', '');
+          gate.setAttribute('aria-expanded', 'true');
+          document.body.append(gate);
+          const player = window.__nrlState().squad.find(p => p.id === window.__nrlState().lineup.starters[0]);
+          player.xp = 99.9;
+        });
+        await settle(page);
+        await page.waitForFunction(() => {
+          const shown = document.querySelector('[data-resource="electrolytes"] .nrl-resource-number').textContent;
+          return Number(shown) === window.__nrlState().clubLoop.electrolytes;
+        }, null, { timeout: 2200 });
+        assert.equal(await page.locator(report).count(), 0, 'Balances catch up while the menu blocks the receipt');
+        await page.locator('#week-start-test-menu').evaluate(node => node.remove());
+        await page.locator(effects).waitFor();
+        await page.setViewportSize({ width: 845, height: 390 });
+        await page.locator(report).waitFor({ timeout: 2000 });
+        assert.equal(await page.locator(effects).count(), 0, 'Resize finishes the motion');
+        assert.match(await page.locator(report).textContent(), /point[s]? to spend/, 'Resize preserves the receipt action');
       } else {
         await page.locator(report).waitFor();
         await page.locator(report).waitFor({ state: 'detached' });

@@ -126,7 +126,7 @@ function developmentLimits(player: Player): HTMLElement {
 }
 
 function development(state: GameState, camp: CampRecord, player: Player, focus: TrainingFocus | null, projected: CampProjection): HTMLElement {
-  const mode = levelPointSpendMode(spendsPointsMyself(state.settings));
+  const mode = levelPointSpendMode(spendsPointsMyself(state));
   const clubFocus = state.training?.focus ?? 'balanced';
   const { receipt } = applyCampAward(player, { mode, clubFocus, ...(focus === null ? {} : { campFocus: focus }) });
   const appearance = projected.role === 'starter' ? PROGRESSION.STARTER_XP : projected.role === 'bench' ? PROGRESSION.BENCH_XP : 0;
@@ -233,7 +233,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         ? 'The camp is underway. The player returns after this week settles.'
         : `Free cancellation before departure. The club rechecks fitness and cover when Week ${rules.departureWeek} starts.` })] : [])));
 
-    const manual = levelPointSpendMode(spendsPointsMyself(state.settings)) === 'manual';
+    const manual = levelPointSpendMode(spendsPointsMyself(state)) === 'manual';
     const participant = state.squad.find(p => p.id === (booking?.participantId ?? playerId));
     if (open && !review) {
       const eligible = state.squad.filter(p => isSelectable(p)).sort((a, b) => a.name.localeCompare(b.name));

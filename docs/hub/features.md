@@ -80,7 +80,8 @@ What's in the game, with the PR that added each.
 - Standard League careers show the weekly payout on the grounds. Buildings pay
   Protein, Electrolytes and Snags into the resource strip, net cash counts there,
   and level-ups fly to Squad. Level points are banked by default and the Squad tab
-  shows how many are waiting. Card Week keeps its weekly summary.
+  shows how many are waiting. Card Week keeps its weekly summary and spends
+  points by training focus by default.
   ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
 
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)

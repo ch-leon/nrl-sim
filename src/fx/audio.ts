@@ -983,9 +983,9 @@ export function initAudioUi(): () => void {
   // #371: a letter over each side's players, so the sides read apart without their colours; off when absent.
   const teamLetters = toggle('Team letters on players', 'Each side’s letter over its players in a match.',
     () => getState().settings.teamLetters === true, (on) => setSetting({ teamLetters: on }), 'nrl-letters-toggle');
-  // Level points bank by default. Switching off lets the training focus spend them.
+  // Standard League banks points by default. The setting overrides the career default.
   const spendPoints = toggle('Spend points myself', 'Spend stat points on the player’s Stats tab. Off, your training focus spends them.',
-    () => spendsPointsMyself(getState().settings), (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
+    () => spendsPointsMyself(getState()), (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
   // #371: Normal, Large, Larger: main.ts puts the save's size on <html> when it changes.
   const textSize = segmented(TEXT_SIZES.map((t) => ({ id: t.id, label: t.label })), textSizeOf(settings.textSize), (id) => {
     textSize.set(id);

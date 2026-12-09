@@ -217,7 +217,7 @@ export function settleIndividualChallenge(state: GameState): GameState {
     xpTraits:participant.traits.filter(t=>t.id==='youngGun'||t.id==='workhorse').map(({id,level})=>({id,level})),
     stats:Object.fromEntries(shownStats(participant.position).map(k=>[k,participant.stats[k]]))};
   const {player,receipt} = applyAssignmentAward(participant,edition.completionXp+(won ? edition.winnerXp : 0),
-    {mode:levelPointSpendMode(spendsPointsMyself(state.settings)),clubFocus:awardBasis.clubFocus});
+    {mode:levelPointSpendMode(spendsPointsMyself(state)),clubFocus:awardBasis.clubFocus});
   const credited = cash ? creditPlayerPrize(state,r.season,cash) : state;
   const rewarded = won ? grantClubGear(credited, CHALLENGE_GEAR[r.editionId]) : credited;
   return replace(addBonusEventFatigue({...rewarded,squad:state.squad.map(p=>p.id===player.id ? player : p)}, [player.id]),

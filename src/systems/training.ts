@@ -96,9 +96,9 @@ let spendMode: LevelPointSpendMode = 'auto';
 export function setSpendMode(mode: LevelPointSpendMode): void {
   spendMode = mode;
 }
-/** Unset in older saves means the coach banks earned points. */
-export function spendsPointsMyself(settings: GameState['settings']): boolean {
-  return settings.spendPointsMyself ?? true;
+/** Standard League banks new points by default. Other careers keep their training focus. */
+export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions' | 'cardWeek'>): boolean {
+  return state.settings.spendPointsMyself ?? clubLoopOn(state);
 }
 
 export function levelPointSpendMode(byHand = false): LevelPointSpendMode {
@@ -245,7 +245,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
   const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', spendsPointsMyself(state.settings), {
+  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', spendsPointsMyself(state), {
     skipXp: away.has(p.id),
     xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
   }));

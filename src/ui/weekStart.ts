@@ -98,13 +98,14 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
       offScreen();
       offState();
       document.removeEventListener('click', onTap, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
       if (stopPrevious === close) stopPrevious = undefined;
     };
     const onTap = (event: MouseEvent): void => {
       if (playing) showReceipt();
       else if (!receipt?.contains(event.target as Node)) close();
     };
+    const onResize = (): void => { if (playing) showReceipt(); };
     const showReceipt = (): void => {
       if (chip) mount(chip);
       finish();
@@ -150,7 +151,7 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
     offState = bus.on('state:changed', () => { if (installation !== stateInstallation()) close(); });
     stopPrevious = close;
     document.addEventListener('click', onTap, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     if (!layer) {
       strip.finish(state);
       onFinished();
@@ -224,7 +225,8 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
       labelAt(value < 0 ? to : position, key === 'cash' ? signed(value) : `+${value}`, at);
       for (let index = 0; index < 3; index++) fly(key, value < 0 ? to : position, value < 0 ? position : to,
         at + timing.coinGap * index, index);
-      land(key, value, value < 0 ? at + timing.launch : end);
+      // The reference starts counting as the first icon reaches the slot, while the rest are still in flight.
+      land(key, value, at + (value < 0 ? timing.launch : timing.countAt));
       return end;
     }
 

@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyInjuries, applyTraining, ageMod, traitMult, awardXp, spendByFocus, trainPlayer, trainWeek, facilityXpMultiplier, applyMatchXp, setSpendPointsMyself, spendPoint, spendPointBlock, spendSquadPoint } from '../../src/systems/training';
 import { validateCurrent } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, type Player, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, getState, loadState, newCardWeek, type Player, type PlacedFacility } from '../../src/core/state';
 import { PROGRESSION } from '../../src/config';
 import { shownStats, POSITIONS } from '../../src/data/player';
 import { teamSheetFromSquad } from '../../src/match/league/sheets';
 import type { MatchResult } from '../../src/sim/events';
+import { competitions, progress } from '../data/leagueCareerFixtures';
 const pf = (over: Partial<PlacedFacility> & Pick<PlacedFacility, 'defId'>): PlacedFacility => ({ id: 'f', x: 0, y: 0, level: 1, ...over });
 function mkPlayer(over: Partial<Player> = {}): Player {
   const p = getState().squad[0]!;
@@ -158,6 +159,27 @@ describe('spending level points by hand', () => {
     expect(trainWeek(p, [], 'strength', false)).toEqual(auto);
   });
 
+  it.each([
+    ['standard League', false, undefined, 1],
+    ['Card Week', true, undefined, 0],
+    ['standard League with auto-spend selected', false, false, 0],
+    ['Card Week with manual spending selected', true, true, 1],
+  ] as const)('%s settles a level-up using the effective spending preference', (_mode, cardWeek, preference, banked) => {
+    const player = mkPlayer({ xp: PROGRESSION.XP_PER_LEVEL - 1 });
+    const career = competitions(1, false);
+    career.leagueCareer = { ...progress(), phase: 'active' };
+    const state = getState();
+    const settings = preference === undefined ? state.settings : { ...state.settings, spendPointsMyself: preference };
+    loadState({ ...state, settings, competitions: career, squad: [player], ...(cardWeek ? { cardWeek: newCardWeek(539) } : {}) });
+
+    applyTraining(getState());
+
+    const after = getState().squad[0]!;
+    expect(after).toMatchObject({ level: 2, unspentPoints: banked });
+    const statGain = shownStats(player.position).reduce((gain, key) => gain + after.stats[key] - player.stats[key], 0);
+    expect(statGain).toBe(PROGRESSION.POINTS_PER_LEVEL - banked);
+  });
+
   it('on, weekly and match points bank for the coach, and the level still counts them', () => {
     const p = mkPlayer({ xp: PROGRESSION.XP_PER_LEVEL - 1 });
     const banked = trainWeek(p, [], 'strength', true);
@@ -175,7 +197,7 @@ describe('spending level points by hand', () => {
     const first = getState().squad[0]!;
     const stat = shownStats(first.position).find(k => first.stats[k] < (first.ceilings[k] ?? 0))!;
     loadState({ ...getState(), squad: getState().squad.map(q => (q.id === first.id ? { ...q, xp: PROGRESSION.XP_PER_LEVEL - 1, unspentPoints: 0 } : q)) });
-    expect(getState().settings.spendPointsMyself).toBeUndefined();
+    setSpendPointsMyself(true);
     applyTraining(getState());
     const banked = getState().squad.find(q => q.id === first.id)!;
     expect(banked.unspentPoints).toBe(PROGRESSION.POINTS_PER_LEVEL);

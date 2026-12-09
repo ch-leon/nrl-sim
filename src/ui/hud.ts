@@ -63,6 +63,7 @@ export interface Hud {
   el: HTMLElement;
   resources: ResourceStrip;
   finishPayout(): void;
+  syncDeferredPayout(): void;
   destroy(): void;
 }
 
@@ -632,6 +633,11 @@ export function createHud(opts: HudOpts = {}): Hud {
     finishPayout() {
       pendingPayout = false;
       lastMoney = getState().money;
+      render(getState());
+    },
+    syncDeferredPayout() {
+      if (!pendingPayout || leagueIntervalInProgress() || advanceInProgress()) return;
+      pendingPayout = false;
       render(getState());
     },
     destroy() {
