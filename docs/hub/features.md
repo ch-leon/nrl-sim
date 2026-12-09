@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules.
+
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
 
 - **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [PR #1169](https://github.com/ch-leon/nrl-sim/pull/1169)

@@ -696,7 +696,9 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         }
         return tile;
       }));
-      panel.append(tiles);
+      panel.append(tiles, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
+        el('b', { text: 'Development' }),
+        ` · ${m.xp} · Every ${PROGRESSION.XP_PER_LEVEL} XP earns ${PROGRESSION.POINTS_PER_LEVEL} stat point.`));
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {
         ensureKitBagStyles();
         const gear = wornGear(state, p.id);
