@@ -119,12 +119,10 @@ describe('a press under the finger (#604)', () => {
     expect(rule(CSS, '.nrl-dock-play-group > .nrl-btn:focus-visible')).toBe('.nrl-dock-play-group > .nrl-btn:focus-visible { outline-color: var(--nrl-on-accent); outline-offset: -4px; ');
   });
 
-  it('small tiles and the match controls shrink; the commentary strip keeps its centring', () => {
-    for (const sel of ['.nrl-lineup-tile', '.nrl-kit-swatch', 'button.nrl-finance-contracts', 'button.nrl-club-home-row', '.nrl-mo-coach', '.nrl-mo-log-toggle', '.nrl-mo-scoreboard']) {
+  it('small tiles and the match controls shrink on press', () => {
+    for (const sel of ['.nrl-lineup-tile', '.nrl-kit-swatch', 'button.nrl-finance-contracts', 'button.nrl-club-home-row', '.nrl-mo-coach', '.nrl-mo-scoreboard']) {
       expect(CSS.slice(CSS.indexOf(':is(.nrl-lineup-tile'), CSS.indexOf('):active {', CSS.indexOf(':is(.nrl-lineup-tile')))).toContain(sel);
     }
-    // In the bottom bar now (SuperCOOKED 40), not centred on its own: the press's scale is all its transform.
-    expect(rule(OVERLAY_CSS, '.nrl-mo-strip:active')).toContain('transform: scale(var(--nrl-press));');
   });
 
   it('a segmented pill and the speed circle change with their label, in one frame', () => {

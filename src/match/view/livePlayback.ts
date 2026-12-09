@@ -75,8 +75,8 @@ export interface PlaybackBall {
   place(x: number, y: number, lift: number, depth: number): void;
 }
 
-/** A live match starts at ×2 when the player has not picked a speed (§5.1 decision 1; ×4 until Leon moved it on 12 Nov 2026, #628). */
-export const LIVE_DEFAULT_SPEED: PlaybackSpeed = 2;
+/** The selected speed at a fresh kick-off. */
+export const LIVE_DEFAULT_SPEED: PlaybackSpeed = 1;
 
 /**
  * Dead time on screen plays at twice the chosen speed. Open play stays at the
@@ -209,7 +209,7 @@ export function keyMomentsOn(settings: { keyMoments?: boolean }): boolean {
   return settings.keyMoments !== false;
 }
 
-/** The speed buttons remember. Anything else (an old save, a bad value) is ×2. */
+/** A saved speed, with the kick-off speed as the fallback. */
 export function playbackSpeedOf(raw: unknown): PlaybackSpeed {
   return raw === 1 || raw === 2 || raw === 4 || raw === 8 ? raw : LIVE_DEFAULT_SPEED;
 }
@@ -220,9 +220,6 @@ const DEPTH_ZONE = -85_000;
 /** A kick's landing mark, skids and contest rings lie on the ground: over the shadows (−80k), under the carrier's ring (−79,998) and every sprite. Its trail is in the air, over the players and under the pop-ups. */
 const DEPTH_KICK_GROUND = -79_999;
 const DEPTH_KICK_AIR = DEPTH_POPUP - 2;
-/** What the commentary says while a skipped match is played elsewhere (N10.4). */
-export const SKIPPING_TEXT = 'Skipping to full time…';
-
 /** The rest of a match to play elsewhere: its sheets and runMatch's options (all structured-cloneable). */
 export interface SkipJob {
   home: TeamSheet;
@@ -277,9 +274,9 @@ export interface LivePlaybackOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
   /** A final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
-  /** The speed the player last picked. Absent: ×4. */
+  /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
-  /** Spoken ticker cues for this watched match. */
+  /** Spoken commentary for this watched match. */
   voice?: VoiceCommentary;
   /** Slow down for big moments (#366), read as the match plays so the setting can change mid-match. Absent: off. */
   keyMoments?: () => boolean;
@@ -290,7 +287,7 @@ export interface LivePlaybackOptions {
   /** A resumed match: played on silently to this tick (the overlay still counts it) before the player takes over. */
   resumeAt?: number;
   /** A call, a plan change, the periodic write, Save & exit, or the app going to the background. False when the write did not land. */
-  onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[]) => boolean;
+  onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
   fixture: Fixture | undefined;
   overlay: MatchOverlayHandle | null;
   /** Ease the camera back out after a big moment's close-up. */
@@ -322,10 +319,7 @@ export class LivePlayback {
   private readonly duels = new DuelTimeline();
   private readonly duelLayer: DuelLayer;
   private readonly recorder: MatchRecorder;
-  /** The ticker's lines (N15.2): it hears every event, said or not. */
   private readonly commentator: Commentator;
-  /** The full-time line of a match skipped here, said once it is over. */
-  private finalLine = '';
   private readonly controls: ControlInput[];
   private engaged = '';
   private speed: PlaybackSpeed = LIVE_DEFAULT_SPEED;
@@ -672,7 +666,7 @@ export class LivePlayback {
   /** Write the record now and start the interval again from this tick. False when the write did not land. */
   private persistProgress(): boolean {
     if (this.finishEmitted) return false;
-    const wrote = this.opts.onProgress?.(this.opts.calls, this.runner.tick, this.plans, this.controls) ?? true;
+    const wrote = this.opts.onProgress?.(this.opts.calls, this.runner.tick, this.plans, this.controls, this.speed) ?? true;
     if (!wrote) return false;
     this.lastSavedTick = this.runner.tick;
     return true;
@@ -803,7 +797,6 @@ export class LivePlayback {
     this.skipping = true;
     this.kicks.clear();
     this.runner.pause();
-    this.opts.overlay?.comment(SKIPPING_TEXT, 'now');
     void elsewhere({ home: this.opts.home, away: this.opts.away, opts: this.runOptions() })
       .then((result) => this.finishFrom(result))
       .catch((err: unknown) => {
@@ -840,8 +833,6 @@ export class LivePlayback {
     if (this.finishEmitted) return;
     for (const ev of result.events.slice(this.recorder.events.length)) bus.emit('match:event', ev);
     const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
-    // The final whistle in the ticker: the same line the match would have ended on here (the whistles hash the seed alone).
-    this.opts.overlay?.comment(this.commentator.fullTime({ home: result.homeScore, away: result.awayScore }, golden), 'now');
     if (result.calls) {
       const [mh, ma] = result.calls.made;
       const [ph, pa] = result.calls.paid;
@@ -861,7 +852,6 @@ export class LivePlayback {
     this.skipping = true;
     while (!this.runner.finished) this.runner.step();
     this.skipping = false;
-    if (this.finalLine) this.opts.overlay?.comment(this.finalLine, 'now');
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     this.showClock();
     this.finish();
@@ -1017,36 +1007,18 @@ export class LivePlayback {
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
       }
-      // The ticker reads the commentator (commentary.ts). It hears a resumed or skipped stretch too, silently, so the match reads the same.
-      // Its memory (a second try, a lead change) comes through the same path, so it is rebuilt by a resume and by Skip.
+      // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);
-      // A first win keeps the commentator's own line. A repeat (the same player over the same opponent)
-      // replaces an ordinary line. The pair's second win holds the strip; a later repeat is an ordinary
-      // line. A tactic counter (#468), or any line the strip is already holding, stays, and the repeat is said after it.
-      let pairedDuel = false;
-      if (duel && duel.wins > 1) {
-        const line = { text: duel.text, important: duel.wins === 2 };
-        const head = said[0];
-        if (head && (head.important || head.counter)) {
-          said.push(line);
-          pairedDuel = true;
-        } else if (head) said[0] = line;
-        else said.push(line);
-      }
-      const line = said[0]?.text ?? '';
       if (!this.skipping) {
-        // The spoken set only uses event and score keys, so the kick-in-air flag is irrelevant.
+        const first = said[0];
+        const line = duel && duel.wins > 1 && !first?.important && !first?.counter ? duel.text : first?.text;
+        // The spoken set only uses event and score keys.
         if (line && this.opts.voice) this.opts.voice.offer(lineKey(e, false, cur.score), line);
-        if (pairedDuel) this.opts.overlay?.commentRun(said.map((s) => s.text));
-        said.forEach((s, i) => {
-          if (!pairedDuel) this.opts.overlay?.comment(s.text, s.important ? 'important' : 'routine', i > 0);
-          // The player's own play (#825). A skipped stretch says the line and shows none of this.
-          if (e.side !== this.opts.coachSide) return;
-          if (s.playHit) this.playPayoff(s.playHit);
-          if (s.playMiss) this.playMissed();
-        });
+        if (e.side === this.opts.coachSide) for (const cue of said) {
+          if (cue.playHit) this.playPayoff(cue.playHit);
+          if (cue.playMiss) this.playMissed();
+        }
       }
-      else if (line && e.kind === 'full-time') this.finalLine = line;
       if (e.kind === 'try' && !this.skipping) this.offerTryReplay(e.tick);
       if (e.kind === 'coach-call' || e.kind === 'call-paid') this.opts.overlay?.setCalls?.(this.sim.callsMade, this.sim.callsPaid);
       const p = this.skipping || e.kind === 'goal-line-stand' ? null : popupFor(e);

@@ -3,15 +3,13 @@
 // event: writing the same words again still costs a style pass, a layout and a paint.
 // So the clock is written once a displayed second, the half label and the scores when
 // they change, the Replay chip's seconds once a second; the open stats sheet keeps its
-// rows and rewrites only the cells that moved; and the commentary line's fitter (#433)
-// measures nothing while the line is not showing, and once a frame at most.
-// The real overlay, mounted on the stub DOM with every write and layout read counted.
+// rows and rewrites only the cells that moved.
+// The real overlay, mounted on the stub DOM with every text write counted.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../stubDom';
 import { bus } from '../../../src/core/events';
 import {
   HeldText,
-  TICKER_MIN_PX,
   initLiveState,
   mountMatchOverlay,
   possessionPct,
@@ -22,36 +20,16 @@ import {
 } from '../../../src/ui/screens/matchOverlay';
 import { NINES } from '../../../src/match/league/rules';
 import { REPLAY_OFFER_MS } from '../../../src/match/view/replay';
-import { STRIP_HOLD_MS } from '../../../src/match/view/stripHold';
 import type { MatchEvent, TeamSheet } from '../../../src/sim/events';
-
-/** Layout reads (clientHeight, scrollHeight, clientWidth) since the last reset. */
-let layoutReads = 0;
 
 /** A stub node with the few more things the overlay touches. It counts each write of its words. */
 class PageNode extends StubNode {
   dataset: Record<string, string> = {};
   textWrites = 0;
-  /** What its box measures: the test sets these to stand a long line up. */
-  box = { clientHeight: 40, scrollHeight: 40, clientWidth: 400 };
   override get textContent(): string { return super.textContent; }
   override set textContent(v: string) { this.textWrites++; super.textContent = v; }
-  get clientHeight(): number { layoutReads++; return this.box.clientHeight; }
-  get scrollHeight(): number { layoutReads++; return this.box.scrollHeight; }
-  get clientWidth(): number { layoutReads++; return this.box.clientWidth; }
   getBoundingClientRect(): { left: number; top: number; right: number; bottom: number } { return { left: 16, top: 12, right: 330, bottom: 60 }; }
 }
-
-/** The observers the overlay made, to fire by hand (the stub DOM reports no mutations). */
-let observers: { cb: () => void; targets: unknown[] }[] = [];
-/** The frame's requestAnimationFrame callbacks. */
-let frames = new Map<number, () => void>();
-let frameId = 0;
-const nextFrame = (): void => {
-  const due = [...frames.values()];
-  frames.clear();
-  for (const cb of due) cb();
-};
 
 const H = 'H';
 const A = 'A';
@@ -69,11 +47,6 @@ const emit = (kind: MatchEvent['kind'], teamId: string, extra: Partial<MatchEven
   bus.emit('match:event', ev);
   return ev;
 };
-/** Fire the commentary line's fitter as a new line (or a resize) would. */
-const fit = (): void => {
-  const strip = one('.nrl-mo-strip-text');
-  observers.find((o) => o.targets.includes(strip))!.cb();
-};
 /** `fn`'s writes to each of `nodes`. */
 const writes = (nodes: PageNode[], fn: () => void): number[] => {
   const was = nodes.map((n) => n.textWrites);
@@ -90,19 +63,13 @@ beforeEach(() => {
   // The cards the replay offer waits under (CARD_SELECTOR): none open.
   doc.querySelector = () => null;
   Object.assign(document.documentElement.style, { removeProperty: () => '' });
-  observers = [];
-  frames = new Map();
-  layoutReads = 0;
   vi.stubGlobal('MutationObserver', class {
-    targets: unknown[] = [];
-    constructor(readonly cb: () => void) { observers.push(this); }
-    observe(target: unknown): void { this.targets.push(target); }
+    observe(): void {}
     disconnect(): void {}
   });
   vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
-  vi.stubGlobal('requestAnimationFrame', (cb: () => void) => { frames.set(++frameId, cb); return frameId; });
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames.delete(id); });
-  vi.stubGlobal('getComputedStyle', (n: PageNode) => ({ fontSize: n.style.fontSize || '14px' }));
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
 });
 afterEach(() => {
   unmountMatchOverlay();
@@ -337,137 +304,5 @@ describe('the stats sheet, open through the match (#602)', () => {
     seen.push(emit('big-hit', A));
     expect(shown()).toEqual(expected(seen, ['1/2', '0/1']));
     all('.nrl-mo-statrow').forEach((r, i) => expect(r).toBe(withCalls[i]));
-  });
-});
-
-describe('the commentary line’s fitter (#433, #602)', () => {
-  it('draws a line too long for the strip smaller, at once', () => {
-    const o = mountLive();
-    const text = one('.nrl-mo-strip-text');
-    text.box.scrollHeight = 62;
-    o.comment('Maximilian Featherstonehaugh-Cholmondeley steps off his left foot and finds Maximilian Featherstonehaugh-Cholmondeley.');
-    fit();
-    expect(text.style.fontSize).toBe(`${TICKER_MIN_PX}px`);
-    // A line that fits again goes back to the CSS's size.
-    text.box.scrollHeight = 40;
-    nextFrame();
-    o.comment('Short one.');
-    fit();
-    expect(text.style.fontSize).toBe('');
-  });
-
-  it('reads no layout while the line is not showing', () => {
-    const o = mountLive();
-    const hidden = (how: string, on: () => void, off: () => void): void => {
-      on();
-      layoutReads = 0;
-      o.comment(`A line said with ${how}.`);
-      fit();
-      expect(layoutReads, how).toBe(0);
-      off();
-      nextFrame();
-      layoutReads = 0;
-      fit();
-      expect(layoutReads, `${how}, then back`).toBeGreaterThan(0);
-      nextFrame();
-    };
-    // SuperCOOKED 40: the LOG on/off switch went (the line is always in the bar), so there is no "switched off" to try.
-    const board = one('.nrl-mo-scoreboard');
-    hidden('the stats open', () => board.click(), () => board.click());
-    hidden('the full log open', () => one('.nrl-mo-strip').click(), () => one('.nrl-mo-full-x').click());
-    hidden('the coach tray open', () => o.setTrayOpen!(true), () => o.setTrayOpen!(false));
-    // Full time hides the line for good.
-    bus.emit('match:finished', {} as never);
-    layoutReads = 0;
-    o.comment('Full time.');
-    fit();
-    expect(layoutReads).toBe(0);
-  });
-
-  it('measures once a frame at most: a second ask waits for the next frame', () => {
-    const o = mountLive();
-    const text = one('.nrl-mo-strip-text');
-    o.comment('First line.');
-    layoutReads = 0;
-    fit();
-    const once = layoutReads;
-    expect(once).toBeGreaterThan(0);
-    // The same frame: a long line, and a resize after it.
-    text.box.scrollHeight = 62;
-    o.comment('Maximilian Featherstonehaugh-Cholmondeley steps off his left foot and finds Maximilian Featherstonehaugh-Cholmondeley.');
-    fit();
-    fit();
-    expect(layoutReads).toBe(once);
-    expect(text.style.fontSize).toBe('');
-    // The next frame fits it, before the browser paints.
-    nextFrame();
-    expect(text.style.fontSize).toBe(`${TICKER_MIN_PX}px`);
-    // Nothing more waiting: the frame after measures nothing.
-    layoutReads = 0;
-    nextFrame();
-    nextFrame();
-    expect(layoutReads).toBe(0);
-  });
-});
-
-describe('the tactical counter and repeat duel on the actual strip (#815)', () => {
-  const pairs = [
-    // All-out v Slide, seeds 4 and 12; the playback tests pin both exact passages.
-    ['All-out finds a gap in Slide.', 'H five-eighth 4 busts through A five-eighth 4 again!'],
-    ['All-out breaks through Slide.', 'H prop 7 busts through A five-eighth 4 for win number 3!'],
-    // The later repeat still waits with the open-side shift off.
-    ['All-out finds a gap in Slide.', 'H halfback 5 busts through A hooker 6 for win number 4!'],
-  ] as const;
-  const tick = () => one('.nrl-mo-strip-text').textContent;
-  const log = () => all('.nrl-mo-line-text').map((n) => n.textContent);
-
-  it.each(pairs)('lets the reader see %s before %s, and logs both', (read, repeat) => {
-    const o = mountLive();
-    o.commentRun([read, repeat]);
-    expect(tick()).toBe(read);
-    expect(log()).toEqual([repeat, read]);
-    o.comment('Quick play-the-ball.');
-    vi.advanceTimersByTime(STRIP_HOLD_MS - 1);
-    expect(tick()).toBe(read);
-    vi.advanceTimersByTime(1);
-    expect(tick()).toBe(repeat);
-    o.comment('Another tackle.');
-    expect(tick()).toBe(repeat);
-    vi.advanceTimersByTime(STRIP_HOLD_MS);
-    o.comment('Ordinary commentary resumes.');
-    expect(tick()).toBe('Ordinary commentary resumes.');
-  });
-
-  it('preserves the live score and a score line already waiting, without counting the pair twice', () => {
-    const o = mountLive();
-    const [read, repeat] = pairs[0];
-    o.comment('TRY! Alex One.', 'important');
-    emit('try', H, { player: 'Alex One' });
-    expect(one('.nrl-mo-scoreboard').textContent).toContain('4');
-    o.comment('TRY! Max Two.', 'important');
-    emit('try', A, { player: 'Max Two' });
-    o.commentRun([read, repeat]);
-    expect(tick()).toBe('TRY! Alex One.');
-    expect(all('.nrl-mo-line').filter((n) => n.dataset.kind === 'score try').map((n) => n.textContent))
-      .toEqual([expect.stringContaining('Max Two'), expect.stringContaining('Alex One')]);
-    vi.advanceTimersByTime(STRIP_HOLD_MS);
-    expect(tick()).toBe('TRY! Max Two.');
-    vi.advanceTimersByTime(STRIP_HOLD_MS);
-    expect(tick()).toBe(read);
-    vi.advanceTimersByTime(STRIP_HOLD_MS);
-    expect(tick()).toBe(repeat);
-  });
-
-  it('lets a hard-priority line take over while preserving the log', () => {
-    const o = mountLive();
-    const [read, repeat] = pairs[0];
-    o.commentRun([read, repeat]);
-    o.comment('Full time.', 'now');
-    expect(tick()).toBe('Full time.');
-    vi.advanceTimersByTime(2 * STRIP_HOLD_MS);
-    expect(tick()).toBe('Full time.');
-    expect(log()).toEqual(['Full time.', repeat, read]);
-    o.comment('Ordinary line.');
-    expect(tick()).toBe('Ordinary line.');
   });
 });
