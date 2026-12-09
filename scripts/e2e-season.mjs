@@ -97,7 +97,7 @@ let page;
 let stepNo = 0;
 const save = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), SLOT);
 /** Tap (phone) or click (desktop) a locator. */
-const press = (loc) => (PHONE ? loc.tap() : loc.click());
+const press = (loc, options) => (PHONE ? loc.tap(options) : loc.click(options));
 const tap = async (selector) => {
   const el = page.locator(selector).first();
   await el.scrollIntoViewIfNeeded();
@@ -450,7 +450,7 @@ async function answerCards(rec) {
   // Let that sequence finish before trying to use the chip.
   await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached', timeout: 20000 });
   const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review:visible');
-  if (await chip.count()) await press(chip.first());
+  if (await chip.count()) await press(chip.first(), { timeout: 25000 });
   else {
     await navTo('news');
     await tap('[data-decisions-open]');
