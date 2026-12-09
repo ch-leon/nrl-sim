@@ -23,7 +23,8 @@ for (const pack of packs as Array<'au' | 'uk'>) {
   const options = { pack, seed, ...(recruitment ? { recruitment } : {}),
     snapshot: (name: string, state: import('../src/core/state').GameState) => writeFileSync(join(out, `${pack}-${name}.json`), JSON.stringify(state)) };
   const result = args.includes('--controlled-only')
-    ? await generateLeagueCareerUIFixtures(args.includes('--seasons') ? { ...options, seasons } : options)
+    ? await generateLeagueCareerUIFixtures({ ...options,
+      ...(args.includes('--seasons') ? { seasons } : {}), titleRewards: args.includes('--title-rewards') })
     : await runLeagueCareerQA({ ...options, seasons });
   const report = recruitment ? { ...result, recruitment: recruitment.observed } : result;
   results.push(report);

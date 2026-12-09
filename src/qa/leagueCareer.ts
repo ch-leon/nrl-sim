@@ -51,9 +51,10 @@ export async function runLeagueCareerQA(options: LeagueQAOptions): Promise<Leagu
 
 /** Valid normal saves for UI coverage, with explicitly controlled match scores.
  * These are not evidence of simulated sporting outcomes or game balance. */
-export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number }): Promise<LeagueQAResult> {
+export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number; titleRewards?: boolean }): Promise<LeagueQAResult> {
   const seasons = options.seasons ?? 4;
-  return exerciseLeagueCareer({ ...options, seasons }, { targetRanks: [0, 1, 0, 1], winSeasons: options.seasons ?? 3 });
+  const targetRanks = options.titleRewards ? [1, 2, 2] : [0, 1, 0, 1];
+  return exerciseLeagueCareer({ ...options, seasons }, { targetRanks, winSeasons: options.seasons ?? 3 });
 }
 
 function controlledSportingInterval(win: boolean): void {
