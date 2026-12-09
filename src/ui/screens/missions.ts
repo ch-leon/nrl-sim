@@ -595,6 +595,10 @@ export const MISSIONS_CSS = `
 .nrl-missions-dhead > h2 { white-space: nowrap; }
 .nrl-missions-dhead > .nrl-scouts-line { margin: 0; min-width: 0; flex: 1 1 auto; }
 @media (max-width: 600px) { .nrl-missions-dhead { flex-wrap: wrap; } }
+@media (max-height: 400px) {
+  .nrl-missions-dialog[data-mission-pick] { gap: 4px; }
+  .nrl-missions-dialog[data-mission-pick] .nrl-drills-dlist { gap: 2px; }
+}
 @media (max-height: 340px) {
   .nrl-missions .nrl-screen-head { margin-bottom: 4px; }
   .nrl-missions-card, .nrl-missions-row { padding: 4px 8px; }

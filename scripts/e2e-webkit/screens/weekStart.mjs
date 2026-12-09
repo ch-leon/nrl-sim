@@ -78,7 +78,7 @@ export async function runWeekStart(browser) {
         }
         state.squad.forEach(p => { p.xp = 0; p.unspentPoints = 0; });
         const p = state.squad.find(p => p.id === state.lineup.starters[0]);
-        p.xp = 99;
+        p.xp = 99.9; // A level is due even if this player was injured in the trial.
         state.settings.weekSummary = true;
         delete state.settings.spendPointsMyself;
         return p.id;

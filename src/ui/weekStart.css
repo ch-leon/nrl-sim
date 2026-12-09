@@ -42,6 +42,10 @@ body.nrl-match-active .nrl-resource-strip { display: none; }
 button.nrl-resource-slot { cursor: pointer; }
 button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
 .nrl-resource-label { color: var(--nrl-muted); font: 400 .75rem var(--nrl-f-body); }
+@media (max-height: 400px) {
+  .nrl-resource-strip { top: calc(4px + var(--nrl-safe-t)); }
+  .nrl-resource-slot { min-height: 28px; }
+}
 @media (max-height: 340px) {
   .nrl-resource-strip { top: calc(2px + var(--nrl-safe-t)); }
   .nrl-resource-slot { min-height: 24px; }

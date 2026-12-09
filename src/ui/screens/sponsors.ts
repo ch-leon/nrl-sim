@@ -533,6 +533,10 @@ export const SPONSORS_CSS = `
 .nrl-spon-note { color: var(--nrl-text-2); font-size: .75rem; }
 .nrl-spon-gives { align-items: baseline; }
 .nrl-spon-gives > span:last-child { text-align: right; }
+@media (max-height: 400px) {
+  .nrl-drills-modal [data-sitdown-dialog] { gap: 3px; }
+  [data-sitdown-dialog] .nrl-drills-dline { min-height: 28px; padding-block: 2px; }
+}
 .nrl-spon-action {
   flex: none;
   display: grid;

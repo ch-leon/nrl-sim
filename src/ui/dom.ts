@@ -1751,15 +1751,16 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310px - var(--nrl-safe-l) - var(--nrl-safe-r)); }
 
 /* ── Short screens ──────────────────────────────────────────────────────
-   Shorter than the design's 390 (667×375, Safari's 956×330 with its toolbars): a
-   56px dock and 8px gaps, so a sheet keeps four 44px rows. 844×390 is untouched. */
-@media (max-height: 380px) {
+   Keep more room for content between the resource strip and dock, with the
+   dock's controls still large enough to tap. */
+@media (max-height: 400px) {
   .nrl-dock-wrap { padding-bottom: max(8px, var(--nrl-safe-b)); }
   .nrl-dock { height: 56px; }
   .nrl-dock-play { height: 46px; }
   .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
-  .nrl-screen-region { top: calc(var(--nrl-hud-h, 0px) + 8px + var(--nrl-safe-t)); bottom: calc(var(--nrl-nav-h, 0px) + 8px + var(--nrl-toast-lift, 0px)); }
+  .nrl-screen-region { top: calc(var(--nrl-hud-h, 0px) + 6px + var(--nrl-safe-t)); bottom: calc(var(--nrl-nav-h, 0px) + 6px + var(--nrl-toast-lift, 0px)); }
   .nrl-screen, .nrl-screen-backdrop .nrl-modal { padding: 6px 12px; }
+  .nrl-dialog-region { padding-top: calc(6px + var(--nrl-safe-t)); padding-bottom: 4px; }
   .nrl-screen-head { margin-bottom: 4px; }
   .nrl-nav-sheet { bottom: calc(var(--nrl-nav-h, 0px) + 6px); }
 }
@@ -1771,9 +1772,9 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
   .nrl-dock { height: 52px; }
   .nrl-dock-play { height: 44px; }
   .nrl-dock-play-group > .nrl-btn { min-height: 44px; }
-  .nrl-screen-region { top: calc(var(--nrl-hud-h, 0px) + 6px + var(--nrl-safe-t)); bottom: calc(var(--nrl-nav-h, 0px) + 6px + var(--nrl-toast-lift, 0px)); }
+  .nrl-screen-region { top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(var(--nrl-nav-h, 0px) + 4px + var(--nrl-toast-lift, 0px)); }
   .nrl-screen, .nrl-screen-backdrop .nrl-modal { padding: 4px 12px; }
-  .nrl-dialog-region { padding-top: calc(6px + var(--nrl-safe-t)); padding-bottom: 6px; }
+  .nrl-dialog-region { padding-top: calc(4px + var(--nrl-safe-t)); }
   .nrl-table th { padding-top: 2px; padding-bottom: 2px; }
 }
 
