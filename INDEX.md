@@ -509,3 +509,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261208-134516-standard | standard | 557859e | main | [report](runs/20261208-134516-standard/report.md) |
 | 20261209-020504-standard | standard | 4026512 | main | [report](runs/20261209-020504-standard/report.md) |
 | 20261209-030305-standard | standard | 4fd5a63 | main | [report](runs/20261209-030305-standard/report.md) |
+| 20261209-043329-standard | standard | e707886 | main | [report](runs/20261209-043329-standard/report.md) |
