@@ -116,18 +116,16 @@ describe('AI personas (#534)', () => {
     const loop = await runLeaguePersona(spec);
     expect(loop.problems).toEqual([]);
     const season = loop.seasons[0]!.clubLoop!;
-    // Seed 7919, 12 weeks, 7 Snags a week (4 from 1,200 supporters, 3 from the board): Dazza's
-    // two sit-downs at 15 Snags run in Weeks 4 and 6, the first weeks the bank covers them,
-    // and the second signs. The pizza sponsorship stays locked in this run, leaving enough
-    // for a 30-Snag outreach day.
-    expect(season).toEqual({ supporters: 1320, snags: 24, outreachDays: 1, sitDowns: 2, sponsors: 1,
+    // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
+    // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
+    expect(season).toEqual({ supporters: 1290, snags: 14, outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });
-    expect(getState().clubLoop.sponsors.steps).toEqual({});
-    expect(12 * 7 - 2 * 15 - 30).toBe(season.snags);
+    expect(getState().clubLoop.sponsors.steps).toEqual({ dummyHalfPizza: 2 });
+    expect(12 * 7 - 2 * 15 - 2 * 20).toBe(season.snags);
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
-    expect(md).toContain('| 1320 | 24 | 1 | 2 | 1 | dazzasUtes W6 |');
+    expect(md).toContain('| 1290 | 14 | 0 | 4 | 1 | dazzasUtes W6 |');
     // Without a board there is nobody to sit down with, and Card Week has no sponsors.
     const { buildings: _buildings, ...bare } = spec;
     const none = await runLeaguePersona(bare);
