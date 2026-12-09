@@ -8,7 +8,7 @@ import { coachSays } from '../../src/ui/coachSays';
 import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  weekSummary, weekSnapshot, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, TOP_GAINS, SIDELINE_MAX,
+  weekSummary, weekSnapshot, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, SIDELINE_MAX,
   type WeekSnapshot,
 } from '../../src/ui/weekSummary';
 import { createNewGame, getState, newCardWeek, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
@@ -24,19 +24,19 @@ const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({ speed: 50, st
 const lines = (over: Partial<Record<FinanceLine, number>> = {}): Record<FinanceLine, number> =>
   ({ ...(Object.fromEntries(FINANCE_LINES.map((l) => [l, 0])) as Record<FinanceLine, number>), ...over });
 const man = (id: string, over: Partial<WeekSnapshot['squad'][number]> = {}): WeekSnapshot['squad'][number] =>
-  ({ id, name: `Player ${id}`, age: 23, xp: 0, level: 1, stats: stats(), injuredWeeks: 0, suspendedWeeks: 0, ...over });
+  ({ id, name: `Player ${id}`, age: 23, xp: 0, level: 1, unspentPoints: 0, pointBlock: null, stats: stats(), injuredWeeks: 0, suspendedWeeks: 0, ...over });
 
 const snap = (over: Partial<WeekSnapshot> = {}): WeekSnapshot => ({
   season: 1, week: 5, squad: [], finance: [{ season: 1, lines: lines() }], boardPatience: BOARD.MAX_PATIENCE, board: null, ...over,
 });
 
-describe('weekSummary: training (#368)', () => {
-  it('lists the top gains, biggest first, at one decimal', () => {
+describe('weekSummary: development', () => {
+  it('groups rating changes with the player’s new level and keeps partial gains visible', () => {
     const before = snap({ squad: [man('a'), man('b'), man('c')] });
     const after = snap({
       week: 6,
       squad: [
-        man('a', { stats: stats({ speed: 51, strength: 50.3 }) }),
+        man('a', { level: 2, stats: stats({ speed: 51, strength: 50.3 }) }),
         man('b', { stats: stats({ footyIQ: 50.8 }) }),
         man('c', { stats: stats({ handling: 52.25, stamina: 49.7 }) }), // a veteran's decline is not a gain
       ],
@@ -44,26 +44,52 @@ describe('weekSummary: training (#368)', () => {
     const v = weekSummary(before, after);
     expect(v.title).toBe('Week 5');
     expect(v.weeks).toBe(1);
-    expect(v.gains).toEqual(['Player c +2.3 handling', 'Player a +1 speed', 'Player b +0.8 footy IQ']);
-    expect(v.gains).toHaveLength(TOP_GAINS);
+    expect(v.development).toEqual([
+      'Player c · Handling 50 → 52',
+      'Player a · Reached Level 2 · Speed 50 → 51 · Strength +0.3',
+      'Player b · Footy IQ 50 → 51',
+    ]);
   });
 
   it('skips men signed since the last card and gains that round to nothing', () => {
     const v = weekSummary(snap({ squad: [man('a')] }), snap({ week: 6, squad: [
-      man('a', { stats: stats({ speed: 50.04 }) }), man('new', { xp: 80, level: 5, stats: stats({ speed: 90 }) }),
+      man('a', { stats: stats({ speed: 50.04 }) }), man('new', { xp: 80, level: 5, unspentPoints: 4, stats: stats({ speed: 90 }) }),
     ] }));
-    expect(v.gains).toEqual([]);
+    expect(v.development).toEqual([]);
     expect(v.topXp).toBeUndefined();
+  });
+
+  it('shows new spendable points first and explains when points are banked', () => {
+    const v = weekSummary(snap({ squad: [man('a'), man('b'), man('c', { unspentPoints: 1 }), man('d')] }), snap({
+      week: 6,
+      squad: [
+        man('a', { level: 2, unspentPoints: 1, pointBlock: 'at-ceiling' }),
+        man('b', { level: 2, unspentPoints: 1 }),
+        man('c', { unspentPoints: 1 }),
+        man('d', { level: 3, unspentPoints: 2, pointBlock: 'away' }),
+      ],
+    }));
+    expect(v.development).toEqual([
+      'Player b · Reached Level 2 · 1 stat point ready to spend',
+      'Player a · Reached Level 2 · 1 stat point banked · All stats at ceiling',
+      'Player d · Reached Level 3 · 2 stat points banked until return',
+    ]);
+  });
+
+  it('reports a visible rating change even if the underlying gain is smaller than a tenth', () => {
+    const before = snap({ squad: [man('a', { stats: stats({ speed: 50.49 }) })] });
+    const after = snap({ week: 6, squad: [man('a', { stats: stats({ speed: 50.51 }) })] });
+    expect(weekSummary(before, after).development).toEqual(['Player a · Speed 50 → 51']);
   });
 });
 
-describe('weekly Training XP (#951)', () => {
+describe('weekly Development XP (#951)', () => {
   afterEach(() => { closeModal(); vi.unstubAllGlobals(); });
 
-  function trainingLines(v: ReturnType<typeof weekSummary>): string[] {
+  function developmentLines(v: ReturnType<typeof weekSummary>): string[] {
     coachDocument();
     const card = openWeekSummary(v, { onAdvance: vi.fn() }) as unknown as StubNode;
-    const training = card.querySelectorAll('.nrl-summary-sec').find(n => n.textContent.startsWith('Training'))!;
+    const training = card.querySelectorAll('.nrl-summary-sec').find(n => n.textContent.startsWith('Development'))!;
     return training.children.filter(n => n.tagName === 'P').map(n => n.textContent);
   }
 
@@ -72,23 +98,23 @@ describe('weekly Training XP (#951)', () => {
     const before = snap({ squad });
     const after = snap({ week: 6, squad: squad.map((p, i) => ({ ...p, xp: p.xp + (i === 2 ? 8 : 12.6) })) });
     const v = weekSummary(before, after);
-    expect(v.gains).toEqual([]);
-    expect(trainingLines(v)).toEqual(['Player young +12.6 XP · 60 → 72.6']);
+    expect(v.development).toEqual([]);
+    expect(developmentLines(v)).toEqual(['Player young +12.6 XP · 60 → 72.6/100']);
   });
 
-  it('counts XP through a level-up and names the stat alongside the existing gain line', () => {
+  it('counts XP through a level-up and shows the rating change', () => {
     const before = snap({ squad: [man('a', { xp: 94 })] });
     const after = snap({ week: 6, squad: [man('a', { xp: 6, level: 2, stats: stats({ speed: 51 }) })] });
-    expect(trainingLines(weekSummary(before, after))).toEqual([
-      'Player a +12 XP · 94 → 6', 'Levelled up · Lv 2 · Speed up', 'Player a +1 speed',
+    expect(developmentLines(weekSummary(before, after))).toEqual([
+      'Player a +12 XP · 94 → 6/100', 'Player a · Reached Level 2 · Speed 50 → 51',
     ]);
   });
 
-  it('reports a level-up with no stat increase when the point is banked', () => {
+  it('reports a level-up and the point ready to spend', () => {
     const before = snap({ squad: [man('a', { xp: 94 })] });
-    const after = snap({ week: 6, squad: [man('a', { xp: 6, level: 2 })] });
-    expect(trainingLines(weekSummary(before, after))).toEqual([
-      'Player a +12 XP · 94 → 6', 'Levelled up · Lv 2 · No stat increases.',
+    const after = snap({ week: 6, squad: [man('a', { xp: 6, level: 2, unspentPoints: 1 })] });
+    expect(developmentLines(weekSummary(before, after))).toEqual([
+      'Player a +12 XP · 94 → 6/100', 'Player a · Reached Level 2 · 1 stat point ready to spend',
     ]);
   });
 
@@ -105,7 +131,7 @@ describe('weekly Training XP (#951)', () => {
   it('shows the empty line when the only new XP balance belongs to a mid-period signing', () => {
     const before = snap({ squad: [man('a', { xp: 20 })] });
     const after = snap({ week: 6, squad: [...before.squad, man('new', { xp: 92, level: 4 })] });
-    expect(trainingLines(weekSummary(before, after))).toEqual(['No gains to speak of.']);
+    expect(developmentLines(weekSummary(before, after))).toEqual(['No gains to speak of.']);
   });
 });
 
@@ -160,7 +186,7 @@ describe('weekSummary: a ▾ run (#368)', () => {
     const v = weekSummary(before, after);
     expect(v.weeks).toBe(8); // 22 → 27, then 1 → 3
     expect(v.title).toBe('Last 8 weeks');
-    expect(v.gains).toEqual(['Player a +4 speed']);
+    expect(v.development).toEqual(['Player a · Speed 50 → 54']);
     expect(v.injuries).toEqual(['Player b out 2 wks']);
     const by = Object.fromEntries(v.money.map((m) => [m.line, m.amount]));
     expect(by).toEqual({ wages: -28_000, gate: 15_000, prize: 15_000, sponsor: 4_000 });
@@ -285,6 +311,15 @@ describe('summaryRemark (#476)', () => {
 
 describe('weekly Coach says (#477)', () => {
   afterEach(() => { closeModal(); vi.unstubAllGlobals(); });
+  it('keeps the remaining development updates available in the card', () => {
+    coachDocument();
+    const squad = ['a', 'b', 'c', 'd'].map(id => man(id));
+    const after = squad.map(p => ({ ...p, level: 2, unspentPoints: 1 }));
+    const v = weekSummary(snap({ squad }), snap({ week: 6, squad: after }));
+    const card = openWeekSummary(v, { onAdvance: vi.fn() }) as unknown as StubNode;
+    const more = card.querySelectorAll('.nrl-summary-more')[0]!;
+    expect(more.children.map(n => n.textContent)).toEqual(['1 more player', 'Player d · Reached Level 2 · 1 stat point ready to spend']);
+  });
   it('renders the same actionable suggestion as Club home, instead of the summary remark', () => {
     createNewGame('Test Club', 1);
     coachDocument();

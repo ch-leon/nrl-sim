@@ -974,14 +974,14 @@ export function initAudioUi(): () => void {
   const keyMoments = toggle('Slow down for big moments', 'Line breaks, tries and the last two minutes',
     () => getState().settings.keyMoments !== false, (on) => setSetting({ keyMoments: on }), 'nrl-live-toggle nrl-moments-toggle');
   // #368: the weekly summary card after each advance; on unless switched off.
-  const weekSummary = toggle('Weekly summary', 'Training, injuries, money and the board after each week',
+  const weekSummary = toggle('Weekly summary', 'Player development, injuries, money and the board after each week',
     () => getState().settings.weekSummary !== false, (on) => setSetting({ weekSummary: on }), 'nrl-summary-toggle');
   // #371: a letter over each side's players, so the sides read apart without their colours; off when absent.
   const teamLetters = toggle('Team letters on players', 'Each side’s letter over its players in a match.',
     () => getState().settings.teamLetters === true, (on) => setSetting({ teamLetters: on }), 'nrl-letters-toggle');
   // SuperCOOKED §7 #1 (Leon: opt-in): level points bank on the player page for the coach to spend;
   // off when absent, as every career before it, and the training focus spends them as they come.
-  const spendPoints = toggle('Spend points myself', 'Level points wait on the player page for you to spend. Off, your training focus spends them.',
+  const spendPoints = toggle('Spend points myself', 'Spend stat points on the player’s Stats tab. When off, your training focus spends them.',
     () => getState().settings.spendPointsMyself === true, (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
   // #371: Normal, Large, Larger: main.ts puts the save's size on <html> when it changes.
   const textSize = segmented(TEXT_SIZES.map((t) => ({ id: t.id, label: t.label })), textSizeOf(settings.textSize), (id) => {
