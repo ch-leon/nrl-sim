@@ -37,7 +37,7 @@ it('names the next saved League opponent after camp and predicts a fresh player 
   const state = career();
   const playerId = state.squad[0]!.id;
   const camp = currentSkillsCamp(state)!;
-  const book = changeCampBooking(state, camp.id, camp.revision, { kind: 'book', participantId: playerId, focus: null });
+  const book = changeCampBooking(state, camp.id, camp.revision, { kind: 'book', participantId: playerId, focus: 'balanced' });
   if (!book.ok) throw new Error(book.message);
 
   const preview = previewWeeklyFatigue(book.state, { week: camp.rules.departureWeek, playerId })!;
