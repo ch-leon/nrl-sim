@@ -489,7 +489,10 @@ export class GroundsScene extends Phaser.Scene {
     this.refreshStand();
   }
 
-  /** Local playtest controls call this on the real Club scene. */
+  /**
+   * Dev-only playtest hook (never in a release build), same pattern as previewStadium. With `?e2e` in a
+   * dev build, run `__nrlGame.scene.getScene('Grounds').previewMatchWeek('final')` ('home' | 'away' | 'final' | 'auto').
+   */
   previewMatchWeek(kind: 'home' | 'away' | 'final' | 'auto'): void {
     if (import.meta.env.DEV) this.life?.previewMatchWeek(kind);
   }
