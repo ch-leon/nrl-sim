@@ -11,6 +11,7 @@
 // scene places it at cellToWorld(gx, gy) with origin (0.5, (h − TILE_H) / h).
 import { TILE_W, TILE_H } from '../../config';
 import { PixelBuffer, noise2, bayer, shade, mix } from '../pixel';
+import { drawText, textWidth } from '../match/font';
 import { IsoPainter, UNIT, setUnder, stamp } from './iso3d';
 import type { Side } from './tiles';
 import { OUTLINE, LEAF, WOOD, WHITE, CLUB, METAL, STONE, RED } from './palette';
@@ -187,7 +188,7 @@ export function fence(side: Side): PixelBuffer {
 }
 
 /** Club entrance arch across the cell's 'n' side: brick pillars + banner. */
-export function gateArch(): PixelBuffer {
+export function gateArch(pennantSeason?: number): PixelBuffer {
   const lift = 40;
   const { buf, iso } = canvas(lift);
   const layer = new PixelBuffer(buf.w, buf.h);
@@ -205,6 +206,15 @@ export function gateArch(): PixelBuffer {
     z < 27 || z > 33 || a < 6 || a > 26 ? CLUB.gold : Math.abs(a - 16) < 4 && z > 28 && z < 32 ? WHITE : CLUB.navy,
   );
   l.top(5, 3, 27, 4, 34, CLUB.goldDark);
+  if (pennantSeason !== undefined) {
+    // The league pennant hangs from the existing entrance arch.
+    l.poly([[5, 6, 28], [27, 6, 28], [27, 6, 14], [16, 6, 7], [5, 6, 14]], CLUB.goldDark);
+    l.poly([[6, 6, 27], [26, 6, 27], [26, 6, 15], [16, 6, 8], [6, 6, 15]], 0x843644);
+    const mark = `S${pennantSeason}`;
+    const centre = l.p(16, 6, 23);
+    const left = Math.floor(centre.x - textWidth(mark) / 2);
+    drawText(mark, (x, y) => layer.set(left + x, Math.round(centre.y) + y, WHITE));
+  }
   stamp(buf, layer, OUTLINE);
   return buf;
 }
