@@ -2,7 +2,7 @@
 // Included in the screens shard so screenshots are PR CI artifacts, never commits.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep } from '../common.mjs';
 
 export async function runCoachVoice(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-voice');
@@ -11,6 +11,7 @@ export async function runCoachVoice(browser) {
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const tag = `${width}x${height}`;
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+    await ctx.addInitScript(recruitListView); // signs from the Recruit List rows
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
     const rec = { tag, problems: [], channels: [] };

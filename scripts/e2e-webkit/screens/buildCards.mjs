@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, closeWeekSummary, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, closeWeekSummary, confirmStartingLeague, reachProblems, recruitListView, setupStep } from '../common.mjs';
 
 const screen = '[data-screen-key="build"]';
 const card = (id) => `${screen} [data-build-card="${id}"]`;
@@ -19,6 +19,7 @@ export async function runBuildCards(browser) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: landscape, isMobile: landscape, deviceScaleFactor: 2, userAgent: IPHONE_UA });
     await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
     await context.addInitScript(closeWeekSummary);
+    await context.addInitScript(recruitListView); // signs from the Recruit List rows
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     const press = (sel) => page.locator(sel).click();

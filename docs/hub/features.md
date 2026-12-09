@@ -70,6 +70,15 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
+  who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
+  beside it with their counts, under a two-row header with cap room and squad gauges. Every
+  card says where he fits ("Starts: +7 on Brady at CE", "Depth: 4th prop"), and the fee and
+  wage are labelled. Picking a card swaps the dock for a sign bar; signing stamps the card,
+  counts the cash down and flies it into the Squad tab, with Undo. Out-of-reach players in
+  All say how far off they are. The Shortlist is gone; List view keeps working.
+  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [spec](../specs/recruit-redesign.md))
+
 - **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
 
 - **Full-time ladder.** Full time shows your club's League ladder move beside the result on a landscape

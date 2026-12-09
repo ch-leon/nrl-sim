@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, squadMenu, reachProblems, setupStep, slotMenu, unlockDevSettings } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, squadMenu, reachProblems, recruitListView, setupStep, slotMenu, unlockDevSettings } from '../common.mjs';
 
 // ── Landscape screens (#336, #344, #347, #343, #351) ─────────────────────────
 // Every nav screen and the main popups on a phone held sideways. Each must show
@@ -26,7 +26,9 @@ const NAV_SCREENS = [
     // A 10-player start (4 Dec 2026) spreads the list across four group headings, so a short landscape phone shows three whole player rows in the first screenful rather than four.
     minRows: 3 },
   { id: 'lineup', box: '.nrl-screen-region', rows: '.nrl-lineup-field .nrl-pcard', card: '.nrl-lineup-field', primary: ['[data-auto-pick]', '[data-swap-start]', '[data-squad-more]'] },
-  { id: 'recruit', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', primary: ['.nrl-grid-body > :first-child .nrl-row-action'] },
+  // Recruit's header is two rows (recruit-redesign spec) and scrolls away with the list, so three
+  // whole rows show before the first flick on a landscape phone, and the whole height after it.
+  { id: 'recruit', box: '.nrl-screen-region', rows: '.nrl-grid-body > .nrl-row', minRows: 3, primary: ['.nrl-grid-body > :first-child .nrl-row-action'] },
   // The league sheet shares the phone with the events column, so two whole rows is the bar.
   { id: 'fixtures', box: '.nrl-screen-region', rows: '.nrl-fixture-row', primary: ['[data-next-row]'], minRows: 2 },
   { id: 'ladder', box: '.nrl-screen-region', rows: '.nrl-ladder-table tbody tr', more: '.nrl-league-calendar .nrl-league-ladder', minRows: 2 },
@@ -300,6 +302,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
   await ctx.addInitScript(closeWeekSummary);
+  await ctx.addInitScript(recruitListView); // reads and signs from the Recruit List rows
   // title-setup measures the Developer settings button, so it is shown as after the logo taps.
   await ctx.addInitScript(unlockDevSettings);
   const page = await ctx.newPage();
@@ -1025,6 +1028,7 @@ export async function runLongNames(browser) {
       ...(landscape ? { isMobile: true, hasTouch: true, userAgent: IPHONE_UA } : {}),
     });
     await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await ctx.addInitScript(recruitListView);
     const page = await ctx.newPage();
     const press = (selector) => page.locator(selector).first()[landscape ? 'tap' : 'click']();
     const snapshot = async (name) => {

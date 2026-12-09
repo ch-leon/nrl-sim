@@ -278,8 +278,9 @@ async function checkCapBoost(page) {
   assert.match(await finance.textContent(), /\$350,000/);
   await openNav(page, 'club');
   await openNav(page, 'recruit');
-  const recruit = page.locator('[data-screen-key="recruit"] .nrl-screen-sub');
-  const capRoom = async () => Number((await recruit.textContent()).match(/cap room \$([\d,]+)/)[1].replaceAll(',', ''));
+  // Recruit's cap room gauge (recruit redesign): "$168,500" in the header's first row.
+  const recruit = page.locator('[data-screen-key="recruit"] [data-recruit-cap] .nrl-num');
+  const capRoom = async () => Number((await recruit.textContent()).match(/\$([\d,]+)/)[1].replaceAll(',', ''));
   const room = await capRoom();
   await openNav(page, 'club');
 

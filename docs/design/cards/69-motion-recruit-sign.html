@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing motion (reference)</title>
+<!-- Motion reference for docs/specs/recruit-redesign.md. 844x390, loops every 4.6 s. Timings and order are the spec; markup and class names are mock-up only. -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+/* bigcoach.css: Big Coach (SuperCOOKED) tokens and parts, plus the new card system,
+   shared by every artboard on the Card week canvas.
+   Tokens: src/ui/tokens.ts. Rules and parts: docs/specs/ui-supercooked.md. Cards: new. */
+
+:root {
+  --ink: #05070d; --navy: #0b1220; --panel: #121a2e; --raised: #1a2540; --line: #222c45;
+  --text: #ffffff; --text2: #c8cdd8; --muted: #8f98ab;
+  --accent: #ff6b1a; --on-accent: #0b1220;
+  --pos: #14c38e; --neg: #ff8a3d; --alert: #ff3b1f; --bench: #3a6ea5; --star-empty: #3a4566;
+  /* Card families (D14): colour = family, word = type */
+  --squad: #4aa3ff; --club: #a98bff; --matchday: #b8e64a; --special: #ff5ca8;
+  /* Tier metals (D17) */
+  --gold-a: #fff1b8; --gold-b: #f2c14e; --gold-c: #a8731c;
+  --rare-a: #f4f8ff; --rare-b: #a9c4ea; --rare-c: #5a77a3;
+  --f-label: 'Oswald', 'Arial Narrow', sans-serif;
+  --f-body: 'Inter', system-ui, sans-serif;
+  --f-num: 'JetBrains Mono', ui-monospace, monospace;
+  --f-display: 'Archivo Black', 'Arial Black', sans-serif;
+}
+
+/* ── Frames ─────────────────────────────────────────────── */
+.bc-app { position: relative; width: 844px; height: 390px; overflow: hidden; background: var(--ink); color: var(--text); font-family: var(--f-body); font-size: 13px; line-height: 1.35; -webkit-font-smoothing: antialiased; }
+.bc-board { position: relative; overflow: hidden; background: var(--navy); color: var(--text); font-family: var(--f-body); font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+.bc-app *, .bc-board * { box-sizing: border-box; }
+.bc-app p, .bc-app h1, .bc-app h2, .bc-app h3, .bc-app ul, .bc-board p, .bc-board h1, .bc-board h2, .bc-board h3, .bc-board ul { margin: 0; }
+
+/* The club grounds: a placeholder for the Phaser scene */
+.bc-grounds { position: absolute; inset: 0; background:
+  radial-gradient(90% 85% at 50% 40%, rgba(5,7,13,0) 35%, rgba(5,7,13,.8) 100%),
+  repeating-linear-gradient(105deg, rgba(255,255,255,.035) 0 34px, rgba(255,255,255,0) 34px 68px),
+  linear-gradient(180deg, #133b27, #0d2a1c 60%, #091d14); }
+.bc-line { position: absolute; border: 2px solid rgba(255,255,255,.14); border-radius: 4px; }
+.bc-bldg { position: absolute; border-radius: 6px; background: linear-gradient(180deg, #2b3654, #1a2340); box-shadow: 0 10px 0 rgba(0,0,0,.28), inset 0 3px 0 rgba(255,255,255,.08); }
+.bc-bldg > span { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); font-family: var(--f-label); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.62); white-space: nowrap; }
+.bc-pitch { position: absolute; background:
+  repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 60px, rgba(255,255,255,0) 60px 120px),
+  linear-gradient(180deg, #123624, #0c2619); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; }
+
+/* ── Type ───────────────────────────────────────────────── */
+.bc-label { font-family: var(--f-label); font-weight: 600; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.bc-h { font-family: var(--f-display); font-weight: 400; text-transform: uppercase; letter-spacing: -.02em; line-height: 1; }
+.bc-name { font-family: var(--f-label); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.bc-num { font-family: var(--f-num); font-weight: 500; }
+.bc-muted { color: var(--muted); } .bc-text2 { color: var(--text2); }
+.bc-pos { color: var(--pos); } .bc-neg { color: var(--neg); } .bc-alert { color: var(--alert); } .bc-acc { color: var(--accent); }
+
+/* ── Buttons (one orange per screen) ───────────────────── */
+.bc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; min-width: 44px; padding: 0 16px; border: 0; border-radius: 10px; font-family: var(--f-label); font-weight: 600; font-size: 13.5px; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; white-space: nowrap; cursor: pointer; flex: none; }
+.bc-btn--primary { background: var(--accent); color: var(--on-accent); }
+.bc-btn--secondary { background: var(--raised); color: var(--text); }
+.bc-btn--outline { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+.bc-btn--danger { background: var(--raised); color: var(--neg); }
+.bc-btn--ghost { background: transparent; color: var(--text2); }
+.bc-btn[disabled], .bc-btn.is-off { opacity: .5; cursor: default; }
+.bc-btn .bc-num { font-weight: 700; letter-spacing: 0; }
+
+/* ── Dock and the bars that replace it ─────────────────── */
+.bc-dock, .bc-bar { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 54px; z-index: 20; display: flex; align-items: center; gap: 8px; background: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 -6px 24px rgba(0,0,0,.35); }
+.bc-dock { padding: 0 5px 0 14px; }
+.bc-bar { padding: 0 5px 0 8px; gap: 10px; }
+.bc-dock__cash { display: flex; flex-direction: column; gap: 1px; min-width: 112px; }
+.bc-dock__cash b { font-family: var(--f-num); font-weight: 700; font-size: 15px; line-height: 1.1; }
+.bc-dock__cash span { font-family: var(--f-label); font-weight: 500; font-size: 9.5px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+.bc-tabs { flex: 1; display: flex; justify-content: center; gap: 2px; }
+.bc-tab { position: relative; height: 44px; padding: 0 11px; border: 0; border-radius: 10px; background: transparent; color: var(--text2); font-family: var(--f-label); font-weight: 600; font-size: 13.5px; letter-spacing: .06em; text-transform: uppercase; }
+.bc-tab[aria-current="page"] { background: var(--raised); color: var(--accent); }
+.bc-tab[aria-current="page"]::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 6px; height: 2px; border-radius: 1px; background: var(--accent); }
+.bc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--alert); }
+
+/* ── Surfaces ──────────────────────────────────────────── */
+.bc-sheet { background: var(--navy); border: 1px solid var(--line); border-radius: 16px; }
+.bc-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.bc-dialog { background: var(--navy); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.bc-scrim { position: absolute; inset: 0; z-index: 10; background: rgba(5,7,13,.76); }
+
+/* Segmented control: white selected inside a sheet, orange for a screen switch */
+.bc-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel); flex: none; }
+.bc-seg button { height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); font-family: var(--f-label); font-weight: 600; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.bc-seg button[aria-pressed="true"] { background: #fff; color: var(--navy); }
+.bc-seg.is-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* Status pill: colour always with a word */
+.bc-pill { --c: var(--muted); display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font-family: var(--f-label); font-weight: 600; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.bc-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.bc-pill.no-dot::before { display: none; }
+.is-pos { --c: var(--pos); } .is-neg { --c: var(--neg); } .is-alert { --c: var(--alert); } .is-accent { --c: var(--accent); } .is-white { --c: #ffffff; }
+
+/* Stars: half steps, no number (tables may add it) */
+.bc-stars { font-size: 10px; letter-spacing: 1px; line-height: 1; color: #fff; white-space: nowrap; }
+.bc-stars .e { color: var(--star-empty); }
+.bc-stars .h { background: linear-gradient(90deg, #fff 50%, var(--star-empty) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Weekly fatigue bar: fill = tiredness, ticks at 60 and 80 */
+.bc-fat { position: relative; flex: 1; min-width: 28px; height: 5px; border-radius: 3px; background: #1e2945; overflow: hidden; }
+.bc-fat > b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--pos); }
+.bc-fat::before, .bc-fat::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.4); z-index: 1; }
+.bc-fat::before { left: 60%; } .bc-fat::after { left: 80%; }
+.bc-fat.is-watch > b { background: var(--neg); }
+.bc-fat.is-risk > b { background: var(--alert); }
+.bc-fatn { font-family: var(--f-num); font-size: 10px; color: var(--text2); min-width: 18px; text-align: right; }
+
+/* ── Card families and tiers ───────────────────────────── */
+.bc-card, .bc-mini, .bc-chip { --fam: var(--squad); --frame: #2c3a5c; }
+.fam-squad { --fam: var(--squad); } .fam-club { --fam: var(--club); } .fam-matchday { --fam: var(--matchday); } .fam-special { --fam: var(--special); }
+.tier-common { --frame: #2c3a5c; }
+.tier-rare { --frame: linear-gradient(135deg, var(--rare-a), var(--rare-b) 30%, var(--rare-c) 55%, var(--rare-a) 78%, var(--rare-b)); }
+.tier-gold { --frame: linear-gradient(135deg, var(--gold-a), var(--gold-b) 28%, var(--gold-c) 52%, var(--gold-a) 76%, var(--gold-b)); }
+
+/* ── The card (148 × 208) ──────────────────────────────── */
+.bc-card { position: relative; width: 148px; height: 208px; flex: none; padding: 2px; border-radius: 12px; background: var(--frame); box-shadow: 0 10px 24px rgba(0,0,0,.45); text-align: left; transition: transform .12s; }
+.bc-card__in { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: var(--panel); }
+.bc-card__band { flex: none; height: 22px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px; background: var(--fam); color: var(--ink); font-family: var(--f-label); font-weight: 600; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.bc-card__type { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bc-card__band svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bc-card__tier { position: absolute; right: 8px; bottom: 5px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; font-family: var(--f-label); font-weight: 600; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text2); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.tier-rare .bc-card__tier { color: #dbe8ff; } .tier-gold .bc-card__tier { color: var(--gold-b); }
+.bc-card__ribbon { flex: none; height: 17px; display: flex; align-items: center; gap: 5px; padding: 0 8px; background: color-mix(in srgb, var(--fam) 14%, var(--panel)); border-bottom: 1px solid var(--line); color: var(--fam); font-family: var(--f-label); font-weight: 600; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.bc-card__art { position: relative; flex: none; height: 54px; display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); background: radial-gradient(120% 95% at 50% 0%, color-mix(in srgb, var(--fam) 30%, var(--panel)) 0%, var(--panel) 78%); }
+.bc-card__art.is-player { place-items: end center; }
+.bc-card__icon { width: 38px; height: 38px; fill: none; stroke: var(--fam); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bc-card__art .bc-portrait { width: 56px; height: 56px; }
+.bc-card__pos { position: absolute; left: 8px; top: 6px; font-family: var(--f-display); font-size: 19px; line-height: 1; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.bc-card__pips { position: absolute; right: 9px; top: 9px; display: flex; gap: 4px; }
+.bc-card__pips i { display: block; width: 7px; height: 7px; transform: rotate(45deg); border: 1.5px solid rgba(255,255,255,.55); }
+.bc-card__pips i.on { background: #fff; border-color: #fff; }
+.bc-card__pips i.next { border-color: #fff; animation: bc-pip 1.2s ease-in-out infinite; }
+.bc-card__body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 3px; padding: 7px 9px 0; }
+.bc-card__title { font-family: var(--f-label); font-weight: 700; font-size: 14px; line-height: 1.08; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
+.bc-card__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-family: var(--f-num); font-size: 10px; line-height: 1.3; color: var(--text2); }
+.bc-card__effect { font-size: 11px; line-height: 1.3; color: var(--text2); }
+.bc-card__effect b { color: #fff; font-weight: 600; }
+.bc-card__hint { font-size: 10px; line-height: 1.25; color: var(--muted); }
+.bc-card__foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px 7px 9px; }
+.bc-promise { font-family: var(--f-label); font-weight: 600; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--fam); white-space: nowrap; }
+.bc-price { font-family: var(--f-num); font-weight: 700; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 6px; background: var(--raised); color: #fff; white-space: nowrap; }
+.bc-price--free { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--text2); }
+.bc-price--pays { color: var(--pos); background: color-mix(in srgb, var(--pos) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos) 45%, transparent); }
+.bc-price--short { color: var(--neg); background: color-mix(in srgb, var(--neg) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neg) 45%, transparent); }
+.bc-card__foil { position: absolute; inset: 0; z-index: 2; border-radius: 10px; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,0) 32%, rgba(255,255,255,.24) 45%, rgba(255,255,255,.06) 52%, rgba(255,255,255,0) 64%); background-size: 260% 100%; mix-blend-mode: screen; animation: bc-foil 3.6s ease-in-out infinite; }
+.tier-common .bc-card__foil { display: none; }
+.tier-gold .bc-card__art::after { content: ""; position: absolute; inset: 0; mix-blend-mode: screen; background: conic-gradient(from 210deg at 72% 28%, rgba(255,240,180,0), rgba(255,214,110,.22), rgba(255,140,200,.12), rgba(120,200,255,.14), rgba(255,240,180,0)); }
+.tier-gold .bc-card__tier, .tier-rare .bc-card__tier { display: inline-flex; align-items: center; gap: 4px; }
+.tier-gold .bc-card__tier::before, .tier-rare .bc-card__tier::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); background: currentColor; }
+
+/* Card states */
+.bc-card.is-selected { transform: translateY(-10px); box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(255,255,255,.14), 0 18px 36px rgba(0,0,0,.6); }
+.bc-card.is-dim { opacity: .42; }
+.bc-card.is-refused .bc-card__in > *:not(.bc-card__refusal) { opacity: .45; }
+.bc-card__refusal { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 3; padding: 6px 8px; border-radius: 8px; background: rgba(5,7,13,.92); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neg) 50%, transparent); color: var(--neg); font-size: 10.5px; line-height: 1.3; }
+.bc-card__stamp { position: absolute; left: 14px; right: 14px; top: 50%; z-index: 3; transform: translateY(-50%) rotate(-8deg); padding: 4px 0; text-align: center; border: 3px solid #fff; border-radius: 8px; background: rgba(5,7,13,.6); font-family: var(--f-display); font-size: 19px; letter-spacing: .02em; color: #fff; }
+.bc-upg { position: absolute; left: 8px; bottom: 6px; z-index: 1; padding: 2px 6px; border-radius: 6px; background: #fff; color: var(--ink); font-family: var(--f-label); font-weight: 600; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; }
+.bc-new { padding: 2px 6px; border-radius: 6px; font-family: var(--f-label); font-weight: 600; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(5,7,13,.8); }
+.bc-ghost { flex: none; width: 148px; height: 208px; border-radius: 12px; border: 2px dashed rgba(255,255,255,.22); display: grid; place-items: center; text-align: center; color: var(--muted); font-family: var(--f-label); font-weight: 600; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* Card back */
+.bc-back { position: relative; width: 148px; height: 208px; flex: none; padding: 2px; border-radius: 12px; background: #2c3a5c; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+.bc-back__in { height: 100%; display: grid; place-items: center; border-radius: 10px; background: repeating-linear-gradient(135deg, #111b38 0 9px, #0b1220 9px 18px); box-shadow: inset 0 0 0 6px var(--navy), inset 0 0 0 8px rgba(255,107,26,.6); }
+.bc-back__mark { font-family: var(--f-display); font-size: 17px; line-height: .95; letter-spacing: -.02em; text-align: center; text-transform: uppercase; color: #fff; }
+.bc-back__mark span { display: block; color: var(--accent); }
+.bc-back--mini { width: 62px; height: 86px; border-radius: 9px; }
+.bc-back--mini .bc-back__in { border-radius: 7px; box-shadow: inset 0 0 0 3px var(--navy), inset 0 0 0 4px rgba(255,107,26,.6); }
+.bc-back--mini .bc-back__mark { font-size: 8px; }
+
+/* ── Mini card (hand tray, 62 × 86) ────────────────────── */
+.bc-mini { position: relative; width: 62px; height: 86px; flex: none; padding: 2px; border-radius: 9px; background: var(--frame); box-shadow: 0 6px 14px rgba(0,0,0,.55); }
+.bc-mini__in { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 7px; background: var(--panel); }
+.bc-mini__band { flex: none; height: 6px; background: var(--fam); }
+.bc-mini__art { flex: none; height: 38px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--fam) 30%, var(--panel)), var(--panel) 80%); }
+.bc-mini__art.is-player { place-items: end center; }
+.bc-mini__art svg { width: 24px; height: 24px; fill: none; stroke: var(--fam); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.bc-mini__art svg.bc-portrait { width: 38px; height: 38px; }
+.bc-mini__title { padding: 4px 5px 0; font-family: var(--f-label); font-weight: 600; font-size: 9.5px; line-height: 1.1; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
+.bc-mini__pips { position: absolute; right: 5px; top: 10px; display: flex; gap: 2px; }
+.bc-mini__pips i { display: block; width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid rgba(255,255,255,.6); }
+.bc-mini__pips i.on { background: #fff; border-color: #fff; }
+.bc-mini__flag { position: absolute; left: 4px; top: 9px; }
+.bc-mini.is-picked { box-shadow: 0 0 0 2px #fff, 0 10px 20px rgba(0,0,0,.6); }
+.bc-slot { flex: none; width: 62px; height: 86px; border-radius: 9px; border: 1.5px dashed rgba(255,255,255,.24); }
+
+/* ── Hand tray (above the dock) ────────────────────────── */
+.bc-tray { position: absolute; left: 0; right: 0; bottom: 68px; z-index: 15; display: flex; align-items: flex-end; justify-content: center; gap: 22px; }
+.bc-pickstack { position: relative; width: 66px; height: 92px; flex: none; padding: 0; border: 0; background: none; text-decoration: none; }
+.bc-pickstack .bc-back { position: absolute; left: 0; top: 0; }
+.bc-pickstack .bc-back:first-child { transform: rotate(-6deg) translate(-2px, 2px); }
+.bc-pickstack .bc-back:nth-child(2) { left: 4px; }
+.bc-pickstack.is-waiting .bc-back:nth-child(2) { animation: bc-glow 1.6s ease-in-out infinite; }
+.bc-pickstack__n { position: absolute; right: -8px; top: -8px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-family: var(--f-num); font-weight: 700; font-size: 12px; }
+.bc-pickstack__label { position: absolute; left: -6px; right: -6px; bottom: -2px; z-index: 2; padding: 3px 0; border-radius: 6px; background: rgba(5,7,13,.92); text-align: center; font-family: var(--f-label); font-weight: 600; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #fff; line-height: 1.15; }
+.bc-fan { position: relative; display: flex; align-items: flex-end; }
+.bc-fan > * + * { margin-left: -8px; }
+.bc-fan > *:nth-child(1) { transform: rotate(-8deg) translateY(8px); }
+.bc-fan > *:nth-child(2) { transform: rotate(-4deg) translateY(2px); }
+.bc-fan > *:nth-child(4) { transform: rotate(4deg) translateY(2px); }
+.bc-fan > *:nth-child(5) { transform: rotate(8deg) translateY(8px); }
+.bc-fan__count { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: rgba(5,7,13,.88); font-family: var(--f-label); font-weight: 600; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text2); }
+.bc-inplay { display: flex; flex-direction: column; gap: 5px; text-decoration: none; }
+.bc-chip { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 7px; border-radius: 6px; background: rgba(11,18,32,.94); border: 1px solid var(--line); color: var(--text2); font-size: 11px; white-space: nowrap; }
+.bc-chip svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--fam); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bc-chip b { font-family: var(--f-label); font-weight: 600; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+
+/* ── Pitch player card (Squad pitch, plus weekly fatigue) ─ */
+.bc-pc { position: relative; width: 112px; height: 62px; flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 1px 7px; align-content: start; padding: 6px 7px 0; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.bc-pc__face { grid-row: span 2; width: 34px; height: 34px; overflow: hidden; border-radius: 8px; background: var(--raised); }
+.bc-pc__face svg { width: 34px; height: 34px; display: block; }
+.bc-pc__name { font-family: var(--f-label); font-weight: 600; font-size: 12px; line-height: 1.15; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-pc__sub { display: flex; align-items: center; gap: 5px; font-family: var(--f-num); font-size: 9.5px; color: var(--muted); }
+.bc-pc__sub .bc-stars { font-size: 8px; letter-spacing: 0; }
+.bc-pc__fat { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+.bc-pc__mark { position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; transform: rotate(45deg); background: var(--fam); }
+.bc-pc.is-target { box-shadow: 0 0 0 2px var(--fam), 0 0 18px color-mix(in srgb, var(--fam) 45%, transparent); }
+.bc-pc.is-picked { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--fam), 0 0 22px color-mix(in srgb, var(--fam) 55%, transparent); }
+.bc-pc.is-off { opacity: .42; }
+.bc-pc__tag { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); z-index: 2; white-space: nowrap; padding: 3px 7px; border-radius: 6px; background: var(--fam); color: var(--ink); font-family: var(--f-num); font-weight: 700; font-size: 10px; }
+.bc-lane { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bc-lane__name { font-family: var(--f-label); font-weight: 600; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+
+/* Rows */
+.bc-row { display: grid; align-items: center; gap: 8px; min-height: 24px; border-bottom: 1px solid rgba(34,44,69,.8); }
+.bc-mark { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: var(--fam); flex: none; }
+.bc-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bc-portrait { display: block; }
+
+/* ── Motion ────────────────────────────────────────────── */
+@keyframes bc-foil { 0% { background-position: 160% 0; } 60%, 100% { background-position: -60% 0; } }
+@keyframes bc-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,26,0), 0 10px 24px rgba(0,0,0,.45); } 50% { box-shadow: 0 0 0 3px rgba(255,107,26,.55), 0 0 22px rgba(255,107,26,.5); } }
+@keyframes bc-pip { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } 50% { box-shadow: 0 0 0 3px rgba(255,255,255,.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .bc-card__foil, .bc-pickstack.is-waiting .bc-back, .bc-card__pips i.next { animation: none; }
+}
+
+/* ── Player tiers from star bands (docs/specs/star-bands.md) ──
+   Common: up to 2½★ (overall < 50) · Rare: 3 to 4★ (50–71) · Gold: 4½ and 5★ (72+).
+   A 5★ player (82+) is Gold with the full holo. No new word: his stars say it. */
+.bc-card.is-five, .bc-mini.is-five { background: conic-gradient(from 210deg, #fff1b8, #ffc2e2, #bfe6ff, #d4ffc2, #fff1b8, #f2c14e, #fff1b8); }
+.bc-card.is-five .bc-card__foil { background: linear-gradient(115deg, rgba(255,255,255,0) 22%, rgba(255,190,235,.32) 38%, rgba(190,230,255,.34) 50%, rgba(255,240,180,.3) 62%, rgba(255,255,255,0) 78%); background-size: 260% 100%; animation-duration: 2.4s; }
+.bc-card.is-five .bc-card__art::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(60deg, rgba(255,255,255,.07) 0 2px, rgba(255,255,255,0) 2px 7px); }
+
+/* ── Club-loop currencies (src/ui/clubLoop.ts pixel icons, 8×10 at 1.25×) ── */
+.bc-cur { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bc-cur s { opacity: .7; font-weight: 400; color: var(--muted); }
+.bc-cur i { position: relative; display: inline-block; width: 10px; height: 12.5px; flex: none; }
+.bc-cur i::before { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 1px; transform: scale(1.25); transform-origin: 0 0; }
+.bc-cur i.cur-el::before { box-shadow: 2px 0px 0 0 #0b1220, 3px 0px 0 0 #0b1220, 4px 0px 0 0 #0b1220, 5px 0px 0 0 #0b1220, 1px 1px 0 0 #0b1220, 2px 1px 0 0 #c8f7e6, 3px 1px 0 0 #c8f7e6, 4px 1px 0 0 #c8f7e6, 5px 1px 0 0 #c8f7e6, 6px 1px 0 0 #0b1220, 1px 2px 0 0 #0b1220, 2px 2px 0 0 #14c38e, 3px 2px 0 0 #14c38e, 4px 2px 0 0 #14c38e, 5px 2px 0 0 #14c38e, 6px 2px 0 0 #0b1220, 1px 3px 0 0 #0b1220, 2px 3px 0 0 #14c38e, 3px 3px 0 0 #14c38e, 4px 3px 0 0 #ffd23f, 5px 3px 0 0 #14c38e, 6px 3px 0 0 #0b1220, 1px 4px 0 0 #0b1220, 2px 4px 0 0 #14c38e, 3px 4px 0 0 #ffd23f, 4px 4px 0 0 #ffd23f, 5px 4px 0 0 #14c38e, 6px 4px 0 0 #0b1220, 1px 5px 0 0 #0b1220, 2px 5px 0 0 #ffd23f, 3px 5px 0 0 #ffd23f, 4px 5px 0 0 #ffd23f, 5px 5px 0 0 #ffd23f, 6px 5px 0 0 #0b1220, 1px 6px 0 0 #0b1220, 2px 6px 0 0 #14c38e, 3px 6px 0 0 #ffd23f, 4px 6px 0 0 #ffd23f, 5px 6px 0 0 #14c38e, 6px 6px 0 0 #0b1220, 1px 7px 0 0 #0b1220, 2px 7px 0 0 #14c38e, 3px 7px 0 0 #ffd23f, 4px 7px 0 0 #14c38e, 5px 7px 0 0 #14c38e, 6px 7px 0 0 #0b1220, 1px 8px 0 0 #0b1220, 2px 8px 0 0 #14c38e, 3px 8px 0 0 #14c38e, 4px 8px 0 0 #14c38e, 5px 8px 0 0 #14c38e, 6px 8px 0 0 #0b1220, 2px 9px 0 0 #0b1220, 3px 9px 0 0 #0b1220, 4px 9px 0 0 #0b1220, 5px 9px 0 0 #0b1220; }
+.bc-cur i.cur-sm::before { box-shadow: 2px 0px 0 0 #0b1220, 3px 0px 0 0 #0b1220, 4px 0px 0 0 #0b1220, 5px 0px 0 0 #0b1220, 1px 1px 0 0 #0b1220, 2px 1px 0 0 #ffd23f, 3px 1px 0 0 #fff6c8, 4px 1px 0 0 #fff6c8, 5px 1px 0 0 #ffd23f, 6px 1px 0 0 #0b1220, 0px 2px 0 0 #0b1220, 1px 2px 0 0 #ffd23f, 2px 2px 0 0 #fff6c8, 3px 2px 0 0 #ffd23f, 4px 2px 0 0 #ffd23f, 5px 2px 0 0 #ffd23f, 6px 2px 0 0 #ffd23f, 7px 2px 0 0 #0b1220, 0px 3px 0 0 #0b1220, 1px 3px 0 0 #ffd23f, 2px 3px 0 0 #ffd23f, 3px 3px 0 0 #ffd23f, 4px 3px 0 0 #ffd23f, 5px 3px 0 0 #ffd23f, 6px 3px 0 0 #ffd23f, 7px 3px 0 0 #0b1220, 0px 4px 0 0 #0b1220, 1px 4px 0 0 #ffd23f, 2px 4px 0 0 #ffd23f, 3px 4px 0 0 #ffd23f, 4px 4px 0 0 #ffd23f, 5px 4px 0 0 #ffd23f, 6px 4px 0 0 #ffd23f, 7px 4px 0 0 #0b1220, 1px 5px 0 0 #0b1220, 2px 5px 0 0 #ffd23f, 3px 5px 0 0 #ffd23f, 4px 5px 0 0 #ffd23f, 5px 5px 0 0 #ffd23f, 6px 5px 0 0 #0b1220, 2px 6px 0 0 #0b1220, 3px 6px 0 0 #ffd23f, 4px 6px 0 0 #ffd23f, 5px 6px 0 0 #0b1220, 2px 7px 0 0 #0b1220, 3px 7px 0 0 #9aa6bd, 4px 7px 0 0 #9aa6bd, 5px 7px 0 0 #0b1220, 2px 8px 0 0 #0b1220, 3px 8px 0 0 #9aa6bd, 4px 8px 0 0 #9aa6bd, 5px 8px 0 0 #0b1220, 3px 9px 0 0 #0b1220, 4px 9px 0 0 #0b1220; }
+.bc-cur i.cur-sn::before { box-shadow: 1px 2px 0 0 #0b1220, 2px 2px 0 0 #0b1220, 3px 2px 0 0 #0b1220, 4px 2px 0 0 #0b1220, 5px 2px 0 0 #0b1220, 6px 2px 0 0 #0b1220, 0px 3px 0 0 #0b1220, 1px 3px 0 0 #f1d9a8, 2px 3px 0 0 #fff4dc, 3px 3px 0 0 #fff4dc, 4px 3px 0 0 #fff4dc, 5px 3px 0 0 #fff4dc, 6px 3px 0 0 #f1d9a8, 7px 3px 0 0 #0b1220, 0px 4px 0 0 #0b1220, 1px 4px 0 0 #b5532f, 2px 4px 0 0 #b5532f, 3px 4px 0 0 #b5532f, 4px 4px 0 0 #b5532f, 5px 4px 0 0 #b5532f, 6px 4px 0 0 #b5532f, 7px 4px 0 0 #0b1220, 0px 5px 0 0 #0b1220, 1px 5px 0 0 #b5532f, 2px 5px 0 0 #ffd23f, 3px 5px 0 0 #b5532f, 4px 5px 0 0 #ffd23f, 5px 5px 0 0 #b5532f, 6px 5px 0 0 #b5532f, 7px 5px 0 0 #0b1220, 0px 6px 0 0 #0b1220, 1px 6px 0 0 #b5532f, 2px 6px 0 0 #b5532f, 3px 6px 0 0 #b5532f, 4px 6px 0 0 #b5532f, 5px 6px 0 0 #b5532f, 6px 6px 0 0 #b5532f, 7px 6px 0 0 #0b1220, 0px 7px 0 0 #0b1220, 1px 7px 0 0 #f1d9a8, 2px 7px 0 0 #f1d9a8, 3px 7px 0 0 #f1d9a8, 4px 7px 0 0 #f1d9a8, 5px 7px 0 0 #f1d9a8, 6px 7px 0 0 #f1d9a8, 7px 7px 0 0 #0b1220, 1px 8px 0 0 #0b1220, 2px 8px 0 0 #0b1220, 3px 8px 0 0 #0b1220, 4px 8px 0 0 #0b1220, 5px 8px 0 0 #0b1220, 6px 8px 0 0 #0b1220; }
+
+/* Protein (was Electrolytes) and Cash, same pixel scale */
+.bc-cur i.cur-pr::before { box-shadow: 2px 0px 0 0 #0b1220, 3px 0px 0 0 #0b1220, 4px 0px 0 0 #0b1220, 5px 0px 0 0 #0b1220, 1px 1px 0 0 #0b1220, 2px 1px 0 0 #8a5a3b, 3px 1px 0 0 #8a5a3b, 4px 1px 0 0 #8a5a3b, 5px 1px 0 0 #8a5a3b, 6px 1px 0 0 #0b1220, 1px 2px 0 0 #0b1220, 2px 2px 0 0 #6b4228, 3px 2px 0 0 #6b4228, 4px 2px 0 0 #6b4228, 5px 2px 0 0 #6b4228, 6px 2px 0 0 #0b1220, 0px 3px 0 0 #0b1220, 1px 3px 0 0 #fff4f0, 2px 3px 0 0 #fff4f0, 3px 3px 0 0 #fff4f0, 4px 3px 0 0 #fff4f0, 5px 3px 0 0 #fff4f0, 6px 3px 0 0 #fff4f0, 7px 3px 0 0 #0b1220, 0px 4px 0 0 #0b1220, 1px 4px 0 0 #fff4f0, 2px 4px 0 0 #ffffff, 3px 4px 0 0 #ffffff, 4px 4px 0 0 #ffffff, 5px 4px 0 0 #ffffff, 6px 4px 0 0 #fff4f0, 7px 4px 0 0 #0b1220, 0px 5px 0 0 #0b1220, 1px 5px 0 0 #ff5a4f, 2px 5px 0 0 #ff5a4f, 3px 5px 0 0 #ff5a4f, 4px 5px 0 0 #ff5a4f, 5px 5px 0 0 #ff5a4f, 6px 5px 0 0 #ff5a4f, 7px 5px 0 0 #0b1220, 0px 6px 0 0 #0b1220, 1px 6px 0 0 #ff5a4f, 2px 6px 0 0 #ffffff, 3px 6px 0 0 #ff5a4f, 4px 6px 0 0 #ff5a4f, 5px 6px 0 0 #ffffff, 6px 6px 0 0 #ff5a4f, 7px 6px 0 0 #0b1220, 0px 7px 0 0 #0b1220, 1px 7px 0 0 #c23a33, 2px 7px 0 0 #c23a33, 3px 7px 0 0 #c23a33, 4px 7px 0 0 #c23a33, 5px 7px 0 0 #c23a33, 6px 7px 0 0 #c23a33, 7px 7px 0 0 #0b1220, 0px 8px 0 0 #0b1220, 1px 8px 0 0 #fff4f0, 2px 8px 0 0 #fff4f0, 3px 8px 0 0 #fff4f0, 4px 8px 0 0 #fff4f0, 5px 8px 0 0 #fff4f0, 6px 8px 0 0 #fff4f0, 7px 8px 0 0 #0b1220, 1px 9px 0 0 #0b1220, 2px 9px 0 0 #0b1220, 3px 9px 0 0 #0b1220, 4px 9px 0 0 #0b1220, 5px 9px 0 0 #0b1220, 6px 9px 0 0 #0b1220; }
+.bc-cur i.cur-cash::before { box-shadow: 2px 0px 0 0 #0b1220, 3px 0px 0 0 #0b1220, 4px 0px 0 0 #0b1220, 5px 0px 0 0 #0b1220, 1px 1px 0 0 #0b1220, 2px 1px 0 0 #ffd23f, 3px 1px 0 0 #fff6c8, 4px 1px 0 0 #fff6c8, 5px 1px 0 0 #ffd23f, 6px 1px 0 0 #0b1220, 0px 2px 0 0 #0b1220, 1px 2px 0 0 #ffd23f, 2px 2px 0 0 #fff6c8, 3px 2px 0 0 #c99a1e, 4px 2px 0 0 #c99a1e, 5px 2px 0 0 #fff6c8, 6px 2px 0 0 #ffd23f, 7px 2px 0 0 #0b1220, 0px 3px 0 0 #0b1220, 1px 3px 0 0 #ffd23f, 2px 3px 0 0 #c99a1e, 3px 3px 0 0 #ffd23f, 4px 3px 0 0 #ffd23f, 5px 3px 0 0 #c99a1e, 6px 3px 0 0 #ffd23f, 7px 3px 0 0 #0b1220, 0px 4px 0 0 #0b1220, 1px 4px 0 0 #ffd23f, 2px 4px 0 0 #ffd23f, 3px 4px 0 0 #c99a1e, 4px 4px 0 0 #ffd23f, 5px 4px 0 0 #ffd23f, 6px 4px 0 0 #ffd23f, 7px 4px 0 0 #0b1220, 0px 5px 0 0 #0b1220, 1px 5px 0 0 #ffd23f, 2px 5px 0 0 #ffd23f, 3px 5px 0 0 #ffd23f, 4px 5px 0 0 #c99a1e, 5px 5px 0 0 #ffd23f, 6px 5px 0 0 #ffd23f, 7px 5px 0 0 #0b1220, 0px 6px 0 0 #0b1220, 1px 6px 0 0 #ffd23f, 2px 6px 0 0 #c99a1e, 3px 6px 0 0 #ffd23f, 4px 6px 0 0 #ffd23f, 5px 6px 0 0 #c99a1e, 6px 6px 0 0 #ffd23f, 7px 6px 0 0 #0b1220, 0px 7px 0 0 #0b1220, 1px 7px 0 0 #ffd23f, 2px 7px 0 0 #ffd23f, 3px 7px 0 0 #c99a1e, 4px 7px 0 0 #c99a1e, 5px 7px 0 0 #ffd23f, 6px 7px 0 0 #ffd23f, 7px 7px 0 0 #0b1220, 1px 8px 0 0 #0b1220, 2px 8px 0 0 #ffd23f, 3px 8px 0 0 #ffd23f, 4px 8px 0 0 #ffd23f, 5px 8px 0 0 #ffd23f, 6px 8px 0 0 #0b1220, 2px 9px 0 0 #0b1220, 3px 9px 0 0 #0b1220, 4px 9px 0 0 #0b1220, 5px 9px 0 0 #0b1220; }
+
+
+body{margin:0}
+a{color:#c8cdd8}a:hover{color:#ffffff}
+.rc .bc-seg{padding:2px}
+.rc .bc-seg button{height:28px;padding:0 10px;font-size:11px}
+.rc .bc-seg button small{font-family:'JetBrains Mono',monospace;font-size:10px;margin-left:5px;opacity:.7}
+.rc-strip{position:absolute;left:12px;top:8px;height:30px;z-index:20;display:flex;align-items:center;gap:14px;padding:0 12px;border-radius:10px;background:#05070d;border:1px solid #222c45;font-size:11px;color:#8a93a6}
+.rc-strip b{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#fff;margin-right:4px}
+.rc-gauge{display:flex;flex-direction:column;gap:3px;min-width:118px}
+.rc-gauge span{display:flex;justify-content:space-between;font-size:10px;color:#8a93a6;font-family:Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.rc-gauge span b{font-family:'JetBrains Mono',monospace;color:#fff;letter-spacing:0;text-transform:none;font-size:11px}
+.rc-gauge i{display:block;height:5px;border-radius:3px;background:#222c45;overflow:hidden}
+.rc-gauge i em{display:block;height:100%;background:#14c38e;border-radius:3px}
+.rc-fit{font-size:11px;line-height:1.25;font-weight:600}
+.rc-fit.up{color:#14c38e}.rc-fit.dep{color:#c8cdd8}.rc-fit.no{color:#8a93a6;font-weight:500}.rc-fit.grow{color:#ffcf4a}
+.rc-cards{position:absolute;left:24px;top:128px;display:flex;gap:10px;z-index:13}
+.rc-ghost{width:115px;height:162px;border-radius:12px;border:2px dashed rgba(255,255,255,.18);display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px;box-sizing:border-box;font-size:11px;color:#c8cdd8}
+.rc-ghost b{color:#fff;font-family:Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.rc-iconseg button{width:30px;padding:0 !important;font-size:13px !important}
+.rc-money{display:flex;flex-direction:column;gap:2px;padding:0 10px;border-left:1px solid #222c45}
+.rc-money span{font-size:9.5px;color:#8a93a6;font-family:Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.rc-money b{font-family:'JetBrains Mono',monospace;font-size:13px;color:#fff}
+.rc-money em{font-style:normal;font-size:10px;color:#8a93a6}
+
+.r4-card{position:absolute;left:24px;top:128px;transform-origin:0 0;z-index:25;animation:r4-card 4.6s cubic-bezier(.2,.8,.2,1) infinite both}
+@keyframes r4-card{0%,22%{transform:translate(0,-8px) scale(.78);opacity:1}25%{transform:translate(0,-18px) scale(.8);opacity:1}35%{transform:translate(312px,206px) scale(.2);opacity:1}37%,95%{transform:translate(312px,206px) scale(.2);opacity:0}96%{transform:translate(0,-8px) scale(.78);opacity:0}100%{transform:translate(0,-8px) scale(.78);opacity:1}}
+.r4-stamp{position:absolute;left:22px;top:70px;padding:4px 10px;border:3px solid #14c38e;border-radius:6px;color:#14c38e;background:rgba(5,7,13,.8);font-family:Oswald,sans-serif;font-weight:700;font-size:24px;letter-spacing:.12em;transform:rotate(-10deg);z-index:5;animation:r4-stamp 4.6s cubic-bezier(.2,.8,.25,1.45) infinite both}
+@keyframes r4-stamp{0%,12%{opacity:0;transform:rotate(-10deg) scale(1.8)}16.5%{opacity:1;transform:rotate(-10deg) scale(.94)}18%,100%{opacity:1;transform:rotate(-10deg) scale(1)}}
+.r4-rest{position:absolute;left:149px;top:128px;display:flex;gap:10px;z-index:13;animation:r4-rest 4.6s cubic-bezier(.23,1,.32,1) infinite both}
+@keyframes r4-rest{0%,36%{transform:translateX(0);opacity:1}43%,93%{transform:translateX(-125px);opacity:1}95%{transform:translateX(-125px);opacity:0}96%{transform:translateX(0);opacity:0}100%{transform:translateX(0);opacity:1}}
+.r4-bar{animation:r4-bar 4.6s ease infinite both}
+@keyframes r4-bar{0%,11%{opacity:1;visibility:visible}15%,94%{opacity:0;visibility:hidden}98%,100%{opacity:1;visibility:visible}}
+.r4-dock{animation:r4-dock 4.6s ease infinite both}
+@keyframes r4-dock{0%,11%{opacity:0;visibility:hidden}15%,94%{opacity:1;visibility:visible}98%,100%{opacity:0;visibility:hidden}}
+.r4-press{animation:r4-press 4.6s ease infinite both}
+@keyframes r4-press{0%,8%{transform:scale(1)}9.5%{transform:scale(.97)}11%,100%{transform:scale(1)}}
+.r4-odo{display:inline-block;height:16px;overflow:hidden;vertical-align:bottom}
+.r4-odo > span{display:flex;flex-direction:column;line-height:16px;animation:r4-odo 4.6s infinite both}
+@keyframes r4-odo{0%,13%{transform:translateY(0);animation-timing-function:steps(4,end)}23%,95%{transform:translateY(-64px)}96%,100%{transform:translateY(0)}}
+.r4-flash{animation:r4-flash 4.6s ease infinite both}
+@keyframes r4-flash{0%,12%{color:#fff}14%,22%{color:#ff8a3d}30%,100%{color:#fff}}
+.r4-sw{display:inline-block;overflow:hidden;vertical-align:bottom}
+.r4-sw > span{display:flex;flex-direction:column;animation:r4-sw 4.6s steps(1,end) infinite both}
+.r4-sw.h13{height:13px}.r4-sw.h13 > span{line-height:13px;--h:-13px}
+.r4-sw.h12{height:12px}.r4-sw.h12 > span{line-height:12px;--h:-12px}
+@keyframes r4-sw{0%{transform:translateY(0)}18%,95%{transform:translateY(var(--h))}96%,100%{transform:translateY(0)}}
+.r4-sw2 > span{animation-name:r4-sw2}
+@keyframes r4-sw2{0%{transform:translateY(0)}36%,95%{transform:translateY(var(--h))}96%,100%{transform:translateY(0)}}
+.r4-cap{animation:r4-cap 4.6s cubic-bezier(.23,1,.32,1) infinite both}
+@keyframes r4-cap{0%,16%{width:74%;background:#14c38e}24%,95%{width:18%;background:#ffcf4a}96%,100%{width:74%;background:#14c38e}}
+.r4-sq{animation:r4-sq 4.6s cubic-bezier(.23,1,.32,1) infinite both}
+@keyframes r4-sq{0%,36%{width:80%}42%,95%{width:83.3%}96%,100%{width:80%}}
+.r4-ring{position:absolute;left:316px;top:333px;width:70px;height:44px;border-radius:10px;box-shadow:0 0 0 2px #4aa3ff,0 0 14px rgba(74,163,255,.6);z-index:22;opacity:0;animation:r4-ring 4.6s ease-out infinite both}
+@keyframes r4-ring{0%,35%{opacity:0;transform:scale(.9)}37%{opacity:1;transform:scale(1)}44%,100%{opacity:0;transform:scale(1.25)}}
+.r4-toast{position:absolute;left:222px;top:50px;width:400px;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 8px 10px 12px;border-radius:12px;background:#1a2540;border:1px solid #222c45;box-shadow:0 12px 28px rgba(0,0,0,.55);overflow:hidden;animation:r4-toast 4.6s cubic-bezier(.23,1,.32,1) infinite both}
+@keyframes r4-toast{0%,36%{opacity:0;transform:translateY(-12px)}40%,91%{opacity:1;transform:translateY(0)}95%,100%{opacity:0;transform:translateY(-6px)}}
+.r4-tbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff6b1a;transform-origin:0 50%;animation:r4-tbar 4.6s linear infinite both}
+@keyframes r4-tbar{0%,40%{transform:scaleX(1)}94%,100%{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.r4-card,.r4-stamp,.r4-rest,.r4-press,.r4-ring,.r4-tbar{animation:none}.r4-odo > span,.r4-cap,.r4-sq{animation-timing-function:steps(1,end)}}
+
+html,body{margin:0;background:#05070d}
+body{display:flex;flex-direction:column;align-items:center;gap:28px;padding:24px 0}
+figure{margin:0} figcaption{font:600 12px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8a93a6;margin-bottom:8px}
+.bc-app{position:relative}
+</style>
+</head>
+<body>
+<figure><figcaption>R4 · Signing a player · loops every 4.6 s</figcaption>
+<div class="bc-app rc">
+  <div class="bc-grounds" aria-hidden="true"></div>
+  <div class="rc-strip" aria-label="Club resources">
+    <span class="bc-cur"><i class="cur-cash"></i><b class="r4-flash"><span class="r4-odo"><span><span>$48,250</span><span>$42,700</span><span>$37,200</span><span>$31,700</span><span>$26,200</span></span></span></b></span>
+    <span class="bc-cur"><i class="cur-pr"></i><b>22</b>Protein</span>
+    <span class="bc-cur"><i class="cur-el"></i><b>94</b>Electrolytes</span>
+    <span class="bc-cur"><i class="cur-sn"></i><b>34</b>Snags</span>
+  </div>
+  <p class="bc-label" style="position: absolute; right: 24px; top: 16px; z-index: 5">R4 · sign · loops every 4.6 s</p>
+  <section class="bc-sheet" style="position: absolute; left: 12px; right: 12px; top: 44px; height: 276px; z-index: 12; padding: 8px 12px; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <div class="bc-seg is-switch" role="group" aria-label="Squad or Recruit"><button aria-pressed="false">Squad</button><button aria-pressed="true">Recruit</button></div>
+      <div class="bc-seg" role="group" aria-label="Position"><button aria-pressed="true">All</button><button aria-pressed="false">Halves</button><button aria-pressed="false">Hooker</button><button aria-pressed="false">Forwards</button><button aria-pressed="false">Backs</button></div>
+      <span style="flex: 1"></span>
+      <div class="rc-gauge" title="Cap room this season"><span>Cap room <b><span class="r4-sw h13"><span><span>$31,500</span><span>$7,000</span></span></span></b></span><i><em class="r4-cap"></em></i></div>
+      <div class="rc-gauge" style="min-width: 70px" title="Squad size"><span>Squad <b><span class="r4-sw r4-sw2 h13"><span><span>24/30</span><span>25/30</span></span></span></b></span><i><em class="r4-sq" style="background: #4aa3ff"></em></i></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px">
+      <div class="bc-seg" role="group" aria-label="Which players"><button aria-pressed="true">Upgrades<small><span class="r4-sw r4-sw2 h12"><span><span>5</span><span>4</span></span></span></small></button><button aria-pressed="false">Can sign<small><span class="r4-sw r4-sw2 h12"><span><span>11</span><span>10</span></span></span></small></button><button aria-pressed="false">All<small><span class="r4-sw r4-sw2 h12"><span><span>24</span><span>23</span></span></span></small></button></div>
+      <span class="bc-muted" style="font-size: 10.5px">next discovery in 2 weeks</span>
+      <span style="flex: 1"></span>
+      <div class="bc-seg rc-iconseg" role="group" aria-label="View"><button aria-pressed="true" title="Cards">▦</button><button aria-pressed="false" title="List">≡</button></div>
+      <button class="bc-btn bc-btn--outline" style="height: 32px; font-size: 11px">Sort: Gain ▾</button>
+      <button class="bc-btn bc-btn--outline" style="height: 32px; font-size: 11px; gap: 6px">Send the scouts <span class="bc-cur bc-num" style="font-size: 10px; letter-spacing: 0; text-transform: none"><i class="cur-el"></i>80</span></button>
+    </div>
+  </section>
+  <div class="r4-rest">
+    <div style="width: 115px; height: 162px; flex: none"><div style="transform: scale(.78) ; transform-origin: 0 0">
+      <article class="bc-card fam-squad tier-rare" style="transform: none"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+        <div class="bc-card__art is-player"><span class="bc-card__pos">FB</span><span class="bc-card__tier">Rare</span><span class="bc-new" style="position:absolute;left:7px;bottom:5px;z-index:1">New</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Jonah Pele</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span><span>63</span><span>Age 27</span></p><p class="rc-fit up">Starts: +3 on Lane at FB</p><p class="bc-card__facts"><span>Wage $27k/season</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Fee</span><span class="bc-price">$19k</span></div><div class="bc-card__foil"></div>
+      </div></article>
+    </div></div>
+    <div style="width: 115px; height: 162px; flex: none"><div style="transform: scale(.78) ; transform-origin: 0 0">
+      <article class="bc-card fam-squad tier-rare" style="transform: none"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+        <div class="bc-card__art is-player"><span class="bc-card__pos">PR</span><span class="bc-card__tier">Rare</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#6b4228"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#6b4228"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Sione Latu</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="e">★★</span></span><span>55</span><span>Age 29</span></p><p class="rc-fit up">Starts: +6 on Tuala at PR</p><p class="bc-card__facts"><span>Wage $18.5k/season</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Fee</span><span class="bc-price">$16.7k</span></div><div class="bc-card__foil"></div>
+      </div></article>
+    </div></div>
+    <div style="width: 115px; height: 162px; flex: none"><div style="transform: scale(.78) ; transform-origin: 0 0">
+      <article class="bc-card fam-squad tier-rare" style="transform: none"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+        <div class="bc-card__art is-player"><span class="bc-card__pos">HK</span><span class="bc-card__tier">Rare</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#6b4228"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#6b4228"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Rua Tane</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="e">★★</span></span><span>51</span><span>Age 22</span></p><p class="rc-fit up">Starts: +4 on Dixon at HK</p><p class="bc-card__facts"><span>Wage $15k/season</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Fee</span><span class="bc-price">$11k</span></div><div class="bc-card__foil"></div>
+      </div></article>
+    </div></div>
+    <div style="width: 115px; height: 162px; flex: none"><div style="transform: scale(.78) ; transform-origin: 0 0">
+      <article class="bc-card fam-squad tier-rare" style="transform: none"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+        <div class="bc-card__art is-player"><span class="bc-card__pos">WG</span><span class="bc-card__tier">Rare</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#2a1a12"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Ari Ngata</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span><span>57</span><span>Age 22</span></p><p class="rc-fit up">Starts: +2 on Ashby at WG</p><p class="bc-card__facts"><span>Wage $20k/season</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Fee</span><span class="bc-price">$18k</span></div><div class="bc-card__foil"></div>
+      </div></article>
+    </div></div>
+    <div class="rc-ghost"><b>6 more can sign</b><span>Depth and young ones in Can sign ▸</span><span class="bc-muted">13 out of reach in All</span></div>
+  </div>
+  <div class="r4-card" aria-hidden="true">
+    <article class="bc-card fam-squad tier-rare is-selected" style="transform: none"><div class="bc-card__in">
+        <div class="bc-card__band"><span class="bc-card__type"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 5 4-3 4-2-1v10H7V10l-2 1-3-4z"></path></svg>Player</span></div>
+        <div class="bc-card__art is-player"><span class="bc-card__pos">CE</span><span class="bc-card__tier">Rare</span><span class="bc-new" style="position:absolute;left:7px;bottom:5px;z-index:1">Coach's pick</span><svg class="bc-portrait" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 64c2-13 12-19 26-19s24 6 26 19z" fill="#3a4566"></path><path d="M24 46l8 8 8-8" fill="none" stroke="#c8cdd8" stroke-width="3"></path><path d="M27 36h10v10H27z" fill="#8d5a3b"></path><ellipse cx="32" cy="27" rx="11" ry="13" fill="#8d5a3b"></ellipse><path d="M21 25c-1-10 5-15 11-15s12 5 11 15c-3-5-7-6-11-6s-8 1-11 6z" fill="#151515"></path></svg></div>
+        <div class="bc-card__body"><h3 class="bc-card__title">Tom Faleolo</h3><p class="bc-card__facts"><span class="bc-stars">★★★<span class="h">★</span><span class="e">★</span></span><span>62</span><span>Age 24</span></p><p class="rc-fit up">Starts: +7 on Brady at CE</p><p class="bc-card__facts"><span>Wage $24.5k/season</span></p></div>
+        <div class="bc-card__foot"><span class="bc-promise">Fee</span><span class="bc-price">$22k</span></div><div class="bc-card__foil"></div>
+      </div></article>
+    <span class="r4-stamp">SIGNED</span>
+  </div>
+  <nav class="bc-bar r4-bar" aria-label="Sign">
+    <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; margin-left: 6px">
+      <b class="bc-name" style="font-size: 13px">Tom Faleolo · centre · Dancing Feet I</b>
+      <span style="font-size: 11px; color: #14c38e; font-weight: 600">Starts ahead of Brady: 62 vs 55 at centre</span>
+    </span>
+    <span class="rc-money"><span>Fee · from cash</span><b>$22,050</b><em>Scout Office −10%</em></span>
+    <span class="rc-money"><span>Wage · on the cap</span><b>$24,500</b><em>cap room after $7,000</em></span>
+    <button class="bc-btn bc-btn--outline">Player page</button>
+    <button class="bc-btn bc-btn--primary r4-press">Sign ▸</button>
+  </nav>
+  <nav class="bc-dock r4-dock" aria-label="Main">
+    <div class="bc-dock__cash"><b style="font-size: 13px">Week 17 of 27</b><span>Season 1 · Local League</span></div>
+    <div class="bc-tabs">
+      <button class="bc-tab" style="width: 70px; padding: 0">Club</button>
+      <button class="bc-tab" style="width: 70px; padding: 0" aria-current="page">Squad</button>
+      <button class="bc-tab" style="width: 70px; padding: 0">League</button>
+      <button class="bc-tab" style="width: 70px; padding: 0">Build</button>
+      <button class="bc-tab" style="width: 70px; padding: 0">Office</button>
+    </div>
+    <button class="bc-btn bc-btn--secondary" style="width: 118px">Play week ▸</button>
+  </nav>
+  <span class="r4-ring" aria-hidden="true"></span>
+  <div class="r4-toast" role="status">
+    <span style="flex: 1; font-size: 12.5px; color: #fff">Signed Tom Faleolo: centre · rest of the season</span>
+    <button class="bc-btn bc-btn--outline" style="height: 30px">Undo</button>
+    <span class="r4-tbar" aria-hidden="true"></span>
+  </div>
+  <p class="bc-num bc-muted" style="position: absolute; right: 24px; top: 300px; font-size: 10px; z-index: 14">press 120 · stamp 200 · cash 450 · gauges 300 · take 420 · Squad ring 300 · the rest close up 300</p>
+</div>
+</figure>
+</body>
+</html>

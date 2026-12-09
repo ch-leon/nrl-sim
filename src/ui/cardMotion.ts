@@ -167,7 +167,14 @@ function ring(layer: HTMLElement, box: DOMRect, colour: string, delay: number, d
   { delay, fade: [{ opacity: 0 }, { opacity: .7 }, { opacity: 0 }] });
 }
 
-export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement | null | undefined, colour: string): void {
+/**
+ * The card lifts (lift), then arcs and shrinks into `slot` (take), which rings once (slotRing).
+ * `wait` holds the card where it was first; `stamp` lands a word on it then (stamp, overshoot),
+ * as a signing stamps SIGNED (docs/specs/recruit-redesign.md §6). `minScale` lets a small dock
+ * tab take the card down to its size. Returns when the take ends, in ms from now, or undefined.
+ */
+export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement | null | undefined, colour: string,
+  { wait = 0, stamp, minScale = .6 }: { wait?: number; stamp?: { text: string; at: number }; minScale?: number } = {}): number | undefined {
   if (!source) return;
   const destination = slot?.getBoundingClientRect();
   const realSlot = destination?.width && destination.height;
@@ -176,19 +183,27 @@ export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement |
   const illustrated = !realSlot
     ? placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-slot' }), box) : undefined;
   const ghost = placeCardMotionPiece(layer, source.node, source.box);
-  const scale = Math.max(.6, Math.min(box.width / source.box.width, box.height / source.box.height));
-  const finish = motion.lift + motion.take;
+  const scale = Math.max(minScale, Math.min(box.width / source.box.width, box.height / source.box.height));
+  const finish = wait + motion.lift + motion.take;
   const animations = [
-    animateCardUi(ghost, 'card-lift', [{ transform: 'none' }, { transform: 'translateY(-10px)' }], motion.lift),
+    animateCardUi(ghost, 'card-lift', [{ transform: 'none' }, { transform: 'translateY(-10px)' }], motion.lift,
+      { delay: wait, fill: 'forwards' }),
     animateCardUi(ghost, 'card-into-hand', [{ transform: 'translateY(-10px)', opacity: 1 },
       { transform: travel(source.box, box, (1 + scale) / 2, -44), offset: .5 },
       { transform: travel(source.box, box, scale), opacity: 0 }], motion.take,
-    { delay: motion.lift, easing: motion.takeCurve, fill: 'forwards', fade: fadeOut }),
+    { delay: wait + motion.lift, easing: motion.takeCurve, fill: 'forwards', fade: fadeOut }),
     ring(layer, box, colour, finish, motion.slotRing, 'card-hand-ring'),
   ];
+  if (stamp) {
+    const word = el('span', { class: 'nrl-card-motion-stamp nrl-card-motion-signed', text: stamp.text, attrs: { style: `--card-motion-colour:${colour}` } });
+    ghost.append(word);
+    animations.push(animateCardUi(word, 'card-stamp', [{ transform: 'rotate(-8deg) scale(1.6)', opacity: 0 },
+      { transform: 'rotate(-8deg) scale(1)', opacity: 1 }], motion.stamp, { delay: stamp.at, easing: motion.overshoot, fill: 'both' }));
+  }
   if (illustrated) animations.push(animateCardUi(illustrated, 'card-hand-slot', fadeOut, motion.slotRing,
     { delay: finish, fade: fadeOut }));
   playOverlay(layer, animations);
+  return wait + motion.lift + motion.take;
 }
 
 export function playCardMotion(source: Snapshot | undefined, target: Snapshot | undefined, colour: string, text: string): void {
