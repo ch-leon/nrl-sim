@@ -65,9 +65,6 @@ export const PROGRESSION = {
   FACILITY_XP_CAP: 0.50,
 } as const;
 
-// Legacy help-copy values; no longer used for stat growth. #546 owns help text.
-export const TRAINING_FOCUS = { ON: 1.3, OFF: 0.85 } as const;
-
 // Crowd, debt and legacy finance quote settings.
 export const ECON = {
   // Attendance drives the crowd display. matchCashQuote sets venue and sponsor payments.

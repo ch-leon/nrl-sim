@@ -3,7 +3,7 @@ import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { strikeText } from '../systems/cardWeek';
 import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals';
 // src/ui/weekSummary.ts — the weekly summary card (#368): what changed since the
-// last card (the training gains, who got hurt or banned and who is back, the
+// last card (player development, who got hurt or banned and who is back, the
 // money in and out by line, and the board's mood), shown once the club is back
 // on screen after each advance. A ▾ run gets one card for the whole run.
 //
@@ -24,23 +24,19 @@ import { advanceInProgress } from '../core/advance';
 import { weekHeld } from '../core/time';
 import { BOARD, PROGRESSION, WEEKS_PER_SEASON } from '../config';
 import { RISK_WORD, type ObjectiveRisk } from '../systems/board';
-import { focusLabel } from '../systems/training';
+import { shownStats } from '../data/player';
+import { awayPlayerIds } from '../systems/playerAvailability';
+import { focusLabel, spendPointBlock } from '../systems/training';
 import { el, button, hintScroll, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { boardChip, fmtMoney, fmtMoneyShort } from './hud';
 import { infoPill, type Tone } from './parts';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
 import { isTutorialActive } from './tutorial';
-import { activePack } from '../content';
-import { inlineIqStat } from '../content/pack';
 
 // ── Snapshot and view-model (pure) ─────────────────────────────────────────────
 
 const STAT_KEYS: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
-// The IQ stat's name comes from the content pack (#361), as on the player page.
-const STAT_WORD: Readonly<Record<keyof PlayerStats, string>> = {
-  speed: 'speed', strength: 'strength', stamina: 'stamina', handling: 'handling', kicking: 'kicking', get footyIQ() { return inlineIqStat(activePack()); },
-};
 
 /** What the card compares: the club as it stood at one moment. Plain data, kept in memory only. */
 export interface WeekSnapshot {
@@ -52,7 +48,10 @@ export interface WeekSnapshot {
   week: number;
   preseason?: GameState['preseason'];
   elapsedIntervals?: number;
-  squad: { id: string; name: string; age: number; xp: number; level: number; stats: PlayerStats; injuredWeeks: number; suspendedWeeks: number }[];
+  squad: {
+    id: string; name: string; age: number; xp: number; level: number; stats: PlayerStats;
+    injuredWeeks: number; suspendedWeeks: number; unspentPoints: number; pointBlock: 'away' | 'at-ceiling' | null;
+  }[];
   /** Each season's books on the snapshot, by line (GameState.finance). */
   finance: { season: number; lines: Record<FinanceLine, number> }[];
   boardPatience: number;
@@ -64,6 +63,7 @@ export interface WeekSnapshot {
 export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): WeekSnapshot {
   const chip = boardChip(s, runwayWeeks);
   const sponsorProgress = sponsorProgressLine(s);
+  const away = awayPlayerIds(s);
   return {
     ...(s.cardWeek ? { cardGrants: s.cardWeek.grants, strikes: s.cardWeek.strikes } : {}),
     ...(sponsorProgress ? { sponsorProgress } : {}),
@@ -75,6 +75,9 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
     squad: s.squad.map((p) => ({
       id: p.id, name: p.name, age: p.age, xp: p.xp ?? 0, level: p.level ?? 1,
       stats: { ...p.stats }, injuredWeeks: p.injuredWeeks, suspendedWeeks: p.suspendedWeeks ?? 0,
+      unspentPoints: p.unspentPoints ?? 0,
+      pointBlock: away.has(p.id) ? 'away'
+        : shownStats(p.position).every((key) => spendPointBlock(p, key) === 'at-ceiling') ? 'at-ceiling' : null,
     })),
     finance: s.finance.map((f) => ({ season: f.season, lines: Object.fromEntries(FINANCE_LINES.map((l) => [l, f[l]])) as Record<FinanceLine, number> })),
     boardPatience: s.boardPatience,
@@ -82,8 +85,8 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
   };
 }
 
-/** The card's top training gains. */
-export const TOP_GAINS = 3;
+/** Development rows visible before the rest are expanded. */
+const DEVELOPMENT_PREVIEW = 3;
 /** Board patience at or under these reads "worried" / "watching" (of BOARD.MAX_PATIENCE). */
 export const WORRIED_PATIENCE = 2;
 export const WATCHING_PATIENCE = 3;
@@ -99,9 +102,9 @@ export interface WeekSummary {
   weeks: number;
   title: string;
   /** The player who earned the most XP, with his progress within each level. */
-  topXp?: { name: string; earned: number; before: number; after: number; levelUp?: string };
-  /** "Smith +0.8 speed", biggest first. */
-  gains: string[];
+  topXp?: { name: string; earned: number; before: number; after: number };
+  /** One line per player with a level-up, new banked points or rating gains. */
+  development: string[];
   /** "Smith out 3 wks" for each man hurt since the last card and still out. */
   injuries: string[];
   /** "Smith banned 2 wks". */
@@ -126,9 +129,34 @@ function weeksBetween(a: Pick<WeekSnapshot, 'season' | 'week' | 'preseason' | 'e
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-/** One decimal, the player page's "+0.8/wk" (whole numbers lose the ".0"). */
-const fmtGain = (n: number): string => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
 const fmtXp = (n: number): string => String(Math.round(n * 100) / 100);
+
+function developmentLine(old: WeekSnapshot['squad'][number], p: WeekSnapshot['squad'][number]) {
+  const changes: string[] = [];
+  const levelUp = p.level > old.level;
+  if (levelUp) changes.push(`Reached Level ${p.level}`);
+
+  let biggestGain = 0;
+  for (const stat of STAT_KEYS) {
+    const by = p.stats[stat] - old.stats[stat];
+    const from = Math.round(old.stats[stat]);
+    const to = Math.round(p.stats[stat]);
+    const partialGain = Math.round(by * 10) / 10;
+    if (to > from) changes.push(`${focusLabel(stat)} ${from} → ${to}`);
+    else if (partialGain > 0) changes.push(`${focusLabel(stat)} +${partialGain}`);
+    else continue;
+    biggestGain = Math.max(biggestGain, by);
+  }
+
+  const hasPoints = p.unspentPoints > 0 && (levelUp || p.unspentPoints > old.unspentPoints);
+  if (hasPoints) {
+    const points = plural(p.unspentPoints, 'stat point');
+    if (p.pointBlock === 'away') changes.push(`${points} banked until return`);
+    else if (p.pointBlock === 'at-ceiling') changes.push(`${points} banked · All stats at ceiling`);
+    else changes.push(`${points} ready to spend`);
+  }
+  return changes.length ? { name: p.name, changes, biggestGain, ready: hasPoints && p.pointBlock === null } : null;
+}
 
 /** The board in a word: worried when an objective is off track or patience is thin, watching when one is at risk. */
 export function boardMood(patience: number, risk: ObjectiveRisk | null): BoardMood {
@@ -148,7 +176,7 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
 
   const was = new Map(before.squad.map((p) => [p.id, p] as const));
   let topXp: { old: WeekSnapshot['squad'][number]; player: WeekSnapshot['squad'][number]; earned: number } | undefined;
-  const gains: { name: string; stat: keyof PlayerStats; by: number }[] = [];
+  const development: NonNullable<ReturnType<typeof developmentLine>>[] = [];
   const injuries: string[] = [];
   const bans: string[] = [];
   const back: string[] = [];
@@ -162,23 +190,17 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     if (earned > 0 && (difference > 1e-9 || (topXp && Math.abs(difference) <= 1e-9 && p.age < topXp.player.age))) {
       topXp = { old, player: p, earned };
     }
-    for (const stat of STAT_KEYS) {
-      const by = p.stats[stat] - old.stats[stat];
-      if (Math.round(by * 10) > 0) gains.push({ name: p.name, stat, by });
-    }
+    const change = developmentLine(old, p);
+    if (change) development.push(change);
     if (p.injuredWeeks > 0 && old.injuredWeeks <= 0) injuries.push(`${p.name} out ${plural(p.injuredWeeks, 'wk')}`);
     if (p.suspendedWeeks > 0 && old.suspendedWeeks <= 0) bans.push(`${p.name} banned ${plural(p.suspendedWeeks, 'wk')}`);
     if (p.injuredWeeks <= 0 && p.suspendedWeeks <= 0 && (old.injuredWeeks > 0 || old.suspendedWeeks > 0)) back.push(p.name);
   }
-  gains.sort((a, b) => b.by - a.by || a.name.localeCompare(b.name));
+  development.sort((a, b) => Number(b.ready) - Number(a.ready) || b.biggestGain - a.biggestGain || a.name.localeCompare(b.name));
   let xpGain: WeekSummary['topXp'];
   if (topXp) {
     const { old, player, earned } = topXp;
     xpGain = { name: player.name, earned, before: old.xp, after: player.xp };
-    if (player.level > old.level) {
-      const rises = STAT_KEYS.filter(stat => player.stats[stat] > old.stats[stat]).map(stat => focusLabel(stat));
-      xpGain.levelUp = `Levelled up · Lv ${player.level} · ${rises.length ? rises.join(', ') + ' up' : 'No stat increases.'}`;
-    }
   }
 
   // Each season's lines less what they held on the last card; a season opened since counts from 0.
@@ -213,7 +235,7 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     ...(xpGain ? { topXp: xpGain } : {}),
     weeks,
     title,
-    gains: gains.slice(0, TOP_GAINS).map((g) => `${g.name} +${fmtGain(g.by)} ${STAT_WORD[g.stat]}`),
+    development: development.map(({ name, changes }) => [name, ...changes].join(' · ')),
     injuries,
     bans,
     back,
@@ -264,15 +286,9 @@ const MOOD_WORD: Readonly<Record<BoardMood, string>> = { happy: 'happy', watchin
 const MOOD_TONE: Readonly<Record<BoardMood, Tone>> = { happy: 'pos', watching: 'neg', worried: 'alert' };
 
 /** One line of a block: the name on the left, what happened to him on the right (a plain line when it has no right-hand side). */
-function row(left: string, right: string, tone = ''): HTMLElement {
+function row(left: string, right: string, tone = ''): HTMLParagraphElement {
   if (!right) return el('p', { text: left });
   return el('p', { class: 'nrl-summary-ln' }, el('span', { text: left }), ' ', el('span', { class: `nrl-summary-val ${tone}`.trim(), text: right }));
-}
-
-/** "Smith +0.8 speed" → Smith | +0.8 speed. */
-function gainRow(t: string): HTMLElement {
-  const m = /^(.*?) (\+[\d.]+ .+)$/.exec(t);
-  return m ? row(m[1], m[2], 'nrl-summary-up') : row(t, '');
 }
 
 /** "Smith out 3 wks" / "Smith banned 2 wks" / "Back: A, B" → name | what; "+n more" stays whole. */
@@ -289,7 +305,7 @@ function section(title: string, lines: readonly HTMLElement[], empty: string): H
     ...(lines.length ? lines : [el('p', { class: 'nrl-summary-none', text: empty })]));
 }
 
-/** The card (SuperCOOKED 60): four blocks (Training, Money, Injuries & bans, Board) over Close and Play week. */
+/** The card (SuperCOOKED 60): four blocks (Development, Money, Injuries & bans, Board) over Close and Play week. */
 export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; coach?: CoachSuggestion; onPick?: () => void }): HTMLElement {
   const squad = sidelineLines(v);
   const moneyIn = v.money.filter((m) => m.amount > 0).map((m) => `${m.label} ${fmtMoneyShort(m.amount)}`);
@@ -318,15 +334,18 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
   const sidelines = section('Injuries & bans', squad.map(sidelineRow), 'Nobody new on the sidelines.');
   if (v.fatigueCrossings?.length) sidelines.append(el('h3', { text: 'Weekly fatigue' }),
     ...v.fatigueCrossings.map(text => el('p', { text, attrs: { 'data-fatigue-crossing': '' } })));
-  const training: HTMLElement[] = [];
+  const developmentRows = v.development.slice(0, DEVELOPMENT_PREVIEW).map(text => el('p', { text }));
   if (v.topXp) {
-    const { name, earned, before, after, levelUp } = v.topXp;
-    training.push(row(name, `+${fmtXp(earned)} XP · ${fmtXp(before)} → ${fmtXp(after)}`, 'nrl-summary-up'));
-    if (levelUp) training.push(el('p', { text: levelUp }));
+    const { name, earned, before, after } = v.topXp;
+    developmentRows.unshift(row(name, `+${fmtXp(earned)} XP · ${fmtXp(before)} → ${fmtXp(after)}/${PROGRESSION.XP_PER_LEVEL}`, 'nrl-summary-up'));
   }
-  training.push(...v.gains.map(gainRow));
+  const development = section('Development', developmentRows, 'No gains to speak of.');
+  const more = v.development.slice(DEVELOPMENT_PREVIEW);
+  if (more.length) development.append(el('details', { class: 'nrl-summary-more' },
+    el('summary', { text: plural(more.length, 'more player') }),
+    ...more.map(text => el('p', { text }))));
   const cols = el('div', { class: 'nrl-summary-cols' },
-    section('Training', training, 'No gains to speak of.'),
+    development,
     money,
     sidelines,
     board);
