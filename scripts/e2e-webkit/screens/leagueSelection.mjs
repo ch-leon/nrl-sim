@@ -202,8 +202,10 @@ export async function runLeagueSelection(browser) {
       await openNav(page, 'history');
       await page.getByRole('button', { name: 'Trophies', exact: true }).tap();
       const trophy = page.locator('[data-premier-trophy]');
-      assert(await trophy.count() === 1 && (await trophy.innerText()).includes('The Big Tin Lid') &&
-        (await trophy.innerText()).includes('Season 3'), 'Premier trophy is missing or duplicated in History');
+      await trophy.first().waitFor();
+      const trophyText = await trophy.first().textContent();
+      assert(await trophy.count() === 1 && trophyText.includes('The Big Tin Lid') &&
+        trophyText.includes('Season 3'), 'Premier trophy is missing or duplicated in History');
       await shot('premier-trophy-history');
       await page.getByRole('button', { name: 'Seasons', exact: true }).tap();
       await page.locator('[data-history-season="3"] .nrl-history-review').tap();
