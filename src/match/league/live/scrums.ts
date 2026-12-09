@@ -148,10 +148,13 @@ export abstract class LiveScrums extends LiveContact {
     const launched = retained && this.launchPlay('scrum', half);
     this.phase = { kind: 'play' };
     if (!launched) {
-      const plan = this.atkPlan(half);
-      const outside = this.candidates(half, plan).filter(c => !inPack(pack, this.players[c.idx]!.slot));
+      const outside = this.candidates(half).filter(c => !inPack(pack, this.players[c.idx]!.slot));
       const passTo = pickReceiver(half.body.pos, this.dir, outside);
-      if (passTo !== null && this.rng.next() < SCRUM.exitPassBase + plan.pass) this.pass(half, this.players[passTo]!);
+      if (passTo !== null) {
+        // Preserve the draw so exits that already passed keep their seeded sequence.
+        this.rng.next();
+        this.pass(half, this.players[passTo]!);
+      }
       else { half.decided = true; this.burst(half); }
     }
     this.assignTargets();

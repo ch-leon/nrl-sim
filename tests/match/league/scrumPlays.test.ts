@@ -132,6 +132,18 @@ describe('named scrum launches', () => {
     expect(sim.script).toMatchObject({ by: 'half', id: 'long-ball' });
   });
 
+  it('keeps the ball with the half on a called Rambo', () => {
+    const sim = withPlays(['tap-rambo', 'long-ball']);
+    sim.start('home');
+    sim.keepFeedAndComplete();
+    while (!sim.scrumOffer && sim.tick < 400) sim.step();
+    expect(sim.call('home', 'set-play', 'tap-rambo')).toBeNull();
+    while (sim.phaseKind === 'scrum' && sim.tick < 600) sim.step();
+    expect(sim.script).toMatchObject({ id: 'tap-rambo', by: 'coach', outcome: 'ok' });
+    sim.step();
+    expect(sim.snapshot().ball.holder).toMatchObject({ side: 'home', slot: 5 });
+  });
+
   it('releases the stand-in prop into the Rambo decoy line after the ball comes out', () => {
     const sim = withPlays(['tap-rambo']);
     sim.bin('home', 6, 2);
