@@ -12,6 +12,7 @@ import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
 import { FINALS_ROUNDS } from '../../systems/fixtures';
 import { competitionHonours } from '../../systems/competitionRewards';
+import { LEAGUE_TITLE_REWARDS, leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { roundLabel } from '../../systems/matchday';
 import { ordinal } from '../../utils/ordinal';
 
@@ -279,8 +280,14 @@ function buildRecords(state: GameState): HTMLElement {
 
 function buildTrophies(state: GameState): HTMLElement {
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
-  if (!honours.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No cup trophies yet.' });
-  return el('div', { class: 'nrl-history-trophies' }, ...honours.map(honour =>
+  const { trophySeason } = leagueTitleRewards(state);
+  if (!honours.length && trophySeason === undefined) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  return el('div', { class: 'nrl-history-trophies' },
+    ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
+      el('h2', { text: LEAGUE_TITLE_REWARDS[2].name }),
+      el('p', { text: `Season ${trophySeason} · Premier League champions` }),
+    )]),
+    ...honours.map(honour =>
     el('article', { class: 'nrl-history-trophy', attrs: { 'data-competition-honour': honour.id } },
       el('h2', { text: honour.title }),
       el('p', { text: `Season ${honour.season} · Champion: ${honour.clubName}` }),

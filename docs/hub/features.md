@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **Match weeks at the club.** Home crowds follow the gate forecast. For away fixtures, the team boards the bus at the gate. Home finals bring the opposition out to warm up under lights. [Club match weeks](../../src/world/groundsMatchWeek.ts)
 
+- **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
+
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
 
 - The triangular floodlight beams have been removed from dusk and night matches. [Stadium lighting](../../src/fx/atmosphere.ts)

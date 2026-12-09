@@ -34,10 +34,12 @@ import { facilityOrigin } from '../art/grounds/facilities';
 import { ensureFacilityTexture } from '../art/grounds';
 import {
   decorLayout,
+  gateArch,
   surroundPaths,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
 import { ROUGH } from '../art/grounds/palette';
+import { leagueTitleRewards } from '../systems/leagueTitleRewards';
 import { GroundsLife } from './groundsLife';
 
 type Dir = 'n' | 'e' | 's' | 'w';
@@ -122,6 +124,7 @@ export class GroundsScene extends Phaser.Scene {
   private offStateChanged: (() => void) | null = null;
   // Players, staff and fans using the facilities (#23).
   private life: GroundsLife | null = null;
+  private entrance: Phaser.GameObjects.Image | undefined;
   private stand!: Phaser.GameObjects.Image;
   private stadiumMarker!: Phaser.GameObjects.Image;
   private plotMarkers: { plot: GroundCell; icon: Phaser.GameObjects.Image }[] = [];
@@ -146,6 +149,7 @@ export class GroundsScene extends Phaser.Scene {
     this.standPreview = null;
     this.standCrowd = undefined;
     this.crowdStandLevel = undefined;
+    this.entrance = undefined;
     this.path = [];
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
@@ -167,7 +171,10 @@ export class GroundsScene extends Phaser.Scene {
     // Re-render facilities whenever one is placed or state otherwise changes
     // (e.g. an upgrade bumps a level). Kept unsubscribed on shutdown.
     this.offFacilityPlaced = bus.on('facility:placed', () => this.renderFacilities());
-    this.offStateChanged = bus.on('state:changed', () => this.renderFacilities());
+    this.offStateChanged = bus.on('state:changed', () => {
+      this.renderFacilities();
+      this.refreshPennant();
+    });
     this.life = new GroundsLife({
       scene: this,
       walkGrid: () => this.walkGrid,
@@ -714,7 +721,9 @@ export class GroundsScene extends Phaser.Scene {
       // Decor textures' bottom TILE_H rows are the cell diamond (decor.ts convention).
       img.setOrigin(0.5, (img.height - TILE_H) / img.height);
       img.setDepth(depth(d.gx, d.gy, 1));
+      if (d.key === 'decor-gate') this.entrance = img;
     }
+    this.refreshPennant();
     this.renderFloor();
     if (!this.textures.exists(PLOT_MARKER)) toTexture(this, PLOT_MARKER, plotMarkerArt());
     for (const plot of FACILITY_PLOTS) {
@@ -729,6 +738,15 @@ export class GroundsScene extends Phaser.Scene {
       const icon = this.add.image(center.x, center.y - 4, PLOT_MARKER).setDepth(MARKER_DEPTH);
       this.plotMarkers.push({ plot, icon });
     }
+  }
+
+  private refreshPennant(): void {
+    const { pennantSeason } = leagueTitleRewards(getState());
+    if (!this.entrance) return;
+    const key = pennantSeason === undefined ? 'decor-gate' : `decor-gate-pennant-s${pennantSeason}`;
+    if (this.entrance.texture.key === key) return;
+    if (!this.textures.exists(key)) toTexture(this, key, gateArch(pennantSeason));
+    this.entrance.setTexture(key);
   }
 
   /** Draw the grid's floor and the walkway ring around it. */
