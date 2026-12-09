@@ -526,7 +526,7 @@ export interface MatchResult {
 - **The view's layers** are told the frame and draw; none of them is the sim:
   `liveView` (bodies, ball), `popupLayer`, `kickLayer`, `traitLayer`, `contestLayer`,
   `zoneLayer`, `wrestleBar`, `sprintLayer`, `controlsLayer`, and `legsLayer` (the lab's).
-  `commentary` is the DOM ticker. The instant replay (`replay.ts`) re-plays the seed
+  `commentary` writes the match's commentary lines (spoken-commentary and match-report text; there is no on-screen strip). The instant replay (`replay.ts`) re-plays the seed
   with `replayRange` in the Worker; nothing it draws is read back by the sim. The DOM
   overlay (`ui/screens/matchOverlay.ts`) is the scoreboard, controls and full-time
   actions; while it is up only toasts flagged `match: true` show (`src/ui/toasts.ts`).

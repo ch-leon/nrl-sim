@@ -114,6 +114,12 @@ export async function runLabsControls(browser) {
           if (getComputedStyle(el).display === 'none') problems.push(`${samples}: display none`);
           if (!r.width || !r.height) problems.push(`${samples}: no size`);
           if (!el.textContent.trim()) problems.push(`${samples}: empty`);
+          if (samples === 1) {
+            const score = document.querySelector('.nrl-mo-scoreboard').getBoundingClientRect();
+            const bar = document.querySelector('.nrl-mo-bar').getBoundingClientRect();
+            if (Math.abs(score.left - bar.left) > 1 || score.right > innerWidth / 2) problems.push('scoreboard is not at the left edge');
+            if (Math.abs(r.left - score.left) > 1 || r.top < score.bottom) problems.push('the tackle count is not aligned below the scoreboard');
+          }
           labels.add(el.textContent);
           widths.add(Math.round(r.width));
         }

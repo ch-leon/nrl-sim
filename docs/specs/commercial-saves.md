@@ -55,11 +55,11 @@ copy. localStorage stays the working copy; nothing changes on the web or Android
   `mirroredStorage()` (`nativeMirror.ts`): each `setItem` / `removeItem` of a mirrored key
   that reads back exactly is also queued for the native side. A verified career
   transaction stages its native writes until the whole local write passes, so a
-  rolled-back or silently dropped write is not published as recovery truth. The entitlement keys, the first-run
-  record and the match log mode now reach storage through `browserStorage()` too.
+  rolled-back or silently dropped write is not published as recovery truth. The entitlement keys and the first-run
+  record also use `browserStorage()`.
 - **Which keys** (`isMirroredKey`, named from `storageKeys.ts`): the slots, slot meta,
   live-match records and recovery copies (`-<slot>`), the legacy save, device id, Labs,
-  the iOS hint, the log mode, and the commercial keys (entitlements cache and stub, first
+  the iOS hint, and the commercial keys (entitlements cache and stub, first
   run). Not mirrored: the playtest career (`nrl-sim-devtest:*`, `-backup`, `-displaced`),
   and the corrupt-save copy, which `keepCorrupt` writes once only (restoring an old one
   would stop a newer one being kept).
