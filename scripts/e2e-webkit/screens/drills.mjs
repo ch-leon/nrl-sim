@@ -262,11 +262,18 @@ export async function runDrills(browser) {
       for (const [drill, , shotName] of FACILITY_DRILLS) {
         if (drill === 'iceBaths') {
           await page.evaluate(() => window.__nrlState().squad.slice(0, 3).forEach(p => { p.injuredWeeks = 2; }));
+        } else {
+          // The opening squad is drawn afresh each run, and a played week can injure its
+          // few kickers. Clear injuries so each stat drill has someone to pick.
+          await page.evaluate(() => window.__nrlState().squad.forEach(p => { p.injuredWeeks = 0; }));
         }
         await page.locator('[data-drill="' + drill + '"]').tap();
         // Generated squads can have fewer than three eligible kickers.
         const eligible = await page.locator('[data-drill-player]:not([data-drill-block])').count();
-        assert.ok(eligible > 0, 'No eligible players for ' + drill);
+        if (!eligible) {
+          const blocks = await page.locator('[data-drill-player][data-drill-block]').evaluateAll(rows => rows.map(r => r.getAttribute('data-drill-block')));
+          assert.fail('No eligible players for ' + drill + ' (blocked: ' + blocks.join(', ') + ')');
+        }
         const picked = await runPickedDrill(Math.min(3, eligible));
         const selector = '[data-drill-animation="' + drill + '"]';
         const scene = page.locator(selector);

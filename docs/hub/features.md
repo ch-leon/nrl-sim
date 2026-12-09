@@ -81,6 +81,10 @@ What's in the game, with the PR that added each.
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
 
+- **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
+
+- **Match weeks at the club.** Home crowds follow the gate forecast. For away fixtures, the team boards the bus at the gate. Home finals bring the opposition out to warm up under lights. [Club match weeks](../../src/world/groundsMatchWeek.ts)
+
 - The triangular floodlight beams have been removed from dusk and night matches. [Stadium lighting](../../src/fx/atmosphere.ts)
 
 - Fresh matches start at **1× speed**, and a parked match resumes at its selected speed. Coach and the playback controls sit in the bottom corners. The commentary strip and match log have been removed. [Match layout](../specs/ui-supercooked.md#match-phase-2)
