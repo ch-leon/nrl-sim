@@ -255,7 +255,7 @@ and make special events/opponents/rewards playful. Personal XP/traits/badges,
 sponsors, bounded cap rewards and invitation chains provide goals. The proposed
 club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
-Cash awards and the invitation into annual league choice are implemented. Named item choices remain open. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821)
+League title cash, invitations and the named title rewards are implemented. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821) · [Named rewards](https://github.com/ch-leon/nrl-sim/issues/954)
 The older implementation and filing context below is retained for traceability:
 The [Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
 is filed in NRL Sim HQ → Specs & Decisions, linked to NRL Sim and **In review**.

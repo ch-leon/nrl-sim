@@ -33,6 +33,30 @@ export function scoreboardOrigin(offsetX: number, ground?: GroundLook): { x: num
   return { x: Math.round(foot.x) - 1, y: Math.round(foot.y) - LEG_H - BOARD_H - 1 };
 }
 
+/** Static silverware beneath the scoreboard. */
+export function drawPremierTrophy(): PixelBuffer {
+  const buf = new PixelBuffer(28, 25);
+  const shadow = 0x353944;
+  const silver = 0xa8b4c3;
+  const shine = 0xf5f8fc;
+  // Two broad handles and a silver lid over a small, dark plinth.
+  buf.fillPoly([{x: 1, y: 4}, {x: 27, y: 4}, {x: 24, y: 12}, {x: 20, y: 14},
+    {x: 8, y: 14}, {x: 4, y: 12}], shadow);
+  buf.line(3, 6, 7, 11, silver);
+  buf.line(25, 6, 21, 11, silver);
+  buf.fillPoly([{x: 6, y: 5}, {x: 22, y: 5}, {x: 19, y: 12}, {x: 16, y: 15},
+    {x: 16, y: 18}, {x: 12, y: 18}, {x: 12, y: 15}, {x: 9, y: 12}], silver);
+  buf.line(8, 6, 11, 12, shine);
+  buf.fillRect(5, 4, 18, 2, shine);
+  buf.fillRect(8, 2, 12, 2, silver);
+  buf.fillRect(12, 0, 4, 2, shine);
+  buf.fillRect(8, 18, 12, 2, shine);
+  buf.fillRect(5, 20, 18, 4, shadow);
+  buf.fillRect(10, 21, 8, 2, 0xf1c678);
+  buf.outline(OUTLINE);
+  return buf;
+}
+
 /** The flash after a score: the word, and whether this beat is the lit one. */
 export interface BoardFlash {
   word: string;

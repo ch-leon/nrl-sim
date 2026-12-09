@@ -25,6 +25,7 @@ import { whenNoMatch } from '../updatePrompt';
 import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
+import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -165,6 +166,11 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
     const prize = entry.league.titlePrize;
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
+  }
+  for (const reward of titleRewardsEarnedIn(getState(), entry.season)) {
+    const row = line('Title reward', `${reward.name}. ${reward.detail}`);
+    row.setAttribute('data-nrl-title-reward-earned', '');
+    club.append(row);
   }
   if (r.academy) {
     const academy = r.academy;

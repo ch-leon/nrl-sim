@@ -59,7 +59,7 @@ import { windDirection, type WindDirection } from '../match/league/weather';
 import { RING_STYLES, resolveKits } from '../art/match/kitClash';
 import { drawRing } from '../match/view/rings';
 import { teamLetters, teamLettersOn, teamTags } from '../ui/teamTag';
-import { groundForMatch } from '../art/match/ground';
+import { groundForMatch, premierTrophyAtMatch } from '../art/match/ground';
 import {
   CLASSIC_GROUND,
   CROSSBAR_Z,
@@ -492,7 +492,12 @@ export class MatchScene extends Phaser.Scene {
     this.art.layer(art.fg, DEPTH_FG);
     // The fixture's light sets how long the shadows fall (the same choice the atmosphere makes).
     let season = 1;
-    try { season = getState().season; } catch { /* the lab has no save */ }
+    let premierTrophy = false;
+    try {
+      const state = getState();
+      season = state.season;
+      premierTrophy = !!this.fixture && premierTrophyAtMatch(state, this.fixture);
+    } catch { /* the lab has no save */ }
     const lighting = lightingForFixture(this.fixture, season);
     const props = this.art.props('match', kits.home, lighting);
     this.spawnPosts(props.upright, props.crossbar);
@@ -521,6 +526,7 @@ export class MatchScene extends Phaser.Scene {
       tags: teamTags(this.home.name, this.away.name),
       boardDepth: DEPTH_BOARD,
       boardGround: this.ground,
+      premierTrophy,
       ...(lighting !== 'day' ? { boardGlow: { depth: DEPTH_GLOW, alpha: lighting === 'night' ? 0.85 : 0.55 } } : {}),
     });
     this.markerColors = { home: kits.rings.home, away: kits.rings.away };

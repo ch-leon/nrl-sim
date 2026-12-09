@@ -1,7 +1,6 @@
 import { getState, type GameState } from '../../core/state';
 import { annualCapQuote, FINANCE_TIERS, tierForRank } from '../../data/financeRules';
 import type { CompetitionDefinition } from '../../data/competition';
-import { gearDef } from '../../data/gear';
 import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer';
 import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntry, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
@@ -10,7 +9,7 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, hintScroll, openModal } from '../dom';
-import { gearPrizeText } from '../gearCopy';
+import { LEAGUE_TITLE_REWARDS, leagueTitleRewards, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
@@ -215,12 +214,10 @@ function renderInvitation(detail: HTMLElement, current: LeagueEntryPreview, targ
   const strength = (preview: LeagueEntryPreview): string => preview.strength.mean.toLocaleString('en-US', { maximumFractionDigits: 1 });
   const cap = (preview: LeagueEntryPreview): number => preview.quote.commitments.find(c => c.clubId === state.clubId)!.cap;
   const matchBase = (preview: LeagueEntryPreview): number => FINANCE_TIERS[tierForRank(preview.rank)].matchBase;
-  const earnedCap = clubLoopOn(state) && state.clubLoop.gear.owned.some(item =>
-    item.gearId === 'scrumCap' && item.source === 'leagueTitle' && item.season === state.season);
-  const item = gearDef('scrumCap');
+  const rewards = titleRewardsEarnedIn(state, state.season);
   detail.replaceChildren(
     el('p', { class: 'nrl-league-unlock', text: `${current.leagueName} finals title won · ${fmtMoney(prize)} prize` }),
-    ...(earnedCap ? [el('p', { text: `${item.name} is in your kit bag. ${item.effect}` })] : []),
+    ...rewards.map(reward => el('p', { attrs: { 'data-nrl-title-reward-earned': '' }, text: `${reward.name}. ${reward.detail}` })),
     panel(`Compared with ${current.leagueName}`, 'invitation-comparison', el('ul', { class: 'nrl-league-rows' },
       line('Average rival strength', `${strength(current)} → ${strength(target)}`, true),
       line('Annual salary cap', `${fmtMoney(cap(current))} → ${fmtMoney(cap(target))}`, true),
@@ -358,7 +355,13 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
   const matchBase = FINANCE_TIERS[tierForRank(preview.rank)].matchBase;
   const finals = hasFinals(preview.definition);
   const titleCash = LEAGUE_TITLE_CASH[preview.rank];
-  const gear = finals ? gearPrizeText(state, 'scrumCap', 'Win a League title') : null;
+  const reward = finals && clubLoopOn(state) ? LEAGUE_TITLE_REWARDS[preview.rank] : undefined;
+  const { pennantSeason, trophySeason } = leagueTitleRewards(state);
+  const owned = [
+    state.clubLoop.gear.owned.some(item => item.gearId === 'scrumCap'),
+    pennantSeason !== undefined,
+    trophySeason !== undefined,
+  ][preview.rank];
   const regular = preview.definition.stages.some(stage => stage.kind === 'league' && stage.rounds > 0);
   return panel('Match income and honours', 'rewards',
     el('p', { text: `Ordinary match payments use this league’s ${fmtMoney(matchBase)} match base. The payout depends on match type, venue, result and facilities.` }),
@@ -367,7 +370,11 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
       ? titleCash === undefined ? 'The finals winner earns the league title.'
         : `A first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%.${preview.rank < LEAGUE_TITLE_CASH.length - 1 ? ' If you have already won a higher league, it pays 50%.' : ''}`
       : 'No finals are scheduled, so no league title can be earned.' }),
-    ...(gear ? [el('p', { text: gear })] : []),
+    ...(reward ? [el('p', { attrs: { 'data-nrl-title-reward-preview': '' },
+      text: owned ? `Already earned · ${reward.name}`
+        : preview.rank === 1 && trophySeason !== undefined
+          ? `${reward.name} · Earned by winning the Championship before the Premier League.`
+          : `First title reward · ${reward.name}. ${reward.detail}` })] : []),
     ...(unlock ? [el('p', { text: unlock.evidence
       ? `${unlock.leagueName} is already unlocked permanently.`
       : finals ? `Winning this league’s finals title unlocks ${unlock.leagueName} permanently.`

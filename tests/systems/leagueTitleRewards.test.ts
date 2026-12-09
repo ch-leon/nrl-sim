@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { buildNewGameState, type GameState, type SeasonRecord } from '../../src/core/state';
+import { leagueTitleRewards, titleRewardsEarnedIn } from '../../src/systems/leagueTitleRewards';
+import { premierTrophyAtMatch } from '../../src/art/match/ground';
+import { competitions, progress } from '../data/leagueCareerFixtures';
+
+function career(): GameState {
+  const state = buildNewGameState('The Bin Chickens', 954);
+  state.competitions = competitions(6, false);
+  state.competitions.leagueCareer = progress();
+  state.season = 6;
+  return state;
+}
+
+function recordTitle(state: GameState, season: number, rank: number, winner = state.clubId): SeasonRecord {
+  const leagueId = state.competitions!.world!.divisions.find(d => d.rank === rank)!.id;
+  return {
+    season, ladderPosition: 1, premiership: winner === state.clubId,
+    league: {
+      leagueId, closeId: 'historical-close', instanceId: 'pruned-fixtures', startInterval: 0,
+      endingInterval: 25, slotCount: 25, fieldSize: 8, regularRounds: 14, finalsSize: 4, championId: winner,
+    },
+  };
+}
+
+describe('League title rewards', () => {
+  it('uses saved titles, recognises the earned season once, and leaves the career untouched', () => {
+    const state = career();
+    state.history = [recordTitle(state, 5, 2), recordTitle(state, 2, 1), recordTitle(state, 4, 1), recordTitle(state, 3, 2, 'rival')];
+    const before = structuredClone(state);
+    expect(leagueTitleRewards(state)).toEqual({ pennantSeason: 2, trophySeason: 5 });
+    expect(titleRewardsEarnedIn(state, 2).map(item => item.name)).toEqual(['The Milk-Crate Pennant']);
+    expect(titleRewardsEarnedIn(state, 4)).toEqual([]);
+    expect(titleRewardsEarnedIn(state, 5).map(item => item.name)).toEqual(['The Big Tin Lid']);
+    expect(leagueTitleRewards(structuredClone(state))).toEqual(leagueTitleRewards(state));
+    expect(state).toEqual(before);
+  });
+
+  it('does not award the pennant for a lower title or the trophy for a rival win', () => {
+    const state = career();
+    state.history = [recordTitle(state, 2, 2, 'rival'), recordTitle(state, 3, 2), recordTitle(state, 4, 1)];
+    expect(leagueTitleRewards(state)).toEqual({ trophySeason: 3 });
+  });
+
+  it('shows Bluey against its actual Kit Bag receipt, including a legacy award in another tier', () => {
+    const state = career();
+    state.history = [recordTitle(state, 3, 1)];
+    state.clubLoop.gear.owned = [{ gearId: 'scrumCap', source: 'leagueTitle', season: 3, elapsedIntervals: 75 }];
+    expect(titleRewardsEarnedIn(state, 3).map(item => item.name)).toEqual(["Old Bluey's Scrum Cap", 'The Milk-Crate Pennant']);
+    expect(titleRewardsEarnedIn(state, 4)).toEqual([]);
+  });
+
+  it('shows the trophy at the club home after the title, with neither away nor neutral displays', () => {
+    const state = career();
+    state.history = [recordTitle(state, 5, 2)];
+    const instance = state.competitions!.instances.find(i => i.entrantIds.includes(state.clubId))!;
+    const fixture = instance.fixtures.find(f => f.homeId === state.clubId)!;
+    const home = { round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, id: fixture.id, competitionId: instance.id };
+    expect(premierTrophyAtMatch(state, home)).toBe(true);
+    expect(premierTrophyAtMatch(state, { ...home, homeId: home.awayId, awayId: home.homeId })).toBe(false);
+    fixture.neutral = true;
+    expect(premierTrophyAtMatch(state, home)).toBe(false);
+    fixture.neutral = false;
+    instance.season = 5;
+    expect(premierTrophyAtMatch(state, home)).toBe(false);
+  });
+});

@@ -33,10 +33,13 @@ import { facilityOrigin } from '../art/grounds/facilities';
 import { ensureFacilityTexture } from '../art/grounds';
 import {
   decorLayout,
+  gateArch,
   surroundPaths,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
 import { ROUGH } from '../art/grounds/palette';
+import { toTexture } from '../art/pixel';
+import { leagueTitleRewards } from '../systems/leagueTitleRewards';
 import { GroundsLife } from './groundsLife';
 
 type Dir = 'n' | 'e' | 's' | 'w';
@@ -117,6 +120,7 @@ export class GroundsScene extends Phaser.Scene {
   private offStateChanged: (() => void) | null = null;
   // Players, staff and fans using the facilities (#23).
   private life: GroundsLife | null = null;
+  private entrance: Phaser.GameObjects.Image | undefined;
   private stand!: Phaser.GameObjects.Image;
   private standPreview: 0 | 1 | 2 | 3 | null = null;
 
@@ -134,6 +138,7 @@ export class GroundsScene extends Phaser.Scene {
     this.pathsFor = '';
     this.dimmedId = null;
     this.standPreview = null;
+    this.entrance = undefined;
     this.path = [];
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
@@ -155,7 +160,10 @@ export class GroundsScene extends Phaser.Scene {
     // Re-render facilities whenever one is placed or state otherwise changes
     // (e.g. an upgrade bumps a level). Kept unsubscribed on shutdown.
     this.offFacilityPlaced = bus.on('facility:placed', () => this.renderFacilities());
-    this.offStateChanged = bus.on('state:changed', () => this.renderFacilities());
+    this.offStateChanged = bus.on('state:changed', () => {
+      this.renderFacilities();
+      this.refreshPennant();
+    });
     this.life = new GroundsLife({ scene: this, walkGrid: () => this.walkGrid, cellToWorld: (gx, gy) => this.cellToWorld(gx, gy) });
     // Leaving move mode (placed or cancelled) restores the picked-up facility.
     this.offPlacementMode = onPlacementMode((mode) => { if (!mode) this.undim(); });
@@ -652,7 +660,9 @@ export class GroundsScene extends Phaser.Scene {
       // Decor textures' bottom TILE_H rows are the cell diamond (decor.ts convention).
       img.setOrigin(0.5, (img.height - TILE_H) / img.height);
       img.setDepth(depth(d.gx, d.gy, 1));
+      if (d.key === 'decor-gate') this.entrance = img;
     }
+    this.refreshPennant();
     this.renderFloor();
     for (const plot of FACILITY_PLOTS) {
       const border = this.add.graphics().lineStyle(2, 0xbac999, 0.75).setDepth(-0.5);
@@ -663,6 +673,15 @@ export class GroundsScene extends Phaser.Scene {
         this.cellToWorld(plot.x, plot.y + PLOT_SIZE),
       ], true);
     }
+  }
+
+  private refreshPennant(): void {
+    const { pennantSeason } = leagueTitleRewards(getState());
+    if (!this.entrance) return;
+    const key = pennantSeason === undefined ? 'decor-gate' : `decor-gate-pennant-s${pennantSeason}`;
+    if (this.entrance.texture.key === key) return;
+    if (!this.textures.exists(key)) toTexture(this, key, gateArch(pennantSeason));
+    this.entrance.setTexture(key);
   }
 
   /** Draw the grid's floor and the walkway ring around it. */
