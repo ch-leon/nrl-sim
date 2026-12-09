@@ -1,7 +1,7 @@
 // tests/ui/recruitScouts.test.ts — SEND THE SCOUTS on the Recruit screen (#994) on the
 // stand-in DOM, on a saved League career: the button only in the club loop, off with its
 // reason, a confirm that names no one, Cancel that spends nothing, a confirm that spends
-// the Smarts, marks the new faces and survives a reload, and the Build, facility card and
+// the Electrolytes, marks the new faces and survives a reload, and the Build, facility card and
 // Guide lines that say what the scouts do.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -96,7 +96,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
 
   it.each([
     ['no Scout Office', 0, 400, 'Needs a Scout Office'],
-    ['too little Smarts', 1, 28, 'Need 12 more Smarts'],
+    ['too little Electrolytes', 1, 28, 'Need 12 more Electrolytes'],
   ] as const)('is off with %s and says why', (_label, level, smarts, why) => {
     install(level, smarts);
     openRecruitScreen();
@@ -138,7 +138,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Finish the week first');
   });
 
-  it('the confirm shows the price, the Smarts left and how many, and no one by name; Cancel changes nothing', () => {
+  it('the confirm shows the price, the Electrolytes left and how many, and no one by name; Cancel changes nothing', () => {
     install(2, 52);
     openRecruitScreen();
     const before = getState();
@@ -166,7 +166,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
   });
 
-  it('a confirm spends the Smarts, lists the new faces first marked New, counts the trip, and a reload keeps both', () => {
+  it('a confirm spends the Electrolytes, lists the new faces first marked New, counts the trip, and a reload keeps both', () => {
     install(2, 52);
     openRecruitScreen();
     const sub = () => body().querySelector('.nrl-recruit-sub')!;
@@ -187,8 +187,8 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(sub().textContent).toMatch(/ · scouts sent 1$/);
     expect((sub() as unknown as { title: string }).title).toContain('The scouts have gone out once this season');
     // The next trip is dearer, and the bank can't cover it.
-    expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Smarts');
-    // Reload: the Smarts stay spent and the new faces stay on the list; the New marks go with the screen.
+    expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Electrolytes');
+    // Reload: the Electrolytes stay spent and the new faces stay on the list; the New marks go with the screen.
     closeScreen();
     reload();
     expect(getState().clubLoop.smarts).toBe(12);
@@ -199,7 +199,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(body().querySelector('.nrl-recruit-sub')!.textContent).toMatch(/ · scouts sent 1$/);
   });
 
-  it('when the Smarts moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
+  it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
     install(1, 40);
     openRecruitScreen();
     scouts().click();
@@ -283,12 +283,12 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
   it('the Build tile and the facility card say it sends the scouts, and how many by level', () => {
     install(1, 0);
     const def = FACILITY_CATALOG.scoutOffice;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 5 Smarts a week\. Sends the scouts from Recruit: 6 new faces from 40 Smarts\./);
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 5 Electrolytes a week\. Sends the scouts from Recruit: 6 new faces from 40 Electrolytes\./);
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).not.toMatch(/scouts/);
 
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
-    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces/);
+    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Electrolytes a week · the scouts: 4 new faces/);
     closeScreen();
 
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
@@ -307,8 +307,8 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
     const words = (id: string, state: GameState) => JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state).sections);
     const loop = getState();
     const recruiting = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, loop).sections.find(s => s.heading === 'Recruiting')!;
-    expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Smarts.*4 \/ 6 \/ 8 new faces/);
-    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 5 \/ 7 Smarts a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
+    expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Electrolytes.*4 \/ 6 \/ 8 new faces/);
+    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 5 \/ 7 Electrolytes a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).not.toMatch(/scouts/i);
   });

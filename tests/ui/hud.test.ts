@@ -351,7 +351,7 @@ describe('the money tile in debt (N12.5, #607)', () => {
     expect(money.words()).toMatch(/-\$150,000\s+in debt/);
     expect(money.querySelector('.nrl-hud-debt')!.textContent).toBe(IN_DEBT_TEXT);
     expect(money.classList.contains(IN_DEBT_CLASS)).toBe(true);
-    expect(body.querySelector('.nrl-dock-statusbox')!.getAttribute('aria-label')).toBe('Money -$150,000, in debt. Tap for Finance');
+    expect(money.getAttribute('aria-label')).toBe('Money -$150,000, in debt. Tap for Finance');
     hud.destroy();
   });
 });
@@ -369,8 +369,9 @@ describe('essential routes bypass Office locks (#482)', () => {
     }
     const hud = createHud({ onMoney: () => nav.open('finance'), onBoard: () => nav.open('staff') });
     const body = document.body as unknown as StubNode;
-    const balance = body.querySelector('.nrl-dock-statusbox')!;
-    expect(balance.querySelector('.nrl-dock-money-label')!.textContent).toBe('Finance');
+    const balance = body.querySelector('[data-hud="money"]')!;
+    expect(balance.getAttribute('aria-label')).toContain('Tap for Finance');
+    expect(body.querySelector('.nrl-dock-statusbox')!.querySelector('[data-hud="money"]')).toBeNull();
     balance.click();
     expect(finance).toHaveBeenCalledOnce();
     const board = body.querySelector('[data-hud="board"]')!;
@@ -414,6 +415,19 @@ describe('the balance flashes the way the week went (#599)', () => {
   /** A week's ledger lines, as the economy posts them: one money:changed each. */
   const week = (...lines: number[]): void => lines.forEach((amount, i) => earnMoney(amount, `line-${i}`));
   const matchView = (on: boolean): void => { body().classList.toggle(MATCH_ACTIVE_CLASS, on); bodyClassChanged(); };
+
+  it('does not replay money or production already shown while a receipt waited for the grounds', () => {
+    const hud = createHud();
+    const { resources } = hud;
+    resources.stage(getState(), { cash: 5_000, electrolytes: 4, smarts: 0, snags: 0 });
+    expect(body().querySelector('[data-resource="electrolytes"] .nrl-resource-number')!.textContent).toBe('0');
+    expect(body().querySelector('[data-hud="money"] .nrl-resource-number')!.textContent).toBe('$200,000');
+    resources.add('electrolytes', 4);
+    resources.add('cash', 5_000);
+    expect(body().querySelector('[data-resource="electrolytes"] .nrl-resource-number')!.textContent).toBe('0');
+    expect(body().querySelector('[data-hud="money"] .nrl-resource-number')!.textContent).toBe('$200,000');
+    hud.destroy();
+  });
 
   it('a week that loses money flashes the loss colour though its last line is income', () => {
     const hud = createHud();

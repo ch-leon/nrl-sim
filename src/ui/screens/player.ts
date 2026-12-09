@@ -544,13 +544,13 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  * signing closes it). `onClose` runs when it closes by any route (◂ back, a
  * dock tap), so a rival squad can come back.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: () => void } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: () => void; spend?: boolean } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
   let tab: PlayerTab = 'stats';
   // Spending level points by hand (§7 #1): the tiles take a + while it is open.
-  let spending = false;
+  let spending = opts.spend === true;
   let armed: PlayerActionId | null = null;
   // The armed button's wait (#612, dom.ts armGuard): four seconds or a tap anywhere else puts
   // it back in place, with no re-render under that tap.

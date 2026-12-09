@@ -10,6 +10,7 @@ import type {
 // from src/sim/events.ts (WU-6, ARCHITECTURE §6).
 import type { MatchResult, MatchEvent, TeamSheet, WeatherKind } from '../sim/events';
 import type { CallInput, CoachCall } from '../match/league/calls';
+import type { ClubLoopPayment } from '../systems/clubLoop';
 import type { PlanInput } from '../match/league/live';
 import type { DifficultyEdge } from '../match/league/spread';
 
@@ -54,6 +55,7 @@ export interface LiveMatchData {
 /** Event name -> payload type map (verbatim from ARCHITECTURE §5). */
 export interface Events {
   'state:changed': GameState;
+  'clubLoop:paid': ClubLoopPayment;
   'week:advanced': { week: number; season: number };
   'week:blocked': { week: number; season: number; reason: string };
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
@@ -170,7 +172,7 @@ export class EventEmitter {
   }
 
   /** A committed League interval must reach every observer, including its waiting advance. */
-  emitSettled<K extends 'state:changed' | 'season:ended' | 'board:sacked' | 'week:advanced' | 'week:blocked' | 'ui:notify'>(
+  emitSettled<K extends 'state:changed' | 'season:ended' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

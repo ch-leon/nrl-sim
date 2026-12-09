@@ -103,7 +103,7 @@ describe('Squad opens Drills', () => {
     entry.click();
     const dialog = body().querySelector('[data-squad-training-dialog]')!;
     expect(dialog.words()).toContain('Free; changes what the squad works on each week.');
-    expect(dialog.words()).toContain('spend Electrolytes or Smarts');
+    expect(dialog.words()).toContain('spend Protein or Electrolytes');
     expect(dialog.querySelectorAll('[data-training-focus]').some(b => b.attrs['aria-pressed'] === 'true')).toBe(true);
     dialog.querySelector('[data-training-drills]')!.click();
     expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
@@ -114,11 +114,11 @@ describe('Squad opens Drills', () => {
     install({ electrolytes: 4, smarts: 0 });
     const paddock = getState().facilities[0]!;
     openFacilityPopup(paddock);
-    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute costs 8 Electrolytes per session. Bank: 4.');
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Chase the Ute costs 8 Protein per session. Bank: 4.');
     closeModal();
     setState({ clubLoop: { ...getState().clubLoop, electrolytes: 8 } });
     openFacilityPopup(paddock);
-    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 8 Electrolytes per session.');
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 8 Protein per session.');
     body().querySelector('[data-paddock-drills]')!.click();
     const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
     expect(tile.attrs['aria-pressed']).toBe('true');
@@ -139,7 +139,7 @@ describe('Squad opens Drills', () => {
     install({ electrolytes: 6, smarts: 0 }, { facilities: [paddock, board],
       clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
     openFacilityPopup(paddock);
-    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Electrolytes per session.');
+    expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Protein per session.');
     body().querySelector('[data-paddock-drills]')!.click();
     const screen = body().querySelector('[data-drills-screen]')!;
     const players = screen.querySelectorAll('[data-drill-player]').filter(n => !('data-drill-block' in n.attrs)).slice(0, 2);
@@ -168,7 +168,7 @@ describe('the Drills screen', () => {
     expect(hotPotato.tagName).toBe('BUTTON');
     expect(hotPotato.attrs['data-family']).toBe('Matchday');
     expect(hotPotato.attrs['data-tier']).toBeUndefined();
-    expect(hotPotato.attrs['aria-label']).toBe('Drill, Hot Potato, 4 Electrolytes and 4 Smarts');
+    expect(hotPotato.attrs['aria-label']).toBe('Drill, Hot Potato, 4 Protein and 4 Electrolytes');
     expect(hotPotato.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Training Paddock');
     expect(screen.querySelector('[data-drill="iceBaths"]')!.querySelector('.nrl-cardpart-effect')!.textContent).toBe('1 week off an injury');
     expect(screen.querySelector('.nrl-drills-bar')!.querySelector('[data-drills-run]')).not.toBeNull();
@@ -184,7 +184,7 @@ describe('the Drills screen', () => {
     expect(tile('chaseTheUte').querySelector('[data-drill-why]')).toBeNull();
     expect(tile('milkCrateMaxOut').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Weights Room');
     expect(tile('iceBaths').querySelector('[data-drill-why]')!.textContent).toBe('Needs a Physio Centre');
-    expect(tile('hotPotato').querySelector('[data-drill-why]')!.textContent).toBe('Need 4 more Smarts');
+    expect(tile('hotPotato').querySelector('[data-drill-why]')!.textContent).toBe('Need 4 more Electrolytes');
     // A locked drill can't be picked; it says what to build.
     tile('milkCrateMaxOut').click();
     expect(screen.querySelector('[data-drills-status]')!.textContent).toMatch(/build a Weights Room/);
@@ -194,7 +194,7 @@ describe('the Drills screen', () => {
     expect(screen.querySelector('[data-drill-player]')).not.toBeNull();
     screen.querySelectorAll('[data-drill-player]').find(n => !('data-drill-block' in n.attrs))!.click();
     expect((screen.querySelector('[data-drills-run]') as unknown as { disabled: boolean }).disabled).toBe(true);
-    expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('Need 4 more Smarts');
+    expect(screen.querySelector('[data-drills-status]')!.textContent).toBe('Need 4 more Electrolytes');
   });
 
   it('with Dazza\'s signed, Chase the Ute shows 8 struck through beside 6 on the tile and the bar, and Run drill debits 6 (#1021)', () => {
@@ -320,7 +320,7 @@ describe('Build and the facility card in the club loop', () => {
   it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 6 Electrolytes a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 6 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
     expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Injured players recover/);
     // Snags since Stage 2 (#987): the Canteen says what it makes and the outreach day it opens.
     expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).toMatch(/^Makes 4 Snags a week\. Opens Sausage Sizzle Open Day/);
@@ -329,7 +329,7 @@ describe('Build and the facility card in the club loop', () => {
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
     const tile = body().querySelector('[data-build-tile="trainingPaddock"]')!;
-    expect(tile.words()).toMatch(/4 Electrolytes a week · Chase the Ute, Hot Potato/);
+    expect(tile.words()).toMatch(/4 Protein a week · Chase the Ute, Hot Potato/);
     expect(tile.words()).not.toMatch(/XP/);
     closeScreen();
 
@@ -356,13 +356,13 @@ describe('the Guide in the club loop', () => {
     const loop = getState();
     expect(words('squad', loop)).toMatch(/Buildings add no XP in this career; drills/);
     expect(words('squad', loop)).not.toMatch(/Each facility trains particular stats/);
-    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato/);
+    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
     expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 6 \/ 8 Snags a week by level; opens Sausage Sizzle Open Day/);
     expect(words('grounds', loop)).not.toMatch(/trains 25% harder|speed and stamina/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).toMatch(/Each facility trains particular stats/);
-    expect(words('grounds', cardWeek)).not.toMatch(/Electrolytes/);
+    expect(words('grounds', cardWeek)).not.toMatch(/Protein/);
   });
 
   it('no Guide page claims a building trains stats or adds XP in a club loop career; Card Week keeps every line', () => {

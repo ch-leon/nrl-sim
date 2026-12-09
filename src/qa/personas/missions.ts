@@ -13,7 +13,7 @@
 //   one the list shows, `random` any of them.
 // - The Bush Bus's ask: the position group the squad is thinnest in (ties in the
 //   screen's order); `random` asks for any group.
-// - Send the scouts when the Smarts cover the price and still leave the bus fare
+// - Send the scouts when the Electrolytes cover the price and still leave the bus fare
 //   while a Bush Bus could turn up this season (Week 22 is the last it can leave).
 //   Once a week at most.
 // - The Long Lunch (#1002) is never taken: no persona sits down with a sponsor, so
@@ -64,7 +64,7 @@ export function thinnestGroup(squad: readonly Pick<Player, 'position'>[]): Posit
 const BUS_LAST_LEAVE = MISSION_LAST_AWAY_WEEK - MISSIONS.bushBus.weeks + 1;
 const BUS_FARE = MISSIONS.bushBus.cost.smarts ?? 0;
 
-/** Smarts the coach keeps back for a Bush Bus that could still turn up this season. */
+/** Electrolytes the coach keeps back for a Bush Bus that could still turn up this season. */
 export function busReserve(state: Pick<GameState, 'week' | 'facilities'>): number {
   return scoutOfficeLevel(state) > 0 && state.week <= BUS_LAST_LEAVE ? BUS_FARE : 0;
 }
@@ -83,7 +83,7 @@ export interface MissionSeasonStats {
   smartsOnBus: number;
   scoutsSent: number;
   smartsOnScouts: number;
-  /** Smarts at the season's start and end, and what the buildings made in between. */
+  /** Electrolytes at the season's start and end, and what the buildings made in between. */
   smartsStart: number;
   smartsEnd: number;
   smartsMade: number;
@@ -222,7 +222,7 @@ export function missionSeasonRow(setup: string, seasons: readonly MissionSeasonS
 export function missionSeasonMarkdown(rows: readonly MissionSeasonRow[]): string {
   const f1 = (n: number): string => n.toFixed(1);
   return [
-    '| Club | Seasons | Smarts made | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Smarts on the bus | Scouts sent | Smarts on the scouts | Smarts left |',
+    '| Club | Seasons | Electrolytes made | Roundabout turns up / taken | Roundabout cash | Bush Bus turns up (after an injury) / taken | Electrolytes on the bus | Scouts sent | Electrolytes on the scouts | Electrolytes left |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...rows.map(r => `| ${r.setup} | ${r.seasons} | ${f1(r.smartsMade)} | ${f1(r.roundabout.offered)} / ${f1(r.roundabout.taken)} | ${fmtMoney(r.roundabout.cash)} | ${f1(r.bushBus.offered)} (${f1(r.bushBus.afterInjury)}) / ${f1(r.bushBus.taken)} | ${f1(r.bushBus.smarts)} | ${f1(r.scouts.sent)} | ${f1(r.scouts.smarts)} | ${f1(r.smartsLeft)} |`),
   ].join('\n');

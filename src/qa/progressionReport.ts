@@ -532,7 +532,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     'The matchday 13 of the same side (the nine starters and four interchange players on bench XP), all 25 at the start, over the same three seasons. XP has no building bonus (as #965 leaves League careers). Each slot pays its currency, then the coach runs sessions until no affordable drill adds anything, each time picking the drill whose three best-placed players gain most.',
     'Stat points are summed over each player\'s four shown stats. Full rate is sessions × three players × 0.50, the gain for 25-year-olds with eight or more points of room.',
     '',
-    '| Drill setup | Weekly Electrolytes / Smarts | Season | Sessions | Drill points (full rate) | XP points | Total |',
+    '| Drill setup | Weekly Protein / Electrolytes | Season | Sessions | Drill points (full rate) | XP points | Total |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.drills.flatMap(d => d.seasons.map(y => `| ${d.setup} | ${d.weekly.electrolytes} / ${d.weekly.smarts} | ${y.season} | ${y.sessions} | ${signed(y.drillPoints)} (${signed(y.fullRatePoints)}) | ${signed(y.xpPoints)} | ${signed(y.drillPoints + y.xpPoints)} |`)),
     '',
@@ -550,7 +550,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     'The same drill setups and tape for a squad of 17: the matchday 13 and four reserves, one per position group, all 25 at the start. Without missions, and with the game\'s own offers (its dice, gaps and windows; the tape has no injuries, so the Bush Bus turns up only at random, and only with the Scout Office in the level 1 and level 3 setups). With missions the coach takes each offer the week it turns up, the Bush Bus first, and sends the lowest-rated of the nine starters; the bus fare is paid before the week\'s drills.',
     'The man away trains no XP, plays no match and can\'t be drilled. A reserve of his position group stands in his place on the sheet and takes the XP the tape gives that place. The recruit is not signed. Growth is shown-stat points for all 17.',
     '',
-    '| Drill setup | Season | Missions | Roundabout / Bush Bus | Weeks away | Smarts on the bus | Sessions | Drill points | XP points | Total | Change with missions |',
+    '| Drill setup | Season | Missions | Roundabout / Bush Bus | Weeks away | Electrolytes on the bus | Sessions | Drill points | XP points | Total | Change with missions |',
     '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...report.missions.flatMap(m => m.seasons.map((y, i) => {
       const without = report.missions.find(o => o.setup === m.setup && o.arm === 'without')!.seasons[i]!;

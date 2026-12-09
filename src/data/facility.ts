@@ -182,12 +182,23 @@ export const SNAGS_PAY = true;
  */
 export function weeklyProduction(facilities: readonly { defId: FacilityDefId; level: 1 | 2 | 3 }[],
   snags: boolean = SNAGS_PAY): Record<ClubCurrency, number> {
-  const best = new Map<FacilityDefId, 1 | 2 | 3>();
-  for (const f of facilities) best.set(f.defId, Math.max(best.get(f.defId) ?? 1, f.level) as 1 | 2 | 3);
   const made: Record<ClubCurrency, number> = { electrolytes: 0, smarts: 0, snags: 0 };
-  for (const [defId, level] of best) {
-    const production = FACILITY_CATALOG[defId].production;
-    if (production && (snags || production.currency !== 'snags')) made[production.currency] += production.weekly[level - 1];
-  }
+  for (const { currency, amount } of weeklyProducers(facilities, snags)) made[currency] += amount;
   return made;
+}
+
+/** Each paying facility, in placement order by type. Ties pay from the first placed copy. */
+export function weeklyProducers<F extends { defId: FacilityDefId; level: 1 | 2 | 3 }>(
+  facilities: readonly F[], snags: boolean = SNAGS_PAY,
+): { facility: F; currency: ClubCurrency; amount: number }[] {
+  const best = new Map<FacilityDefId, F>();
+  for (const facility of facilities) {
+    const previous = best.get(facility.defId);
+    if (!previous || facility.level > previous.level) best.set(facility.defId, facility);
+  }
+  return [...best.values()].flatMap(facility => {
+    const production = FACILITY_CATALOG[facility.defId].production;
+    if (!production || (!snags && production.currency === 'snags')) return [];
+    return [{ facility, currency: production.currency, amount: production.weekly[facility.level - 1] }];
+  });
 }

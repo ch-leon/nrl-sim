@@ -1,5 +1,5 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
-// Paddock, plays two slots (a trial and a rest week, 4 Electrolytes each), opens Drills from
+// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens Drills from
 // Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that locked and unaffordable drills say why, and that selecting players
 // spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
@@ -84,8 +84,8 @@ async function checkScreen(page, rec, shot, tag) {
   const tile = (id) => page.locator(`${SCREEN} [data-drill="${id}"]`);
   const why = async (id) => (await tile(id).locator('[data-drill-why]').textContent())?.trim();
   if (await why('milkCrateMaxOut') !== 'Needs a Weights Room') rec.problems.push(`${tag}: the locked drill reads "${await why('milkCrateMaxOut')}"`);
-  if (await why('hotPotato') !== 'Need 4 more Smarts') rec.problems.push(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
-  if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') rec.problems.push(`${tag}: Chase the Ute's cost is not 8 Electrolytes`);
+  if (await why('hotPotato') !== 'Need 4 more Electrolytes') rec.problems.push(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
+  if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') rec.problems.push(`${tag}: Chase the Ute's cost is not 8 Protein`);
   // A locked drill explains itself when tapped, too.
   await tile('milkCrateMaxOut').tap({ force: true }); // aria-disabled: Playwright won't tap it unforced
   const said = await page.locator(`${SCREEN} [data-drills-status]`).textContent();
@@ -111,7 +111,7 @@ async function checkScreen(page, rec, shot, tag) {
     await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => n.firstElementChild?.scrollIntoView({ block: 'start' }));
   }
   await shot(`${tag}-picked`);
-  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: selecting players spent Electrolytes`);
+  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: selecting players spent Protein`);
 }
 
 export async function runDrills(browser) {
@@ -136,11 +136,11 @@ export async function runDrills(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
-      // Build a Training Paddock: it makes 4 Electrolytes a week and unlocks Chase the Ute.
+      // Build a Training Paddock: it makes 4 Protein a week and unlocks Chase the Ute.
       await openNav(page, 'build');
       await page.locator('[data-build-layout="list"]').tap();
       const paddock = page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]');
-      if (!/4 Electrolytes a week · Chase the Ute, Hot Potato/.test(await paddock.textContent())) rec.problems.push('the Paddock tile does not say what it makes and unlocks');
+      if (!/4 Protein a week · Chase the Ute, Hot Potato/.test(await paddock.textContent())) rec.problems.push('the Paddock tile does not say what it makes and unlocks');
       await paddock.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
       await page.locator('.nrl-placebar [data-place-go]').tap();
@@ -152,12 +152,12 @@ export async function runDrills(browser) {
       await playSkippedWeek(page);
       const bank = await page.evaluate(() => window.__nrlState().clubLoop);
       if (bank.electrolytes !== 8 || bank.smarts !== 0) throw new Error(`after two slots the bank is ${JSON.stringify(bank)}`);
-      rec.notes.push('two slots paid 8 Electrolytes');
+      rec.notes.push('two slots paid 8 Protein');
       // Squad ▸ ⋯ ▸ Drills, the bank on the way.
       await openNav(page, 'squad');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
       const entry = page.locator('.nrl-squad-more-tray [data-squad-drills]');
-      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') rec.problems.push('Squad ⋯ does not show 8 Electrolytes');
+      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') rec.problems.push('Squad ⋯ does not show 8 Protein');
       if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
       await shot('squad-menu');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
@@ -176,7 +176,7 @@ export async function runDrills(browser) {
         await page.locator(training).tap();
         const dialog = page.locator('[data-squad-training-dialog]');
         const words = await dialog.textContent();
-        if (!/Weekly focus.*Free;/.test(words) || !/Drills: spend Electrolytes or Smarts/.test(words))
+        if (!/Weekly focus.*Free;/.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
           rec.problems.push(`${size}: Training does not distinguish weekly focus and drills`);
         if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
         else await dialog.locator('[data-training-drills]').tap();
@@ -206,7 +206,7 @@ export async function runDrills(browser) {
       await page.locator('[data-drills-done]').tap();
       const after = await page.evaluate(() => ({ bank: window.__nrlState().clubLoop, squad: window.__nrlState().squad.map((p) => [p.id, p.stats.speed]) }));
       const trained = after.squad.filter(([id, speed]) => speed !== before.find(([b]) => b === id)[1]);
-      if (after.bank.electrolytes !== 0 || trained.length !== 3) throw new Error(`after the drill: ${after.bank.electrolytes} Electrolytes, ${trained.length} players changed`);
+      if (after.bank.electrolytes !== 0 || trained.length !== 3) throw new Error(`after the drill: ${after.bank.electrolytes} Protein, ${trained.length} players changed`);
       await page.reload();
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);

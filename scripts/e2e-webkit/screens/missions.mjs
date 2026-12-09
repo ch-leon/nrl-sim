@@ -2,7 +2,7 @@
 // Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
 // from Squad ▸ ⋯ it shows the Roundabout and the Bush Bus on offer, then the bus blocked
-// without a Scout Office and short of Smarts, each with its reason. It walks the send flow
+// without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow
 // (offer, the player step with the blocked players and their reasons, the ask, a confirm
 // that lists both matches missed), Cancels (nothing spent), confirms (he is away, the offer
 // gone), reloads (still away), and calls him home: Cancel, then confirm (back, nothing paid
@@ -283,7 +283,7 @@ async function openMissions(page) {
   await page.locator(SCREEN).waitFor();
 }
 
-/** Put the offers, the Scout Office and the Smarts on the live career (nothing out). */
+/** Put the offers, the Scout Office and the Electrolytes on the live career (nothing out). */
 function scene(page, { offers = ['roundabout', 'bushBus'], scout = true, smarts = 40 } = {}) {
   return page.evaluate(({ offers, scout, smarts }) => {
     const s = window.__nrlState();
@@ -439,7 +439,7 @@ export async function runMissions(browser) {
     const week = await page.evaluate(() => window.__nrlState().week);
     if (week !== 5) throw new Error(`reached Week ${week}, not Week 5`);
 
-    // The screen with two offers, then the bus blocked: no Scout Office, then short of Smarts.
+    // The screen with two offers, then the bus blocked: no Scout Office, then short of Electrolytes.
     await everySize(async (size) => {
       await scene(page);
       await openMissions(page);
@@ -452,7 +452,7 @@ export async function runMissions(browser) {
       const tell = (await page.locator(`${SCREEN} [data-mission-offer="showAndTell"] [data-term-back]`).textContent()) ?? '';
       if (!/Nan's Scarf\. \+2 Snags a week while the wearer is fit and at the club\./.test(tell)) rec.problems.push(`${at} ${size}: Show and Tell does not name the scarf ("${tell}")`);
       await look(page, rec, shot, `${size}-offers-tell`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="showAndTell"]`);
-      for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Smarts.', { smarts: 10 }]]) {
+      for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Electrolytes.', { smarts: 10 }]]) {
         await scene(page, opts);
         await openMissions(page);
         const said = (await page.locator(`${SCREEN} [data-mission-offer="bushBus"] [data-mission-why]`).textContent())?.trim();
@@ -555,7 +555,7 @@ export async function runMissions(browser) {
       if (still.out?.playerId !== goer.id || still.smarts !== 24) rec.problems.push(`${at} ${size}: Cancel left ${JSON.stringify(still)}`);
     });
 
-    // Call him home: back, nothing comes back, the Smarts not refunded, and a receipt.
+    // Call him home: back, nothing comes back, the Electrolytes not refunded, and a receipt.
     await openMissions(page);
     await page.locator(`${SCREEN} [data-mission-call-home]`).tap();
     await page.locator(`${CALL} [data-mission-call-confirm]`).tap();

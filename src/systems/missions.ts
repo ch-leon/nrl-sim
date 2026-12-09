@@ -254,7 +254,7 @@ export function missionCandidates(state: GameState, missionId: MissionId): { pla
 }
 
 const COUNT_WORDS = ['no', 'one', 'two', 'three'];
-const CURRENCY_NAME: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Electrolytes', smarts: 'Smarts', snags: 'Snags' };
+const CURRENCY_NAME: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Protein', smarts: 'Electrolytes', snags: 'Snags' };
 
 export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock): string {
   switch (block.reason) {
@@ -387,7 +387,7 @@ export interface CallHomePreview {
   season: number;
   leftAt: number;
   weeksToGo: 1 | 2;
-  /** The Smarts already paid. Not refunded. */
+  /** The Electrolytes already paid. Not refunded. */
   smartsPaid: number;
   /** The Snags a Long Lunch or Show and Tell was paid for. Not refunded either. */
   snagsPaid: number;
@@ -407,7 +407,7 @@ export function previewCallHome(state: GameState): { ok: true; preview: CallHome
 
 /**
  * Call the mission off (decision 10): he is back for the next match, brings
- * nothing, and the Smarts stay spent. The receipt says so (`calledHome`, no reward).
+ * nothing, and the Electrolytes stay spent. The receipt says so (`calledHome`, no reward).
  */
 export function callMissionHome(state: GameState): GameState {
   const m = state.clubLoop.missions;
@@ -531,7 +531,7 @@ const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) 
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
-  bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`,
+  bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Electrolytes stay spent.`,
   longLunch: player => `${player} left before the mains. No progress, the Snags stay spent, and that sponsor won't book lunch twice.`,
   showAndTell: player => `${player} left before the bell. No new supporters, and the Snags stay spent.`,
 };

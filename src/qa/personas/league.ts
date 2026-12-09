@@ -439,8 +439,8 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
   }
   if (results.some(r => r.missions)) {
     lines.push('', '## Missions and the scouts (#1000)', '',
-      'Offers turned up (random + after a long injury), taken and lapsed; Smarts made, spent on the Bush Bus and on the scouts, and left at the season\'s end.', '',
-      '| Persona | Difficulty | Seed | Season | Roundabout offered / taken / lapsed | Cash | Bush Bus offered / taken / lapsed | Recruits found / signed | Scouts sent | Smarts made | On the bus | On the scouts | Smarts left | Away at the end |',
+      'Offers turned up (random + after a long injury), taken and lapsed; Electrolytes made, spent on the Bush Bus and on the scouts, and left at the season\'s end.', '',
+      '| Persona | Difficulty | Seed | Season | Roundabout offered / taken / lapsed | Cash | Bush Bus offered / taken / lapsed | Recruits found / signed | Scouts sent | Electrolytes made | On the bus | On the scouts | Electrolytes left | Away at the end |',
       '| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |');
     for (const result of results) for (const s of result.seasons) if (s.missions) {
       const m = s.missions;

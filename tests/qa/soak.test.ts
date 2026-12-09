@@ -497,12 +497,12 @@ it('plays and reloads a full UK season and rolls into another with the UK shape 
 describe('missions in the League soak (#1000)', () => {
   const SETUPS = [
     { setup: 'A level-1 Scout Office only', buildings: [{ defId: 'scoutOffice', level: 1 }] },
-    { setup: 'All four Smarts buildings, level 1', buildings: (['scoutOffice', 'videoRoom', 'coachsOffice', 'academy'] as const).map(defId => ({ defId, level: 1 as const })) },
+    { setup: 'All four Electrolytes buildings, level 1', buildings: (['scoutOffice', 'videoRoom', 'coachsOffice', 'academy'] as const).map(defId => ({ defId, level: 1 as const })) },
     { setup: 'All four, level 3', buildings: (['scoutOffice', 'videoRoom', 'coachsOffice', 'academy'] as const).map(defId => ({ defId, level: 3 as const })) },
   ] satisfies readonly { setup: string; buildings: NonNullable<SoakOptions['buildings']> }[];
   const CAREERS = 8;
 
-  it('measures the season table: offers, missions taken, Smarts on the scouts and the bus, Roundabout cash', async () => {
+  it('measures the season table: offers, missions taken, Electrolytes on the scouts and the bus, Roundabout cash', async () => {
     const rows: MissionSeasonRow[] = [];
     const all: MissionSeasonStats[] = [];
     for (const [i, { setup, buildings }] of SETUPS.entries()) {
@@ -514,7 +514,7 @@ describe('missions in the League soak (#1000)', () => {
         expect(r.seasons[0]!.status).toBe('complete');
         const m = r.seasons[0]!.missions!;
         // The rules, career by career: every slot pays, the Roundabout pays $3,000, the
-        // bus fare is 16 Smarts, the scouts cost 40, 80, 120 … and nobody is left away.
+        // bus fare is 16 Electrolytes, the scouts cost 40, 80, 120 … and nobody is left away.
         expect(m.smartsMade).toBe(weeklyProduction(buildings).smarts * 25);
         expect(m.roundaboutCash).toBe(3000 * m.taken.roundabout);
         expect(m.smartsOnBus).toBe(16 * m.taken.bushBus);
@@ -542,7 +542,7 @@ describe('missions in the League soak (#1000)', () => {
     expect(pooled.bushBus.taken).toBeGreaterThanOrEqual(0.9 * pooled.bushBus.offered);
     const [office, level1, level3] = rows;
     // The scouts, with the bus fare kept back: about once with a Scout Office alone
-    // (75 Smarts a season), and every season three times at level 1 and five at level 3.
+    // (75 Electrolytes a season), and every season three times at level 1 and five at level 3.
     expect(office!.scouts.sent).toBeGreaterThanOrEqual(0.75);
     expect(office!.scouts.sent).toBeLessThanOrEqual(1);
     expect(level1!.scouts.sent).toBe(3);

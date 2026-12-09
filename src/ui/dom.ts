@@ -100,7 +100,7 @@ export function mount(node: HTMLElement): HTMLElement {
 // The dock publishes its live height as a CSS custom property (--nrl-nav-h, see
 // trackChromeInset) which `.nrl-screen-region` uses for its bottom inset, so it
 // collapses to the full viewport when the dock is hidden (match mode).
-// --nrl-hud-h is kept for the top inset and stays 0: there is no top bar.
+// The resource strip publishes its height as --nrl-hud-h for the top inset.
 //
 // True dialogs (confirmations, the facility card, settings) still use
 // openModal() without `screen`, which covers everything at z-index 100.
@@ -393,7 +393,7 @@ let dockParts: DockParts | null = null;
 
 /**
  * The dock: the only navigation, bottom 12 / sides 12, 64 tall. Left the
- * status block (money, week), then the tabs, then PLAY WEEK. Its height
+ * status block (week), then the tabs, then PLAY WEEK. Its height
  * (plus the 12px under it) is published as --nrl-nav-h, so sheets sit above it.
  */
 export function dock(): DockParts {
@@ -865,7 +865,7 @@ ${REDUCED_MOTION}
 }
 /* Tiles and chips that are not .nrl-btn shrink like one; full-width rows only take their fill. */
 :is(.nrl-lineup-tile, .nrl-lineup-play, button.nrl-club-home-row, .nrl-kit-swatch, button.nrl-finance-contracts,
-  button.nrl-dock-statusbox, .nrl-board-chip, .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-log-toggle, .nrl-mo-scoreboard):active {
+  .nrl-board-chip, .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-log-toggle, .nrl-mo-scoreboard):active {
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
 }
@@ -1008,8 +1008,6 @@ ${REDUCED_MOTION}
   text-align: left;
   cursor: default;
 }
-button.nrl-dock-statusbox { cursor: pointer; }
-button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; border-radius: 8px; }
 .nrl-dock-money { font-family: var(--nrl-f-num); font-size: 0.9375rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transition: color var(--nrl-dur-fast) ease; }
 .nrl-dock-week { font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.06em; color: var(--nrl-muted); white-space: nowrap; }
 /* #351 H2: under 20 weeks of runway the money goes amber, under 8 red; N12.5 in debt is red with its tag. */
@@ -1166,9 +1164,7 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 /* #350: the menu rises into the screen region, so while it is open the dock goes above a
    region dialog (100): over a decision card, a tap on ×4 weeks must not answer it. */
 .nrl-dock-wrap:has(.nrl-hud-menu:not([hidden])) { z-index: 101; }
-/* In debt on a phone (#607) the tag made the status block half as wide again and the tabs paid for it:
-   "SQUA… LEAG…" at 667, and inside the notch's insets at 844 too. The red, minus-signed balance says
-   it on screen; the tag stays in the tile's text for screen readers (#239). To 960px: an iPhone at 956. */
+/* Keep the debt tag available to screen readers while the phone strip shows the signed balance. */
 @media (max-width: 960px) {
   .nrl-hud-debt { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
@@ -1331,10 +1327,10 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 .nrl-hub-chips {
   pointer-events: none;
   position: fixed;
-  top: calc(12px + var(--nrl-safe-t));
+  top: calc(var(--nrl-hud-h, 0px) + 12px + var(--nrl-safe-t));
   left: calc(16px + var(--nrl-safe-l));
   max-width: calc(100vw - 32px - var(--nrl-safe-l) - var(--nrl-safe-r));
-  max-height: calc(100dvh - var(--nrl-nav-h, 0px) - var(--nrl-toast-lift, 0px) - var(--nrl-safe-t) - 24px);
+  max-height: calc(100dvh - var(--nrl-nav-h, 0px) - var(--nrl-toast-lift, 0px) - var(--nrl-safe-t) - var(--nrl-hud-h, 0px) - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -1417,10 +1413,7 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-rotate-card [data-portrait-cards] { min-height: 44px; }
 .nrl-decisions-card .nrl-btn.nrl-decisions-review { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px; }
 .nrl-decisions-card .nrl-btn.nrl-decisions-review::after { inset: -8px 0; }
-.nrl-dock-money-line { display: flex; align-items: baseline; gap: 5px; }
-.nrl-dock-cash { font-family: var(--nrl-f-num); font-size: 0.5625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
 /* 620 and under (568×320): no room for the word beside the money, which the dock's tabs need (webkit portrait, dock text sizes). */
-@media (max-width: 620px) { .nrl-dock-cash { display: none; } }
 
 /* ── Modal ───────────────────────────────────────────────────────────── */
 .nrl-modal-backdrop {
@@ -1678,7 +1671,7 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
   z-index: 60;
 }
 .nrl-toast-lane[hidden] { display: none; }
-.nrl-toast-lane[data-lane="dock"] { top: auto; bottom: calc(var(--nrl-nav-h, 0px) + 20px); }
+.nrl-toast-lane[data-lane="dock"] { top: auto; bottom: calc(var(--nrl-nav-h, 0px) + 20px + var(--nrl-week-receipt-h, 0px)); }
 .nrl-toast-lane[data-lane="title"] { top: auto; bottom: calc(12px + var(--nrl-safe-b, 0px)); }
 /* A list under the toast keeps room at its foot while it shows (toasts.ts listReserve), so its last row scrolls clear. */
 .nrl-toast-reserve::after { content: ''; display: block; flex: 0 0 auto; grid-column: 1 / -1; height: var(--nrl-toast-pad, 0px); }

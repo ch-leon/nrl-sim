@@ -33,7 +33,7 @@ const careerIds = (s: GameState): Set<string> => new Set([...s.squad, ...s.freeA
 beforeEach(() => { createNewGame('Scouts', 993); });
 
 describe('the new faces (#993)', () => {
-  it.each([[1, 4], [2, 6], [3, 8]] as const)('a level-%i Scout Office takes 40 Smarts and lists %i players new to the career', (level, faces) => {
+  it.each([[1, 4], [2, 6], [3, 8]] as const)('a level-%i Scout Office takes 40 Electrolytes and lists %i players new to the career', (level, faces) => {
     const s = league(level, 40);
     const after = applyRefresh(s, preview(s));
     const before = careerIds(s);
@@ -98,8 +98,8 @@ describe('the price (#993)', () => {
 describe('refusals (#993)', () => {
   it.each([
     ['no Scout Office', league(0, 40), 'locked'],
-    ['too little Smarts', league(1, 39), 'funds'],
-    ['too little Smarts for the second', league(1, 79, { clubLoop: { ...league().clubLoop, smarts: 79, recruitRefresh: { season: 1, used: 1 } } }), 'funds'],
+    ['too little Electrolytes', league(1, 39), 'funds'],
+    ['too little Electrolytes for the second', league(1, 79, { clubLoop: { ...league().clubLoop, smarts: 79, recruitRefresh: { season: 1, used: 1 } } }), 'funds'],
     ['a Card Week career', league(3, 400, { cardWeek: newCardWeek(5) }), 'off'],
     ['a Classic career', { ...createNewGame('Classic', 5), facilities: [office(1)] } as GameState, 'off'],
   ] as const)('refuses with %s', (_label, s: GameState, reason) => {

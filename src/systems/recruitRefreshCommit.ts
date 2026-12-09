@@ -46,7 +46,7 @@ export function confirmRefresh(preview: RefreshPreview): RefreshConfirmResult {
   const o = owners.get(preview);
   if (!o || o.slot !== getActiveSlot() || o.namespace !== careerNamespace() || !sameRefreshPreview(fresh.preview, preview)) {
     owners.set(fresh.preview, owner());
-    return { ok: false, reason: 'changed', message: 'The Smarts, buildings or Recruit list changed. Check the new preview.', preview: fresh.preview };
+    return { ok: false, reason: 'changed', message: 'The Electrolytes, buildings or Recruit list changed. Check the new preview.', preview: fresh.preview };
   }
   const candidate = applyRefresh(source, fresh.preview);
   // The save refuses if the live career moves while it writes, and restores the slot.

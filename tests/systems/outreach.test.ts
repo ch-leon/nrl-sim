@@ -172,7 +172,7 @@ describe('running a day', () => {
     expect(supporterCount(after.reputation)).toBe(1230);
     expect(after.clubLoop.snags).toBe(4);
     expect(after.clubLoop.outreach.lastRun).toEqual({ chaosHour: 5 });
-    // Supporters only: no cash, morale, players, Electrolytes or Smarts.
+    // Supporters only: no cash, morale, players, Protein or Electrolytes.
     expect(after.money).toBe(before.money);
     expect(after.squad).toEqual(before.squad);
     // The radio's sponsor quest counts the day (#1018).

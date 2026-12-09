@@ -16,6 +16,7 @@ import { runTrials } from './e2e-webkit/screens/trials.mjs';
 import { runPlayerSales } from './e2e-webkit/screens/playerSales.mjs';
 import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
 import { runKitBag } from './e2e-webkit/screens/kitBag.mjs';
+import { runWeekStart } from './e2e-webkit/screens/weekStart.mjs';
 import { runDrills } from './e2e-webkit/screens/drills.mjs';
 import { runScouts } from './e2e-webkit/screens/scouts.mjs';
 import { runClubOfferCards } from './e2e-webkit/screens/clubOfferCards.mjs';
@@ -151,6 +152,7 @@ const SECTIONS = [
   ['runTrials', (b) => runTrials(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
+  ['runWeekStart', (b) => runWeekStart(b)],
   ['runDrills', (b) => runDrills(b)],
   ['runKitBag', (b) => runKitBag(b)],
   ['runManagementCards', (b) => runManagementCards(b)],
@@ -208,7 +210,7 @@ GROUPS.screens.push('runRogueliteOpening');
 
 GROUPS.screens.push('runCardTray', 'runCardPlayReview');
 GROUPS.screens.push('runLastMatchImpact', 'runCardMotion');
-GROUPS.screens.push('runSquadCards');
+GROUPS.screens.push('runSquadCards', 'runWeekStart');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.

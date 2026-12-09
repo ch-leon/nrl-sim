@@ -65,7 +65,7 @@ export function confirmMission(preview: MissionPreview): MissionConfirmResult {
   if (!fresh.ok) return fresh;
   if (!owns(preview) || !same(fresh.preview, preview)) {
     owners.set(fresh.preview, owner());
-    return { ok: false, reason: 'changed', message: 'The job, the squad or the Smarts changed. Check the new preview.', preview: fresh.preview };
+    return { ok: false, reason: 'changed', message: 'The job, the squad or the Electrolytes changed. Check the new preview.', preview: fresh.preview };
   }
   const candidate = applyMission(source, fresh.preview);
   // The save refuses if the live career moves while it writes, and restores the slot.
@@ -85,7 +85,7 @@ export function captureCallHomePreview(): ReturnType<typeof previewCallHome> {
 
 /**
  * Call him home (decision 10), under the same holds: back for the next match with
- * nothing, and the Smarts are not refunded. The receipt and his return save
+ * nothing, and the Electrolytes are not refunded. The receipt and his return save
  * together before they are installed; a failed save leaves him away.
  */
 export function confirmCallHome(preview: CallHomePreview): CallHomeResult {

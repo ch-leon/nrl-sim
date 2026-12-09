@@ -175,8 +175,7 @@ describe('spending level points by hand', () => {
     const first = getState().squad[0]!;
     const stat = shownStats(first.position).find(k => first.stats[k] < (first.ceilings[k] ?? 0))!;
     loadState({ ...getState(), squad: getState().squad.map(q => (q.id === first.id ? { ...q, xp: PROGRESSION.XP_PER_LEVEL - 1, unspentPoints: 0 } : q)) });
-    setSpendPointsMyself(true);
-    expect(getState().settings.spendPointsMyself).toBe(true);
+    expect(getState().settings.spendPointsMyself).toBeUndefined();
     applyTraining(getState());
     const banked = getState().squad.find(q => q.id === first.id)!;
     expect(banked.unspentPoints).toBe(PROGRESSION.POINTS_PER_LEVEL);
@@ -191,6 +190,7 @@ describe('spending level points by hand', () => {
   });
 
   it('the setting saves, and a save without it still loads', () => {
+    setSpendPointsMyself(false);
     setSpendPointsMyself(true);
     expect(validateCurrent(JSON.parse(JSON.stringify(getState()))).ok).toBe(true);
     expect(validateCurrent({ ...JSON.parse(JSON.stringify(getState())), settings: { ...getState().settings, spendPointsMyself: 'yes' } }).ok).toBe(false);

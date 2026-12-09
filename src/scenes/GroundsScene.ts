@@ -251,6 +251,30 @@ export class GroundsScene extends Phaser.Scene {
     this.dimmedId = null;
   }
 
+  payoutPoint(facilityId: string): { x: number; y: number } | undefined {
+    const sprite = this.facilitySprites.get(facilityId);
+    if (!sprite) return;
+    const bounds = sprite.getBounds();
+    const camera = this.cameras.main;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    return {
+      x: canvas.left + (camera.centerX + (bounds.centerX - camera.midPoint.x) * camera.zoom) * canvas.width / this.scale.width,
+      y: canvas.top + (camera.centerY + (bounds.top - camera.midPoint.y) * camera.zoom) * canvas.height / this.scale.height,
+    };
+  }
+
+  bumpPayout(facilityId: string, duration: number): (() => void) | undefined {
+    const sprite = this.facilitySprites.get(facilityId);
+    if (!sprite?.active || sprite.alpha < 1) return;
+    const { scaleX, scaleY } = sprite;
+    const tween = this.tweens.add({ targets: sprite, scaleX: scaleX * 1.06, scaleY: scaleY * .94, duration: duration / 2, yoyo: true });
+    return () => {
+      if (!sprite.active || !tween.isPlaying()) return;
+      tween.stop();
+      sprite.setScale(scaleX, scaleY);
+    };
+  }
+
   /** Grid -> world (screen) point with the centering offset baked in. */
   private cellToWorld(gx: number, gy: number): { x: number; y: number } {
     const p = gridToScreen(gx, gy);

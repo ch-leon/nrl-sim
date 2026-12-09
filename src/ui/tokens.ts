@@ -51,3 +51,11 @@ export const CARD_MOTION = {
   takeCurve: 'cubic-bezier(.2,.8,.2,1)',
   overshoot: 'cubic-bezier(.2,.8,.25,1.45)',
 } as const;
+
+// Week start, measured against the 7s reference loop.
+export const WEEK_START_MOTION = {
+  chip: 180, productionAt: 700, gap: 100, pop: 140, launch: 350,
+  flight: 500, count: 450, glow: 420, coinGap: 60,
+  levelAt: 2520, rise: 350, stampAt: 420, stamp: 200, squadAt: 980, squadFlight: 420,
+  receiptAt: 4270, receiptFade: 280, receiptHold: 2500,
+} as const;

@@ -23,6 +23,7 @@ import { advanceWeek, weekHeld } from './core/time';
 import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
 import { advanceFromClub, createHud } from './ui/hud';
+import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { createNav } from './ui/nav';
@@ -345,7 +346,7 @@ async function boot(): Promise<void> {
     askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
   const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
-  createHud({
+  const hud = createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,
     onAdvanceUntil: (t) => {
@@ -361,7 +362,10 @@ async function boot(): Promise<void> {
     runwayWeeks,
   });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
-  const weekSummary = initWeekSummary({ onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); } });
+  const weekSummary = initWeekSummary({
+    onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
+    onClubWeek: createWeekStart(hud.resources),
+  });
   // #846: the card week's pick opens by itself behind the summary and any decision. Other careers have none.
   initCardWeekPick(weekSummary.pending);
 
@@ -395,7 +399,9 @@ async function boot(): Promise<void> {
       if (tab) track('tab_viewed', { tab });
     },
   });
-  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: ['lineup', 'recruit'] });
+  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: ['lineup', 'recruit'], showPoints: true,
+    badgeLabel: n => `${n} unspent ${n === 1 ? 'point' : 'points'}`,
+  });
   nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
   nav.registerScreen('build', 'Build', () => openBuildScreen());
   if (getState().cardWeek) {
@@ -491,7 +497,9 @@ async function boot(): Promise<void> {
 
   // Squad's red dot (#369): a contract ends within 4 weeks. Looking doesn't clear it; renewing, selling or releasing does.
   const refreshSquadDot = (): void => {
-    const n = contractsEndingSoon(getState()).length;
+    const state = getState();
+    const n = contractsEndingSoon(state).length;
+    nav.setBadge('squad', state.squad.reduce((points, p) => points + (p.unspentPoints ?? 0), 0));
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
   bus.on('state:changed', refreshSquadDot);

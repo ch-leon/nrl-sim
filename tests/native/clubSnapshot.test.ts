@@ -161,10 +161,10 @@ describe('clubSnapshot', () => {
   it('totals banked points only while the coach spends them himself', () => {
     const s = career(4);
     const banked = { ...s, squad: s.squad.map((p, i) => (i < 2 ? { ...p, unspentPoints: 2 } : p)) };
-    expect(clubSnapshot(banked)!.points).toBe(0);
-    const mine = { ...banked, settings: { ...banked.settings, spendPointsMyself: true } };
-    expect(clubSnapshot(mine)!.points).toBe(4);
-    expect(clubSnapshot({ ...mine, squad: mine.squad.map((p) => ({ ...p, unspentPoints: 0 })) })!.points).toBe(0);
+    expect(clubSnapshot(banked)!.points).toBe(4);
+    const automatic = { ...banked, settings: { ...banked.settings, spendPointsMyself: false } };
+    expect(clubSnapshot(automatic)!.points).toBe(0);
+    expect(clubSnapshot({ ...banked, squad: banked.squad.map((p) => ({ ...p, unspentPoints: 0 })) })!.points).toBe(0);
   });
 
   it('holds no date, time or real-clock field', () => {

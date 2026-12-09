@@ -11,7 +11,7 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
-/** A saved week-6 League career with a Paddock, 20 Electrolytes and 4 Smarts in the bank. */
+/** A saved week-6 League career with a Paddock, 20 Protein and 4 Electrolytes in the bank. */
 function setup() {
   const bytes = new Map<string, string>();
   const store = {

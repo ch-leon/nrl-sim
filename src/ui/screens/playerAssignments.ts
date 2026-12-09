@@ -7,7 +7,7 @@ import { applyCampAward, campTrainingFoci } from '../../systems/assignmentTraini
 import { currentSkillsCamp, projectCampDeparture } from '../../systems/playerAssignments';
 import { captureCampAction, confirmCampAction } from '../../systems/playerAssignmentCommit';
 import { isSelectable, POSITION_SHORT, resolveLineup } from '../../systems/lineup';
-import { focusLabel, levelPointSpendMode } from '../../systems/training';
+import { spendsPointsMyself, focusLabel, levelPointSpendMode } from '../../systems/training';
 import { button, closeModal, el, openModal } from '../dom';
 
 type CampAction = Parameters<typeof captureCampAction>[0];
@@ -126,7 +126,7 @@ function developmentLimits(player: Player): HTMLElement {
 }
 
 function development(state: GameState, camp: CampRecord, player: Player, focus: TrainingFocus | null, projected: CampProjection): HTMLElement {
-  const mode = levelPointSpendMode(state.settings.spendPointsMyself);
+  const mode = levelPointSpendMode(spendsPointsMyself(state.settings));
   const clubFocus = state.training?.focus ?? 'balanced';
   const { receipt } = applyCampAward(player, { mode, clubFocus, ...(focus === null ? {} : { campFocus: focus }) });
   const appearance = projected.role === 'starter' ? PROGRESSION.STARTER_XP : projected.role === 'bench' ? PROGRESSION.BENCH_XP : 0;
@@ -233,7 +233,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         ? 'The camp is underway. The player returns after this week settles.'
         : `Free cancellation before departure. The club rechecks fitness and cover when Week ${rules.departureWeek} starts.` })] : [])));
 
-    const manual = levelPointSpendMode(state.settings.spendPointsMyself) === 'manual';
+    const manual = levelPointSpendMode(spendsPointsMyself(state.settings)) === 'manual';
     const participant = state.squad.find(p => p.id === (booking?.participantId ?? playerId));
     if (open && !review) {
       const eligible = state.squad.filter(p => isSelectable(p)).sort((a, b) => a.name.localeCompare(b.name));

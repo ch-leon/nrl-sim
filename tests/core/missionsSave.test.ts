@@ -215,7 +215,7 @@ describe('save validation', () => {
     const s = getState();
     const camp = currentSkillsCamp(s)!;
     const player = s.squad.find(p => !p.injuredWeeks && !p.suspendedWeeks)!;
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: player.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: player.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     const b = clone(booked.state);
     const send = (weeksToGo: 1 | 2): Loose => withMissions(b, { out: out(b, { playerId: player.id, playerName: player.name, weeksToGo }) });
@@ -230,7 +230,7 @@ describe('save validation', () => {
     const s = getState();
     const camp = currentSkillsCamp(s)!;
     const [camper, goer] = s.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks);
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper!.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper!.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     const b = clone(booked.state);
     const away = withMissions(b, { out: out(b, { playerId: goer!.id, playerName: goer!.name, weeksToGo: 2 }) });

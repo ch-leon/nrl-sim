@@ -87,7 +87,7 @@ export interface BlurbContext {
   tile?: boolean;
 }
 
-/** "Makes 6 Electrolytes a week" at that level, or null for a building that makes nothing. Snags too since Stage 2 (#987). */
+/** "Makes 6 Protein a week" at that level, or null for a building that makes nothing. Snags too since Stage 2 (#987). */
 export function productionCopy(def: FacilityDef, level: 1 | 2 | 3): string | null {
   const p = def.production;
   return p ? `Makes ${p.weekly[level - 1]} ${CURRENCY_LABEL[p.currency]} a week` : null;
@@ -112,19 +112,19 @@ export function drillUnlockCopy(def: FacilityDef): string | null {
 
 /**
  * The Scout Office in the club loop (#994): "Sends the scouts from Recruit: 4 new faces
- * from 40 Smarts", the faces at that level; null for any other building.
+ * from 40 Electrolytes", the faces at that level; null for any other building.
  */
 export function scoutsCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3): string | null {
-  return def.id === 'scoutOffice' ? `Sends the scouts from Recruit: ${refreshNewFaces(level)} new faces from ${REFRESH_PRICE_STEP} Smarts` : null;
+  return def.id === 'scoutOffice' ? `Sends the scouts from Recruit: ${refreshNewFaces(level)} new faces from ${REFRESH_PRICE_STEP} Electrolytes` : null;
 }
 
 /**
  * The Scout Office's mission (#999): "Lets the Bush Bus turn up: a player away two
- * weeks for 16 Smarts, home with a recruit"; null for any other building.
+ * weeks for 16 Electrolytes, home with a recruit"; null for any other building.
  */
 export function bushBusCopy(def: Pick<FacilityDef, 'id'>): string | null {
   const trip = MISSIONS.bushBus;
-  return def.id === trip.building ? `Lets the Bush Bus turn up: a player away ${trip.weeks} weeks for ${trip.cost.smarts ?? 0} Smarts, home with a recruit` : null;
+  return def.id === trip.building ? `Lets the Bush Bus turn up: a player away ${trip.weeks} weeks for ${trip.cost.smarts ?? 0} Electrolytes, home with a recruit` : null;
 }
 
 /**
@@ -177,7 +177,7 @@ function extraLoopDetails(def: FacilityDef, level: 1 | 2 | 3): (string | null)[]
 export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, reputation: REP_BASELINE }): string {
   const parts: string[] = [];
   if (ctx.loop && ctx.tile) {
-    // "4 Electrolytes a week · Chase the Ute, Hot Potato" ("3 Smarts a week · the scouts: 4 new faces · the Bush Bus"): the facility card has the long form.
+    // "4 Protein a week · Chase the Ute, Hot Potato" ("3 Electrolytes a week · the scouts: 4 new faces · the Bush Bus"): the facility card has the long form.
     const made = def.production ? `${def.production.weekly[ctx.level - 1]} ${CURRENCY_LABEL[def.production.currency]} a week` : null;
     const drills = drillsFor(def.id).map(d => d.name).join(', ');
     // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
@@ -569,7 +569,7 @@ function paddockDrill(facility: PlacedFacility): HTMLElement {
   const club = drillClub(getState());
   const { cost } = drillPriceView(drill, club);
   const bank = club.balance.electrolytes;
-  const price = `${cost.electrolytes} Electrolytes per session`;
+  const price = `${cost.electrolytes} Protein per session`;
   const text = bank >= cost.electrolytes ? `Bank covers ${drill.name}: ${price}.`
     : `${drill.name} costs ${price}. Bank: ${bank}.`;
   const link = button('Open Drills', () => { closeModal(); openDrillsScreen(() => { closeScreen(); openFacilityPopup(facility); }, drill.id, 'Paddock'); }, { class: 'nrl-btn-outline nrl-build-calls' });

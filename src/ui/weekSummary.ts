@@ -17,7 +17,9 @@ import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals'
 
 import { coachLine, summaryRemark } from './coachVoice';
 import { coachSays, type CoachSuggestion } from './coachSays';
+import { ROTATE_ON_CLASS } from './orientation';
 import { pendingDecisionCount } from './decisions';
+import { clubLoopOn, type ClubLoopPayment } from '../systems/clubLoop';
 import { bus } from '../core/events';
 import { getState, stateInstallation, FINANCE_LINES, type CardWeekState, type FinanceLine, type GameState, type PlayerStats } from '../core/state';
 import { advanceInProgress } from '../core/advance';
@@ -52,7 +54,7 @@ export interface WeekSnapshot {
   week: number;
   preseason?: GameState['preseason'];
   elapsedIntervals?: number;
-  squad: { id: string; name: string; age: number; xp: number; level: number; stats: PlayerStats; injuredWeeks: number; suspendedWeeks: number }[];
+  squad: { id: string; name: string; age: number; xp: number; level: number; unspent?: number; stats: PlayerStats; injuredWeeks: number; suspendedWeeks: number }[];
   /** Each season's books on the snapshot, by line (GameState.finance). */
   finance: { season: number; lines: Record<FinanceLine, number> }[];
   boardPatience: number;
@@ -73,7 +75,7 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
     ...(s.competitions?.leagueCareer ? { elapsedIntervals: s.competitions.calendar!.elapsedIntervals } : {}),
     ...(s.preseason === undefined ? {} : { preseason: s.preseason }),
     squad: s.squad.map((p) => ({
-      id: p.id, name: p.name, age: p.age, xp: p.xp ?? 0, level: p.level ?? 1,
+      id: p.id, name: p.name, age: p.age, xp: p.xp ?? 0, level: p.level ?? 1, unspent: p.unspentPoints ?? 0,
       stats: { ...p.stats }, injuredWeeks: p.injuredWeeks, suspendedWeeks: p.suspendedWeeks ?? 0,
     })),
     finance: s.finance.map((f) => ({ season: f.season, lines: Object.fromEntries(FINANCE_LINES.map((l) => [l, f[l]])) as Record<FinanceLine, number> })),
@@ -250,6 +252,18 @@ export function sidelineLines(v: Pick<WeekSummary, 'injuries' | 'bans' | 'back'>
 /** "+$1,234" / "-$1,234". */
 export const fmtSigned = (n: number): string => `${n > 0 ? '+' : ''}${fmtMoney(n)}`;
 
+export interface WeekStart {
+  title: string;
+  net: number;
+  payments: readonly ClubLoopPayment[];
+  levelUps: WeekSnapshot['squad'];
+}
+
+export function weekLevelUps(before: WeekSnapshot, after: WeekSnapshot): WeekStart['levelUps'] {
+  const oldLevels = new Map(before.squad.map(p => [p.id, p.level]));
+  return after.squad.filter(p => p.level > (oldLevels.get(p.id) ?? p.level));
+}
+
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
 /** Should the card show now? Pure over what the page reports, for unit tests. */
@@ -366,9 +380,10 @@ export function fatigueCrossingLines(before: GameState, after: GameState): strin
  * switching it back on never shows weeks it was off for. `onAdvance` is the
  * HUD's Advance Week (pending decisions still ask first). Returns unsubscribe.
  */
-export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: GameState) => number | null; onPick?: () => void }): { pending: () => boolean; destroy: () => void } {
+export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: GameState) => number | null; onPick?: () => void; onClubWeek?: (week: WeekStart) => void }): { pending: () => boolean; destroy: () => void } {
   const snap = (): WeekSnapshot => weekSnapshot(getState(), opts.runwayWeeks(getState()));
   let before = snap();
+  let payments: ClubLoopPayment[] = [];
   let fatigueState = getState();
   let installation = stateInstallation();
   const pendingFatigue = new Set<string>();
@@ -380,12 +395,17 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
   const tryShow = (): void => {
     if (!due) return;
     const s = getState();
-    if (s.settings.weekSummary === false) {
+    if (s.settings.weekSummary === false || s.sacked) {
       due = false;
       before = snap();
       settledFatigue.clear();
+      payments = [];
+      if (poll) clearInterval(poll);
+      poll = undefined;
       return;
     }
+    const clubLoop = clubLoopOn(s);
+    if (clubLoop && document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
     const can = summaryCanShow({
       due,
       enabled: true,
@@ -394,7 +414,7 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
       held: weekHeld(),
       matchOnScreen: typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS),
       dialog: dialogOpen(),
-      screen: activeScreen() !== null,
+      screen: activeScreen() !== null || (clubLoop && !!document.querySelector('.nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]')),
       tutorial: isTutorialActive(),
     });
     if (!can) return;
@@ -402,8 +422,14 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
     due = false;
     if (poll) clearInterval(poll);
     poll = undefined;
-    if (weeksBetween(before, after) <= 0) { before = after; return; }
+    if (weeksBetween(before, after) <= 0 && !payments.length) { before = after; return; }
     const summary = weekSummary(before, after);
+    if (clubLoop) {
+      opts.onClubWeek?.({ title: `Week ${after.week}`, net: summary.net, payments, levelUps: weekLevelUps(before, after) });
+      payments = [];
+      before = after;
+      return;
+    }
     if (settledFatigue.size) summary.fatigueCrossings = [...settledFatigue];
     settledFatigue.clear();
     openWeekSummary(summary, {
@@ -419,6 +445,7 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
     if (timer) clearTimeout(timer);
     timer = setTimeout(tryShow, 0);
   };
+  const offPaid = bus.on('clubLoop:paid', payment => payments.push(payment));
   const offWeek = bus.on('week:advanced', () => {
     for (const line of pendingFatigue) settledFatigue.add(line);
     pendingFatigue.clear();
@@ -432,9 +459,14 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
   const offState = bus.on('state:changed', state => {
     if (installation !== stateInstallation()) {
       installation = stateInstallation();
+      due = false;
+      payments = [];
+      before = snap();
+      if (poll) clearInterval(poll);
+      poll = undefined;
       pendingFatigue.clear();
       settledFatigue.clear();
-    } else {
+    } else if (state.cardWeek) {
       for (const line of fatigueCrossingLines(fatigueState, state)) pendingFatigue.add(line);
     }
     fatigueState = state;
@@ -442,8 +474,9 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
   });
   const offBlocked = bus.on('week:blocked', () => pendingFatigue.clear());
   return {
-    pending: () => due && getState().settings.weekSummary !== false,
+    pending: () => due && !clubLoopOn(getState()) && getState().settings.weekSummary !== false,
     destroy: () => {
+      offPaid();
       offWeek();
       offState();
       offBlocked();

@@ -28,7 +28,7 @@ it('warns only before crossing an open unentered deadline, for single and multi-
 it('suppresses registered and declined entries, but a cancelled booking is offered again', () => {
   let s = state(4);
   const camp = currentSkillsCamp(s)!;
-  const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: s.squad[0]!.id, focus: 'balanced' });
+  const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: s.squad[0]!.id, focus: null });
   if (!booked.ok) throw Error(booked.message);
   expect(ids(booked.state)).toEqual([]);
   const cancel = changeCampBooking(booked.state, camp.id, 1, {kind: 'cancel'});

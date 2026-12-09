@@ -13,7 +13,7 @@ import {
 } from '../data/playerAssignments';
 import { shownStats } from '../data/player';
 import { isFieldable, LINEUP_SLOTS, resolveLineup } from './lineup';
-import { injuryRecoveryPerWeek, levelPointSpendMode } from './training';
+import { spendsPointsMyself, injuryRecoveryPerWeek, levelPointSpendMode } from './training';
 import { applyCampAward, campTrainingFoci } from './assignmentTraining';
 
 export type CampAction = { kind: 'book'; participantId: string; focus: TrainingFocus | null } | { kind: 'cancel' };
@@ -163,7 +163,7 @@ export function changeCampBooking(state: GameState, offerId: string, revision: n
   const projection = projectCampDeparture(state, action);
   if (projection.reason) return refuse('ineligible', projection.reason);
   const player = state.squad.find((p) => p.id === action.participantId)!;
-  const manual = levelPointSpendMode(state.settings.spendPointsMyself) === 'manual';
+  const manual = levelPointSpendMode(spendsPointsMyself(state.settings)) === 'manual';
   if (manual ? action.focus !== null : !action.focus || !campTrainingFoci(player).includes(action.focus))
     return refuse('focus', 'Choose an available training focus for the current spending mode.');
   return {
@@ -201,7 +201,7 @@ export function completeCamp(state: GameState): GameState {
   const { player, receipt } = applyCampAward(participant, {
     ...(r.booking.focus ? { campFocus: r.booking.focus } : {}),
     clubFocus: state.training.focus,
-    mode: levelPointSpendMode(state.settings.spendPointsMyself)
+    mode: levelPointSpendMode(spendsPointsMyself(state.settings))
   });
   const awardBasis = {
     age: participant.age,

@@ -9,7 +9,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
-import { applyMatchXp, xpBonusFacilities } from './training';
+import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
@@ -255,7 +255,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: applyMatchXp(applyMatchStats(getState().squad, sim.events, PLAYER_ID, playedIds, getState().season, participantIds),
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus, getState().settings.spendPointsMyself === true),
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus, spendsPointsMyself(getState().settings)),
   });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);

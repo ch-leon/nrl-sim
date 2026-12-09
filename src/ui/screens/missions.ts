@@ -62,7 +62,7 @@ export interface OfferView {
   /** "One of your best nine", or for The Long Lunch "Your best player". */
   who: string;
   away: string;
-  /** Smarts for the bus, Snags for a lunch; null when free. */
+  /** Electrolytes for the bus, Snags for a lunch; null when free. */
   price: { currency: ClubCurrency; amount: number } | null;
   back: string;
   /** "Week 9 · 3 weeks left", or "This week · last chance". */
@@ -479,7 +479,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
           ? preview.matches.map(m => el('span', { class: 'nrl-missions-match', text: `Week ${m.week} · ${m.label}`, attrs: { 'data-confirm-match': m.id } }))
           : ['No matches'])),
         line('Back for', 'data-confirm-back', `Week ${preview.backWeek}`),
-        // The price and the Smarts left share a line, so a short phone at large text shows every line at once.
+        // The price and the Electrolytes left share a line, so a short phone at large text shows every line at once.
         // A lunch and Show and Tell are priced in Snags, so their line counts Snags.
         line('Price', 'data-confirm-price', ...(paid ? [currencyAmount(paid.currency, paid.amount)] : ['Free']),
           el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount(paid?.currency ?? 'smarts', preview.balanceAfter[paid?.currency ?? 'smarts']), ' left')),
@@ -491,7 +491,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     go.focus();
   }
 
-  /** CALL HOME: its own confirm. Back for the next match, nothing comes back, the Smarts stay spent. */
+  /** CALL HOME: its own confirm. Back for the next match, nothing comes back, the Electrolytes stay spent. */
   function callHome(): void {
     message = '';
     const captured = captureCallHomePreview();
@@ -519,7 +519,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
         preview.snagsPaid
           ? line('Snags', 'data-call-snags', currencyAmount('snags', preview.snagsPaid),
             preview.missionId === 'longLunch' ? ' paid, not refunded. That sponsor’s lunch is used up' : ' paid, not refunded')
-          : line('Smarts', 'data-call-smarts', ...(preview.smartsPaid ? [currencyAmount('smarts', preview.smartsPaid), ' paid, not refunded'] : ['None paid']))),
+          : line('Electrolytes', 'data-call-smarts', ...(preview.smartsPaid ? [currencyAmount('smarts', preview.smartsPaid), ' paid, not refunded'] : ['None paid']))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancelButton(), go)), { region: true, class: 'nrl-drills-modal' });
     go.focus();
