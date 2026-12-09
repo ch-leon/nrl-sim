@@ -11,9 +11,8 @@ import { PENALTY } from '../../src/match/league/penalties';
 import { BENCH } from '../../src/match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/league/presets';
 import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
-import { TRAINING_FOCUS } from '../../src/config';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
-import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES } from '../../src/config';
+import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, PROGRESSION, SET_TACKLES } from '../../src/config';
 import { createNewGame, newCardWeek, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
@@ -43,9 +42,17 @@ describe('GUIDE_PAGES', () => {
     const tactics = GUIDE_PAGES.find((p) => p.id === 'tactics')!;
     const text = tactics.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
     for (const p of [...ATTACK_PRESETS, ...DEFENCE_PRESETS]) expect(text).toContain(`${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`);
-    expect(text).toContain(`×${TRAINING_FOCUS.ON}`);
-    expect(text).toContain(`×${TRAINING_FOCUS.OFF}`);
+    expect(text).toContain('When points are spent automatically');
+    expect(text).toContain('Balanced spends each point on the rating with the most room');
     expect(text).toContain('On the Pitch, open Roles to choose a starter as Captain or Goal-kicker.');
+  });
+
+  it('explains XP and stat points on the Squad page and facility XP on Grounds', () => {
+    const pageText = (id: string) => guidePage(id).sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
+    const squad = pageText('squad');
+    expect(squad).toContain(`Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point`);
+    expect(squad).toContain('Spend points myself');
+    expect(pageText('grounds')).toContain(`combined cap of +${PROGRESSION.FACILITY_XP_CAP * 100}%`);
   });
 
   it('the Ladder page quotes golden point from the rule', () => {

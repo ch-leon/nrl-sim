@@ -1901,6 +1901,7 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 .nrl-summary-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); font-size: 0.8125rem; }
 .nrl-summary-sec h3 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; }
 .nrl-summary-sec p { margin: 0; line-height: 1.35; color: var(--nrl-text); overflow-wrap: anywhere; }
+.nrl-summary-more summary { min-height: 44px; align-content: center; color: var(--nrl-accent); cursor: pointer; }
 .nrl-summary-ln { display: flex; justify-content: space-between; gap: 8px; }
 .nrl-summary-val { font-family: var(--nrl-f-num); font-size: 0.75rem; text-align: right; }
 .nrl-summary-ln > .nrl-summary-val:not(.nrl-summary-up):not(.nrl-summary-down):not(.nrl-summary-out) { color: var(--nrl-text-2); }

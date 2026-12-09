@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
+
 - **Full-time ladder.** Full time shows your club's League ladder move beside the result on a landscape
   phone, with movement tags and a cue when you cross the finals line. Narrow screens
   keep the ladder chip, and reduced motion fades in the settled standings.
