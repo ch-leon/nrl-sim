@@ -7,6 +7,7 @@ import { bus, type Events } from '../../src/core/events';
 import { __setStorage, installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem,
   retryPendingLeagueSave, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { FIXED_GROUNDS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { bootNativeMirror } from '../../src/core/storage/native';
 import * as native from '../../src/core/storage/nativeCheckpoint';
@@ -14,11 +15,11 @@ import { fileForKey, type NativeFiles } from '../../src/core/storage/nativeMirro
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
 import { addFacility, spendMoney } from '../../src/data/club';
-import { CHALLENGE_RATINGS, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
-import { advanceChallengeProgress, challengeCheckpoint, challengeClashRoll, initialChallengeProgress, replayChallenge, resolveChallengeAction } from '../../src/systems/individualChallengeEngine';
+import { CHALLENGE_RATINGS, LEGACY_CHALLENGE_RULE_VERSION, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
+import { advanceChallengeProgress, initialChallengeProgress, resolveSeededChallengeAction } from '../../src/systems/individualChallengeEngine';
 import { validateIndividualChallenges } from '../../src/systems/individualChallengeEvidence';
 import { createChallengePolicy } from '../../src/systems/individualChallengePolicy';
-import { challengeEngines } from '../../src/data/individualChallenges';
+import { challengeEngines, contestCheckpoint } from '../../src/data/individualChallenges';
 import { registerAllSystems, advanceWeekAsTapped } from '../../src/qa/soak';
 import { confirmPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { signPlayer } from '../../src/systems/freeagency';
@@ -514,18 +515,20 @@ it('rejects invalid completed actor snapshots even when every roll, policy choic
     const r = structuredClone(completed);
     const contest = r.contest!;
     alter(contest.actor);
-    const policy = createChallengePolicy(contest.edition,contest.actor);
+    const engine = challengeEngines[contest.engineVersion]!;
+    const policy = createChallengePolicy(contest.edition, contest.actor, engine.policyVersion);
     let progress = initialChallengeProgress(contest.actor);
     contest.titleProbability = policy.evaluate(progress).titleProbability;
     contest.clashes = [];
     while (!progress.result) {
-      const checkpoint = challengeCheckpoint(contest.edition,contest.actor,progress)!;
-      const clash = resolveChallengeAction(checkpoint,policy.choose(progress)!.call,challengeClashRoll(contest.eventSeed,progress.clashIndex));
+      const checkpoint = contestCheckpoint({ ...contest, progress })!;
+      const call = policy.choose(progress, checkpoint.opponentEnergy)!.call;
+      const clash = resolveSeededChallengeAction(checkpoint, call, contest.eventSeed, engine.version);
       contest.clashes.push(clash);
       progress = advanceChallengeProgress(progress,clash);
     }
     contest.progress = progress;
-    expect(replayChallenge(contest.edition,contest.actor,contest.eventSeed,contest.clashes),label).toEqual(progress);
+    expect(engine.replay(contest.edition,contest.actor,contest.eventSeed,contest.clashes),label).toEqual(progress);
     expect(validateIndividualChallenges([r],c,ctx),label).toBe('challenge replay');
   }
 });
@@ -607,10 +610,11 @@ it('reproduces a confirmed finish with manual or one-at-a-time auto coaching acr
   for (const auto of [false,true]) {
     install(original);
     if (auto) expect((await confirmChallengeAction(select({kind:'set-auto',enabled:true}))).ok).toBe(true);
-    const policy = createChallengePolicy(batch.edition,batch.actor);
+    const policy = createChallengePolicy(batch.edition, batch.actor, challengeEngines[batch.engineVersion]!.policyVersion);
     for (const expected of batch.clashes) {
       const contest = record().contest!;
-      const action: ChallengeAction = auto ? {kind:'auto-clash'} : {kind:'call',call:policy.choose(contest.progress)!.call};
+      const action: ChallengeAction = auto ? {kind:'auto-clash'}
+        : {kind:'call',call:policy.choose(contest.progress, contestCheckpoint(contest)!.opponentEnergy)!.call};
       expect((await confirmChallengeAction(select(action))).ok).toBe(true);
       const restored = loadSlot();
       if (restored.status !== 'ok') throw Error('The committed clash did not reload.');
@@ -668,4 +672,32 @@ describe('Mick’s one-off derby camp', () => {
     expect(migrateState(JSON.parse(JSON.stringify(getState()))).ok).toBe(true);
     expect(challengeQualified(getState())).toBe(false);
   },45000);
+});
+
+it('upgrades a v35 contest mid-duel and finishes its original rules from the saved prefix', () => {
+  const state = coaching();
+  const contest = currentIndividualChallenge(state, 'showground')!.contest!;
+  const legacy = challengeEngines[LEGACY_CHALLENGE_RULE_VERSION]!;
+  contest.engineVersion = legacy.version;
+  contest.policyVersion = legacy.policyVersion;
+  contest.titleProbability = createChallengePolicy(contest.edition, contest.actor, legacy.policyVersion)
+    .evaluate(contest.progress).titleProbability;
+  const original = checked(changeChallenge(state, 'showground', { kind: 'call', call: 'angle' }));
+  const raw = fixture(6);
+  const saved = {
+    ...raw,
+    version: 35,
+    competitions: { ...raw.competitions!, individualChallenges: original.competitions!.individualChallenges },
+  };
+  const restored = migrateState(saved);
+  if (!restored.ok) throw Error(restored.message);
+  expect(restored.state.version).toBe(SAVE_VERSION);
+  expect(restored.state.competitions?.individualChallenges).toEqual(original.competitions!.individualChallenges);
+  const finished = checked(changeChallenge(restored.state, 'showground', { kind: 'finish' }));
+  const result = currentIndividualChallenge(finished, 'showground')!.contest!;
+  expect(result.engineVersion).toBe(LEGACY_CHALLENGE_RULE_VERSION);
+  expect(result.clashes[0]).toEqual(currentIndividualChallenge(original, 'showground')!.contest!.clashes[0]);
+  expect(legacy.replay(result.edition, result.actor, result.eventSeed, result.clashes)).toEqual(result.progress);
+  expect(migrateState({ ...coaching(), version: FIXED_GROUNDS_SAVE_VERSION }).ok).toBe(false);
+  expect(migrateState(finished).ok).toBe(true);
 });

@@ -1,10 +1,11 @@
 // One annual edition has one durable record. Rebooking replaces a pre-departure cancellation.
-import type { ChallengeActor, ChallengeClash, ChallengeEdition, ChallengeEditionId, ChallengeProgress } from './individualChallengeRules';
-import { CHALLENGE_EDITIONS, CHALLENGE_RULE_VERSION } from './individualChallengeRules';
+import type { ChallengeActor, ChallengeClash, ChallengeEdition, ChallengeEditionId, ChallengeProgress, ChallengeRuleVersion } from './individualChallengeRules';
+import { CHALLENGE_EDITIONS, DUEL_CHALLENGE_RULE_VERSION, LEGACY_CHALLENGE_RULE_VERSION } from './individualChallengeRules';
 import type { CompetitionCareerState } from './competition';
 import type { CampAwardBasis } from './playerAssignments';
 import type { CampAwardReceipt } from '../systems/assignmentTraining';
-import { replayChallenge } from '../systems/individualChallengeEngine';
+import { challengeCheckpoint, duelRivalEnergy, replayChallenge } from '../systems/individualChallengeEngine';
+import { DUEL_CHALLENGE_POLICY_VERSION, LEGACY_CHALLENGE_POLICY_VERSION, type ChallengePolicyVersion } from '../systems/individualChallengePolicy';
 
 export type ChallengeCommandStamp = { kind: 'set-auto'; at: number; enabled: boolean }
   | { kind: 'call' | 'auto-clash' | 'finish'; at: number };
@@ -48,13 +49,30 @@ export const challengeRound = (edition: ChallengeEditionId) => edition === 'show
 
 /** Keep a version's replay proof even when later builds retire its coaching commands. */
 export interface ChallengeEngineVersion {
+  readonly version: ChallengeRuleVersion;
+  readonly policyVersion: ChallengePolicyVersion;
   readonly status: 'active' | 'retired';
   readonly editions: typeof CHALLENGE_EDITIONS;
   readonly replay: typeof replayChallenge;
 }
 export const challengeEngines: Readonly<Record<number, ChallengeEngineVersion>> = {
-  [CHALLENGE_RULE_VERSION]: {status:'active', editions:CHALLENGE_EDITIONS, replay:replayChallenge},
+  [LEGACY_CHALLENGE_RULE_VERSION]: {
+    version: LEGACY_CHALLENGE_RULE_VERSION, policyVersion: LEGACY_CHALLENGE_POLICY_VERSION,
+    status: 'active', editions: CHALLENGE_EDITIONS, replay: replayChallenge,
+  },
+  [DUEL_CHALLENGE_RULE_VERSION]: {
+    version: DUEL_CHALLENGE_RULE_VERSION, policyVersion: DUEL_CHALLENGE_POLICY_VERSION,
+    status: 'active', editions: CHALLENGE_EDITIONS,
+    replay: (edition, actor, seed, clashes) => replayChallenge(edition, actor, seed, clashes, DUEL_CHALLENGE_RULE_VERSION),
+  },
 };
+
+/** The next public decision can use energy from the clash already revealed. */
+export function contestCheckpoint(contest: ChallengeContest) {
+  const { edition, actor, progress, engineVersion, clashes } = contest;
+  const energy = engineVersion === DUEL_CHALLENGE_RULE_VERSION ? duelRivalEnergy(progress, clashes[progress.clashIndex - 1]) : undefined;
+  return challengeCheckpoint(edition, actor, progress, energy);
+}
 
 export function challengeFixture(c: CompetitionCareerState, season: number, clubId: string, edition: ChallengeEditionId) {
   const league = c.instances.find(i => i.season === season && i.definition.format.kind === 'league' && i.entrantIds.includes(clubId));

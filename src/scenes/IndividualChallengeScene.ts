@@ -4,21 +4,28 @@ import { drawSpectator } from '../art/match/crowd';
 import { resolveKits } from '../art/match/kitClash';
 import { drawPlayerShadow } from '../art/match/props';
 import { appearanceFor } from '../art/prototype/player';
+import { mix, noise2 } from '../art/pixel';
+import { initAudio, type SfxName } from '../fx/audio';
 import { contactLayout } from '../match/view/contactLayout';
+import { reducedMotion } from '../match/view/impact';
 import { bindChallengeLane, type ChallengeLane } from '../ui/challengeLane';
-import { CLASH_DURATION, LANE_MARKER, clashFrame, waitingFrame } from './individualChallengePresentation';
+import { CLASH_DURATION, LANE_MARKER, clashFrame, waitingFrame, type LaneBurst, type LaneFrame } from './individualChallengePresentation';
 import { MatchArtRegistry } from './matchArt';
 import { MatchActor, MatchContactLayer, PlayerFrameCache } from './matchPlayers';
 
 const KEY = 'IndividualChallenge';
-interface Playback { lane: ChallengeLane; paused: boolean; finished: boolean }
+const MOVE_REVEAL_MS = 650;
+const SCORE_LINE_WIDTH = 4;
+interface Playback { lane: ChallengeLane; paused: boolean; revealed: boolean; finished: boolean }
+interface Fan { sprite: Phaser.GameObjects.Image; y: number; idle: string; cheer: string }
+const SOUNDS: Record<LaneBurst['kind'], SfxName> = { step: 'whoosh', wrap: 'tackle', hit: 'tackleBig' };
 
 /** A mounted dialog owns one scene. Closing it, including during a queued Phaser
  * start, revokes that ownership before any completion can reach the next screen. */
 export function bindIndividualChallengeGame(game: Phaser.Game): void {
   let owner: Playback | null = null;
   bindChallengeLane(lane => {
-    const playback: Playback = { lane, paused: false, finished: false };
+    const playback: Playback = { lane, paused: false, revealed: false, finished: false };
     owner = playback;
     game.scene.start(KEY, { playback, current: () => owner === playback });
     game.scene.bringToTop(KEY);
@@ -41,6 +48,11 @@ export class IndividualChallengeScene extends Phaser.Scene {
     carrier: MatchActor;
     defender: MatchActor;
     contact: MatchContactLayer;
+    fans: Fan[];
+    dust: Phaser.GameObjects.Graphics;
+    line: Phaser.GameObjects.Graphics;
+    reduced: boolean;
+    lastBurst: LaneBurst['kind'] | null;
   } | null = null;
   private elapsed = 0;
 
@@ -50,9 +62,11 @@ export class IndividualChallengeScene extends Phaser.Scene {
     // Phaser retains settings.data between starts. Only the live session should
     // hold a dialog, its callbacks, or its scene textures.
     this.sys.settings.data = {};
-    this.elapsed = 0;
     if (!current()) return;
+    this.cameras.main.setBackgroundColor('#26392f');
     const { lane } = playback;
+    // Let the saved picks register on the scoreboard while the athletes wait.
+    this.elapsed = lane.clash ? -MOVE_REVEAL_MS : 0;
     const art = new MatchArtRegistry(this);
     const kits = resolveKits({clubId: lane.clubId, colors: lane.colors}, {clubId: 'showground-crew', colors:['#b83e36', '#fff2be']});
     const look = (who: string) => appearanceFor(who, who === lane.playerId ? lane.position : who === 'danny' ? 'winger' : 'prop');
@@ -63,8 +77,9 @@ export class IndividualChallengeScene extends Phaser.Scene {
       // MatchScene's registry also outlives display-list shutdown by a tick.
       setTimeout(() => art.destroy(), 0);
     });
-    this.paintShowground(art, kits.home.jersey);
-    const shadow = art.texture('duel-shadow', drawPlayerShadow('day'));
+    const late = lane.editionId === 'invitational';
+    const fans = this.paintShowground(art, kits.home.jersey, late);
+    const shadow = art.texture('duel-shadow', drawPlayerShadow(late ? 'night' : 'day'));
     const club = new MatchActor(this, art, cache, 'home', 0, lane.playerId, shadow, kits.rings.home, 'solid');
     const rival = new MatchActor(this, art, cache, 'away', 0, lane.opponentId, shadow, kits.rings.away, 'dashed');
     this.active = {
@@ -72,58 +87,124 @@ export class IndividualChallengeScene extends Phaser.Scene {
       carrier: lane.role === 'carry' ? club : rival,
       defender: lane.role === 'carry' ? rival : club,
       contact: new MatchContactLayer(this, art, kits, look),
+      fans, dust: this.add.graphics().setDepth(115),
+      line: this.add.graphics().setDepth(-99_000).fillStyle(0xffffc8, .46)
+        .fillRect(LANE_MARKER - SCORE_LINE_WIDTH / 2, 56, SCORE_LINE_WIDTH, 53).setVisible(false),
+      reduced: reducedMotion(), lastBurst: null,
     };
     this.update(0, 0);
   }
 
-  private paintShowground(art: MatchArtRegistry, homeColor: number): void {
+  private paintShowground(art: MatchArtRegistry, homeColor: number, late: boolean): Fan[] {
     const g = this.add.graphics().setDepth(-100000);
     const rect = (color: number, x: number, y: number, w: number, h: number) => g.fillStyle(color).fillRect(x, y, w, h);
-    rect(0xa6dccc, -1200,-600,2600,640);
-    // Distant hills, striped canvas booths and picnic spectators.
-    for (let x = -220; x < 450; x += 50) {
-      g.fillStyle(0x79b6a3).fillTriangle(x-20,43,x+12,8,x+58,43);
-      rect(0xd7ac71,x,29,37,21);
-      g.fillStyle(0xc86955).fillTriangle(x-4,31,x+18,13,x+40,31);
-      g.fillStyle(0xffda9b).fillTriangle(x+4,31,x+18,13,x+13,31);
-      g.fillStyle(0xffda9b).fillTriangle(x+23,31,x+18,13,x+32,31);
-      rect(0x645446,x+7,36,23,8);
+    const sky = late ? 0x28364e : 0x92c7c3;
+    const horizon = late ? 0xb77f72 : 0xf9dfab;
+    const grass = late ? 0x5a875c : 0x759850;
+    rect(sky, -1200, -600, 2600, 654);
+    for (let y = 4; y < 44; y += 3) rect(mix(sky, horizon, (y - 3) / 43), -1200, y, 2600, 3);
+    for (let x = -300; x < 510; x += 5) {
+      const hill = 25 + Math.round(8 * Math.sin(x * .042) + 4 * Math.cos(x * .089));
+      const ridge = 34 + Math.round(5 * Math.sin(x * .063));
+      rect(late ? 0x545671 : 0x84a28a, x, hill, 5, 54 - hill);
+      rect(late ? 0x354c55 : 0x56796a, x, ridge, 5, 54 - ridge);
     }
-    for (let i=0; i<16; i++) {
-      const key = art.texture('duel-fan-'+i, drawSpectator([homeColor,0xe2b04c,0xa64b44,0x3c7890][i%4]!, i%6, 'front', i%4===1 ? 2 : 0));
-      this.add.image(i*16-20,50+(i%3),key).setOrigin(.5,1).setDepth(-95000);
+    // Canvas booths behind the rope rail, with warm lamps at the Invitational.
+    for (let x = -260; x < 500; x += 70) {
+      const roof = x % 3 === 0 ? 0x387481 : 0xa64a3d;
+      rect(0x4b433b, x, 33, 41, 21);
+      rect(0xb69e7d, x + 1, 36, 3, 18);
+      rect(0xc2a782, x + 36, 36, 4, 18);
+      g.fillStyle(roof).fillTriangle(x - 5, 35, x + 19, 18, x + 47, 35);
+      g.fillStyle(0xeed2a1).fillTriangle(x + 4, 35, x + 19, 18, x + 14, 35)
+        .fillTriangle(x + 23, 35, x + 19, 18, x + 35, 35);
+      rect(roof, x - 5, 35, 52, 3);
+      if (late) rect(0xffcd7b, x + 17, 38, 5, 3);
     }
-    rect(0x678a59,-1200,51,2600,650);
-    rect(0x78a768,-1200,55,2600,48);
-    for (let x=-280; x<500; x+=20) {
-      rect(0x7eab6b,x,55,10,48);
-      rect(0x426949,x+2,98,4,1);
-      rect(0x9ac583,x+7,65,2,1);
+    const shirts = [homeColor, 0xb96143, 0xd5aa55, 0x497c9c, 0xcbb89a];
+    const fans = Array.from({ length: 30 }, (_, i) => {
+      const x = i * 16 - 130 + (i % 4);
+      const y = 52 - (i % 3);
+      const shirt = shirts[i % shirts.length]!;
+      const idle = art.texture('duel-fan-' + i, drawSpectator(shirt, i % 6, 'front', i % 5 === 0 ? 2 : 0));
+      const cheer = art.texture('duel-cheer-' + i, drawSpectator(shirt, i % 6, 'front', i % 3 === 0 ? 5 : 1));
+      return { sprite: this.add.image(x, y, idle).setOrigin(.5, 1).setDepth(-99_900), idle, cheer, y };
+    });
+    rect(mix(grass, 0x273d36, .45), -1200, 53, 2600, 650);
+    rect(grass, -1200, 57, 2600, 51);
+    rect(mix(grass, 0xd2bd62, .14), LANE_MARKER, 57, 1200, 51);
+    for (let x = -300; x < 510; x += 24) {
+      rect(mix(grass, 0xe3d690, .13), x, 57, 12, 51);
+      rect(0xc7c68b, x, 59, 1, 3);
+      rect(0xc7c68b, x, 104, 1, 3);
     }
-    rect(0xffeab0,LANE_MARKER,56,2,46);
-    rect(0xe7c762,LANE_MARKER+2,56,2,46);
-    // Paired marker pennants remain visible above the tackle pile.
-    for (const y of [54,104]) {
-      rect(0x60452e,LANE_MARKER,y-14,2,15);
-      g.fillStyle(0xffbe42).fillTriangle(LANE_MARKER+2,y-16,LANE_MARKER+12,y-13,LANE_MARKER+2,y-9);
+    for (let i = 0; i < 1400; i++) {
+      const x = -300 + Math.floor(810 * noise2(i, 5));
+      const y = 57 + Math.floor(51 * noise2(i, 9));
+      rect(mix(grass, i % 2 ? 0x425938 : 0xd7c47d, .35), x, y, i % 4 + 1, 1);
     }
-    for (const y of [52,104]) {
-      rect(0x6c4e38,-700,y,1600,3);
-      rect(0xe6ce9e,-700,y,1600,1);
-      for (let x=-240; x<450; x+=32) {
-        rect(0x654b37,x,y-4,3,10);
-        rect(0xa98250,x,y-5,2,8);
+    rect(0xffe3a2, LANE_MARKER - 1, 56, 2, 53);
+    rect(0xcfab67, LANE_MARKER + 1, 56, 1, 53);
+    for (const y of [54, 110]) {
+      rect(0x594238, -1200, y, 2600, 3);
+      rect(0xe6ce9e, -1200, y, 2600, 1);
+      for (let x = -300; x < 510; x += 31) {
+        rect(0x634733, x, y - 4, 3, 10);
+        rect(0xb89168, x, y - 5, 2, 8);
       }
     }
-    const sign = this.add.graphics().setDepth(-94000);
-    sign.fillStyle(0x564336).fillRect(LANE_MARKER-12,44,27,9);
-    sign.fillStyle(0xffe39b);
-    drawText('SCORE',(x,y)=>sign.fillRect(LANE_MARKER-8+x,46+y,1,1));
-    for (let x=-240; x<450; x+=12) {
-      const y=9+Math.round(Math.sin(x*.012)*3);
-      rect(0x785645,x,y,13,1);
-      g.fillStyle([0xad413f,0xe7b54c,0x3f7a85][Math.abs(x/12)%3]!).fillTriangle(x+1,y+1,x+10,y+1,x+6,y+9);
+    const sign = this.add.graphics().setDepth(-99_800);
+    sign.fillStyle(0x402c26).fillRect(LANE_MARKER - 13, 42, 27, 13);
+    sign.fillStyle(0x9a6947).fillRect(LANE_MARKER - 12, 43, 25, 10);
+    sign.fillStyle(0xffedbd);
+    drawText('MARK', (x, y) => sign.fillRect(LANE_MARKER - 7 + x, 45 + y, 1, 1));
+    for (let x = -300; x < 510; x += 12) {
+      const y = 10 + Math.round(Math.sin(x * .037) * 3);
+      rect(late ? 0x5d5654 : 0x766450, x, y, 13, 1);
+      g.fillStyle([0xad413f, 0xe7b54c, 0x3f7a85][Math.abs(x / 12) % 3]!).fillTriangle(x + 1, y + 1, x + 10, y + 1, x + 6, y + 9);
     }
+    return fans;
+  }
+
+  private paintEffects(frame: LaneFrame, active: NonNullable<IndividualChallengeScene['active']>): void {
+    const burst = frame.burst;
+    active.dust.clear();
+    if (burst) {
+      const { kind, x, y, age } = burst;
+      const t = age / (kind === 'step' ? 220 : 300);
+      const power = kind === 'hit' ? 1 : .65;
+      const g = active.dust;
+      if (!active.reduced) {
+        // Grass and dirt peel out at boot level while two bright strokes pick out the shoulder.
+        for (let i = 0; i < 18; i++) {
+          const drift = (noise2(i, 6) - .5) * 76 * t * power - (kind === 'step' ? 14 * t : 0);
+          const lift = 4 * t * (1 - t) * (3 + 15 * noise2(i, 8)) * power;
+          g.fillStyle(i % 3 === 0 ? 0xe6cd8e : i % 3 === 1 ? 0xbba36e : 0xd3d89a, 1 - t);
+          g.fillRect(Math.round(x + drift), Math.round(y - lift + (i % 4)), i % 3 + 1, i % 2 + 1);
+        }
+        if (kind === 'hit' && age < 125) {
+          g.lineStyle(1, 0xffe7b0, 1 - age / 125);
+          const height = 5 + age / 20;
+          g.lineBetween(x + 4, y - 20, x + 10 + height, y - 21 - height);
+          g.lineBetween(x + 7, y - 17, x + 14 + height, y - 16);
+          g.lineBetween(x - 5, y - 22, x - 6 - height, y - 22 - height);
+        }
+      }
+      if (active.lastBurst !== kind) {
+        active.lastBurst = kind;
+        initAudio().playSfx(SOUNDS[kind], { gain: kind === 'step' ? .55 : .85, vary: true });
+      }
+    }
+    // The stands react in a wave through the hit, then settle for the result.
+    const result = !!frame.settled && active.playback.lane.clash?.score !== 0;
+    for (const [i, fan] of active.fans.entries()) {
+      const cheer = (burst?.kind === 'hit' || result) && (i % 4 === 0 || i % 5 === 1);
+      const lift = cheer && !active.reduced ? 2 + Math.round(1.5 * Math.sin(this.elapsed / 50 + i)) : 0;
+      const key = cheer ? fan.cheer : fan.idle;
+      if (fan.sprite.texture.key !== key) fan.sprite.setTexture(key);
+      fan.sprite.setY(fan.y - lift);
+    }
+    active.line.setVisible(result);
   }
 
   update(_time: number, delta: number): void {
@@ -143,20 +224,32 @@ export class IndividualChallengeScene extends Phaser.Scene {
     const w = Math.round(box.width*dx), h = Math.round(box.height*dy);
     const cam = this.cameras.main;
     cam.setViewport(Math.round((box.left-bounds.left)*dx),Math.round((box.top-bounds.top)*dy),w,h);
-    cam.setZoom(Math.min(w/208,h/108)).centerOn(103,58);
-    if (!playback.paused) this.elapsed += Math.min(delta,100);
-    const frame = lane.clash ? clashFrame(lane.clash, this.elapsed)
-      : waitingFrame(lane.role === 'carry' ? lane.playerId : lane.opponentId, lane.role === 'carry' ? lane.opponentId : lane.playerId);
-    const { carrier, defender, contact } = frame;
+    if (lane.clash && !playback.paused) this.elapsed += Math.min(delta,100);
+    const frame = lane.clash ? clashFrame(lane.clash, this.elapsed, active.reduced)
+      : waitingFrame(lane.role === 'carry' ? lane.playerId : lane.opponentId, lane.role === 'carry' ? lane.opponentId : lane.playerId, lane.defence);
+    const { carrier, defender, contact, burst } = frame;
+    const hit = burst?.kind === 'hit' && !active.reduced ? Math.max(0, 1 - burst.age / 145) : 0;
+    const kick = hit ? Math.sin(burst!.age * .085) * hit * 2 : 0;
+    const focus = lane.clash && !active.reduced ? Math.min(1, Math.max(0, this.elapsed) / 620) : 0;
+    const center = (carrier.x + defender.x) / 2;
+    cam.setZoom(Math.min(w / 208, h / 108) * (1 + .13 * focus + .04 * hit))
+      .centerOn(104 + (center - 104) * .45 * focus + kick, 59 + 5 * focus + kick * .5);
     const layout = contact ? contactLayout(contact, [
       { player: contact.contact.carrier, x:carrier.x,y:carrier.y },
       { player: contact.contact.defenders[0]!, x:defender.x,y:defender.y },
     ],false) : null;
-    active.contact.paint(contact,layout,'front');
-    for (const [actor, pose] of [[active.carrier, carrier], [active.defender, defender]] as const) {
-      actor.place(pose.x,pose.y,pose.y);
+    active.contact.paint(contact, layout, 'side');
+    const athletes = [[active.carrier, carrier], [active.defender, defender]] as const;
+    for (const [i, [actor, pose]] of athletes.entries()) {
+      const feet = layout?.feet[i] ?? pose;
+      actor.place(Math.round(feet.x), Math.round(feet.y), feet.y);
       actor.setSpriteVisible(layout === null);
       if (!layout) actor.paint(pose.picture);
+    }
+    if (lane.clash) this.paintEffects(frame, active);
+    if (frame.settled && !playback.revealed) {
+      playback.revealed = true;
+      lane.onOutcome?.();
     }
     if (lane.clash && this.elapsed >= CLASH_DURATION && !playback.finished) {
       playback.finished = true;

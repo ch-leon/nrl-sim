@@ -36,3 +36,6 @@ export const BOOT_DEAL_SAVE_VERSION = 60;
 
 /** First save format whose facility coordinates use the expanded fixed grounds. */
 export const FIXED_GROUNDS_SAVE_VERSION = 61;
+
+/** First save format for head-to-head individual challenge rules. */
+export const HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION = 62;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { bindChallengeLane, type ChallengeLane } from '../../../src/ui/challengeLane';
-import { __setStorage, __unlockSaves, setActiveSlot } from '../../../src/core/save';
+import { __setStorage, __unlockSaves, migrateState, saveIfChanged, setActiveSlot } from '../../../src/core/save';
 import { beginNativeCheckpointBoot } from '../../../src/core/storage/nativeCheckpoint';
 import { NativeMirror, fileForKey } from '../../../src/core/storage/nativeMirror';
 import { changeChallenge, challengeQualified, currentIndividualChallenge, settleIndividualChallenge } from '../../../src/systems/individualChallenges';
@@ -31,7 +31,7 @@ it('shows every scored contact finishing on the correct side of the marker', () 
     const frame = clashFrame(saved, CLASH_DURATION);
     outcomes.add(saved.score);
     expect(Math.sign(frame.carrier.x - LANE_MARKER)).toBe(saved.score - 1);
-    expect(clashFrame(saved, 2200).contact?.contact.carrier.who).toBe(player.id);
+    expect(clashFrame(saved, 830).contact?.contact.carrier.who).toBe(player.id);
   }
   expect(outcomes.size).toBe(3);
 });
@@ -40,7 +40,7 @@ it('gives all six calls distinct approach paths and poses using the committed id
   for (const [index, calls] of [[0,['power','angle','controlled']],[1,['shoot','track','wrap']]] as const) {
     const paths = calls.map(call => {
       const saved = clash(index, call, 1);
-      const f = clashFrame(saved, 1300);
+      const f = clashFrame(saved, 465);
       const actual = index === 0 ? f.carrier : f.defender;
       expect(actual.picture.who).toBe(player.id);
       return JSON.stringify([actual.x,actual.y,actual.picture.movement]);
@@ -51,7 +51,7 @@ it('gives all six calls distinct approach paths and poses using the committed id
 
 beforeEach(() => stubDocument());
 afterEach(() => { closeModal(); bindChallengeLane(null); beginNativeCheckpointBoot(false); __setStorage(null); vi.unstubAllGlobals(); });
-it('publishes both editions in League, the actual entry comparison and the tie rule', () => {
+it('publishes both editions in League, the entrant details and the tie rule', () => {
   const state = challengeCareer(5);
   loadState(state);
   const cards = buildIndividualChallengeCards(state) as unknown as StubNode[];
@@ -62,7 +62,8 @@ it('publishes both editions in League, the actual entry comparison and the tie r
   const select = page.querySelector('[data-challenge-player]') as unknown as HTMLSelectElement;
   select.value = state.squad.find(p=> !p.injuredWeeks && !p.suspendedWeeks)!.id;
   select.onchange!(new Event('change'));
-  for (const term of ['Strength','Speed','Stamina','Footy IQ','Auto-coach title chance']) expect(page.words()).toContain(term);
+  for (const term of ['Strength','Speed','Stamina','Footy IQ']) expect(page.words()).toContain(term);
+  expect(page.words()).not.toMatch(/auto.coach|title chance/i);
   expect(page.querySelector('[data-fatigue-event-preview]')).toBeNull();
   closeModal();
   const invitation = openIndividualChallenge('invitational') as unknown as StubNode;
@@ -141,39 +142,64 @@ const tap = (d:StubNode, name:string) => {
   b!.click();
 };
 
+it('shows the move guide once per save and lets the coach reopen it', () => {
+  const { bytes } = installCoaching();
+  const first = opened();
+  expect(first.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(false);
+  expect(first.querySelector('[data-challenge-guide]')!.words()).toMatch(/What beats what.*Bonus carry/i);
+  first.querySelector('[data-challenge-call="angle"]')!.click();
+  expect(record().contest!.clashes).toHaveLength(0);
+  tap(first, 'help-close');
+  expect(first.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(true);
+
+  closeModal();
+  loadState(JSON.parse(bytes.get('nrl-sim-save-slot-1')!));
+  const second = opened();
+  expect(second.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(true);
+  tap(second, 'help');
+  expect(second.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(false);
+  tap(second, 'help-close');
+  expect(record().contest!.clashes).toHaveLength(0);
+});
+
 it('saves before staging, skips to the next decision and discards a callback from a closed career', async () => {
   installCoaching();
   const stages: ChallengeLane[] = [];
   bindChallengeLane(lane=>{ stages.push(lane); return {pause:()=>{},close:()=>{}}; });
   const d = opened();
+  tap(d,'help-close');
   expect(stages.filter(l=>l.clash)).toHaveLength(0);
+  expect(d.querySelector('[data-challenge-defence]')).toBeNull();
+  expect(d.querySelector('[data-challenge-watch]')).toBeNull();
+  expect(d.querySelector('[data-challenge-options]')).toBeNull();
+  expect(d.querySelector('.duel-choices')!.children.map(choice => choice.textContent)).toEqual(['Power through', 'Sidestep', 'Late fend']);
+  expect(d.querySelector('[data-challenge-dialog]')!.words()).not.toMatch(/energy|Compare athletes/);
   d.querySelector('[data-challenge-call="angle"]')!.click();
+  expect(d.querySelector('[data-challenge-defence]')).toBeNull();
   const week = getState().week;
-  tap(d,'watch');
   await vi.waitFor(()=>expect(d.querySelector('[data-challenge-skip]')).not.toBeNull());
   const saved = record().contest!.clashes[0]!;
+  expect(d.querySelector('[data-challenge-attack]')!.getAttribute('data-challenge-attack')).toBe('angle');
+  expect(d.querySelector('[data-challenge-defence]')!.getAttribute('data-challenge-defence')).toBe(saved.opponentCall);
   const animated = stages.find(l=>l.clash)!;
   expect(animated.clash).toEqual(saved);
+  expect(d.querySelector('[data-challenge-outcome]')!.textContent).toBe('');
+  animated.onOutcome!();
+  expect(d.querySelector('[data-challenge-outcome]')!.words()).toContain(`+${saved.score} · Your side`);
   tap(d,'skip');
   expect(record().contest!.clashes).toHaveLength(1);
   expect(d.querySelector('[data-challenge-call="track"]')).not.toBeNull();
   expect(getState().week).toBe(week);
-  tap(d,'auto');
-  await vi.waitFor(()=>expect(d.words()).toMatch(/Return to manual/));
-  tap(d,'watch');
+  d.querySelector('[data-challenge-call="track"]')!.click();
   await vi.waitFor(()=>expect(d.querySelector('[data-challenge-skip]')).not.toBeNull());
+  animated.onOutcome!();
   animated.onFinish();
   expect(d.querySelector('[data-challenge-skip]')).not.toBeNull();
+  expect(d.querySelector('[data-challenge-outcome]')!.textContent).toBe('');
   stages[stages.length - 1]!.onFinish();
   expect(d.querySelector('[data-challenge-skip]')).toBeNull();
   expect(record().contest!.clashes).toHaveLength(2);
-  tap(d,'auto');
-  await vi.waitFor(()=>expect(d.querySelector('[data-challenge-call="controlled"]')).not.toBeNull());
-  tap(d,'finish');
-  expect(record().contest!.clashes).toHaveLength(2);
-  tap(d,'confirm');
-  await vi.waitFor(()=>expect(d.querySelector('[data-challenge-podium="ready-for-interval"]')).not.toBeNull());
-  expect(d.words()).toMatch(/payable on return/);
+  expect(d.querySelector('[data-challenge-call="controlled"]')).not.toBeNull();
   tap(d,'leave');
   const before = getState();
   animated.onFinish();
@@ -181,14 +207,39 @@ it('saves before staging, skips to the next decision and discards a callback fro
   expect(d.isConnected).toBe(false);
 });
 
-it('withholds watched and batch results after a failed native acknowledgement, then confirms the same saved bytes', async () => {
+it('resumes a saved Auto-coach contest with a manual pick and a valid replay', async () => {
+  const {bytes} = installCoaching();
+  const enabled = changeChallenge(getState(), 'showground', {kind:'set-auto',enabled:true});
+  if (!enabled.ok) throw Error(enabled.message);
+  const played = changeChallenge(enabled.state, 'showground', {kind:'auto-clash'});
+  if (!played.ok) throw Error(played.message);
+  loadState(played.state);
+  expect(saveIfChanged(getState(), true)).toBe(true);
+  const before = record();
+  const d = opened();
+  tap(d,'help-close');
+  expect(d.words()).not.toMatch(/auto.coach/i);
+  expect(record().contest!.autoCoach).toBe(true);
+  d.querySelector('[data-challenge-call="track"]')!.click();
+  await vi.waitFor(()=>expect(d.querySelector('[data-challenge-skip]')).not.toBeNull());
+
+  const after = record();
+  expect(after.revision).toBe(before.revision + 2);
+  expect(after.contest!.autoCoach).toBe(false);
+  expect(after.contest!.clashes[0]).toEqual(before.contest!.clashes[0]);
+  expect(after.contest!.clashes[1]!.playerCall).toBe('track');
+  expect(after.contest!.commands.slice(-2)).toEqual([{kind:'set-auto',at:1,enabled:false}, {kind:'call',at:1}]);
+  expect(migrateState(JSON.parse(bytes.get('nrl-sim-save-slot-1')!))).toMatchObject({ok:true});
+});
+
+it('withholds a manual result after a failed native acknowledgement, then confirms the same saved bytes', async () => {
   const {bytes,local} = installCoaching();
   const attach = beginNativeCheckpointBoot(true);
   const d = opened();
   const stages: ChallengeLane[] = [];
   bindChallengeLane(lane=>{ stages.push(lane); return {pause:()=>{},close:()=>{}}; });
+  tap(d,'help-close');
   d.querySelector('[data-challenge-call="angle"]')!.click();
-  tap(d,'watch');
   await vi.waitFor(()=>expect(d.querySelector('[data-challenge-retry]')).not.toBeNull());
   const single = bytes.get('nrl-sim-save-slot-1')!;
   expect(record().contest!.clashes).toHaveLength(1);
@@ -211,17 +262,16 @@ it('withholds watched and batch results after a failed native acknowledgement, t
   expect(files.get(fileForKey('nrl-sim-save-slot-1'))).toBe(single);
   expect(bytes.get('nrl-sim-save-slot-1')).toBe(single);
   rejectWrites = true;
-  tap(reopened,'finish');tap(reopened,'confirm');
+  reopened.querySelector('[data-challenge-call="wrap"]')!.click();
   await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-retry]')).not.toBeNull());
-  expect(record().status).toBe('ready-for-interval');
-  expect(reopened.querySelector('[data-challenge-podium]')).toBeNull();
-  expect(reopened.words()).not.toMatch(/payable on return/);
-  const batch = bytes.get('nrl-sim-save-slot-1');
+  expect(record().contest!.clashes).toHaveLength(2);
+  expect(reopened.querySelector('[data-challenge-lane]')).toBeNull();
+  const second = bytes.get('nrl-sim-save-slot-1');
   rejectWrites=false;
   tap(reopened,'retry');
-  await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-podium]')).not.toBeNull());
-  expect(bytes.get('nrl-sim-save-slot-1')).toBe(batch);
-  expect(files.get(fileForKey('nrl-sim-save-slot-1'))).toBe(batch);
+  await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-call="power"]')).not.toBeNull());
+  expect(bytes.get('nrl-sim-save-slot-1')).toBe(second);
+  expect(files.get(fileForKey('nrl-sim-save-slot-1'))).toBe(second);
 });
 
 

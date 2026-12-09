@@ -76,8 +76,8 @@ and reopened reports pay nothing. No salary-cap change, sponsor, gear or permane
 trait grant is included.
 
 Cancel freely before departure, and rebook within the window. Recheck eligibility
-and cover on departure; failure cancels with a reason and no reward. Once started,
-finish manually or explicitly auto-coach. No ordinary recall or entry reroll. The
+and cover on departure. Failure cancels the entry and shows the reason.
+Departure locks the entry and its seeded draws. The player picks every clash. The
 participant remains away until the single advertised club interval settles, even
 if the contest has finished. At the due week a booked entry stops advance and offers Start contest or Withdraw.
 Start rechecks fitness/cover and saves departure; Withdraw saves a terminal
@@ -96,33 +96,32 @@ scores against the rivals' three carry scores. Higher total wins.
 A tie has exactly one bonus player carry against Mick: a clean breakthrough wins;
 otherwise the host retains the title. Publish this rule before entry. Maximum
 seven clashes, no unbounded sudden death. The bonus uses remaining energy.
-If the title is mathematically decided early, say so; remaining clashes still
+The score strip indicates when the title is secured early. Remaining clashes
 count toward personal best scoring margin (player points minus crew points) for
-that player and edition. Keep raw scores in each receipt for history; auto-coach
-does not separately optimize raw player points. Offer the same explicit
-Auto-coach control; never pretend a decided clash can reverse the title.
+that player and edition. Keep raw scores in each receipt for history.
 
-Attacking calls: Power through, Change the angle, Controlled carry. Defensive
-calls: Shoot the hit, Track the hips, Set and wrap. Every call needs a useful
-matchup or score/energy situation in measured tests. Risky contact may win a stop
-but concede a break; wrapping may protect a lead by conceding ground rather than
-a breakthrough. Conservation still attempts to score or defend.
+In new contests, choose Power through, Sidestep or Late fend when carrying and
+Shoot the hit, Track the hips or Set and wrap when defending. Each move counters
+one opposing move and goes even against another. A winning carry scores 2 and a
+winning defensive read stops it short for 0. On an even read, ratings, remaining
+energy and applicable traits decide whether the carry breaks, is held or is
+stopped. The [move matrix and original rules](individual-challenge-engine.md)
+cover both saved engine versions.
 
 Expose all four relevant abilities (strength, speed, stamina, footy IQ) in the
 event comparison, including those usually hidden on a position's player screen.
 Snapshot the same displayed values used by the engine. Admission is open to all
 positions, not a promise of equal aptitude: clearly identify this as a physical
-challenge that suits stronger carriers/tacklers, show every entrant's actual
-ratings and the exact auto-coach title-chance estimate for those ratings, and
-measure results for all position groups. Recompute the estimate from the frozen
-actor snapshot at departure; never use the hidden seeded rolls in an estimate.
+challenge that suits stronger carriers and tacklers. Show the selected entrant's
+ratings and measure results for all position groups. The career QA estimates
+title chances from ratings and public tendencies.
 Do not boost hidden stats, scale opponents to the entrant or silently exclude a
 position. Viable auto-coach means competitive decisions for that entrant, not a
-guaranteed title for every athlete. Rival ratings are authored
-per edition, never scaled to the selected player. Publish each rival's tendencies
-and upcoming call before the coach commits; opponents cannot secretly counterpick
-after a choice. Existing trait effects, if included, must be explicitly mapped and
-shown; unrelated match traits must not acquire invented effects.
+guaranteed title for every athlete. Rival ratings are authored per edition.
+Each rival uses their favourite move half of the time. Each alternative has a
+one-in-four chance. The saved seed and clash index fix their choice. The screen
+reveals it together with the player's choice after the save is confirmed.
+Relevant event traits affect even calls.
 
 Use one pure, versioned seeded engine. Freeze player/opponent identities, abilities,
 applicable traits, edition, rules, opponent plan and initial seed at departure.
@@ -132,26 +131,28 @@ The [pure-engine proposal](individual-challenge-engine.md) specifies the exact
 integer formulas, authored opponents, trait mappings and policy tables. These
 parameters must pass the comparison tests below before release.
 
-## Watching, skipping and auto-coach
+## Watching and skipping
 
-At a checkpoint, show next rival, role, score, energy, the last explanation and
-three approach trade-offs. A selected call is explicitly committed with Watch clash.
-Save the call and its deterministic outcome before starting animation. If saving
-fails, stay on the same checkpoint with no committed choice or visible new result.
+On first entering a contest, show a guide with the goal, scoring, bonus carry
+and the move chart for head-to-head rules. Dismissing it saves that the coach
+has seen the guide for that rules version. The information button reopens it.
+The checkpoint shows the full-width lane, the players, the current role and
+score, and three move buttons across the bottom. A tap commits the selected
+call. Save the call and its deterministic outcome before revealing either pick.
+If saving fails, return to the same checkpoint with a retryable choice.
 
-Watching uses a compact score/role header, readable central lane and pause/skip
-controls. A short 4–6 second sequence shows approach, actual contact and outcome.
+The scoreboard reveals both picks together while the athletes wait for 650 ms.
+The clash then runs for about 2.6 seconds.
+Each call has distinctive footwork or a contact stance, and the saved scoring
+outcome determines whether the runner goes down short, is held on the marker or
+gets clear. The result names the winning counter or shows that the picks went even.
+The score updates once the move is visible. Pause holds the lane and its effects
+at the current moment.
 Skip action skips only presentation and stops at the next coaching checkpoint.
-An explicitly selected, saved Auto-coach policy supplies subsequent choices, one
-verified command per clash, with control available at the next checkpoint.
-A separate Finish with auto-coach confirmation may resolve all remaining clashes
-into one owned, verified candidate. It uses the same policy/resolver and cannot
-silently happen through normal advancing. It
-uses the same visible inputs and cannot inspect future RNG rolls. Auto-coach must
-be viable; no exclusive watching prize. Allow return to manual at a saved checkpoint.
-
-The scoped controls here clarify the broader career-opportunities wording: Skip
-action never supplies a choice; Finish with auto-coach explicitly does.
+The player picks every clash. The first manual pick in a saved contest with
+Auto-coach enabled records the switch to manual in the same checkpoint as the
+pick. The saved policy continues to verify earlier automatic picks and supports
+career QA.
 
 Reloading during animation replays the same committed clash or resumes its next
 checkpoint; it never rerolls. Pausing, coaching, presentation, reports and podiums
@@ -225,12 +226,12 @@ native recovery truth; correct the mirror acceptance seam and test failure then
 restart. Preserve ordering and namespace/slot identity, and do not claim that a
 local save proves the native write has completed.
 
-Bump the save format from v34 without retroactive trips or rewards. Reject new
-challenge fields claimed by older formats before legacy migration early returns.
+Challenge records arrived in save format 35. Head-to-head rules use format 62.
+Reject challenge data claimed by earlier formats before legacy migration returns.
 Validate records, revisions, finite round count, phase/cursor, ownership history,
-award basis, event seed and replay-consistent outcomes. Each stored clash includes
-its index-derived roll, recomputed from event seed and clash number on validation;
-there is no action-consumed RNG stream. Derive XP receipt limits from the edition
+award basis, event seed and replay-consistent outcomes. Recompute the original
+contact roll or the head-to-head rival move from the saved seed and clash number.
+Derive XP receipt limits from the edition
 policy and existing progression modifiers, not camp's fixed maximum. Keep historical names/IDs and
 awards after rename, sale, retirement and fixture pruning.
 
@@ -250,10 +251,9 @@ if gameplay for that known engine was retired. Retain known-version validators;
 retirement is not permission to trust unverifiable receipts. Never accept
 malformed state by labelling it an engine mismatch, and never strand an away player.
 
-Derive the event seed from career seed and stable annual event identity, never
-mutable world RNG or booking revision. Each clash uses an index-derived roll,
-independent of call/policy. Previews enumerate public probability distributions;
-they do not consume or inspect the seeded result stream. Importing a deliberately
+Derive the event seed from career seed and stable annual event identity. The
+opponent's choice is independent of player call and policy. Previews enumerate
+the public distribution. Importing a deliberately
 older exported career remains an intentional rollback, not an anti-cheat boundary;
 ordinary reload of the latest committed slot cannot reroll a clash.
 

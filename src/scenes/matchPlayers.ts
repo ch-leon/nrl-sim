@@ -4,7 +4,7 @@ import type { Kit } from '../art/match/kit';
 import type { PlayerAnim } from '../art/match/players';
 import type { RingStyle } from '../art/match/kitClash';
 import { liveRingPixels, RING_SCALE } from '../match/view/ringTexture';
-import { appearanceFor, playerBallAnchor, WIDTH, HEIGHT, CENTRE, FOOT, type Appearance } from '../art/prototype/player';
+import { appearanceFor, playerBallAnchor, WIDTH, HEIGHT, CENTRE, FOOT, type Appearance, type Facing } from '../art/prototype/player';
 import { highBallAnchor } from '../art/match/moments';
 import { drawLivePlayer } from '../art/match/livePlayer';
 import { CONTACT_W, CONTACT_H, CONTACT_X, CONTACT_FOOT, drawContact, offloadBallCentre } from '../art/prototype/contact';
@@ -162,7 +162,7 @@ export class MatchContactLayer {
     if (!at) return undefined;
     return { x: (at[0] - CONTACT_X) * (layout.left ? -1 : 1), y: at[1] - CONTACT_FOOT };
   }
-  paint(state: ContactAnimation | null, layout: ContactLayout | null, facing: 'front' | 'back'): void {
+  paint(state: ContactAnimation | null, layout: ContactLayout | null, facing: Facing): void {
     if (!state || !layout) { this.sprite.setVisible(false); this.key = ''; return; }
     // Rounded local positions bound work to changed pixel poses; pauses upload nothing.
     const key = JSON.stringify([state.tick, state.contact.startedTick, state.kind, facing, layout.pose]);

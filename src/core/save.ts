@@ -30,10 +30,11 @@ import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERS
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
+import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules';
 import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
@@ -555,6 +556,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: SUPPORTERS_SAVE_VERSION, to: BOOT_DEAL_SAVE_VERSION, run: old => old },
   // Move and credit existing facilities only after the source career has passed validation.
   { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
+  { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -645,6 +647,10 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
   if (competitions && typeof competitions === 'object' && 'leagueCareer' in competitions) {
     let state = cur as unknown as GameState;
+    const challenges = state.competitions?.individualChallenges;
+    if (version < HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION && Array.isArray(challenges) && challenges.some(record =>
+      record?.contest && record.contest.engineVersion !== LEGACY_CHALLENGE_RULE_VERSION))
+      return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'This save format predates head-to-head contest rules.' };
     if (version === 32) state = createOpenCupOffer({...structuredClone(state),version:SAVE_VERSION,competitionRewards:[]});
     if (version === 33 || version === 34 || version === 35) state = {...state,version:SAVE_VERSION};
     for (const step of MIGRATIONS.filter(m => m.from >= Math.max(36, version))) {

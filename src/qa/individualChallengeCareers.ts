@@ -10,13 +10,14 @@ import { emptyFinance, FINANCE_LINES, getState, loadState, setState, type GameSt
 import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, weekHeld } from '../core/time';
-import { CHALLENGE_EDITIONS, REGULAR_CHALLENGE_CLASHES, type ChallengeEditionId } from '../data/individualChallengeRules';
-import type { ChallengeContest, IndividualChallengeRecord } from '../data/individualChallenges';
+import { CHALLENGE_EDITIONS, CHALLENGE_RULE_VERSION, REGULAR_CHALLENGE_CLASHES, type ChallengeEditionId } from '../data/individualChallengeRules';
+import { challengeEngines, contestCheckpoint, type ChallengeContest, type IndividualChallengeRecord } from '../data/individualChallenges';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { shownStats } from '../data/player';
 import { captureChallengeAction, confirmChallengeAction } from '../systems/individualChallengeCommit';
 import { challengeCover, challengeEntryPreview, challengeHonours, challengeQualified,
   currentIndividualChallenge, type ChallengeAction } from '../systems/individualChallenges';
+import { initialChallengeProgress } from '../systems/individualChallengeEngine';
 import { createChallengePolicy } from '../systems/individualChallengePolicy';
 import { MICK_SEED, type MickPreset } from '../data/mickDerby';
 import { prepareLeagueCareer } from '../systems/leagueCareerSetup';
@@ -317,13 +318,16 @@ async function challengeCommand(edition: ChallengeEditionId, action: ChallengeAc
 }
 
 function selectEntrant(edition: ChallengeEditionId, role?: AssignmentQARole, state = getState(), stay?: WeekRun): Player {
+  const { policyVersion } = challengeEngines[CHALLENGE_RULE_VERSION]!;
   const ranked = state.squad.flatMap(player => {
     const projected = challengeCover(state, edition, player.id);
     if (projected.reason || (role && projected.role !== role)) return [];
     // An injury during the lead-in can turn the projected reserve into a starter.
     if (stay && matchReport(stay, player.id).role !== role) return [];
     const preview = challengeEntryPreview(state, edition, player.id);
-    return preview.ok ? [{ player, chance: preview.titleProbability }] : [];
+    if (!preview.ok) return [];
+    const policy = createChallengePolicy(CHALLENGE_EDITIONS[edition], preview.actor, policyVersion);
+    return [{ player, chance: policy.evaluate(initialChallengeProgress(preview.actor)).titleProbability }];
   }).sort((a, b) => b.chance - a.chance || a.player.age - b.player.age || a.player.id.localeCompare(b.player.id));
   requireThat(ranked[0], `no legal ${role ?? 'qualification'} entrant for ${edition}`);
   return ranked[0].player;
@@ -333,14 +337,16 @@ async function playContest(edition: ChallengeEditionId, coaching: ChallengeCaree
   onFirstClash?: () => void): Promise<ChallengeContest> {
   const record = current(edition);
   requireThat(record.status === 'coaching' && record.contest, 'departure did not start coaching');
-  const policy = createChallengePolicy(record.contest.edition, record.contest.actor);
+  const engine = challengeEngines[record.contest.engineVersion]!;
+  const policy = createChallengePolicy(record.contest.edition, record.contest.actor, engine.policyVersion);
   if (coaching === 'auto') await challengeCommand(edition, { kind: 'set-auto', enabled: true });
   if (coaching === 'finish') {
     await challengeCommand(edition, { kind: 'finish' });
   } else {
     while (current(edition).status === 'coaching') {
-      const { progress } = current(edition).contest!;
-      const decision = policy.choose(progress);
+      const contest = current(edition).contest!;
+      const { progress } = contest;
+      const decision = policy.choose(progress, contestCheckpoint(contest)?.opponentEnergy);
       requireThat(progress.clashIndex <= REGULAR_CHALLENGE_CLASHES && decision, 'the contest did not stop at its finite result');
       await challengeCommand(edition, coaching === 'auto' ? { kind: 'auto-clash' } : { kind: 'call', call: decision.call });
       if (progress.clashIndex === 0) onFirstClash?.();

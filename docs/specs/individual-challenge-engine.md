@@ -1,8 +1,45 @@
 # Individual challenge pure-engine proposal
 
-Implementation contract for issue #710. Leon approved the combined carry/defend format, dates and rewards. The combat parameters below were tuned against the permanent exact-probability and seeded balance runner; the feature is being built and is not live yet.
+Implementation contract for Big Mick's carry/defend contest. The shipped version 1
+parameters and their balance evidence are recorded below for saved contests.
 
-## Contest and actor data
+## Head-to-head rules (version 2)
+
+New contests in both editions use this matrix. Rows are carriers' moves and
+columns are defenders' moves. Each move counters one other move and goes even
+against one. A clean read decides the carry score.
+
+| Carry | Shoot the hit | Track the hips | Set and wrap |
+| --- | --- | --- | --- |
+| Power through | Even | Break (2) | Stop (0) |
+| Sidestep | Break (2) | Stop (0) | Even |
+| Late fend | Stop (0) | Even | Break (2) |
+
+Each rival's listed move is their favourite for that role. It has two tickets out
+of four. Each alternative has one ticket. The ticket is fixed by the saved
+event seed and clash index, using the same seeded RNG with a separate domain
+from the original contact roll. Both picks are revealed after the chosen clash
+is saved. Reopening a decision gives the same rival move. The policy used for
+career QA evaluates the published distribution and previous revealed clashes.
+
+Even matchups compare the original ability and trait formulas, including
+energy under 30, without a matchup modifier or contact roll. Keep the original
+margin thresholds of −90 and +90 in tenths of a rating point. Sidestep uses
+Angle's abilities and cost, and Late fend uses Controlled's abilities and cost.
+Charge both athletes for their actual moves. A rival starts fresh for their first
+clash and carries remaining energy into their second. Mick also carries it into
+the bonus. The player's between-rival recovery stays at four energy.
+
+Auto-coach version 2 maximises title chance, then expected score margin, then
+prefers the lower-cost call. It branches over the four public tickets, keeping
+the resulting score and energy for each branch. The memo key includes the
+current rival's revealed energy. The legacy exact policy and its balance
+runner continue to validate version 1. Save format 62 admits both engines
+and can resume a version 1 contest from its committed prefix.
+
+## Original rules (version 1)
+
+### Contest and actor data
 
 Three ordered opponents; player carries then defends against each. Both actors score on their own carry: 0 stopped before the marker; 1 reaches the marker but is held; 2 clear breakthrough. Complete all six clashes. Aggregate player points greater than crew points wins; lower loses. On equality, run exactly one bonus player carry against Mick: score 2 wins, 0 or 1 loses. Explain this host-advantage tie rule before entry. The bonus has a normal attack coaching checkpoint.
 
@@ -17,9 +54,11 @@ All actors expose Strength, Speed, Stamina and Footy IQ, even when one is normal
 | Danny “Quickstep” | Invitational | 44 | 69 | 57 | 55 | Track the hips | Change the angle | none |
 | Big Mick | Invitational | 65 | 58 | 70 | 63 | Shoot the hit | Power through | Hitman I |
 
-Publish all stats and fixed patterns before entry; preview the exact next pattern at each checkpoint. The same Mick actor and remaining energy defend the bonus carry, using his listed defensive pattern. No counter-picking, generated trait rolls or random opponent actions. Rival stats/patterns belong to a versioned edition definition, not duplicated presentation constants.
+Version 1 publishes the exact next call. The same Mick actor and remaining
+energy defend the bonus carry using his listed defensive pattern. Rival stats
+and moves belong to the versioned edition definition.
 
-## Energy
+### Energy
 
 Use integer energy units 0–100. Every actor starts with `min(100, 60 + floor(3 * stamina / 10))`.
 
@@ -27,7 +66,7 @@ Player action costs: Power 18, Angle 14, Controlled 7; Shoot 18, Track 14, Wrap 
 
 Energy effectiveness is `F(E) = (70 + min(30, E)) / 100`: full effect at 30+, declining linearly to 70% at zero. Every action remains selectable. Show before/after energy and fatigue effect in the option preview. Event energy is local to this event; persistent player condition/fitness is not invented. Injury/suspension/assignment eligibility is evaluated separately against actual existing state.
 
-## Action ability and matchup
+### Action ability and matchup
 
 Freeze integer challenge ratings as `max(1, min(100, floor(rawStat + 0.5)))` from each real player stat; existing training/decline can leave fractional raw stats. Display these exact rounded challenge ratings and identify them as event ratings. Reject non-finite source values rather than substituting a fictional ability. Inputs below are these integers 1–100. The following formulas yield an integer in tenths without floating-point operations:
 
@@ -48,11 +87,11 @@ Apply fatigue independently: `AF10 = floor(A10 * (70 + min(30, attackerEnergy)) 
 
 This is a matchup modifier, never a guaranteed counter. Power exploits light/mobile coverage but invites a strong committed hit. Angle punishes the hit but meets tracking coverage. Controlled sacrifices 5 rating points for lower cost and lower variance; it can still break through when substantially better than the defender.
 
-## Traits
+### Traits
 
 Verified existing IDs: `wreckingBall` (Wrecking Ball), `dontArgue` (Don't Argue), `dancingFeet` (Dancing Feet), `hitman` (Hitman). The measured event bonus is `level` whole rating points (1/2/3 at I/II/III): Power receives the strongest of Wrecking Ball or Don't Argue; Angle receives Dancing Feet; Shoot receives Hitman on defence. Do not stack the two Power traits. Traits add after fatigue. Equal Power bonuses credit Wrecking Ball first, a stable declared tie rule. Explain these event-specific magnitudes in the preview; do not claim they are the live match modifiers. All other traits have no clash effect; normal XP traits remain handled by progression settlement. Brick Wall is excluded because its existing meaning requires two tacklers.
 
-## Random distribution and scoring
+### Random distribution and scoring
 
 One integer random sample `j` uniformly distributed over `{-12, -11, ..., 12}` per resolved clash. Exactly 25 equally likely outcomes. The effective jitter scale in tenths is `q = 40` for Shoot, `q = 32` for Track, and `q = 22` for Wrap. Controlled further uses `q = floor(3*q/4)`, yielding 30, 24, or 16. Thus a committed hit creates more clean stops AND breaks; wrapping narrows outcomes toward held carries; Controlled further narrows outcomes.
 
@@ -70,7 +109,7 @@ this RNG isolated from the league RNG. Sampling `j` must be uniform; use the rep
 presenting the animation; validation recomputes the roll from event seed and
 clash number. There is no consumed RNG stream. The pure resolver accepts an explicit j for tests and enumeration. Viewing, replaying or skipping consumes no RNG. Fixed plans consume none.
 
-## Exact, finite auto-coach
+### Exact, finite auto-coach
 
 The objective is title probability, not immediate expected points. At a coaching checkpoint, evaluate the three legal actions using the same 25-outcome distribution the resolver uses. Auto never reads the saved future RNG state/samples. The public distributions, edition, actor snapshots, known opponent actions, score difference and remaining energy are sufficient.
 
@@ -86,13 +125,13 @@ equally good policies by lower energy cost, then fixed action order Power/Angle/
 
 Do not precompute the entire random result path when enabling auto: each action/result commits through the normal boundary. Checkpoints pause clock progression. Skip animation advances only presentation; continuing decisions requires an explicitly enabled auto-coach policy.
 
-## Approved entry, scheduling and starting rewards
+### Approved entry, scheduling and starting rewards
 
 Leon approved the following starting terms on 19 November, separately from numerical combat tuning: free entry in weeks 1–5, Showground departure/event week 6 and return week 7; Invitational registration in weeks 9–13 and event week 14 unlocked by first title; each edition can be entered once per season (both editions may be entered in the same season); Showground 60 base completion XP plus 60 winner XP and $8,000 winner cash; Invitational 80 plus 80 and $16,000. Rewards are defined per edition and settled once through explicit receipts, existing XP progression preferences and cash/finance prize accounting. Personal honour and earned invitation require real persisted state, not just celebration text.
 
 A week-6 Showground first title unlocks that same season's Invitational registration in weeks 9–13 for the week-14 event. The once-per-season restriction is per edition, not one event total. Terminal recovery returns the player and preserves settled rewards. Training overlap and whether completion XP substitutes for weekly training must be explicitly defined outside this pure engine.
 
-## Verification and proposed balance gates
+### Verification and proposed balance gates
 
 No balance result is claimed. These ranges are initial acceptance hypotheses to measure before treating these parameters as settled. They may expose a rule problem rather than justify tuning toward a predetermined result.
 
@@ -112,7 +151,7 @@ the frozen snapshot at departure.
 
 These gates include intentionally falsifiable requirements: if Controlled or Wrap is dominated, or the fixed patterns make coaching rote, revise the formulas before implementation is considered designed or balanced.
 
-## Measured starting balance — 19 November 2026
+### Measured starting balance — 19 November 2026
 
 The permanent runner is `npx vite-node scripts/qa-individual-challenges.ts -- --strict-balance`. Its report separates exact public probabilities from sampled outcomes and keeps the complete actor/policy matrix, useful-call witnesses, traits, confidence intervals and computation counts.
 
