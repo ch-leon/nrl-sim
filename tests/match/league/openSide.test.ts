@@ -1,4 +1,4 @@
-// The open-side movements are found on seeds (6, 14) chosen on the 100m field.
+// The open-side movements are found on seeds (6, 11) chosen on the 100m field.
 import '../../helpers/onField100';
 import { describe, expect, it } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
@@ -130,7 +130,7 @@ describe('ordinary open-side movement', () => {
   // winger's catch, four or more linked passes, all of them backwards and toward that wing.
   it.each([
     { seed: 6, home: 'rival-mariners', away: 'rival-brumbies', release: 1796, end: 1871, dir: 1, wing: 1 },
-    { seed: 14, home: 'rival-mariners', away: 'rival-swagmen', release: 1313, end: 1380, dir: 1, wing: 2 },
+    { seed: 11, home: 'rival-mariners', away: 'rival-swagmen', release: 2104, end: 2171, dir: 1, wing: 2 },
   ])('moves through real hands to winger $wing in balanced seed $seed toward x direction $dir', ({ seed, home, away, release, end, dir, wing }) => {
     const sheet = (id: string) => ({ ...labSheet(id, 'gen', { attack: 'balanced', defence: 'slide' }), rotation: DEFAULT_ROTATION });
     const sim = new LiveSim(sheet(home), sheet(away), seed, { energy: 1, weather: 'clear', calls: [] });

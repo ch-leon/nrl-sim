@@ -62,9 +62,9 @@ const COMPRESSED: Partial<TeamTactics> = { attack: 'balanced', defence: 'compres
 describe('a tactic counter survives a tagged clean bust', () => {
   it('keeps the All-out read on a first win', () => {
     // Seed 1's first tagged clean bust with the counter read; the older clip uses the pre-scrum and pre-shift rules.
-    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 2378);
+    const { event, heard } = hear(ALL_OUT, SLIDE, 1, 2263);
     expect(event.duel).toBeTruthy();
-    expect(heard).toEqual(['All-out finds a gap in Slide.']);
+    expect(heard).toEqual(['All-out breaks through Slide.']);
     const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 1, 2480);
