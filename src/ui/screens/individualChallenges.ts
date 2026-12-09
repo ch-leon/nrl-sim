@@ -349,11 +349,12 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     content.setAttribute('data-live','');
     const viewport = el('div', { class: 'duel-lane', attrs: { 'data-challenge-lane': '', role: 'img', 'aria-label': 'Challenge lane and scoring marker' } });
     stage.append(header, el('div', { class: 'duel-arena' }, viewport, ...(result ? [result] : [])));
-    const position = s.squad.find(p => p.id === contest.actor.id)?.position;
+    const player = s.squad.find(p => p.id === contest.actor.id);
     lane = mountChallengeLane({
       element: viewport, editionId, clubId: s.clubId,
       colors: s.league.clubs.find(c => c.id === s.clubId)?.colors ?? DEFAULT_PLAYER_COLORS,
-      playerId: contest.actor.id, ...(position ? { position } : {}), ...action,
+      playerId: contest.actor.id, ...(player ? { position: player.position } : {}),
+      ...(player?.appearanceKey ? { appearanceKey: player.appearanceKey } : {}), ...action,
       onFinish: () => { if (action.clash && watching === action.clash && viewport.isConnected) checkpoint(); },
     });
   }

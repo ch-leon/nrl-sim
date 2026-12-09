@@ -1,11 +1,13 @@
-// Approved match characters. Legacy LOOKS and its hash keep each player's colours and beard.
+// Approved match characters. Existing players keep their legacy looks.
 // No atlas of every cosmetic combination: callers cache only the people on screen.
 import { PixelBuffer, shade } from '../pixel';
 import { LOOKS, lookForPlayer } from '../match/players';
 import { hashString, OUTLINE, type Kit } from '../match/kit';
-import { drawHead, HEAD_OPTIONS, JAWS, type HeadLook, type Head, type Facing } from './head';
+import { drawHead, HEAD_OPTIONS, JAWS, PROFILE_JAWS, type HeadLook, type Head, type Facing } from './head';
 import { drawText, textWidth } from '../match/font';
 import type { Position } from '../../core/state';
+import { PROFILE_APPEARANCE_V1 } from '../../data/playerAppearance';
+import { makeRng } from '../../utils/rng';
 export { HEAD_OPTIONS, type Head, type Facing } from './head';
 
 export type Movement = 'drive' | 'brake' | 'cutBack' | 'cutForward' | 'shuffleBack' | 'shuffleForward' | 'backpedal' | 'shoulder';
@@ -79,9 +81,42 @@ function headFor(id: string, legacy: Head): Head {
   return (h % 1000) / 1000 < keep ? legacy : NEW_HEADS[(h >>> 10) % NEW_HEADS.length]!;
 }
 
+const PROFILE_SKIN = [0xf3c9a0, 0xe5b283, 0xc98b5a, 0xaf734e, 0x895335, 0x6d4334] as const;
+const PROFILE_HAIR = [0x211b20, 0x211b20, 0x473022, 0x473022, 0x724c30, 0x9c4a2b, 0xb58842, 0xdcca9a, 0x85828e] as const;
+const PROFILE_HAIRSTYLES = ['short', 'buzz', 'mullet', 'curls', 'braids', 'mohawk', 'bald', 'ponytail', 'flatTop'] as const;
+// Separate the three identical opening portraits before any career draws them.
+const PROFILE_HAIR_OVERRIDES: Readonly<Partial<Record<string, Head>>> = {
+  'v1-standout-012': 'curls',
+  'v1-academy-067': 'flatTop',
+  'v1-championship-166': 'braids',
+};
+
+/** The v1 catalogue face recipe. New options can use a new version without
+ * reassigning the art of players already created with this one. */
+function profileHead(id: string): HeadLook {
+  const rng = makeRng(hashString(`${id}/face`));
+  const skin = rng.pick(PROFILE_SKIN);
+  const hair = rng.pick(PROFILE_HAIR);
+  const hairstyle = rng.pick(PROFILE_HAIRSTYLES);
+  const jaw = rng.pick(PROFILE_JAWS);
+  const features = rng.pick(['soft', 'strong', 'fine'] as const);
+  const facialHair = rng.pick(['beard', 'moustache', 'stubble', 'stubble', 'clean', 'clean', 'clean', 'clean'] as const);
+  const accessory = rng.int(0, 11);
+  const headwear: HeadLook['headwear'] = accessory === 0 ? { kind: 'cap', color: rng.pick([0x4d657f, 0x953f52, 0x397968]) }
+    : accessory <= 2 ? { kind: 'tape', color: rng.pick([0xebdfc9, 0x333444]) }
+    : accessory === 3 ? { kind: 'band', color: rng.pick([0xb35244, 0x438c89, 0xe7c76e]) } : undefined;
+  const head = headwear?.kind === 'cap' ? 'headgear' : PROFILE_HAIR_OVERRIDES[id.slice(PROFILE_APPEARANCE_V1.length)] ?? hairstyle;
+  return {
+    skin, hair, head, jaw, features, beard: facialHair === 'beard',
+    ...(head === 'braids' || head === 'ponytail' ? { hairTie: 0xcbb997 } : {}),
+    ...(facialHair === 'moustache' || facialHair === 'stubble' ? { facialHair } : {}),
+    ...(headwear ? { headwear } : {}),
+  };
+}
+
 /**
  * A pure function of the player: the same id and position give the same man in every
- * match and on every screen. Colours and full beards come from the legacy look.
+ * match and on every screen.
  * Only build and height depend on position.
  */
 export function appearanceFor(id: string, position?: Position): Appearance {
@@ -90,10 +125,13 @@ export function appearanceFor(id: string, position?: Position): Appearance {
   const facialHair = hashString(`${id}/facial-hair-v1`) % 8;
   const builds = (position && BUILD_BY_POSITION[position]) || BUILDS;
   const [low, high] = position ? STATURE_BY_POSITION[position] : [-1, 1];
-  return {
+  const head: HeadLook = id.startsWith(PROFILE_APPEARANCE_V1) ? profileHead(id) : {
     skin: legacy.skin, hair: legacy.hair, head: headFor(id, legacy.style), beard: legacy.beard,
     jaw: JAWS[hashString(`${id}/jaw-v1`) % JAWS.length]!,
     ...(!legacy.beard && facialHair < 3 ? { facialHair: facialHair === 0 ? 'moustache' : 'stubble' } : {}),
+  };
+  return {
+    ...head,
     build: builds[h % 3 % builds.length]!,
     tape: (h >>> 4) % 2 === 0,
     boots: [0xe6be57, 0xf3eee0, 0xd66a50, 0x293449][(h >>> 6) % 4]!,
@@ -104,20 +142,22 @@ export function appearanceFor(id: string, position?: Position): Appearance {
 /** One match's cast: who (squad id, or name for a generated rival) → his look, by his own position. */
 export function castLooks(sheets: readonly { roster?: readonly CastEntry[]; bench?: readonly CastEntry[] }[]): (who: string) => Appearance {
   // Nothing in a save carries a jersey number: starters wear their slot's number, the bench follows on.
-  const cast = new Map<string, { position: Position; number: number }>();
-  for (const sheet of sheets) [...sheet.roster ?? [], ...sheet.bench ?? []].forEach((entry, i) => cast.set(entry.id ?? entry.name, { position: entry.position, number: i + 1 }));
+  const cast = new Map<string, { position: Position; appearanceKey: string | undefined; number: number }>();
+  for (const sheet of sheets) [...sheet.roster ?? [], ...sheet.bench ?? []].forEach((entry, i) => {
+    cast.set(entry.id ?? entry.name, { position: entry.position, appearanceKey: entry.appearanceKey, number: i + 1 });
+  });
   const looks = new Map<string, Appearance>();
   return who => {
     let look = looks.get(who);
     if (!look) {
       const entry = cast.get(who);
-      look = { ...appearanceFor(who, entry?.position), ...(entry ? { number: entry.number } : {}) };
+      look = { ...appearanceFor(entry?.appearanceKey ?? who, entry?.position), ...(entry ? { number: entry.number } : {}) };
       looks.set(who, look);
     }
     return look;
   };
 }
-interface CastEntry { id?: string; name: string; position: Position }
+interface CastEntry { id?: string; appearanceKey?: string; name: string; position: Position }
 
 /** A small rugby ball with a dark edge and white central panel. */
 export function ballPixels(): PixelBuffer {

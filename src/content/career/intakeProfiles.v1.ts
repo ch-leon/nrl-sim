@@ -1,3 +1,4 @@
+import { profileAppearanceKey } from '../../data/playerAppearance';
 import { STAT_MAX } from '../../config';
 import type { Player, PlayerStats, Position } from '../../core/state';
 import { academyProspect, academyStatRange } from '../../data/academyProspect';
@@ -66,7 +67,7 @@ export function materializeIntakeProfileV1(sample: IntakeSample, index: number):
   const quality = cohort.kind === 'academy' ? 'rookie' : cohort.quality;
   const base = generatePlayer(rng, { age, position, quality, names: intakeNamesV1 });
   const stats = splitStats(rng, position, base.stats, overall * 4, statRange(cohort, overall));
-  const entry = { ...base, id, catalogueId: id, stats };
+  const entry = { ...base, id, catalogueId: id, appearanceKey: profileAppearanceKey(id), stats };
   return cohort.kind === 'academy' ? { ...academyProspect(entry, cohort.level), catalogueId: id }
     : { ...entry, ceilings: createCeilings(entry), wage: marketWage(entry) };
 }
@@ -85,7 +86,7 @@ export function chooseIntakeProfileV1(sample: IntakeSample, careerSeed: number, 
   const named = johnSampsonV1;
   if (eligibleNamedRecruit(sample) && choice % 2 === 0 && !admitted.has(named.id) && !names.has(named.name)) {
     const base = generatePlayer(makeRng(fixedSeed(named.id)), { age: named.age, position: named.position, quality: 'star', names: intakeNamesV1 });
-    return { ...base, id: named.id, catalogueId: named.id, name: named.name,
+    return { ...base, id: named.id, catalogueId: named.id, appearanceKey: profileAppearanceKey(named.id), name: named.name,
       stats: { ...named.stats }, ceilings: { ...named.ceilings }, traits: named.traits.map(trait => ({ ...trait })),
       injuryRisk: named.injuryRisk, wage: marketWage(named) };
   }

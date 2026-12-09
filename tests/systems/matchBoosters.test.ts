@@ -1,6 +1,5 @@
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
-import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STAT_MAX } from '../../src/config';
 import { selectPack } from '../../src/content';
@@ -29,6 +28,7 @@ import { newStaffMember } from '../../src/systems/staff';
 import { cardTargetRows } from '../../src/ui/cardWeek';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
+import { gameplayDigest } from '../helpers/gameplayDigest';
 
 function storage() {
   const bytes = stubLocalStorage();
@@ -503,19 +503,18 @@ describe('unused match boosters', () => {
 });
 
 // Pin the unboosted match and rival sheet for each version-one canonical opening.
-const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 it.each([577, 911])('matches the canonical opening snapshots without Card Week and for a rival sheet (seed %i)', async seed => {
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);
   // The club loop (v53) is new state, outside what main played.
   const { version: _version, clubLoop: _clubLoop, ...career } = getState();
-  expect({ career: digest(career), match: digest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
+  expect({ career: gameplayDigest(career), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
   const state = await beforeLeagueMatch(seed);
   const ordinary = kickoff();
-  expect(digest(ordinary.rival)).toMatchSnapshot('rival');
+  expect(gameplayDigest(ordinary.rival)).toMatchSnapshot('rival');
   finish(ordinary);
 
   clearMatch();
@@ -524,7 +523,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const winger = current.lineup.starters[1]!;
   setState({ cardWeek: { ...current.cardWeek!, matchBoosters: [{ cardId: 'booster:speed', playerId: winger, level: 3 }] } });
   const boosted = kickoff();
-  expect(digest(boosted.rival)).toBe(digest(ordinary.rival));
+  expect(gameplayDigest(boosted.rival)).toBe(gameplayDigest(ordinary.rival));
   expect(boosted.live.seed).toBe(ordinary.live.seed);
   expect(boosted.own).not.toEqual(ordinary.own);
   finish(boosted);
