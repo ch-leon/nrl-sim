@@ -717,6 +717,11 @@ export const BUILD_CSS = `
 @media (max-height: 450px) {
   .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 188px; }
 }
+@media (max-height: 400px) {
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; }
+  .nrl-build-card-slot .nrl-cardpart-art { min-block-size: 40px; }
+  .nrl-build-card-slot .nrl-cardpart-icon { width: 30px; height: 30px; }
+}
 .nrl-build-bar[hidden] { display: none; }
 .nrl-build-bar {
   flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
