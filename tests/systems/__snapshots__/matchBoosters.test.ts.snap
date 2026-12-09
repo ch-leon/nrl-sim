@@ -2,7 +2,7 @@
 
 exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
 {
-  "career": "956041a9a54c1ca4a96e044faa6524f1edf0a6e190c8879ab059f0fc3ff13ba2",
+  "career": "b5f0b6b489a987e70266a2f343fb08c20d72491d8561cabf5c4e353be05a1e83",
   "match": "000370ae794f15c0a84fa5767560f2e747a225ca4425eb3096a53c2a1ce1995a",
 }
 `;

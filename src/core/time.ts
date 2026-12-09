@@ -213,6 +213,12 @@ export function leagueIntervalInProgress(): boolean {
   return !!leagueInterval && ownsInterval(leagueInterval);
 }
 
+/** The settled career before any work in the current League interval. */
+export function leagueIntervalStart(): GameState | undefined {
+  const interval = leagueInterval;
+  return interval && ownsInterval(interval) && !interval.published ? interval.source : undefined;
+}
+
 /** Only the authenticated Week 5 owner may inspect a partially advanced assignment. */
 export function runningCampContext(state: GameState): RunningCamp | undefined {
   const interval = leagueInterval;
