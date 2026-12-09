@@ -466,6 +466,14 @@ export const PLAYER_CSS = `
   .nrl-player-pills { flex-direction: column; align-items: flex-start; }
   .nrl-player-portrait { width: 36px; image-rendering: auto; }
 }
+/* Give the name the rest of the first line on a narrow portrait sheet. */
+@media (max-width: 420px) and (orientation: portrait) {
+  .nrl-player-head { display: grid; grid-template-columns: fit-content(7rem) 36px minmax(0, 1fr) auto; gap: 6px 8px; }
+  .nrl-player-head .nrl-back { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .nrl-player-id { grid-column: 3 / -1; }
+  .nrl-player-pills { grid-row: 2; grid-column: 1 / 4; flex-flow: row wrap; align-items: center; }
+  .nrl-player-head .nrl-stars { grid-row: 2; grid-column: 4; justify-self: end; }
+}
 /* A short, narrow sheet cannot fit the full header, tabs and Deal actions around
    a readable panel. Scroll the whole sheet so every line and control stays reachable. */
 @media (max-width: 600px) and (max-height: 400px) {
