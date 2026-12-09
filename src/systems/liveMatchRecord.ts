@@ -18,6 +18,7 @@ import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
 import { isCoachCall } from '../match/league/calls';
 import { POSITIONS } from '../data/player';
+import { validAppearanceKey } from '../data/playerAppearance';
 import { TRAIT_IDS } from '../data/traits';
 import type { TeamSheet } from '../sim/events';
 import { BENCH, isRotation } from '../match/league/bench';
@@ -110,6 +111,7 @@ const text = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
 function isRosterEntry(x: unknown): boolean {
   return object(x) && text(x.name) && POSITIONS.some(p => p === x.position)
     && (x.id === undefined || text(x.id))
+    && (x.appearanceKey === undefined || validAppearanceKey(x.appearanceKey))
     && (x.injuryRisk === undefined || numberIn(x.injuryRisk, 0))
     && (x.startingEnergy === undefined || numberIn(x.startingEnergy, 0, 1))
     && (x.stats === undefined || object(x.stats)

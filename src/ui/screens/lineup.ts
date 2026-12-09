@@ -440,7 +440,7 @@ export function openLineupScreen(): void {
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
     const word = away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
     const c = playerCard({
-      portrait: portraitDataUrl(p.id, kit()),
+      portrait: portraitDataUrl(p, kit()),
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
@@ -594,7 +594,7 @@ export function openLineupScreen(): void {
         const fit = slotPos ? swapFit(positionFit(p.position, slotPos)) : null;
         const gear = wornGear(s, p.id);
         const row = el('button', { class: 'nrl-lineup-row nrl-swap-row', attrs: { type: 'button', 'data-player': p.id }, onClick: () => tapPlayer(p) },
-          el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p.id, kit()), alt: '', width: '28', height: '32' } }),
+          el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p, kit()), alt: '', width: '28', height: '32' } }),
           el('span', { class: 'nrl-lineup-row-id' },
             el('span', { class: 'nrl-lineup-row-name' }, ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), shortName(p.name)),
             trip ? el('span', { class: 'nrl-lineup-row-meta', text: tripLine(trip) })

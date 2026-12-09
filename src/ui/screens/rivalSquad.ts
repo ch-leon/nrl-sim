@@ -267,7 +267,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
       const banned = (p.suspendedWeeks ?? 0) > 0;
       const pct = fitnessPct(p);
       const c = playerCard({
-        portrait: portraitDataUrl(p.id, kit),
+        portrait: portraitDataUrl(p, kit),
         name: shortName(p.name),
         stars: playerStars(p),
         position: code,

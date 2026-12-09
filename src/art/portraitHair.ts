@@ -7,6 +7,7 @@ type Point = readonly [number, number];
 /** Shape longer hair and stronger silhouettes around the close-up's forward gaze. */
 export function paintPortraitHair(b: PixelBuffer, look: HeadLook, kit: Kit): void {
   const hair = look.hair;
+  const hairTie = look.hairTie ?? kit.trim;
   const dark = shade(hair, .68);
   const light = mix(hair, 0xf6dcc2, .20);
   const paint = (points: readonly Point[], color: number) => b.fillPoly(points.map(([x, y]) => ({ x, y })), color);
@@ -47,15 +48,15 @@ export function paintPortraitHair(b: PixelBuffer, look: HeadLook, kit: Kit): voi
         b.line(6, 27, 7, 23, hair);
       } else if (look.head === 'ponytail') {
         paint([[6, 9], [8, 13], [6, 20], [5, 27], [2, 30], [1, 27], [2, 20], [2, 14]], dark);
-        b.line(3, 16, 6, 14, kit.trim);
+        b.line(3, 16, 6, 14, hairTie);
         b.line(3, 26, 4, 20, light);
       } else if (look.head === 'braids') {
         paint([[5, 9], [9, 12], [7, 18], [7, 26], [6, 33], [3, 33], [2, 29], [3, 17]], dark);
         paint([[25, 8], [28, 10], [30, 14], [30, 23], [28, 27], [26, 26], [27, 21], [26, 15]], dark);
         for (const y of [16, 20, 24, 28]) b.line(4, y + 1, 6, y, light);
         for (const y of [16, 20, 24]) b.line(28, y + 1, 29, y, light);
-        b.line(3, 31, 5, 31, kit.trim);
-        b.set(28, 25, kit.trim);
+        b.line(3, 31, 5, 31, hairTie);
+        b.set(28, 25, hairTie);
       }
 
       paint([[5, 17], [5, 10], [7, 6], [11, 3], [16, 2], [22, 3], [27, 6], [29, 10], [29, 15],

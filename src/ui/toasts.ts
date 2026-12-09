@@ -6,7 +6,7 @@
 //     Office's tiles take that place. The open sheet's list under it keeps room
 //     at its foot while it shows, so the last row scrolls clear of it, and a
 //     long info toast (the install hint) sits left of PLAY WEEK (Wave 3);
-//   - in a match, in the row under the score bug, short of the full log, and
+//   - in a match, in the row under the score bug, and
 //     not while the Replay try chip, a key-moment banner or the stats are in that row;
 //   - with no dock (the title, the lab), centred at the top.
 // A toast's time only runs while it can be seen: under a dialog, a match card
@@ -317,10 +317,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     if (matchOn()) {
       release();
       setLift(0);
-      // From the left inset (CSS) up to the full log on the right, while it is open.
       setLane('match', '');
-      const log = document.querySelector('.nrl-mo-full')?.getBoundingClientRect();
-      if (log && log.width > 0) setLane('match', `width: ${Math.max(MIN_LANE_PX, Math.floor(log.left - 8 - lane.getBoundingClientRect().left))}px;`);
       return;
     }
     // A dialog up (a facility's popup over the grounds): the toast goes in the room beside it, so

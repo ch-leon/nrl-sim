@@ -54,6 +54,7 @@ export interface Player {
   clubHistory?: PlayerCareerHistory; // required once installed in a canonical roster
   id: string; // seeded deterministic id (no crypto)
   catalogueId?: string; // fixed identity carried through transfers, release and retirement
+  appearanceKey?: string; // permanent art key, absent for players drawn by career ID
   name: string;
   age: number; // 17-36
   position: Position;
@@ -581,7 +582,7 @@ export interface GameState {
   /**
    * coachCalls: the call chips during your matches (#73); on when absent.
    * liveRivals: rival-v-rival matches on the live sim (N9.2); off when absent.
-   * playbackSpeed: the ×1 / ×2 / ×4 / ×8 last picked. Absent (an old save) plays at ×2.
+   * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
    * keyMoments: slow the match for line breaks, tries and the last two minutes (#366); on when absent.
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save

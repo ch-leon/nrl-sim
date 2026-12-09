@@ -24,6 +24,7 @@ import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
+import { profileAppearanceKey } from '../data/playerAppearance';
 import { PLAYS_BY_ID, PLAY_IDS, playsOfFamily, type PlayId } from '../data/plays';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import { randomName } from '../data/names';
@@ -353,7 +354,7 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
     const legacy = mickProspect('mick-' + seed.toString(36));
     const { name, age, position, stats, ceilings, traits, injuryRisk } = finnMarlowV1;
     const player = hasFixedRecruitIntake(club)
-      ? { ...legacy, name, age, position, stats: { ...stats }, ceilings: { ...ceilings },
+      ? { ...legacy, appearanceKey: profileAppearanceKey(finnMarlowV1.id), name, age, position, stats: { ...stats }, ceilings: { ...ceilings },
         traits: traits.map(trait => ({ ...trait })), injuryRisk }
       : legacy;
     const salary = salaryDemand(player);
@@ -1163,7 +1164,7 @@ export interface CardFaceView extends CardFaceDetails {
   buildCost?: number;
   pairingLines?: string[];
   /** A player card's man (and the dilemma's). */
-  player?: Pick<Player, 'id' | 'name' | 'position' | 'age'> & {
+  player?: Pick<Player, 'id' | 'appearanceKey' | 'name' | 'position' | 'age'> & {
     overall: number; rating: number; salary: number; replacesName?: string; releaseCost?: number;
   };
   /** Eligible squad members and the effect each would get. */
@@ -1295,11 +1296,12 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     // A man not yet here is rated as he would join at this level; an upgrade's man as he is now.
     const here = state.squad.some(p => p.id === card.player.id);
     const player = here ? card.player : recruitAtLevel(card.player, card.kind, level);
-    const { id, name, position, age } = player;
+    const { id, appearanceKey, name, position, age } = player;
     const overall = overallRating(player);
     const rating = Math.round(overall);
     view.player = {
       id, name, position, age, overall, rating, salary: card.salary,
+      ...(appearanceKey ? { appearanceKey } : {}),
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
       ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };

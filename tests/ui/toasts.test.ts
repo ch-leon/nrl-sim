@@ -12,7 +12,7 @@ import {
 import { UNDO_MS } from '../../src/systems/undo';
 import { stopToastKind } from '../../src/core/advanceRules';
 import { CSS } from '../../src/ui/dom';
-import { OVERLAY_CSS, TICKER_WAIT_TEXT } from '../../src/ui/screens/matchOverlay';
+import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { CLUB_PAGES } from '../../src/ui/guide/pages';
 import { NINES_PAGE } from '../../src/ui/guide/nines';
 import { IOS_HINT_MS } from '../../src/fx/pwa';
@@ -82,17 +82,13 @@ describe('one at a time', () => {
     expect(rule(CSS, '.nrl-toast-lane')).toContain('pointer-events: none');
     expect(rule(CSS, '.nrl-toast')).toContain('pointer-events: auto');
   });
-  it('in a match it sits in the row under the scoreboard, not over the log', () => {
+  it('in a match it sits in the row under the scoreboard', () => {
     expect(rule(CSS, '.nrl-toast-lane[data-lane="match"]')).toContain('var(--nrl-mo-board');
     expect(OVERLAY_CSS).not.toContain('.nrl-toast');
   });
 });
 
 describe('small feedback', () => {
-  it('the ticker says kick-off is coming before its first line', () => {
-    expect(TICKER_WAIT_TEXT).toMatch(/Kick-off soon/);
-    expect(rule(OVERLAY_CSS, '.nrl-mo-line-wait')).toContain('opacity');
-  });
   it('the guide says the half-time sheet waits for Start 2nd half', () => {
     const text = JSON.stringify([...CLUB_PAGES, NINES_PAGE]);
     expect(text).not.toMatch(/by itself|a tap holds it/);

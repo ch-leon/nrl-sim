@@ -1,14 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, log, skipFromPill, setMatchSpeed, setupStep } from '../common.mjs';
+import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, log, skipFromPill, setupStep } from '../common.mjs';
 
-/**
- * The seeds this check may play, in order. It needs a match that shows a real Compressed
- * counter line and then loses with Out-schemed in the report, and which seed does that
- * moves whenever a sim change adds a dice roll (470 before the retreat fix, 475 after it,
- * a 4–4 draw once attack shapes went in, #649). So it finds its own witness: the first
- * seed here that gives all three, and fails only if none does.
- */
+// Try successive seeds until a real match produces a loss with the Compressed counter in its report.
 const SEEDS = Array.from({ length: 25 }, (_, i) => 475 + i);
 
 /** #468: the real loss report and its plan CTA at both landscape sizes and text
@@ -28,7 +22,7 @@ export async function runCounterText(browser) {
       if (!rec.notWitness) { witness = i; break; }
       log(`counter text ${tag}: seed ${SEEDS[i]} is no witness (${rec.notWitness})`);
     }
-    if (rec.notWitness) rec.problems.push(`no seed from ${SEEDS[witness]} to ${SEEDS.at(-1)} shows a counter line and loses with Out-schemed (the last: ${rec.notWitness})`);
+    if (rec.notWitness) rec.problems.push(`no seed from ${SEEDS[witness]} to ${SEEDS.at(-1)} loses with the Compressed counter in Out-schemed (the last: ${rec.notWitness})`);
     reports.push(rec);
     log(`${rec.problems.length ? 'FAIL' : 'ok'} counter text ${tag}: ${rec.problems.length ? rec.problems.join('; ') : `seed ${rec.seed}`}`);
   }
@@ -114,38 +108,6 @@ async function playCounterText(browser, out, width, height, textSize, seed) {
       if (rec.fixture.strength !== 80 || rec.fixture.stamina < 99.7) {
         throw new Error(`Counter fixture stats changed before kick-off: ${JSON.stringify(rec.fixture)}`);
       }
-      // Hold on a real counter line so the screenshot and geometry inspect the
-      // text actually produced by the view, at the selected text size.
-      await page.evaluate(() => {
-        const strip = document.querySelector('.nrl-mo-strip-text');
-        const observer = new MutationObserver(() => {
-          if (!/^(Compressed (swallows|holds)|Tight meets)/.test(strip.textContent)) return;
-          window.__counterLine = strip.textContent;
-          window.__nrlGame.scene.getScene('Match').playback.hold();
-          observer.disconnect();
-        });
-        observer.observe(strip, { childList: true, characterData: true, subtree: true });
-      });
-      await setMatchSpeed(page, 8);
-      if (!(await page.waitForFunction(() => window.__counterLine, null, { timeout: 30000 }).then(() => true, () => false))) {
-        rec.notWitness = 'no counter line in 30 s';
-        await context.close();
-        return rec;
-      }
-      rec.commentary = await page.locator('.nrl-mo-strip-text').textContent();
-      rec.problems.push(...await page.locator('.nrl-mo-strip').evaluate(strip => {
-        const r = strip.getBoundingClientRect();
-        const text = strip.querySelector('.nrl-mo-strip-text');
-        // In the bottom bar (SuperCOOKED 40): beside COACH and the controls, over neither.
-        const meets = (sel) => { const e = document.querySelector(sel); if (!e) return false; const q = e.getBoundingClientRect(); return q.width > 0 && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1; };
-        return [
-          ...(r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1 ? ['ticker outside viewport'] : []),
-          ...(meets('.nrl-mo-bar [data-coach]') || meets('.nrl-mo-controls') ? ['ticker overlaps controls'] : []),
-          ...(text.scrollHeight > text.clientHeight + 1 ? ['ticker text clipped'] : []),
-        ];
-      }));
-      await page.screenshot({ path: join(out, `${tag}-commentary.png`) });
-      await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.release());
       await skipFromPill(page);
       await page.waitForSelector('.nrl-mo-ft [data-report]', { timeout: 30000 });
       rec.result = await page.locator('.nrl-mo-ft').evaluate(card => ({

@@ -80,8 +80,6 @@ export interface AtmosphereGrade {
   glow: number;
   /** Lit-stand glow strength 0..1 (corporate boxes + seat rows). */
   standGlow: number;
-  /** Floodlight beam alpha (additive), 0 = none. */
-  beams: number;
   /** Warm tint of the lamp glows. */
   lampColor: number;
 }
@@ -102,9 +100,9 @@ export function luma(c: number): number {
 }
 
 const BASE: Record<Lighting, Omit<AtmosphereGrade, 'lighting' | 'weather' | 'haze'>> = {
-  day: { pool: WHITE, edge: WHITE, falloff: 8, glow: 0, standGlow: 0, beams: 0, lampColor: 0xfff4d0 },
-  dusk: { pool: 0xffcfa2, edge: 0x6e5888, falloff: 7, glow: 0.65, standGlow: 0.5, beams: 0.04, lampColor: 0xffe2a8 },
-  night: { pool: 0xaeb9e4, edge: 0x1e2448, falloff: 5, glow: 1, standGlow: 0.9, beams: 0.07, lampColor: 0xfff2cc },
+  day: { pool: WHITE, edge: WHITE, falloff: 8, glow: 0, standGlow: 0, lampColor: 0xfff4d0 },
+  dusk: { pool: 0xffcfa2, edge: 0x6e5888, falloff: 7, glow: 0.65, standGlow: 0.5, lampColor: 0xffe2a8 },
+  night: { pool: 0xaeb9e4, edge: 0x1e2448, falloff: 5, glow: 1, standGlow: 0.9, lampColor: 0xfff2cc },
 };
 
 /**
@@ -124,7 +122,6 @@ export function atmosphereGrade(weather: WeatherKind, lighting: Lighting): Atmos
     edge: mulColor(b.edge, mix(RAIN_TINT, 0x8a92a0, 0.5)),
     haze: { color: lighting === 'night' ? 0x4a5468 : 0x8e98a6, alpha: lighting === 'day' ? 0.16 : 0.12 },
     glow: Math.max(b.glow, 0.35),
-    beams: lighting === 'day' ? 0 : b.beams * 1.6, // rain catches the beams
   };
 }
 
