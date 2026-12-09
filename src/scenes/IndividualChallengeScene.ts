@@ -55,7 +55,9 @@ export class IndividualChallengeScene extends Phaser.Scene {
     const { lane } = playback;
     const art = new MatchArtRegistry(this);
     const kits = resolveKits({clubId: lane.clubId, colors: lane.colors}, {clubId: 'showground-crew', colors:['#b83e36', '#fff2be']});
-    const look = (who: string) => appearanceFor(who, who === lane.playerId ? lane.position : who === 'danny' ? 'winger' : 'prop');
+    const look = (who: string) => who === lane.playerId
+      ? appearanceFor(lane.appearanceKey ?? who, lane.position)
+      : appearanceFor(who, who === 'danny' ? 'winger' : 'prop');
     const cache = new PlayerFrameCache(kits, look, 80);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.active = null;

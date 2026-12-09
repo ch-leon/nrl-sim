@@ -1,6 +1,6 @@
 import { PixelBuffer, mix, shade } from './pixel';
 import { OUTLINE, type Kit } from './match/kit';
-import type { HeadLook } from './prototype/head';
+import { paintProfileHeadwear, type HeadLook } from './prototype/head';
 import { paintPortraitHair } from './portraitHair';
 
 export const MOUTHS = ['closed', 'smirk', 'parted', 'smile'] as const;
@@ -14,9 +14,12 @@ const JAW: Record<NonNullable<HeadLook['jaw']>, readonly Point[]> = {
   round: [[29, 23], [27, 28], [24, 31], [20, 33], [15, 33], [11, 31], [8, 28], [6, 24]],
   square: [[29, 24], [28, 28], [25, 31], [22, 33], [13, 33], [9, 31], [6, 27], [5, 24]],
   narrow: [[28, 23], [27, 26], [24, 30], [20, 33], [16, 33], [12, 31], [9, 28], [6, 24]],
+  broad: [[29, 24], [29, 28], [26, 31], [22, 33], [12, 33], [8, 31], [5, 28], [5, 24]],
+  long: [[28, 23], [26, 27], [23, 31], [20, 34], [16, 34], [12, 31], [9, 27], [6, 24]],
+  soft: [[29, 23], [27, 27], [24, 30], [20, 32], [15, 32], [11, 30], [7, 27], [5, 24]],
 };
 
-/** A closer three-quarter view of the same hair, headgear, skin and jaw used in play. */
+/** A forward-facing close-up of the same hair, headgear, skin and jaw used in play. */
 export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelBuffer {
   const b = new PixelBuffer(34, 36);
   const skin = look.skin;
@@ -46,8 +49,18 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
   const pupil = mix(skin, OUTLINE, .84);
   const white = mix(skin, 0xffead9, .72);
   const whiteShade = mix(white, shadow, .25);
-  b.line(10, 17, 13, 16, brow);
-  b.line(19, 16, 23, 16, brow);
+  if (look.features === 'strong') {
+    b.line(10, 16, 14, 17, brow);
+    b.line(11, 17, 14, 17, brow);
+    b.line(20, 17, 24, 16, brow);
+    b.line(20, 17, 24, 17, brow);
+  } else if (look.features === 'fine') {
+    b.line(11, 17, 13, 16, brow);
+    b.line(21, 16, 24, 17, brow);
+  } else {
+    b.line(10, 17, 13, 16, brow);
+    b.line(19, 16, 23, 16, brow);
+  }
   b.fillRect(12, 19, 3, 1, white);
   b.fillRect(12, 20, 3, 1, whiteShade);
   b.fillRect(13, 19, 1, 2, pupil);
@@ -55,10 +68,20 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
   b.fillRect(21, 20, 3, 1, whiteShade);
   b.fillRect(22, 19, 1, 2, pupil);
 
-  paint([[16, 19], [18, 20], [20, 23], [18, 24], [15, 23]], shadow);
-  b.line(17, 20, 18, 22, light);
-  b.set(16, 23, shadow);
-  b.set(19, 23, dark);
+  if (look.features === 'strong') {
+    paint([[16, 19], [18, 19], [21, 23], [18, 25], [14, 23]], shadow);
+    b.line(17, 20, 18, 22, light);
+    b.set(15, 23, dark); b.set(20, 23, dark);
+  } else if (look.features === 'fine') {
+    paint([[17, 19], [19, 21], [20, 23], [17, 24], [16, 23]], shadow);
+    b.line(17, 19, 18, 22, light);
+    b.set(19, 23, dark);
+  } else {
+    paint([[16, 19], [18, 20], [20, 23], [18, 24], [15, 23]], shadow);
+    b.line(17, 20, 18, 22, light);
+    b.set(16, 23, shadow);
+    b.set(19, 23, dark);
+  }
 
   if (look.beard) {
     paint([[8, 23], [11, 25], [15, 25], [19, 24], [23, 25], [27, 22],
@@ -99,5 +122,6 @@ export function drawPortraitHead(look: HeadLook, kit: Kit, mouth: Mouth): PixelB
       b.line(16, 30, 19, 29, lipLight);
       break;
   }
+  if (look.headwear) paintProfileHeadwear(b, look.headwear, 'front', 2);
   return b;
 }

@@ -138,11 +138,11 @@ const CARD_PROMISE: Record<CardKind, string> = {
 };
 
 export function cardWeekPlayer(
-  player: Pick<Player, 'position' | 'id' | 'age'>, overall: number, cardName?: string,
+  player: Pick<Player, 'position' | 'id' | 'appearanceKey' | 'age'>, overall: number, cardName?: string,
 ): NonNullable<CardView['player']> {
   return {
     overall, position: POSITION_SHORT[player.position], age: player.age,
-    portraitSrc: portraitDataUrl(player.id, TRAINING_KIT),
+    portraitSrc: portraitDataUrl(player, TRAINING_KIT),
     ...(cardName ? { cardName } : {}),
   };
 }

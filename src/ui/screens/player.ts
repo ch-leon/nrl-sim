@@ -635,7 +635,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     // The header: ◂ back, who he is, how he is (fitness and morale, each a word, §3.7), his stars.
     const portrait = el('img', {
       class: 'nrl-player-portrait',
-      attrs: { src: portraitDataUrl(p.id, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
+      attrs: { src: portraitDataUrl(p, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
     });
     const meta = [m.position, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
     const rename = renaming === null

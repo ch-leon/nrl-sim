@@ -25,6 +25,8 @@ export interface RosterEntry {
   stats?: RosterStats;
   /** Squad player id when built from a real Player (injury apply boundary). */
   id?: string;
+  /** Permanent portrait and sprite key when it differs from the career ID. */
+  appearanceKey?: string;
   /** Used for big-hit injury rolls. Weekly fatigue can scale it above the squad's range. */
   injuryRisk?: number;
   /** Card week (#854): fraction of a full tank at kick-off. */

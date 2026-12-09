@@ -387,7 +387,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
         const inSide = no && no <= 9 ? `#${no}` : no || onBench.has(p.id) ? 'Bench' : '—';
         const gear = wornGear(s, p.id);
         const contract = ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined;
-        const portrait = portraitDataUrl(p.id, kit);
+        const portrait = portraitDataUrl(p, kit);
         if (cards) {
           grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear));
           continue;
