@@ -151,6 +151,7 @@ export async function runWeekStart(browser) {
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
+    await page.locator('[data-screen="club"]').tap();
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
     assert.deepEqual(await page.locator('.nrl-resource-slot:visible').evaluateAll(nodes => nodes.map(node => node.dataset.resource)), ['cash']);
     await settle(page);
