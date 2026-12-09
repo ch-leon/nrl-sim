@@ -10,6 +10,7 @@ import { divisionForClub } from '../../data/competitionDivisions';
 import { tierForRank, type FinanceTier } from '../../data/financeRules';
 import type { Fixture, GameState } from '../../core/state';
 import { homeGate } from '../../systems/economy';
+import { leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { CLASSIC_GROUND, type GroundLevel, type GroundLook } from './stadium';
 
 /** How an away ground reads, by the home club's league. Fill is the picture, not the gate. */
@@ -39,11 +40,22 @@ function isNeutral(state: GameState, fixture: Fixture): boolean {
   return instance?.fixtures.find((f) => f.id === fixture.id)?.neutral === true;
 }
 
+function isClubHome(state: GameState, fixture: Fixture): boolean {
+  return fixture.homeId === state.clubId && !isNeutral(state, fixture);
+}
+
+/** Before it was won, the Lid stays out of historical fixture views. */
+export function premierTrophyAtMatch(state: GameState, fixture: Fixture): boolean {
+  if (!isClubHome(state, fixture)) return false;
+  const { trophySeason } = leagueTitleRewards(state);
+  const season = state.competitions?.instances.find(instance => instance.id === fixture.competitionId)?.season;
+  return trophySeason !== undefined && season !== undefined && trophySeason < season;
+}
+
 /** The ground drawn for `fixture` from the saved club. The same save draws the same ground. */
 export function groundForMatch(state: GameState, fixture: Fixture | undefined): GroundLook {
   if (!fixture) return CLASSIC_GROUND;
-  const home = fixture.homeId === state.clubId && !isNeutral(state, fixture);
-  if (!home) return AWAY_GROUND[hostTier(state, fixture.homeId)];
+  if (!isClubHome(state, fixture)) return AWAY_GROUND[hostTier(state, fixture.homeId)];
   const gate = homeGate(state, fixture);
   const fill = gate.capacity > 0 ? gate.attendance / gate.capacity : 0;
   return {

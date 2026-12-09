@@ -28,8 +28,8 @@ import { bus } from '../core/events';
 import { button, getRoot, mount, tapBuzz } from '../ui/dom';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
-import { getState, setState, type Fixture } from '../core/state';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsLockedHint, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { getState, type Fixture } from '../core/state';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
@@ -37,6 +37,7 @@ import { hasStaff } from '../systems/staff';
 import { halfTimePlaysLine } from '../ui/playbookText';
 import {
   LivePlayback,
+  LIVE_DEFAULT_SPEED,
   keyMomentsOn,
   playbackSpeedOf,
   nextSpeed,
@@ -47,7 +48,7 @@ import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS
 import { NINES } from '../match/league/rules';
 import { ON_FIELD, SET_TACKLES } from '../config';
 import type { LiveMatchData } from '../core/events';
-import { CALL_LABEL, CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, callIsPenalty, callResultText, unlockLevel, type CallVerdict, type CoachCall } from '../match/league/calls';
+import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, callIsPenalty, callResultText, unlockLevel, type CallVerdict, type CoachCall } from '../match/league/calls';
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
@@ -59,7 +60,7 @@ import { windDirection, type WindDirection } from '../match/league/weather';
 import { RING_STYLES, resolveKits } from '../art/match/kitClash';
 import { drawRing } from '../match/view/rings';
 import { teamLetters, teamLettersOn, teamTags } from '../ui/teamTag';
-import { groundForMatch } from '../art/match/ground';
+import { groundForMatch, premierTrophyAtMatch } from '../art/match/ground';
 import {
   CLASSIC_GROUND,
   CROSSBAR_Z,
@@ -492,7 +493,12 @@ export class MatchScene extends Phaser.Scene {
     this.art.layer(art.fg, DEPTH_FG);
     // The fixture's light sets how long the shadows fall (the same choice the atmosphere makes).
     let season = 1;
-    try { season = getState().season; } catch { /* the lab has no save */ }
+    let premierTrophy = false;
+    try {
+      const state = getState();
+      season = state.season;
+      premierTrophy = !!this.fixture && premierTrophyAtMatch(state, this.fixture);
+    } catch { /* the lab has no save */ }
     const lighting = lightingForFixture(this.fixture, season);
     const props = this.art.props('match', kits.home, lighting);
     this.spawnPosts(props.upright, props.crossbar);
@@ -521,6 +527,7 @@ export class MatchScene extends Phaser.Scene {
       tags: teamTags(this.home.name, this.away.name),
       boardDepth: DEPTH_BOARD,
       boardGround: this.ground,
+      premierTrophy,
       ...(lighting !== 'day' ? { boardGlow: { depth: DEPTH_GLOW, alpha: lighting === 'night' ? 0.85 : 0.55 } } : {}),
     });
     this.markerColors = { home: kits.rings.home, away: kits.rings.away };
@@ -631,7 +638,7 @@ export class MatchScene extends Phaser.Scene {
           ? { skipElsewhere: (job) => playMatchesInWorker([job], SKIP_WORKER_TIMEOUT_MS, 'skip').then(([r]) => r ?? runMatch(job.home, job.away, job.opts)) }
           : {}),
         closeUpDone: () => this.endCloseUp(),
-        speed: this.rememberedSpeed(),
+        speed: live.playbackSpeed ?? (live.resumeAt ? this.legacyResumeSpeed() : LIVE_DEFAULT_SPEED),
         keyMoments: () => this.keyMomentsOn(),
         onCallResult: (v) => this.showCallResult(v),
         onPlayPayoff: (how) => this.zoomForCalledPlay(how),
@@ -640,13 +647,7 @@ export class MatchScene extends Phaser.Scene {
       this.mountPlaybackControls(this.playback.getSpeed());
       // Labs: match controls (Leon, 30 Oct). Snapshot the switch for this match.
       if (experimentOn('match-controls') && live.planSide && this.controlsEl) this.controlsLayer = new ControlsLayer(this, this.playback, live.planSide, this.controlsEl, (held) => this.camController.holdPan(held));
-      if (live.coachSide) {
-        const unlocked = live.unlockedCalls ?? COACH_CALLS;
-        this.mountCoach(live.coachSide, unlocked);
-        // One ticker line a match while calls are still locked (N9.6, #224): what the next Coach's Office level unlocks. Season 1 too.
-        const hint = callsLockedHint(unlocked);
-        if (hint) this.overlay?.comment(hint);
-      }
+      if (live.coachSide) this.mountCoach(live.coachSide, live.unlockedCalls ?? COACH_CALLS);
       if (live.planSide) this.mountPlanChip(live.planSide);
       bus.on('match:finished', this.onFinished);
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
@@ -1026,7 +1027,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── The speed pill (3m): pause, 1×/2×/4×/8×, SKIP, in the overlay's bottom row ──
-  private mountPlaybackControls(start: PlaybackSpeed = 1): void {
+  private mountPlaybackControls(start: PlaybackSpeed): void {
     const pill = document.createElement('div');
     pill.className = 'nrl-mo-controls';
     pill.setAttribute('role', 'group');
@@ -1078,7 +1079,19 @@ export class MatchScene extends Phaser.Scene {
     }
     this.disarmSkip(btn, say);
     this.toggleTray(false);
-    this.playback?.skip();
+    this.skipToFullTime();
+  }
+
+  private skipToFullTime(): void {
+    const playback = this.playback;
+    if (!playback) return;
+    playback.skip();
+    const skip = this.controlsEl?.querySelector<HTMLButtonElement>('[data-skip-pill]');
+    if (skip && !playback.canPark()) {
+      skip.disabled = true;
+      skip.textContent = 'Skipping…';
+      skip.setAttribute('aria-label', SKIPPING_EXIT_TEXT);
+    }
   }
 
   private disarmSkip(btn?: HTMLButtonElement, say?: HTMLElement): void {
@@ -1124,7 +1137,7 @@ export class MatchScene extends Phaser.Scene {
         lines: [score, half],
         actions: [
           { label: 'Resume', onTap: () => {}, primary: true },
-          { label: 'Skip to full time', onTap: () => this.playback?.skip(), attrs: { 'data-skip': '' } },
+          { label: 'Skip to full time', onTap: () => this.skipToFullTime(), attrs: { 'data-skip': '' } },
           // The Office's Settings dialog (sound, coach calls…), the match still held under it.
           ...(settings ? [{ label: 'Settings', onTap: () => this.openSettings(settings), attrs: { 'data-settings': '' } }] : []),
           // Save & exit: write the resume record and go back to the club. The week
@@ -1412,7 +1425,6 @@ export class MatchScene extends Phaser.Scene {
   /** The badge and the tray follow the play (a few times a second): the calls the sim takes now. */
   private refreshCallChips(): void {
     if (!this.coachBtn || !(this.playback instanceof LivePlayback)) return;
-    this.placeCallResult();
     const pb = this.playback;
     const side = this.callSide;
     const attacking = pb.inPossession === side;
@@ -1508,7 +1520,7 @@ export class MatchScene extends Phaser.Scene {
     this.noteAsked = false;
   }
 
-  /** A call from the tray: in on the next tick, its tile lit and the tray shut a moment later, the log says it (and later whether it paid off). */
+  /** A call goes in on the next tick. Its tile lights up before the tray closes. */
   private makeCall(call: CoachCall): void {
     const pb = this.playback;
     if (!(pb instanceof LivePlayback) || this.trayTapWaits()) return;
@@ -1518,7 +1530,6 @@ export class MatchScene extends Phaser.Scene {
         this.madeCall = call;
         this.madeAt = pb.tick;
       }
-      this.overlay?.noteCall?.(CALL_LABEL[call]);
       this.shutTrayCalled(`[data-call="${call}"]`);
     }
     // A refusal (the play moved on under the finger) just rebuilds the rows.
@@ -1534,7 +1545,7 @@ export class MatchScene extends Phaser.Scene {
     });
   }
 
-  /** A set play from the tray (#326): it waits for the next play-the-ball, the tray closes as for a call, the badge names it, the log says it. */
+  /** A set play waits for the next play-the-ball. The tray closes and the badge names the play. */
   private makePlay(play: PlayId): void {
     const pb = this.playback;
     if (!(pb instanceof LivePlayback)) return;
@@ -1544,7 +1555,6 @@ export class MatchScene extends Phaser.Scene {
       this.madePlay = play;
       this.madePlayAt = pb.tick;
       const name = PLAYS_BY_ID[play].short;
-      this.overlay?.noteCall?.(name);
       // The same turn as the click (#825): the banner, the sting and a buzz. The call itself is unchanged.
       this.overlay?.flashCalled?.(name, scrum ? 'scrum' : 'ptb');
       const at = toFieldPt(pb.controlPicture.ball);
@@ -1570,7 +1580,7 @@ export class MatchScene extends Phaser.Scene {
   private callResultEl: HTMLDivElement | null = null;
   private callResultTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Only the coach's own calls get a tag; the rival's stay in the log. A new result replaces the one up. */
+  /** Show the latest result of a call made by the player. */
   private showCallResult(v: CallVerdict): void {
     if (!this.coachBtn || v.side !== this.callSide || this.finished) return;
     let tag = this.callResultEl;
@@ -1585,23 +1595,8 @@ export class MatchScene extends Phaser.Scene {
     tag.toggleAttribute('data-paid', v.paid);
     // Not over the open tray: its rows are where the finger is.
     tag.hidden = this.trayOpen();
-    this.placeCallResult();
     if (this.callResultTimer) clearTimeout(this.callResultTimer);
     this.callResultTimer = setTimeout(() => this.clearCallResult(), CALL_RESULT_MS);
-  }
-
-  /**
-   * The tag sits over COACH; with the commentary line up (log = line) that is under the
-   * line, which hid it (#326 phase 3's webkit check found it). Then it goes just above the
-   * line, from where the line's top is now: a long line wraps and grows upward.
-   */
-  private placeCallResult(): void {
-    const tag = this.callResultEl;
-    if (!tag) return;
-    const strip = getRoot().querySelector<HTMLElement>('.nrl-mo-strip');
-    const r = strip && getComputedStyle(strip).display !== 'none' ? strip.getBoundingClientRect() : null;
-    const bottom = r && r.height > 0 ? `${Math.round(window.innerHeight - r.top + 6)}px` : '';
-    if (tag.style.bottom !== bottom) tag.style.bottom = bottom;
   }
 
   private clearCallResult(): void {
@@ -1634,12 +1629,12 @@ export class MatchScene extends Phaser.Scene {
     this.controlsEl?.toggleAttribute('data-slowed', to !== null);
   }
 
-  /** The speed the player last picked, or ×4 for an old save and a match opened with no game loaded. */
-  private rememberedSpeed(): PlaybackSpeed {
+  /** Older parked matches read speed from the career save. */
+  private legacyResumeSpeed(): PlaybackSpeed {
     try {
       return playbackSpeedOf(getState().settings.playbackSpeed);
     } catch {
-      return playbackSpeedOf(undefined);
+      return LIVE_DEFAULT_SPEED;
     }
   }
 
@@ -1656,15 +1651,7 @@ export class MatchScene extends Phaser.Scene {
   private setSpeed(speed: PlaybackSpeed): void {
     this.playback?.setSpeed(speed);
     this.markSpeed(speed);
-    try {
-      const settings = getState().settings;
-      if (settings.playbackSpeed !== speed) {
-        setState({ settings: { ...settings, playbackSpeed: speed } });
-        if (this.playback instanceof LivePlayback) this.playback.saveProgress();
-      }
-    } catch {
-      // No game loaded. The buttons still change this match.
-    }
+    if (this.playback?.canPark()) this.playback.saveProgress();
   }
 
   // ── The plan at the breaks (N11, 3r): the half-time sheet and the Plan chip after a try ──

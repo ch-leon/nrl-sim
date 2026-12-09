@@ -1,6 +1,6 @@
 // src/ui/coachCallsText.ts — what the coach calls are, which Coach's Office
 // level unlocks each, and when each can be made, in words (the Coach calls page,
-// the Build card, the Guide and the match's locked-calls hint). Every list comes
+// the Build card and the Guide). Every list comes
 // from CALLS.unlocks and every number from the knobs the sim's callRefusal reads
 // (CALLS, GOALS, SET_TACKLES, the 40/20's lines), so the words move with them.
 // Pure: no DOM, no state.
@@ -49,32 +49,6 @@ export function nextUnlock(level: number): { level: number; calls: CoachCall[] }
 export function officeUnlockLine(level: number): string {
   const next = nextUnlock(level);
   return next ? `Level ${next.level} unlocks ${andList(callNames(next.calls))}.` : 'All coach calls are unlocked.';
-}
-
-/** The Coach's Office level whose calls are all in `unlocked` (what a match was given, N9.6). */
-export function officeLevelOf(unlocked: readonly CoachCall[]): number {
-  let level = -1;
-  while (level < TOP_OFFICE_LEVEL && CALLS.unlocks[level + 1]!.every((c) => unlocked.includes(c))) level++;
-  return Math.max(0, level);
-}
-
-/**
- * The match's one ticker line while calls are locked (N15.6): the next level and
- * what it unlocks, within `fit` characters (the ticker's TICKER_FIT_CHARS); names
- * that don't fit become "+2". Null once every call is unlocked.
- */
-export function lockedCallsLine(level: number, fit: number): string | null {
-  const next = nextUnlock(level);
-  if (!next) return null;
-  const head = next.level === 1 ? "Coach's Office unlocks " : `Coach's Office ${next.level} unlocks `;
-  const names = callNames(next.calls);
-  const full = `${head}${andList(names)}`;
-  if (full.length <= fit) return full;
-  for (let n = names.length; n >= 1; n--) {
-    const line = `${head}${names.slice(0, n).join(', ')}${n < names.length ? ` +${names.length - n}` : ''}`;
-    if (line.length <= fit) return line;
-  }
-  return `${head.trimEnd()} more calls`;
 }
 
 // ── The Coach calls page ─────────────────────────────────────────────────────

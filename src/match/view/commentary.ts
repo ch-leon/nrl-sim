@@ -33,14 +33,8 @@ import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics, PAC
 import { ordinal } from '../../utils/ordinal';
 
 /**
- * Characters a ticker line stays within. At 844×390 the commentary strip is
- * 34rem (544 px) wide less its padding and border, and a line is 0.8rem Courier
- * New, about 0.6em a character (measured in Chromium when the strip also held
- * the Log button: docs/status/2026-10-show.md, N15.2). The button has moved off
- * the strip, so the strip holds more; lines are still written to 56. Every line,
- * filled with the longest names the game makes, fits it (a test). A name the
- * player typed (up to 24 characters, #401) can run a couple past that; the strip
- * wraps the line onto a second (#433) rather than letting it run over the log.
+ * The length budget for a commentary line, including the longest generated names.
+ * Longer custom names can wrap onto another line (#433).
  */
 export const TICKER_FIT_CHARS = 56;
 

@@ -14,7 +14,6 @@ export const SCRUM = {
   stealBase: 0.125, shovePerPoint: 0.004, strikePerPoint: 0.001,
   minSteal: 0.025, maxSteal: 0.36,
   firstReceiverDepthM: 7, firstReceiverWidthM: 6,
-  exitPassBase: 0.8,
 };
 
 /** Both axes are clamped independently. An error in midfield stays where it happened. */

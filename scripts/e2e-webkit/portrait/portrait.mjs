@@ -225,6 +225,8 @@ export async function runPortrait(browser) {
     rec.notes.push(`clock ${before} → ${o.clock}, canvas ${o.canvas}`);
   });
   await step('parked', async (rec) => {
+    await page.locator('.nrl-mo-speed').tap();
+    if (await page.locator('.nrl-mo-speed').getAttribute('data-speed') !== '2') throw new Error('the first speed tap did not select 2×');
     // Save & exit is in the pause sheet (#348 M3).
     await page.locator('.nrl-mo-controls [data-pause]').tap();
     await page.locator('.nrl-mo-sheet [data-save-exit]').tap();
@@ -269,6 +271,7 @@ export async function runPortrait(browser) {
     await turn(844, 390);
     await awake('reopened match');
     await page.waitForSelector('.nrl-mo-controls');
+    if (await page.locator('.nrl-mo-speed').getAttribute('data-speed') !== '2') throw new Error('the parked match did not resume at 2×');
     const before = (await state()).clock;
     await page.waitForFunction((from) => {
       const t = document.querySelector('.nrl-mo-clock')?.textContent?.trim();
@@ -277,13 +280,7 @@ export async function runPortrait(browser) {
     const o = await state();
     rec.notes.push(`clock ${before} → ${o.clock}, canvas ${o.canvas}`);
   });
-  // The coach calls were a row of chips that wrapped past a fixed offset; since Broadcast
-  // Quiet they are a tray over the COACH button (3o) listing the calls legal now. The
-  // tray is filled with the most it shows (#396: six, Shift as a pair) and must not
-  // scroll, the log given 80 lines, and at each size: the
-  // commentary line (log = line, tray shut) clear of the bottom row and the score bug;
-  // then the full log (log = full, tray open) clear of the score bug, the bottom row and
-  // the tray, scrolling, at least four lines tall (sideways only). The LOG switch keeps its fill under hover.
+  // Check the corner controls and the fullest coach tray at landscape phone sizes.
   await step('chip-clearance', async (rec) => {
     await page.evaluate(() => {
       const sc = window.__nrlGame.scene.getScene('Match');
@@ -309,104 +306,56 @@ export async function runPortrait(browser) {
       list.replaceChildren(tile(['hitUp', 'Hit-up']), pair, tile(['offload', 'Offload']), tile(['kickEarly', 'Kick early']), tile(['freshLegs', 'Fresh legs']));
       document.querySelector('.nrl-mo-tray-foot').textContent = 'Run it, Bomb, Grubber, 40/20 from tackle 4 · Field goal when in range · Take the two, Tap and go at Coach’s Office level 2, more above';
       sc.toggleTray(false);
-      const feed = document.querySelector('.nrl-mo-feed');
-      for (let i = 0; i < 80; i++) {
-        const line = document.createElement('div');
-        line.className = 'nrl-mo-line';
-        line.textContent = `Layout regression commentary line ${i}`;
-        feed.append(line);
-      }
     });
-    /** Problems with the commentary in `mode` ('line' or 'full'), measured in the page. */
-    const measure = (mode) => page.evaluate((mode) => {
-      const overlay = document.querySelector('.nrl-match-overlay');
-      const box = (sel) => { const e = document.querySelector(sel); const r = e?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
-      const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-      const hits = [];
-      if (overlay?.dataset.log !== mode) return { pending: true, problems: [`log is ${overlay?.dataset.log}, want ${mode}`] };
-      const what = box(mode === 'full' ? '.nrl-mo-full' : '.nrl-mo-strip');
-      if (!what) return { pending: true, problems: [`the ${mode === 'full' ? 'full log' : 'commentary line'} is not laid out`] };
-      if (what.left < 0 || what.top < 0 || what.right > innerWidth || what.bottom > innerHeight) hits.push(`${mode === 'full' ? 'full log' : 'line'} off screen`);
-      // The line is in the bottom bar (SuperCOOKED 40), beside COACH and the controls: it meets none of them.
-      for (const el of document.querySelectorAll('.nrl-mo-bar .nrl-btn, .nrl-mo-bar [data-coach]')) {
-        const r = el.getBoundingClientRect();
-        if (r.width < 1 || r.height < 1) continue;
-        if (meets(what, r)) hits.push(el.getAttribute('aria-label') || el.textContent.trim() || 'button');
+    const measure = (open) => page.evaluate((open) => {
+      const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+        && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      const offScreen = (r) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      const coach = box('.nrl-mo-bar [data-coach]');
+      const playback = box('.nrl-mo-playback');
+      if (!coach?.height || !playback?.height) return ['the corner controls are missing'];
+      const problems = [];
+      if (offScreen(coach) || offScreen(playback)) problems.push('the corner controls are off screen');
+      if (overlaps(coach, playback)) problems.push('Coach overlaps playback');
+      if (!open) return problems;
+      const tray = document.querySelector('.nrl-mo-calls');
+      const rect = tray?.getBoundingClientRect();
+      if (!rect?.height) return [...problems, 'the coach tray is missing'];
+      if (offScreen(rect)) problems.push('the coach tray is off screen');
+      if (overlaps(coach, rect) || overlaps(playback, rect)) problems.push('the coach tray covers the controls');
+      if (tray.scrollHeight > tray.clientHeight + 1) problems.push('the coach tray scrolls');
+      const rows = tray.querySelectorAll('[data-call]');
+      if (rows.length < 6) problems.push(`only ${rows.length} calls in the tray`);
+      for (const button of rows) {
+        const r = button.getBoundingClientRect();
+        if (r.height < 44) problems.push(`call ${button.dataset.call} is ${Math.round(r.height)}px tall`);
+        const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        if (!button.contains(hit)) problems.push(`call ${button.dataset.call} is covered`);
       }
-      const score = box('.nrl-mo-scoreboard');
-      if (score && meets(what, score)) hits.push('score bug');
-      const line = box('.nrl-mo-strip');
-      if (!line || line.height < 44) hits.push(`the commentary line is ${Math.round(line?.width ?? 0)}×${Math.round(line?.height ?? 0)}, under a 44px tap`);
-      if (mode === 'full') {
-        const tray = box('.nrl-mo-calls');
-        if (!tray) hits.push('the coach tray is not open');
-        else if (meets(what, tray)) hits.push(`the coach tray (${Math.round(tray.right)} > ${Math.round(what.left)})`);
-        const feed = document.querySelector('.nrl-mo-feed');
-        if (!feed || feed.clientHeight < 12 || feed.scrollHeight <= feed.clientHeight) hits.push(`full log not scrollable (${feed?.clientHeight}px, panel ${what.height.toFixed(1)}px)`);
-        else if (feed.clientHeight < 60) hits.push(`full log only ${feed.clientHeight}px tall`);
-        const rows = document.querySelectorAll('.nrl-mo-calls [data-call]').length;
-        if (rows < 6) hits.push(`only ${rows} calls in the tray`);
-        const t = document.querySelector('.nrl-mo-calls');
-        if (t.scrollHeight > t.clientHeight + 1) hits.push(`the coach tray scrolls (${t.scrollHeight} > ${t.clientHeight}px)`);
-      }
-      return { pending: hits.length > 0, problems: hits };
-    }, mode);
-    const setMode = async (mode) => {
-      const sc = () => page.evaluate((open) => window.__nrlGame.scene.getScene('Match').toggleTray(open), mode === 'full');
-      if (mode === 'full') {
-        if (await page.locator('.nrl-match-overlay[data-log="line"]').count()) await page.locator('.nrl-mo-strip').evaluate((el) => el.click());
-      } else if (await page.locator('.nrl-match-overlay[data-log="full"]').count()) await page.locator('.nrl-mo-full-x').evaluate((el) => el.click());
-      await sc();
-    };
+      return problems;
+    }, open);
+    const toggleTray = (open) => page.evaluate((on) => window.__nrlGame.scene.getScene('Match').toggleTray(on), open);
     const problems = [];
-    // The commentary is drawn for a phone held sideways. Upright, the rotate card covers the
-    // match, so both the line and the full log are checked at landscape sizes. Beside the score
-    // bug where there is room (956×330), under it where there is not (667×375, 844×390).
-    const sizes = { line: [[667, 375], [844, 390]], full: [[667, 375], [844, 390], [956, 330]] };
-    for (const mode of ['line', 'full']) {
-      await setMode(mode);
-      for (const [w, h] of sizes[mode]) {
+    for (const open of [false, true]) {
+      await toggleTray(open);
+      for (const [w, h] of [[667, 375], [844, 390], [956, 330]]) {
         await turn(w, h);
-        let found = null;
+        let found = [];
         for (let i = 0; i < 12; i++) {
           await page.waitForTimeout(50);
-          found = await measure(mode);
-          if (!found.pending) break;
+          found = await measure(open);
+          if (!found.length) break;
         }
-        await page.screenshot({ path: join(OUT, `log-${mode}-${w}x${h}.png`) });
-        if (found?.problems?.length) problems.push(`${mode} ${w}×${h}: ${found.problems.join(', ')}`);
-        else rec.notes.push(`${mode} ${w}×${h} clear`);
+        const label = `tray-${open ? 'open' : 'shut'}-${w}x${h}`;
+        await page.screenshot({ path: join(OUT, `${label}.png`) });
+        if (found.length) problems.push(`${label}: ${found.join(', ')}`);
+        else rec.notes.push(`${label} clear`);
       }
     }
-    // The tray at its fullest on the shortest phone (#396): 956×330 lays it three a line and
-    // it must not scroll either (the full log is not checked here: its four lines are for 375+).
-    for (const [w, h] of [[956, 330]]) {
-      await turn(w, h);
-      await page.waitForTimeout(300);
-      const tray = await page.evaluate(() => {
-        const t = document.querySelector('.nrl-mo-calls');
-        const r = t?.getBoundingClientRect();
-        if (!t || !r || r.height < 1) return ['the coach tray is not open'];
-        const out = [];
-        if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push('the coach tray is off screen');
-        if (t.scrollHeight > t.clientHeight + 1) out.push(`the coach tray scrolls (${t.scrollHeight} > ${t.clientHeight}px)`);
-        const rows = [...t.querySelectorAll('[data-call]')];
-        if (rows.length < 6) out.push(`only ${rows.length} calls in the tray`);
-        for (const b of rows) {
-          const q = b.getBoundingClientRect();
-          if (q.height < 44) out.push(`call ${b.dataset.call} is ${Math.round(q.height)}px tall`);
-          const at = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
-          if (!(at && b.contains(at))) out.push(`call ${b.dataset.call} covered by ${at?.className || at?.tagName}`);
-        }
-        return out;
-      });
-      await page.screenshot({ path: join(OUT, `tray-full-${w}x${h}.png`) });
-      if (tray.length) problems.push(`tray ${w}×${h}: ${tray.join(', ')}`);
-      else rec.notes.push(`tray ${w}×${h} clear`);
-    }
     await turn(844, 390);
-    await setMode('line');
-    // COACH keeps its orange under hover (the LOG switch whose fill this checked went with SuperCOOKED 40).
+    await toggleTray(false);
+    // COACH keeps its orange under hover.
     await page.locator('.nrl-mo-bar [data-coach]').hover();
     const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.nrl-mo-bar [data-coach]')).backgroundColor);
     if (bg !== 'rgb(255, 107, 26)') problems.push(`COACH's fill is ${bg} under hover, want rgb(255, 107, 26) (the accent)`);

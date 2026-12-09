@@ -14,7 +14,7 @@
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
-import { leagueIntervalInProgress } from '../../core/time';
+import { leagueIntervalInProgress, leagueIntervalStart } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
@@ -22,7 +22,7 @@ import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/spo
 import { CURRENCY_LABEL } from '../../systems/drills';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
-import { PLAYER_ID, ladderPosition } from '../../systems/fixtures';
+import { PLAYER_ID } from '../../systems/fixtures';
 import { gateReceipts } from '../../systems/economy';
 import { roundLabel } from '../../systems/matchday';
 import { recordMatchAward, playerOfTheMatch, type PlayerOfMatch } from '../../systems/stats';
@@ -30,6 +30,7 @@ import { leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueS
 import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/competitionCalendar';
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
+import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
 import { el, button, mount, openModal, closeModal, activeScreen, dialogOpen, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
@@ -166,6 +167,10 @@ export function readMatchReportIncome(state: GameState, saved: LeagueFixtureView
   };
 }
 
+function regularLeagueResult(saved: LeagueFixtureView): boolean {
+  return saved.stageKind === 'league' && saved.status === 'completed';
+}
+
 /** The report for a finished match. `names` maps club ids to display names. */
 export function buildMatchReport(
   result: MatchResult,
@@ -219,7 +224,7 @@ export function buildMatchReport(
     title: `${label} · Full time`,
     round: label,
     ...(payments ? { payments } : {}),
-    ...(saved ? { regularLeagueMatch: saved.stageKind === 'league' && saved.status === 'completed' } : {}),
+    ...(saved ? { regularLeagueMatch: regularLeagueResult(saved) } : {}),
     headline,
     home,
     away,
@@ -441,6 +446,7 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
     }
   });
   watch.observe(body, { attributes: true, attributeFilter: ['class'] });
+  if (node.parentNode) watch.observe(node.parentNode, { childList: true });
 }
 
 /**
@@ -449,7 +455,8 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
  * is this home week's, as the books took it.
  */
 export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {},
-  readIncome?: () => MatchReportIncome | undefined): HTMLElement {
+  readIncome?: () => MatchReportIncome | undefined,
+  ladderAtKickoff?: ReturnType<typeof readFullTimeLadder>): HTMLElement {
   injectOverlayStyles();
   ensurePartsStyles();
   ensureReportStyles();
@@ -463,7 +470,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   countUpScore(pts, first.score, second.score);
   // 43: your club (★) on the left, the score between, theirs on the right.
   const score = el('div', { class: 'nrl-ft-score' },
-    el('span', { class: 'nrl-ft-club', text: mine ? `${first.name} ★` : first.name }),
+    el('span', { class: 'nrl-ft-club', text: mine ? `${first.name}\u00a0★` : first.name }),
     pts,
     el('span', { class: 'nrl-ft-club nrl-ft-vs', text: second.name }));
   // One line from the summary (the ticker's voice): no new words written for the card.
@@ -495,29 +502,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   for (const c of chips.querySelectorAll('[data-tone="neg"]')) c.classList.add('nrl-ft-chip-neg');
   chips.hidden = chips.childElementCount === 0;
 
-  // The ladder after the round: it moves once the week has finished.
-  let offWeek: (() => void) | null = null;
   let ladder: string | undefined;
-  if (mine && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
-    let before = 0;
-    try {
-      before = ladderPosition(getState(), PLAYER_ID);
-    } catch {
-      before = 0;
-    }
-    if (before > 0) {
-      offWeek = bus.on('week:advanced', () => {
-        offWeek?.();
-        offWeek = null;
-        const after = ladderPosition(getState(), PLAYER_ID);
-        if (after <= 0) return;
-        const l = ladderPill(ladderMove(before, after));
-        ladder = l.text + (l.to ?? '');
-        chips.prepend(chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : [])));
-        chips.hidden = false;
-      });
-    }
-  }
 
   let potm: HTMLElement | null = null;
   if (r.potm) {
@@ -572,7 +557,32 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
-  closeWithMatch(wrap, () => { offWeek?.(); offState?.(); });
+
+  // The rest of the round is played after the whistle. Wait until it settles
+  // to compare both sets of standings, even if Report was opened in the meantime.
+  let offWeek: (() => void) | undefined;
+  let ladderPlayback: ReturnType<typeof showFullTimeLadder>;
+  if (mine && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
+    const before = ladderAtKickoff ?? readFullTimeLadder(getState());
+    if (before.place > 0) {
+      offWeek = bus.on('week:advanced', () => {
+        offWeek?.();
+        offWeek = undefined;
+        if (!wrap.isConnected) return;
+        const after = readFullTimeLadder(getState());
+        if (after.place <= 0) return;
+        const l = ladderPill(ladderMove(before.place, after.place));
+        ladder = l.text + (l.to ?? '');
+        ladderPlayback = showFullTimeLadder(wrap, before.rows, after.rows, after.cut, fixture.round, clubNames(), () => {
+          const pill = chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : []));
+          chips.prepend(pill);
+          chips.hidden = false;
+          return pill;
+        });
+      });
+    }
+  }
+  closeWithMatch(wrap, () => { offWeek?.(); offState?.(); ladderPlayback?.dispose(); });
   return wrap;
 }
 
@@ -756,8 +766,14 @@ export function clubNames(): Record<string, string> {
  */
 export function initMatchReport(opts: ReportOpts = {}): () => void {
   // The sheets from kick-off feed "Why did I lose?" (#368).
-  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet } | null = null;
-  const offStarted = bus.on('match:started', ({ fixture, home, away }) => { kickOff = { fixture, home, away }; });
+  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder?: ReturnType<typeof readFullTimeLadder> } | null = null;
+  const offStarted = bus.on('match:started', ({ fixture, home, away }) => {
+    const state = getState();
+    // Calendar results can arrive before kick-off, and the player result is
+    // installed before full time opens. Start on the last settled ladder.
+    const ladder = hasStructuralCalendar(state) ? readFullTimeLadder(leagueIntervalStart() ?? state) : undefined;
+    kickOff = { fixture, home, away, ...(ladder ? { ladder } : {}) };
+  });
   const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
     const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
@@ -765,15 +781,19 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     // Committed fixtures are no longer returned by the scheduled-match query.
     const state = getState();
     const { competitions } = state;
-    const instance = competitions?.leagueCareer ? competitions.instances.find(i => i.id === fixture.competitionId) : undefined;
+    const instance = structural ? competitions?.instances.find(i => i.id === fixture.competitionId) : undefined;
     const actual = instance?.fixtures.find(f => f.id === fixture.id);
     const saved = instance && actual ? leagueFixtureView(instance, actual) : undefined;
-    const accepted = saved && sameFixtureIdentity(saved.bridge, fixture) ? saved : undefined;
+    const matching = saved && sameFixtureIdentity(saved.bridge, fixture) ? saved : undefined;
+    const accepted = competitions?.leagueCareer ? matching : undefined;
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    // The isolated calendar keeps its existing report copy, but its Cup
+    // rounds still have a saved stage and must never use the legacy round fallback.
+    if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
     if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
-      showFullTime(report, result, fixture, opts, readIncome);
+      showFullTime(report, result, fixture, opts, readIncome, sheets?.ladder);
     } else openMatchReport(report, opts, readIncome);
   };
   const offFinished = bus.on('match:finished', value => { if (!hasStructuralCalendar(getState())) reportFinished(value, false); });

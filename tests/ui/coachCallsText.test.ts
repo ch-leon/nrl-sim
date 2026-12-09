@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { CALLS, CALL_LABEL, COACH_CALLS, unlockedCalls, unlockLevel } from '../../src/match/league/calls';
 import { GOALS } from '../../src/match/league/goals';
 import { SET_TACKLES } from '../../src/config';
-import { callLimitLine, callNames, coachCallsPageData, lockedCallsLine, nextUnlock, officeLevelOf, officeUnlockLine } from '../../src/ui/coachCallsText';
+import { callLimitLine, callNames, coachCallsPageData, nextUnlock, officeUnlockLine } from '../../src/ui/coachCallsText';
 import { coachsOfficeBullet } from '../../src/ui/guide/pages';
 import { NINES_PAGE } from '../../src/ui/guide/nines';
 import { facilityBlurb } from '../../src/ui/screens/build';
@@ -87,17 +87,6 @@ describe('the next unlock, named', () => {
   it('says Shift once when both shifts are there, each name otherwise', () => {
     expect(callNames(['shift-left', 'shift-right', 'rush'])).toEqual(['Shift', 'Rush']);
     expect(callNames(['shift-left'])).toEqual(['Shift left']);
-  });
-
-  it('reads the level back from the calls a match was given', () => {
-    for (let level = 0; level <= 3; level++) expect(officeLevelOf(unlockedCalls(level))).toBe(level);
-    expect(officeLevelOf([])).toBe(0);
-  });
-
-  it('the ticker line fits its width, cutting names to "+N" only when it must', () => {
-    expect(lockedCallsLine(1, 56)).toBe("Coach's Office 2 unlocks Kick early, Run it, Grubber +2");
-    expect(lockedCallsLine(1, 200)).toBe("Coach's Office 2 unlocks Kick early, Run it, Grubber, Take the two and Tap and go");
-    expect(lockedCallsLine(3, 56)).toBeNull();
   });
 
   it('the Build card: the Coach\'s Office unlocks coach calls as well as morale, naming the club\'s next level', () => {

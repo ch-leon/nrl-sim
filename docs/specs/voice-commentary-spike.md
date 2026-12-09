@@ -6,12 +6,12 @@ The choice takes effect at the next watched match. Reset all returns it to Off.
 | Mode | What you hear |
 | --- | --- |
 | Off (default) | The usual match audio. |
-| Stock clips | Twenty short, generic calls. The ticker still names the players. The recordings in this spike use placeholder speech. |
-| Phone voice | The leading ticker line for the same moments, spoken by the device. It prefers an Australian English voice when the device has one. |
+| Stock clips | Twenty short, generic calls. The recordings in this spike use placeholder speech. |
+| Phone voice | The leading commentary line for the same moments, spoken by the device. It prefers an Australian English voice when the device has one. |
 
 ## Stock recordings
 
-The recording script lists the exact lines. The clip manifest maps ticker keys
+The recording script lists the exact lines. The clip manifest maps commentary keys
 to recordings and sets their playback priority. To regenerate the placeholders,
 run `node scripts/generate-commentary-placeholders.mjs` with FFmpeg built with
 libflite. [Recording script](../../scripts/commentary-lines.json) · [Clip manifest](../../src/fx/commentaryClips.ts)
@@ -34,7 +34,7 @@ these files.
 
 ## Playback
 
-Playback takes the ticker's leading line after the view has chosen it. Stock
+Playback takes the leading commentary line after the view has chosen it. Stock
 mode fetches and decodes the clips when the watched match starts and skips an
 event if its clip is still loading. Each frame offers a single call, with
 higher-priority calls able to cut in. At ×4 and ×8 only tries, 40/20s, field

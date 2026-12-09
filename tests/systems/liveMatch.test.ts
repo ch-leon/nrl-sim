@@ -195,19 +195,21 @@ describe('live match (beta): the match on screen is the match', () => {
     expect(f.result).toEqual({ homeScore: result!.homeScore, awayScore: result!.awayScore });
   }, 30_000);
 
-  it('a killed app resumes the same match where it was, with the calls already made', () => {
+  it('a killed app resumes the same match with its calls and chosen playback speed', () => {
     fakeStorage();
     newGame(42);
+    setState({ settings: { ...getState().settings, playbackSpeed: 8 } });
     const saved = JSON.stringify(getState()); // the game saves only at a week's end
     advanceWeek();
     const first = started[0]!;
-    setState({ settings: { ...getState().settings, playbackSpeed: 8 } });
+    expect(first.live!.playbackSpeed).toBeUndefined();
     const side = first.fixture.homeId === PLAYER_ID ? 'home' : 'away';
     const cut = watch(first, { side, call: 'shift-left' }, 4000);
     expect(cut.result).toBeNull();
+    expect(first.live!.onProgress?.(cut.calls, cut.tick, [], [], 4)).toBe(true);
     const rec = readLiveMatch()!;
     expect(rec.tick).toBe(cut.tick);
-    expect(rec).toHaveProperty('playbackSpeed', 8);
+    expect(rec.playbackSpeed).toBe(4);
     expect(rec.calls.length).toBeGreaterThan(0);
     // Killed: back to the saved week, advance again — the same match, resumed.
     clearHeldWeek();
@@ -217,6 +219,7 @@ describe('live match (beta): the match on screen is the match', () => {
     expect(getState().settings.playbackSpeed).toBe(8);
     expect(again.live!.seed).toBe(first.live!.seed);
     expect(again.live!.resumeAt).toBe(cut.tick);
+    expect(again.live!.playbackSpeed).toBe(4);
     expect(again.live!.calls).toEqual(rec.calls);
     const done = watch(again, { side, call: 'shift-left' });
     // Straight through with the same calls gives the same full time.

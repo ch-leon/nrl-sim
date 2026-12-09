@@ -338,9 +338,9 @@ describe('measuring and reporting', () => {
     // The open-side shift (engine revision 24) re-pins the default. Every nested replay sets shapes.openSide.on to 0,
     // so each of them is still the match from before the shift. Seed 1, even 60, clear, one whole match.
     // Revision 26 adds handling advantage, forward releases and physical scrum restarts.
-    // Revision 27 changes how sides pass out of scrums. The historical scrums-off replays are unchanged.
-    { attack: 'balanced' as const, expected: '12-0:153:26f67bde49c27966', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
-    { attack: 'expansive' as const, expected: '4-0:146:0c0cb2e837feb7b2', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
+    // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
+    { attack: 'balanced' as const, expected: '0-1:144:fa49812130c79726', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    { attack: 'expansive' as const, expected: '0-0:141:e2addb361a3f34d5', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
@@ -426,9 +426,9 @@ describe('measuring and reporting', () => {
     // Penalty advantage (engine revision 23) re-pins the default. The nested replays set advantageTicks to 0.
     // The open-side shift (engine revision 24) re-pins the default. The nested replays set shapes.openSide.on to 0
     // together with the older knobs. Both fixtures also replay with only the shift off.
-    // Revision 27 changes pass choices and formation at the scrum exit.
-    { name: 'plays-on', aiCoach: false, expected: '6-13:167:5def0286af621c90', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
-    { name: 'plays-on-hard', aiCoach: true, expected: '8-6:174:f295cd390d80579f', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
+    { name: 'plays-on', aiCoach: false, expected: '10-0:147:cd7669d498a55fbc', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    { name: 'plays-on-hard', aiCoach: true, expected: '4-4:171:9e120db867faa7b4', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));
