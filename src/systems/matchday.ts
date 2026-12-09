@@ -83,13 +83,6 @@ function explainRestart(): void {
   bus.emit('ui:notify', { text: MATCH_RESTARTED_TEXT, kind: 'info', match: true, ms: 16000 });
 }
 
-function restorePlaybackSpeed(record: LiveMatchRecord): void {
-  const { settings } = getState();
-  if (record.playbackSpeed !== undefined && settings.playbackSpeed !== record.playbackSpeed) {
-    setState({ settings: { ...settings, playbackSpeed: record.playbackSpeed } });
-  }
-}
-
 /**
  * Back at the club with the match still on: start the Match scene again from
  * the record. The week stays held (one hold, from kick-off), so the result
@@ -111,22 +104,26 @@ export function resumePlayerMatch(): boolean {
       live.plans = [];
       delete live.controls;
       delete live.resumeAt;
+      delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
       delete restarted.controls;
+      delete restarted.playbackSpeed;
       // The held week and its sheets/options already exist; no week hook reruns.
       Object.assign(parked.record, restarted);
       delete parked.record.controls;
+      delete parked.record.playbackSpeed;
       writeLiveMatch(restarted);
       if (!parked.restartExplained) explainRestart();
       parked.restartExplained = true;
     } else {
-      restorePlaybackSpeed(rec);
       live.calls = [...rec.calls];
       live.plans = rec.plans ? [...rec.plans] : [];
       if (rec.controls?.length) live.controls = [...rec.controls];
       else delete live.controls;
       if (rec.tick > 0) live.resumeAt = rec.tick;
       else delete live.resumeAt;
+      if (rec.playbackSpeed !== undefined) live.playbackSpeed = rec.playbackSpeed;
+      else delete live.playbackSpeed;
     }
   }
   bus.emit('match:started', { fixture: parked.fixture, home: parked.home, away: parked.away, live });
@@ -388,10 +385,14 @@ export function registerPlayerMatchSystem(): void {
     // what the player watched (and called).
     if (!ctx.fastForward && ctx.hold) {
       const release = ctx.hold();
-      const record: LiveMatchRecord = { season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed, calls: resumed ? [...resumed.calls] : [], ...(resumed?.controls?.length ? { controls: [...resumed.controls] } : {}), plans: resumed?.plans ? [...resumed.plans] : [], tick: resumed?.tick ?? 0, halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek) };
-      const speed = resumed?.playbackSpeed ?? state.settings.playbackSpeed;
-      if (speed !== undefined) record.playbackSpeed = speed;
-      restorePlaybackSpeed(record);
+      const record: LiveMatchRecord = {
+        season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed,
+        calls: resumed ? [...resumed.calls] : [],
+        ...(resumed?.controls?.length ? { controls: [...resumed.controls] } : {}),
+        plans: resumed?.plans ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
+        ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
+        halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek),
+      };
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
       if (release.fail) {
@@ -427,6 +428,7 @@ export function registerPlayerMatchSystem(): void {
         plans: record.plans ?? [],
         ...(record.controls?.length ? { controls: record.controls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
+        ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
         ...(state.settings.coachCalls !== false ? { coachSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const), unlockedCalls: unlockedCalls(coachsOfficeLevel(state)) } : {}),
         ...(matchOpts.aiCoach.length ? { aiCoach: matchOpts.aiCoach } : {}),
@@ -435,11 +437,10 @@ export function registerPlayerMatchSystem(): void {
       };
       // Keep the tick on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
-      live.onProgress = (calls, tick, plans, controls = []) => {
+      live.onProgress = (calls, tick, plans, controls = [], playbackSpeed = live.playbackSpeed) => {
         if (!release.current()) return false;
         const progress = { ...record, calls: [...calls], plans: [...plans], tick };
-        const speed = getState().settings.playbackSpeed;
-        if (speed !== undefined) progress.playbackSpeed = speed;
+        if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
         if (controls.length) {
           progress.controls = [...controls];
           live.controls = progress.controls; // Keep parked inputs even if storage becomes unavailable.
@@ -448,7 +449,10 @@ export function registerPlayerMatchSystem(): void {
           delete live.controls;
         }
         const wrote = writeLiveMatch(progress);
-        if (wrote && tick > 0) live.resumeAt = tick;
+        if (wrote) {
+          if (tick > 0) live.resumeAt = tick;
+          if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
+        }
         return wrote;
       };
       parked = { release, fixture, home, away, live, record, restartExplained: stale };

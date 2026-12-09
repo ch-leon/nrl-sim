@@ -865,7 +865,7 @@ ${REDUCED_MOTION}
 }
 /* Tiles and chips that are not .nrl-btn shrink like one; full-width rows only take their fill. */
 :is(.nrl-lineup-tile, .nrl-lineup-play, button.nrl-club-home-row, .nrl-kit-swatch, button.nrl-finance-contracts,
-  .nrl-board-chip, .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-log-toggle, .nrl-mo-scoreboard):active {
+  .nrl-board-chip, .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-scoreboard):active {
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
 }

@@ -10,8 +10,7 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // dock has at most five tabs with labels of 12px or more, and marks the open one.
 // The toast lane (#339): a burst shows one toast at a time with a "+n" counter and
 // each kind's colour, just above the dock, clear of it, the decisions chip and the
-// open sheet's header row; in a match it keeps off the full log, the score bug and
-// every control.
+// open sheet's header row. In a match it clears the scoreboard and the controls.
 // WebKit on Linux reports zero safe-area insets, so the iPhone's are simulated
 // through the --nrl-safe-* properties the UI reads env() into (src/ui/dom.ts).
 export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330').split(/\s+/).filter(Boolean).map((s) => {
@@ -278,8 +277,8 @@ function toastReport(page, avoid, safe, tappable = true) {
  * dock (Broadcast Quiet), so it may lie over the foot of an open sheet's list.
  */
 const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '[data-decisions-chip]:not([hidden])', '.nrl-board-chip:not([hidden])', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
-/** …and in a match: the score bug, the stats, the commentary line or full log, and every control. */
-const MATCH_AVOID = ['.nrl-mo-scoreboard', '.nrl-mo-statsheet', '.nrl-mo-strip', '.nrl-mo-full', '.nrl-mo-tackle', '.nrl-mo-bar [data-coach]', '.nrl-mo-controls', '.nrl-mo-calls', '.nrl-mo-replay'];
+/** Match UI the toast lane needs to leave clear. */
+const MATCH_AVOID = ['.nrl-mo-scoreboard', '.nrl-mo-statsheet', '.nrl-mo-tackle', '.nrl-mo-bar [data-coach]', '.nrl-mo-playback', '.nrl-mo-calls', '.nrl-mo-replay'];
 /** The burst the check fires: a problem, a routine stop, good news, a confirmation. */
 const TOAST_BURST = [
   { text: 'Kai Smith injured — out 3w', kind: 'danger' },
@@ -759,10 +758,6 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.locator('.nrl-dock [data-hud="advance"]').tap();
     await page.waitForSelector('.nrl-mo-controls', { timeout: 30000 });
     const out = [];
-    // The commentary line is never a blank strip: "Kick-off soon…" until the first line (#339).
-    const ticker = await page.evaluate(() => document.querySelector('.nrl-mo-strip .nrl-mo-strip-text')?.textContent?.trim() ?? '');
-    if (!ticker) out.push('the commentary line is empty at kick-off');
-    else rec.notes.push(`line at kick-off: "${ticker.slice(0, 24)}"`);
     await page.waitForFunction(() => window.__nrlGame?.scene.getScene('Match')?.playback, null, { timeout: 30000 });
     const clock = () => page.locator('.nrl-mo-clock').textContent().then((t) => t?.trim());
     /** The clock moves on from `from` (the match is playing, not held). */
@@ -921,15 +916,10 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     rec.notes.push(`card held at ${at}; sheet held at ${paused}`);
     return out;
   });
-  // A match toast with the full log open (#339): under the score bug, clear of the log, the
-  // score bug, the stats and every control; a club toast fired with it waits for the club;
-  // and the lane gives way to the Replay try chip.
+  // The match toast sits clear of the scoreboard and controls (#339). Club toasts
+  // wait for the club, and the match lane gives way to the Replay try chip.
   await step('match-toast', async (rec) => {
     const out = [];
-    // The log (SuperCOOKED 40): the line in the bottom bar opens the full log.
-    if (await page.locator('.nrl-match-overlay[data-log="line"]').count()) await page.locator('.nrl-mo-strip').tap();
-    if (!(await page.locator('.nrl-match-overlay[data-log="full"]').count())) out.push('the full log did not open from the commentary line');
-    await page.waitForTimeout(300);
     // A try just scored puts up the Replay try chip, and the lane waits it out; let it go first.
     await page.waitForFunction(() => !document.querySelector('.nrl-mo-replay:not([hidden])'), null, { timeout: 20000 }).catch(() => {});
     await page.evaluate(() => {
@@ -943,7 +933,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     }, null, { timeout: 12000 }).then(() => true).catch(() => false);
     if (!up) return ['the match toast never showed'];
     const r = await toastReport(page, MATCH_AVOID, { l: 0, t: 0, r: 0, b: 0 }, false);
-    await page.screenshot({ path: join(OUT, 'match-toast-log-open.png') });
+    await page.screenshot({ path: join(OUT, 'match-toast.png') });
     out.push(...r.problems);
     if (!/comes in for/.test(r.text)) out.push(`the toast in view is "${r.text}", not the match's`);
     if (r.more) out.push(`a club toast is queued in the match (counter "${r.more}")`);
@@ -957,7 +947,6 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       lane: !document.querySelector('.nrl-toast-lane')?.hidden,
     }));
     if (both.chip && both.lane) out.push('the toast shows beside the Replay try chip');
-    await page.locator('.nrl-mo-full-x').tap();
     return out;
   });
   // Full time (3s): a card with the result, Player of the Match and Back to Club, its one

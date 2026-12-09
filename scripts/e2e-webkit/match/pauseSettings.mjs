@@ -1,12 +1,12 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setMatchSpeed, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep } from '../common.mjs';
 
 /**
- * #421 and #414 at 667×375 and 844×390: in a match, ❚❚ → Settings (text size Large)
+ * At 667×375 and 844×390 a fresh match starts at 1× and the pitch is clear between the controls.
+ * In a match, ❚❚ → Settings (text size Large)
  * → ✕ comes back to the pause sheet with the clock where it stopped, the sheet laid
- * out afresh and its buttons tappable; only Resume plays on. Then the full log's
- * Your calls and Scoring filters say so when they have nothing to list.
+ * out afresh and its buttons tappable. Resume plays on (#421).
  */
 export async function runPauseSettings(browser) {
   let failed = 0;
@@ -43,15 +43,21 @@ export async function runPauseSettings(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
+      await page.evaluate(() => {
+        window.__nrlState().settings.playbackSpeed = 8;
+        localStorage.setItem('nrlsim.logMode', 'full');
+      });
       await page.locator('.nrl-dock [data-hud="advance"]').tap();
       for (let i = 0; i < 2; i++) {
         const ask = page.locator('[data-confirm-advance], [data-ask-proceed]');
         if (await ask.count()) await ask.first().tap();
       }
       await page.waitForSelector('.nrl-mo-controls', { timeout: 20000 });
-      await setMatchSpeed(page, 8);
+      const speed = await page.locator('.nrl-mo-speed').getAttribute('data-speed');
+      const chosen = await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.getSpeed());
       const start = await clock();
       await page.waitForFunction((t) => document.querySelector('.nrl-mo-clock')?.textContent !== t, start, { timeout: 20000 });
+      return speed === '1' && chosen === 1 ? [] : [`kick-off speed ${speed}× in the controls and ${chosen}× in playback`];
     });
     let held = '';
     await step('settings-closed', async () => {
@@ -75,20 +81,19 @@ export async function runPauseSettings(browser) {
       await page.waitForFunction((t) => document.querySelector('.nrl-mo-clock')?.textContent !== t, held, { timeout: 10000 });
       return (await page.locator('.nrl-mo-sheet').count()) ? ['the pause sheet stayed up after Resume'] : [];
     });
-    await step('log-filters-empty', async () => {
-      await page.locator('.nrl-mo-strip').tap();
-      await page.waitForSelector('.nrl-mo-full');
-      const problems = [];
-      for (const f of ['calls', 'scoring']) {
-        await page.locator(`.nrl-mo-filter[data-filter="${f}"]`).tap();
-        const { lines, empty } = await page.evaluate((f) => ({
-          lines: [...document.querySelectorAll('.nrl-mo-feed .nrl-mo-line')].filter((l) => getComputedStyle(l).display !== 'none').length,
-          empty: getComputedStyle(document.querySelector(`.nrl-mo-log-empty[data-for="${f}"]`)).display !== 'none',
-        }), f);
-        await page.waitForTimeout(400); // the filter's fill settles before the screenshot
-        if (empty !== (lines === 0)) problems.push(`${f}: ${lines} line(s) listed, the empty line ${empty ? 'shown' : 'hidden'}`);
-      }
-      return problems;
+    await step('open-pitch', async () => {
+      return page.evaluate(() => {
+        const row = document.querySelector('.nrl-mo-bar');
+        const board = row.getBoundingClientRect();
+        const pitch = document.querySelector('#game-root canvas');
+        const coach = row.querySelector('[data-coach]').getBoundingClientRect();
+        const playback = row.querySelector('.nrl-mo-playback').getBoundingClientRect();
+        const problems = [];
+        if (row.querySelector('.nrl-mo-strip') || document.querySelector('.nrl-mo-full')) problems.push('a commentary panel is still mounted');
+        if (coach.right >= innerWidth / 2 || playback.left <= innerWidth / 2) problems.push('the controls reach the middle of the pitch');
+        if (!pitch || document.elementFromPoint(innerWidth / 2, (board.top + board.bottom) / 2) !== pitch) problems.push('the bottom row intercepts the pitch');
+        return problems;
+      });
     });
     for (const e of errors) log(`  error: ${e}`);
     failed += errors.length;

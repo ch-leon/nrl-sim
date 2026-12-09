@@ -13,6 +13,7 @@ import type { CallInput, CoachCall } from '../match/league/calls';
 import type { ClubLoopPayment } from '../systems/clubLoop';
 import type { PlanInput } from '../match/league/live';
 import type { DifficultyEdge } from '../match/league/spread';
+import type { PlaybackSpeed } from '../match/view/livePlayback';
 
 /** The match handed to the Match scene (BAK-207, coach calls #73). */
 export interface LiveMatchData {
@@ -25,12 +26,14 @@ export interface LiveMatchData {
   plans?: PlanInput[];
   controls?: ControlInput[];
   resumeAt?: number;
+  /** The selected speed from this match's progress record. */
+  playbackSpeed?: PlaybackSpeed;
   /**
    * Keep the resume record: on each call or plan change, every couple of seconds of
    * match time, on Save & exit, and when the app goes to the background.
    * False when the write did not land (storage full or blocked).
    */
-  onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[]) => boolean;
+  onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
   /** The player's side: he may change the plan at the breaks (N11). */
   planSide?: 'home' | 'away';
   /** The player's side, when he has the coach-call chips (#73; the Coach calls setting). */

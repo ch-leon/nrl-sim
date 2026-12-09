@@ -9,8 +9,8 @@
 //     filtered so it reads as smooth light, not blocks): a pool of light on the
 //     pitch falling off toward darker stands. Dusk is warm/mauve, night navy.
 //     Rain cools + darkens any grade, plus a grey haze wash (desaturation).
-//   • Floodlight glows (additive) on the painted lamp banks, faint beams, and a
-//     warm glow along the back grandstand's boxes + seat rows ("lit stands").
+//   • Additive glows on the floodlight banks and along the grandstand's boxes
+//     and seat rows.
 //   • Rain — screen-space slanted streaks (scrollFactor 0, spawn zone follows
 //     the camera zoom) + tiny splashes on the visible ground.
 //   • Wind — drifting leaves / grass clippings and faint gust lines.
@@ -24,7 +24,7 @@
 //
 // Depths (ARCHITECTURE §7; MatchScene's front crowd is 60 000):
 //   splashes 9 000 (on the ground, under the FX bursts at 10 000)
-//   < light map 70 000 < haze 70 500 < glows/beams 71 000
+//   < light map 70 000 < haze 70 500 < glows 71 000
 //   < crowd streamers/flashes 72 000 < rain/wind 80 000.
 import Phaser from 'phaser';
 import { bus } from '../core/events';
@@ -412,7 +412,7 @@ interface BankLight {
   bank: number;
 }
 
-/** Floodlight glows + beams and the lit grandstand (all additive); returns each with its bank, for the switch-on. */
+/** Floodlight and grandstand glows, grouped by bank for the switch-on. */
 function spawnLights(
   scene: Phaser.Scene,
   grade: AtmosphereGrade,
@@ -424,34 +424,6 @@ function spawnLights(
   const banks: BankLight[] = [];
   /** The grandstand's own lights come on with the last bank. */
   const last = FLOODLIGHT_TOWERS.length - 1;
-
-  if (grade.beams > 0) {
-    FLOODLIGHT_TOWERS.forEach((t, i) => {
-      // One beam per bank, so each comes on with its own lamps.
-      const g = add(scene.add.graphics()).setDepth(DEPTH_GLOW).setBlendMode(Phaser.BlendModes.ADD);
-      g.fillStyle(grade.lampColor, grade.beams);
-      banks.push({ o: g, alpha: 1, bank: i });
-      const lamp = lamps[i]!;
-      // Aim each bank part-way from its nearest field corner toward the centre.
-      const cx = Math.max(0, Math.min(FIELD_LONG, t.gx));
-      const cy = Math.max(0, Math.min(FIELD_WIDE, t.gy));
-      const aim = isoProject(cx + (FIELD_LONG / 2 - cx) * 0.45, cy + (FIELD_WIDE / 2 - cy) * 0.45, 0, offsetX);
-      const dx = aim.x - lamp.x;
-      const dy = aim.y - lamp.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const px = -dy / len;
-      const py = dx / len;
-      g.fillPoints(
-        [
-          { x: lamp.x + px * 7, y: lamp.y + py * 7 },
-          { x: aim.x + px * 150, y: aim.y + py * 150 },
-          { x: aim.x - px * 150, y: aim.y - py * 150 },
-          { x: lamp.x - px * 7, y: lamp.y - py * 7 },
-        ],
-        true,
-      );
-    });
-  }
 
   if (grade.standGlow > 0) {
     const strip = (seg: { a: Pt; b: Pt }, thick: number, alpha: number, tint: number): void => {
