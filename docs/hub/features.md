@@ -81,8 +81,6 @@ What's in the game, with the PR that added each.
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
 
-- **Big Mick head-to-head.** Pick a carry or tackle in each Showground and Invitational clash. The game reveals both moves before the full-width replay and explains how the points were scored. The first clash opens a guide to the counters, and the info button brings it back. [Event rules](../specs/individual-challenges.md)
-
 - The triangular floodlight beams have been removed from dusk and night matches. [Stadium lighting](../../src/fx/atmosphere.ts)
 
 - Fresh matches start at **1× speed**, and a parked match resumes at its selected speed. Coach and the playback controls sit in the bottom corners. The commentary strip and match log have been removed. [Match layout](../specs/ui-supercooked.md#match-phase-2)
@@ -92,6 +90,8 @@ What's in the game, with the PR that added each.
 - **Scrum exits.** On retained or stolen feeds, the winning halfback passes immediately to an available back on an ordinary exit. The Rambo is a deliberate carry, and a clean Long Ball goes wide before the pack closes. [PR #1195](https://github.com/ch-leon/nrl-sim/pull/1195)
 
 - **More detailed player portraits.** Player portraits use a higher-resolution pixel canvas with rounded jaw contours, cheek and nose shading, and different mouths tied to player ID. The Squad Cards view gives the artwork more room. [PR #1179](https://github.com/ch-leon/nrl-sim/pull/1179)
+
+- **Big Mick head-to-head.** Pick a carry or tackle in each Showground and Invitational clash. The game reveals both moves before the full-width replay and explains how the points were scored. The first clash opens a guide to the counters, and the info button brings it back. [Event rules](../specs/individual-challenges.md)
 
 - **League Career history.** Each completed season shows the league you played in and the cash prize recorded for a title. [Career overview #578](https://github.com/ch-leon/nrl-sim/issues/578)
 
