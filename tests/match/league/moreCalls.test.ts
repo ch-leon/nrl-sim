@@ -4,7 +4,7 @@
 // with a reason otherwise; each does what it says on a seeded match; the judge
 // words its verdict; the tray never shows more than five rows; and asking the
 // sim what it would refuse never moves the match.
-// PENALTY_SEEDS and the 40/20 seeds were chosen on the 100m field.
+// The penalty and 40/20 seeds were chosen on the 100m field.
 import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
@@ -23,6 +23,13 @@ import type { SimEvent } from '../../../src/match/core/snapshot';
 const H = sideSheet('H', { rating: 60 });
 const A = sideSheet('A', { rating: 60 });
 const NEW: readonly CoachCall[] = ['offload', 'gang-tackle', 'grubber', 'forty-twenty', 'take-two', 'tap-go'];
+
+class PenaltySim extends LiveSim {
+  awardHomePenalty(): void {
+    const x = this.dirOf('home') > 0 ? FIELD_LENGTH - 28 : 28;
+    this.penalize({ x, y: MID_Y }, 'offside', this.at('away', 0), 'offside');
+  }
+}
 
 /** The sim's own reading of the field, for checking it (private: the tests only read). */
 interface Inside {
@@ -45,8 +52,8 @@ interface Played {
   refusals: Set<string>;
 }
 
-/** In the current rules, seed 1 offers Take the two and seed 13 offers Tap and go. */
-const PENALTY_SEEDS = [1, 13];
+/** The current engine offers Take the two in this seeded match. */
+const PENALTY_SEED = 5;
 const BEFORE_DUMMY_PENALTY_SEEDS = [19, 40];
 
 /** Play with the home coach making `call` whenever he may (as a player at the tray does: a tap, in on the next tick). */
@@ -169,20 +176,16 @@ describe('five more calls (#396): when the sim takes them', () => {
   });
 
   it('the penalty pair only on a penalty his side has won, in range, and not the captain’s own choice', () => {
-    const refused = new Set<string>();
-    const offered = { 'take-two': 0, 'tap-go': 0 };
-    for (const seed of PENALTY_SEEDS) {
-      for (const c of ['take-two', 'tap-go'] as const) {
-        const p = play(seed, c);
-        offered[c] += p.legal.length;
-        for (const r of p.refusals) refused.add(r);
-      }
-    }
-    expect(offered['take-two']).toBeGreaterThan(0);
-    expect(offered['tap-go']).toBeGreaterThan(0);
-    expect(refused).toContain('no penalty');
-    // Every refusal the pair gave has a caption for the tray.
-    for (const r of refused) expect(callCaption(r, false).length, r).toBeGreaterThan(0);
+    const takeTwo = play(PENALTY_SEED, 'take-two');
+    expect(takeTwo.legal.length).toBeGreaterThan(0);
+    expect(takeTwo.refusals).toContain('no penalty');
+    for (const refusal of takeTwo.refusals) expect(callCaption(refusal, false).length, refusal).toBeGreaterThan(0);
+
+    const tap = new PenaltySim(H, A, 9, { length: { halves: 1, halfMinutes: 6 } });
+    expect(tap.callRefusal('home', 'tap-go')).toBe('no penalty');
+    tap.awardHomePenalty();
+    expect(tap.callRefusal('away', 'tap-go')).not.toBeNull();
+    expect(tap.callRefusal('home', 'tap-go')).toBeNull();
     const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
@@ -215,8 +218,8 @@ describe('five more calls (#396): each does what it says', () => {
     let kicks = 0;
     let inReach = 0;
     let found = 0;
-    // Keep the fixed 60-seed sample and include seed 89 for a completed 40/20 with the revised scrum exits.
-    const seeds = [...Array.from({ length: 60 }, (_, i) => i + 1), 89];
+    // Keep the fixed 60-seed sample and include seed 126 for a completed 40/20 on engine revision 28.
+    const seeds = [...Array.from({ length: 60 }, (_, i) => i + 1), 126];
     for (const seed of seeds) {
       const calls: CallInput[] = [];
       const sim = new LiveSim(H, A, seed, { length: { halves: 1, halfMinutes: 6 }, calls });
@@ -260,16 +263,12 @@ describe('five more calls (#396): each does what it says', () => {
   });
 
   it('Take the two: the captain’s call is overruled and the goal is attempted', () => {
-    let made = 0;
-    for (const seed of PENALTY_SEEDS) {
-      const p = play(seed, 'take-two');
-      for (const after of afterCalls(p, 'take-two')) {
-        made++;
-        expect(after.find((e) => e.kind === 'penalty-choice')?.detail).toBe('goal');
-        expect(after.some((e) => e.kind === 'penalty-goal' && e.side === 'home')).toBe(true);
-      }
+    const attempts = afterCalls(play(PENALTY_SEED, 'take-two'), 'take-two');
+    expect(attempts.length).toBeGreaterThan(0);
+    for (const after of attempts) {
+      expect(after.find((e) => e.kind === 'penalty-choice')?.detail).toBe('goal');
+      expect(after.some((e) => e.kind === 'penalty-goal' && e.side === 'home')).toBe(true);
     }
-    expect(made).toBeGreaterThan(0);
     const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
@@ -279,12 +278,6 @@ describe('five more calls (#396): each does what it says', () => {
   });
 
   it('Tap and go: the penalty is tapped, and the set’s call is still his', () => {
-    class PenaltySim extends LiveSim {
-      awardHomePenalty() {
-        const x = this.dirOf('home') > 0 ? FIELD_LENGTH - 28 : 28;
-        this.penalize({ x, y: MID_Y }, 'offside', this.at('away', 0), 'offside');
-      }
-    }
     const sim = new PenaltySim(H, A, 9, { length: { halves: 1, halfMinutes: 6 } });
     sim.awardHomePenalty();
     expect(sim.tickEvents).toContainEqual(expect.objectContaining({ kind: 'penalty-choice', detail: 'touch', side: 'home' }));

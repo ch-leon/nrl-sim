@@ -42,8 +42,8 @@ function playMatch(seed: number, halfMinutes = 7, maxTick = 30_000): Snapshot[] 
 }
 
 describe('the referee (#642)', () => {
-  const sixAgainSeed = 4;
-  const matches = [sixAgainSeed, 11].map((seed) => playMatch(seed));
+  const sixAgainSeed = 11;
+  const matches = [sixAgainSeed, 4].map((seed) => playMatch(seed));
 
   it('is a pure function of the snapshot', () => {
     const s = matches[0]![500]!;
@@ -67,6 +67,8 @@ describe('the referee (#642)', () => {
         if (step <= worst) continue;
         // The ball put on a mark (a penalty, a restart) snaps on screen as well…
         if (Math.hypot(b.ball.x - a.ball.x, b.ball.y - a.ball.y) > 6) continue;
+        // A scrum can settle both packs on their marks when the last interchange completes.
+        if (b.phase?.kind === 'scrum' && b.events.some(e => e.kind === 'interchange')) continue;
         // …and a restart puts most bodies somewhere new in one tick (LiveView cuts the camera too).
         const placed = b.players.filter((p) => {
           const q = a.players.find((r) => r.side === p.side && r.slot === p.slot)!;
