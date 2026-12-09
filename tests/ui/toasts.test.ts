@@ -157,7 +157,7 @@ describe('the dock lane keeps off the list rows (Wave 3, #339)', () => {
     const lane = dockLane(plain, g667);
     expect(lane.bottom).toBe(64 + DOCK_GAP_PX);
     expect(lane.top).toBe(375 - 64 - DOCK_GAP_PX - 34);
-    expect(rule(CSS, '.nrl-toast-lane[data-lane="dock"]')).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + ${DOCK_GAP_PX}px)`);
+    expect(rule(CSS, '.nrl-toast-lane[data-lane="dock"]')).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + ${DOCK_GAP_PX}px + var(--nrl-week-receipt-h, 0px))`);
   });
   it('a plain toast, an Undo or a short info toast stays centred', () => {
     expect(dockLane(plain, g667)).toMatchObject({ left: null, width: null });
@@ -203,8 +203,8 @@ describe('the dock lane keeps off the list rows (Wave 3, #339)', () => {
     expect(rule(CSS, '\n.nrl-screen-region')).toContain(`var(${TOAST_LIFT_VAR}, 0px)`);
     expect(rule(CSS, '\n.nrl-dialog-region')).toContain(`var(${TOAST_LIFT_VAR}, 0px)`);
     // A short screen's own bottom inset keeps the lift, or it would paint back over the list.
-    expect(CSS).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + 8px + var(${TOAST_LIFT_VAR}, 0px))`);
-    expect(CSS).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + 6px + var(${TOAST_LIFT_VAR}, 0px))`);
+    expect(CSS).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + 4px + var(${TOAST_LIFT_VAR}, 0px))`);
+    expect(CSS).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + 1px + var(${TOAST_LIFT_VAR}, 0px))`);
     expect(rule(CSS, '.nrl-toast-long .nrl-toast-text')).toContain('-webkit-line-clamp: 4');
   });
 });

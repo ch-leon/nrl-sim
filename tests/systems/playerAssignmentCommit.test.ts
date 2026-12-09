@@ -32,7 +32,7 @@ function setup() {
   const quote = captureCampAction({
     kind: 'book',
     participantId: p.id,
-    focus: getState().settings.spendPointsMyself ? null : 'balanced'
+    focus: getState().settings.spendPointsMyself !== false ? null : 'balanced'
   });
   if (!quote.ok) throw Error(quote.message);
   return {

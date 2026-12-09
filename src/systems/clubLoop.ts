@@ -17,6 +17,13 @@ export function clubLoopOn(state: Pick<GameState, 'competitions' | 'cardWeek'>):
   return !!state.competitions?.leagueCareer && !state.cardWeek;
 }
 
+export interface ClubLoopPayment {
+  facilities: { id: string; currency: ClubCurrency; amount: number }[];
+  other: Record<ClubCurrency, number>;
+  sources: Pick<WeeklyClubIncome, 'supporterSnags' | 'sponsors' | 'scarfSnags'>;
+  total: Record<ClubCurrency, number>;
+}
+
 export type PaidSlot = ClubLoopState['lastPaidSlot'];
 
 /** `slot` comes after `paid`: a later season, or a later calendar count in the same season. */
@@ -41,7 +48,7 @@ export function supporterSnags(reputation: number): number {
 export interface WeeklyClubIncome {
   buildings: Record<ClubCurrency, number>;
   supporterSnags: number;
-  /** The "Sponsors" line (Stage 3b, #1021): signed sponsors' weekly perks, the Dim Sim's Snags and Big Reg's Smarts. */
+  /** The "Sponsors" line (Stage 3b, #1021): signed sponsors' weekly perks, the Dim Sim's Snags and Big Reg's Electrolytes. */
   sponsors: Record<ClubCurrency, number>;
   /** Nan's Scarf's Snags (Stage 4, #1013), while a worn-in wearer is fit and at the club. */
   scarfSnags: number;
@@ -106,9 +113,9 @@ export function settleMilestones(state: GameState): GameState {
  * quest, when a Physio Centre is placed (#1018). The sponsors' weekly perks are
  * part of the week's income (#1021).
  */
-export function payClubLoopSlot(state: GameState, slot: PaidSlot): GameState {
+export function payClubLoopSlot(state: GameState, slot: PaidSlot, income?: WeeklyClubIncome): GameState {
   if (!clubLoopSlotDue(state, slot)) return state;
-  const made = weeklyClubIncome(state).total;
+  const made = (income ?? weeklyClubIncome(state)).total;
   return settleSponsorQuestSlot(settleMilestones({ ...state, clubLoop: {
     ...state.clubLoop,
     electrolytes: state.clubLoop.electrolytes + made.electrolytes,

@@ -21,7 +21,7 @@ it('rejects unknown record keys, invalid revisions, late reservations, absent ow
   const booked = changeCampBooking(s, current.id, 0, {
     kind: 'book',
     participantId: s.squad[0]!.id,
-    focus: s.settings.spendPointsMyself ? null : 'balanced'
+    focus: s.settings.spendPointsMyself !== false ? null : 'balanced'
   });
   if (!booked.ok) throw Error(booked.message);
   expect(migrateState(booked.state).ok).toBe(true);

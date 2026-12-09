@@ -194,7 +194,7 @@ it('previews the player’s current values and ceilings for the four shown stats
     stats: { ...original.stats, strength: 67.25, stamina: 74 },
     ceilings: { ...original.ceilings, strength: 80.5, stamina: 74 },
   };
-  loadState({ ...state, squad: [player, ...state.squad.slice(1)] });
+  loadState({ ...state, settings: { ...state.settings, spendPointsMyself: false }, squad: [player, ...state.squad.slice(1)] });
   const dialog = openCamp();
   choosePlayer(dialog);
   const limits = dialog.querySelector('[data-camp-limits]');

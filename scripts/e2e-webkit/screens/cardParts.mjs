@@ -103,7 +103,7 @@ export async function runCardParts(browser) {
       assert.equal(layout.foil, 'none');
       assert.equal(layout.pulse, 'none');
       if (capture) await page.screenshot({ path: join(out, `${capture}.png`), fullPage: true, scale: 'css' });
-      const player = page.getByRole('button', { name: 'Player, Gold, Centre off the market, $24,500 and 8 Electrolytes' }).first();
+      const player = page.getByRole('button', { name: 'Player, Gold, Centre off the market, $24,500 and 8 Protein' }).first();
       await player.tap({ timeout: 3000 });
       assert.equal(await page.evaluate(() => window.cardSelections), 1);
       assert.equal(await page.getByRole('button', { name: 'Gear, Nan’s Scarf' }).isDisabled(), true);

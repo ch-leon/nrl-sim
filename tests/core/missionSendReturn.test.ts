@@ -6,7 +6,7 @@
 // matches are not changed by any of it.
 //
 // The two-week trip is a test mission: the Roundabout stretched to two weeks (and,
-// for call home, given a Smarts fare). The Bush Bus and its recruit are in
+// for call home, given a Electrolytes fare). The Bush Bus and its recruit are in
 // missionBushBus.test.ts (#998).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
@@ -384,7 +384,7 @@ describe('while he is away', () => {
 });
 
 describe('call home', () => {
-  it('brings him back for the next match with nothing, and the Smarts stay spent', async () => {
+  it('brings him back for the next match with nothing, and the Electrolytes stay spent', async () => {
     await careerAt(6);
     testMission({ weeks: 2, cost: { smarts: 5 } });
     setState({ clubLoop: { ...getState().clubLoop, smarts: 10 } });

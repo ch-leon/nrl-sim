@@ -4,7 +4,6 @@ import { cardPairingLines } from '../../src/systems/cardPairings';
 import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
 // League match. Rules, state and save; the pick screen comes later.
-import { createHash } from 'node:crypto';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -1141,6 +1140,8 @@ describe('a League week with the card week on', () => {
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
       activeLeague(seed);
+      // Keep the pre-change automatic-spending policy for these match fingerprints.
+      setState({ settings: { ...getState().settings, spendPointsMyself: false } });
       registerTrainingSystem(); registerEconomySystem(); registerFinanceSystem();
       registerFixturesSystem(); registerPlayerMatchSystem(); registerEventsSystem(); registerMoraleSystem();
       if (hook) registerCardWeekSystem();
@@ -1163,7 +1164,7 @@ describe('a League week with the card week on', () => {
       expect(weeks).toHaveLength(getState().competitions!.calendar!.slots.length);
       expect(getState().cardWeek).toBeUndefined();
       expect(matches.length).toBeGreaterThan(0);
-      if (!hook) fingerprint = createHash('sha256').update(JSON.stringify(matches)).digest('hex');
+      if (!hook) fingerprint = gameplayDigest(matches);
       const closed = getState();
       if (closed.sacked) return [...weeks, ...matches];
       const leagueId = closed.competitions!.leagueCareer!.accepted!.leagueId;

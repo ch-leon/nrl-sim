@@ -59,6 +59,7 @@ async function startLeague(seed = 874, cardWeek = true, bookCamp = false) {
   const started = acceptLeagueEntry(prepared, preview.preview);
   if (!started.ok) throw new Error(started.message);
   let state = started.state;
+  if (!cardWeek) state = { ...state, settings: { ...state.settings, spendPointsMyself: false } };
   if (bookCamp) {
     const camp = currentSkillsCamp(state)!;
     const booked = changeCampBooking(state, camp.id, camp.revision, {
@@ -509,7 +510,9 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const result = finish(plain);
   // The club loop (v53) is new state, outside what main played.
   const { version: _version, clubLoop: _clubLoop, ...career } = getState();
-  expect({ career: gameplayDigest(career), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
+  const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
+  const legacyCareer = { ...career, settings: legacySettings };
+  expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
   const state = await beforeLeagueMatch(seed);

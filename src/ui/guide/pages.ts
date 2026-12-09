@@ -38,7 +38,7 @@ import { outreachLockText } from '../../systems/outreach';
 import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, supportersText } from '../../systems/supporters';
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL, CURRENCY_ROLE } from '../../systems/drills';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
 import { MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
@@ -212,7 +212,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: [
           `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
           `Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point. Spend a point to raise one of the four ratings by 1, up to that player’s ceiling. A player can reach Level 2 with Speed 50 and raise it to 51 by spending the point there.`,
-          'The Stats tab shows Development and XP. By default the squad’s Training focus spends new points. To choose a rating yourself, turn on Spend points myself in Settings and use Spend points on the player’s Stats tab. The weekly summary shows rating gains and points ready to spend.',
+          'The Stats tab shows Development and XP. Standard League banks new points by default. Card Week uses the squad’s Training focus to spend them. Use Spend points myself in Settings to choose how points are spent. The Card Week summary shows rating gains and points ready to spend.',
           'Younger players earn XP faster. Workhorse and Young Gun boost XP. From age 31, a player’s Speed and Stamina can fall if those ratings are shown for his position.',
           'Traits are rare special skills with a level (I–III) that fire in a moment: a step, a big hit, an offload. Double-edged ones (Hothead, Razzle Dazzle, Gambler) are brilliant some days and costly on others.',
           'At the rollover everyone is a year older; retirement starts at 34 and is certain at 38.',
@@ -390,7 +390,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
   },
 ];
 
-/** What a building costs, makes and unlocks: "Training Paddock ($8,000): 4 / 6 / 8 Electrolytes a week by level; unlocks Chase the Ute and Hot Potato". */
+/** What a building costs, makes and unlocks: "Training Paddock ($8,000): 4 / 6 / 8 Protein a week by level; unlocks Chase the Ute and Hot Potato". */
 function loopBuildingLine(id: FacilityDefId): string {
   const def = FACILITY_CATALOG[id];
   const made = def.production
@@ -411,7 +411,7 @@ export const CLUB_LOOP_GUIDE = {
     bullets: GEAR.map(item => `${item.name} · ${gearSourceText(item)}`),
   } satisfies GuideSection,
   /** The squad page's Recruiting (#994): what sending the scouts does. */
-  scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Smarts the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Smarts left and how many; who they are, you see once they’re back.`,
+  scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Electrolytes the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Electrolytes left and how many; who they are, you see once they’re back.`,
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
     const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell;
@@ -423,10 +423,10 @@ export const CLUB_LOOP_GUIDE = {
       heading: 'Missions',
       bullets: [
         'Now and then a job turns up for one of your players. Squad ▸ ⋯ ▸ Missions lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
-        `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Smarts, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
+        `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
-        'The confirm shows every match he misses, the week he’s back for, the price and the Smarts (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
+        'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
       ],
     };
@@ -435,11 +435,12 @@ export const CLUB_LOOP_GUIDE = {
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
     return {
-      heading: 'Electrolytes, Smarts, Snags and drills',
+      heading: 'Protein, Electrolytes, Snags and drills',
       bullets: [
         'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
+        ...Object.entries(CURRENCY_ROLE).map(([key, role]) => `${CURRENCY_LABEL[key as keyof typeof CURRENCY_LABEL]}: ${role}`),
         ...makers.map(loopBuildingLine),
-        'Spend Electrolytes and Smarts from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+        'Spend Protein and Electrolytes from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
         `Snags buy outreach days on Office ▸ Supporters and sit-downs on Office ▸ Sponsors. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
       ],
     };

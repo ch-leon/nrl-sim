@@ -3,7 +3,7 @@ import '../helpers/onField100';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
 import { describe, it, expect } from 'vitest';
-import { getState } from '../../src/core/state';
+import { getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { initLeague } from '../../src/systems/fixtures';
 import { advanceWeeks, registerTickHook, TICK_ORDER } from '../../src/core/time';
@@ -73,6 +73,8 @@ describe('the rng stream (#369)', () => {
       const season = (readPages: boolean) => {
         bus.clear();
         createNewGame('Rng', 1);
+        // Compare with the same automatic point policy the historical pins used.
+        setState({ settings: { ...getState().settings, spendPointsMyself: false } });
         initLeague(getState());
         registerAllSystems();
         let looked = 0;

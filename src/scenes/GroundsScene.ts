@@ -288,6 +288,47 @@ export class GroundsScene extends Phaser.Scene {
     this.dimmedId = null;
   }
 
+  payoutPoint(facilityId: string): { x: number; y: number } | undefined {
+    const sprite = this.facilitySprites.get(facilityId);
+    if (!sprite) return;
+    const bounds = sprite.getBounds();
+    const camera = this.cameras.main;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    return {
+      x: canvas.left + (camera.centerX + (bounds.centerX - camera.midPoint.x) * camera.zoom) * canvas.width / this.scale.width,
+      y: canvas.top + (camera.centerY + (bounds.top - camera.midPoint.y) * camera.zoom) * canvas.height / this.scale.height,
+    };
+  }
+
+  bumpPayout(facilityId: string, duration: number): (() => void) | undefined {
+    const sprite = this.facilitySprites.get(facilityId);
+    if (!this.sys.isActive() || !sprite?.active || sprite.alpha < 1) return;
+    const { scaleX, scaleY } = sprite;
+    const { UPDATE, SHUTDOWN } = Phaser.Scenes.Events;
+    let elapsed = 0;
+    let running = true;
+    const stop = () => {
+      if (!running) return;
+      running = false;
+      this.events.off(UPDATE, step);
+      this.events.off(SHUTDOWN, stop);
+      if (sprite.active) sprite.setScale(scaleX, scaleY);
+    };
+    const step = (_time: number, delta: number) => {
+      elapsed += delta;
+      if (!sprite.active || elapsed >= duration) {
+        stop();
+        return;
+      }
+      const squash = 1 - Math.abs(2 * elapsed / duration - 1);
+      sprite.setScale(scaleX * (1 + .06 * squash), scaleY * (1 - .06 * squash));
+    };
+    // The production Phaser bundle omits the tween plugin.
+    this.events.on(UPDATE, step);
+    this.events.once(SHUTDOWN, stop);
+    return stop;
+  }
+
   /** Grid -> world (screen) point with the centering offset baked in. */
   private cellToWorld(gx: number, gy: number): { x: number; y: number } {
     const p = gridToScreen(gx, gy);

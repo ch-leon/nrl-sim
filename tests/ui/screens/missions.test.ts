@@ -170,14 +170,14 @@ describe('the screen lists', () => {
     expect(roundabout.attrs['aria-pressed']).toBe('false');
     expect(bus.attrs['aria-pressed']).toBe('true');
     expect(bus.attrs['aria-disabled']).toBe('true');
-    expect(q('[data-missions-status]')!.textContent).toBe('Need 6 more Smarts.');
+    expect(q('[data-missions-status]')!.textContent).toBe('Need 6 more Electrolytes.');
     action.click();
     expect(q('[data-mission-pick]')).toBeNull();
   });
 
   it.each([
     ['no Scout Office', { scout: 0 as const }, 'Needs a Scout Office.'],
-    ['too little Smarts', { smarts: 10 }, 'Need 6 more Smarts.'],
+    ['too little Electrolytes', { smarts: 10 }, 'Need 6 more Electrolytes.'],
   ])('an offer that can’t be taken says why (%s), and its button is off', (_label, opts, why) => {
     install(opts);
     open();
@@ -218,7 +218,7 @@ describe('the screen lists', () => {
     const more = q('[data-missions-more]')!;
     expect(more.querySelector('[data-missions-more-row="roundabout"]')!.words()).toMatch(/Turns up now and then\. 1 week away · free · \$3,000\./);
     const bus = more.querySelector('[data-missions-more-row="bushBus"]')!;
-    expect(bus.words()).toMatch(/or when someone’s out for three weeks or more\. 2 weeks away · 16 Smarts · a recruit\./);
+    expect(bus.words()).toMatch(/or when someone’s out for three weeks or more\. 2 weeks away · 16 Electrolytes · a recruit\./);
     expect(bus.querySelector('[data-mission-needs]')!.textContent).toBe('Needs a Scout Office.');
     expect(q('[data-missions-offers]')!.words()).toMatch(/No jobs on/);
   });
@@ -275,7 +275,7 @@ describe('sending one', () => {
     expect(confirm()).toBeNull();
   });
 
-  it('the Roundabout: player → confirm with the preview’s matches, back week, price, Smarts left and reward; Cancel spends nothing', () => {
+  it('the Roundabout: player → confirm with the preview’s matches, back week, price, Electrolytes left and reward; Cancel spends nothing', () => {
     install();
     open();
     const before = getState();
@@ -355,7 +355,7 @@ describe('sending one', () => {
     expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'halves', smartsPaid: 16, weeksToGo: 2 });
   });
 
-  it('when the Smarts moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
+  it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
     install({ smarts: 40 });
     open();
     const goer = ace();
@@ -413,7 +413,7 @@ describe('calling him home', () => {
     confirm()!.querySelector('[data-mission-confirm]')!.click();
   }
 
-  it('its own confirm: back for the next match, nothing comes back, the Smarts not refunded; Cancel changes nothing', () => {
+  it('its own confirm: back for the next match, nothing comes back, the Electrolytes not refunded; Cancel changes nothing', () => {
     install({ smarts: 40 });
     open();
     const goer = ace();
@@ -513,7 +513,7 @@ describe('who is away, elsewhere', () => {
     const rows = body().querySelectorAll('[data-mission-event]');
     expect(rows.map(r => r.attrs['data-mission-event'])).toEqual(['offer:roundabout', 'offer:bushBus']);
     expect(rows[0]!.words()).toContain('On offer · take it by Week 8 · 3 weeks left');
-    expect(rows[1]!.words()).toContain('Need 16 more Smarts.');
+    expect(rows[1]!.words()).toContain('Need 16 more Electrolytes.');
     const openBus = rows[1]!.querySelector('[data-open-missions]')!;
     expect(openBus.textContent).toBe('Open mission');
     openBus.click();
@@ -537,10 +537,10 @@ describe('what the Scout Office and the Guide say about missions', () => {
   it('the Build tile and the facility card name the Bush Bus beside the scouts', () => {
     install({ scout: 1 });
     const def = FACILITY_CATALOG.scoutOffice;
-    expect(facilityBlurb(def, { level: 1, reputation: 30, loop: true })).toMatch(/Sends the scouts from Recruit: 4 new faces from 40 Smarts\. Lets the Bush Bus turn up: a player away 2 weeks for 16 Smarts, home with a recruit/);
+    expect(facilityBlurb(def, { level: 1, reputation: 30, loop: true })).toMatch(/Sends the scouts from Recruit: 4 new faces from 40 Electrolytes\. Lets the Bush Bus turn up: a player away 2 weeks for 16 Electrolytes, home with a recruit/);
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
-    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces · the Bush Bus/);
+    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Electrolytes a week · the scouts: 4 new faces · the Bush Bus/);
     closeScreen();
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
     expect(body().querySelector('[data-facility-popup]')!.querySelectorAll('[data-facility-loop]')[0]!.words()).toMatch(/Lets the Bush Bus turn up/);
@@ -557,7 +557,7 @@ describe('what the Scout Office and the Guide say about missions', () => {
     expect(missions.bullets!.join(' ')).toMatch(/Squad ▸ ⋯ ▸ Missions/);
     expect(missions.bullets!.join(' ')).toMatch(/best nine/);
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
-    expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Smarts, needs a Scout Office/);
+    expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);
     expect(JSON.stringify(page('grounds', getState()).sections)).toMatch(/sends the scouts \(4 \/ 6 \/ 8 new faces by level\); lets the Bush Bus turn up/);
     expect(JSON.stringify(page('squad', { ...getState(), cardWeek: newCardWeek(5) }).sections)).not.toMatch(/Missions/);
   });

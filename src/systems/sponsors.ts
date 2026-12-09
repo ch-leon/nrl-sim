@@ -70,14 +70,14 @@ function perksOn(state: SponsorPerkState): SponsorPerk[] {
   return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities }, id)).map(id => SPONSORS[id].perk);
 }
 
-/** The Electrolytes a drill costs while a sponsor's perk sets its price: Chase the Ute for Dazza's, Ice baths for Crackin' Backs. */
+/** The Protein a drill costs while a sponsor's perk sets its price: Chase the Ute for Dazza's, Ice baths for Crackin' Backs. */
 export function sponsorDrillPrices(state: SponsorPerkState): Partial<Record<DrillId, number>> {
   const out: Partial<Record<DrillId, number>> = {};
   for (const perk of perksOn(state)) if (perk.kind === 'drillPrice') out[perk.drill] = perk.electrolytes;
   return out;
 }
 
-/** What the sponsors add to a week's club loop income: the Dim Sim's Snags and Big Reg's Smarts. */
+/** What the sponsors add to a week's club loop income: the Dim Sim's Snags and Big Reg's Electrolytes. */
 export function sponsorWeekly(state: SponsorPerkState): Record<ClubCurrency, number> {
   const out: Record<ClubCurrency, number> = { electrolytes: 0, smarts: 0, snags: 0 };
   for (const perk of perksOn(state)) if (perk.kind === 'weekly') out[perk.currency] += perk.amount;
@@ -90,7 +90,7 @@ export function sponsorOutreachSupporters(state: SponsorPerkState): number {
 }
 
 /**
- * The Electrolytes that come with a match's sponsor payments: Dummy-Half Pizza's
+ * The Protein that come with a match's sponsor payments: Dummy-Half Pizza's
  * feed, on the matches its cash is paid. The sponsors paying are fixed at kick-off
  * and the pizza shop pays on a win only, so this needs no rule of its own.
  */

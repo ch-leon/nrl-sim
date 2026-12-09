@@ -64,6 +64,11 @@ export async function runDecisionsTraits(browser) {
           root.style.setProperty('--nrl-safe-b', '21px');
         }
         const player = window.__nrlState().squad[0];
+        if (innerWidth === 375 && size === 'larger') {
+          player.name = 'Mick Barrow';
+          player.injuryRisk = 10;
+          player.morale = 80;
+        }
         player.age = 20;
         player.traits = [
           { id: 'dancingFeet', level: 2 }, { id: 'jets', level: 1 },
@@ -90,6 +95,10 @@ export async function runDecisionsTraits(browser) {
       await page.locator(`[data-player-open="${playerId}"] .nrl-row-name`).tap();
       await page.getByRole('button', { name: 'Traits', exact: true }).tap();
       const traits = page.locator('.nrl-player-trait');
+      if (width === 375 && size === 'larger') {
+        assert.ok(await page.locator('.nrl-player-name').evaluate(node => node.clientWidth >= 100),
+          'portrait name keeps room above the Traits panel');
+      }
       assert.equal(await traits.count(), 4);
       await checkCards(traits);
       assert.equal(await traits.locator('[data-pip="on"]').count(), 5);

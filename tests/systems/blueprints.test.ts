@@ -70,7 +70,8 @@ it.each([false, true])('starts Card Week with four buildable facilities and keep
 
 it('keeps the no-Card Week production unlock ladder and the seeded career rival sheets', async () => {
   storage();
-  loadState(enter(await prepare(false)));
+  const career = enter(await prepare(false));
+  loadState({ ...career, settings: { ...career.settings, spendPointsMyself: false } });
   registerAllSystems();
   const rounds: unknown[] = [];
   bus.on('match:started', ({ home, away }) => {

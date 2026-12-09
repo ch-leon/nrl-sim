@@ -8,7 +8,7 @@ import { coachSays } from '../../src/ui/coachSays';
 import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  weekSummary, weekSnapshot, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, SIDELINE_MAX,
+  weekSummary, weekSnapshot, weekLevelUps, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, SIDELINE_MAX,
   type WeekSnapshot,
 } from '../../src/ui/weekSummary';
 import { createNewGame, getState, newCardWeek, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
@@ -28,6 +28,14 @@ const man = (id: string, over: Partial<WeekSnapshot['squad'][number]> = {}): Wee
 
 const snap = (over: Partial<WeekSnapshot> = {}): WeekSnapshot => ({
   season: 1, week: 5, squad: [], finance: [{ season: 1, lines: lines() }], boardPatience: BOARD.MAX_PATIENCE, board: null, ...over,
+});
+
+describe('weekStart level-ups', () => {
+  it('takes every returning player who gained a level, including players on auto-spend', () => {
+    const before = snap({ squad: [man('a'), man('b', { level: 3 }), man('c')] });
+    const after = snap({ squad: [man('a', { level: 2, unspentPoints: 1 }), man('b', { level: 4, unspentPoints: 0 }), man('new', { level: 2 }), man('c')] });
+    expect(weekLevelUps(before, after).map(p => [p.id, p.unspentPoints])).toEqual([['a', 1], ['b', 0]]);
+  });
 });
 
 describe('weekSummary: development', () => {

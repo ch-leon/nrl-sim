@@ -1,11 +1,11 @@
 // #994: SEND THE SCOUTS on Recruit, on an iPhone held sideways (667×375 and 844×390). A fresh
 // Local career opens Recruit and finds the button off ("Needs a Scout Office"), builds a Scout
-// Office (opened early; its Build tile says what the scouts bring), and with 28 Smarts finds it off again
-// ("Need 12 more Smarts"); with 52 it is on at 40 Smarts. At Normal and then Large text the
-// button, its reason and the open confirm (price, Smarts left, new faces) must read whole: each
+// Office (opened early; its Build tile says what the scouts bring), and with 28 Electrolytes finds it off again
+// ("Need 12 more Electrolytes"); with 52 it is on at 40 Electrolytes. At Normal and then Large text the
+// button, its reason and the open confirm (price, Electrolytes left, new faces) must read whole: each
 // line inside its box and the screen, nothing cut, nothing under 10px, the buttons tappable.
 // The line under the header ends with the count: whole at Normal, the bank whole at Large.
-// Cancel spends nothing. Last it confirms, finds the four new faces marked New and the Smarts
+// Cancel spends nothing. Last it confirms, finds the four new faces marked New and the Electrolytes
 // spent, reloads the slot and finds both kept. Then (#998) a Bush Bus recruit is pinned at the
 // top of the list marked "Found by" the player, whole at both sizes. Screenshots go to
 // e2e-output/webkit/scouts/.
@@ -112,11 +112,11 @@ async function reopen(page) {
 
 const setSmarts = (page, n) => page.evaluate((n) => { window.__nrlState().clubLoop.smarts = n; }, n);
 
-/** Off for Smarts, then on, then the confirm and its Cancel, at one text size. */
+/** Off for Electrolytes, then on, then the confirm and its Cancel, at one text size. */
 async function checkSize(page, rec, shot, tag) {
   await setSmarts(page, 28);
   await reopen(page);
-  await readButton(page, rec, `${tag} short`, { why: 'Need 12 more Smarts' });
+  await readButton(page, rec, `${tag} short`, { why: 'Need 12 more Electrolytes' });
   await shot(`${tag}-short`);
   await setSmarts(page, 52);
   await reopen(page);
@@ -139,7 +139,7 @@ async function checkSize(page, rec, shot, tag) {
   await page.locator(`${DIALOG} [data-scouts-cancel]`).tap();
   await page.locator(DIALOG).waitFor({ state: 'detached' });
   const after = await page.evaluate(() => window.__nrlState().clubLoop);
-  if (after.smarts !== 52 || after.recruitRefresh.used !== 0) rec.problems.push(`${tag}: Cancel left ${after.smarts} Smarts, ${after.recruitRefresh.used} used`);
+  if (after.smarts !== 52 || after.recruitRefresh.used !== 0) rec.problems.push(`${tag}: Cancel left ${after.smarts} Electrolytes, ${after.recruitRefresh.used} used`);
 }
 
 export async function runScouts(browser) {
@@ -197,7 +197,7 @@ export async function runScouts(browser) {
         await textSize(page, size);
         await checkSize(page, rec, shot, size);
       }
-      // Send them: the Smarts go, the new faces come marked, and a reload keeps both.
+      // Send them: the Electrolytes go, the new faces come marked, and a reload keeps both.
       const known = await page.evaluate(() => window.__nrlState().freeAgents.map((p) => p.id));
       await page.locator(BUTTON).tap();
       await page.locator(`${DIALOG} [data-scouts-confirm]`).tap();
@@ -214,7 +214,7 @@ export async function runScouts(browser) {
       await textSize(page, 'normal');
       await subLine(page, rec, 'normal sent', true);
       await textSize(page, 'large');
-      await readButton(page, rec, 'large after', { why: 'Need 68 more Smarts' });
+      await readButton(page, rec, 'large after', { why: 'Need 68 more Electrolytes' });
       await shot('large-sent');
       await page.reload();
       await page.locator('[data-nrl-continue-1]').tap();

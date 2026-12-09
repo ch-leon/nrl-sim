@@ -20,7 +20,8 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
-import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones } from '../systems/clubLoop';
+import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
+import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones, weeklyClubIncome } from '../systems/clubLoop';
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { gearRewardNotices, payWhiteBoots } from '../systems/gear';
@@ -467,7 +468,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const gear = due ? interval.matchGear : undefined;
   const boot = gear?.bootDeal ? payBootDeal(settled, gear.fixture) : { state: settled, amount: 0 };
   const white = payWhiteBoots(boot.state, gear?.whiteBoots);
-  const paid = payClubLoopSlot(white.state, slot);
+  const income = due ? weeklyClubIncome(white.state) : undefined;
+  const paid = payClubLoopSlot(white.state, slot, income);
   // A title's supporters and the off-season drift land in the close, so the club
   // loop checks milestones again on the count after both (#986).
   const closed = final ? closeLeagueSeason(paid) : paid;
@@ -511,6 +513,23 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     }
   }
   try {
+    if (income) {
+      const { buildings, supporterSnags, sponsors, scarfSnags } = income;
+      const total = { ...income.total };
+      const other = { ...total };
+      for (const currency of CLUB_CURRENCIES) {
+        // Match perks, returned missions and milestone gifts can also land during settlement.
+        const gained = next.clubLoop[currency] - interval.source.clubLoop[currency];
+        total[currency] = Math.max(total[currency], gained);
+        other[currency] = total[currency] - buildings[currency];
+      }
+      bus.emitSettled('clubLoop:paid', {
+        facilities: weeklyProducers(white.state.facilities).map(({ facility, currency, amount }) => ({ id: facility.id, currency, amount })),
+        other,
+        sources: { supporterSnags, sponsors, scarfSnags },
+        total,
+      }, current);
+    }
     if (gear?.bootDeal && boot.amount && current()) {
       bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
         booked: true, stamp: { season: settled.season, week } });

@@ -162,6 +162,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit .nrl-sq-tabs { flex-shrink: 0; }
 .nrl-recruit .nrl-screen-head { margin-bottom: 2px; }
 .nrl-sq .nrl-recruit-sub { flex: 0 0 auto; margin: 0 0 2px; font-size: 0.75rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 400px) {
+  .nrl-recruit .nrl-screen-head, .nrl-sq .nrl-recruit-sub { margin-bottom: 0; }
+}
 .nrl-recruit-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-recruit-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nrl-recruit-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -541,7 +544,7 @@ const countWord = (n: number): string => COUNT_WORD[n] ?? String(n);
 /**
  * SEND THE SCOUTS in the Recruit header (#994, docs/specs/club-loop-stage-3a.md, Send the
  * scouts): the next refresh's price and how many new faces it brings, or why it can't go
- * now ("Needs a Scout Office", "Need 12 more Smarts", a week still settling), with the
+ * now ("Needs a Scout Office", "Need 12 more Electrolytes", a week still settling), with the
  * longer reason for its title. Null outside the club loop: no button.
  */
 export function scoutsButtonState(state: GameState): { price: number; why: string | null; title: string; officeHelp: string | null } | null {
@@ -554,9 +557,9 @@ export function scoutsButtonState(state: GameState): { price: number; why: strin
     ? 'Find it in Build.'
     : `${unlockReason('scoutOffice', state)} in Build.`;
   const [why, title] = officeHelp ? ['Needs a Scout Office', `Needs a Scout Office. ${officeHelp}`]
-    : short > 0 ? [`Need ${short} more Smarts`, `Sending the scouts costs ${price} Smarts.`]
+    : short > 0 ? [`Need ${short} more Electrolytes`, `Sending the scouts costs ${price} Electrolytes.`]
     : held ? [held.reason === 'held' ? 'Finish the week first' : 'Last week not saved', held.message]
-    : [null, `${price} Smarts for ${faces} new faces on the Recruit list.`];
+    : [null, `${price} Electrolytes for ${faces} new faces on the Recruit list.`];
   return { price, why, title, officeHelp };
 }
 
@@ -584,7 +587,7 @@ function onRecruitClosed(): void {
  * rating, fee or age; a row opens the player page. Re-renders on every
  * 'state:changed' so signings drop out of the list live. Idempotent —
  * reopening replaces the existing instance. In the club loop SEND THE SCOUTS sits
- * beside Sort (#994): a confirm with the price, the Smarts left and how many new
+ * beside Sort (#994): a confirm with the price, the Electrolytes left and how many new
  * faces, then the whole list with the new faces first, marked New until it closes.
  * A Bush Bus recruit (#998) is pinned at the top, marked "Found by" the player who
  * went, while this season's receipt names him and he is unsigned.
@@ -655,7 +658,7 @@ export function openRecruitScreen(): void {
     openScoutsConfirm(captured.preview);
   };
 
-  /** The confirm: the price, the Smarts left and how many new faces. Never who: he's not paid for yet. */
+  /** The confirm: the price, the Electrolytes left and how many new faces. Never who: he's not paid for yet. */
   const openScoutsConfirm = (preview: RefreshPreview, notice = ''): void => {
     const faces = preview.players.length;
     const note = el('p', { class: `nrl-drills-status${notice ? ' nrl-drills-warn' : ''}`, text: notice, attrs: { role: 'status', 'data-scouts-confirm-status': '' } });
@@ -750,7 +753,7 @@ export function openRecruitScreen(): void {
     const scoutsCount = scouting ? ` · ${scoutsCountText(used)}` : '';
     sub.textContent = `${structural ? `Season ${season} · ` : ''}${pool.length} in pool · ${discoverySummary} · squad ${s.squad.length}/${SQUAD_CAP} · cap room ${room} · bank ${bank}${scoutsCount}`;
     const discoveryTip = structural ? `. ${discoveryDetail}` : `; ${discoveryDetail.toLowerCase()}`;
-    const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Smarts again next season.` : '';
+    const scoutsTip = scouting ? ` The scouts have gone out ${used === 1 ? 'once' : `${used} times`} this season; the price starts at ${REFRESH_PRICE_STEP} Electrolytes again next season.` : '';
     sub.title = `${pool.length} free agents${discoveryTip}${scoutsTip} Squad ${s.squad.length} of ${SQUAD_CAP}. Cap room ${room} this season. Bank ${bank}.`;
     if (pool.length === 0) {
       selectedId = null;

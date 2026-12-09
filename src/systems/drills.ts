@@ -19,7 +19,7 @@ export interface DrillClub {
   balance: Readonly<Record<ClubCurrency, number>>;
   away: ReadonlySet<string>;
   moonBootWearerId?: string;
-  /** The Electrolytes a drill costs while a signed sponsor's perk sets its price (Stage 3b, #1021). */
+  /** The Protein a drill costs while a signed sponsor's perk sets its price (Stage 3b, #1021). */
   perkPrice?: Readonly<Partial<Record<DrillId, number>>>;
 }
 
@@ -68,7 +68,13 @@ export interface DrillRefusal {
   blocked?: readonly { playerId: string; block: DrillBlock }[];
 }
 
-export const CURRENCY_LABEL: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Electrolytes', smarts: 'Smarts', snags: 'Snags' };
+// The currency keys are legacy save fields. Only their display names change.
+export const CURRENCY_LABEL: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Protein', smarts: 'Electrolytes', snags: 'Snags' };
+export const CURRENCY_ROLE: Readonly<Record<ClubCurrency, string>> = {
+  electrolytes: 'Physical training and development.',
+  smarts: 'Skill sessions, preparation and scouting.',
+  snags: 'Community activities, supporters and sponsor catch-ups.',
+};
 
 /** A drill unlocks while any copy of its building is placed, at any level. */
 export function drillUnlocked(facilities: DrillClub['facilities'], drill: DrillDef): boolean {
@@ -80,7 +86,7 @@ type DrillPricing = Pick<DrillClub, 'perkPrice'>;
 
 /**
  * The session price in every currency (zero where the drill takes none). With
- * `club`, a signed sponsor's perk sets the Electrolytes: the one price the tile,
+ * `club`, a signed sponsor's perk sets the Protein: the one price the tile,
  * the preview, the confirm and the debit all read.
  */
 export function drillCost(drill: DrillDef, club?: DrillPricing): Record<ClubCurrency, number> {

@@ -360,6 +360,10 @@ let active: GroundsSceneLike | null = null;
 /** Minimal surface the build screen needs from the live GroundsScene. */
 export interface GroundsSceneLike {
   enterPlacementMode(defId: FacilityDefId, plot?: GroundCell): void;
+  /** Position just above a building in CSS pixels, using the current grounds camera. */
+  payoutPoint?(facilityId: string): { x: number; y: number } | undefined;
+  /** Squash and release a producing sprite. Returns a cancellation, when it can play. */
+  bumpPayout?(facilityId: string, duration: number): (() => void) | undefined;
   previewStadium?(level: 0 | 1 | 2 | 3 | null): void;
   /** Pick a facility up and place it elsewhere (#78). */
   enterMoveMode(facilityId: string): void;

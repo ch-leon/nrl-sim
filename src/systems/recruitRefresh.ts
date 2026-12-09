@@ -12,7 +12,7 @@ import { clubLoopOn } from './clubLoop';
 import { poolTarget } from './freeagency';
 import { admitRecruitIntake, sampleMarketIntake, shortlistWithNewFaces } from './playerCareer';
 
-/** Smarts per refresh: the first in a season costs this, and each one after costs this much more. */
+/** Electrolytes per refresh: the first in a season costs this, and each one after costs this much more. */
 export const REFRESH_PRICE_STEP = 40;
 /** New faces per refresh by Scout Office level (1–3). */
 export const REFRESH_NEW_FACES: readonly number[] = [4, 6, 8];
@@ -50,7 +50,7 @@ export function refreshesUsed(state: Pick<GameState, 'season' | 'clubLoop'>): nu
   return r.season === state.season ? r.used : 0;
 }
 
-/** The next refresh's price: 40 Smarts × (refreshes used this season + 1). */
+/** The next refresh's price: 40 Electrolytes × (refreshes used this season + 1). */
 export function refreshPrice(state: Pick<GameState, 'season' | 'clubLoop'>): number {
   return REFRESH_PRICE_STEP * (refreshesUsed(state) + 1);
 }
@@ -69,10 +69,10 @@ export function refreshSeed(state: Pick<GameState, 'competitions' | 'season'>, u
 const refuse = (reason: RefreshRefusalReason, message: string): RefreshRefusal => ({ ok: false, reason, message });
 
 /**
- * The one calculation behind preview and confirm: the price, the Smarts left, the
+ * The one calculation behind preview and confirm: the price, the Electrolytes left, the
  * new faces at the yearly quality (`poolTarget`, as the club stands today) and the
  * rebuilt shortlist. Refuses outside the club loop, without a Scout Office or with
- * too little Smarts, and changes nothing.
+ * too little Electrolytes, and changes nothing.
  */
 export function previewRefresh(state: GameState): { ok: true; preview: RefreshPreview } | RefreshRefusal {
   if (!clubLoopOn(state)) return refuse('off', 'The scouts work in League careers with Card Week off.');
@@ -80,7 +80,7 @@ export function previewRefresh(state: GameState): { ok: true; preview: RefreshPr
   if (faces < 1) return refuse('locked', 'Build a Scout Office to send the scouts.');
   const used = refreshesUsed(state);
   const price = refreshPrice(state);
-  if (state.clubLoop.smarts < price) return refuse('funds', `Sending the scouts costs ${price} Smarts.`);
+  if (state.clubLoop.smarts < price) return refuse('funds', `Sending the scouts costs ${price} Electrolytes.`);
   const rng = makeRng(refreshSeed(state, used));
   const target = poolTarget(state);
   const samples = Array.from({ length: faces }, () => sampleMarketIntake(rng, target));

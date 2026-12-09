@@ -571,6 +571,7 @@ export async function runCardWeek(browser) {
     assert.ok(Math.abs(larger - 1.3) < 0.01, 'The Larger text setting must scale rem units');
     await page.locator(`${PICK} .nrl-screen-x`).waitFor();
     await checkPick(page, false);
+    assert.deepEqual(await page.locator('.nrl-resource-slot:visible').evaluateAll(nodes => nodes.map(node => node.dataset.resource)), ['cash']);
     const reroll = page.locator(`${PICK} [data-card-reroll]`);
     assert.match(await reroll.textContent(), /Reroll \(\$1,500\)/);
     const money = await page.evaluate(() => window.__nrlState().money);

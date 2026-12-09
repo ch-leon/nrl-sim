@@ -1,8 +1,8 @@
-// #477: planted test states and the weekly summary card, at phone landscape.
+// Standard League has no Coach says row or weekly summary modal, at phone landscape.
 // Evidence goes to the existing screens CI artifact, never into git.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, reachProblems, skipFromPill, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, skipFromPill, setupStep } from '../common.mjs';
 
 export async function runCoachSays(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-says');
@@ -69,12 +69,9 @@ export async function runCoachSays(browser) {
           }
         });
         await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
-        await page.waitForSelector('[data-week-summary]');
-        const line = await page.locator('[data-week-summary] .nrl-coach-text').textContent();
-        rec.lines.push(line);
-        if (!line.includes("We're ahead on the books. Don't shout the bar with it. Lean weeks are coming.")) throw new Error(`wrong weekly suggestion: ${line}`);
-        rec.problems.push(...await reachProblems(page, '[data-week-summary]', ['[data-summary-advance]', '[data-summary-close]']));
-        await shot('weekly-summary');
+        await page.waitForSelector('[data-week-start]');
+        if (await page.locator('[data-week-summary]').count()) throw new Error('The old summary still opens in Standard League');
+        await shot('week-start');
       }
     } catch (e) {
       rec.problems.push(e.message);

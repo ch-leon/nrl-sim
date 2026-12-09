@@ -448,6 +448,11 @@ export const HISTORY_CSS = `
   .nrl-history-row > :nth-child(7) { grid-column: 1 / -1; grid-row: 3; }
   .nrl-history-headrow > :nth-child(n+5):not(:nth-child(6)) { display: none; }
 }
+@media (max-height: 340px) {
+  .nrl-screen-region .nrl-history { padding-block: 2px; }
+  .nrl-history .nrl-screen-head { margin-bottom: 0; }
+  .nrl-history .nrl-history-headrow { min-height: 16px; }
+}
 .nrl-history-records { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 24px; align-content: start; }
 /* SuperCOOKED 51 (THIS WEEK's rows): 28px label / value lines, the label in the muted body face, the value in Mono. */
 .nrl-history-record { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; border-top: 1px solid var(--nrl-button); font-size: 0.8125rem; }

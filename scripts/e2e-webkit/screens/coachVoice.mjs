@@ -2,7 +2,7 @@
 // Included in the screens shard so screenshots are PR CI artifacts, never commits.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, openNav, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, setupStep } from '../common.mjs';
 
 export async function runCoachVoice(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-voice');
@@ -41,45 +41,26 @@ export async function runCoachVoice(browser) {
       if (await advanceOnce(page) !== 'match') return;
       await page.locator('.nrl-mo-controls [data-pause]').tap();
       await page.locator('.nrl-mo-sheet [data-skip]').tap();
-      await page.locator('.nrl-mo-ft [data-back-to-club]').tap({ timeout: 60000 });
-      await page.waitForFunction(() => !document.body.classList.contains('nrl-match-active'));
+      await leaveFullTimeForClub(page);
       await page.locator('.nrl-hud-actions > [data-hud="advance"]').waitFor({ state: 'visible' });
     };
-    const summary = async (week) => {
-      phase = `week-${week}-summary`;
-      // Back to Club and the advance finish in landscape. Observe an already open
-      // card before navigating: opening a screen would dismiss that dialog.
-      if (!await page.locator('[data-week-summary]').count()) await home();
-      // A generated decision may arrive after the advance finishes. Wait for
-      // either card throughout the existing timeout, rather than answering only
-      // during an initial 2.4-second polling window and then waiting on a blocker.
+    const receipt = async (week) => {
+      phase = `week-${week}-receipt`;
+      // A decision after settlement takes precedence over the payout.
       const deadline = Date.now() + 15000;
       for (;;) {
         const ready = await page.waitForFunction(() => {
-          if (document.querySelector('[data-week-summary]')) return 'summary';
+          if (document.querySelector('[data-week-start]')) return 'receipt';
           if (document.querySelector('[data-event-choice]')) return 'decision';
           return null;
         }, null, { timeout: Math.max(1, deadline - Date.now()) });
         const kind = await ready.jsonValue();
         await ready.dispose();
-        if (kind === 'summary') break;
+        if (kind === 'receipt') break;
         await page.locator('[data-event-choice]').first().tap({ timeout: Math.max(1, deadline - Date.now()) });
       }
-      await page.locator('[data-week-summary]').waitFor({ state: 'visible' });
-      await page.waitForTimeout(250); // the card's entrance (#606): its buttons are measured at full size
-      const fit = await page.evaluate(() => {
-        const scroll = document.querySelector('.nrl-summary-modal .nrl-modal-scroll');
-        return [...document.querySelectorAll('[data-summary-advance], [data-summary-close]')].map((b) => {
-          const r = b.getBoundingClientRect();
-          const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-          return { top: r.top, bottom: r.bottom, height: r.height, reachable: b.contains(hit), scrollTop: scroll.scrollTop };
-        });
-      });
-      rec[`week${week}Buttons`] = fit;
-      if (fit.some((b) => b.top < 0 || b.bottom > height || b.height < 43.99 || !b.reachable || b.scrollTop !== 0)) rec.problems.push(`week ${week}: summary buttons scroll or cannot be tapped`);
-      await shot(`summary-${week}`, '[data-week-summary]');
-      await page.locator('[data-summary-close]').tap();
-      await page.locator('[data-week-summary]').waitFor({ state: 'detached' });
+      if (await page.locator('[data-week-summary]').count()) rec.problems.push(`week ${week}: the summary modal opened`);
+      await page.screenshot({ path: join(out, `${tag}-receipt-${week}.png`) });
     };
     try {
       await page.goto(BASE);
@@ -99,7 +80,7 @@ export async function runCoachVoice(browser) {
       await playWeek();
       await page.waitForFunction(() => window.__nrlState().settings.tutorialDone);
       if (await page.locator('.nrl-tutorial').count()) rec.problems.push('tutorial did not finish after the three taps');
-      await summary(1);
+      await receipt(1);
       await openNav(page, 'lineup');
       await shot('hint', '.nrl-hint');
       await home();
@@ -116,7 +97,7 @@ export async function runCoachVoice(browser) {
       await page.evaluate(() => { window.__nrlState().eventDeck.pending = []; });
       if (await page.locator('.nrl-decisions-modal .nrl-screen-x').count()) await page.locator('.nrl-decisions-modal .nrl-screen-x').tap();
       await playWeek();
-      await summary(2);
+      await receipt(2);
       rec.week = await page.evaluate(() => window.__nrlState().week);
       if (rec.week < 2) rec.problems.push(`expected the week to move on, got week ${rec.week}`);
     } catch (e) {

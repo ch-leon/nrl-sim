@@ -393,7 +393,7 @@ export async function runSponsors(browser) {
       await page.locator(DIALOG).waitFor();
       const paysLine = (await page.locator(`${DIALOG} [data-sitdown-pays]`).textContent()).trim();
       if (!/\$160 a match/.test(paysLine)) rec.problems.push(`the signing step's pay reads "${paysLine}"`);
-      if (!/Chase the Ute costs 6 Electrolytes, not 8/.test(await page.locator(`${DIALOG} [data-sitdown-gives]`).textContent())) rec.problems.push('the signing step does not say what Dazza\'s gives');
+      if (!/Chase the Ute costs 6 Protein, not 8/.test(await page.locator(`${DIALOG} [data-sitdown-gives]`).textContent())) rec.problems.push('the signing step does not say what Dazza\'s gives');
       rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-sitdown-confirm]`, `${DIALOG} [data-sitdown-cancel]`])).map((p) => `signing confirm: ${p}`));
       // What it pays and gives show without scrolling the dialog.
       rec.problems.push(...(await page.evaluate(([dialog]) => {

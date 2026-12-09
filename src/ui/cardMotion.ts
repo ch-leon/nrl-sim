@@ -43,13 +43,13 @@ export function cardSnapshot(node: HTMLElement | null | undefined): Snapshot | u
   return { node: copy, box };
 }
 
-function overlay(className = ''): HTMLElement {
+export function cardMotionLayer(className = ''): HTMLElement {
   const layer = el('div', { class: `nrl-card-motion-layer ${className}`, attrs: { inert: '', 'aria-hidden': 'true' } });
   (document.getElementById('ui-root') ?? document.body).append(layer);
   return layer;
 }
 
-function place(layer: HTMLElement, node: HTMLElement, box: DOMRect): HTMLElement {
+export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box: DOMRect): HTMLElement {
   const holder = el('div', { class: 'nrl-card-motion-piece' }, node);
   Object.assign(holder.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
   layer.append(holder);
@@ -66,7 +66,7 @@ function playOverlay(layer: HTMLElement, animations: Animation[]): Playback {
 }
 
 function flash(layer: HTMLElement, box: DOMRect, name: string, delay: number, duration: number): Animation {
-  const white = place(layer, el('div', { class: 'nrl-card-motion-flash' }), box);
+  const white = placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-flash' }), box);
   return animateCardUi(white, name, [{ opacity: 0 }, { opacity: .85, offset: .2 }, { opacity: 0 }], duration,
     { delay, fade: [{ opacity: 0 }, { opacity: .28 }, { opacity: 0 }] });
 }
@@ -81,7 +81,7 @@ export function revealCards(
   mode: 'deal' | 'turn' | 'backs' = 'deal',
 ): Playback | undefined {
   if (!cardMotionAvailable()) return;
-  const layer = overlay('nrl-card-motion-reveal');
+  const layer = cardMotionLayer('nrl-card-motion-reveal');
   const view = viewport.getBoundingClientRect();
   layer.style.setProperty('--card-motion-top', `${Math.max(0, view.top)}px`);
   layer.style.setProperty('--card-motion-bottom', `${Math.max(0, innerHeight - view.bottom)}px`);
@@ -92,7 +92,7 @@ export function revealCards(
     if (!snapshot) continue;
     const { box, node } = snapshot;
     if (box.bottom <= view.top || box.top >= view.bottom || box.right <= view.left || box.left >= view.right) continue;
-    const back = place(layer, mode === 'backs' ? node : cardBack(face.classList.contains('nrl-cardpart-mini') ? 'mini' : 'face'), box);
+    const back = placeCardMotionPiece(layer, mode === 'backs' ? node : cardBack(face.classList.contains('nrl-cardpart-mini') ? 'mini' : 'face'), box);
     const delay = mode === 'turn' ? 0 : index * motion.dealGap;
     const dealt = delay + (mode === 'turn' ? 0 : motion.deal);
     const turn = dealt + (gold && !reduced ? motion.goldWait : 0);
@@ -111,11 +111,11 @@ export function revealCards(
     }
     if (mode === 'backs') continue;
 
-    const front = place(layer, node, box);
+    const front = placeCardMotionPiece(layer, node, box);
     if (staff) {
       const ribbon = node.querySelector<HTMLElement>('.nrl-cardpart-ribbon');
       if (ribbon) {
-        const banner = place(layer, el('span', { class: 'nrl-card-motion-stamp', text: ribbon.textContent ?? '' }),
+        const banner = placeCardMotionPiece(layer, el('span', { class: 'nrl-card-motion-stamp', text: ribbon.textContent ?? '' }),
           new DOMRect(box.left, box.top, box.width, box.height));
         animations.push(animateCardUi(banner, 'card-staff-tag', [{ opacity: 0, transform: 'translateX(-100%)' }, { opacity: 1, transform: 'none' }],
           motion.staffTag, { delay: turn, fill: 'backwards' }),
@@ -141,8 +141,8 @@ export function revealCards(
     if (gold && !reduced) {
       const at = staff ? arrival + motion.staffArrival : turn + motion.flip / 2;
       animations.push(flash(layer, box, 'card-gold-flash', at, motion.goldFlash));
-      const rays = place(layer, el('div', { class: 'nrl-card-motion-rays' }), box);
-      const foil = place(layer, el('div', { class: 'nrl-card-motion-foil' }), box);
+      const rays = placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-rays' }), box);
+      const foil = placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-foil' }), box);
       animations.push(
         animateCardUi(rays, 'card-gold-rays', [{ opacity: 0, transform: 'scale(.7) rotate(0)' },
           { opacity: .8, offset: .25 }, { opacity: 0, transform: 'scale(1.6) rotate(35deg)' }], motion.flip, { delay: at }),
@@ -161,7 +161,7 @@ function travel(from: DOMRect, to: DOMRect, scale: number, lift = 0): string {
 }
 
 function ring(layer: HTMLElement, box: DOMRect, colour: string, delay: number, duration: number, name: string): Animation {
-  const pulse = place(layer, el('div', { class: 'nrl-card-motion-ring', attrs: { style: `--card-motion-colour:${colour}` } }), box);
+  const pulse = placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-ring', attrs: { style: `--card-motion-colour:${colour}` } }), box);
   return animateCardUi(pulse, name, [{ transform: 'scale(.9)', opacity: 0 },
     { opacity: 1, offset: .18 }, { transform: 'scale(1.35)', opacity: 0 }], duration,
   { delay, fade: [{ opacity: 0 }, { opacity: .7 }, { opacity: 0 }] });
@@ -172,10 +172,10 @@ export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement |
   const destination = slot?.getBoundingClientRect();
   const realSlot = destination?.width && destination.height;
   const box = realSlot ? destination : new DOMRect(innerWidth / 2 - 21, innerHeight - 125, 42, 58);
-  const layer = overlay();
+  const layer = cardMotionLayer();
   const illustrated = !realSlot
-    ? place(layer, el('div', { class: 'nrl-card-motion-slot' }), box) : undefined;
-  const ghost = place(layer, source.node, source.box);
+    ? placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-slot' }), box) : undefined;
+  const ghost = placeCardMotionPiece(layer, source.node, source.box);
   const scale = Math.max(.6, Math.min(box.width / source.box.width, box.height / source.box.height));
   const finish = motion.lift + motion.take;
   const animations = [
@@ -193,11 +193,11 @@ export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement |
 
 export function playCardMotion(source: Snapshot | undefined, target: Snapshot | undefined, colour: string, text: string): void {
   if (!source || !target) return;
-  const layer = overlay();
-  const ghost = place(layer, source.node, source.box);
-  const player = place(layer, target.node, target.box);
+  const layer = cardMotionLayer();
+  const ghost = placeCardMotionPiece(layer, source.node, source.box);
+  const player = placeCardMotionPiece(layer, target.node, target.box);
   const tag = el('span', { class: 'nrl-card-motion-stamp', text, attrs: { style: `--card-motion-colour:${colour}` } });
-  const label = place(layer, tag, target.box);
+  const label = placeCardMotionPiece(layer, tag, target.box);
   playOverlay(layer, [
     animateCardUi(ghost, 'card-onto-player', [{ transform: 'none', opacity: 1 },
       { transform: travel(source.box, target.box, .6), opacity: 0 }], motion.play, { fill: 'forwards', fade: fadeOut }),
@@ -212,16 +212,16 @@ export function playCardMotion(source: Snapshot | undefined, target: Snapshot | 
 
 export function duplicateCardMotion(source: Snapshot | undefined, twin: Snapshot | undefined, level: 2 | 3): void {
   if (!source || !twin) return;
-  const layer = overlay();
+  const layer = cardMotionLayer();
   const { box } = twin;
   // An active twin may be off-screen. The pick becomes the stage for that upgrade.
   const from = source.box === box ? new DOMRect(box.x, box.y - 56, box.width, box.height) : source.box;
-  const ghost = place(layer, source.node, from);
-  const base = place(layer, twin.node, box);
+  const ghost = placeCardMotionPiece(layer, source.node, from);
+  const base = placeCardMotionPiece(layer, twin.node, box);
   const scale = Math.max(.6, box.width / from.width);
   const pip = (twin.node.querySelector('[data-pip="next"]') ??
     twin.node.querySelector(`.nrl-cardpart-pips > :nth-child(${level})`)) as HTMLElement | null;
-  const stamp = place(layer, el('span', { class: 'nrl-card-motion-stamp', text: `Level ${ROMAN[level]}` }), box);
+  const stamp = placeCardMotionPiece(layer, el('span', { class: 'nrl-card-motion-stamp', text: `Level ${ROMAN[level]}` }), box);
   const reveal = motion.duplicate + motion.levelFlash;
   const animations = [
     animateCardUi(base, 'card-twin', [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .9 }, { opacity: 0 }],
@@ -253,7 +253,7 @@ interface FatigueChange { name: string; before: number; after: number }
 /** Draw the real recovery values even when the coach plays the card away from Squad. */
 export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[], ice: boolean): void {
   if (!cardMotionAvailable() || lanes.every(lane => !lane.length)) return;
-  const layer = overlay();
+  const layer = cardMotionLayer();
   const panel = el('div', { class: 'nrl-card-motion-fatigue' },
     el('strong', { text: ice ? 'Ice baths' : 'Weekly recovery' }));
   const grid = el('div', { class: 'nrl-card-motion-fatigue-grid' });

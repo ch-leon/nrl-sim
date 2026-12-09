@@ -148,7 +148,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
       drills.setAttribute('data-squad-drills', '');
       drills.setAttribute('aria-haspopup', 'dialog');
       drills.setAttribute('role', 'menuitem');
-      drills.title = 'Spend Electrolytes and Smarts on up to three players at a time';
+      drills.title = 'Spend Protein and Electrolytes on up to three players at a time';
     }
     // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
     const missions = drills ? button('', () => { close(); openMissionsScreen(back); }) : null;
@@ -205,7 +205,7 @@ export function squadTrainingButton(view: SquadView): HTMLButtonElement {
             pick.title = focusLine(f);
             return pick;
           })),
-        el('p', { class: 'nrl-drills-status', text: 'Drills: spend Electrolytes or Smarts to train selected players now.' })),
+        el('p', { class: 'nrl-drills-status', text: 'Drills: spend Protein or Electrolytes to train selected players now.' })),
       el('div', { class: 'nrl-drills-actions' }, close, drills)), { region: true, class: 'nrl-drills-modal' });
     close.focus();
   };

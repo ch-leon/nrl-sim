@@ -152,10 +152,8 @@ export async function runPlayerAssignments(browser) {
       const id = afterTrial.lineup.starters.find(id => original.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks)
         && afterTrial.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks));
       assert(id, 'No stable fit starter in the recorded trial');
-      if (test.manual) {
-        original.settings.spendPointsMyself = true;
-        report.evidence += '; controlled saved manual-spending preference';
-      }
+      original.settings.spendPointsMyself = test.manual;
+      report.evidence += `; controlled saved ${test.manual ? 'manual' : 'automatic'}-spending preference`;
       await install(page, JSON.stringify(original));
       if (test.large) {
         await openNav(page, 'settings');

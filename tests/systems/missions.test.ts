@@ -53,7 +53,7 @@ function until(week: number): GameState {
   return clone(getState());
 }
 
-/** `s` with both missions on offer, a Scout Office and Smarts enough for the bus. */
+/** `s` with both missions on offer, a Scout Office and Electrolytes enough for the bus. */
 function ready(s: GameState, patch: { smarts?: number; scout?: 0 | 1 | 2 | 3; offers?: MissionId[] } = {}): GameState {
   const next = clone(s);
   const { smarts = 40, scout = 1, offers = ['roundabout', 'bushBus'] } = patch;
@@ -254,7 +254,7 @@ describe('who can go', () => {
     const s = until(4);
     const camper = ace(s);
     const camp = currentSkillsCamp(s)!;
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     // At Week 4 the bus would cover Weeks 4 and 5: the camper is booked for one of them.
     expect(missionCandidates(ready(booked.state), 'bushBus').find(c => c.player.id === camper.id)!.block)
@@ -304,7 +304,7 @@ describe('who can go', () => {
     const s = until(4);
     const camp = currentSkillsCamp(s)!;
     const camper = s.squad[s.squad.length - 1]!;
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     setState({ competitions: booked.state.competitions! });
     const at5 = until(5);
@@ -398,13 +398,13 @@ describe('send and return, pure (#997)', () => {
 });
 
 describe('what the club needs', () => {
-  it('refuses the Bush Bus without a Scout Office, and short of Smarts says how many more', async () => {
+  it('refuses the Bush Bus without a Scout Office, and short of Electrolytes says how many more', async () => {
     await leagueCareer();
     const s = until(5);
     expect(previewMission(ready(s, { scout: 0 }), 'bushBus', ace(s).id, 'forwards'))
       .toMatchObject({ ok: false, reason: 'locked', block: { reason: 'locked', building: 'scoutOffice' } });
     expect(previewMission(ready(s, { smarts: 10 }), 'bushBus', ace(s).id, 'forwards'))
-      .toMatchObject({ ok: false, reason: 'short', block: { reason: 'short', currency: 'smarts', more: 6 }, message: 'Need 6 more Smarts.' });
+      .toMatchObject({ ok: false, reason: 'short', block: { reason: 'short', currency: 'smarts', more: 6 }, message: 'Need 6 more Electrolytes.' });
     expect(preview(ready(s, { smarts: 16 }), 'bushBus').balanceAfter.smarts).toBe(0);
     // The Roundabout is free and needs nothing.
     expect(preview(ready(s, { smarts: 0, scout: 0 }), 'roundabout').cost.smarts).toBe(0);

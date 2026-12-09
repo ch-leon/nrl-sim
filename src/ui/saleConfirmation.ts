@@ -97,6 +97,18 @@ function ensureSaleStyles(): void {
   .nrl-sale-summary .nrl-sale-heading { display: none; }
   .nrl-sale-summary p { margin-top: 4px; }
 }
+/* At the shortest landscape sizes, scroll the cap details next to the fixed actions. */
+@media (min-width: 500px) and (max-height: 340px) {
+  .nrl-sale-review {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto minmax(44px, 1fr);
+    column-gap: 8px;
+  }
+  .nrl-sale-summary { grid-column: 1 / -1; }
+  .nrl-sale-details { grid-area: 2 / 2; }
+  .nrl-sale-actions { grid-area: 2 / 1; align-self: end; }
+}
 `;
   document.head.appendChild(style);
 }
