@@ -1,12 +1,10 @@
 # Features
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 What's in the game, with the PR that added each.
 
 ## Match
-
-- **Match commentary gives the tactical read time to land.** When the same player beats his opponent again, the strip lets you read the tactic counter first, then shows the repeat. Both lines still go in the full log. [#815](https://github.com/ch-leon/nrl-sim/issues/815).
 
 - Live Nines match the screen draws ([PR](https://github.com/ch-leon/nrl-sim/pull/162))
 - Kick contests ([PR](https://github.com/ch-leon/nrl-sim/pull/430)); Short and Long kick-offs ([PR](https://github.com/ch-leon/nrl-sim/pull/403))
@@ -73,6 +71,12 @@ What's in the game, with the PR that added each.
 ## Recently added
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
+
+- The triangular floodlight beams have been removed from dusk and night matches. [Stadium lighting](../../src/fx/atmosphere.ts)
+
+- Fresh matches start at **1× speed**, and a parked match resumes at its selected speed. Coach and the playback controls sit in the bottom corners. The commentary strip and match log have been removed. [Match layout](../specs/ui-supercooked.md#match-phase-2)
+
+- The **scoreboard and clock** sit in the top-left corner with the tackle count aligned directly below, leaving more of the pitch in view. [Match layout](../specs/ui-supercooked.md#match-phase-2)
 
 - **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [PR #1169](https://github.com/ch-leon/nrl-sim/pull/1169)
 
@@ -223,7 +227,7 @@ What's in the game, with the PR that added each.
 
 - **Supporters in place of reputation.** The coach now reads a head count of supporters wherever the game used to show reputation: the Guide ("Supporters and the board"), the season review ("Supporters 1,200 → 1,530"), News choices and outcomes ("+30 supporters"), the match report and Open Cup entry, the season news line, the board's sacked summary, and the Grandstand and Razzle coach lock reasons ("Needs 1,800 supporters. You have 1,590."). A new club has 1,200; one old reputation point is 30 supporters, the same count that already sets the home crowd. Wording only: the save, crowds, board objectives, free agents and unlocks are unchanged, in every career, Card Week included. Spec: `docs/specs/club-loop-stage-2.md` (Supporters). [#983](https://github.com/ch-leon/nrl-sim/issues/983)
 
-- **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read the ticker through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
+- **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read commentary through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
 
 - **Academy Club.** Qualify for Local League finals in a roguelite career with two players aged 21 or under who each start six regular-season matches. Pin the goal on the new club screen and follow it on Club home. The unlocked club starts future careers with an Assistant Coach, two young starters and thin veteran cover. [PR](https://github.com/ch-leon/nrl-sim/pull/956).
 
