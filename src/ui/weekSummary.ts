@@ -399,7 +399,14 @@ export function fatigueCrossingLines(before: GameState, after: GameState): strin
  * switching it back on never shows weeks it was off for. `onAdvance` is the
  * HUD's Advance Week (pending decisions still ask first). Returns unsubscribe.
  */
-export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: GameState) => number | null; onPick?: () => void; onClubWeek?: (week: WeekStart) => void; onClubWeekDeferred?: () => void }): { pending: () => boolean; destroy: () => void } {
+export function initWeekSummary(opts: {
+  onAdvance: () => void;
+  runwayWeeks: (s: GameState) => number | null;
+  onPick?: () => void;
+  onClubWeek?: (week: WeekStart) => void;
+  onClubWeekDeferred?: () => void;
+  holdClubNotices?: (hold: boolean) => void;
+}): { pending: () => boolean; destroy: () => void } {
   const snap = (): WeekSnapshot => weekSnapshot(getState(), opts.runwayWeeks(getState()));
   let before = snap();
   let payments: ClubLoopPayment[] = [];
@@ -419,6 +426,7 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
       before = snap();
       settledFatigue.clear();
       payments = [];
+      opts.holdClubNotices?.(false);
       if (poll) clearInterval(poll);
       poll = undefined;
       return;
@@ -469,7 +477,12 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
     if (timer) clearTimeout(timer);
     timer = setTimeout(tryShow, 0);
   };
-  const offPaid = bus.on('clubLoop:paid', payment => payments.push(payment));
+  const offPaid = bus.on('clubLoop:paid', payment => {
+    payments.push(payment);
+    // Settlement notices arrive before the receipt can take over the grounds.
+    const s = getState();
+    if (opts.onClubWeek && s.settings.weekSummary !== false && !s.sacked) opts.holdClubNotices?.(true);
+  });
   const offWeek = bus.on('week:advanced', () => {
     for (const line of pendingFatigue) settledFatigue.add(line);
     pendingFatigue.clear();
@@ -483,6 +496,7 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
   const offState = bus.on('state:changed', state => {
     if (installation !== stateInstallation()) {
       installation = stateInstallation();
+      opts.holdClubNotices?.(false);
       due = false;
       payments = [];
       before = snap();
@@ -500,6 +514,7 @@ export function initWeekSummary(opts: { onAdvance: () => void; runwayWeeks: (s: 
   return {
     pending: () => due && !clubLoopOn(getState()) && getState().settings.weekSummary !== false,
     destroy: () => {
+      opts.holdClubNotices?.(false);
       offPaid();
       offWeek();
       offState();

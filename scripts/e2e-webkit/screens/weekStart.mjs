@@ -84,16 +84,37 @@ export async function runWeekStart(browser) {
         return p.id;
       });
 
+      const notices = page.locator('.nrl-toast-lane');
+      const updates = page.locator('.nrl-hub-chips');
+      await updates.waitFor();
+      await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'info' }));
       await settle(page);
       if (reducedMotion === 'no-preference') {
         await page.locator(effects).waitFor();
-        const beats = await page.evaluate(() => window.weekAnimations.map(({ effect: a, counters }) => [a.id, a.effect.getTiming().duration, counters]));
-        const chip = beats.find(([id, duration]) => id === 'week-chip' && duration === 180);
+        assert.equal(await notices.isVisible(), false, 'An existing toast waits during the payout');
+        assert.equal(await updates.isVisible(), false, 'Club update panels clear the grounds during payout');
+        const beats = await page.evaluate(() => window.weekAnimations.map(({ effect: a, counters }) => {
+          const { duration, delay } = a.effect.getTiming();
+          return [a.id, duration, counters, delay, a.effect.target.textContent];
+        }));
+        const chip = beats.find(([id, duration]) => id === 'week-chip' && duration >= 180);
         assert.ok(chip);
         assert.equal(chip[2][1], '0', 'The Protein count waits for the flight to land');
-        assert.ok(beats.some(([id, duration]) => id === 'week-income-flight' && duration === 500));
-        assert.ok(beats.some(([id, duration]) => id === 'week-level-stamp' && duration === 200));
-        assert.ok(beats.some(([id, duration]) => id === 'week-level-flight' && duration === 420));
+        const labels = beats.filter(([id]) => id === 'week-income-label');
+        const buildings = labels.slice(0, 3);
+        assert.equal(buildings.length, 3);
+        for (let i = 1; i < buildings.length; i++) {
+          assert.ok(buildings[i][3] - buildings[i - 1][3] >= 200, 'Give each building at least 200ms before the next fires');
+        }
+        const cash = labels.find(([, , , , label]) => label.includes('$'));
+        assert.ok(cash, 'Seeded week has a cash beat');
+        assert.ok(cash[3] > Math.max(...labels.filter(label => label !== cash).map(label => label[3])) + 400,
+          'Cash waits until the resource counters have settled');
+        assert.ok(beats.some(([id, duration]) => id === 'week-income-flight' && duration >= 600));
+        assert.ok(beats.some(([id, duration]) => id === 'week-level-stamp' && duration >= 200));
+        const stamp = beats.find(([id]) => id === 'week-level-stamp');
+        const squadFlight = beats.find(([id]) => id === 'week-level-flight');
+        assert.ok(squadFlight[3] - stamp[3] - stamp[1] >= 450, 'The level stamp is readable before the card flies');
         await page.waitForFunction(id => {
           const sprite = window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id);
           return sprite?.scaleX > 1 && sprite.scaleY < 1;
@@ -107,9 +128,14 @@ export async function runWeekStart(browser) {
             && effect.effect.target.dataset.resource === firstLandingSource);
           return landing.at - chip.at;
         }, 'electrolytes');
-        assert.ok(countAt >= 1400 && countAt < 1620, 'Protein starts counting with the first icon near 1470 ms (got ' + countAt + ' ms)');
+        assert.ok(countAt >= 1500 && countAt < 1840, 'Protein starts counting with the leading icon (got ' + countAt + ' ms)');
       }
       await page.locator(report).waitFor();
+      await page.evaluate(() => window.__nrlNotify({ text: 'Arrived during the receipt', kind: 'info' }));
+      assert.equal(await notices.isVisible(), false, 'New notices wait until the receipt closes');
+      assert.equal(await updates.isVisible(), false, 'Club updates stay tucked away while the receipt is readable');
+      assert.equal(await strip.isVisible(), true);
+      assert.equal(await page.locator('.nrl-dock').isVisible(), true);
       assert.equal(await page.evaluate(id => window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id)?.scaleX, paddock), 1);
       assert.equal(await page.locator('[data-week-summary]').count(), 0);
       assert.equal(await page.locator(effects).count(), 0);
@@ -126,12 +152,19 @@ export async function runWeekStart(browser) {
         const animations = await page.evaluate(() => window.weekAnimations.map(({ effect: a }) => a).filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
-      if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
+      if (video) {
+        await page.waitForTimeout(3000);
+        assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
+        assert.equal(await notices.isVisible(), false);
+      }
       await page.locator(`[data-week-spend="${player}"]`).tap();
       await page.locator(`[data-player-page="${player}"] [data-spend-stat]:enabled`).first().tap();
       assert.equal(await page.locator(squadPoints).count(), 0);
       await page.locator('.nrl-player-modal [data-back]').tap();
       await openNav(page, 'club');
+      await updates.waitFor();
+      await notices.waitFor();
+      assert.match(await notices.textContent(), /Arrived during the receipt/, 'Queued notices survive the hold');
 
       await settle(page);
       if (reducedMotion === 'no-preference') {
@@ -159,9 +192,15 @@ export async function runWeekStart(browser) {
         assert.equal(await page.locator(report).count(), 0, 'Balances catch up while the menu blocks the receipt');
         await page.locator('#week-start-test-menu').evaluate(node => node.remove());
         await page.locator(effects).waitFor();
-        await page.setViewportSize({ width: 845, height: 390 });
+        await page.setViewportSize({ width: 844, height: 379 });
+        await page.waitForFunction(() => innerHeight === 379);
+        assert.equal(await page.locator(report).count(), 0, 'A small Safari-height change does not skip the motion');
+        assert.equal(await page.locator(effects).count(), 1);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator(report).waitFor({ state: 'attached', timeout: 2000 });
+        await page.setViewportSize(viewport);
         await page.locator(report).waitFor({ timeout: 2000 });
-        assert.equal(await page.locator(effects).count(), 0, 'Resize finishes the motion');
+        assert.equal(await page.locator(effects).count(), 0, 'A real rotation finishes the motion');
         assert.match(await page.locator(report).textContent(), /point[s]? to spend/, 'Resize preserves the receipt action');
       } else {
         await page.locator(report).waitFor();

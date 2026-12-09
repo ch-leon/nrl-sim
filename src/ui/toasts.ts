@@ -254,7 +254,7 @@ export function queueBadge(queued: number): string {
  * Mount the toast lane in `root` and show 'ui:notify' through it. `advancing` says
  * whether a multi-week run is under way (the club's advanceInProgress; the lab has none).
  */
-export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}): void {
+export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}): (hold: boolean) => void {
   ensureStyles();
   // Every queued toast is a child; only the first shows (#45: announced without stealing focus).
   const lane = el('div', { class: 'nrl-toast-lane', attrs: { 'aria-live': 'polite', 'data-lane': 'top' } });
@@ -266,6 +266,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   let total = 0;
   let last = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let clubNoticesHeld = false;
 
   const matchOn = (): boolean => document.body.classList.contains(MATCH_ON_CLASS);
   const visible = (sel: string): boolean => {
@@ -399,7 +400,8 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       const act = first.querySelector<HTMLElement>('.nrl-toast-btn');
       if (act && n?.action?.enabled) act.hidden = !n.action.enabled();
     }
-    lane.hidden = !first || rowTaken();
+    // The club lane waits for the receipt. An Undo's offer timer still runs while hidden.
+    lane.hidden = !first || rowTaken() || (clubNoticesHeld && !matchOn());
     if (!lane.hidden) place();
     else {
       release();
@@ -535,4 +537,11 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     waiting = [];
     for (const n of due) show(n);
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  return hold => {
+    if (hold === clubNoticesHeld) return;
+    clubNoticesHeld = hold;
+    last = performance.now();
+    render();
+  };
 }

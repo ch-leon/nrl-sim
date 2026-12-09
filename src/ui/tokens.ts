@@ -59,10 +59,10 @@ export const CARD_MOTION = {
   },
 } as const;
 
-// Week start, measured against the 7s reference loop.
+// Week Start follows the reference's order, with more time between beats on the phone.
 export const WEEK_START_MOTION = {
-  chip: 180, productionAt: 700, gap: 100, pop: 140, launch: 350,
-  flight: 500, countAt: 770, count: 450, glow: 420, coinGap: 60,
-  levelAt: 2520, rise: 350, stampAt: 420, stamp: 200, squadAt: 980, squadFlight: 420,
-  receiptAt: 4270, receiptFade: 280, receiptHold: 2500,
+  chip: 220, productionAt: 690, gap: 220, pop: 150, launch: 300,
+  flight: 620, countAt: 880, count: 460, glow: 450, coinGap: 60, cashGap: 150,
+  levelAt: 2600, rise: 390, stampAt: 450, stamp: 230, squadAt: 1150, squadFlight: 490,
+  receiptAt: 4400, receiptFade: 280, receiptHold: 4000,
 } as const;
