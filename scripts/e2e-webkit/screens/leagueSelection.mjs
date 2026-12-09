@@ -129,6 +129,13 @@ export async function runLeagueSelection(browser) {
       initialSaves.set(pack, initialRaw);
       writeFileSync(join(out, `${pack}-initial-normal-save.json`), initialRaw);
       await inspectChoice(page, shot);
+      const rewards = ["Old Bluey's Scrum Cap", 'The Milk-Crate Pennant', 'The Big Tin Lid'];
+      for (const division of initial.competitions.world.divisions) {
+        await page.locator(`[data-nrl-league-choice="${division.id}"]`).tap();
+        const reward = await page.locator('[data-nrl-title-reward-preview]').innerText();
+        assert(reward.includes(rewards[division.rank]), 'League card omits its title reward');
+        assert(!reward.includes('In your Kit Bag'), 'Fresh preview describes the cap as earned');
+      }
       await closeChoice(page);
       assert(JSON.stringify(await state(page)) === JSON.stringify(initial), 'Closing the initial chooser advanced time');
       await openChoice(page);
@@ -177,6 +184,73 @@ export async function runLeagueSelection(browser) {
   try {
     await promisify(execFile)('npx', ['vite-node', 'scripts/qa-league-career.ts', '--controlled-only', '--out', controlledOut],
       { timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
+    const rewardsOut = join(out, 'title-reward-fixtures');
+    await promisify(execFile)('npx', ['vite-node', 'scripts/qa-league-career.ts', '--controlled-only',
+      '--title-rewards', '--pack', 'au', '--seasons', '3', '--out', rewardsOut], { timeout: 180000 });
+    await record('au-title-rewards', { width: 844, height: 390 }, async (page, report, shot) => {
+      report.evidence = 'controlled-sporting-results';
+      const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-accepted.json'), 'utf8'));
+      source.settings.tutorialDone = true;
+      await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw); }, [SAVE, JSON.stringify(source)]);
+      await page.goto(BASE);
+      await page.locator('[data-nrl-continue-1]').tap();
+      const gateHasPennant = () => page.evaluate(() => window.__nrlGame?.scene.getScene('Grounds').entrance?.texture.key === 'decor-gate-pennant-s2');
+      await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+      await skipIntro(page);
+      assert(await gateHasPennant(), 'Championship season is missing from the entrance pennant');
+      await shot('championship-pennant');
+      await openNav(page, 'history');
+      await page.getByRole('button', { name: 'Trophies', exact: true }).tap();
+      const trophy = page.locator('[data-premier-trophy]');
+      await trophy.first().waitFor();
+      const trophyText = await trophy.first().textContent();
+      assert(await trophy.count() === 1 && trophyText.includes('The Big Tin Lid') &&
+        trophyText.includes('Season 3'), 'Premier trophy is missing or duplicated in History');
+      await shot('premier-trophy-history');
+      await page.getByRole('button', { name: 'Seasons', exact: true }).tap();
+      await page.locator('[data-history-season="3"] .nrl-history-review').tap();
+      assert((await page.locator('[data-nrl-title-reward-earned]').innerText()).includes('The Big Tin Lid'),
+        'Premier season review omits the trophy');
+      await resume(page); await skipIntro(page);
+      assert(await gateHasPennant(), 'Reload removed the gate pennant');
+      await openNav(page, 'build');
+      await page.locator('[data-build-card="grandstand"]').tap();
+      await page.locator('[data-place-facility="grandstand"]').tap();
+      const stadium = page.locator('[data-stadium-popup]');
+      for (const level of [1, 2, 3]) {
+        await stadium.locator('[data-stadium-upgrade]').press('Enter');
+        await page.waitForFunction(level => window.__nrlState().facilities.some(
+          facility => facility.defId === 'grandstand' && facility.level === level), level);
+      }
+      await stadium.getByRole('button', { name: 'Close' }).tap();
+      const before = await state(page);
+      const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
+        .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
+      assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home trial in the accepted season');
+      await page.locator('[data-hud="advance"]').tap();
+      await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
+      const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();
+      await page.locator('.nrl-mo-controls').waitFor({ timeout: 60000 });
+      await page.waitForFunction(key => !!localStorage.getItem(key), SIDECAR);
+      const held = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SIDECAR);
+      assert(held.fixtureId === fixture.id, 'The UI started a different fixture');
+      assert(await page.evaluate(() => {
+        const scene = window.__nrlGame.scene.getScene('Match');
+        const scoreboard = scene.children.getByName('match-scoreboard');
+        const trophy = scene.children.getByName('premier-trophy');
+        if (scene.ground.stand !== 3 || !scoreboard || !trophy) return false;
+        const bounds = trophy.getBounds();
+        const canvas = scoreboard.texture.getSourceImage();
+        const pixels = canvas.getContext('2d').getImageData(bounds.x - scoreboard.x, bounds.y - scoreboard.y,
+          bounds.width, bounds.height).data;
+        if (pixels.some((value, index) => index % 4 === 3 && value > 0)) return false;
+        // Frame both objects for the evidence screenshot instead of following the ball.
+        scene.scene.pause();
+        scene.cameras.main.setZoom(2).centerOn(trophy.x, scoreboard.y + 70);
+        return true;
+      }), 'Home trophy is missing or overlaps the scoreboard');
+      await shot('premier-trophy-match');
+    });
     await record('au-controlled-live-final-review', { width: 844, height: 390 }, async (page, report, shot) => {
       report.evidence = 'controlled-sporting-setup-with-real-final';
       const source = JSON.parse(readFileSync(join(controlledOut, 'au-season-1-before-final.json'), 'utf8'));
@@ -214,6 +288,8 @@ export async function runLeagueSelection(browser) {
         const invitation = page.locator('[data-nrl-league-invitation]');
         await invitation.waitFor();
         assert((await invitation.innerText()).includes('$40,000'), 'Invitation omits the Local title prize');
+        assert((await invitation.locator('[data-nrl-title-reward-earned]').innerText()).includes("Old Bluey's Scrum Cap"),
+          'Local invitation omits the cap');
         await shot('title-invitation');
         await invitation.getByRole('button', { name: 'Not yet' }).tap();
         await invitation.waitFor({ state: 'detached' });
