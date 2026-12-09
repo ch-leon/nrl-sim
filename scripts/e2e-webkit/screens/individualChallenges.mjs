@@ -477,7 +477,11 @@ export async function runIndividualChallenges(browser) {
       while ((await state(page)).week < 6) await advance(page);
       await open(page);
       await page.locator('[data-challenge-start]').tap();
-      await finish(page);
+      await page.locator('[data-challenge-call]').first().waitFor();
+      // The rules popup opens on the first clash of a career.
+      await page.locator('[data-challenge-guide]').waitFor();
+      await page.locator('[data-challenge-help-close]').click();
+      await finishByPicking(page);
       await leave(page);
       await advance(page, async () => {
         const match = await page.evaluate(key => localStorage.getItem(key), SIDECAR);
@@ -501,7 +505,10 @@ export async function runIndividualChallenges(browser) {
       while ((await state(page)).week < 14) await advance(page);
       await open(page, 'invitational');
       await page.locator('[data-challenge-start]').tap();
-      await finish(page);
+      await page.locator('[data-challenge-call]').first().waitFor();
+      // Finn's saved Invitational draw is fixed: these six picks bank four carry points
+      // (the card's target) even though the crew still wins the contest.
+      await finishByPicking(page, 'invitational', ['power', 'shoot', 'angle', 'shoot', 'controlled', 'shoot']);
       await leave(page);
       await advance(page);
       await reload(page);
