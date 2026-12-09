@@ -56,11 +56,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // mid-match freezes the clock under the card and resumes it; a match parked at
 // the club is the grounds under the card (Resume match kept), and Continue
 // reopened upright stays paused under the card until the phone is sideways.
-// With the match up, the coach tray is filled with the most it shows (#396: six
-// calls in five rows), which must not scroll, and the commentary checked: the line (log = line) clear of the bottom row and the
-// score bug at 667×375 and 844×390; the full log (log = full) clear
-// of them and of the open tray, and scrolling, at 667×375 and 844×390; and the LOG
-// switch keeps its fill under hover. The full tray is checked once more, alone, at 956×330.
+// At landscape phone sizes the corner controls stay clear of the coach tray.
+// The fullest tray fits without scrolling, and COACH keeps its fill under hover.
 // Both Bali choices must fit, retain 44px targets and accept taps at these same
 // landscape sizes. Last, the ladder's form column after five rounds at every text size (#426,
 // see runLadderForm). Then the Coach calls page, from Office and from the Coach's Office's

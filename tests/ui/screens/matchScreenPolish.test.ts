@@ -6,26 +6,21 @@ import { describe, it, expect } from 'vitest';
 import {
   CALL_WHEN,
   CARD_SELECTOR,
-  LOG_MODE_KEY,
   OVERLAY_CSS,
   SKIP_ARMED_LABEL,
   SKIP_ARMED_SAY,
   SKIP_ARM_MS,
   SKIP_LABEL,
   SKIP_REPEAT_MS,
-  TICKER_MIN_PX,
   TRAY_CALLED_MS,
   TRAY_SETTLE_MS,
-  fittedTickerPx,
   bannerText,
   callCaption,
   callEffect,
   callsUnlockLine,
   coachBadge,
   cssHex,
-  readLogMode,
   replayCountdown,
-  saveLogMode,
   scoreBanner,
   skipTap,
   statSplit,
@@ -71,7 +66,7 @@ describe('the half-time sheet waits (#341)', () => {
   it('sits above every match control and the toasts, under a dialog', () => {
     const card = zIndex(OVERLAY_CSS, '.nrl-mo-plan, .nrl-mo-sheet');
     // The commentary line is in the bottom bar now (SuperCOOKED 40): the bar's z-index is its.
-    for (const sel of ['.nrl-mo-scoreboard', '.nrl-mo-tackle', '.nrl-mo-statsheet', '.nrl-mo-full', '.nrl-mo-bar', '.nrl-mo-tray', '.nrl-mo-banner']) {
+    for (const sel of ['.nrl-mo-scoreboard', '.nrl-mo-tackle', '.nrl-mo-statsheet', '.nrl-mo-bar', '.nrl-mo-tray', '.nrl-mo-banner']) {
       expect(card, sel).toBeGreaterThan(zIndex(OVERLAY_CSS, sel));
     }
     expect(card).toBeGreaterThan(zIndex(OVERLAY_CSS, '.nrl-mo-replay, .nrl-mo-replay-tag'));
@@ -216,45 +211,11 @@ describe('match screen readability (#348, Broadcast Quiet 3m)', () => {
     expect(rule(OVERLAY_CSS, '.nrl-mo-coach[aria-expanded="true"] .nrl-mo-coach-label::after')).toContain('position: absolute');
     expect(readFileSync('src/scenes/MatchScene.ts', 'utf8')).not.toContain('COACH ▾');
   });
-  it('the log: one line, nothing, or the full log on the right', () => {
-    // SuperCOOKED 40: the line takes the bottom bar's room between COACH and the controls.
-    expect(rule(OVERLAY_CSS, '.nrl-mo-strip')).toContain('flex: 1 1 auto');
-    expect(rule(OVERLAY_CSS, '.nrl-mo-strip')).toContain('min-height: 40px');
-    // #433: a long name wraps to a second line; anything past that still ends in an ellipsis.
-    expect(rule(OVERLAY_CSS, '.nrl-mo-strip-text')).toContain('text-overflow: ellipsis');
-    expect(rule(OVERLAY_CSS, '.nrl-mo-strip-text')).toContain('-webkit-line-clamp: 2');
-    // A narrow window gets a third line; the fitter then draws a long name smaller (#433).
-    expect(OVERLAY_CSS).toContain('@media (max-width: 520px)');
-    expect(fittedTickerPx(14, 40, 40)).toBe(14);
-    expect(fittedTickerPx(20, 40, 30)).toBe(15);
-    expect(fittedTickerPx(14, 200, 40)).toBe(TICKER_MIN_PX);
-    const full = rule(OVERLAY_CSS, '.nrl-mo-full');
-    expect(full).toContain('right: calc(12px');
-    expect(full).toContain('width: min(330px');
-    expect(OVERLAY_CSS).toContain('.nrl-match-overlay:not([data-log="full"]) .nrl-mo-full');
-  });
-  it('the log mode is kept between matches (full comes back as the line), and blocked storage is no error', () => {
-    const box = new Map<string, string>();
-    const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
-    expect(readLogMode(store)).toBe('line');
-    saveLogMode('full', store);
-    expect(box.get(LOG_MODE_KEY)).toBe('line');
-    // SuperCOOKED 40: the LOG on/off switch went; a 'hidden' kept from before it reads as the line, and is not written again.
-    box.set(LOG_MODE_KEY, 'hidden');
-    expect(readLogMode(store)).toBe('line');
-    saveLogMode('line', store);
-    expect(box.get(LOG_MODE_KEY)).toBe('line');
-    const blocked = {
-      getItem: (): string | null => {
-        throw new Error('denied');
-      },
-      setItem: (): void => {
-        throw new Error('denied');
-      },
-    };
-    expect(readLogMode(blocked)).toBe('line');
-    expect(() => saveLogMode('line', blocked)).not.toThrow();
-    expect(readLogMode(null)).toBe('line');
+  it('keeps the pitch between Coach and playback visible and interactive', () => {
+    const row = rule(OVERLAY_CSS, '.nrl-mo-bar');
+    expect(row).toContain('pointer-events: none');
+    expect(row).not.toContain('background');
+    expect(rule(OVERLAY_CSS, '.nrl-mo-playback')).toContain('margin-left: auto');
   });
   it('M6: every refusal the sim gives has a short caption', () => {
     const live = readFileSync('src/match/league/live.ts', 'utf8');

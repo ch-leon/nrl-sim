@@ -50,13 +50,13 @@ describe('motion tokens (#597)', () => {
     const overlay = off.find((o) => o.file === 'screens/matchOverlay.ts')!.block;
     expect(overlay).toContain('.nrl-mo-speed[data-slow]');
     // The score box's flash has no movement, the entrances keep their fade: neither is in that list.
-    for (const sel of ['.nrl-mo-scored', '.nrl-mo-banner-in', '.nrl-mo-full', '.nrl-mo-tray', '.nrl-mo-plan-sheet', '.nrl-mo-sheet-card', '.nrl-mo-call-result']) expect(overlay).not.toContain(sel);
+    for (const sel of ['.nrl-mo-scored', '.nrl-mo-banner-in', '.nrl-mo-tray', '.nrl-mo-plan-sheet', '.nrl-mo-sheet-card', '.nrl-mo-call-result']) expect(overlay).not.toContain(sel);
   });
 
   it('a keyframe that moves takes its distance from the tokens, so that rule reaches it', () => {
     const moving = SOURCES.flatMap(({ file, text }) => keyframes(text).map((k) => ({ file, ...k })))
       .filter((k) => k.file !== 'orientation.ts' && /translate|scale\(/.test(k.body));
-    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-mo-in-left', 'nrl-mo-in-right', 'nrl-sheet-up', 'nrl-toast-in']));
+    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-mo-in-left', 'nrl-sheet-up', 'nrl-toast-in']));
     for (const k of moving) {
       for (const t of k.body.match(/translate[XY]?\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toContain('var(--nrl-rise)');
       for (const t of k.body.match(/scale\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toMatch(/var\(--nrl-(pop|press)\)/);
