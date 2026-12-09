@@ -1,6 +1,6 @@
 # Full time: the ladder moves
 
-Status: ready to build. Decided by Leon, Dec 2026. Design canvas: "Big Coach — Cards", page "Motion · standard", artboard S10. That's a private claude.ai page, so agents use the HTML copy named under Motion reference.
+Status: built in PR #1196. The build reads "before" from the interval-start career (`leagueIntervalStart`) and the rows from `competitionLadder`, not `ladderPosition`/`sortLadder` as first planned below. Decided by Leon, Dec 2026. Design canvas: "Big Coach — Cards", page "Motion · standard", artboard S10. That's a private claude.ai page, so agents use the HTML copy named under Motion reference.
 
 **Before you start:** read `AGENTS.md`, `CLAUDE.md` and `docs/hub/`. Branch from the latest `main`.
 
