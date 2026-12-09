@@ -420,12 +420,14 @@ describe('the balance flashes the way the week went (#599)', () => {
     const hud = createHud();
     const { resources } = hud;
     resources.stage(getState(), { cash: 5_000, electrolytes: 4, smarts: 0, snags: 0 });
-    expect(body().querySelector('[data-resource="electrolytes"] .nrl-resource-number')!.textContent).toBe('0');
-    expect(body().querySelector('[data-hud="money"] .nrl-resource-number')!.textContent).toBe('$200,000');
+    const protein = body().querySelector('[data-resource="electrolytes"]')!.querySelector('.nrl-resource-number')!;
+    const cash = body().querySelector('[data-hud="money"]')!.querySelector('.nrl-resource-number')!;
+    expect(protein.textContent).toBe('0');
+    expect(cash.textContent).toBe('$200,000');
     resources.add('electrolytes', 4);
     resources.add('cash', 5_000);
-    expect(body().querySelector('[data-resource="electrolytes"] .nrl-resource-number')!.textContent).toBe('0');
-    expect(body().querySelector('[data-hud="money"] .nrl-resource-number')!.textContent).toBe('$200,000');
+    expect(protein.textContent).toBe('0');
+    expect(cash.textContent).toBe('$200,000');
     hud.destroy();
   });
 

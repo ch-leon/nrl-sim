@@ -364,7 +364,7 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout),
   });
   // #846: the card week's pick opens by itself behind the summary and any decision. Other careers have none.
   initCardWeekPick(weekSummary.pending);

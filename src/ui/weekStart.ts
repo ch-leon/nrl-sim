@@ -48,7 +48,7 @@ function totals(week: WeekStart) {
 }
 
 /** The receipt can be skipped without consuming the tap that opened it or the screen beneath it. */
-export function createWeekStart(strip: ResourceStrip): (week: WeekStart) => void {
+export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (week: WeekStart) => void {
   let stopPrevious: (() => void) | undefined;
 
   return week => {
@@ -85,6 +85,7 @@ export function createWeekStart(strip: ResourceStrip): (week: WeekStart) => void
       layer?.remove();
       strip.slots.cash.classList.remove('nrl-flash-up', 'nrl-flash-down');
       strip.finish(getState());
+      onFinished();
     };
     const close = (): void => {
       if (closed) return;
@@ -152,6 +153,7 @@ export function createWeekStart(strip: ResourceStrip): (week: WeekStart) => void
     window.addEventListener('resize', close);
     if (!layer) {
       strip.finish(state);
+      onFinished();
       showReceipt();
       return;
     }
@@ -234,7 +236,7 @@ export function createWeekStart(strip: ResourceStrip): (week: WeekStart) => void
     for (const key of LOOP_CURRENCIES) {
       if (!other[key]) continue;
       const target = slotPoint(key);
-      labelAt({ x: target.x, y: target.y + 44 }, `+${other[key]}`, otherAt);
+      labelAt({ x: target.x, y: target.y + 20 }, `+${other[key]}`, otherAt);
       land(key, other[key], otherAt);
     }
     if (week.net) {

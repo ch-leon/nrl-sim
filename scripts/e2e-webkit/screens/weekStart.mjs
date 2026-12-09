@@ -30,7 +30,8 @@ export async function runWeekStart(browser) {
       window.weekAnimations = [];
       Element.prototype.animate = function (...args) {
         const effect = animate.apply(this, args);
-        window.weekAnimations.push(effect);
+        const counters = [...document.querySelectorAll('.nrl-resource-number')].map(node => node.textContent);
+        window.weekAnimations.push({ effect, counters });
         return effect;
       };
     });
@@ -76,11 +77,13 @@ export async function runWeekStart(browser) {
       await settle(page);
       if (reducedMotion === 'no-preference') {
         await page.locator(effects).waitFor();
-        const beats = await page.evaluate(() => window.weekAnimations.map(a => [a.id, a.effect.getTiming().delay, a.effect.getTiming().duration]));
-        assert.ok(beats.some(([id, , duration]) => id === 'week-chip' && duration === 180));
-        assert.ok(beats.some(([id, , duration]) => id === 'week-income-flight' && duration === 500));
-        assert.ok(beats.some(([id, , duration]) => id === 'week-level-stamp' && duration === 200));
-        assert.ok(beats.some(([id, , duration]) => id === 'week-level-flight' && duration === 420));
+        const beats = await page.evaluate(() => window.weekAnimations.map(({ effect: a, counters }) => [a.id, a.effect.getTiming().duration, counters]));
+        const chip = beats.find(([id, duration]) => id === 'week-chip' && duration === 180);
+        assert.ok(chip);
+        assert.equal(chip[2][1], '0', 'The Protein count waits for the flight to land');
+        assert.ok(beats.some(([id, duration]) => id === 'week-income-flight' && duration === 500));
+        assert.ok(beats.some(([id, duration]) => id === 'week-level-stamp' && duration === 200));
+        assert.ok(beats.some(([id, duration]) => id === 'week-level-flight' && duration === 420));
       }
       await page.locator(report).waitFor();
       assert.equal(await page.locator('[data-week-summary]').count(), 0);
@@ -95,7 +98,7 @@ export async function runWeekStart(browser) {
       const shown = await strip.locator('.nrl-resource-number').allTextContents();
       assert.deepEqual(shown.map(t => Number(t.replace(/[^0-9-]/g, ''))), balances);
       if (reducedMotion === 'reduce') {
-        const animations = await page.evaluate(() => window.weekAnimations.filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
+        const animations = await page.evaluate(() => window.weekAnimations.map(({ effect: a }) => a).filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
       if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
