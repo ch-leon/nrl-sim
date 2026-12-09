@@ -28,6 +28,11 @@ short version of its **Cloud environment** section.
    ("CHECKER VERDICT: APPROVE" from an independent checker) without waiting for
    Leon, and tells Leon only if a merge breaks something. Post one short update,
    and stay quiet when nothing changed.
+7. **Release.** A merge to `main` goes to the dev site (https://nrl-sim-dev.pages.dev)
+   by itself. Prod (https://nrl-sim.pages.dev) only changes when a plain `vX.Y.Z` tag
+   is pushed from `main`, and only when Leon says a build is locked in: agents never
+   tag on their own. The steps, checks and rollback are in
+   [docs/deployment.md](docs/deployment.md).
 
 Update docs/hub/features.md Recently added (and roadmap.md if relevant) in every PR that changes the game.
 
