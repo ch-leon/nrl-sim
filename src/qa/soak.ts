@@ -16,7 +16,7 @@ import { migrateState, MIGRATIONS } from '../core/save';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound, registerFixturesSystem } from '../systems/fixtures';
 import { registerUnlockSystem, isFacilityOpen } from '../systems/unlocks';
-import { isTrainingFocus, registerTrainingSystem, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
+import { isTrainingFocus, levelPointSpendMode, registerTrainingSystem, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
 import { hasStaff, hireStaff, type HireRole } from '../systems/staff';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { classifyReason, homeGate, registerEconomySystem, registerFinanceSystem, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
@@ -829,8 +829,9 @@ export function runSoak(opts: SoakOptions): SoakResult {
     if (tapped) advanceWeekAsTapped({ playerAiCoach: manager?.wantsLiveCalls() ?? false });
     else advanceWeek();
   };
+  const previousSpendMode = levelPointSpendMode();
   try {
-  if (config) setSpendMode('manual');
+  setSpendMode(config ? 'manual' : 'auto');
   play(() => {
     for (let i = 0; i < (opts.weeks ?? opts.seasons * (WEEKS_PER_SEASON + (getState().preseason === undefined ? 0 : 2))); i++) {
       if (getState().sacked || (config && opts.weeks === undefined && seasons.length >= opts.seasons)) break;
@@ -944,7 +945,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
   setState({});
   return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: getState().pack === 'uk' ? 'uk' as const : 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
   } finally {
-    if (config) setSpendMode('auto');
+    setSpendMode(previousSpendMode);
     stopPlanChanges?.();
     observer?.dispose();
   }

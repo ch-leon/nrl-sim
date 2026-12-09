@@ -1,5 +1,5 @@
 // npx vite-node scripts/qa-player-assignments.ts [--pack au|uk] [--difficulty easy|normal|hard]
-//   [--role starter|bench|reserve] [--mode auto|saved-manual|qa-manual] [--out e2e-output/player-assignments]
+//   [--role starter|bench|reserve] [--mode auto|manual] [--out e2e-output/player-assignments]
 import './primeField';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,12 +21,12 @@ function selected<T extends string>(name: string, value: string | undefined, cho
 const packs = selected('pack', values.pack, ['au', 'uk'] as const);
 const difficulties = selected('difficulty', values.difficulty, ['easy', 'normal', 'hard'] as const);
 const roles = selected('role', values.role, ['starter', 'bench', 'reserve'] as const);
-const mode = selected('mode', values.mode, ['auto', 'saved-manual', 'qa-manual'] as const)[0]!;
+const mode = selected('mode', values.mode, ['auto', 'manual'] as const)[0]!;
 const pairs = packs.flatMap(pack => difficulties.flatMap(difficulty => roles.map(role => ({ pack, difficulty, role, mode }))));
 if (!values.mode) {
   const manualChecks = [
-    { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'saved-manual' },
-    { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'qa-manual' },
+    { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'manual' },
+    { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'manual' },
   ] as const;
   pairs.push(...manualChecks.filter(pair => packs.includes(pair.pack) && difficulties.includes(pair.difficulty) && roles.includes(pair.role)));
 }

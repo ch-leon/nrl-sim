@@ -84,23 +84,21 @@ export function injuryMult(player: Player): number {
 
 const clamp = (n: number): number => Math.max(STAT_FLOOR, Math.min(STAT_MAX, n));
 
-/**
- * The career spends level points by focus as soon as they are earned, unless the
- * coach spends them (`settings.spendPointsMyself`, SuperCOOKED §7 #1: the callers pass
- * it as `byHand`), when they bank for spendPoint. The persona harness sets `manual`
- * so a playtester can spend those points itself.
- */
 export type LevelPointSpendMode = 'auto' | 'manual';
 
-let spendMode: LevelPointSpendMode = 'auto';
+let spendMode: LevelPointSpendMode = 'manual';
+
+/** Override point spending for headless QA scenarios. Careers bank points by default. */
 export function setSpendMode(mode: LevelPointSpendMode): void {
   spendMode = mode;
 }
-export function levelPointSpendMode(byHand = false): LevelPointSpendMode {
-  return spendMode === 'manual' || byHand ? 'manual' : 'auto';
+
+export function levelPointSpendMode(): LevelPointSpendMode {
+  return spendMode;
 }
-function spendIfAuto(player: Player, focus: TrainingFocus, byHand = false): Player {
-  return levelPointSpendMode(byHand) === 'manual' ? player : spendByFocus(player, focus);
+
+function spendIfAuto(player: Player, focus: TrainingFocus, bankPoints: boolean): Player {
+  return bankPoints || levelPointSpendMode() === 'manual' ? player : spendByFocus(player, focus);
 }
 
 // ── The squad's training focus (N11) ─────────────────────────────────────────
@@ -182,13 +180,6 @@ export function spendPoint(player: Player, stat: keyof PlayerStats): Player {
   };
 }
 
-/** Settings' "spend points myself" switch (SuperCOOKED §7 #1). Off again, banked points go back to the focus at the next award. */
-export function setSpendPointsMyself(on: boolean): void {
-  const settings = getState().settings;
-  if ((settings.spendPointsMyself === true) === on) return;
-  setState({ settings: { ...settings, spendPointsMyself: on } });
-}
-
 /** The coach spends one of a squad player's banked points (the player page's +). Returns whether it was spent. */
 export function spendSquadPoint(playerId: string, stat: keyof PlayerStats): boolean {
   const s = getState();
@@ -213,15 +204,15 @@ export function trainPlayer(player: Player, _facilities: PlacedFacility[] = [], 
 
 /** Weekly XP and decline. An away assignment can substitute for the XP and point spending. */
 export function trainWeek(player: Player, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced',
-  byHand = false, options: { skipXp?: boolean; xpFactor?: number } = {}): Player {
+  bankPoints = false, options: { skipXp?: boolean; xpFactor?: number } = {}): Player {
   const declined = { ...player, stats: trainPlayer(player) };
   if (options.skipXp) return declined;
-  return spendIfAuto(awardXp(declined, PROGRESSION.WEEKLY_XP * injuryMult(player) * (options.xpFactor ?? 1), facilities), focus, byHand);
+  return spendIfAuto(awardXp(declined, PROGRESSION.WEEKLY_XP * injuryMult(player) * (options.xpFactor ?? 1), facilities), focus, bankPoints);
 }
 
 /** Match XP uses the sheets and recorded moments, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
-  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false): Player[] {
+  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', bankPoints = false): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
   const moments = foldEvents(result.events, own.clubId);
@@ -232,7 +223,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
     const xp = (starters.has(p.id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
       + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
       + (potm && potm.teamId === own.clubId && potm.name === p.name ? PROGRESSION.POTM_XP : 0);
-    return spendIfAuto(awardXp(p, xp, facilities), focus, byHand);
+    return spendIfAuto(awardXp(p, xp, facilities), focus, bankPoints);
   });
 }
 
@@ -240,7 +231,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
   const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', state.settings.spendPointsMyself === true, {
+  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', false, {
     skipXp: away.has(p.id),
     xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
   }));

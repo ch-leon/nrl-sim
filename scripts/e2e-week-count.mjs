@@ -1,4 +1,4 @@
-/** Completed weekly ticks, used by the browser performance report. */
+/** Completed weekly ticks, used by the browser season playthrough. */
 export function weeksAdvanced(before, after) {
   const from = before.competitions?.calendar?.elapsedIntervals;
   const to = after.competitions?.calendar?.elapsedIntervals;

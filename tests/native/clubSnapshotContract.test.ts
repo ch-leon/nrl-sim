@@ -49,7 +49,7 @@ function career(): GameState {
   initLeague(getState());
   const s = getState();
   return {
-    ...s, preseason: 0, week: 5, settings: { ...s.settings, spendPointsMyself: true },
+    ...s, preseason: 0, week: 5,
     squad: s.squad.map((p, i) => ({ ...p, injuredWeeks: i === 0 ? 3 : 0, unspentPoints: i === 1 ? 2 : 0 })),
   };
 }

@@ -1,4 +1,4 @@
-import { confirmStartingLeague, playTrials } from '../common.mjs';
+import { confirmStartingLeague, playPhoneWeek, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMenu } from '../common.mjs';
@@ -9,11 +9,6 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMen
 //   - T1: the new club's setup with Start whole and the build label clear of it;
 //   - X3: Coach calls and Rival matches in Settings, 44px rows;
 //   - H1: "v Darwin · away" under PLAY WEEK and the decisions badge;
-//   - the ▾ menu over an open decision card: its items take the tap, not the card;
-//   - H3: To season end asks "Play n weeks?" (with a toast up), Cancel plays
-//     nothing, and with a card waiting the ask says it instead; ×4 never asks;
-//   - N4: ×4 runs until one stops on a new card, which opens in place; once
-//     answered, Keep advancing (whole, with a toast up) carries on to the same end;
 //   - F1: Staff & Board from Office, objectives beside the staff;
 //   - F3: Renew is only open in the last season of a deal, and only when next
 //     season's cap can hold it. One tap on an open Renew queues that player
@@ -83,8 +78,6 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   /** The screen as the step checked it (the step's own shot is taken after it tidies up). */
   const shot = (name) => page.screenshot({ path: join(OUT, `${String(n).padStart(2, '0')}-${name}.png`) });
   const week = () => page.evaluate(() => window.__nrlState().week);
-  const idle = () => page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 120000 });
-  const toast = (t) => page.evaluate((t) => window.__nrlNotify({ text: t, kind: 'info', ms: 60000 }), t);
   const clearToasts = async () => {
     for (let i = 0; i < 20 && (await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').count()); i++) {
       await page.locator('.nrl-toast').first().tap({ timeout: 2000 }).catch(() => {});
@@ -99,10 +92,6 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       else break;
       await page.waitForTimeout(150);
     }
-  };
-  const menuPick = async (label) => {
-    await tap('.nrl-hud-menu-toggle');
-    await page.locator('.nrl-hud-menu-item', { hasText: label }).tap();
   };
   /** Answer every card in the popup with its first choice. */
   const answerAll = async () => {
@@ -151,6 +140,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       await page.locator(sel).scrollIntoViewIfNeeded();
       out.push(...await flowReach(page, [sel]));
     }
+    if (await page.locator('.nrl-settings-modal').getByText('Spend points myself').count()) out.push('Settings offers a point-spending toggle');
     await shot('x3-at-check');
     await openNav(page, 'fixtures').catch(() => {});
     await page.waitForTimeout(250);
@@ -171,62 +161,31 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await page.waitForSelector('[data-hud="decisions"]');
     const badge = await page.locator('[data-hud="decisions"]').textContent();
     if (badge !== '1') out.push(`the decisions badge reads "${badge}"`);
-    out.push(...await flowReach(page, ['[data-hud="advance"]', '.nrl-hud-menu-toggle']));
+    out.push(...await flowReach(page, ['[data-hud="advance"]']));
     await shot('h1-at-check');
     return out;
   });
-  // The ▾ over a decision card: the menu rises above the card, so a pick never lands on a choice.
-  await step('menu-over-card', async () => {
-    await tap('[data-decisions-chip] .nrl-decisions-review');
-    await page.waitForSelector('[data-decisions] [data-event-choice]');
-    await tap('.nrl-hud-menu-toggle');
-    await page.locator('.nrl-hud-menu').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))));
-    const out = await flowReach(page, ['.nrl-hud-menu-item:nth-child(1)', '.nrl-hud-menu-item:nth-child(2)', '.nrl-hud-menu-item:nth-child(3)']);
-    await shot('menu-at-check');
-    await page.keyboard.press('Escape');
-    return out;
-  });
-  // H3 with the card still waiting: the ask stands in for the confirm and says how long the run is.
-  await step('h3-ask-says-length', async (rec) => {
+  await step('play-week-with-decision', async () => {
     await club();
-    const w0 = await week();
-    await menuPick('To season end');
-    const skipEvents = page.locator('[data-skip-events]');
-    if (await skipEvents.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skipEvents.tap();
+    const from = await week();
+    const out = [];
+    if (await page.locator('.nrl-hud-menu-toggle, .nrl-hud-menu').count()) out.push('The dock offers multi-week advances');
+    await tap('[data-hud="advance"]');
+    const prompt = page.locator('[data-skip-events], [data-advance-ask]').first();
+    await prompt.waitFor();
+    if (await page.locator('[data-skip-events]').isVisible()) await tap('[data-skip-events]');
     await page.waitForSelector('[data-advance-ask]');
-    await page.waitForTimeout(250); // the dialog's entrance (#606): its buttons are measured at full size
-    const q = (await page.locator('[data-ask-question]').textContent().catch(() => '')) ?? '';
-    rec.notes.push(`"${q}"`);
-    const out = /^Play \d+ weeks\? It stops for decisions\.$/.test(q) ? [] : [`the ask says "${q}", not how long the run is`];
+    await page.waitForTimeout(250);
     out.push(...await flowReach(page, ['[data-ask-answer]', '[data-ask-proceed]']));
-    await shot('h3-ask-at-check');
-    await tap('.nrl-decisions-modal .nrl-screen-x');
-    if ((await week()) !== w0) out.push('closing the ask played weeks');
-    // Answer it, so the next pick confirms on its own.
-    await tap('[data-decisions-chip] .nrl-decisions-review');
+    await tap('[data-ask-answer]');
     await answerAll();
-    return out;
-  });
-  await step('h3-confirm', async (rec) => {
+    await page.waitForSelector('[data-keep-advancing]');
+    out.push(...await flowReach(page, ['[data-keep-advancing]']));
+    if ((await week()) !== from) out.push('Answering the decision advanced the week');
     await club();
-    await clearToasts();
-    const w0 = await week();
-    await menuPick('To season end');
-    await page.waitForSelector('[data-advance-confirm]');
-    await toast('Geelong Gulls sign 61-rated lock Lachie Brimson.');
-    await page.waitForTimeout(400);
-    // The confirm dialog (01): the title is the question, its line the rest. It has no ✕ (a tap on
-    // the dim cancels), so Cancel and Play are what must stay clear of the toast.
-    const q = `${((await page.locator('[data-advance-confirm] h2').textContent()) ?? '').trim()} ${((await page.locator('[data-advance-confirm] .nrl-confirm-line').textContent()) ?? '').trim()}`;
-    rec.notes.push(`"${q}"`);
-    const out = /^Play \d+ weeks\? It stops for decisions\.$/.test(q) ? [] : [`the confirm reads "${q}"`];
-    out.push(...await flowReach(page, ['[data-confirm-advance]', '[data-advance-confirm] .nrl-btn:not([data-confirm-advance])']));
-    await shot('h3-confirm-at-check');
-    await tap('[data-advance-confirm] .nrl-btn:not([data-confirm-advance])');
-    await page.waitForTimeout(400);
-    if ((await week()) !== w0) out.push('Cancel played weeks');
-    if (await page.locator('[data-advance-confirm]').count()) out.push('the confirm is still up after Cancel');
-    await clearToasts();
+    await playPhoneWeek(page);
+    if ((await week()) !== from + 1) out.push('Play Week did not advance exactly one week');
+    await club();
     return out;
   });
   await step('f1-staff-board', async () => {
@@ -240,67 +199,6 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     if (!(await page.locator('.nrl-board-obj:visible, .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
-  });
-  // N4: ×4 (which never asks) until a run stops on a new card. A card drawn in a week that
-  // also stopped for something else waits; the next run asks, and is answered from the ask.
-  await step('n4-card-in-place', async (rec) => {
-    const out = [];
-    for (let i = 0; i < 7; i++) {
-      await club();
-      await clearToasts();
-      const from = await week();
-      if (from > 23) break;
-      await menuPick('×4 weeks');
-      await page.waitForTimeout(200);
-      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
-      if (await page.locator('[data-advance-confirm]').count()) {
-        out.push('×4 weeks asked to confirm');
-        await tap('[data-confirm-advance]');
-      }
-      if (await page.locator('[data-advance-ask]').count()) {
-        await tap('[data-ask-answer]');
-        await answerAll();
-        await tap('[data-keep-advancing]');
-      }
-      await idle();
-      await page.waitForTimeout(400);
-      if (!(await page.locator('[data-decisions] .nrl-event-card').count())) continue;
-      if (await page.locator('[data-week-summary]').count()) out.push('the weekly summary is up with the card');
-      const at = await week();
-      const left = 4 - (at - from);
-      rec.notes.push(`W${from} → stopped at W${at} on "${await page.locator('[data-decisions] .nrl-event-title').first().textContent()}"`);
-      // The card scrolls inside its frame (#336): at 568×320 Larger a long card's choices start
-      // below the fold, so scroll to the first as a player would, then it must be whole.
-      await page.locator('[data-decisions] [data-event-choice]').first().scrollIntoViewIfNeeded();
-      out.push(...await flowReach(page, ['[data-decisions] [data-event-choice]']));
-      await shot('n4-card');
-      await answerAll();
-      await page.waitForSelector('[data-keep-advancing]');
-      await toast('Signed Jack Taufa from the player pool, on a two-year deal');
-      await page.waitForTimeout(400);
-      const label = await page.locator('[data-keep-advancing]').textContent();
-      await page.locator('[data-keep-advancing]').scrollIntoViewIfNeeded();
-      const want = `Keep advancing (${left === 1 ? '1 week' : `${left} weeks`})`;
-      if (label !== want) out.push(`Keep advancing reads "${label}", want "${want}"`);
-      out.push(...await flowReach(page, ['[data-keep-advancing]']));
-      await shot('n4-keep-advancing');
-      const stopsBefore = await page.evaluate(() => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent));
-      await tap('[data-keep-advancing]');
-      await page.waitForTimeout(200);
-      // An Open Cup entry window closing in this run's weeks asks first, like the ×4 pick above; carry on.
-      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
-      if (await page.locator('[data-advance-confirm], [data-advance-ask]').count()) out.push('Keep advancing asked again');
-      await idle();
-      await page.waitForTimeout(400);
-      const end = await week();
-      // The run's own stop toast, not the one from the stop before it.
-      const stopped = await page.evaluate((seen) => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent).find((t) => t.startsWith('Stopped after') && !seen.includes(t)) ?? '', stopsBefore);
-      rec.notes.push(`Keep advancing → W${end}${stopped ? ` (${stopped})` : ''}`);
-      // Another stop (a card, an injury, a contract) ends it early by design; otherwise it reaches the same end.
-      if (end !== from + 4 && !stopped && !(await page.locator('[data-decisions] .nrl-event-card').count())) out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
-      return out;
-    }
-    return [...out, 'no ×4 run stopped on a new card'];
   });
   await step('f3-contracts-hold', async () => {
     await club();

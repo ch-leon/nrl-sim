@@ -254,7 +254,7 @@ describe('who can go', () => {
     const s = until(4);
     const camper = ace(s);
     const camp = currentSkillsCamp(s)!;
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     // At Week 4 the bus would cover Weeks 4 and 5: the camper is booked for one of them.
     expect(missionCandidates(ready(booked.state), 'bushBus').find(c => c.player.id === camper.id)!.block)
@@ -304,7 +304,7 @@ describe('who can go', () => {
     const s = until(4);
     const camp = currentSkillsCamp(s)!;
     const camper = s.squad[s.squad.length - 1]!;
-    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: 'balanced' });
+    const booked = changeCampBooking(s, camp.id, camp.revision, { kind: 'book', participantId: camper.id, focus: null });
     if (!booked.ok) throw Error(booked.message);
     setState({ competitions: booked.state.competitions! });
     const at5 = until(5);

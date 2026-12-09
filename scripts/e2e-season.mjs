@@ -33,7 +33,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { pollCoachCall } from './e2e-coach-call.mjs';
-import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
+import { passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 
@@ -341,6 +341,7 @@ async function leaveMatch() {
  * (a squad short of 13), or nothing at all (a bye or a week out of the finals).
  */
 async function weekAsTapped(rec) {
+  const before = await page.evaluate(() => window.__nrlState());
   const at = await page.evaluate(() => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason ?? 0}:${s.competitions?.calendar?.elapsedIntervals ?? 0}`; });
   await tapAdvanceWeek();
   // The round's own toast ("… Round 9 forfeited (0–24)."), not the stop's "… would be forfeited."
@@ -358,6 +359,8 @@ async function weekAsTapped(rec) {
   }
   // The week ends once the rival round is in (as long as held-week allows); wait for it.
   await page.waitForFunction((a) => { const s = window.__nrlState(); return `${s.season}:${s.week}:${s.preseason ?? 0}:${s.competitions?.calendar?.elapsedIntervals ?? 0}` !== a; }, at, { timeout: 60000 });
+  const after = await page.evaluate(() => { return window.__nrlState(); });
+  if (weeksAdvanced(before, after) !== 1) throw new Error(`Play Week moved from S${before.season} W${before.week} to S${after.season} W${after.week}`);
   rec.notes.push(what === 'forfeit' ? 'the round forfeited' : what === 'match' ? 'a match, skipped' : 'no match that week');
 }
 
@@ -377,16 +380,6 @@ async function playTrialWeeks(rec) {
 async function tapAdvanceWeek() {
   await tap('.nrl-dock [data-hud="advance"]');
   await passAdvancePrompts(page, press);
-}
-
-/** Advance with the split-button menu: index 0 = ×4 weeks, 1 = to finals, 2 = to season end. */
-async function advanceMenu(i) {
-  await tap('.nrl-hud-menu-toggle');
-  await tap(`.nrl-hud-menu-item >> nth=${i}`);
-  await passAdvancePrompts(page, press);
-  // N10.2: the advance yields between weeks; wait for the run to end.
-  await page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 240000 });
-  await wait(400);
 }
 
 /**
@@ -676,15 +669,6 @@ async function play() {
     else await navTo('squad');
     await page.waitForSelector('[data-screen-key="squad"]');
   });
-  // N11: the squad's training focus, in the Squad header's ⋯ (SuperCOOKED Phase 1); the pick is saved at once.
-  await step('training-focus', async (rec) => {
-    if (!(await page.locator('[data-squad-more]').count())) return 'no training focus on this build';
-    await tap('[data-squad-more]');
-    await tap('.nrl-squad-focus [data-focus="speed"]');
-    const focus = (await save())?.training?.focus;
-    if (focus !== 'speed') throw new Error(`the saved training focus is ${focus}, not speed`);
-    rec.notes.push('focus Speed');
-  });
   // N7 (#187): a card's top row opens the player page; its close returns to the Squad screen.
   await step('player-page', async (rec) => {
     const open = page.locator('[data-player-open]').first();
@@ -740,7 +724,7 @@ async function play() {
     await wait(3000);
   });
   // Save & exit (mid-match save): the record is written, the club comes back, and
-  // Advance Week reads Resume match. The ▾ menu must not skip the week.
+  // Advance Week reads Resume match, with no controls to skip the week.
   await step('save-exit', async (rec) => {
     // Behind the pause button (#348 M3); the sheet holds the match.
     await tap('.nrl-mo-controls [data-pause]');
@@ -764,12 +748,9 @@ async function play() {
     await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock', { timeout: 15000 });
     const label = await playWeekLabel();
     if (label !== 'RESUME MATCH ▸') throw new Error(`PLAY WEEK reads "${label}", not RESUME MATCH ▸`);
-    await tap('.nrl-hud-menu-toggle');
-    await tap('.nrl-hud-menu .nrl-btn:has-text("×4 weeks")');
-    await page.waitForFunction(() => [...document.querySelectorAll('.nrl-toast')].some((t) => /still on/.test(t.textContent || '')));
-    const toast = (await page.locator('.nrl-toast', { hasText: /still on/ }).last().textContent())?.trim() ?? '';
+    if (await page.locator('.nrl-hud-menu-toggle, .nrl-hud-menu').count()) throw new Error('Multi-week controls are present');
     const week = await page.evaluate(() => window.__nrlState?.().week);
-    rec.notes.push(`left at ${clock}; button "${label}"; week still ${week}; menu: ${toast}`);
+    rec.notes.push(`left at ${clock}; button "${label}"; week still ${week}`);
   }, { quietToasts: true });
   await step('resume-match', async (rec) => {
     await tap('.nrl-dock [data-hud="advance"]:has-text("Resume match")');
@@ -1139,8 +1120,12 @@ async function play() {
   const poolIds = new Set((before?.freeAgents ?? []).map((p) => p.id));
   for (let block = 0; block < 3; block++) {
     await step(`advance-block-${block + 1}`, async (rec) => {
-      await answerCards(rec);
-      await advanceMenu(0);
+      for (let i = 0; i < 4; i++) {
+        await closeAny();
+        await goHome();
+        await answerCards(rec);
+        await weekAsTapped(rec);
+      }
       const s = await save();
       rec.notes.push(`now S${s.season} W${s.week}, $${s.money}`);
     }, { quietToasts: true });
@@ -1315,42 +1300,24 @@ async function play() {
     await facilitiesDrawn(rec);
   });
 
-  // Play out the season: to the finals, then to season end, answering cards on the way.
-  // Cards, injuries and contracts stop an advance; since N12.5 (#239) debt stops it only on
-  // the crossing, a forced sale and the floor, and the season takes up to 12 calls. 24 is
-  // twice that: a club stopping every week again (debt or otherwise) runs out of calls
-  // and fails 'season-2'. A call that makes no progress fails at once, unless it stopped for
-  // a squad short of 13 (#66): the long advance will not play a forfeit, so the week is played
-  // with Advance Week, as a player with no money for signings would (QA finding 19).
-  for (let i = 0; i < 24; i++) {
-    const s = await save();
-    if (s.season > 1) break;
+  // Play the remaining season one week at a time, answering cards along the way.
+  for (let i = 0; i < 30; i++) {
+    const before = await save();
+    if (before.season > 1) break;
     const choosing = await page.evaluate(() => window.__nrlState?.().competitions?.leagueCareer?.phase === 'next-season-choice');
     if (choosing) {
       await step('league-choice', async (rec) => { await confirmNextLeague(rec); }, { quietToasts: true });
       break;
     }
-    const target = s.week < clubFinalsWeek(s) ? 1 : 2;
-    const r = await step(`to-${target === 1 ? 'finals' : 'season-end'}-${i + 1}`, async (rec) => {
+    const run = await step(`season-1-week-${before.week}`, async (rec) => {
+      await closeAny();
+      await goHome();
       await answerCards(rec);
-      await advanceMenu(target);
-      let now = await save();
-      const stop = await page.locator('.nrl-toast').last().textContent().catch(() => '');
-      rec.notes.push(`S${now.season} W${now.week} $${now.money}${stop ? ` · "${stop.trim()}"` : ''}`);
-      if (weeksAdvanced(s, now) === 0 && /Only \d+ fit/.test(stop ?? '')) {
-        // Not a failure, but worth seeing (finding 19): since #278 a forced sale keeps 13 fit, and
-        // since #285 the Academy calls up juniors to make the side, so Advance Week plays a match.
-        // A forfeit here means the squad is at SQUAD_CAP with too many hurt, or one of those regressed.
-        const [fit, squad] = await page.evaluate(() => { const l = window.__nrlState(); return [l.squad.filter((p) => p.injuredWeeks <= 0).length, l.squad.length]; });
-        report.findings.push(`S${now.season} W${now.week}: a long advance stopped short of 13 fit, ${fit} fit of ${squad} ($${now.money}); the week was played with Advance Week.`);
-        await toastsGone();
-        await weekAsTapped(rec);
-        now = await save();
-        rec.notes.push(`played the short week with Advance Week: S${now.season} W${now.week}`);
-      }
-      if (weeksAdvanced(s, now) <= 0) throw new Error(`no progress from S${s.season} W${s.week}`);
-    }, { quietToasts: true });
-    if (!r.ok && !r.errors) break;
+      await weekAsTapped(rec);
+      const now = await save();
+      rec.notes.push(`S${now.season} W${now.week} $${now.money}`);
+    });
+    if (!run.ok) break;
   }
   await step('season-2', async (rec) => {
     const s = await save();
@@ -1410,8 +1377,8 @@ async function play() {
   }, { quietToasts: true });
 
   // #216: with rival matches on the match engine (#212) the week holds until the rival round is
-  // in, which can outlast the player's match. Back at the club before then, Advance Week and its
-  // menu must say so: not drop the tap, nor report weeks advanced that never were.
+  // in, which can outlast the player's match. Back at the club before then, Play Week
+  // should say that the other matches are still settling.
   await step('held-week', async (rec) => {
     await closeAny();
     await answerCards(rec);
@@ -1437,17 +1404,11 @@ async function play() {
     } else rec.notes.push('the round forfeited (short of 13 fit at a full squad), so only the rivals hold the week');
     const held = () => page.evaluate((w) => window.__nrlState().week === w, week);
     if (!(await held())) throw new Error('the week finished before the taps: the slowed Worker did not hold it');
-    // QA finding 22: the screens that save at once are live during the hold. A change now (the
-    // squad's training focus) must not write the half-ticked week: slot 1 stays as the week began.
-    await navTo('squad');
-    await tap('[data-squad-more]'); // focus choices live in the header's ⋯ tray
-    const focus = page.locator('.nrl-squad-focus [data-focus]:not(.nrl-sort-active)').first();
-    rec.notes.push(`focus → ${await focus.getAttribute('data-focus')} during the hold`);
-    await press(focus);
-    // A sheet, not a modal: closeAny leaves it up. CLUB closes it.
-    await goHome();
-    await page.waitForSelector('[data-screen-key="squad"]', { state: 'detached', timeout: 5000 });
-    if (!(await held())) throw new Error('the hold ended before the focus change: the slowed Worker was not slow enough');
+    // QA finding 22: a setting saved during a hold must not write the half-ticked week.
+    await navTo('settings');
+    await press(page.locator('.nrl-letters-toggle input[type="checkbox"]'));
+    await closeAny();
+    if (!(await held())) throw new Error('the hold ended before the setting changed');
     const slot = await save();
     if (JSON.stringify(slot) !== slotBefore) {
       throw new Error(`a change during the held week wrote it half-ticked: slot 1 at W${slot.week}, ${leagueRoundAt(slot, week).filter((f) => f.result).length} of W${week}'s league results in, $${slot.money}`);
@@ -1464,16 +1425,11 @@ async function play() {
     await tapAdvanceWeek();
     await said(1).catch(() => { throw new Error('Advance Week during the held week said nothing'); });
     if (await page.locator('.nrl-mo-controls').count()) throw new Error('Advance Week started a match while the week was held');
-    if (!(await held())) throw new Error('the hold ended before the second tap: the slowed Worker was not slow enough');
-    await advanceMenu(0);
-    await said(2).catch(() => { throw new Error('×4 weeks during the held week said nothing'); });
-    const claimed = await page.evaluate(() => window.__nrlToastLog.find((t) => /^Advanced/.test(t)));
-    if (claimed) throw new Error(`×4 weeks during the held week reported "${claimed}"`);
     if (!(await held())) throw new Error('the week moved on during the hold');
     await page.waitForFunction((w) => window.__nrlState().week !== w, week, { timeout: 60000 });
     const s = await page.evaluate(() => window.__nrlState());
     const round = leagueRoundAt(s, week);
-    rec.notes.push(`held at W${week}${match === 'match' ? ' after Back to Club' : ''}; both taps said so; W${s.week}, W${week}'s league round ${round.filter((f) => f.result).length}/${round.length} results`);
+    rec.notes.push(`held at W${week}${match === 'match' ? ' after Back to Club' : ''}; Play Week waited for the results; W${s.week}, W${week}'s league round ${round.filter((f) => f.result).length}/${round.length} results`);
     if (!round.length) throw new Error(`no league fixtures at W${week}: the held-week probe checked nothing`);
     if (round.some((f) => !f.result)) throw new Error('the held round finished with fixtures unplayed');
     // A save with rival matches on the match engine, for the corpus (v13's field).

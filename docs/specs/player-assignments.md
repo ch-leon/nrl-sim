@@ -29,9 +29,9 @@ this slice. Classic careers keep their existing behaviour.
 | Availability | One annual offer in an active normal AU/UK League career. Entries in Weeks 1–4. A missed camp returns next season. |
 | Participants | One real, fit, unbanned squad member; no other reservation may overlap. All positions can attend. |
 | Commitment | Away for Week 5, including its league fixture; back before Week 6 selection. This is an in-game interval, never a real-world timer. |
-| Selection | Choose a supported training focus. Only the player's existing shown stats can receive points; do not offer hidden kicking development to a non-half. |
+| Selection | Choose a fit, eligible player. Only that player's shown stats can receive points. |
 | Cost | Free. The trade-off is the player's absence and foregone appearance XP. No new currency or salary-cap change. |
-| Development | 70 base XP replacing that interval's ordinary 10 base training XP. Apply existing age/trait modifiers, without home-facility XP bonuses. Use existing ceiling-aware point spending, respecting the saved manual-spending option. No direct stat grant or guaranteed rating increase. |
+| Development | 70 base XP replacing that interval's ordinary 10 base training XP. Apply existing age/trait modifiers, without home-facility XP bonuses. Bank any level points for the coach to spend on the player page. No direct stat grant or guaranteed rating increase. |
 | Before departure | Cancel freely. Recheck the player and legal club cover at departure. If either fails, cancel with a reason, apply ordinary activity and grant no camp award. |
 | Once away | No recall during that one committed interval. Return after its fixture and interval settle, including a forfeit/rest outcome. No extra match result is required to free the player. |
 | Sale/release | A booked participant must first have the booking cancelled. Sales and releases are refused while the camp interval is running. Show the reason. Removing other players must not silently invalidate known cover. |
@@ -162,19 +162,11 @@ loadable so the defined departure cancellation can run.
 - Separate training components: ordinary XP is replaced, veteran decline occurs
   once, and medical recovery/discipline retain their one calendar tick. Measure
   camp-earned stat changes from the award/spend step separately from decline.
-- Automatic spending uses the existing focus algorithm, including fallback at a
-  ceiling, fractional final gains and spending previously banked points. Record
-  those older points separately from points earned by the camp. Focus affects
-  points spent on this return, not the later use of residual XP. In saved manual
-  mode, bank the points and explain that manual spending takes precedence; hide
-  an ineffective focus chooser. If no camp focus was chosen in manual mode and
-  the coach switches to automatic before return, use the current club training
-  focus and disclose that fallback; record the actual mode and focus used. Show only the player's shown, uncapped focus
-  targets plus Balanced. Focus eligibility must not require already banked points:
-  `spendPointBlock` also tests that balance and cannot be reused blindly here.
-  The receipt's focus records the automatic spending instruction; actual stat
-  gains show any ceiling fallback. A null booked focus with an automatic return
-  identifies the club-focus fallback, which the report explains explicitly.
+- Camp rewards bank level points for manual spending in all careers. Existing
+  bookings may carry a saved focus, which stays in the record. Completed reports
+  retain the actual spending mode, focus, and stat gains recorded at return.
+  Headless QA can still exercise the older automatic path with its ceiling
+  fallback, fractional gains and accounting for previously banked points.
 - Default automatic lineup cover preserves preferences; deliberate coach edits
   retain their existing semantics. Filtered arrays are safe for actual eligible
   team-sheet/fit-count inputs, but never for the resolver's ownership lookup.
@@ -182,10 +174,9 @@ loadable so the defined departure cancellation can run.
   namesake regression without redesigning all event identities. Fix the actually
   unguarded match-stat attribution and legacy injury-name fallback. Ambiguity
   between two namesakes who both played is not expanded into this slice.
-- Paired evidence must run the actual automatic spending path as well as saved
-  manual mode. The existing persona harness globally opts into manual spending
-  and chooses its own lineup, so it is not sufficient without explicit coverage
-  of normal availability and automatic spending.
+- Paired evidence covers normal manual spending and the legacy automatic
+  algorithm through the headless QA override, with actual club lineup and
+  availability checks.
 
 ## Evidence required before normal activation
 

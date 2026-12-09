@@ -141,20 +141,20 @@ export async function runPlayerAssignments(browser) {
   });
 
   for (const test of [
-    { pack: 'au', size: [667, 375], manual: false, large: false, recover: true },
-    { pack: 'uk', size: [844, 390], manual: false, large: true, recover: false },
-    { pack: 'au', size: [1280, 800], manual: true, large: false, recover: false },
+    { pack: 'au', size: [667, 375], large: false, recover: true },
+    { pack: 'uk', size: [844, 390], large: true, recover: false },
+    { pack: 'au', size: [1280, 800], legacyOptOut: true, large: false, recover: false },
   ]) {
-    await record(`${test.pack}-${test.size.join('x')}-${test.manual ? 'manual' : 'auto'}`, test.size, async (page, report, shot) => {
+    await record(`${test.pack}-${test.size.join('x')}-manual`, test.size, async (page, report, shot) => {
       const original = JSON.parse(source(test.pack, 4));
       const afterTrial = JSON.parse(source(test.pack, 5));
       // Pick a real starter who remains fit through this immutable source's actual trial.
       const id = afterTrial.lineup.starters.find(id => original.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks)
         && afterTrial.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks));
       assert(id, 'No stable fit starter in the recorded trial');
-      if (test.manual) {
-        original.settings.spendPointsMyself = true;
-        report.evidence += '; controlled saved manual-spending preference';
+      if (test.legacyOptOut) {
+        original.settings.spendPointsMyself = false;
+        report.evidence += '; legacy save with manual spending switched off';
       }
       await install(page, JSON.stringify(original));
       if (test.large) {
@@ -176,8 +176,7 @@ export async function runPlayerAssignments(browser) {
       }
       assert(/Week 5/.test(await page.locator(DIALOG).innerText()) && /Week 6/.test(await page.locator(DIALOG).innerText()), 'Missing early departure/return dates');
       await page.locator('[data-camp-player]').selectOption(id);
-      if (test.manual) assert(!await page.locator('[data-camp-focus]').count(), 'Manual camp offers an ineffective focus');
-      else await page.locator('[data-camp-focus]').selectOption('balanced');
+      assert(!await page.locator('[data-camp-focus]').count(), 'Camp offers an automatic training focus');
       await page.locator('[data-camp-review]').click();
       await inspectControls(page);
       await shot('confirmation');
@@ -188,7 +187,6 @@ export async function runPlayerAssignments(browser) {
       await confirm(page);
       assert(camp(await state(page)).status === 'available', 'Open-window cancellation did not free the place');
       await page.locator('[data-camp-player]').selectOption(id);
-      if (!test.manual) await page.locator('[data-camp-focus]').selectOption('balanced');
       await page.locator('[data-camp-review]').click();
       await confirm(page);
       assert(camp(await state(page)).revision > firstRevision, 'Rebooking reused an old action revision');
@@ -249,7 +247,7 @@ export async function runPlayerAssignments(browser) {
       const receipt = camp(returned);
       assert(returned.week === 6 && receipt.status === 'completed' && receipt.booking.participantId === id, 'Camper did not return before Week 6');
       assert(same(returned.lineup, before.lineup), 'Automatic cover changed the saved team');
-      assert(receipt.award.effectiveXp > 0 && receipt.award.mode === (test.manual ? 'manual' : 'auto'), 'Wrong camp award or spending mode');
+      assert(receipt.award.effectiveXp > 0 && receipt.award.mode === 'manual', 'Wrong camp award or spending mode');
       assert(returned.squad.filter(p => p.id === id).length === 1, 'Return duplicated or lost the player');
       await openCamp(page);
       await page.locator('[data-camp-report]').waitFor();

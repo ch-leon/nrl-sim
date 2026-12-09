@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { closeModal, dialogOpen, openScreen, closeScreen } from '../../src/ui/dom';
-import { askBeforeAdvance, advanceUntilAsked } from '../../src/ui/decisions';
+import { askBeforeAdvance } from '../../src/ui/decisions';
 import { createHud } from '../../src/ui/hud';
 import { openIndividualChallenge } from '../../src/ui/screens/individualChallenges';
 import { openEvents } from '../../src/ui/eventOpportunities';
@@ -51,16 +51,6 @@ it('refreshes the list on state changes and closes when the career is replaced',
   loadState(state());
   expect(dialogOpen()).toBe(false);
 });
-it('carries the acknowledged keys into a multi-week run without repeating the reminder', async () => {
-  const run = vi.fn(async () => ({weeksPlayed: 4, stop: {kind:'target' as const, text:'Done'}}));
-  advanceUntilAsked({kind:'weeks',weeks:4}, run);
-  body().querySelector('[data-skip-events]')!.click();
-  expect(run).toHaveBeenCalledOnce();
-  expect([...(run.mock.calls[0] as unknown as [unknown, Set<string>])[1]]).toEqual(['1:player:showground','1:player:open-cup']);
-  await Promise.resolve();
-  expect(dialogOpen()).toBe(false);
-});
-
 it('returns focus to the actual contest opener even when a hidden home Events button exists', () => {
   const play = document.createElement('button');
   const events = document.createElement('button');

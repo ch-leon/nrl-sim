@@ -95,16 +95,15 @@ describe('Squad opens Drills', () => {
     expect(body().querySelector('[data-squad-training]')).not.toBeNull();
   });
 
-  it('gives Squad a named Training route and separates free focus from paid Drills', () => {
+  it('gives Squad a named Training route to Drills', () => {
     install({ electrolytes: 8, smarts: 0 });
     openSquadScreen('list');
     const entry = body().querySelector('[data-squad-training]')!;
     expect(entry.textContent).toBe('Training');
     entry.click();
     const dialog = body().querySelector('[data-squad-training-dialog]')!;
-    expect(dialog.words()).toContain('Free; changes what the squad works on each week.');
     expect(dialog.words()).toContain('spend Electrolytes or Smarts');
-    expect(dialog.querySelectorAll('[data-training-focus]').some(b => b.attrs['aria-pressed'] === 'true')).toBe(true);
+    expect(dialog.querySelectorAll('[data-training-focus]')).toHaveLength(0);
     dialog.querySelector('[data-training-drills]')!.click();
     expect(body().querySelector('[data-drills-screen]')).not.toBeNull();
     expect(getState().clubLoop.electrolytes).toBe(8);

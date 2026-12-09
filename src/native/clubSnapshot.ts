@@ -124,7 +124,6 @@ function injured(s: GameState): ClubSnapshot['injured'] {
 
 /** Points bank only while the coach spends them himself (Settings); otherwise the focus spends them as they come. */
 function points(s: GameState): number {
-  if (s.settings.spendPointsMyself !== true) return 0;
   return s.squad.reduce((n, p) => n + (p.departed || p.junior ? 0 : Math.max(0, p.unspentPoints ?? 0)), 0);
 }
 

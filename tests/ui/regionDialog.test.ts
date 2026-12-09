@@ -47,11 +47,9 @@ describe('region dialog (#203)', () => {
   });
 });
 
-describe('the ▾ menu over a region dialog (#350)', () => {
+describe('the dock under a region dialog', () => {
   const z = (r: string): number => Number(/z-index: (\d+)/.exec(r)?.[1]);
-  it('lifts the dock above the dialog while the menu is open, and only then', () => {
-    // The dock's wrap is a stacking context below dialogs: the menu's own z-index cannot climb out of it.
+  it('keeps the dock below the dialog', () => {
     expect(z(rule('\n.nrl-dock-wrap'))).toBeLessThan(z(rule('\n.nrl-modal-backdrop')));
-    expect(z(rule('.nrl-dock-wrap:has(.nrl-hud-menu:not([hidden]))'))).toBeGreaterThan(z(rule('\n.nrl-modal-backdrop')));
   });
 });

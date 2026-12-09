@@ -82,12 +82,11 @@ function setup() {
   const booking = changeCampBooking(opening, offer.id, 0, {
     kind: 'book',
     participantId: player.id,
-    focus: opening.settings.spendPointsMyself ? null : 'balanced'
+    focus: null
   });
   if (!booking.ok) throw Error(booking.message);
   loadState({
     ...start,
-    settings: { ...start.settings, spendPointsMyself: false },
     competitions: { ...start.competitions!, assignments: booking.state.competitions!.assignments! }
   });
   registerTrainingSystem();
@@ -116,7 +115,7 @@ it.each(['watched', 'skip', 'player worker', 'forfeit'] as const)(
   async (path) => {
     const { bytes, player, start } = setup();
     const before = trainWeek(player, start.facilities, start.training.focus, false, { skipXp: true });
-    const expected = applyCampAward(before, { mode: 'auto', campFocus: 'balanced', clubFocus: start.training.focus });
+    const expected = applyCampAward(before, { mode: 'manual', clubFocus: start.training.focus });
     let kickoff: Events['match:started'] | undefined;
     bus.on('match:started', (e) => {
       kickoff = e;

@@ -4,29 +4,21 @@
 // #345: News stays a plain feed. Pending decisions are answered here, one card at
 // a time with its choices as big buttons; News and the HUD's Advance Week badge
 // open it. #346: a choice shows what is sure and each risk on its own line.
-// #338: Advance Week, and the ▾ runs, never take a default unasked: with a card
-// waiting they list what is pending and let the player answer or take the
-// defaults. #350 (N4): a long advance that stops on a new card opens it here,
-// with Keep advancing once it is answered. #362: at the demo's end neither asks;
-// the advance goes straight to the gate, which says the demo is over.
+// #338: Play Week asks before taking a pending card’s default.
+// #362: at the end of the demo, Play Week goes straight to the gate.
 //
 // The cards live in GameState (systems/events.ts); this module renders them and
 // passes the tapped choice back through chooseEvent(). No Phaser.
 
 import { coachLine, EVENT_COMMENTS } from './coachVoice';
-import { bus } from '../core/events';
 import { getState, type GameState, type PendingEvent } from '../core/state';
-import type { AdvanceRun } from '../core/advance';
-import { remainingTarget, targetSpan, type AdvanceTarget } from '../core/advanceRules';
 import { cardById } from '../data/events';
 import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, fillText } from '../systems/events';
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
 import { NEW_CONTRACT_WEEKS } from '../systems/freeagency';
-import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { cardFace, ensureCardPartStyles, type CardFact, type CardPrice } from './cards';
-import { confirmDialog } from './parts';
-import { ADVANCE_FAILED_TEXT } from './hud';
+import { el, button, openModal, closeModal } from './dom';
 import { demoBlocked } from '../commercial/demo';
 import { derbyDecisionDue, dueIndividualChallenge } from '../systems/individualChallenges';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
@@ -154,8 +146,6 @@ export interface AdvanceAsk {
   due: number;
   /** The button that goes ahead without answering. */
   proceed: string;
-  /** A run longer than ×4 weeks says how long it is here too (#350 H3), since the ask stands in for its confirm. */
-  question: string | null;
 }
 
 export function advanceAsk(state: GameState, span: number): AdvanceAsk | null {
@@ -167,24 +157,7 @@ export function advanceAsk(state: GameState, span: number): AdvanceAsk | null {
   });
   const due = rows.filter((r) => r.due).length;
   const proceed = due === 0 ? 'Advance, answer later' : due === 1 ? 'Take the default and advance' : 'Take the defaults and advance';
-  return { rows, due, proceed, question: longAdvanceQuestion(span) };
-}
-
-/** Runs longer than this confirm first (#350 H3); ×4 weeks never does. */
-export const CONFIRM_SPAN = 4;
-
-/** The confirm's question for a long run, or null when the run is short enough to go at once. */
-export function longAdvanceQuestion(span: number): string | null {
-  return span > CONFIRM_SPAN ? `Play ${span} weeks? It stops for decisions.` : null;
-}
-
-/** Keep advancing's label for what is left of a run. */
-export function keepAdvancingLabel(rest: AdvanceTarget): string {
-  switch (rest.kind) {
-    case 'weeks': return `Keep advancing (${rest.weeks === 1 ? '1 week' : `${rest.weeks} weeks`})`;
-    case 'finals': return 'Keep advancing to finals';
-    case 'seasonEnd': return 'Keep advancing to season end';
-  }
+  return { rows, due, proceed };
 }
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
@@ -306,58 +279,6 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const content = el('div', { class: 'nrl-ask', attrs: { 'data-advance-ask': '' } },
     el('h2', { text: n === 1 ? 'A decision is waiting' : `${n} decisions are waiting` }),
     list,
-    ...(ask.question ? [el('p', { class: 'nrl-decisions-note', text: ask.question, attrs: { 'data-ask-question': '' } })] : []),
     el('div', { class: 'nrl-decisions-actions' }, go, answer));
   openModal(content, { class: 'nrl-decisions-modal', region: true, closeButton: true });
-}
-
-/**
- * A ▾ run that asks first (#338) and, when it stops on a new card with weeks of
- * it still to play (#350 N4), opens that card with Keep advancing to the same
- * end. Not over another screen or dialog (the season review at the rollover):
- * the badge and News say the card is there. Errors in the run are posted, as
- * the HUD does for its own runs.
- */
-export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget, acknowledged?: ReadonlySet<string>) => Promise<AdvanceRun>, opts: { confirmed?: boolean; acknowledged?: ReadonlySet<string> } = {}): void {
-  if (openRequiredChallenge()) return;
-  const span = targetSpan(target, getState().week, getState().preseason);
-  // With a card waiting, the ask below puts this question instead (one dialog, not two).
-  const question = pendingDecisionCount(getState()) === 0 && !opts.confirmed && !demoBlocked() ? longAdvanceQuestion(span) : null;
-  if (question) {
-    confirmLongAdvance(question, () => advanceUntilAsked(target, run, { ...opts, confirmed: true }));
-    return;
-  }
-  askBeforeAdvance(span, (acknowledged) => {
-    const startSeason = getState().season;
-    run(target, acknowledged).then((r) => {
-      if (r.stop.kind === 'challenge-decision') { if (!dialogOpen()) openRequiredChallenge(); return; }
-      if (r.stop.kind !== 'decision' && r.stop.kind !== 'event-deadline') return;
-      const s = getState();
-      const rest = remainingTarget(target, { weeksPlayed: r.weeksPlayed, week: s.week, startSeason, season: s.season,
-        seasonClosed: s.competitions?.leagueCareer?.phase === 'next-season-choice' });
-      if (!rest || activeScreen() || dialogOpen()) return;
-      if (r.stop.kind === 'event-deadline') {
-        advanceUntilAsked(rest, run, { confirmed: true, acknowledged });
-        return;
-      }
-      openDecisions({ then: { label: keepAdvancingLabel(rest), run: () => advanceUntilAsked(rest, run, { confirmed: true, acknowledged }) } });
-    }).catch((err: unknown) => {
-      console.error(err);
-      bus.emit('ui:notify', { text: ADVANCE_FAILED_TEXT, kind: 'danger' });
-    });
-  }, opts.acknowledged);
-}
-
-/** #350 H3: one slip on the ▾ menu must not play out a season. The confirm dialog (01): the question's first sentence is the title, the rest its line. */
-function confirmLongAdvance(question: string, go: () => void): void {
-  const cut = question.indexOf('? ');
-  const node = confirmDialog({
-    title: cut < 0 ? question : question.slice(0, cut + 1),
-    line: cut < 0 ? '' : question.slice(cut + 2),
-    cancel: 'Cancel',
-    confirm: 'Play',
-    onConfirm: go,
-  });
-  node.querySelector('.nrl-confirm')?.setAttribute('data-advance-confirm', '');
-  node.querySelector('[data-confirm="yes"]')?.setAttribute('data-confirm-advance', '');
 }

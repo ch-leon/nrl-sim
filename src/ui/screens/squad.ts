@@ -1,19 +1,17 @@
 // src/ui/screens/squad.ts — the Squad sheet's header parts and its Cards and List views.
 // The header: Squad / Recruit (the main switch), the line, Pitch / Cards / List,
-// and a ⋯ for the game plan, the set plays and the training focus. The pitch view is the
+// and a ⋯ for the game plan, set plays and club actions. The pitch view is the
 // Lineup screen (lineup.ts). The list: the squad by position group with each group's four
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
 import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
-import { getState, type GameState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
+import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
-import { save } from '../../core/save';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
-import { DEFAULT_PLAYER_COLORS, TRAINING_FOCUS } from '../../config';
-import { TRAINING_FOCI, focusLabel, setTrainingFocus } from '../../systems/training';
+import { DEFAULT_PLAYER_COLORS } from '../../config';
 import {
   ensureScreenStyles, fitChips, openRecruitScreen, popMenu, posShort, tableRow, traitChips, whoCell, type PopItem,
 } from './recruit';
@@ -89,7 +87,7 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
 }
 
 /**
- * The header's ⋯ (Leon, 18 Nov): the game plan, the set plays and the training focus,
+ * The header's ⋯ (Leon, 18 Nov): the game plan and set plays,
  * which the drawn header has no room for. Each still opens what it did on the old screens.
  */
 export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
@@ -98,9 +96,9 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
   const btn = button('⋯', () => (tray ? close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training' : 'Plan, plays and training');
+  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions and kit bag' : 'Plan and plays');
   btn.setAttribute('data-squad-more', '');
-  btn.title = 'Game plan, set plays and training focus';
+  btn.title = 'Game plan and set plays';
   const outside = (e: Event): void => {
     if (tray && e.target instanceof Node && !tray.contains(e.target) && !btn.contains(e.target)) close();
   };
@@ -127,18 +125,6 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
     plays.setAttribute('aria-haspopup', 'dialog');
     plays.setAttribute('role', 'menuitem');
     plays.title = `${labels.full}: the set plays you take into the match; your half calls them when they’re on`;
-    // Training focus (N11): saved at once.
-    const focusNow = (): TrainingFocus => getState().training?.focus ?? 'balanced';
-    const focus = el('div', { class: 'nrl-squad-focus', attrs: { role: 'group', 'aria-label': 'Training focus' } },
-      ...TRAINING_FOCI.map((f) => {
-        const b = button(focusLabel(f), () => { setTrainingFocus(f); save(getState()); close(); });
-        b.setAttribute('role', 'menuitemradio');
-        b.setAttribute('aria-checked', String(f === focusNow()));
-        b.setAttribute('data-focus', f);
-        b.title = focusLine(f);
-        b.classList.toggle('nrl-sort-active', f === focusNow());
-        return b;
-      }));
     // The club loop (#965): Drills, with the bank, in League careers with Card Week off.
     const drills = clubLoopOn(getState()) ? button('', () => { close(); openDrillsScreen(back); }) : null;
     if (drills) {
@@ -168,10 +154,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
     kitBag?.setAttribute('role', 'menuitem');
     kitBag?.setAttribute('data-squad-kit-bag', '');
     const t = el('div', { class: 'nrl-pop nrl-squad-more-tray', attrs: { role: 'menu' } },
-      plan, plays, ...(drills ? [drills] : []), ...(missions ? [missions] : []), ...(kitBag ? [kitBag] : []),
-      el('div', { class: 'nrl-squad-more-label', text: `Training: ${focusLabel(focusNow())}`, attrs: { 'data-focus-menu': '' } }),
-      focus,
-      el('div', { class: 'nrl-pop-note', text: focusLine(focusNow()) }));
+      plan, plays, ...(drills ? [drills] : []), ...(missions ? [missions] : []), ...(kitBag ? [kitBag] : []));
     const hr = host.getBoundingClientRect();
     const br = btn.getBoundingClientRect();
     t.style.top = `${Math.round(br.bottom - hr.top + 4)}px`;
@@ -185,26 +168,16 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
   return btn;
 }
 
-/** Named route from Squad: choose the weekly emphasis or spend on a drill. */
+/** Named route from Squad: spend on a drill. */
 export function squadTrainingButton(view: SquadView): HTMLButtonElement {
   const open = (): void => {
     ensureDrillStyles();
-    const current = getState().training?.focus ?? 'balanced';
     const close = button('Close', () => { closeModal(); entry.focus(); }, { class: 'nrl-btn-outline' });
     const drills = button('Open Drills', () => { closeModal(); openDrillsScreen(() => openSquadScreen(view)); }, { class: 'nrl-btn-primary' });
     drills.setAttribute('data-training-drills', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', 'data-squad-training-dialog': '' } },
       el('h2', { text: 'Training' }),
       el('div', { class: 'nrl-drills-dlist' },
-        el('p', { class: 'nrl-drills-status', text: `Weekly focus: ${focusLabel(current)}. Free; changes what the squad works on each week.` }),
-        el('div', { class: 'nrl-squad-focus', attrs: { role: 'group', 'aria-label': 'Weekly training focus' } },
-          ...TRAINING_FOCI.map(f => {
-            const pick = button(focusLabel(f), () => { setTrainingFocus(f); save(getState()); closeModal(); entry.focus(); });
-            pick.setAttribute('aria-pressed', String(f === current));
-            pick.setAttribute('data-training-focus', f);
-            pick.title = focusLine(f);
-            return pick;
-          })),
         el('p', { class: 'nrl-drills-status', text: 'Drills: spend Electrolytes or Smarts to train selected players now.' })),
       el('div', { class: 'nrl-drills-actions' }, close, drills)), { region: true, class: 'nrl-drills-modal' });
     close.focus();
@@ -247,13 +220,6 @@ let sortKey: SortKey = 'position';
 /** Teardown run by the shared screen slot whenever this screen closes. */
 function onSquadClosed(): void {
   if (unsub) { unsub(); unsub = null; }
-}
-
-/** What a training focus does to the week's gains. */
-export function focusLine(f: TrainingFocus): string {
-  return f === 'balanced'
-    ? 'Every stat trains at its usual rate. Free to change any week.'
-    : `${focusLabel(f)} trains ×${TRAINING_FOCUS.ON}, every other stat ×${TRAINING_FOCUS.OFF}. Free to change any week.`;
 }
 
 /** "out 2 wk", "banned 1 wk", or null for a man who can play. */
@@ -317,7 +283,7 @@ function squadPlayerCard(
 
 /**
  * The list (SuperCOOKED 31): the squad by position group, each group with its own four
- * stats (shownStats order), the training focus's stat in the accent, 80+ in green, his
+ * stats (shownStats order), 80+ in green, his
  * lowest grey; stars, fitness, and where he is in the side this week. Sorted within each
  * group by position, rating, fitness or age. A row opens the player's page, where the
  * deals live (#336). Re-renders on 'state:changed'.
@@ -363,7 +329,6 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     const numbers = squadNumbers(s);
     const trips = clubReservations(s);
     const onBench = new Set(s.lineup.bench.filter((id): id is string => id !== null));
-    const focus = s.training?.focus ?? 'balanced';
     const kit = kitFromColors(s.league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
     // The dock's red dot leads here (#369): the same dot on each of those names.
     const ending = new Set(contractsEndingSoon(s).map((p) => p.id));
@@ -397,8 +362,8 @@ function openSquadRoster(view: 'cards' | 'list'): void {
         const lowest = Math.min(...values);
         const statCells = keys.map((k, i) => {
           const v = values[i]!;
-          const tone = focus === k ? 'nrl-squad-focus-stat' : v >= 80 ? 'nrl-pos' : v === lowest ? 'nrl-muted' : '';
-          return el('span', { class: `nrl-num nrl-squad-stat ${tone}`.trim(), text: String(v), attrs: { title: focus === k ? `${STAT_HEAD[k]}: this week's training focus` : STAT_HEAD[k] } });
+          const tone = v >= 80 ? 'nrl-pos' : v === lowest ? 'nrl-muted' : '';
+          return el('span', { class: `nrl-num nrl-squad-stat ${tone}`.trim(), text: String(v), attrs: { title: STAT_HEAD[k] } });
         });
         const injured = p.injuredWeeks > 0;
         const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label', short: true }) : availabilityNote(p), traitChips(p), contract);
@@ -509,7 +474,6 @@ export const SQUAD_CSS = `
 .nrl-squad-group .nrl-num-head, .nrl-squad-stat, .nrl-squad-inside { text-align: right; }
 .nrl-squad-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
 .nrl-squad-stat { font-size: 0.8125rem; }
-.nrl-squad-focus-stat { color: var(--nrl-accent); }
 .nrl-squad-fit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
 .nrl-squad-inside { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-squad-out { color: #ff6a52; }

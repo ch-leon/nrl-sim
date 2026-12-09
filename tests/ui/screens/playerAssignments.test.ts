@@ -101,13 +101,13 @@ it('disarms an exact preview after a career switch and waits for another review'
   expect(bytes).toEqual(original);
 });
 
-it('hides camp focus in manual mode and explains the automatic fallback', () => {
+it('hides camp focus in an old career and explains how to spend points', () => {
   const s = getState();
-  loadState({ ...s, settings: { ...s.settings, spendPointsMyself: true } });
+  loadState({ ...s, settings: { ...s.settings, spendPointsMyself: false } });
   const d = openCamp();
   choosePlayer(d);
   expect(d.querySelector('[data-camp-focus]')).toBeNull();
-  expect(d.words()).toMatch(/spend.*manually.*club training focus/i);
+  expect(d.words()).toMatch(/Spend them on the player page/i);
 });
 
 
@@ -170,23 +170,6 @@ it('keeps a camper registered with a named absence and prevents selecting him fr
   expect(getState().lineup).toEqual(away.lineup);
 });
 
-it('reports the club training focus used when a manual booking returns in automatic mode', () => {
-  const state = getState();
-  loadState({ ...state, settings: { ...state.settings, spendPointsMyself: true } });
-  book(openCamp());
-  closeModal();
-  closeScreen();
-  const away = departForCamp({ ...getState(), week: 5 });
-  const returned = completeCamp({ ...away, week: 6, training: { focus: 'stamina' },
-    settings: { ...away.settings, spendPointsMyself: false } });
-  expect(returned.competitions?.assignments?.[0]).toMatchObject({ booking: { focus: null }, award: { mode: 'auto', focus: 'stamina' } });
-  loadState(returned);
-  const league = openFixturesScreen() as unknown as StubNode;
-  league.querySelector('[data-camp-details]')!.click();
-  const report = document.querySelector('[data-camp-report]') as unknown as StubNode;
-  expect(report?.textContent).toMatch(/club training focus at return.*Stamina/i);
-});
-
 it('previews the player’s current values and ceilings for the four shown stats', () => {
   const state = getState();
   const original = state.squad[0]!;
@@ -203,7 +186,7 @@ it('previews the player’s current values and ceilings for the four shown stats
     .toEqual(['strength', 'stamina', 'speed', 'footyIQ']);
   expect(limits!.querySelector('[data-camp-limit="strength"]')?.words()).toMatch(/Strength.*67\.25.*80\.5/);
   expect(limits!.querySelector('[data-camp-limit="stamina"]')?.words()).toMatch(/Stamina.*74.*74.*At ceiling/i);
-  expect(dialog.querySelector('[data-camp-focus]')?.querySelector('[value="stamina"]')).toBeNull();
+  expect(dialog.querySelector('[data-camp-focus]')).toBeNull();
 });
 
 it('explains that an all-capped player can earn points without immediate stat gains', () => {

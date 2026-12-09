@@ -1,12 +1,11 @@
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { fmtMoney, moneyTile, moneyTileLabel, runwayLevel, RUNWAY_LOW_WEEKS, RUNWAY_SHORT_WEEKS, IN_DEBT_CLASS, IN_DEBT_TEXT, ADVANCE_MENU, HELD_WEEK_TEXT, MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, MATCH_STILL_ON_TEXT, RESUME_MATCH_LABEL, SKIPPING_EXIT_TEXT, weekStillFinishing, advanceProgressLabel, clubAdvanceChoice, clubMenuChoice, nextMatchChip, ordinal, decisionsBadgeLabel, placeName, boardChip, fmtMoneyShort, BOARD_RISK_CLASS } from '../../src/ui/hud';
+import { fmtMoney, moneyTile, moneyTileLabel, runwayLevel, RUNWAY_LOW_WEEKS, RUNWAY_SHORT_WEEKS, IN_DEBT_CLASS, IN_DEBT_TEXT, HELD_WEEK_TEXT, MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, RESUME_MATCH_LABEL, SKIPPING_EXIT_TEXT, weekStillFinishing, clubAdvanceChoice, nextMatchChip, ordinal, decisionsBadgeLabel, placeName, boardChip, fmtMoneyShort, BOARD_RISK_CLASS } from '../../src/ui/hud';
 import type { GameState, Objective } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, resumeWeek, TICK_ORDER } from '../../src/core/time';
 import { getState, setState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
-import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
 import { ECON } from '../../src/config';
 
@@ -87,17 +86,6 @@ describe('moneyTile (N12.5)', () => {
   });
 });
 
-describe('ADVANCE_MENU (#44)', () => {
-  it('offers ×4 weeks, to finals and to season end, in that order', () => {
-    expect(ADVANCE_MENU.map((m) => m.target)).toEqual([
-      { kind: 'weeks', weeks: 4 },
-      { kind: 'finals' },
-      { kind: 'seasonEnd' },
-    ]);
-    expect(ADVANCE_MENU.map((m) => m.label)).toEqual(['×4 weeks', 'To finals', 'To season end']);
-  });
-});
-
 describe('a held week (#216)', () => {
   beforeEach(() => {
     bus.clear();
@@ -129,27 +117,17 @@ describe('a held week (#216)', () => {
 });
 
 describe('a parked live match (Save & exit)', () => {
-  it('Advance Week resumes it and the menu will not skip the week', () => {
+  it('Advance Week resumes a parked match', () => {
     expect(clubAdvanceChoice(true, true)).toBe('resume');
-    expect(clubMenuChoice(true, true)).toBe('match');
     // A rival round still holding, with no parked player match, waits as before.
     expect(clubAdvanceChoice(false, true)).toBe('wait');
-    expect(clubMenuChoice(false, true)).toBe('wait');
     expect(clubAdvanceChoice(false, false)).toBe('advance');
-    expect(clubMenuChoice(false, false)).toBe('advance');
     expect(RESUME_MATCH_LABEL).toBe('Resume match');
     // #349 H4: the toast names the button the player sees.
-    expect(MATCH_STILL_ON_TEXT).toBe('Your match is still on. Tap Resume match to carry on.');
     expect(MATCH_SAVED_TEXT).toBe('Match saved. Tap Resume match to carry on.');
     expect(MATCH_NOT_SAVED_TEXT).toBe("Couldn't save the match. It is still going.");
     expect(SKIPPING_EXIT_TEXT).toBe('Skipping to full time.');
     expect(HELD_WEEK_TEXT).toMatch(/still being played/);
-  });
-});
-
-describe('advance progress (N10.2)', () => {
-  it('labels the Advance button with the week of the season while a run is under way', () => {
-    expect(advanceProgressLabel(12)).toBe('Week 12 of 27…');
   });
 });
 
@@ -284,61 +262,6 @@ import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 import { screenLockReason } from '../../src/systems/unlocks';
 import { tickContracts } from '../../src/systems/economy';
-
-describe('HUD refresh during a multi-week advance', () => {
-  beforeEach(() => {
-    stubDocument(); bus.clear(); clearTickHooks(); clearHeldWeek();
-    createNewGame('Advance FC', 2);
-  });
-  afterEach(() => { clearHeldWeek(); clearTickHooks(); vi.unstubAllGlobals(); });
-
-  it('renders the latest state once per frame and clears progress as soon as the advance ends', async () => {
-    const frames = new Map<number, FrameRequestCallback>();
-    let frameId = 0;
-    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
-      frames.set(++frameId, draw);
-      return frameId;
-    });
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
-    const drawFrame = (): void => {
-      const queued = [...frames.values()];
-      frames.clear();
-      queued.forEach(draw => draw(0));
-    };
-    let release: (() => void) | undefined;
-    registerTickHook('many-changes', TICK_ORDER.match, ctx => {
-      setState({ money: 201_000 });
-      setState({ money: 203_000 });
-      release = ctx.hold?.();
-    }, { trials: true });
-
-    const runway = vi.fn((_state: GameState) => null);
-    const hud = createHud({ runwayWeeks: runway, onAdvanceWeek: () => {} });
-    const dock = hud.el as unknown as StubNode;
-    const advancing = advanceUntil({ kind: 'weeks', weeks: 4 }, async () => {});
-    try {
-      expect(release).toBeDefined();
-      expect(runway).toHaveBeenCalledTimes(1);
-      expect(frames.size).toBe(1);
-      expect(dock.hasAttribute('data-advancing')).toBe(true);
-      drawFrame();
-      expect(runway).toHaveBeenCalledTimes(2);
-      expect(runway.mock.lastCall?.[0]).toMatchObject({ money: 203_000 });
-      expect(dock.getAttribute('data-advancing')).not.toBeNull();
-
-      stopAdvance();
-      release!();
-      expect(await advancing).toMatchObject({ weeksPlayed: 1, stop: { kind: 'stopped' } });
-      expect(dock.getAttribute('data-advancing')).toBeNull();
-      expect(frames.size).toBe(0);
-    } finally {
-      stopAdvance();
-      release?.();
-      await advancing;
-      hud.destroy();
-    }
-  });
-});
 
 describe('the money tile in debt (N12.5, #607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Debt', 2); });

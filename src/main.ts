@@ -20,7 +20,7 @@ import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
-import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
+import { advanceInProgress, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
 import { advanceFromClub, createHud } from './ui/hud';
 import { initWeekSummary } from './ui/weekSummary';
@@ -72,7 +72,7 @@ import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
-import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
+import { askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
 import { initAudio, initAudioUi, soundStatus } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
@@ -337,8 +337,8 @@ async function boot(): Promise<void> {
   // when it first asked for a pause. Sleep once the loop has actually started
   // (#315). A later turn to portrait still sleeps from onBlock, above.
   sleepLoopIfPortrait(g, () => portraitBlocked);
-  // #338: neither advance takes a pending card's default unasked.
-  // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
+  // #338: Play Week asks before taking a pending card’s default.
+  // #370: commit any open Undo before asking for a decision.
   const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
   const advanceOneWeek = (): void => {
     commitUndo();
@@ -348,10 +348,6 @@ async function boot(): Promise<void> {
   createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,
-    onAdvanceUntil: (t) => {
-      commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
-    },
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
     onBoard: () => nav.open('staff'), // the objective at risk (#368)

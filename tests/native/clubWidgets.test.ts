@@ -77,7 +77,7 @@ describe('installClubWidgets', () => {
     setState({ squad: squad.map((p, i) => (i === 0 ? { ...p, injuredWeeks: 2 } : { ...p, injuredWeeks: 0 })) });
     await flush();
     expect(a.written[a.written.length - 1]!.injured).toMatchObject({ name: squad[0]!.name });
-    setState({ settings: { ...getState().settings, spendPointsMyself: true }, squad: getState().squad.map((p, i) => (i === 1 ? { ...p, unspentPoints: 3 } : { ...p, unspentPoints: 0 })) });
+    setState({ squad: getState().squad.map((p, i) => (i === 1 ? { ...p, unspentPoints: 3 } : { ...p, unspentPoints: 0 })) });
     await flush();
     expect(a.written[a.written.length - 1]!.points).toBe(3);
     expect(a.written).toHaveLength(3);

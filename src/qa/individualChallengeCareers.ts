@@ -29,7 +29,7 @@ import { currentSkillsCamp } from '../systems/playerAssignments';
 import { awayPlayerIds, clubReservations } from '../systems/playerAvailability';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
-  setSpendPointsMyself, spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
+  spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
 import type { AssignmentQARole } from './playerAssignments';
 import { advanceWeekAsTapped, checkState, emptyTally, measuredMatch, registerAllSystems, tallyNet } from './soak';
 
@@ -393,7 +393,6 @@ async function withChallengeCareerSlot<T>(useSlot: (saved: () => string) => Prom
   __setStorage(storage);
   __unlockSaves();
   setActiveSlot(SLOT);
-  setSpendMode('auto');
   try {
     return await useSlot(saved);
   } finally {
@@ -448,6 +447,7 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     report.roundTrips++;
   };
 
+  setSpendMode(mode);
   try {
     await preparePack(pack);
     const original = JSON.parse(text) as { version: number; settings: GameState['settings'] };
@@ -462,7 +462,6 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
       && !incoming.competitions.individualChallenges?.length && !incoming.competitions.assignments?.length,
     'source does not match its recorded pre-entry career');
     setState({ settings: { ...incoming.settings, difficulty } });
-    setSpendPointsMyself(mode === 'manual');
     requireThat(saveIfChanged(getState(), true), 'could not save the paired settings');
     registerAllSystems();
     report.matchSettings = measuredMatch();

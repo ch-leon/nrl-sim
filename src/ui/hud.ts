@@ -7,9 +7,7 @@ import { inTrials, seasonWeekLabel } from '../core/season';
 
 import { bus } from '../core/events';
 import { getState, type GameState, type Objective } from '../core/state';
-import type { AdvanceTarget } from '../core/advanceRules';
 import { weekHeld } from '../core/time';
-import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
 import { leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { RISK_WORD, ladderStanding, worstObjective, type ObjectiveRisk } from '../systems/board';
@@ -33,8 +31,6 @@ export interface HudOpts {
   onChooseLeague?: () => void;
   /** Called when the "Advance Week" button is clicked. Absent => button disabled. */
   onAdvanceWeek?: () => void;
-  /** Called from the "Advance Week" menu (#44). Absent => menu disabled. */
-  onAdvanceUntil?: (target: AdvanceTarget) => unknown;
   /** Called from the next-match chip (#350 H1). Absent => the chip is a plain readout. */
   onNextMatch?: () => void;
   /** Called from the money tile (#351 H2). Absent => the tile is a plain readout. */
@@ -48,13 +44,6 @@ export interface HudOpts {
   /** Weeks the balance lasts at this week's burn, null when the club is not losing money (#351 H2). */
   runwayWeeks?: (s: GameState) => number | null;
 }
-
-/** Entries in the "Advance Week" menu, in display order. */
-export const ADVANCE_MENU: readonly { label: string; target: AdvanceTarget }[] = [
-  { label: '×4 weeks', target: { kind: 'weeks', weeks: 4 } },
-  { label: 'To finals', target: { kind: 'finals' } },
-  { label: 'To season end', target: { kind: 'seasonEnd' } },
-];
 
 /** Handle to a mounted HUD. */
 export interface Hud {
@@ -234,10 +223,7 @@ export function decisionsBadgeLabel(n: number): string {
 
 const FLASH_MS = 450;
 
-/** What the HUD says when a multi-week advance throws mid-run (N10.2). */
-export const ADVANCE_FAILED_TEXT = 'The advance hit a problem and stopped.';
-
-/** What a tap on Advance Week (or its menu) says while the week is still finishing. */
+/** What a tap on Advance Week says while the week is still finishing. */
 export const HELD_WEEK_TEXT = 'The other matches are still being played; the week ends when they are in.';
 
 /** Advance Week's label while the player's own match is parked (Save & exit). */
@@ -252,22 +238,12 @@ export const MATCH_NOT_SAVED_TEXT = "Couldn't save the match. It is still going.
 /** Save & exit while Skip is waiting on the rest of the match. */
 export const SKIPPING_EXIT_TEXT = 'Skipping to full time.';
 
-/** What the ▾ menu says while that match is still on: it must not skip the week. */
-export const MATCH_STILL_ON_TEXT = 'Your match is still on. Tap Resume match to carry on.';
-
 /**
  * What a tap on Advance Week does. A parked live match resumes; a week held for
  * the rival round waits; otherwise the week advances.
  */
 export function clubAdvanceChoice(matchPending: boolean, weekStillHeld: boolean): 'resume' | 'wait' | 'advance' {
   if (matchPending) return 'resume';
-  if (weekStillHeld) return 'wait';
-  return 'advance';
-}
-
-/** What a ▾ pick does. The menu never skips a match that is still on. */
-export function clubMenuChoice(matchPending: boolean, weekStillHeld: boolean): 'match' | 'wait' | 'advance' {
-  if (matchPending) return 'match';
   if (weekStillHeld) return 'wait';
   return 'advance';
 }
@@ -282,14 +258,6 @@ export function weekStillFinishing(): boolean {
   if (!weekHeld()) return false;
   bus.emit('ui:notify', { text: HELD_WEEK_TEXT, kind: 'info' });
   return true;
-}
-
-/**
- * The Advance button's label while a multi-week advance runs (N10.2): the
- * season's current week. Pure — extracted for unit testing without the DOM.
- */
-export function advanceProgressLabel(week: number): string {
-  return `Week ${week} of ${WEEKS_PER_SEASON}…`;
 }
 
 /**
@@ -323,80 +291,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   const advanceBtn = button('', () => advanceFromClub(opts.onAdvanceWeek, opts.onChooseLeague), { class: 'nrl-dock-advance' });
   advanceBtn.setAttribute('data-hud', 'advance');
   advanceBtn.append(advanceLabel, advanceSub);
-  if (!opts.onAdvanceWeek) advanceBtn.disabled = true;
-
-  // #44: the ▾ split: multi-week advances in a menu over the dock's right end,
-  // closed by a pick, Escape or an outside tap.
-  const menuToggle = button('▾', () => setMenuOpen(menu.hidden), { class: 'nrl-hud-menu-toggle' });
-  menuToggle.setAttribute('aria-label', 'More advance options');
-  menuToggle.setAttribute('aria-haspopup', 'menu');
-  menuToggle.setAttribute('aria-expanded', 'false');
-  if (!opts.onAdvanceUntil) menuToggle.disabled = true;
-
-  const menu = el('div', { class: 'nrl-hud-menu', attrs: { role: 'menu', hidden: '' } },
-    ...ADVANCE_MENU.map(({ label, target }) => {
-      const item = button(label, () => {
-        setMenuOpen(false);
-        const choice = clubMenuChoice(playerMatchPending(), weekHeld());
-        if (choice === 'match') {
-          bus.emit('ui:notify', { text: MATCH_STILL_ON_TEXT, kind: 'info' });
-          return;
-        }
-        if (choice === 'wait') {
-          weekStillFinishing();
-          return;
-        }
-        const state = getState();
-        if (state.sacked) return;
-        if (leagueChoiceRequired(state)) { opts.onChooseLeague?.(); return; }
-        runAdvance(target);
-      }, { class: 'nrl-hud-menu-item' });
-      item.setAttribute('role', 'menuitem');
-      if (!opts.onAdvanceUntil) item.disabled = true;
-      return item;
-    }),
-  );
-
-  /** Start a multi-week advance; one that throws mid-run says so instead of failing silently. */
-  function runAdvance(target: AdvanceTarget): void {
-    void Promise.resolve()
-      .then(() => opts.onAdvanceUntil?.(target))
-      .catch((err: unknown) => {
-        console.error(err);
-        bus.emit('ui:notify', { text: ADVANCE_FAILED_TEXT, kind: 'danger' });
-      });
-  }
-
-  function setMenuOpen(open: boolean): void {
-    menu.hidden = !open;
-    menuToggle.setAttribute('aria-expanded', String(open));
-    if (open) {
-      document.addEventListener('pointerdown', onOutsidePointer, true);
-      document.addEventListener('keydown', onMenuKey, true);
-    } else {
-      document.removeEventListener('pointerdown', onOutsidePointer, true);
-      document.removeEventListener('keydown', onMenuKey, true);
-    }
-  }
-  function onOutsidePointer(e: Event): void {
-    // The menu sits beside the button group in the dock, not inside it: a tap on an item must reach it.
-    const t = e.target as Node;
-    if (!actions.contains(t) && !menu.contains(t)) setMenuOpen(false);
-  }
-  function onMenuKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') setMenuOpen(false);
-  }
-
-  // N10.2: while a multi-week advance runs, Stop takes the ▾'s place; the run
-  // finishes the week in hand and toasts "Stopped after n weeks".
-  const stopBtn = button('Stop', () => {
-    stopAdvance();
-    stopBtn.disabled = true;
-  }, { class: 'nrl-hud-stop' });
-  stopBtn.hidden = true;
-
-  const actions = el('div', { class: 'nrl-dock-play-group nrl-hud-actions' }, advanceBtn, menuToggle, stopBtn);
-  parts.play.replaceChildren(actions, menu);
+  parts.play.replaceChildren(el('div', { class: 'nrl-dock-play-group' }, advanceBtn));
   const root = parts.dock;
 
   // 3a, SuperCOOKED 20: the decisions card, top-left of the grounds: the count in an orange disc,
@@ -479,13 +374,13 @@ export function createHud(opts: HudOpts = {}): Hud {
     const chipInfo = nextMatchChip(s);
     advanceSub.textContent = playWeekSub(s);
     advanceBtn.title = chipInfo?.label ?? '';
-    renderAdvancing(s);
+    renderAdvance(s);
     renderChip(s);
   }
 
   /** The chips show on the bare grounds only: a sheet over them hides them (3a: one place to look). */
   function renderChip(s: GameState): void {
-    const showEvents = opts.onEvents && !advanceInProgress() && !activeScreen();
+    const showEvents = opts.onEvents && !activeScreen();
     const opportunities = showEvents ? eventOpportunities(s) : [];
     const missions = showEvents ? openMissionOffers(s) : [];
     events.hidden = opportunities.length === 0 && missions.length === 0;
@@ -499,7 +394,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     eventsDetail.textContent = first ? `${first.name} · ${first.detail}` : '';
     const strikeCount = s.cardWeek?.strikes.count ?? 0;
     const strikes = strikeCount > 0 ? `${strikeCount} ${strikeCount === 1 ? 'strike' : 'strikes'}` : '';
-    const board = opts.onBoard && !advanceInProgress() && !activeScreen() ? boardChip(s, runway)
+    const board = opts.onBoard && !activeScreen() ? boardChip(s, runway)
       ?? (strikes ? { title: 'Board', detail: '', label: 'Board', risk: 'on-track' } : null) : null;
     boardEl.hidden = !board;
     if (board) {
@@ -512,7 +407,7 @@ export function createHud(opts: HudOpts = {}): Hud {
       boardEl.setAttribute('aria-label', label);
       boardEl.title = label;
     }
-    const goal = !s.sacked && !advanceInProgress() && !activeScreen() && s.roguelite && academyGoalPinned() ? academyProgress(s) : null;
+    const goal = !s.sacked && !activeScreen() && s.roguelite && academyGoalPinned() ? academyProgress(s) : null;
     academy.hidden = !goal;
     if (goal) {
       const details: HTMLElement[] = [];
@@ -531,7 +426,7 @@ export function createHud(opts: HudOpts = {}): Hud {
       academy.replaceChildren(el('span', { class: 'nrl-home-events-title', text: 'Academy Club goal' }), ...details);
     }
     const list = opts.decisions?.(s) ?? [];
-    const on = !advanceInProgress() && list.length > 0 && !activeScreen();
+    const on = list.length > 0 && !activeScreen();
     chip.hidden = !on;
     chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden;
     if (!on) return;
@@ -540,54 +435,23 @@ export function createHud(opts: HudOpts = {}): Hud {
     chipTop.textContent = list[0] ? `${list[0].title}${list[0].note ? ` · ${list[0].note}` : ''}` : '';
   }
 
-  /** Progress and Stop while a multi-week advance runs; the usual controls after it. */
-  function renderAdvancing(s: GameState): void {
-    const on = advanceInProgress();
-    actions.toggleAttribute('data-advancing', on);
-    root.toggleAttribute('data-advancing', on);
-    if (on) setMenuOpen(false);
+  function renderAdvance(s: GameState): void {
     const challenge = !weekHeld() && challengeAdvanceProblem(s);
-    advanceLabel.textContent = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : PLAY_WEEK_LABEL).toUpperCase();
-    advanceSub.hidden = on;
+    advanceLabel.textContent = (playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : PLAY_WEEK_LABEL).toUpperCase();
     // #350 H1: a decision waiting shows on the button that would take its default.
-    advanceLabel.querySelector('.nrl-hud-alert')?.remove();
-    const waiting = on ? 0 : s.eventDeck.pending.length + Number(!!challenge);
+    const waiting = s.eventDeck.pending.length + Number(!!challenge);
     if (waiting > 0) {
       advanceLabel.append(el('span', {
         class: 'nrl-hud-alert', text: String(waiting), attrs: { 'aria-label': decisionsBadgeLabel(waiting), 'data-hud': 'decisions' },
       }));
     }
-    advanceBtn.disabled = on || !!s.sacked || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
-    menuToggle.disabled = !!s.sacked || leagueChoiceRequired(s) || !opts.onAdvanceUntil;
-    advanceBtn.classList.toggle('nrl-hud-progress', on);
-    menuToggle.hidden = on;
-    if (on && stopBtn.hidden) stopBtn.disabled = false;
-    stopBtn.hidden = !on;
+    advanceBtn.disabled = !!s.sacked || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
   }
 
   // Initial paint from the store.
   render(getState());
 
-  // A fast-forwarded week publishes several changes before the browser can paint.
-  // Draw the latest snapshot once per frame. The last notification is synchronous
-  // so Stop and the normal controls swap back as soon as the run ends.
-  let advanceFrame: number | null = null;
-  const cancelAdvanceRender = (): void => {
-    if (advanceFrame !== null) cancelAnimationFrame(advanceFrame);
-    advanceFrame = null;
-  };
-  const offState = bus.on('state:changed', (s) => {
-    if (advanceInProgress() && typeof requestAnimationFrame === 'function') {
-      if (!root.hasAttribute('data-advancing')) renderAdvancing(s);
-      advanceFrame ??= requestAnimationFrame(() => {
-        advanceFrame = null;
-        render(getState());
-      });
-      return;
-    }
-    cancelAdvanceRender();
-    render(s);
-  });
+  const offState = bus.on('state:changed', render);
   // Booked money still updates the balance and flash between full renders.
   const offMoney = bus.on('money:changed', ({ balance }) => renderMoney(balance));
   // Save & exit shows the club again without a state change; full time clears the
@@ -616,7 +480,6 @@ export function createHud(opts: HudOpts = {}): Hud {
   return {
     el: root,
     destroy() {
-      cancelAdvanceRender();
       offState();
       offMoney();
       offParked();
@@ -624,7 +487,6 @@ export function createHud(opts: HudOpts = {}): Hud {
       offScreen();
       offStarted();
       matchWatch?.disconnect();
-      setMenuOpen(false);
       if (flashTimer) clearTimeout(flashTimer);
       parts.status.replaceChildren();
       parts.play.replaceChildren();

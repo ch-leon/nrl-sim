@@ -158,18 +158,18 @@ describe('clubSnapshot', () => {
     expect(clubSnapshot(t)!.injured!.name).toBe('Zed');
   });
 
-  it('totals banked points only while the coach spends them himself', () => {
+  it('totals banked points for new and legacy careers', () => {
     const s = career(4);
     const banked = { ...s, squad: s.squad.map((p, i) => (i < 2 ? { ...p, unspentPoints: 2 } : p)) };
-    expect(clubSnapshot(banked)!.points).toBe(0);
-    const mine = { ...banked, settings: { ...banked.settings, spendPointsMyself: true } };
+    expect(clubSnapshot(banked)!.points).toBe(4);
+    const mine = { ...banked, settings: { ...banked.settings, spendPointsMyself: false } };
     expect(clubSnapshot(mine)!.points).toBe(4);
     expect(clubSnapshot({ ...mine, squad: mine.squad.map((p) => ({ ...p, unspentPoints: 0 })) })!.points).toBe(0);
   });
 
   it('holds no date, time or real-clock field', () => {
     const keys = (o: unknown): string[] => (o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).flatMap(([k, v]) => [k, ...keys(v)]) : []);
-    const snap = clubSnapshot({ ...hurt(career(9), 0, 2), settings: { ...career(9).settings, spendPointsMyself: true } })!;
+    const snap = clubSnapshot(hurt(career(9), 0, 2))!;
     expect(keys(snap).sort()).toEqual(['club', 'colors', 'injured', 'name', 'name', 'next', 'noMatch', 'opponent', 'opponentShort', 'others', 'points',
       'position', 'rounds', 'season', 'stage', 'stageShort', 'stars', 'v', 'venue', 'week', 'when'].sort());
     expect(JSON.stringify(snap)).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/);

@@ -158,7 +158,7 @@ const NAV_VIA = {
 const SQUAD_VIEW = { squad: 'list', lineup: 'pitch' };
 const SQUAD_SHEET = '.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])';
 
-/** The Squad header's ⋯, then one of its items (the game plan, the set plays, a training focus). */
+/** The Squad header's ⋯, then one of its items (the game plan or set plays). */
 export async function squadMenu(page, item) {
   if (!(await page.locator('.nrl-squad-more-tray').count())) await page.locator('.nrl-screen-region [data-squad-more]').tap();
   await page.locator(`.nrl-squad-more-tray ${item}`).tap();

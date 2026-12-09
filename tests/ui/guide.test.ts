@@ -11,9 +11,8 @@ import { PENALTY } from '../../src/match/league/penalties';
 import { BENCH } from '../../src/match/league/bench';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/league/presets';
 import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
-import { TRAINING_FOCUS } from '../../src/config';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
-import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, SET_TACKLES } from '../../src/config';
+import { BOARD, DIFFICULTY, ON_FIELD, PRIZE, SET_TACKLES } from '../../src/config';
 import { createNewGame, newCardWeek, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
@@ -39,12 +38,11 @@ describe('GUIDE_PAGES', () => {
     }
   });
 
-  it('the Tactics page (N11) names every preset in its chip words and quotes the training focus', () => {
+  it('the Tactics page (N11) names each preset and explains manual player development', () => {
     const tactics = GUIDE_PAGES.find((p) => p.id === 'tactics')!;
     const text = tactics.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
     for (const p of [...ATTACK_PRESETS, ...DEFENCE_PRESETS]) expect(text).toContain(`${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`);
-    expect(text).toContain(`×${TRAINING_FOCUS.ON}`);
-    expect(text).toContain(`×${TRAINING_FOCUS.OFF}`);
+    expect(text).toContain("Spend banked level points on the player’s Stats tab");
     expect(text).toContain('On the Pitch, open Roles to choose a starter as Captain or Goal-kicker.');
   });
 
@@ -96,7 +94,7 @@ describe('the Money page stays true to the economy', () => {
     expect(text).toContain('not an extra ticket payment');
   });
 
-  it('quotes the finals prize money, the board\'s grant, the fire-sale floor and its morale hit (N12.7)', () => {
+  it('quotes the finals prize money, the board\'s grant and the salary cap rules', () => {
     expect(text).toContain(`Finals prize money at the rollover: ${dollars(PRIZE.PER_FINALS_WEEK)} for every finals week played, `
       + `${dollars(PRIZE.GRAND_FINAL)} more for a grand final and ${dollars(PRIZE.PREMIERSHIP)} for the premiership.`);
     expect(text).toContain(`The board pays ${dollars(BOARD.GRANT_PER_MET)} for every objective met`);
@@ -106,7 +104,6 @@ describe('the Money page stays true to the economy', () => {
     expect(text).toContain('Salaries sit on the cap');
     const all = CLUB_PAGES.flatMap((p) => p.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`)).join(' ');
     expect(all).toContain(`Each one met pays ${dollars(BOARD.GRANT_PER_MET)} and +${BOARD.REP_PER_MET * 30} supporters.`);
-    expect(all).toContain(`the week the balance passes the -${dollars(-ECON.FORCED_SALE_FLOOR)} floor`);
   });
 });
 

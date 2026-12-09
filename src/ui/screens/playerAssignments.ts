@@ -1,13 +1,13 @@
 import { weekHeld } from '../../core/time';
-import { getState, type GameState, type Player, type PlayerStats, type TrainingFocus } from '../../core/state';
+import { getState, type GameState, type Player, type PlayerStats } from '../../core/state';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar, type CampRecord } from '../../data/playerAssignments';
 import { PROGRESSION } from '../../config';
 import { shownStats } from '../../data/player';
-import { applyCampAward, campTrainingFoci } from '../../systems/assignmentTraining';
+import { applyCampAward } from '../../systems/assignmentTraining';
 import { currentSkillsCamp, projectCampDeparture } from '../../systems/playerAssignments';
 import { captureCampAction, confirmCampAction } from '../../systems/playerAssignmentCommit';
 import { isSelectable, POSITION_SHORT, resolveLineup } from '../../systems/lineup';
-import { focusLabel, levelPointSpendMode } from '../../systems/training';
+import { focusLabel } from '../../systems/training';
 import { button, closeModal, el, openModal } from '../dom';
 
 type CampAction = Parameters<typeof captureCampAction>[0];
@@ -125,19 +125,14 @@ function developmentLimits(player: Player): HTMLElement {
     ...(stats.every(stat => stat.capped) ? [el('p', { text: 'All shown stats are at their ceilings. Earned points stay banked while there is no room to spend.' })] : []));
 }
 
-function development(state: GameState, camp: CampRecord, player: Player, focus: TrainingFocus | null, projected: CampProjection): HTMLElement {
-  const mode = levelPointSpendMode(state.settings.spendPointsMyself);
+function development(state: GameState, camp: CampRecord, player: Player, projected: CampProjection): HTMLElement {
   const clubFocus = state.training?.focus ?? 'balanced';
-  const { receipt } = applyCampAward(player, { mode, clubFocus, ...(focus === null ? {} : { campFocus: focus }) });
+  const { receipt } = applyCampAward(player, { mode: 'manual', clubFocus });
   const appearance = projected.role === 'starter' ? PROGRESSION.STARTER_XP : projected.role === 'bench' ? PROGRESSION.BENCH_XP : 0;
-  const focusText = focus === null ? 'your club training focus at return' : `the ${focusLabel(focus)} focus`;
-  const spend = mode === 'manual'
-    ? `You spend level points manually. Camp banks the points. If you switch to automatic spending before return, it uses ${focusText}.`
-    : `Uses ${focusText}. Points can go to other shown stats when the target reaches its ceiling.`;
   return el('div', { class: 'nrl-camp-development' },
     el('p', { text: `${camp.rules.baseXp} base XP · ${number(receipt.effectiveXp)} XP expected for ${player.name} at current age and traits, without home-facility XP bonuses.` }),
     el('p', { text: `Replaces ${PROGRESSION.WEEKLY_XP} base club training XP. Staying would also give ${appearance} base appearance XP in this role, before match moments and training bonuses.` }),
-    el('p', { text: `At your current settings, ${receipt.newPoints} new level points and ${receipt.bankedAfter} points remaining after spending are expected. ${spend}` }),
+    el('p', { text: `Camp will bank an estimated ${receipt.newPoints} new level points (${receipt.bankedAfter} total). Spend them on the player page.` }),
     developmentLimits(player));
 }
 
@@ -159,7 +154,6 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
   const content = el('div', { class: 'nrl-camp-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': title.id, 'data-camp-dialog': '' } },
     el('div', { class: 'nrl-camp-head' }, title, dismiss), detail, footer);
   let playerId = '';
-  let focus: TrainingFocus = 'balanced';
   let review: { action: CampAction; selection: Selection } | null = null;
 
   function focusControl(attr: string): void {
@@ -182,7 +176,6 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
     const result = confirmCampAction(selection);
     if (result.ok && action.kind === 'cancel') {
       playerId = '';
-      focus = 'balanced';
     }
     render(result.ok ? (action.kind === 'book' ? 'Camp booking saved.' : 'Camp booking cancelled.') : result.message);
     detail.focus();
@@ -233,7 +226,6 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         ? 'The camp is underway. The player returns after this week settles.'
         : `Free cancellation before departure. The club rechecks fitness and cover when Week ${rules.departureWeek} starts.` })] : [])));
 
-    const manual = levelPointSpendMode(state.settings.spendPointsMyself) === 'manual';
     const participant = state.squad.find(p => p.id === (booking?.participantId ?? playerId));
     if (open && !review) {
       const eligible = state.squad.filter(p => isSelectable(p)).sort((a, b) => a.name.localeCompare(b.name));
@@ -242,7 +234,6 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         ...eligible.map(p => ({ value: p.id, label: `${p.name} · ${POSITION_SHORT[p.position]}` })),
       ], id => {
         playerId = id;
-        focus = 'balanced';
         render();
         focusControl('data-camp-player');
       }));
@@ -251,9 +242,6 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
     const projected = participant && camp.status !== 'away' && (open || booking)
       ? projectCampDeparture(state, { participantId: participant.id }, rules.departureWeek) : null;
     if (participant && projected) {
-      const targets = campTrainingFoci(participant);
-      if (!targets.includes(focus)) focus = 'balanced';
-      const shownFocus = booking ? booking.focus : manual ? null : focus;
       const today = resolveLineup(state.lineup, state.squad);
       const role = today.starters.some(p => p?.id === participant.id) ? 'starter'
         : today.bench.some(p => p.id === participant.id) ? 'bench' : 'reserve';
@@ -266,13 +254,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         el('p', { text: coverText(projected) }),
         ...(fatigue ? [fatigue] : []),
         ...(projected.reason ? [el('p', { class: 'nrl-camp-risk', text: projected.reason })] : []),
-        ...(open && !manual && !review ? [choice('Camp focus', 'data-camp-focus', focus,
-          targets.map(target => ({ value: target, label: focusLabel(target) })), next => {
-            focus = next;
-            render();
-            focusControl('data-camp-focus');
-          })] : []),
-        development(state, camp, participant, shownFocus, projected)));
+        development(state, camp, participant, projected)));
     }
 
     if (review) {
@@ -290,7 +272,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
       }), confirmButton);
     } else if (open) {
       const next = control('Review booking', 'data-camp-review', () => {
-        if (participant) inspect({ kind: 'book', participantId: participant.id, focus: manual ? null : focus });
+        if (participant) inspect({ kind: 'book', participantId: participant.id, focus: null });
       }, true);
       next.disabled = !participant || !projected || !!projected.reason;
       actions.append(next);

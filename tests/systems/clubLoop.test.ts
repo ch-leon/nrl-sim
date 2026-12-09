@@ -97,7 +97,7 @@ describe('the buildings’ XP bonus', () => {
   it('the weekly hook gives a Card Week squad what it gave before, and a League squad no bonus', () => {
     for (const [s, facilities] of [[league({ cardWeek: newCardWeek(5) }), buildings], [league(), []]] as const) {
       loadState(s);
-      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced', s.settings.spendPointsMyself === true));
+      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced'));
       applyTraining(getState());
       expect(getState().squad).toEqual(expected);
     }

@@ -116,17 +116,18 @@ describe('League career presentation', () => {
 
 
 describe('League choice HUD routing', () => {
-  it('reopens choice from Play, blocks fast-forward, then returns to Play after acceptance', () => {
+  it('reopens choice from Play, then returns to Play after acceptance', () => {
     const s = state(); s.competitions!.leagueCareer!.phase = 'initial-choice'; setState(s);
     const choose = vi.fn(), advance = vi.fn();
-    const hud = createHud({ onChooseLeague: choose, onAdvanceWeek: advance, onAdvanceUntil: vi.fn() });
+    const hud = createHud({ onChooseLeague: choose, onAdvanceWeek: advance });
     const body = document.body as unknown as StubNode;
     const play = body.querySelector('[data-hud="advance"]')!;
     expect(play.words()).toContain('CHOOSE LEAGUE');
-    expect(body.querySelector('.nrl-hud-menu-toggle')!.disabled).toBe(true);
+    expect(body.querySelector('.nrl-hud-menu-toggle')).toBeNull();
     play.click(); expect(choose).toHaveBeenCalledTimes(1); expect(advance).not.toHaveBeenCalled();
     s.competitions!.leagueCareer!.phase = 'active'; setState(s);
     expect(play.words()).toContain('PLAY WEEK');
+    expect(body.querySelector('.nrl-hud-menu-toggle')).toBeNull();
     expect(body.querySelector('[data-hud="week"]')!.textContent).toContain('/5');
     play.click(); expect(advance).toHaveBeenCalledTimes(1);
     hud.destroy();

@@ -277,7 +277,7 @@ function toastReport(page, avoid, safe, tappable = true) {
  * the decisions and board chips, a sheet's header row or a dialog's ✕. The lane sits just above the
  * dock (Broadcast Quiet), so it may lie over the foot of an open sheet's list.
  */
-const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '[data-decisions-chip]:not([hidden])', '.nrl-board-chip:not([hidden])', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
+const CLUB_AVOID = ['.nrl-dock', '.nrl-nav-sheet:not([hidden])', '[data-decisions-chip]:not([hidden])', '.nrl-board-chip:not([hidden])', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
 /** …and in a match: the score bug, the stats, the commentary line or full log, and every control. */
 const MATCH_AVOID = ['.nrl-mo-scoreboard', '.nrl-mo-statsheet', '.nrl-mo-strip', '.nrl-mo-full', '.nrl-mo-tackle', '.nrl-mo-bar [data-coach]', '.nrl-mo-controls', '.nrl-mo-calls', '.nrl-mo-replay'];
 /** The burst the check fires: a problem, a routine stop, good news, a confirmation. */
@@ -733,29 +733,12 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     if (s) out.push(`${s} card(s) still pending after answering`);
     return out;
   });
-  // The ▾ menu's long runs confirm first (#350 H3); Cancel plays nothing.
-  await step('advance-long-confirm', async (rec) => {
-    await closeAll();
-    await page.keyboard.press('Escape');
-    const week = await page.evaluate(() => window.__nrlState().week);
-    await tap('.nrl-hud-menu-toggle');
-    await page.locator('.nrl-hud-menu-item', { hasText: 'To season end' }).tap();
-    await page.waitForSelector('[data-advance-confirm]');
-    // The confirm dialog (01): the title is the question, its line the rest.
-    const q = `${(await page.locator('[data-advance-confirm] h2').textContent()).trim()} ${(await page.locator('[data-advance-confirm] .nrl-confirm-line').textContent()).trim()}`;
-    rec.notes.push(`"${q}"`);
-    const out = await check(rec, { box: '.nrl-confirm-modal', rows: '[data-confirm-advance]', primary: ['[data-confirm-advance]'], exit: '[data-confirm="no"]' }, null);
-    if (!/^Play \d+ weeks\? It stops for decisions\.$/.test(q)) out.push(`the confirm asks "${q}"`);
-    await page.locator('[data-advance-confirm] .nrl-btn', { hasText: 'Cancel' }).tap();
-    await page.waitForTimeout(400);
-    if (await page.evaluate(() => !!document.querySelector('.nrl-dock[data-advancing]'))) out.push('Cancel started the run');
-    if ((await page.evaluate(() => window.__nrlState().week)) !== week) out.push('Cancel moved the week');
-    return out;
-  });
   // The match's cards (#341, #348): the half-time card, the pause sheet and the calls list
   // each hold the match with every action on screen and uncovered, and the Replay try
   // chip hides under them and comes back after.
   await step('match-cards', async (rec) => {
+    await closeAll();
+    await page.keyboard.press('Escape');
     await page.locator('.nrl-dock [data-hud="advance"]').tap();
     await page.waitForSelector('.nrl-mo-controls', { timeout: 30000 });
     const out = [];

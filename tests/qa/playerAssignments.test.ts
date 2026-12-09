@@ -7,8 +7,8 @@ const pairs = [
   { pack: 'au', difficulty: 'normal', role: 'starter', mode: 'auto' },
   { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'auto' },
   { pack: 'uk', difficulty: 'hard', role: 'reserve', mode: 'auto' },
-  { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'saved-manual' },
-  { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'qa-manual' },
+  { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'manual' },
+  { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'manual' },
 ] satisfies { pack: 'au' | 'uk'; difficulty: 'easy' | 'normal' | 'hard'; role: AssignmentQARole; mode: AssignmentQAMode }[];
 
 describe('production Skills Camp QA', () => {

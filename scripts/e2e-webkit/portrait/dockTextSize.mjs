@@ -281,20 +281,19 @@ export async function runDockTextSize(browser) {
     }
     await page.evaluate(() => window.__nrlNotify({ text: 'Dock layout test news', kind: 'info' }));
     // The longest PLAY WEEKs there are, beside the widest tab (OFFICE ▴ with its count): a parked match
-    // with decisions waiting and a long opponent, and a run of weeks with STOP. The sub-line gives way
+    // with decisions waiting and a long opponent, and a long fixture subtitle. The sub-line gives way
     // first, then (RESUME MATCH at Larger, 16px short at 667) tab labels ellipsize, noted: nothing
     // overlaps or leaves the screen, every tab stays 44px, PLAY WEEK's label stays whole. A plain
     // PLAY WEEK with a long opponent cuts no tab. Both #738 cases plant the same opponent
     // text so the subtitle has to give up room every time.
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
-    for (const [name, label, sub, stop, cut, staff = false] of [
-      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false],
-      ['larger-resume', 'RESUME MATCH ▸<span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
-      ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
+    for (const [name, label, sub, cut, staff = false] of [
+      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false],
+      ['larger-resume', 'RESUME MATCH ▸<span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', true],
       // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
       // long opponent regardless of the current career's draw, with no label cuts allowed.
       ...(W === 667 && H === 375
-        ? [['larger-long-opponent-staff', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false, true]]
+        ? [['larger-long-opponent-staff', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, true]]
         : []),
     ]) {
       await step(name, async (rec) => {
@@ -304,14 +303,11 @@ export async function runDockTextSize(browser) {
           await press('.nrl-nav-sheet [data-screen="staff"]');
           await page.waitForSelector('.nrl-screen-region[data-screen-key="staff"]');
         }
-        await page.evaluate(([label, sub, stop]) => {
+        await page.evaluate(([label, sub]) => {
           document.querySelector('.nrl-dock-advance-label').innerHTML = label;
           const s = document.querySelector('.nrl-dock-advance-sub');
           s.textContent = sub;
-          s.hidden = stop;
-          document.querySelector('.nrl-hud-menu-toggle').hidden = stop;
-          document.querySelector('.nrl-hud-stop').hidden = !stop;
-        }, [label, sub, stop]);
+        }, [label, sub]);
         await page.waitForTimeout(300);
         await page.evaluate(() => document.fonts.ready);
         const d = await dockProblems(page, 'office', safe, cut);
@@ -319,9 +315,9 @@ export async function runDockTextSize(browser) {
           if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
             d.problems.push("Staff & Board's tile isn't marked");
           }
-          const menu = await page.locator('.nrl-hud-menu-toggle').boundingBox();
-          if (!menu || Math.round(menu.width * 100) < 4400 || Math.round(menu.height * 100) < 4400) {
-            d.problems.push('PLAY WEEK menu is missing or smaller than 44×44px');
+          const play = await page.locator('[data-hud="advance"]').boundingBox();
+          if (!play || Math.round(play.width * 100) < 4400 || Math.round(play.height * 100) < 4400) {
+            d.problems.push('PLAY WEEK is missing or smaller than 44×44px');
           }
           const elided = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
             s.textContent === 'v Woolloomooloo · away' && s.scrollWidth > s.clientWidth && getComputedStyle(s).textOverflow === 'ellipsis');

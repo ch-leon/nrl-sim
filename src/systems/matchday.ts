@@ -255,7 +255,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: applyMatchXp(applyMatchStats(getState().squad, sim.events, PLAYER_ID, playedIds, getState().season, participantIds),
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus, getState().settings.spendPointsMyself === true),
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus),
   });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);

@@ -1,8 +1,7 @@
 vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/png;base64,face' }));
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
-  advanceAsk, advancesLeft, decisionViews, deadlineText, keepAdvancingLabel, longAdvanceQuestion, pendingDecisionCount,
-  CONFIRM_SPAN, decisionCard,
+  advanceAsk, advancesLeft, decisionViews, deadlineText, pendingDecisionCount, decisionCard,
 } from '../../src/ui/decisions';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import { absWeek, plantPending } from '../../src/systems/events';
@@ -105,26 +104,6 @@ describe('advanceAsk (#338)', () => {
     expect(advanceAsk(getState(), 22)!.proceed).toBe('Take the defaults and advance');
   });
 
-  it('says how long a run past ×4 weeks is, since it stands in for the long-run confirm (#350 H3)', () => {
-    plantPending('fanDay');
-    expect(advanceAsk(getState(), 1)!.question).toBeNull();
-    expect(advanceAsk(getState(), CONFIRM_SPAN)!.question).toBeNull();
-    expect(advanceAsk(getState(), 22)!.question).toBe('Play 22 weeks? It stops for decisions.');
-  });
-});
-
-describe('long advances (#350 H3) and Keep advancing (N4)', () => {
-  it('confirms runs longer than ×4 weeks', () => {
-    expect(longAdvanceQuestion(CONFIRM_SPAN)).toBeNull();
-    expect(longAdvanceQuestion(22)).toBe('Play 22 weeks? It stops for decisions.');
-  });
-
-  it('labels what is left of the run', () => {
-    expect(keepAdvancingLabel({ kind: 'weeks', weeks: 3 })).toBe('Keep advancing (3 weeks)');
-    expect(keepAdvancingLabel({ kind: 'weeks', weeks: 1 })).toBe('Keep advancing (1 week)');
-    expect(keepAdvancingLabel({ kind: 'finals' })).toBe('Keep advancing to finals');
-    expect(keepAdvancingLabel({ kind: 'seasonEnd' })).toBe('Keep advancing to season end');
-  });
 });
 
 // Render the actual card, retaining all existing choice callbacks.

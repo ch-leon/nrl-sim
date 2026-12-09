@@ -62,7 +62,7 @@ async function startLeague(seed = 874, cardWeek = true, bookCamp = false) {
   if (bookCamp) {
     const camp = currentSkillsCamp(state)!;
     const booked = changeCampBooking(state, camp.id, camp.revision, {
-      kind: 'book', participantId: state.lineup.starters[3]!, focus: 'balanced',
+      kind: 'book', participantId: state.lineup.starters[3]!, focus: null,
     });
     if (!booked.ok) throw new Error(booked.message);
     state = booked.state;

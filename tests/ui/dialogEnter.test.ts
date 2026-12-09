@@ -99,14 +99,6 @@ describe('the entrance rules (#606)', () => {
     expect(card.slice(0, card.indexOf('}'))).toContain('animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);');
   });
 
-  it('the ▾ menu comes out of its button: bottom right, the same fade and scale', () => {
-    const menu = CSS.slice(CSS.indexOf('\n.nrl-hud-menu {'), CSS.indexOf('.nrl-hud-menu[hidden]'));
-    expect(menu).toContain('transform-origin: bottom right;');
-    expect(menu).toContain('animation: nrl-fade-in var(--nrl-dur-fast) var(--nrl-ease-out), nrl-pop-in var(--nrl-dur-fast) var(--nrl-ease-out);');
-    // Shown and hidden by display, which starts the entrance again and makes closing a cut.
-    expect(CSS).toContain('.nrl-hud-menu[hidden] { display: none; }');
-  });
-
   it("Office's dim fades in with its sheet", () => {
     const dim = CSS.slice(CSS.indexOf('\n.nrl-office-dim {'), CSS.indexOf('.nrl-office-dim[hidden]'));
     expect(dim).toContain('animation: nrl-fade-in var(--nrl-dur-sheet) var(--nrl-ease-out);');

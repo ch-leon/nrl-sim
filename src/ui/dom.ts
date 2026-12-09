@@ -1104,7 +1104,7 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
 .nrl-dock-advance { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 16px; max-width: 15rem; }
 .nrl-dock-advance-label { font-family: var(--nrl-f-label); font-size: 1.1875rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
 /* One line (#344): it may break anywhere, so its narrowest is a letter and PLAY WEEK's narrowest is its
-   label; shrinking stops there and nothing runs under ▾. What doesn't fit is cut at a word. */
+   label; shrinking stops there. What doesn't fit is cut at a word. */
 .nrl-dock-advance-sub {
   display: block;
   max-height: 1.3em;
@@ -1121,12 +1121,6 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
   line-height: 1.3;
 }
 .nrl-dock-advance-sub:empty, .nrl-dock-advance-sub[hidden] { display: none; }
-/* 44 wide, a finger's width on every phone (#371, from #381's check: it was 40, and 34 at 667). */
-.nrl-btn.nrl-hud-menu-toggle { width: 44px; min-width: 44px; padding: 0; font-size: 0.875rem; border-left: 1px solid rgba(11, 18, 32, 0.25); }
-.nrl-btn.nrl-hud-stop { width: auto; padding: 0 14px; border-left: 1px solid rgba(11, 18, 32, 0.25); font-size: 1rem; }
-.nrl-hud-stop[hidden], .nrl-hud-menu-toggle[hidden] { display: none; }
-/* N10.2: while a multi-week advance runs the button is a progress line, not a faded button. */
-.nrl-dock-play-group > .nrl-btn.nrl-hud-progress:disabled { opacity: 1; cursor: default; }
 /* #350 H1: decisions waiting, a count on the play button (the chip top-left says what they are). */
 .nrl-hud-alert {
   display: inline-block;
@@ -1142,30 +1136,6 @@ button.nrl-dock-statusbox:focus-visible { outline: 2px solid var(--nrl-accent); 
   text-align: center;
   vertical-align: 2px;
 }
-/* #44: the ▾ menu: multi-week advances, over the dock's right end. */
-.nrl-hud-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  z-index: 11;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 11rem;
-  padding: 6px;
-  background: var(--nrl-navy);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray);
-  /* #606: out of the ▾ under its bottom right corner. It is shown by taking [hidden] off, which
-     starts the entrance again each time; closing is a cut. */
-  transform-origin: bottom right;
-  animation: nrl-fade-in var(--nrl-dur-fast) var(--nrl-ease-out), nrl-pop-in var(--nrl-dur-fast) var(--nrl-ease-out);
-}
-.nrl-hud-menu[hidden] { display: none; }
-.nrl-hud-menu-item { width: 100%; text-align: left; }
-/* #350: the menu rises into the screen region, so while it is open the dock goes above a
-   region dialog (100): over a decision card, a tap on ×4 weeks must not answer it. */
-.nrl-dock-wrap:has(.nrl-hud-menu:not([hidden])) { z-index: 101; }
 /* In debt on a phone (#607) the tag made the status block half as wide again and the tabs paid for it:
    "SQUA… LEAG…" at 667, and inside the notch's insets at 844 too. The red, minus-signed balance says
    it on screen; the tag stays in the tile's text for screen readers (#239). To 960px: an iPhone at 956. */

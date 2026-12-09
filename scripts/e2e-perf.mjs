@@ -4,18 +4,14 @@
 // make or break play on a phone:
 //   load → title screen; Start → grounds (BootScene paints what the first frame needs); a week
 //   advance (the hand-off to the match scene, then Skip to full time and Back to
-//   Club); ×4 advances (the tick pipeline, per week); "to finals" and "to season
-//   end" (the rollover); the frame rate on the grounds; and the bundle size.
+//   Club); the frame rate on the grounds; and the bundle size.
 //   Between the hand-off and Skip, the match plays at its default ×4 for MATCH_WATCH_MS
 //   and the longest frame is read (N15.3: kicks going wide, the trail, the view's layers;
 //   the plan's goal is no frame over 100 ms).
 // Clicks are dispatched from inside the page and timed with performance.now(), so
 // a synchronous handler (the week tick) is measured on its own, without the test
-// driver's overhead; the async moments (scene hand-offs, the first paint, and since
-// N10.2 the multi-week advance, which yields between weeks) are timed from the
-// click to the condition. One "to finals" run also times a tap on the League tab made
-// while it is under way, from the touch's timestamp to its click handler. Writes
-// e2e-output/perf/perf.json and prints a markdown table (the budget rows in
+// driver's overhead. Async moments are timed from the click to the next screen.
+// Writes e2e-output/perf/perf.json and prints a markdown table (the budget rows in
 // docs/status/2026-10-qa.md come from it).
 //
 // Each moment also gets its longest main-thread block: the longest Long Task
@@ -46,8 +42,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { bundleSize, reportBundle } from './bundle-size.mjs';
-import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
-import { weeksAdvanced } from './e2e-week-count.mjs';
+import { ADVANCE_PROMPTS, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -198,126 +193,11 @@ const clickTimed = async (selector, { nth = 0, text } = {}) => {
   return ms;
 };
 
-/**
- * Set when an advance has ended (Back to Club, each run): the weekly summary card
- * (#368, src/ui/weekSummary.ts) is due. It opens in the shared dialog region once
- * the club is back and nothing is in its way (a decision card, a sheet), up to one
- * 400 ms poll later, and its backdrop takes every tap meant for the chip or the dock.
- */
-let summaryDue = false;
-
-/**
- * Close every dialog-region modal that is not a decision card, and wait until its
- * backdrop is gone: before any tap on the decisions chip or the dock, and before each
- * timed advance, so a run starts from the bare grounds and the mid-run tap probe hits
- * the League tab. Never inside a timed moment. With the summary due and no decision
- * card up, it is waited for first (it opens a task after the club is back).
- */
-async function clearDialogs() {
-  const card = page.locator('.nrl-event-card');
-  if (summaryDue && !(await card.count())) {
-    const shown = await page.locator('[data-week-summary]').waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false);
-    if (!shown) { log('  (no weekly summary after the advance)'); summaryDue = false; }
-  }
-  const region = page.locator('.nrl-modal-backdrop.nrl-dialog-region').filter({ hasNot: card });
-  for (let i = 0; i < 5; i++) {
-    if (!(await region.count())) return;
-    const backdrop = region.first();
-    // Held by handle: the wait below is for this backdrop, not whatever opens next.
-    const handle = await backdrop.elementHandle();
-    const kind = await backdrop.locator('.nrl-modal').first().getAttribute('class').catch(() => null);
-    // The weekly summary's Close, else the modal's ✕ or Close, else the backdrop itself (it closes on a tap).
-    const summary = backdrop.locator('[data-summary-close]');
-    const close = backdrop.locator('.nrl-screen-x').or(backdrop.getByRole('button', { name: /^close$/i }));
-    if (await summary.count()) await summary.first().tap();
-    else if (await close.count()) await close.first().tap();
-    else await backdrop.tap({ position: { x: 4, y: 4 } });
-    await page.waitForFunction((el) => !el.isConnected, handle, { timeout: 10000 });
-    await handle.dispose();
-    log(`  (closed ${kind ?? 'a dialog'} before the next tap)`);
-    if (kind?.includes('nrl-summary-modal')) summaryDue = false;
-  }
-  throw new Error('a dialog-region modal kept reopening');
-}
-
-/** Answer every waiting decision card (choice 0) so a multi-week advance can run. */
-async function answerCards() {
-  await clearDialogs();
-  const s = await state();
-  if (!s?.pendingDecisions) return 0;
-  // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, Office → News's one-row banner (#345).
-  // An advance stopped for a card may have opened it already.
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
-  if (await page.locator('.nrl-event-card').count()) { /* the card is up */ } else if (await chip.count()) await chip.first().tap();
-  else {
-    await page.locator('.nrl-nav [data-nav-more]').tap();
-    await page.locator('.nrl-nav-sheet .nrl-btn[data-screen="news"]').tap();
-    await page.locator('[data-decisions-open]').tap();
-  }
-  await page.waitForSelector('.nrl-event-card');
-  let n = 0;
-  while (await page.locator('.nrl-event-card').count()) {
-    await page.locator('.nrl-event-card >> nth=0 >> [data-event-choice="0"]').tap();
-    n++;
-    await wait(100);
-  }
-  await page.evaluate(() => { for (const b of document.querySelectorAll('.nrl-modal .nrl-btn')) if (/^(close|✕)$/i.test(b.textContent?.trim() ?? '')) { b.click(); break; } });
-  await wait(150);
-  // The weekly summary waited behind the cards: it opens now.
-  await clearDialogs();
-  return n;
-}
-
-/**
- * One multi-week advance (menu index 0 = ×4, 1 = to finals, 2 = to season end).
- * Since N10.2 the run yields a frame between weeks, so this times the click to the
- * end of the run (the dock drops data-advancing); the moment's block column is the
- * longest week. With `probe`, a tap on the League tab while the run is under way is
- * timed to its screen (the page answering mid-run) and the progress line read.
- * Returns { ms, weeks, tapMs?, label? }.
- */
-async function advance(index, { probe = false } = {}) {
-  const before = await state();
-  await clickTimed('.nrl-hud-menu-toggle');
-  const t0 = Date.now();
-  await clickTimed('.nrl-hud-menu-item', { nth: index });
-  await passAdvancePrompts(page, (prompt) => prompt.tap(), before);
-  let tapMs, label, probeMs = 0;
-  // Read the progress line in the same breath as checking the run is still going.
-  const running = probe ? await page.evaluate(() => (document.querySelector('.nrl-dock[data-advancing]') ? document.querySelector('.nrl-dock-advance-label')?.textContent?.trim() || 'running' : null)) : null;
-  if (running !== null) {
-    const p0 = Date.now();
-    label = running;
-    // Timed inside the page, from the touch's own timestamp to its click handler:
-    // the driver's tap() waits for two steady frames, and a frame now holds a week.
-    const box = await page.locator('.nrl-nav .nrl-btn[data-screen="fixtures"]').boundingBox();
-    await page.evaluate(() => {
-      window.__nrlTapDelay = undefined;
-      document.addEventListener('click', (e) => { window.__nrlTapDelay = Math.round(performance.now() - e.timeStamp); }, { capture: true, once: true });
-    });
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForFunction(() => window.__nrlTapDelay !== undefined, null, { polling: 50, timeout: 60000 });
-    tapMs = await page.evaluate(() => window.__nrlTapDelay);
-    await page.waitForSelector('.nrl-screen-region');
-    await page.screenshot({ path: join(OUT, 'advancing.png') });
-    probeMs = Date.now() - p0; // the probe's own driver time is not the run's
-  }
-  await page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 240000 });
-  const ms = Date.now() - t0 - probeMs;
-  // A sheet has no ✕ (Broadcast Quiet): CLUB in the dock closes the League sheet the probe opened.
-  if (probe) await page.evaluate(() => document.querySelector('.nrl-nav [data-nav-home]')?.click());
-  const after = await state();
-  const weeks = weeksAdvanced(before, after);
-  if (weeks > 0) summaryDue = true;
-  return { ms, weeks, ...(tapMs !== undefined ? { tapMs, label } : {}) };
-}
-
 async function run() {
   const browser = await chromium.launch({ executablePath: CHROMIUM, args: ['--use-gl=swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true, isMobile: true });
-  // CDP throttling slows the page but not a Worker (QA finding 11, #216). From N10.3 the
-  // fast-forwarded match plays in one, so each Worker reply is held back (throttle − 1) ×
-  // the Worker's own time: its wall time is ×throttle like the page's.
+  // CDP throttling does not reach Workers. Delay each reply by (throttle − 1) ×
+  // the Worker’s own time to approximate the same throttle.
   await ctx.addInitScript((throttle) => {
     const Base = window.Worker;
     if (!Base || throttle <= 1) return;
@@ -481,81 +361,6 @@ async function run() {
     await clickTimed('.nrl-mo-ft [data-back-to-club]');
     await page.waitForFunction(() => document.querySelector('body:not(.nrl-match-active) .nrl-dock [data-hud="advance"]') && window.__nrlGame?.scene.isActive('Grounds'));
   });
-  summaryDue = true; // the week's summary opens now the club is back
-  await toastsGone();
-
-  // ×4 advances: the tick pipeline per week (stops early on cards and injuries, so
-  // the weeks covered are counted and a per-week figure reported).
-  let msSum = 0, weekSum = 0;
-  for (let i = 0; i < 3; i++) {
-    await answerCards();
-    await timed(`×4 advance #${i + 1}`, async () => {
-      const a = await advance(0);
-      msSum += a.ms; weekSum += a.weeks;
-      return { ms: a.ms, notes: `${a.weeks} week${a.weeks === 1 ? '' : 's'}` };
-    });
-    await toastsGone();
-  }
-  const perWeek = weekSum ? Math.round(msSum / weekSum) : null;
-  result.timings['tick per week (×4 advances)'] = { ms: perWeek, notes: `${weekSum} weeks in ${msSum} ms` };
-  log(`${String(perWeek).padStart(6)} ms  tick per week (×4 advances)`);
-
-  // A League season's finals and rollover follow its saved calendar. Closing
-  // the final interval holds on the same week number until a league is chosen.
-  const firstFinalsWeek = clubFinalsWeek(await state());
-  const choosingLeague = (s) => s.competitions?.leagueCareer?.phase === 'next-season-choice';
-  let guard = 0;
-  let probed = false;
-  while ((await state()).week < firstFinalsWeek && guard++ < 30) {
-    await answerCards();
-    await timed(`to finals (call ${guard})`, async () => {
-      // The first call that runs more than a week also checks the page answers a tap mid-run.
-      const a = await advance(1, { probe: !probed });
-      if (a.tapMs !== undefined) {
-        probed = true;
-        result.timings['tap mid-advance (touch to its handler)'] = { ms: a.tapMs, notes: `progress line read "${a.label}"` };
-      }
-      return { ms: a.ms, notes: `${a.weeks} weeks, now week ${(await state()).week}` };
-    });
-    await toastsGone();
-  }
-  if ((await state()).week < firstFinalsWeek) throw new Error('did not reach the saved League finals');
-  guard = 0;
-  let rolloverCall = null;
-  for (let before = await state(); before.season === 1 && !choosingLeague(before) && guard++ < 10; before = await state()) {
-    await answerCards();
-    const name = `to season end (call ${guard})`;
-    const ms = await timed(name, async () => {
-      const a = await advance(2);
-      return { ms: a.ms, notes: `${a.weeks} weeks` };
-    });
-    const after = await state();
-    if (choosingLeague(after)) rolloverCall = { ms, weeks: weeksAdvanced(before, after) };
-    await toastsGone();
-  }
-  if (rolloverCall && perWeek) {
-    const est = Math.max(0, rolloverCall.ms - (rolloverCall.weeks - 1) * perWeek);
-    result.timings['rollover (season end call minus its weeks)'] = { ms: est, notes: `${rolloverCall.ms} ms call, ${rolloverCall.weeks - 1} plain weeks before it` };
-    log(`${String(est).padStart(6)} ms  rollover (season end call minus its weeks)`);
-  }
-  if (choosingLeague(await state())) {
-    await timed('Choose league → season 2', async () => {
-      const invitation = page.locator('[data-nrl-league-invitation]');
-      const review = page.locator('[data-review-choose-league]');
-      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
-      else if (await review.count()) await review.tap();
-      else {
-        await clearDialogs();
-        await page.locator('.nrl-dock [data-hud="advance"]').tap();
-      }
-      await confirmStartingLeague(page);
-      await page.waitForFunction(() => window.__nrlState()?.season === 2);
-    });
-  }
-  const s = await state();
-  if (s.season !== 2) throw new Error(`performance playthrough did not start season 2 (S${s.season} W${s.week})`);
-  result.end = { season: s.season, week: s.week, money: s.money };
-  await page.screenshot({ path: join(OUT, 'season-2.png') });
   await browser.close();
 }
 
@@ -574,7 +379,6 @@ writeFileSync(join(OUT, 'perf.json'), JSON.stringify(result, null, 2));
 // ── Metrics: the named numbers the budget file checks ────────────────────────
 const t = result.timings;
 const pick = (name, key = 'ms') => (t[name] && typeof t[name][key] === 'number' ? t[name][key] : null);
-const advanceRows = Object.entries(t).filter(([k]) => /^(×4 advance|to finals|to season end)/.test(k));
 const maxOf = (vals) => { const v = vals.filter((x) => typeof x === 'number'); return v.length ? Math.max(...v) : null; };
 const metrics = {
   titleMs: pick('load → title'),
@@ -585,10 +389,6 @@ const metrics = {
   skipMs: pick('Skip → full time'),
   skipBlockMs: pick('Skip → full time', 'blockMs'),
   backToClubMs: pick('Back to Club → grounds'),
-  weekMs: pick('tick per week (×4 advances)'),
-  advanceCallMaxMs: maxOf(advanceRows.map(([, v]) => v.ms)),
-  advanceBlockMs: maxOf(advanceRows.map(([, v]) => v.blockMs)),
-  midAdvanceTapMs: pick('tap mid-advance (touch to its handler)'),
   longestBlockMs: maxOf(Object.values(t).map((v) => v.blockMs)),
   bundleGzKb: result.bundle?.gzKb ?? null,
 };

@@ -18,11 +18,11 @@ import { captureCampAction, confirmCampAction } from '../systems/playerAssignmen
 import { awayPlayerIds, currentSkillsCamp, projectCampDeparture } from '../systems/playerAssignments';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
-  setSpendPointsMyself, trainPlayer, traitMult } from '../systems/training';
+  trainPlayer, traitMult } from '../systems/training';
 import { advanceWeekAsTapped, checkState, emptyTally, registerAllSystems, tallyNet } from './soak';
 
 export type AssignmentQARole = 'starter' | 'bench' | 'reserve';
-export type AssignmentQAMode = 'auto' | 'saved-manual' | 'qa-manual';
+export type AssignmentQAMode = 'auto' | 'manual';
 
 interface AssignmentQASource {
   filename: string;
@@ -52,7 +52,6 @@ interface AssignmentQAResult extends Pick<AssignmentQAOptions, 'pack' | 'difficu
   evidence: 'actual-paired-matches';
   source: AssignmentQASource & { version: number; originalDifficulty: Difficulty };
   difficultySelection: 'source-save' | 'setting-changed-before-pair';
-  spending: { savedManual: boolean; globalManual: boolean };
   player: { id: string; name: string; age: number; position: Player['position']; traits: Player['traits'];
     ageMultiplier: number; traitMultiplier: number; ceilings: Player['ceilings'] } | null;
   facilities: GameState['facilities'];
@@ -249,7 +248,6 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     evidence: 'actual-paired-matches', pack, difficulty, role, mode,
     source: { ...provenance, version: 33, originalDifficulty: 'normal' },
     difficultySelection: difficulty === 'normal' ? 'source-save' : 'setting-changed-before-pair',
-    spending: { savedManual: mode === 'saved-manual', globalManual: mode === 'qa-manual' },
     player: null, facilities: [], facilitiesXpMultiplier: 1, camp: null, decline: null, receipt: null,
     campXpMinusDecline: null, problems: [],
   };
@@ -269,7 +267,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
   bus.clear(); clearHeldWeek();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
   setCareerNamespace(null); __setStorage(storage); __unlockSaves(); setActiveSlot(1);
-  setSpendMode(result.spending.globalManual ? 'manual' : 'auto');
+  setSpendMode(mode);
   const installSource = (): GameState => {
     const saved = installImportedSave(text, 1);
     requireThat(saved.ok, !saved.ok ? saved.message : 'could not install migrated source');
@@ -282,10 +280,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     requireThat(!state.competitions.assignments?.length && currentSkillsCamp(state)?.status === 'available',
       'v33 migration created an assignment or removed the Week 4 offer');
     if (state.settings.difficulty !== difficulty) setState({ settings: { ...state.settings, difficulty } });
-    setSpendPointsMyself(result.spending.savedManual);
     const selected = getState();
-    requireThat(selected.settings.difficulty === difficulty && (selected.settings.spendPointsMyself === true) === result.spending.savedManual
-      && (levelPointSpendMode() === 'manual') === result.spending.globalManual, 'paired settings were not applied');
     requireThat(saveIfChanged(selected), 'could not save the shared pre-fork settings');
     checkBoundary(selected);
     return selected;

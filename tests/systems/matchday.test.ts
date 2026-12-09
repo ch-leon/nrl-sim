@@ -81,10 +81,9 @@ describe('player matchday result toast', () => {
     c.stop();
   });
 
-  it('banks match level points for the coach while "spend points myself" is on (SuperCOOKED §7 #1)', () => {
+  it('banks match level points for the coach in a new career', () => {
     // 55 XP: the week's trickle (+10) levels nobody, a starter's match XP (+40) does.
     setState({
-      settings: { ...getState().settings, spendPointsMyself: true },
       squad: getState().squad.map(p => ({ ...p, xp: 55, level: 1, unspentPoints: 0 })),
     });
     const c = collect();

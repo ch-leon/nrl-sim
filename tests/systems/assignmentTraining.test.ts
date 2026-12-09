@@ -20,7 +20,7 @@ function samplePlayer(overrides: Partial<Player> = {}): Player {
 }
 
 beforeEach(() => { createNewGame('Camp XP', 708); });
-afterEach(() => { setSpendMode('auto'); });
+afterEach(() => { setSpendMode('manual'); });
 
 describe('weekly training during the camp', () => {
   it('retains veteran decline while leaving XP and banked points for return', () => {
@@ -83,13 +83,9 @@ describe('camp award', () => {
     });
   });
 
-  it.each([
-    { byHand: true, qaMode: 'auto' },
-    { byHand: false, qaMode: 'manual' },
-  ] as const)('banks points with saved manual mode or the QA override ($byHand/$qaMode)', ({ byHand, qaMode }) => {
-    setSpendMode(qaMode);
+  it('banks points by default, including for a legacy booking with a focus', () => {
     const before = samplePlayer({ xp: 30, unspentPoints: 2 });
-    const mode = levelPointSpendMode(byHand);
+    const mode = levelPointSpendMode();
     const { player, receipt } = applyCampAward(before, { ...options, mode, campFocus: 'strength' });
     expect(receipt).toMatchObject({
       mode: 'manual', focus: null, newPoints: 1, bankedBefore: 2, bankedAfter: 3,
@@ -100,7 +96,8 @@ describe('camp award', () => {
 
   it('uses the current club focus when returning in auto mode without a camp focus', () => {
     const before = samplePlayer({ xp: 30 });
-    const mode = levelPointSpendMode(false);
+    setSpendMode('auto');
+    const mode = levelPointSpendMode();
     const { player, receipt } = applyCampAward(before, { mode, clubFocus: 'speed' });
     expect(receipt).toMatchObject({ mode: 'auto', focus: 'speed', statGains: { speed: 1 } });
     expect(player.stats.speed).toBe(51);

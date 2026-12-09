@@ -14,7 +14,7 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, TRAINING_FOCUS, WILDCARDS } from '../../config';
+import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, WILDCARDS } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
@@ -149,13 +149,6 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
-        heading: 'Advancing further',
-        bullets: [
-          'The ▾ beside Play Week runs ×4 weeks, to the finals or to the season’s end.',
-          `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in News, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
-        ],
-      },
-      {
         heading: 'Saving',
         bullets: [
           'The game saves at the end of every week into the slot you chose on the title screen (three slots; Import and Export move a save between devices).',
@@ -287,10 +280,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         ],
       },
       {
-        heading: 'Training focus',
+        heading: 'Player development',
         bullets: [
-          `On the Squad screen pick what the squad trains hardest: that stat gains ×${TRAINING_FOCUS.ON}, the other four ×${TRAINING_FOCUS.OFF}. Balanced trains every stat evenly.`,
-          'A player’s page shows what each stat will gain in a week under the focus (an old player’s Speed and Stamina can still fall).',
+          'Training and matches earn XP. Spend banked level points on the player’s Stats tab to raise a stat up to its ceiling.',
+          'Older players can still lose Speed and Stamina.',
         ],
       },
       {
@@ -317,7 +310,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Play Week never takes a default without asking: with a card waiting it lists what is pending, and you answer now or take the defaults and go.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice says its odds. The sharp ones are a ${Math.round(WILDCARDS.INCIDENT_CHANCE * 100)}% chance of a ${WILDCARDS.BAN_WEEKS[0]}-${WILDCARDS.BAN_WEEKS[1]} week ban, and a Welfare Manager halves that. The ban shows on the squad as BAN, and the lineup leaves him out. After the grand final the squad asks for a trip to ${activePack().events.trip.destination}.`,
-          'A new card stops a multi-week advance and opens; once it is answered, Keep advancing carries on to the same end.',
+          'After answering the cards from the Play Week prompt, tap Keep advancing to carry on.',
         ],
       },
     ],

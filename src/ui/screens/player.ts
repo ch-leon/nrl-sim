@@ -44,7 +44,7 @@ import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
-import { focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
+import { spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, resolveLineup, setCaptain, setKicker, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialText } from '../../systems/potential';
@@ -89,10 +89,8 @@ export interface PlayerPageModel {
   /** "Your squad", "Free agent" or the rival's name. */
   where: string;
   assignment: string | null;
-  /** Each stat, and (your own players, N11) what a week's training under the squad focus adds. */
-  stats: { label: string; value: number; gain?: number; key?: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
-  /** The squad's training focus in words, for your own players (N11). */
-  trainingFocus: string | null;
+  /** Each shown stat and its ceiling. */
+  stats: { label: string; value: number; gain?: number; key?: keyof PlayerStats; ceiling?: number }[];
   traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
   /** His rating in half stars (SuperCOOKED §3.5: no number on the page). */
   stars?: number;
@@ -285,8 +283,6 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       ? { text: `${weeksText(p.contractWeeks)} left on this deal · renewed from season ${queuedDeal.startSeason} at ${fmtMoney(queuedDeal.salary)}/season`, expiring: false }
       : { text: `${weeksText(p.contractWeeks)} left · ${fmtMoney(annual)}/season on the cap`, expiring: p.contractWeeks <= MORALE.EXPIRING_WEEKS };
   const seasonsAtClub = p.joinedSeason !== undefined ? clock.season - p.joinedSeason + 1 : null;
-  // Keep the squad focus visible: it now controls level-point spending.
-  const focus = state.training?.focus ?? 'balanced';
   const assignment = squad ? reservationText(clubReservations(state), p.id) : null;
   return {
     xp: `Level ${p.level ?? 1} · XP ${Math.floor(p.xp ?? 0)}/${PROGRESSION.XP_PER_LEVEL}`,
@@ -303,9 +299,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       value: Math.round(p.stats[key]),
       key,
       ceiling: Math.round(p.ceilings[key] ?? p.stats[key]),
-      focus: squad && focus === key,
     })),
-    trainingFocus: squad ? focusLabel(focus) : null,
     traits: p.traits
       .filter((t) => t.id in TRAITS)
       .map((t) => ({
@@ -680,9 +674,9 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       el('div', { class: 'nrl-player-line', attrs }, el('b', { text: `${label}: ` }), text);
 
     if (tab === 'stats') {
-      // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
+      // His four shown stats, with a faint bar for each ceiling.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
-        const tile = statTile({ label: st.focus ? `${st.label} · Training` : st.label, value: st.value, ...(st.ceiling !== undefined ? { ceiling: st.ceiling } : {}), focus: st.focus === true });
+        const tile = statTile({ label: st.label, value: st.value, ...(st.ceiling !== undefined ? { ceiling: st.ceiling } : {}) });
         tile.classList.add('nrl-statrow');
         if (spending && st.key) {
           const key = st.key;
@@ -804,7 +798,6 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       panel.append(
         line('Level', m.xp.replace(/^Level /, ''), { 'data-xp': '' }),
         el('div', { class: 'nrl-player-line', attrs: { 'data-potential': '' }, text: m.potential }),
-        ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),
         line('Morale', moraleText),
         line('Injury risk', m.injuryRisk),
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),

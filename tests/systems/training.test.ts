@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { applyInjuries, applyTraining, ageMod, traitMult, awardXp, spendByFocus, trainPlayer, trainWeek, facilityXpMultiplier, applyMatchXp, setSpendPointsMyself, spendPoint, spendPointBlock, spendSquadPoint } from '../../src/systems/training';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { applyInjuries, applyTraining, ageMod, traitMult, awardXp, spendByFocus, trainPlayer, trainWeek, facilityXpMultiplier, applyMatchXp, setSpendMode, spendPoint, spendPointBlock, spendSquadPoint } from '../../src/systems/training';
 import { validateCurrent } from '../../src/core/saveValidation';
 import { createNewGame, getState, loadState, type Player, type PlacedFacility } from '../../src/core/state';
 import { PROGRESSION } from '../../src/config';
@@ -14,6 +14,7 @@ function mkPlayer(over: Partial<Player> = {}): Player {
     ceilings: { speed: 52, strength: 55, stamina: 53, footyIQ: 54 }, xp: 0, level: 1, unspentPoints: 0, ...over };
 }
 beforeEach(() => { createNewGame('XP', 539); });
+afterEach(() => { setSpendMode('manual'); });
 describe('XP progression', () => {
   it('no growth without XP, regardless of buildings or focus', () => {
     const p = mkPlayer();
@@ -51,7 +52,8 @@ describe('XP progression', () => {
     expect(trainWeek(mkPlayer(), all)).toEqual(trainWeek(mkPlayer(), all.map((f, i) => ({ ...f, x: i * 20 }))));
     expect(trainWeek(mkPlayer(), all).ceilings).toEqual(mkPlayer().ceilings);
   });
-  it('match level points auto-spend through focus without changing the season seed', () => {
+  it('the QA override auto-spends match points without changing the season seed', () => {
+    setSpendMode('auto');
     const squad = getState().squad.map(p => ({ ...p, age: 25, traits: [], xp: 90, level: 1, unspentPoints: 0 }));
     const own = teamSheetFromSquad(squad, 'player', 'XP', ['#000000', '#ffffff']);
     const result = { homeScore: 0, awayScore: 0, events: [] } as unknown as MatchResult;
@@ -123,7 +125,6 @@ describe('spendByFocus', () => {
     expect(trainPlayer(p)).toEqual({ ...p.stats, speed: 49.7, stamina: 49.7 });
   });
 });
-// SuperCOOKED §7 #1: the coach can spend level points by hand, opt-in (settings.spendPointsMyself).
 describe('spending level points by hand', () => {
   // A lock's shown stats are strength, stamina, speed and footyIQ; kicking and handling are hidden.
   it('one point into a shown stat, up to its ceiling, and no further', () => {
@@ -149,56 +150,39 @@ describe('spending level points by hand', () => {
     expect(spendPointBlock(p, 'strength')).toBeNull();
   });
 
-  it('off (as every career starts), the focus spends points as they are earned, as before', () => {
-    expect(getState().settings.spendPointsMyself).toBeUndefined();
+  it('banks weekly and match points in a new career', () => {
     const p = mkPlayer({ xp: PROGRESSION.XP_PER_LEVEL - 1 });
-    const auto = trainWeek(p, [], 'strength');
-    expect(auto.unspentPoints).toBe(0);
-    expect(auto.stats.strength).toBe(51);
-    expect(trainWeek(p, [], 'strength', false)).toEqual(auto);
-  });
-
-  it('on, weekly and match points bank for the coach, and the level still counts them', () => {
-    const p = mkPlayer({ xp: PROGRESSION.XP_PER_LEVEL - 1 });
-    const banked = trainWeek(p, [], 'strength', true);
+    const banked = trainWeek(p, [], 'strength');
     expect(banked).toMatchObject({ level: 2, unspentPoints: PROGRESSION.POINTS_PER_LEVEL, stats: p.stats });
     const squad = getState().squad.map(q => ({ ...q, age: 25, traits: [], xp: 90, level: 1, unspentPoints: 0 }));
     const own = teamSheetFromSquad(squad, 'player', 'XP', ['#000000', '#ffffff']);
     const result = { homeScore: 0, awayScore: 0, events: [] } as unknown as MatchResult;
-    const after = applyMatchXp(squad, own, result, 'player', 'rival', [], 'balanced', true);
+    const after = applyMatchXp(squad, own, result, 'player', 'rival', [], 'balanced');
     const starter = after.find(q => q.id === own.roster![0]!.id)!;
     expect(starter).toMatchObject({ level: 2, unspentPoints: PROGRESSION.POINTS_PER_LEVEL });
     expect(starter.stats).toEqual(squad.find(q => q.id === starter.id)!.stats);
   });
 
-  it("the weekly tick follows the setting, the coach spends from the squad, and off again the focus takes what's banked", () => {
+  it.each([false, true])('loads a legacy spending flag of %s and still banks points each week', (legacy) => {
     const first = getState().squad[0]!;
     const stat = shownStats(first.position).find(k => first.stats[k] < (first.ceilings[k] ?? 0))!;
-    loadState({ ...getState(), squad: getState().squad.map(q => (q.id === first.id ? { ...q, xp: PROGRESSION.XP_PER_LEVEL - 1, unspentPoints: 0 } : q)) });
-    setSpendPointsMyself(true);
-    expect(getState().settings.spendPointsMyself).toBe(true);
+    const state = getState();
+    const loaded = validateCurrent(JSON.parse(JSON.stringify({
+      ...state,
+      settings: { ...state.settings, spendPointsMyself: legacy },
+      squad: state.squad.map(q => q.id === first.id ? { ...q, xp: PROGRESSION.XP_PER_LEVEL - 1, unspentPoints: 2 } : q),
+    })));
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    loadState(loaded.state);
     applyTraining(getState());
     const banked = getState().squad.find(q => q.id === first.id)!;
-    expect(banked.unspentPoints).toBe(PROGRESSION.POINTS_PER_LEVEL);
+    expect(banked.unspentPoints).toBe(2 + PROGRESSION.POINTS_PER_LEVEL);
     expect(spendSquadPoint(first.id, stat)).toBe(true);
     const spent = getState().squad.find(q => q.id === first.id)!;
     expect(spent.stats[stat]).toBe(banked.stats[stat] + 1);
-    expect(spent.unspentPoints).toBe(PROGRESSION.POINTS_PER_LEVEL - 1);
+    expect(spent.unspentPoints).toBe(1 + PROGRESSION.POINTS_PER_LEVEL);
     expect(spendSquadPoint('nobody', stat)).toBe(false);
-    setSpendPointsMyself(false);
-    applyTraining(getState());
-    expect(getState().squad.find(q => q.id === first.id)!.unspentPoints).toBe(0);
-  });
-
-  it('the setting saves, and a save without it still loads', () => {
-    setSpendPointsMyself(true);
-    expect(validateCurrent(JSON.parse(JSON.stringify(getState()))).ok).toBe(true);
-    expect(validateCurrent({ ...JSON.parse(JSON.stringify(getState())), settings: { ...getState().settings, spendPointsMyself: 'yes' } }).ok).toBe(false);
-    const { spendPointsMyself, ...without } = getState().settings;
-    expect(spendPointsMyself).toBe(true);
-    const old = validateCurrent({ ...JSON.parse(JSON.stringify(getState())), settings: without });
-    expect(old.ok).toBe(true);
-    expect(old.ok && old.state.settings.spendPointsMyself).toBeUndefined();
   });
 });
 

@@ -2326,7 +2326,7 @@ describe('Training cards', () => {
     const state = planted(base, 'training:footyIQ');
     const playerId = cardOfferView(state).cards[0]!.targets![0]!.playerId;
     const camp = currentSkillsCamp(state)!;
-    const booked = changeCampBooking(state, camp.id, camp.revision, { kind: 'book', participantId: playerId, focus: 'balanced' });
+    const booked = changeCampBooking(state, camp.id, camp.revision, { kind: 'book', participantId: playerId, focus: null });
     if (!booked.ok) throw new Error(booked.message);
     const away = departForCamp({ ...booked.state, week: camp.rules.departureWeek });
     expect(cardOfferView(away).cards[0]!.targets!.map(t => t.playerId)).not.toContain(playerId);

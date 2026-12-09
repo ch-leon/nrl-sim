@@ -141,15 +141,11 @@ const LINEUP_CSS = `
   min-height: 44px; padding: 0 8px; border: 1px solid var(--nrl-line-2); border-radius: 8px;
   background: var(--nrl-raised); color: var(--nrl-text); font: inherit;
 }
-/* The ⋯ tray: the plan, the plays, and the training focus's choices. */
+/* The ⋯ tray: the plan, the plays, and the club actions. */
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); max-height: calc(100% - 64px); overflow-y: auto; overscroll-behavior: contain; }
 .nrl-squad-more-tray > .nrl-btn { justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrl-squad-more-tray > :not(.nrl-btn) { grid-column: 1 / -1; }
 .nrl-squad-more-tray > .nrl-btn[data-plan] { padding-block: 4px; white-space: normal; }
-.nrl-squad-more-label { padding: 4px 4px 0; font-family: var(--nrl-f-label); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); }
-.nrl-squad-focus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.nrl-squad-focus > .nrl-btn { min-height: 40px; padding: 0 6px; border-radius: 8px; font-size: 0.8125rem; }
-@media (pointer: coarse) { .nrl-squad-focus > .nrl-btn { min-height: 44px; } }
 .nrl-lineup-plays-short { display: none; }
 /* A narrow phone (667): the side panel gives the pitch a little, the lane labels shrink. */
 @media (max-width: 760px) {

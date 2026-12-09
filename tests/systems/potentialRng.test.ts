@@ -11,6 +11,7 @@ import { WEEKS_PER_SEASON } from '../../src/config';
 import { registerAllSystems } from '../../src/qa/soak';
 import { playerPageModel } from '../../src/ui/screens/player';
 import { applyTuning } from '../../src/match/league/tuning';
+import { levelPointSpendMode, setSpendMode } from '../../src/systems/training';
 import { contractsEndingSoon } from '../../src/systems/contracts';
 
 /**
@@ -69,6 +70,9 @@ const BEFORE_PUNT_WIND = 3782523015;
 describe('the rng stream (#369)', () => {
   it.each([0, 1])('weekly potential and dot reads preserve the season stream with habit AI=%i', (ai) => {
     const restore = applyTuning({ 'counters.ai.on': ai });
+    const priorMode = levelPointSpendMode();
+    // These historical stream pins include automatic stat growth during the run.
+    setSpendMode('auto');
     try {
       const season = (readPages: boolean) => {
         bus.clear();
@@ -107,6 +111,6 @@ describe('the rng stream (#369)', () => {
           } finally { coverOff(); }
         } finally { dummyOff(); }
       }
-    } finally { restore(); }
+    } finally { setSpendMode(priorMode); restore(); }
   });
 });

@@ -19,11 +19,11 @@ function boundary(week = 4): GameState {
   );
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
-  return { ...result.state, week, settings: { ...result.state.settings, spendPointsMyself: false } };
+  return { ...result.state, week };
 }
 function reserve(s: GameState) {
   const camp = currentSkillsCamp(s)!;
-  const action = { kind: 'book', participantId: s.squad[0]!.id, focus: 'balanced' } as const;
+  const action = { kind: 'book', participantId: s.squad[0]!.id, focus: null } as const;
   const result = changeCampBooking(s, camp.id, camp.revision, action);
   if (!result.ok) throw Error(result.message);
   return result.state;
@@ -69,7 +69,7 @@ it('keeps ownership through departure, completes once and cancels a fresh trial 
   expect(currentSkillsCamp(returned)).toMatchObject({
     status: 'completed',
     booking: { participantId: player.id },
-    award: { mode: 'auto' }
+    award: { mode: 'manual' }
   });
   expect(completeCamp(returned)).toBe(returned);
   expect(awayPlayerIds(returned).size).toBe(0);

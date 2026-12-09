@@ -19,7 +19,6 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { isLiveMatchRecord, LIVE_MATCH_SAVE_SECONDS, LIVE_MATCH_SAVE_TICKS, liveMatchSaveDue, liveMatchSameRules, readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { MATCH_RESTARTED_TEXT, playerMatchPending, resumePlayerMatch } from '../../src/systems/matchday';
 import { advanceUntil } from '../../src/core/advance';
-import { MATCH_STILL_ON_TEXT } from '../../src/ui/hud';
 import { MatchRecorder, runMatch } from '../../src/match/league/match';
 import { Runner } from '../../src/match/core/engine';
 import { LiveSim, type PlanInput } from '../../src/match/league/live';
@@ -462,7 +461,7 @@ describe('live match (beta): the match on screen is the match', () => {
     expect(playerMatchPending()).toBe(true);
     const run = await advanceUntil({ kind: 'weeks', weeks: 4 }, async () => {});
     expect(run.weeksPlayed).toBe(0);
-    expect(run.stop).toEqual({ kind: 'stopped', text: MATCH_STILL_ON_TEXT });
+    expect(run.stop).toEqual({ kind: 'stopped', text: 'Your match is still on. Tap Resume match to carry on.' });
     expect(getState().week).toBe(week);
     expect(weekHeld()).toBe(true);
     expect(started).toHaveLength(1);
