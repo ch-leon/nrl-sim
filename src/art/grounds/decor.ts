@@ -213,7 +213,7 @@ export function gateArch(pennantSeason?: number): PixelBuffer {
     const mark = `S${pennantSeason}`;
     const centre = l.p(16, 6, 23);
     const left = Math.floor(centre.x - textWidth(mark) / 2);
-    drawText(mark, (x, y) => layer.setPixel(left + x, Math.round(centre.y) + y, WHITE));
+    drawText(mark, (x, y) => layer.set(left + x, Math.round(centre.y) + y, WHITE));
   }
   stamp(buf, layer, OUTLINE);
   return buf;

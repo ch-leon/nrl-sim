@@ -38,7 +38,6 @@ import {
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
 import { ROUGH } from '../art/grounds/palette';
-import { toTexture } from '../art/pixel';
 import { leagueTitleRewards } from '../systems/leagueTitleRewards';
 import { GroundsLife } from './groundsLife';
 

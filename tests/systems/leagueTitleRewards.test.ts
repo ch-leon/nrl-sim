@@ -12,7 +12,7 @@ function career(): GameState {
   return state;
 }
 
-function recordTitle(state: GameState, season: number, rank: number, winner = state.clubId): SeasonRecord {
+function recordTitle(state: GameState, season: number, rank: number, winner: string = state.clubId): SeasonRecord {
   const leagueId = state.competitions!.world!.divisions.find(d => d.rank === rank)!.id;
   return {
     season, ladderPosition: 1, premiership: winner === state.clubId,
