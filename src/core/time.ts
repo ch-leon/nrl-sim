@@ -13,7 +13,7 @@ import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { completeCamp, currentSkillsCamp, departForCamp } from '../systems/playerAssignments';
-import { getState, setState, resetForNewSeason, stateInstallation, type Fixture, type GameState } from './state';
+import { getState, setState, resetForNewSeason, stateInstallation, type Fixture, type GameState, type LadderRow } from './state';
 import { bus } from './events';
 import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
@@ -39,6 +39,8 @@ export interface WeekRelease {
   (afterSaved?: () => void): void;
   current(): boolean;
   applyResult(work: () => void): void;
+  /** Settled standings before any of this week's hooks ran. */
+  readonly weekStartLadder: readonly LadderRow[];
   /** Checkpointed intervals quarantine partially applied work. A retired token is a no-op. */
   fail?: (error: unknown) => void;
 }
@@ -331,6 +333,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
       });
     }, {
       current: () => ownsToken() && sameCursor() && !structuralAdvanceProblem(getState()),
+      weekStartLadder: checkpoint.source.league.ladder,
       applyResult: (work: () => void) => {
         if (!release.current()) return;
         if (interval) bus.runLeagueWork(() => ownsToken() && sameCursor(), work);

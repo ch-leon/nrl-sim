@@ -3,7 +3,7 @@
 
 import { type ControlInput } from '../match/league/controls';
 import type {
-  GameState, MissionOffer, PlacedFacility, Player, Fixture,
+  GameState, MissionOffer, PlacedFacility, Player, Fixture, LadderRow,
 } from './state';
 
 // MatchResult / MatchEvent are the canonical match-sim contract types, exported
@@ -71,7 +71,7 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
-  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData };
+  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
   'match:call-paid': { call: string };

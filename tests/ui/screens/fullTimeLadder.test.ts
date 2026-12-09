@@ -1,11 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import type { LadderRow } from '../../../src/core/state';
-import { ladderWindow, snapshotLadder, type FullTimeLadderRow } from '../../../src/ui/screens/fullTimeLadder';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus, type Events } from '../../../src/core/events';
+import { setCareerNamespace } from '../../../src/core/storage/local';
+import { getState, type LadderRow } from '../../../src/core/state';
+import { advanceWeek, clearHeldWeek, clearTickHooks } from '../../../src/core/time';
+import { initLeague, registerFixturesSystem } from '../../../src/systems/fixtures';
+import { leagueSeasonView } from '../../../src/systems/leagueSeasonView';
+import { registerPlayerMatchSystem, resumePlayerMatch } from '../../../src/systems/matchday';
+import { CARD_MOTION } from '../../../src/ui/tokens';
+import { ladderWindow, showFullTimeLadder, snapshotLadder, type FullTimeLadderRow } from '../../../src/ui/screens/fullTimeLadder';
+import { initMatchReport } from '../../../src/ui/screens/matchReport';
+import { finishMatch, leagueCareer, playSlot } from '../../helpers/clubLoopCareer';
+import { createLegacyGame } from '../../helpers/legacyGame';
+import { installCupTestHooks } from '../../helpers/openCupCareer';
+import { stubDocument, StubNode } from '../stubDom';
 
-const standings = (size: number, playerPosition: number): FullTimeLadderRow[] =>
-  Array.from({ length: size }, (_, i) => ({
-    clubId: i + 1 === playerPosition ? 'player' : String(i), position: i + 1, played: 8, points: 20 - i,
-  }));
+function standings(size: number, playerPosition: number): FullTimeLadderRow[] {
+  const clubIds = Array.from({ length: size - 1 }, (_, i) => String(i));
+  clubIds.splice(playerPosition - 1, 0, 'player');
+  return clubIds.map((clubId, i) => ({ clubId, position: i + 1, played: 8, points: 20 - i }));
+}
 
 describe('full-time ladder window', () => {
   it('keeps a single six-row view covering the move and a nearby finals cut', () => {
@@ -53,5 +66,142 @@ describe('full-time standings snapshot', () => {
   it('keeps the saved League tie order when points and points difference are equal', () => {
     const snapshot = snapshotLadder([row('rival', 8), row('player', 8)], true);
     expect(snapshot.map(r => r.clubId)).toEqual(['rival', 'player']);
+  });
+});
+
+describe('full-time ladder presentation', () => {
+  installCupTestHooks();
+  const motion = CARD_MOTION.fullTimeLadder;
+
+  beforeEach(() => {
+    setCareerNamespace(null);
+    vi.useFakeTimers();
+    stubDocument();
+    const animate = () => ({ cancel: () => {} });
+    Object.assign(document.documentElement, { animate });
+    vi.spyOn(document, 'createElement').mockImplementation(tag =>
+      Object.assign(new StubNode(tag), { animate, dataset: {} }) as unknown as HTMLElement);
+    vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function showMove(from: number, to: number, reduced = false): HTMLElement {
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+    const wrap = document.createElement('div');
+    document.body.append(wrap);
+    showFullTimeLadder(wrap, standings(16, from), standings(16, to), 8, 9, {}, () => document.createElement('span'));
+    return wrap;
+  }
+
+  function finalsLine(wrap: HTMLElement): HTMLElement {
+    return wrap.querySelector<HTMLElement>('.nrl-ft-ladder-line')!;
+  }
+
+  it.each([[15, 2], [2, 15]])('uses the edge only for the glow on a %i → %i move', (from, to) => {
+    const line = finalsLine(showMove(from, to));
+    expect(line.hidden).toBe(true);
+    vi.advanceTimersByTime(motion.glowAt);
+    expect(line.hidden).toBe(false);
+    vi.advanceTimersByTime(motion.glow);
+    expect(line.hidden).toBe(true);
+  });
+
+  it.each([[15, 2], [2, 15]])('hides an offscreen %i → %i cutoff immediately with reduced motion', (from, to) => {
+    expect(finalsLine(showMove(from, to, true)).hidden).toBe(true);
+  });
+
+  it('keeps a visible cutoff under its actual row after the glow', () => {
+    const line = finalsLine(showMove(9, 7));
+    vi.advanceTimersByTime(motion.glowAt + motion.glow);
+    expect(line.hidden).toBe(false);
+    expect(line.style.gridRow).toBe('4');
+    expect(line.style.alignSelf).toBe('end');
+  });
+
+  it('exposes the finals status when its pill appears', () => {
+    const status = showMove(9, 7).querySelector('.nrl-ft-ladder-status')!.children[0]!;
+    expect(status.getAttribute('aria-hidden')).toBe('true');
+    vi.advanceTimersByTime(motion.finalsPillAt);
+    expect(status.getAttribute('aria-hidden')).toBeNull();
+  });
+
+  it('reads each snapshot in rank order and announces movement when the tags appear', () => {
+    const wrap = showMove(5, 3);
+    const ranks = () => Array.from(wrap.querySelectorAll('.nrl-ft-ladder-row'))
+      .filter(node => node.getAttribute('aria-hidden') !== 'true')
+      .map(node => Number(node.children[0]?.textContent));
+    const playerTag = wrap.querySelector('[data-player]')!.querySelector('.nrl-ft-ladder-tag')!;
+    expect(ranks()).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(playerTag.textContent).toBe('');
+    vi.advanceTimersByTime(motion.numbersAt);
+    expect(ranks()).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(playerTag.textContent).toBe('');
+    vi.advanceTimersByTime(motion.tagsAt - motion.numbersAt);
+    expect(playerTag.getAttribute('aria-label')).toBe('Up 2');
+  });
+
+  it('reads the settled League interval when the report did not see kickoff', async () => {
+    await leagueCareer();
+    const scheduled = leagueSeasonView(getState())!.fixtures.find(match => match.stageKind === 'league'
+      && [match.bridge.homeId, match.bridge.awayId].includes('player'))!;
+    while (getState().week < scheduled.slot!) playSlot();
+    const opening = leagueSeasonView(getState())!.ladder.find(row => row.clubId === 'player')!;
+    const kickoff: { match?: Events['match:started'] } = {};
+    const off = bus.on('match:started', event => { kickoff.match = event; });
+    let stopReport: (() => void) | undefined;
+    try {
+      document.body.classList.add('nrl-match-active');
+      advanceWeek();
+      expect(kickoff.match?.fixture.round).toBe(1);
+      stopReport = initMatchReport();
+      finishMatch(kickoff.match!);
+
+      const panel = (document.body as unknown as StubNode).querySelector('.nrl-ft-ladder')!;
+      const player = panel.querySelector('[data-player]')!;
+      expect(Number(player.children[2]?.textContent)).toBe(opening.played);
+      vi.advanceTimersByTime(motion.numbersAt);
+      expect(Number(player.children[2]?.textContent)).toBe(opening.played + 1);
+    } finally {
+      off();
+      stopReport?.();
+      clearHeldWeek();
+      clearTickHooks();
+    }
+  });
+
+  it.each([false, true])('reads the pre-round ladder when the match is resumed = %s', resumed => {
+    initLeague(createLegacyGame('Cut Test', 573));
+    const kickoff: { match?: Events['match:started'] } = {};
+    const off = bus.on('match:started', event => { kickoff.match = event; });
+    const stopReport = initMatchReport();
+    try {
+      registerFixturesSystem();
+      registerPlayerMatchSystem();
+      document.body.classList.add('nrl-match-active');
+      expect(getState().league.ladder[0]?.clubId).toBe('player');
+      advanceWeek();
+      expect(getState().league.ladder.filter(row => row.clubId !== 'player' && row.played === 1)).toHaveLength(14);
+      if (resumed) expect(resumePlayerMatch()).toBe(true);
+      finishMatch(kickoff.match!);
+      const panel = (document.body as unknown as StubNode).querySelector('.nrl-ft-ladder')!;
+      const player = panel.querySelector('[data-player]')!;
+      expect(player.children[0]?.textContent).toBe('1');
+      for (const row of panel.querySelectorAll('.nrl-ft-ladder-row').filter(row => !row.hasAttribute('aria-hidden'))) {
+        expect(row.children[2]?.textContent).toBe('0');
+      }
+      vi.advanceTimersByTime(motion.numbersAt);
+      expect(player.children[2]?.textContent).toBe('1');
+    } finally {
+      off();
+      stopReport();
+      clearHeldWeek();
+      clearTickHooks();
+    }
   });
 });

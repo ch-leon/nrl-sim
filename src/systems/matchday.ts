@@ -67,6 +67,10 @@ interface ParkedMatch {
 }
 let parked: ParkedMatch | null = null;
 
+function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch): void {
+  bus.emit('match:started', { fixture, home, away, live, weekStartLadder: release.weekStartLadder });
+}
+
 /**
  * True while this week's live match is still on: the club's Advance Week resumes it.
  * The in-memory match is enough. A missing or corrupt record must not hide Resume
@@ -126,7 +130,7 @@ export function resumePlayerMatch(): boolean {
       else delete live.playbackSpeed;
     }
   }
-  bus.emit('match:started', { fixture: parked.fixture, home: parked.home, away: parked.away, live });
+  emitMatchStarted(parked);
   return true;
 }
 
@@ -459,7 +463,7 @@ export function registerPlayerMatchSystem(): void {
       writeLiveMatch(record);
       // Replacing the sidecar is safe only after construction and the hold above.
       if (stale) explainRestart();
-      bus.emit('match:started', { fixture, home, away, live });
+      emitMatchStarted(parked);
       return;
     }
     // Fast-forward in a browser, inside the async advance (N10.3): the same match,

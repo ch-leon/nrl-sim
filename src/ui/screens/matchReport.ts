@@ -456,7 +456,7 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
  */
 export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {},
   readIncome?: () => MatchReportIncome | undefined,
-  ladderAtKickoff?: ReturnType<typeof readFullTimeLadder>): HTMLElement {
+  ladderBefore?: ReturnType<typeof readFullTimeLadder>): HTMLElement {
   injectOverlayStyles();
   ensurePartsStyles();
   ensureReportStyles();
@@ -562,25 +562,23 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   // to compare both sets of standings, even if Report was opened in the meantime.
   let offWeek: (() => void) | undefined;
   let ladderPlayback: ReturnType<typeof showFullTimeLadder>;
-  if (mine && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
-    const before = ladderAtKickoff ?? readFullTimeLadder(getState());
-    if (before.place > 0) {
-      offWeek = bus.on('week:advanced', () => {
-        offWeek?.();
-        offWeek = undefined;
-        if (!wrap.isConnected) return;
-        const after = readFullTimeLadder(getState());
-        if (after.place <= 0) return;
-        const l = ladderPill(ladderMove(before.place, after.place));
-        ladder = l.text + (l.to ?? '');
-        ladderPlayback = showFullTimeLadder(wrap, before.rows, after.rows, after.cut, fixture.round, clubNames(), () => {
-          const pill = chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : []));
-          chips.prepend(pill);
-          chips.hidden = false;
-          return pill;
-        });
+  if (mine && ladderBefore && ladderBefore.place > 0
+    && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
+    offWeek = bus.on('week:advanced', () => {
+      offWeek?.();
+      offWeek = undefined;
+      if (!wrap.isConnected) return;
+      const after = readFullTimeLadder(getState());
+      if (after.place <= 0) return;
+      const l = ladderPill(ladderMove(ladderBefore.place, after.place));
+      ladder = l.text + (l.to ?? '');
+      ladderPlayback = showFullTimeLadder(wrap, ladderBefore.rows, after.rows, after.cut, fixture.round, clubNames(), () => {
+        const pill = chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : []));
+        chips.prepend(pill);
+        chips.hidden = false;
+        return pill;
       });
-    }
+    });
   }
   closeWithMatch(wrap, () => { offWeek?.(); offState?.(); ladderPlayback?.dispose(); });
   return wrap;
@@ -766,13 +764,12 @@ export function clubNames(): Record<string, string> {
  */
 export function initMatchReport(opts: ReportOpts = {}): () => void {
   // The sheets from kick-off feed "Why did I lose?" (#368).
-  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder?: ReturnType<typeof readFullTimeLadder> } | null = null;
-  const offStarted = bus.on('match:started', ({ fixture, home, away }) => {
-    const state = getState();
-    // Calendar results can arrive before kick-off, and the player result is
-    // installed before full time opens. Start on the last settled ladder.
-    const ladder = hasStructuralCalendar(state) ? readFullTimeLadder(leagueIntervalStart() ?? state) : undefined;
-    kickOff = { fixture, home, away, ...(ladder ? { ladder } : {}) };
+  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder> } | null = null;
+  const offStarted = bus.on('match:started', ({ fixture, home, away, weekStartLadder }) => {
+    // Rival results can land before kick-off. Use the last settled standings
+    // for both calendar careers and the round-based match path.
+    const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
+    kickOff = { fixture, home, away, ladder };
   });
   const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
     const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
@@ -793,7 +790,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
     if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
-      showFullTime(report, result, fixture, opts, readIncome, sheets?.ladder);
+      const intervalStart = structural && !sheets ? leagueIntervalStart() : undefined;
+      const ladderBefore = sheets?.ladder ?? (intervalStart && intervalStart.week === fixture.slot
+        ? readFullTimeLadder(intervalStart) : undefined);
+      showFullTime(report, result, fixture, opts, readIncome, ladderBefore);
     } else openMatchReport(report, opts, readIncome);
   };
   const offFinished = bus.on('match:finished', value => { if (!hasStructuralCalendar(getState())) reportFinished(value, false); });
