@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, openNav, OUT_ROOT, setupStep, skipFromPill } from '../common.mjs';
+import { advanceOnce, BASE, confirmStartingLeague, IPHONE_UA, leaveFullTimeForClub, openNav, OUT_ROOT, setupStep, skipFromPill } from '../common.mjs';
 
 const viewport = { width: 844, height: 390 };
 const report = '[data-week-start]';
@@ -11,9 +11,8 @@ const effects = '.nrl-week-effects';
 async function settle(page) {
   if (await advanceOnce(page) !== 'match') return;
   await skipFromPill(page);
-  const back = page.locator('.nrl-mo-ft [data-back-to-club]');
-  await back.waitFor({ timeout: 120000 });
-  await back.tap();
+  await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
+  await leaveFullTimeForClub(page);
 }
 
 export async function runWeekStart(browser) {
@@ -99,6 +98,7 @@ export async function runWeekStart(browser) {
         const animations = await page.evaluate(() => window.weekAnimations.filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
+      if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
       await page.locator(`[data-week-spend="${player}"]`).tap();
       await page.locator(`[data-player-page="${player}"] [data-spend-stat]:enabled`).first().tap();
       assert.equal(await page.locator(squadPoints).count(), 0);
@@ -163,6 +163,7 @@ export async function runWeekStart(browser) {
   } catch (error) {
     failures++;
     console.error('FAIL Card Week summary', error);
+    await page.screenshot({ path: join(out, 'failure-card-week.png') }).catch(() => {});
   } finally { await cardWeek.close(); }
   return failures;
 }

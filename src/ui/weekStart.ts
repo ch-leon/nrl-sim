@@ -268,7 +268,7 @@ export function createWeekStart(strip: ResourceStrip): (week: WeekStart) => void
       const live = state.squad.find(p => p.id === player.id);
       if (!live) continue;
       const card = miniCard({ family: 'Squad', type: 'Player', title: surname(player.name),
-        player: { overall: overallRating(live), portraitSrc: portraitDataUrl(player.id, kit, live.appearance) } });
+        player: { overall: overallRating(live), portraitSrc: portraitDataUrl(live, kit) } });
       const stamp = el('span', { class: 'nrl-week-stamp', text: `LV ${player.level}` });
       const piece = placeCardMotionPiece(layer, card, boxAt(cardPosition, 53, 73));
       piece.append(stamp);
