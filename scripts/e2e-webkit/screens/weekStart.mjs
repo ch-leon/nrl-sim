@@ -61,9 +61,19 @@ export async function runWeekStart(browser) {
       // cannot add a second recipient or make the badge assertion seed-dependent.
       await page.evaluate(() => { window.__nrlState().settings.weekSummary = false; });
       await settle(page);
+      await openNav(page, 'build');
+      await page.locator('[data-build-layout="list"]').tap();
+      await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
+      await page.locator('.nrl-placebar [data-place-go]').tap();
+      const paddock = await page.evaluate(() => window.__nrlState().facilities.find(f => f.defId === 'trainingPaddock').id);
+      await page.waitForFunction(id => {
+        const sprite = window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id);
+        return sprite?.alpha === 1 && sprite.scaleX === 1;
+      }, paddock);
       const player = await page.evaluate(() => {
         const state = window.__nrlState();
-        for (const [i, defId, x] of [[0, 'trainingPaddock', 13], [1, 'videoRoom', 20], [2, 'canteen', 24], [3, 'sponsorBoard', 28]]) {
+        // The placement route picks the centre plot at (20, 13). Keep the seeded plots clear.
+        for (const [i, defId, x] of [[1, 'videoRoom', 13], [2, 'canteen', 24], [3, 'sponsorBoard', 28]]) {
           state.facilities.push({ id: `payout-${i}`, defId, x, y: 13, level: 1 });
         }
         state.squad.forEach(p => { p.xp = 0; p.unspentPoints = 0; });
@@ -84,8 +94,13 @@ export async function runWeekStart(browser) {
         assert.ok(beats.some(([id, duration]) => id === 'week-income-flight' && duration === 500));
         assert.ok(beats.some(([id, duration]) => id === 'week-level-stamp' && duration === 200));
         assert.ok(beats.some(([id, duration]) => id === 'week-level-flight' && duration === 420));
+        await page.waitForFunction(id => {
+          const sprite = window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id);
+          return sprite?.scaleX > 1 && sprite.scaleY < 1;
+        }, paddock, { timeout: 4000 });
       }
       await page.locator(report).waitFor();
+      assert.equal(await page.evaluate(id => window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id)?.scaleX, paddock), 1);
       assert.equal(await page.locator('[data-week-summary]').count(), 0);
       assert.equal(await page.locator(effects).count(), 0);
       assert.match(await page.locator(report).textContent(), /The club made 4 Protein, 4 Electrolytes and [1-9]\d* Snags\./);

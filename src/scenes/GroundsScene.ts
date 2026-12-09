@@ -265,14 +265,31 @@ export class GroundsScene extends Phaser.Scene {
 
   bumpPayout(facilityId: string, duration: number): (() => void) | undefined {
     const sprite = this.facilitySprites.get(facilityId);
-    if (!sprite?.active || sprite.alpha < 1) return;
+    if (!this.sys.isActive() || !sprite?.active || sprite.alpha < 1) return;
     const { scaleX, scaleY } = sprite;
-    const tween = this.tweens.add({ targets: sprite, scaleX: scaleX * 1.06, scaleY: scaleY * .94, duration: duration / 2, yoyo: true });
-    return () => {
-      if (!sprite.active || !tween.isPlaying()) return;
-      tween.stop();
-      sprite.setScale(scaleX, scaleY);
+    const { UPDATE, SHUTDOWN } = Phaser.Scenes.Events;
+    let elapsed = 0;
+    let running = true;
+    const stop = () => {
+      if (!running) return;
+      running = false;
+      this.events.off(UPDATE, step);
+      this.events.off(SHUTDOWN, stop);
+      if (sprite.active) sprite.setScale(scaleX, scaleY);
     };
+    const step = (_time: number, delta: number) => {
+      elapsed += delta;
+      if (!sprite.active || elapsed >= duration) {
+        stop();
+        return;
+      }
+      const squash = 1 - Math.abs(2 * elapsed / duration - 1);
+      sprite.setScale(scaleX * (1 + .06 * squash), scaleY * (1 - .06 * squash));
+    };
+    // The production Phaser bundle omits the tween plugin.
+    this.events.on(UPDATE, step);
+    this.events.once(SHUTDOWN, stop);
+    return stop;
   }
 
   /** Grid -> world (screen) point with the centering offset baked in. */
