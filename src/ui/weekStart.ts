@@ -77,6 +77,7 @@ export function createWeekStart(
     let playing = !reduced;
     let closed = false;
     const startWidth = innerWidth;
+    const startHeight = innerHeight;
     const startLandscape = innerWidth > innerHeight;
 
     const later = (ms: number, action: () => void): void => { timers.push(setTimeout(action, ms)); };
@@ -116,9 +117,11 @@ export function createWeekStart(
       else if (!receipt?.contains(event.target as Node)) close();
     };
     const onResize = (): void => {
-      // Safari toolbar movement can change the height without moving the phone or the horizontal layout.
+      if (!playing) return;
+      // Ignore Safari toolbar changes; a larger resize moves the fixed flight targets.
       const changedOrientation = (innerWidth > innerHeight) !== startLandscape;
-      if (playing && (changedOrientation || Math.abs(innerWidth - startWidth) >= 32)) showReceipt();
+      const movedLayout = Math.abs(innerWidth - startWidth) >= 32 || Math.abs(innerHeight - startHeight) >= 80;
+      if (changedOrientation || movedLayout) showReceipt();
     };
     const showReceipt = (): void => {
       if (chip) mount(chip);

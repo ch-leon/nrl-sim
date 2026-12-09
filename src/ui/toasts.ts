@@ -31,6 +31,7 @@ import { bus, type Events } from '../core/events';
 import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
+type WeekStartHold = 'settlement' | 'receipt';
 
 /** Shortest and longest a toast stays in view, unless it names its own time. */
 export const TOAST_MIN_MS = 2500;
@@ -253,8 +254,10 @@ export function queueBadge(queued: number): string {
 /**
  * Mount the toast lane in `root` and show 'ui:notify' through it. `advancing` says
  * whether a multi-week run is under way (the club's advanceInProgress; the lab has none).
+ * The returned setter lets settlement hand off its hold to the receipt without showing the lane in between.
  */
-export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}): (hold: boolean) => void {
+export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}):
+  (source: WeekStartHold, hold: boolean) => void {
   ensureStyles();
   // Every queued toast is a child; only the first shows (#45: announced without stealing focus).
   const lane = el('div', { class: 'nrl-toast-lane', attrs: { 'aria-live': 'polite', 'data-lane': 'top' } });
@@ -266,7 +269,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   let total = 0;
   let last = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
-  let clubNoticesHeld = false;
+  const weekStartHolds = new Set<WeekStartHold>();
 
   const matchOn = (): boolean => document.body.classList.contains(MATCH_ON_CLASS);
   const visible = (sel: string): boolean => {
@@ -401,7 +404,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       if (act && n?.action?.enabled) act.hidden = !n.action.enabled();
     }
     // The club lane waits for the receipt. An Undo's offer timer still runs while hidden.
-    lane.hidden = !first || rowTaken() || (clubNoticesHeld && !matchOn());
+    lane.hidden = !first || rowTaken() || (weekStartHolds.size > 0 && !matchOn());
     if (!lane.hidden) place();
     else {
       release();
@@ -538,9 +541,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     for (const n of due) show(n);
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
-  return hold => {
-    if (hold === clubNoticesHeld) return;
-    clubNoticesHeld = hold;
+  return (source, hold) => {
+    if (hold === weekStartHolds.has(source)) return;
+    if (hold) weekStartHolds.add(source);
+    else weekStartHolds.delete(source);
     last = performance.now();
     render();
   };

@@ -131,6 +131,15 @@ export async function runWeekStart(browser) {
         assert.ok(countAt >= 1500 && countAt < 1840, 'Protein starts counting with the leading icon (got ' + countAt + ' ms)');
       }
       await page.locator(report).waitFor();
+      if (reducedMotion === 'no-preference') {
+        const payoutFinished = await page.evaluate(() => {
+          const flight = window.weekAnimations.find(({ effect }) => effect.id === 'week-level-flight');
+          const receipt = window.weekAnimations.find(({ effect }) => effect.id === 'week-receipt');
+          const { delay, duration } = flight.effect.effect.getTiming();
+          return receipt.at - flight.at >= delay + duration;
+        });
+        assert.ok(payoutFinished, 'The receipt waits for the level card to arrive at Squad');
+      }
       await page.evaluate(() => window.__nrlNotify({ text: 'Arrived during the receipt', kind: 'info' }));
       assert.equal(await notices.isVisible(), false, 'New notices wait until the receipt closes');
       assert.equal(await updates.isVisible(), false, 'Club updates stay tucked away while the receipt is readable');
@@ -152,19 +161,17 @@ export async function runWeekStart(browser) {
         const animations = await page.evaluate(() => window.weekAnimations.map(({ effect: a }) => a).filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
-      if (video) {
-        await page.waitForTimeout(3000);
-        assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
-        assert.equal(await notices.isVisible(), false);
-      }
+      await page.waitForTimeout(3000);
+      assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
+      assert.equal(await notices.isVisible(), false);
       await page.locator(`[data-week-spend="${player}"]`).tap();
       await page.locator(`[data-player-page="${player}"] [data-spend-stat]:enabled`).first().tap();
       assert.equal(await page.locator(squadPoints).count(), 0);
       await page.locator('.nrl-player-modal [data-back]').tap();
       await openNav(page, 'club');
       await updates.waitFor();
-      await notices.waitFor();
-      assert.match(await notices.textContent(), /Arrived during the receipt/, 'Queued notices survive the hold');
+      await notices.getByText('Already waiting at Week Start', { exact: true }).waitFor();
+      await notices.getByText('Arrived during the receipt', { exact: true }).waitFor();
 
       await settle(page);
       if (reducedMotion === 'no-preference') {
@@ -216,6 +223,24 @@ export async function runWeekStart(browser) {
         const { electrolytes, smarts, snags } = window.__nrlState().clubLoop;
         return { electrolytes, smarts, snags };
       }), paid);
+      if (reducedMotion === 'no-preference') {
+        await page.evaluate(() => {
+          const state = window.__nrlState();
+          state.facilities.length = 0;
+          window.weekAnimations.length = 0;
+        });
+        await settle(page);
+        await page.locator(effects).waitFor();
+        const labelDelays = await page.evaluate(() => window.weekAnimations
+          .filter(({ effect }) => effect.id === 'week-income-label')
+          .map(({ effect }) => [effect.effect.target.textContent, effect.effect.getTiming().delay]));
+        const snags = labelDelays.find(([label]) => !label.includes('$'));
+        const cash = labelDelays.find(([label]) => label.includes('$'));
+        assert.ok(snags && cash && cash[1] - snags[1] >= 400, 'Cash waits for supporter Snags in a week with no producing buildings');
+        await page.setViewportSize({ width: 844, height: 485 });
+        await page.locator(report).waitFor({ timeout: 2000 });
+        assert.equal(await page.locator(effects).count(), 0, 'A large height change settles stale flight targets');
+      }
       assert.deepEqual(errors, []);
       console.log(`ok week start 844×390 (${reducedMotion})`);
     } catch (error) {
@@ -250,7 +275,13 @@ export async function runWeekStart(browser) {
     await summary.waitFor();
     assert.equal(await summary.locator('[data-summary-close]').count(), 1);
     assert.equal(await page.locator(report).count(), 0);
-    console.log('ok Card Week keeps its weekly summary and cash-only strip at 844×390');
+    await summary.locator('[data-summary-close]').tap();
+    await page.evaluate(() => {
+      for (const chip of document.querySelectorAll('[data-card-pick] .nrl-screen-x')) chip.click();
+      window.__nrlNotify({ text: 'Card Week notices are still visible', kind: 'info' });
+    });
+    await page.locator('.nrl-toast-lane').getByText('Card Week notices are still visible', { exact: true }).waitFor();
+    console.log('ok Card Week keeps its weekly summary, notices and cash-only strip at 844×390');
   } catch (error) {
     failures++;
     console.error('FAIL Card Week summary', error);

@@ -418,6 +418,10 @@ export function initWeekSummary(opts: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let poll: ReturnType<typeof setInterval> | undefined;
 
+  const clearPayments = (): void => {
+    payments = [];
+    opts.holdClubNotices?.(false);
+  };
   const tryShow = (): void => {
     if (!due) return;
     const s = getState();
@@ -425,8 +429,7 @@ export function initWeekSummary(opts: {
       due = false;
       before = snap();
       settledFatigue.clear();
-      payments = [];
-      opts.holdClubNotices?.(false);
+      clearPayments();
       if (poll) clearInterval(poll);
       poll = undefined;
       return;
@@ -454,14 +457,22 @@ export function initWeekSummary(opts: {
     due = false;
     if (poll) clearInterval(poll);
     poll = undefined;
-    if (weeksBetween(before, after) <= 0 && !payments.length) { before = after; return; }
-    const summary = weekSummary(before, after);
-    if (clubLoop) {
-      opts.onClubWeek?.({ title: `Week ${after.week}`, net: summary.net, payments, levelUps: weekLevelUps(before, after) });
-      payments = [];
+    if (weeksBetween(before, after) <= 0 && !payments.length) {
+      clearPayments();
       before = after;
       return;
     }
+    const summary = weekSummary(before, after);
+    if (clubLoop) {
+      try {
+        opts.onClubWeek?.({ title: `Week ${after.week}`, net: summary.net, payments, levelUps: weekLevelUps(before, after) });
+      } finally {
+        clearPayments();
+        before = after;
+      }
+      return;
+    }
+    clearPayments();
     if (settledFatigue.size) summary.fatigueCrossings = [...settledFatigue];
     settledFatigue.clear();
     openWeekSummary(summary, {
@@ -478,10 +489,13 @@ export function initWeekSummary(opts: {
     timer = setTimeout(tryShow, 0);
   };
   const offPaid = bus.on('clubLoop:paid', payment => {
+    const s = getState();
+    if (!opts.onClubWeek || !clubLoopOn(s) || s.settings.weekSummary === false || s.sacked) return;
     payments.push(payment);
     // Settlement notices arrive before the receipt can take over the grounds.
-    const s = getState();
-    if (opts.onClubWeek && s.settings.weekSummary !== false && !s.sacked) opts.holdClubNotices?.(true);
+    opts.holdClubNotices?.(true);
+    // Settlement publishes week:advanced in this turn, unless it loses ownership.
+    queueMicrotask(() => { if (!due && payments.includes(payment)) clearPayments(); });
   });
   const offWeek = bus.on('week:advanced', () => {
     for (const line of pendingFatigue) settledFatigue.add(line);
@@ -496,9 +510,8 @@ export function initWeekSummary(opts: {
   const offState = bus.on('state:changed', state => {
     if (installation !== stateInstallation()) {
       installation = stateInstallation();
-      opts.holdClubNotices?.(false);
       due = false;
-      payments = [];
+      clearPayments();
       before = snap();
       if (poll) clearInterval(poll);
       poll = undefined;
@@ -514,7 +527,7 @@ export function initWeekSummary(opts: {
   return {
     pending: () => due && !clubLoopOn(getState()) && getState().settings.weekSummary !== false,
     destroy: () => {
-      opts.holdClubNotices?.(false);
+      clearPayments();
       offPaid();
       offWeek();
       offState();

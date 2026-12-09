@@ -9,7 +9,7 @@ import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   weekSummary, weekSnapshot, weekLevelUps, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, SIDELINE_MAX,
-  type WeekSnapshot,
+  type WeekSnapshot, type WeekStart,
 } from '../../src/ui/weekSummary';
 import { createNewGame, getState, newCardWeek, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
 import { applyMatchWeeklyFatigue, recoverWeeklyFatigue } from '../../src/systems/weeklyFatigue';
@@ -17,6 +17,8 @@ import { initLeague } from '../../src/systems/fixtures';
 import { awardXp } from '../../src/systems/training';
 import { bus } from '../../src/core/events';
 import { BOARD, PROGRESSION } from '../../src/config';
+import { competitions, progress } from '../data/leagueCareerFixtures';
+import type { ClubLoopPayment } from '../../src/systems/clubLoop';
 
 beforeEach(() => bus.clear());
 
@@ -400,4 +402,77 @@ it('shows recovery and match crossings when one committed week crosses the same 
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+
+describe('Week Start notice hold', () => {
+  const payment: ClubLoopPayment = {
+    facilities: [], other: { electrolytes: 0, smarts: 0, snags: 4 },
+    sources: { supporterSnags: 4, sponsors: { electrolytes: 0, smarts: 0, snags: 0 }, scarfSnags: 0 },
+    total: { electrolytes: 0, smarts: 0, snags: 4 },
+  };
+
+  function setup() {
+    const root = coachDocument();
+    Object.assign(document, { documentElement: root });
+    vi.useFakeTimers();
+    createNewGame('Notice FC', 977);
+    setState({ competitions: { ...competitions(1, false), leagueCareer: progress() } });
+    const holdClubNotices = vi.fn();
+    const onClubWeek = vi.fn<(week: WeekStart) => void>();
+    const summary = initWeekSummary({ onAdvance: () => {}, runwayWeeks: () => null, onClubWeek, holdClubNotices });
+    return {
+      summary, onClubWeek, holdClubNotices,
+      clean: () => {
+        summary.destroy();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      },
+    };
+  }
+
+  it('holds notices across stacked payments until handing them to Week Start', async () => {
+    const { onClubWeek, holdClubNotices, clean } = setup();
+    try {
+      bus.emit('clubLoop:paid', payment);
+      bus.emit('week:advanced', { week: 2, season: 1 });
+      bus.emit('clubLoop:paid', payment);
+      bus.emit('week:advanced', { week: 3, season: 1 });
+      await Promise.resolve();
+      expect(holdClubNotices).toHaveBeenLastCalledWith(true);
+      onClubWeek.mockImplementationOnce(() => expect(holdClubNotices).toHaveBeenLastCalledWith(true));
+      vi.advanceTimersByTime(1);
+      expect(onClubWeek).toHaveBeenCalledOnce();
+      expect(onClubWeek.mock.calls[0]![0].payments).toEqual([payment, payment]);
+      expect(holdClubNotices).toHaveBeenLastCalledWith(false);
+    } finally { clean(); }
+  });
+
+  it('releases an unpaired payment and skips the hold when Card Week is active', async () => {
+    const { onClubWeek, holdClubNotices, clean } = setup();
+    try {
+      bus.emit('clubLoop:paid', payment);
+      expect(holdClubNotices).toHaveBeenLastCalledWith(true);
+      await Promise.resolve();
+      expect(holdClubNotices).toHaveBeenLastCalledWith(false);
+      expect(onClubWeek).not.toHaveBeenCalled();
+
+      holdClubNotices.mockClear();
+      setState({ cardWeek: newCardWeek(977) });
+      bus.emit('clubLoop:paid', payment);
+      expect(holdClubNotices).not.toHaveBeenCalledWith(true);
+    } finally { clean(); }
+  });
+
+  it('releases a queued hold if the board ends the career before the receipt', () => {
+    const { onClubWeek, holdClubNotices, clean } = setup();
+    try {
+      bus.emit('clubLoop:paid', payment);
+      bus.emit('week:advanced', { week: 2, season: 1 });
+      setState({ sacked: { season: 1, reason: 'Board decision' } });
+      vi.advanceTimersByTime(1);
+      expect(holdClubNotices).toHaveBeenLastCalledWith(false);
+      expect(onClubWeek).not.toHaveBeenCalled();
+    } finally { clean(); }
+  });
 });
