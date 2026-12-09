@@ -167,11 +167,24 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     rec.notes.push('paddock placed with Build here');
     return out;
   });
-  // Recruit: opened by the step, the first free agent's row framed and clear of the bubble.
+  // Recruit opens on Cards (docs/specs/recruit-redesign.md). A card the coach can sign, framed and
+  // clear of the bubble; tapped, its sign bar takes the dock's place and the ring, and Sign is tapped there.
+  const RECRUIT_CARD = '[data-screen-key="recruit"] [data-recruit-card]:not([aria-disabled])';
+  const signFromCard = async (rec) => {
+    if (!await page.locator(RECRUIT_CARD).count()) await page.locator('[data-recruit-more-to="canSign"]').tap(); // no upgrades: Can sign
+    // The ring takes the list; a card in it is scrolled to and tapped as a coach would. Its box
+    // isn't measured: on a landscape phone the faces are zoomed, and WebKit reports a zoomed
+    // box in its own unzoomed units. The sign bar it brings up is measured in full below.
+    const card = page.locator(RECRUIT_CARD).first();
+    await card.scrollIntoViewIfNeeded();
+    await card.tap();
+    rec.notes.push('card picked');
+    return tapTarget('[data-screen-key="recruit"] .nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)', rec);
+  };
   await step('recruit-sign', async (rec) => {
     await page.waitForSelector('[data-screen-key="recruit"]');
     const out = await onItsScreen('recruit');
-    out.push(...await tapTarget('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)', rec));
+    out.push(...await signFromCard(rec));
     if (out.length) return out;
     await atStep('advance');
     rec.notes.push('signed: on to tap 3');
@@ -186,7 +199,8 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     const after = await page.evaluate(() => window.__nrlState().squad.length);
     if (after !== squad - 1) out.push(`squad ${squad} → ${after} after Undo`);
     rec.notes.push('signing undone: back to tap 2');
-    out.push(...await tapTarget('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)', rec));
+    await page.waitForTimeout(400); // the signed card comes back and the gap opens for it
+    out.push(...await signFromCard(rec));
     await atStep('advance');
     return out;
   });

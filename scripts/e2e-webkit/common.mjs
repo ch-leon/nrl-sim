@@ -21,6 +21,14 @@ export function buildListView() {
 }
 
 /**
+ * An init script: Recruit opens in List for a walk that signs from, or reads, the List rows
+ * (docs/specs/recruit-redesign.md made Cards the default). Only when the coach has not picked.
+ */
+export function recruitListView() {
+  if (!localStorage.getItem('nrlsim.recruitView')) localStorage.setItem('nrlsim.recruitView', 'list');
+}
+
+/**
  * An init script: Developer settings shown in Settings, as after five quick taps on the title
  * logo (Leon, 8 Dec 2026; the key is DEV_SETTINGS_UNLOCK_KEY in storageKeys.ts). For a walk
  * that opens the page; runDevUnlock (portrait/devUnlock.mjs) walks the taps themselves.

@@ -21,13 +21,14 @@ export async function runRecruitCards(browser) {
     page.setDefaultTimeout(10000);
     const screen = '[data-screen-key="recruit"]';
     const bar = `${screen} .nrl-recruit-signbar`;
-    const sign = `${bar} .nrl-btn-primary`;
+    const sign = `${bar} .nrl-recruit-sign`;
     const press = (selector) => page.locator(selector).click();
     const browserPane = page.locator(`${screen} .nrl-recruit-browser`);
     const checkLayout = async () => {
       await browserPane.evaluate((el) => { el.scrollTop = 0; });
       const controls = [`${screen} [data-recruit-layout="cards"]`, `${screen} [data-recruit-layout="list"]`,
-        `${screen} [data-recruit-pool-switch]`, ...['all', 'halves', 'hooker', 'forwards', 'outside-backs'].map((group) => `${screen} [data-recruit-group="${group}"]`),
+        ...['upgrades', 'canSign', 'all'].map((id) => `${screen} [data-recruit-which="${id}"]`), `${screen} [data-sort-menu]`,
+        ...['all', 'halves', 'hooker', 'forwards', 'outside-backs'].map((group) => `${screen} [data-recruit-group="${group}"]`),
         `${bar} .nrl-btn-outline`, sign];
       if (await page.locator('[data-recruit-scouts]').isVisible() && await page.locator('[data-recruit-scouts]').isEnabled()) controls.push('[data-recruit-scouts]');
       const problems = await reachProblems(page, screen, controls);
@@ -40,9 +41,11 @@ export async function runRecruitCards(browser) {
         width: el.clientWidth, scrollWidth: el.scrollWidth, height: el.clientHeight,
       }));
       assert.ok(grid.height >= 44 && grid.scrollWidth <= grid.width, `card grid ${JSON.stringify(grid)}`);
-      const dock = await page.locator('.nrl-nav').boundingBox();
+      // The sign bar takes the dock's place (docs/specs/recruit-redesign.md §5): the dock is hidden under it.
       const actions = await page.locator(bar).boundingBox();
-      assert.ok(dock && actions && actions.y + actions.height <= dock.y + 1, 'action bar must sit above the dock');
+      assert.ok(actions && actions.y + actions.height <= height + 1 && actions.y >= height / 2, `sign bar ${JSON.stringify(actions)} is not at the foot`);
+      await page.waitForTimeout(250); // the dock's fade
+      assert.equal(await page.locator('.nrl-dock-wrap').evaluate((d) => getComputedStyle(d).visibility), 'hidden', 'the dock shows under the sign bar');
     };
     try {
       await page.goto(BASE);
@@ -65,20 +68,20 @@ export async function runRecruitCards(browser) {
         }
         await press('.nrl-nav > [data-screen="squad"]');
         await press('.nrl-sq-tabs [data-seg="recruit"]');
-        if (size === 'normal') {
-          await page.locator(`${screen} [data-row-player]`).first().waitFor();
-          if (width === 667) {
-            await press('[data-recruit-pool-switch]');
-            await press('[data-sort-menu]');
-            await press('[data-sort="rating"]');
-            await press('[data-recruit-pool-switch]');
-          }
-          await press('[data-recruit-layout="cards"]');
-        } else assert.equal(await page.locator('[data-recruit-layout="cards"]').getAttribute('aria-pressed'), 'true');
+        // Recruit opens on Cards, in Upgrades (docs/specs/recruit-redesign.md); Can sign when there is no upgrade.
+        assert.equal(await page.locator('[data-recruit-layout="cards"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator(`${screen} [data-recruit-which="upgrades"]`).getAttribute('aria-pressed'), 'true');
+        if (width === 667 && size === 'normal') {
+          await press('[data-sort-menu]');
+          await press('[data-sort="rating"]');
+        }
+        if (!await page.locator(`${screen} [data-recruit-card]`).count()) await press(`${screen} [data-recruit-which="canSign"]`);
         const card = page.locator(`${screen} [data-recruit-card]:not([aria-disabled])`).first();
         await card.click();
         assert.equal(await card.getAttribute('aria-pressed'), 'true');
-        assert.ok(await page.locator(`${sign} [data-price-form="long"]`).isVisible(), 'full fee in the action bar');
+        await page.waitForTimeout(300); // the picked card's rise and the sign bar's fade
+        assert.match(await page.locator(`${bar} [data-signbar-fee]`).textContent(), /^Fee · from cash\$[\d,]+/, 'the fee, labelled, in the sign bar');
+        assert.match(await page.locator(`${bar} [data-signbar-wage]`).textContent(), /^Wage · on the cap\$[\d,]+/, 'the wage, labelled, in the sign bar');
         await checkLayout();
         if ((width === 390 && size === 'normal') || (width === 844 && size === 'normal') || (width === 667 && size === 'larger')) {
           const name = size === 'larger' ? 'larger' : landscape ? 'landscape' : 'portrait';
@@ -88,13 +91,19 @@ export async function runRecruitCards(browser) {
           });
           await page.screenshot({ path: join(out, `${name}.png`), animations: 'disabled' });
         }
+        // A second tap on the picked card puts the dock back, so the walk can leave Recruit.
+        if (!(width === 667 && size === 'larger')) {
+          await card.click();
+          await page.locator(`${bar}[hidden]`).waitFor({ state: 'attached' });
+          await page.waitForTimeout(250); // the dock's fade
+        }
         if (width === 667 && size === 'larger') {
           const id = await card.getAttribute('data-recruit-card');
           await press(`${bar} .nrl-btn-outline`);
           await page.locator('.nrl-player-modal.nrl-player-free').waitFor();
           await press('.nrl-player-modal.nrl-player-free .nrl-back');
           await press(sign);
-          assert.ok(await page.evaluate((id) => window.__nrlState().squad.some((p) => p.id === id), id));
+          await page.waitForFunction((id) => window.__nrlState().squad.some((p) => p.id === id), id);
           await page.locator('.nrl-toast-btn', { hasText: 'Undo' }).click();
           await page.locator(`[data-recruit-card="${id}"]`).waitFor();
         }

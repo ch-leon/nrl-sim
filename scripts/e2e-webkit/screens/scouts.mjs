@@ -4,14 +4,14 @@
 // ("Need 12 more Electrolytes"); with 52 it is on at 40 Electrolytes. At Normal and then Large text the
 // button, its reason and the open confirm (price, Electrolytes left, new faces) must read whole: each
 // line inside its box and the screen, nothing cut, nothing under 10px, the buttons tappable.
-// The line under the header ends with the count: whole at Normal, the bank whole at Large.
+// The header keeps no run-on line: its gauges read whole, and the button's title counts the trips.
 // Cancel spends nothing. Last it confirms, finds the four new faces marked New and the Electrolytes
 // spent, reloads the slot and finds both kept. Then (#998) a Bush Bus recruit is pinned at the
 // top of the list marked "Found by" the player, whole at both sizes. Screenshots go to
 // e2e-output/webkit/scouts/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-screen-key="recruit"]';
 const BUTTON = `${SCREEN} [data-recruit-scouts]`;
@@ -70,37 +70,28 @@ async function readButton(page, rec, tag, want) {
 }
 
 /**
- * The line under the header (one line, cut with an ellipsis): the scouts' count goes last, so
- * it may never cost the cap room or the bank. At Normal text the whole line must show; at
- * Large the text up to the end of the bank figure must (the count itself may be cut). Writes
- * the widths it measured to the notes.
+ * The header's facts (docs/specs/recruit-redesign.md §1): no run-on line under it; the cap room
+ * and the squad sit whole in their gauges, on screen; the scouts' count is in the button's title.
  */
-async function subLine(page, rec, tag, whole) {
+async function headerFacts(page, rec, tag, sent) {
   const m = await page.evaluate((screen) => {
-    const sub = document.querySelector(`${screen} .nrl-recruit-sub`);
-    const node = sub.firstChild;
-    const text = sub.textContent;
-    const at = text.search(/bank -?\$[\d,]+/);
-    const end = at + text.slice(at).match(/bank -?\$[\d,]+/)[0].length;
-    const range = document.createRange();
-    range.setStart(node, 0);
-    range.setEnd(node, end);
-    const cs = getComputedStyle(sub);
-    const right = sub.getBoundingClientRect().left + sub.clientLeft + sub.clientWidth - parseFloat(cs.paddingRight);
-    // The ellipsis takes the place of whatever sits under it, so the bank must end before it.
-    const probe = document.createElement('span');
-    probe.textContent = '…';
-    probe.style.font = cs.font;
-    document.body.append(probe);
-    const ellipsis = probe.getBoundingClientRect().width;
-    probe.remove();
-    return { text, clientWidth: sub.clientWidth, scrollWidth: sub.scrollWidth, bankRight: Math.round(range.getBoundingClientRect().right), right: Math.round(right), ellipsis: Math.round(ellipsis * 10) / 10 };
+    const gauge = (attr) => {
+      const g = document.querySelector(`${screen} [${attr}]`);
+      const n = g?.querySelector('.nrl-num');
+      if (!n) return null;
+      const r = n.getBoundingClientRect();
+      return { text: n.textContent, cut: n.scrollWidth > n.clientWidth + 1, off: r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 };
+    };
+    return { sub: !!document.querySelector(`${screen} .nrl-recruit-sub`), cap: gauge('data-recruit-cap'), squad: gauge('data-recruit-squad'),
+      title: document.querySelector(`${screen} [data-recruit-scouts]`)?.getAttribute('title') ?? '' };
   }, SCREEN);
-  const cut = m.scrollWidth > m.clientWidth + 1;
-  rec.notes.push(`${tag} sub line ${m.scrollWidth}/${m.clientWidth}px${cut ? ' (count cut)' : ''}, bank ends at ${m.bankRight} of ${m.right}`);
-  if (!/ · bank -?\$[\d,]+ · scouts sent \d+$/.test(m.text)) rec.problems.push(`${tag}: the line under the header reads "${m.text}"`);
-  if (whole && cut) rec.problems.push(`${tag}: the line under the header is cut (${m.scrollWidth} in ${m.clientWidth}px): "${m.text}"`);
-  if (cut && m.bankRight > m.right - m.ellipsis + 0.5) rec.problems.push(`${tag}: the bank figure is cut (it ends at ${m.bankRight}, the line's ellipsis starts at ${m.right - m.ellipsis})`);
+  if (m.sub) rec.problems.push(`${tag}: the run-on line under the header is back`);
+  for (const [name, g] of [['cap room', m.cap], ['squad', m.squad]]) {
+    if (!g) rec.problems.push(`${tag}: no ${name} gauge`);
+    else if (g.cut || g.off) rec.problems.push(`${tag}: the ${name} gauge's "${g.text}" is ${g.cut ? 'cut' : 'off screen'}`);
+  }
+  if (!new RegExp(`Scouts sent ${sent} this season`).test(m.title)) rec.problems.push(`${tag}: the scouts button's title reads "${m.title}"`);
+  rec.notes.push(`${tag} header: cap ${m.cap?.text}, squad ${m.squad?.text}`);
 }
 
 /** Close Recruit and open it again, so it reads a bank changed under it. */
@@ -121,7 +112,7 @@ async function checkSize(page, rec, shot, tag) {
   await setSmarts(page, 52);
   await reopen(page);
   await readButton(page, rec, `${tag} on`, { price: 40 });
-  await subLine(page, rec, `${tag} on`, tag === 'normal');
+  await headerFacts(page, rec, `${tag} on`, 0);
   await shot(`${tag}-on`);
   await page.locator(BUTTON).tap();
   await page.locator(DIALOG).waitFor();
@@ -150,6 +141,7 @@ export async function runScouts(browser) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(closeWeekSummary);
     await ctx.addInitScript(buildListView); // reads the List rows
+    await ctx.addInitScript(recruitListView); // reads the Recruit List rows
     const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
@@ -209,10 +201,9 @@ export async function runScouts(browser) {
       const marked = await page.locator(`${SCREEN} [data-recruit-new]`).evaluateAll((ns) => ns.map((n) => n.closest('[data-row-player]').getAttribute('data-row-player')));
       if (after.smarts !== 12 || after.used !== 1 || after.fresh.length !== 4) throw new Error(`after the scouts: ${JSON.stringify(after)}`);
       if (marked.sort().join() !== [...after.fresh].sort().join()) rec.problems.push(`New marks ${marked.join(',')} are not the new faces ${after.fresh.join(',')}`);
-      if (!/ · scouts sent 1$/.test(await page.locator(`${SCREEN} .nrl-recruit-sub`).textContent())) rec.problems.push('the line under the header does not count the trip');
-      await subLine(page, rec, 'large sent', false);
+      await headerFacts(page, rec, 'large sent', 1);
       await textSize(page, 'normal');
-      await subLine(page, rec, 'normal sent', true);
+      await headerFacts(page, rec, 'normal sent', 1);
       await textSize(page, 'large');
       await readButton(page, rec, 'large after', { why: 'Need 68 more Electrolytes' });
       await shot('large-sent');
@@ -240,6 +231,7 @@ export async function runScouts(browser) {
       for (const size of ['normal', 'large']) {
         await textSize(page, size);
         await reopen(page);
+        await page.locator(`${SCREEN} [data-recruit-which="all"]`).tap(); // a find is pinned in every list he is in; All has them all
         const first = await page.locator(`${SCREEN} [data-row-player]`).first().getAttribute('data-row-player');
         if (first !== pin.id) rec.problems.push(`${size} found: the first row is ${first}, not the Bush Bus recruit ${pin.id}`);
         const chip = (await page.locator(`${row} [data-recruit-found]`).textContent())?.trim();
