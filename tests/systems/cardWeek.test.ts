@@ -5,6 +5,7 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
 // League match. Rules, state and save; the pick screen comes later.
 import { createHash } from 'node:crypto';
+import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -1423,7 +1424,7 @@ describe('League match offers', () => {
       draws.push([offer.cards, dealt.cardWeek!.rng, rerolled.cardWeek!.offers.slice(-1)[0]!.cards, rerolled.cardWeek!.rng]);
     }
     // Pin the Common/Rare/Gold draw stream, including the Common halfback, all facilities open and no staff supplying cards.
-    expect(createHash('sha256').update(JSON.stringify(draws)).digest('hex')).toMatchInlineSnapshot(`"457dfdc7089ddc693bb57e660d2b49333c58cd19acca45aafc69194d86fe6cb1"`);
+    expect(gameplayDigest(draws)).toMatchInlineSnapshot(`"457dfdc7089ddc693bb57e660d2b49333c58cd19acca45aafc69194d86fe6cb1"`);
   });
 
   it('keeps rival team sheets identical through a League win offer and reroll', async () => {
@@ -1441,7 +1442,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

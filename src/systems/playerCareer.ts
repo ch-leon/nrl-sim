@@ -1,4 +1,5 @@
 import { validCatalogueId } from '../data/playerCareer';
+import { validAppearanceKey } from '../data/playerAppearance';
 import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
@@ -116,7 +117,8 @@ export function closeClubSpell(player: Player, date: CareerDate, departure: Club
 function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {
   const p = player.clubHistory?.spells.some(s => !s.end) ? closeClubSpell(player, date, 'retirement') : player;
   if (!p.clubHistory) throw new Error('Retirement requires installed history');
-  return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
+  return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}),
+    ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
     ...(p.career === undefined ? {} : { career: p.career }), ...(p.seasonStats === undefined ? {} : { seasonStats: p.seasonStats }),
     ...(p.xp === undefined ? {} : { xp: p.xp }), ...(p.level === undefined ? {} : { level: p.level }),
     ...(p.unspentPoints === undefined ? {} : { unspentPoints: p.unspentPoints }), ...(p.joinedSeason === undefined ? {} : { joinedSeason: p.joinedSeason }),
@@ -184,7 +186,8 @@ function validHistory(value: unknown, clubs: Set<string>, now: CareerDate, owner
 
 function validRetired(p: unknown): p is RetiredPlayerRecord {
   if (!record(p) || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name || !integer(p.age, 1)
-    || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)) return false;
+    || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)
+    || (p.appearanceKey !== undefined && !validAppearanceKey(p.appearanceKey))) return false;
   const range = (v: unknown, lo: number, hi = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   const stats = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
   const ceilings = p.ceilings;

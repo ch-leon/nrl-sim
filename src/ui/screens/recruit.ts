@@ -812,7 +812,7 @@ export function openRecruitScreen(): void {
           : 'The signing fee against weekly income. Gates and spending can change it. The salary sits on the cap, not the bank.';
         reachLine = el('span', { class: 'nrl-recruit-reach', text: reason, attrs: { title } });
       }
-      const portrait = portraitDataUrl(agent.id, TRAINING_KIT);
+      const portrait = portraitDataUrl(agent, TRAINING_KIT);
       if (layout === 'cards') {
         const usualFee = signingFee({ facilities: [] }, agent);
         const discount = fee < usualFee ? ` (Scout Office −${Math.round(scoutFeeDiscount(s) * 100)}%)` : '';

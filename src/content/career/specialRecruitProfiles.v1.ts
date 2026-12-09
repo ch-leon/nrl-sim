@@ -1,3 +1,4 @@
+import { profileAppearanceKey } from '../../data/playerAppearance';
 import type { Player } from '../../core/state';
 import { AROUND_SPREAD, generatePlayer, marketWage, overallRating, POSITIONS, qualityFor, shownStats, starsForOverall } from '../../data/player';
 import { validCatalogueId } from '../../data/playerCareer';
@@ -71,7 +72,7 @@ function materialise(sample: Player, source: SpecialRecruitSource, id: string, e
       delta -= ceilings[stat]! - before;
     }
   }
-  return { ...sample, id, catalogueId: id, age, name: base.name, stats, ceilings,
+  return { ...sample, id, catalogueId: id, appearanceKey: profileAppearanceKey(id), age, name: base.name, stats, ceilings,
     traits: sample.traits.map(trait => ({ ...trait })), injuryRisk: base.injuryRisk, wage: marketWage({ stats, position }) };
 }
 
