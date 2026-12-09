@@ -132,8 +132,9 @@ export async function runLeagueSelection(browser) {
       const rewards = ["Old Bluey's Scrum Cap", 'The Milk-Crate Pennant', 'The Big Tin Lid'];
       for (const division of initial.competitions.world.divisions) {
         await page.locator(`[data-nrl-league-choice="${division.id}"]`).tap();
-        assert((await page.locator('[data-nrl-title-reward-preview]').innerText()).includes(rewards[division.rank]),
-          'League card omits its title reward');
+        const reward = await page.locator('[data-nrl-title-reward-preview]').innerText();
+        assert(reward.includes(rewards[division.rank]), 'League card omits its title reward');
+        assert(!reward.includes('In your Kit Bag'), 'Fresh preview describes the cap as earned');
       }
       await closeChoice(page);
       assert(JSON.stringify(await state(page)) === JSON.stringify(initial), 'Closing the initial chooser advanced time');
@@ -211,15 +212,26 @@ export async function runLeagueSelection(browser) {
       await resume(page); await skipIntro(page);
       assert(await gateHasPennant(), 'Reload removed the gate pennant');
       const before = await state(page);
-      const fixture = before.competitions.instances.flatMap(i => i.fixtures).find(f => f.slot === before.week
-        && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
+      const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
+        .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
       assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home trial in the accepted season');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
       const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();
       await page.locator('.nrl-mo-controls').waitFor({ timeout: 60000 });
-      assert(await page.evaluate(() => !!window.__nrlGame.scene.getScene('Match').children.getByName('premier-trophy')),
-        'Home match is missing the trophy beneath the scoreboard');
+      await page.waitForFunction(key => !!localStorage.getItem(key), SIDECAR);
+      const held = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SIDECAR);
+      assert(held.fixtureId === fixture.id, 'The UI started a different fixture');
+      assert(await page.evaluate(() => {
+        const scene = window.__nrlGame.scene.getScene('Match');
+        const scoreboard = scene.children.getByName('match-scoreboard');
+        const trophy = scene.children.getByName('premier-trophy');
+        if (!scoreboard || !trophy || trophy.getBounds().top < scoreboard.getBounds().bottom) return false;
+        // Frame both objects for the evidence screenshot instead of following the ball.
+        scene.scene.pause();
+        scene.cameras.main.setZoom(2).centerOn(trophy.x, scoreboard.y + 70);
+        return true;
+      }), 'Home trophy is missing or overlaps the scoreboard');
       await shot('premier-trophy-match');
     });
     await record('au-controlled-live-final-review', { width: 844, height: 390 }, async (page, report, shot) => {

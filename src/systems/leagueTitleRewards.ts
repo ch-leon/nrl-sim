@@ -3,10 +3,13 @@ import { gearDef } from '../data/gear';
 import { clubLoopOn } from './clubLoop';
 
 /** The cap keeps its existing Kit Bag award. The higher-tier displays read saved titles. */
+const cap = gearDef('scrumCap');
 export const LEAGUE_TITLE_REWARDS = [
-  { name: gearDef('scrumCap').name, detail: 'In your Kit Bag. ' + gearDef('scrumCap').effect },
-  { name: 'The Milk-Crate Pennant', detail: 'Hangs at the club entrance with the season you won it.' },
-  { name: 'The Big Tin Lid', detail: 'On display beneath the home scoreboard and in History → Trophies.' },
+  { name: cap.name, preview: cap.effect, earned: `In your Kit Bag. ${cap.effect}` },
+  { name: 'The Milk-Crate Pennant', preview: 'Will hang at the club entrance with the winning season.',
+    earned: 'Hangs at the club entrance with the season you won it.' },
+  { name: 'The Big Tin Lid', preview: 'Will go beneath the home scoreboard and in History → Trophies.',
+    earned: 'On display beneath the home scoreboard and in History → Trophies.' },
 ] as const;
 
 type TitleReward = typeof LEAGUE_TITLE_REWARDS[number];

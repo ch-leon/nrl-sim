@@ -168,7 +168,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
   }
   for (const reward of titleRewardsEarnedIn(getState(), entry.season)) {
-    const row = line('Title reward', `${reward.name}. ${reward.detail}`);
+    const row = line('Title reward', `${reward.name}. ${reward.earned}`);
     row.setAttribute('data-nrl-title-reward-earned', '');
     club.append(row);
   }

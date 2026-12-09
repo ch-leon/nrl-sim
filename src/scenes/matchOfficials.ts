@@ -32,7 +32,7 @@ import { toFieldPt } from '../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
 import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet } from '../match/view/officials';
 import type { MatchArtRegistry } from './matchArt';
-import { BOARD_TEX_H, BOARD_TEX_W, BOARD_H, boardColor, drawPremierTrophy, drawScoreboard, flashWord, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
+import { BOARD_TEX_H, BOARD_TEX_W, boardColor, drawPremierTrophy, drawScoreboard, flashWord, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
 import { reducedMotion } from '../match/view/impact';
 import { breakKind } from '../match/view/walkOff';
@@ -218,11 +218,11 @@ export class MatchOfficials {
     this.boardColors = [boardColor(opts.kits.home), boardColor(opts.kits.away)];
     this.board = new Canvas(scene, art, 'scoreboard', BOARD_TEX_W, BOARD_TEX_H);
     const o = scoreboardOrigin(opts.offsetX, opts.boardGround);
-    scene.add.image(o.x, o.y, this.board.key).setOrigin(0, 0).setDepth(opts.boardDepth);
+    scene.add.image(o.x, o.y, this.board.key).setOrigin(0, 0).setDepth(opts.boardDepth).setName('match-scoreboard');
     if (opts.premierTrophy) {
       // Static art beside the scoreboard legs. The LED texture still repaints on its own.
       const trophy = art.texture('premier-trophy', drawPremierTrophy());
-      scene.add.image(o.x + BOARD_TEX_W / 2, o.y + BOARD_H + 12, trophy)
+      scene.add.image(o.x + BOARD_TEX_W / 2, o.y + BOARD_TEX_H, trophy)
         .setOrigin(0.5, 0).setDepth(opts.boardDepth + 1).setName('premier-trophy');
     }
     if (opts.boardGlow) {

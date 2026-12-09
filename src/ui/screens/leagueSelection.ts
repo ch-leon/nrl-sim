@@ -217,7 +217,7 @@ function renderInvitation(detail: HTMLElement, current: LeagueEntryPreview, targ
   const rewards = titleRewardsEarnedIn(state, state.season);
   detail.replaceChildren(
     el('p', { class: 'nrl-league-unlock', text: `${current.leagueName} finals title won · ${fmtMoney(prize)} prize` }),
-    ...rewards.map(reward => el('p', { attrs: { 'data-nrl-title-reward-earned': '' }, text: `${reward.name}. ${reward.detail}` })),
+    ...rewards.map(reward => el('p', { attrs: { 'data-nrl-title-reward-earned': '' }, text: `${reward.name}. ${reward.earned}` })),
     panel(`Compared with ${current.leagueName}`, 'invitation-comparison', el('ul', { class: 'nrl-league-rows' },
       line('Average rival strength', `${strength(current)} → ${strength(target)}`, true),
       line('Annual salary cap', `${fmtMoney(cap(current))} → ${fmtMoney(cap(target))}`, true),
@@ -373,8 +373,8 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
     ...(reward ? [el('p', { attrs: { 'data-nrl-title-reward-preview': '' },
       text: owned ? `Already earned · ${reward.name}`
         : preview.rank === 1 && trophySeason !== undefined
-          ? `${reward.name} · Earned by winning the Championship before the Premier League.`
-          : `First title reward · ${reward.name}. ${reward.detail}` })] : []),
+          ? `${reward.name} · Unavailable after a Premier League title.`
+          : `First title reward · ${reward.name}. ${reward.preview}` })] : []),
     ...(unlock ? [el('p', { text: unlock.evidence
       ? `${unlock.leagueName} is already unlocked permanently.`
       : finals ? `Winning this league’s finals title unlocks ${unlock.leagueName} permanently.`
