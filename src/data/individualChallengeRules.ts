@@ -3,7 +3,10 @@
 
 import type { TraitInstance, TraitLevel } from './traits';
 
-export const CHALLENGE_RULE_VERSION = 1;
+export const LEGACY_CHALLENGE_RULE_VERSION = 1;
+export const DUEL_CHALLENGE_RULE_VERSION = 2;
+export const CHALLENGE_RULE_VERSION = DUEL_CHALLENGE_RULE_VERSION;
+export type ChallengeRuleVersion = typeof LEGACY_CHALLENGE_RULE_VERSION | typeof DUEL_CHALLENGE_RULE_VERSION;
 export const REGULAR_CHALLENGE_CLASHES = 6;
 export const CHALLENGE_ROLL_MIN = -12;
 export const CHALLENGE_ROLL_MAX = 12;
@@ -28,6 +31,20 @@ export const CHALLENGE_CALL_NAMES: Readonly<Record<ChallengeCall, string>> = {
   power: 'Power through', angle: 'Change the angle', controlled: 'Controlled carry',
   shoot: 'Shoot the hit', track: 'Track the hips', wrap: 'Set and wrap',
 };
+
+export const DUEL_CALL_NAMES: Readonly<Record<ChallengeCall, string>> = {
+  ...CHALLENGE_CALL_NAMES, angle: 'Sidestep', controlled: 'Late fend',
+};
+
+/** Which side wins the read. Even calls go to the two athletes' abilities. */
+export type ChallengeRead = 'carry' | 'defend' | 'even';
+export const DUEL_READS: Readonly<Record<ChallengeAttackCall, Readonly<Record<ChallengeDefenceCall, ChallengeRead>>>> = {
+  power: { shoot: 'even', track: 'carry', wrap: 'defend' },
+  angle: { shoot: 'carry', track: 'defend', wrap: 'even' },
+  controlled: { shoot: 'defend', track: 'even', wrap: 'carry' },
+};
+/** Two tickets for the favourite, one for each alternative. */
+export const DUEL_OUTCOME_COUNT = 4;
 
 export const CHALLENGE_RATINGS = ['strength', 'speed', 'stamina', 'footyIQ'] as const;
 export type ChallengeRatings = Readonly<Record<typeof CHALLENGE_RATINGS[number], number>>;
@@ -114,6 +131,7 @@ export interface ChallengeTraitCredit extends Readonly<TraitInstance> {
 export type ChallengeReason =
   | { readonly kind: 'fatigue'; readonly side: 'attack' | 'defence'; readonly energy: number; readonly penalty10: number }
   | { readonly kind: 'matchup'; readonly modifier: number }
+  | { readonly kind: 'read'; readonly edge: ChallengeRead }
   | { readonly kind: 'trait'; readonly side: 'attack' | 'defence'; readonly trait: ChallengeTraitCredit }
   | { readonly kind: 'outcome'; readonly score: ChallengeScore };
 

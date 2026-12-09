@@ -2,15 +2,15 @@ import { derbyBranch, MICK_NAME } from '../data/mickDerby';
 import { addBonusEventFatigue } from './weeklyFatigue';
 import type { GameState, Player } from '../core/state';
 import { CHALLENGE_EDITIONS, CHALLENGE_RULE_VERSION, type ChallengeCall, type ChallengeEditionId } from '../data/individualChallengeRules';
-import { challengeEngines, challengeFixture, challengeId, type ChallengeContest, type IndividualChallengeRecord } from '../data/individualChallenges';
+import { challengeEngines, challengeFixture, challengeId, contestCheckpoint, type ChallengeContest, type IndividualChallengeRecord } from '../data/individualChallenges';
 import { shownStats } from '../data/player';
 import { supportedCampCalendar } from '../data/playerAssignments';
 import { applyAssignmentAward } from './assignmentTraining';
 import { creditPlayerPrize } from './competitionRewards';
 import { grantClubGear } from './gear';
-import { advanceChallengeProgress, challengeCalls, challengeCheckpoint, challengeClashRoll, challengeEventSeed,
-  freezeChallengeActor, initialChallengeProgress, resolveChallengeAction } from './individualChallengeEngine';
-import { CHALLENGE_POLICY_VERSION, createChallengePolicy } from './individualChallengePolicy';
+import { advanceChallengeProgress, challengeCalls, challengeEventSeed,
+  freezeChallengeActor, initialChallengeProgress, resolveSeededChallengeAction } from './individualChallengeEngine';
+import { createChallengePolicy } from './individualChallengePolicy';
 import { projectCampDeparture } from './playerAssignments';
 import { levelPointSpendMode } from './training';
 
@@ -19,6 +19,7 @@ export type ChallengeAction = { kind: 'book'; participantId: string } | { kind: 
 export type ChallengeRefusal = {ok:false;reason:string;message:string};
 export type ChallengeResult = {ok:true;state:GameState} | ChallengeRefusal;
 export const refuseChallenge = (reason:string,message:string): ChallengeRefusal => ({ok:false,reason,message});
+const newContestEngine = challengeEngines[CHALLENGE_RULE_VERSION]!;
 
 export const CHALLENGE_GEAR = { showground: 'quietMouthguard', invitational: 'whiteBoots' } as const;
 
@@ -105,9 +106,8 @@ export function challengeEntryPreview(state: GameState, editionId: ChallengeEdit
   const projection = challengeCover(state,editionId,participantId);
   if (projection.reason) return refuseChallenge('ineligible',projection.reason);
   const actor = participantSnapshot(state.squad.find(p=>p.id===participantId)!);
-  const titleProbability = createChallengePolicy(edition,actor).evaluate(initialChallengeProgress(actor)).titleProbability;
   const {fixture,league} = match;
-  return {ok:true as const, actor, titleProbability, cover:projection.cover, role:projection.role, fixtureId:fixture.id, instanceId:league.id,
+  return {ok:true as const, actor, cover:projection.cover, role:projection.role, fixtureId:fixture.id, instanceId:league.id,
     opponentId:fixture.homeId===state.clubId ? fixture.awayId : fixture.homeId};
 }
 
@@ -137,12 +137,12 @@ export function challengeActionProblem(state: GameState, editionId: ChallengeEdi
   const engine = challengeEngines[r.contest.engineVersion];
   if (!engine) return refuseChallenge('unsupported','The saved contest uses an unknown engine.');
   if (engine.status==='retired') return action.kind==='interrupt' ? null : refuseChallenge('retired','Resolve the interrupted contest to return the player.');
-  const {autoCoach,progress,edition,actor} = r.contest;
+  const {autoCoach} = r.contest;
   switch(action.kind) {
     case 'set-auto': if (typeof action.enabled==='boolean' && action.enabled!==autoCoach) return null; break;
     case 'call': {
-      const checkpoint = challengeCheckpoint(edition,actor,progress);
-      if (!autoCoach && checkpoint && challengeCalls(checkpoint).includes(action.call)) return null;
+      const checkpoint = contestCheckpoint(r.contest);
+      if (checkpoint && challengeCalls(checkpoint).includes(action.call)) return null;
       break;
     }
     case 'auto-clash': if (autoCoach) return null; break;
@@ -180,27 +180,37 @@ export function changeChallenge(state: GameState, editionId: ChallengeEditionId,
     if (reason) return done({...r,status:'cancelled',revision,reason});
     const actor = participantSnapshot(state.squad.find(p=>p.id===r.participantId)!);
     const progress = initialChallengeProgress(actor);
-    const contest: ChallengeContest = {actor,edition:structuredClone(edition),engineVersion:CHALLENGE_RULE_VERSION,policyVersion:CHALLENGE_POLICY_VERSION,
-      titleProbability:createChallengePolicy(edition,actor).evaluate(progress).titleProbability,
+    const contest: ChallengeContest = {actor,edition:structuredClone(edition),engineVersion:newContestEngine.version,policyVersion:newContestEngine.policyVersion,
+      titleProbability:createChallengePolicy(edition, actor, newContestEngine.policyVersion).evaluate(progress).titleProbability,
       eventSeed:challengeEventSeed(state.competitions!.leagueCareer!.scheduleSeed,r.id),autoCoach:false,clashes:[],commands:[],progress};
     return done({...r,status:'coaching',revision,participantName:actor.name,contest});
   }
   if (action.kind==='interrupt') return done({...r,status:'interrupted',revision,reason:'This contest engine has retired. The player returned without a development award or purse.'});
   const contest = r.contest!;
   const at = contest.progress.clashIndex;
-  const commands = [...contest.commands, action.kind==='set-auto' ? {kind:action.kind,at,enabled:action.enabled} : {kind:action.kind,at}];
-  if (action.kind==='set-auto') return done({...r,revision,contest:{...contest,commands,autoCoach:action.enabled}});
+  const commands = [...contest.commands];
+  if (action.kind==='set-auto') {
+    commands.push({kind:action.kind,at,enabled:action.enabled});
+    return done({...r,revision,contest:{...contest,commands,autoCoach:action.enabled}});
+  }
+  // A saved Auto-coach contest resumes on the first manual pick. Record the
+  // switch and the pick together so the old history still verifies on reload.
+  const resumeManual = action.kind==='call' && contest.autoCoach;
+  if (resumeManual) commands.push({kind:'set-auto',at,enabled:false});
+  commands.push({kind:action.kind,at});
   const clashes = [...contest.clashes];
   let progress = contest.progress;
-  const policy = action.kind==='call' ? null : createChallengePolicy(contest.edition,contest.actor);
+  const engine = challengeEngines[contest.engineVersion]!;
+  const policy = action.kind==='call' ? null : createChallengePolicy(contest.edition, contest.actor, engine.policyVersion);
   do {
-    const checkpoint = challengeCheckpoint(contest.edition,contest.actor,progress)!;
-    const call = action.kind==='call' ? action.call : policy!.choose(progress)!.call;
-    const clash = resolveChallengeAction(checkpoint,call,challengeClashRoll(contest.eventSeed,progress.clashIndex));
+    const checkpoint = contestCheckpoint({ ...contest, progress, clashes })!;
+    const call = action.kind==='call' ? action.call : policy!.choose(progress, checkpoint.opponentEnergy)!.call;
+    const clash = resolveSeededChallengeAction(checkpoint, call, contest.eventSeed, engine.version);
     clashes.push(clash);
     progress = advanceChallengeProgress(progress,clash);
   } while (action.kind==='finish' && !progress.result);
-  return done({...r,revision,status:progress.result ? 'ready-for-interval' : 'coaching',contest:{...contest,commands,clashes,progress}});
+  return done({...r,revision:revision+Number(resumeManual),status:progress.result ? 'ready-for-interval' : 'coaching',
+    contest:{...contest,autoCoach:contest.autoCoach && !resumeManual,commands,clashes,progress}});
 }
 
 /** Called only on the detached completed club interval, after decline and before its final verified save. */

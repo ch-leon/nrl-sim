@@ -1,60 +1,69 @@
-import { CHALLENGE_CALL_NAMES as names, CHALLENGE_RATINGS, type ChallengeActor, type ChallengeCall, type ChallengeClash, type ChallengeEdition, type ChallengeProgress } from '../../data/individualChallengeRules';
+import { ATTACK_CALLS, CHALLENGE_CALL_NAMES as names, CHALLENGE_RATINGS, DEFENCE_CALLS,
+  DUEL_CALL_NAMES, DUEL_READS, REGULAR_CHALLENGE_CLASHES,
+  type ChallengeActor, type ChallengeClash, type ChallengeEdition, type ChallengeProgress } from '../../data/individualChallengeRules';
 import type { IndividualChallengeRecord } from '../../data/individualChallenges';
 import { TRAITS } from '../../data/traits';
 import { challengeTraitBonus } from '../../systems/individualChallengeEngine';
 import { fmtMoney } from '../../utils/money';
 import { el } from '../dom';
 
-export const callHint: Record<ChallengeCall,string> = {
-  power: 'Drive straight with strength and footy IQ.',
-  angle: 'Cut across the lane with speed and footy IQ.',
-  controlled: 'Shorter strides save energy and narrow the range of outcomes.',
-  shoot: 'Rush in with strength and speed. Big stops and clean breaks are both in play.',
-  track: 'Follow the runner with speed and footy IQ.',
-  wrap: 'Plant and hold with strength and footy IQ. Saves energy.',
-};
 export const outcomeName = ['Stopped short', 'Held on the marker', 'Clean breakthrough'] as const;
 export const paragraph = (text: string) => el('p', { text });
 
-export function exactPercent(probability: number): string {
-  // There are at most seven equally weighted 25-way draws. Recover the
-  // integer numerator before formatting, avoiding floating point tail digits.
-  return (100 * Math.round(probability * 25 ** 7) / 25 ** 7).toLocaleString('en-AU',{maximumFractionDigits:12}) + '%';
+function duelReadTable(): HTMLElement {
+  const th = (text: string, scope: 'col' | 'row') => el('th', { text, attrs: { scope } });
+  return el('table', { class: 'duel-reads' },
+    el('caption', { text: 'What beats what' }),
+    el('thead', {}, el('tr', {}, th('Carry', 'col'), ...DEFENCE_CALLS.map(call => th(DUEL_CALL_NAMES[call], 'col')))),
+    el('tbody', {}, ...ATTACK_CALLS.map(attack => el('tr', {}, th(DUEL_CALL_NAMES[attack], 'row'),
+      ...DEFENCE_CALLS.map(defence => {
+        const edge = DUEL_READS[attack][defence];
+        return el('td', { text: edge === 'carry' ? 'Break' : edge === 'defend' ? 'Stop' : 'Even', attrs: { 'data-read': edge } });
+      })))));
 }
-export function titleOdds(probability: number): string {
-  if (probability > 0 && probability < .001) return '<0.1%';
-  if (probability < 1 && probability > .999) return '>99.9%';
-  return (100 * probability).toLocaleString('en-AU',{maximumFractionDigits:1}) + '%';
+
+export function playGuide(duel: boolean): HTMLElement[] {
+  return [
+    paragraph('Outscore Mick’s crew in six clashes. You take turns carrying and tackling.'),
+    paragraph(duel ? 'Tap a move to reveal both picks. Even picks come down to the players.' : 'Tap a move to reveal both picks and play the clash.'),
+    paragraph('A break scores 2, a hold scores 1, and a stop scores 0 for the runner’s side.'),
+    ...(duel ? [duelReadTable()] : []),
+    paragraph('Tied after six? Break through against Big Mick on the bonus carry to win.'),
+  ];
 }
-export function abilities(actor: ChallengeActor): HTMLElement {
+
+export function duelVerdict(clash: ChallengeClash): string | null {
+  const read = clash.reasons.find(reason => reason.kind === 'read');
+  if (!read) return null;
+  if (read.edge === 'even') return 'Even picks · Players decide';
+  const [winner, countered] = read.edge === 'carry' ? [clash.attack, clash.defence] : [clash.defence, clash.attack];
+  return `${DUEL_CALL_NAMES[winner]} beats ${DUEL_CALL_NAMES[countered]}`;
+}
+
+export function abilities(actor: ChallengeActor, duel = false): HTMLElement {
+  const labels = duel ? DUEL_CALL_NAMES : names;
   const label = { strength:'Strength',speed:'Speed',stamina:'Stamina',footyIQ:'Footy IQ' };
   const traits = (['power','angle','shoot'] as const).flatMap(call => {
     const bonus = challengeTraitBonus(actor,call);
-    return bonus ? [paragraph(`${TRAITS[bonus.id].name} · +${bonus.bonus} to ${names[call]}`)] : [];
+    return bonus ? [paragraph(`${TRAITS[bonus.id].name} · +${bonus.bonus} to ${labels[call]}${duel ? ' when the calls are even' : ''}`)] : [];
   });
   return el('div',{class:'duel-abilities'},el('dl',{},...CHALLENGE_RATINGS.map(key =>
     el('div',{},el('dt',{text:label[key]}),el('dd',{text:String(actor.ratings[key])})))),...traits);
 }
-export function lastClash(clash: ChallengeClash): string {
-  const crew = clash.role === 'defend';
-  const factors = clash.reasons.flatMap(reason => {
-    switch(reason.kind) {
-      case 'outcome': return [];
-      case 'fatigue': return [`${reason.side === 'attack' ? 'Runner' : 'Defender'} fatigue cost ${reason.penalty10 / 10} rating`];
-      case 'trait': return [`${TRAITS[reason.trait.id].name} added ${reason.trait.bonus} for the ${reason.side === 'attack' ? 'runner' : 'defender'}`];
-      case 'matchup': return [`the matchup gave the ${reason.modifier > 0 ? 'runner' : 'defender'} +${Math.abs(reason.modifier)}`];
-    }
-  });
-  const score = clash.bonus ? (clash.score === 2 ? 'bonus carry wins' : 'Mick retains the title') : `${crew ? 'crew' : 'your player'} +${clash.score}`;
-  return `${names[clash.attack]} against ${names[clash.defence]}. ${outcomeName[clash.score]} · ${score}. ${factors.length ? factors.join(' · ') + '. ' : ''}Your energy ${clash.playerEnergyAfter}${clash.playerRecovery ? ` (includes +${clash.playerRecovery} between rivals)` : ''}.`;
+function lastClash(clash: ChallengeClash): string {
+  const verdict = duelVerdict(clash);
+  const labels = verdict ? DUEL_CALL_NAMES : names;
+  const score = clash.bonus ? (clash.score === 2 ? 'bonus carry wins' : 'Mick retains the title')
+    : `${clash.role === 'defend' ? 'crew' : 'your player'} +${clash.score}`;
+  return `${labels[clash.attack]} against ${labels[clash.defence]}. ${outcomeName[clash.score]} · ${score}.`;
 }
 export function decided(progress: ChallengeProgress): string | null {
-  if (progress.result || progress.clashIndex >= 6) return null;
-  const left = 6 - progress.clashIndex;
+  if (progress.result || progress.clashIndex >= REGULAR_CHALLENGE_CLASHES) return null;
+  const left = REGULAR_CHALLENGE_CLASHES - progress.clashIndex;
   const crewMax = progress.crewScore + 2 * Math.ceil(left / 2);
   const playerMax = progress.playerScore + 2 * Math.floor(left / 2);
-  if (progress.playerScore > crewMax) return 'The title is yours. The remaining clashes still count toward your personal best margin.';
-  if (progress.crewScore > playerMax) return 'The crew has the title. The remaining clashes still count toward your personal best margin.';
+  if (progress.playerScore > crewMax) return 'Title secured';
+  if (progress.crewScore > playerMax) return 'Crew clinched the title';
   return null;
 }
 export function report(record: IndividualChallengeRecord, edition: ChallengeEdition, qualified: boolean, personal = false): HTMLElement {

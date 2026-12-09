@@ -10,7 +10,7 @@ import { PROFILE_APPEARANCE_V1 } from '../../data/playerAppearance';
 import { makeRng } from '../../utils/rng';
 export { HEAD_OPTIONS, type Head, type Facing } from './head';
 
-export type Movement = 'drive' | 'brake' | 'cutBack' | 'cutForward' | 'shuffleBack' | 'shuffleForward' | 'backpedal';
+export type Movement = 'drive' | 'brake' | 'cutBack' | 'cutForward' | 'shuffleBack' | 'shuffleForward' | 'backpedal' | 'shoulder';
 export type Build = 'lean' | 'athletic' | 'stocky';
 export type Action = 'idle' | 'run' | 'carry' | 'pass' | 'catch' | 'dummyPass' | 'intercept' | 'land' | 'call' | 'receive' | 'guard' | 'brace' | 'wrap' | 'ground' | 'ptb' | 'fend' | 'wrongFoot';
 /** Reactions (#667): the arms held still over standing or running legs. */
@@ -242,9 +242,11 @@ export const MOVEMENT_POSES: Record<Movement, { lean: number; crouch: number; he
   shuffleBack: { lean: 0, crouch: 2, head: 0, arms: 0 },
   shuffleForward: { lean: 0, crouch: 2, head: 0, arms: 0 },
   backpedal: { lean: -1, crouch: 1, head: 0, arms: .5 },
+  shoulder: { lean: 5, crouch: 3, head: 1, arms: 0 },
 };
 /** [knee dx, knee drop, boot dx, boot lift], with one supporting boot throughout. */
 const STEP_LEG = {
+  shoulder: [[3, 3, 5, 0], [1, 3, 0, 0], [-3, 2, -4, 1], [-1, 3, -2, 0]],
   drive: [[1, 3, 2, 0], [0, 3, 0, 0], [-1, 2, -2, 1], [1, 2, 1, 1]],
   brake: [[4, 3, 5, 0], [2, 3, 2, 0], [-1, 3, -2, 0], [0, 3, 0, 1]],
   cutBack: [[-2, 3, -4, 0], [2, 2, 3, 1]],

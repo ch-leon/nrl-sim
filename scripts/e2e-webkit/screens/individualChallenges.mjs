@@ -66,14 +66,17 @@ async function leave(page) {
   await page.mouse.click(aim.x, aim.y);
   await page.locator(DIALOG).waitFor({ state: 'detached' });
 }
-async function confirm(page) {
-  await page.locator('[data-challenge-confirm]').click();
+async function confirm(page, checkToastReserve = false) {
+  if (checkToastReserve) {
+    const aim = await stableToastAim(page, '[data-challenge-confirm]', 'Confirm booking');
+    await page.mouse.click(aim.x, aim.y);
+  } else await page.locator('[data-challenge-confirm]').click();
   await page.waitForFunction(() => !document.querySelector('[data-challenge-confirm]'));
 }
-async function book(page, id) {
+async function book(page, id, checkToastReserve = false) {
   await page.locator('[data-challenge-player]').selectOption(id);
   await page.locator('[data-challenge-review]').click();
-  await confirm(page);
+  await confirm(page, checkToastReserve);
 }
 async function controls(page) {
   for (const control of await page.locator(`${DIALOG} button, ${DIALOG} select`).all()) {
@@ -127,7 +130,7 @@ async function advance(page, inspectMatch) {
   }
   await page.waitForFunction(n => window.__nrlState().competitions.calendar.elapsedIntervals === n + 1, s.competitions.calendar.elapsedIntervals);
 }
-async function startDue(page) {
+async function startDue(page, firstGuide = true, shot) {
   const before = await state(page);
   // Mandatory contest entry belongs to Play week, including while a sheet hides
   // Events. Closing it must return focus to the visible initiating control.
@@ -156,14 +159,28 @@ async function startDue(page) {
   assert((await state(page)).competitions.calendar.elapsedIntervals === before.competitions.calendar.elapsedIntervals, 'Due contest advanced the club clock');
   await page.locator('[data-challenge-start]').click();
   await page.locator('[data-challenge-call]').first().waitFor();
+  const guide = page.locator('[data-challenge-guide]');
+  if (firstGuide) {
+    await guide.waitFor();
+    assert((await guide.innerText()).includes('What beats what'), 'Opening guide omitted the matchup chart');
+    await page.keyboard.press('Tab');
+    assert(await guide.evaluate(el => el.contains(document.activeElement)), 'Focus left the rules popup');
+    await shot?.('how-to-play');
+    await page.locator('[data-challenge-help-close]').click();
+  } else assert(!await guide.isVisible(), 'The guide repeated in the same career');
 }
-async function finish(page, checkToastReserve = false) {
-  await page.locator('[data-challenge-finish]').click();
-  if (checkToastReserve) {
-    const aim = await stableToastAim(page, '[data-challenge-confirm]', 'Confirm');
-    await page.mouse.click(aim.x, aim.y);
-    await page.waitForFunction(() => !document.querySelector('[data-challenge-confirm]'));
-  } else await confirm(page);
+async function finishByPicking(page, edition = 'showground', picks = []) {
+  for (let i = 0; i < 7; i++) {
+    const before = record(await state(page), edition);
+    if (before.status !== 'coaching') break;
+    const at = before.contest.progress.clashIndex;
+    const choice = picks[at] ? page.locator(`[data-challenge-call="${picks[at]}"]`) : page.locator('[data-challenge-call]').first();
+    const call = await choice.getAttribute('data-challenge-call');
+    await choice.click();
+    await page.locator('[data-challenge-skip]').click();
+    const { clashes } = record(await state(page), edition).contest;
+    assert(clashes.length === at + 1 && clashes[at].playerCall === call, 'A manual pick must play exactly one clash');
+  }
   await page.locator('[data-challenge-podium]').waitFor();
 }
 
@@ -198,7 +215,7 @@ export async function runIndividualChallenges(browser) {
       isMobile: true, userAgent: IPHONE_UA });
     const page = await context.newPage();
     await page.addInitScript(closeWeekSummary);
-    const report = { name, ok: false, errors: [], evidence: 'genuine v34 career, production v35 migration and commands, actual club match simulation' };
+    const report = { name, ok: false, errors: [], evidence: 'genuine v34 career, production migration and head-to-head commands, actual club match simulation' };
     page.on('pageerror', e => report.errors.push(e.message));
     const shot = label => page.screenshot({ path: join(out, `${name}-${label}.png`), animations: 'disabled' });
     try {
@@ -222,19 +239,60 @@ export async function runIndividualChallenges(browser) {
     await page.locator('[data-challenge-player]').selectOption(id);
     await controls(page);
     await shot('entry');
-    await book(page, id); await leave(page); await advance(page); await startDue(page);
+    await book(page, id); await leave(page); await advance(page); await startDue(page, true, shot);
+    await page.locator('[data-challenge-help]').click();
+    await page.locator('[data-challenge-guide]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-challenge-guide]').waitFor({ state: 'hidden' });
+    assert(await page.locator('[data-challenge-help]').evaluate(el => document.activeElement === el), 'Closing help lost focus');
+    await shot('full-width-coaching');
     const start = await state(page);
     const calls = ['power','shoot','angle','track','controlled','wrap'];
     for (let i = 0; i < calls.length; i++) {
+      const laysOut = await page.locator(DIALOG).evaluate(dialog => {
+        const frame = dialog.getBoundingClientRect();
+        const lane = dialog.querySelector('[data-challenge-lane]').getBoundingClientRect();
+        const picks = Array.from(dialog.querySelectorAll('[data-challenge-call]'), el => el.getBoundingClientRect());
+        return Math.abs(lane.width - frame.width) <= 1 && picks.length === 3
+          && picks.every(pick => pick.top >= lane.bottom && pick.bottom <= frame.bottom && pick.top === picks[0].top);
+      });
+      assert(laysOut, 'The full-width lane and three move buttons do not fit at 568×320');
       await controls(page);
+      assert(!await page.locator('[data-challenge-attack], [data-challenge-defence]').count(), 'A move was revealed before lock-in');
+      assert(!await page.locator('[data-challenge-watch], [data-challenge-options], [data-challenge-finish]').count(), 'Manual play showed automatic coaching controls');
       await page.locator(`[data-challenge-call="${calls[i]}"]`).click();
-      await page.locator('[data-challenge-watch]').click();
+      if (i === 0) {
+        await page.waitForFunction(() => {
+          const scene = window.__nrlGame.scene.getScene('IndividualChallenge');
+          const picks = document.querySelectorAll('[data-challenge-attack], [data-challenge-defence]');
+          if (!scene.active?.playback.lane.clash || picks.length !== 2 || scene.elapsed >= 0) return false;
+          document.querySelector('[data-challenge-pause]').click();
+          return true;
+        });
+        await shot('revealed-picks');
+        await page.locator('[data-challenge-pause]').click();
+        // Pause in the contact frame, in the same browser task that detects
+        // it. Waiting for an actionability check can span the whole hit on CI.
+        const paused = await page.waitForFunction(() => {
+          const scene = window.__nrlGame.scene.getScene('IndividualChallenge');
+          const pause = document.querySelector('[data-challenge-pause]');
+          if (!pause || !scene.active?.playback.lane.clash || scene.elapsed < 820) return false;
+          pause.click();
+          return scene.elapsed;
+        }).then(h => h.jsonValue());
+        await page.waitForTimeout(450);
+        assert(await page.evaluate(() => window.__nrlGame.scene.getScene('IndividualChallenge').elapsed) === paused,
+          'The clash clock advanced while paused');
+        assert(!await page.locator('[data-challenge-outcome]').textContent(), 'The paused clash revealed its result early');
+      }
       await page.locator('[data-challenge-skip]').waitFor();
       const committed = record(await state(page));
       assert(committed.contest.clashes.length === i + 1, 'Clash was not durably committed before playback');
+      const { attack, defence } = committed.contest.clashes[i];
+      assert(await page.locator('[data-challenge-attack]').getAttribute('data-challenge-attack') === attack
+        && await page.locator('[data-challenge-defence]').getAttribute('data-challenge-defence') === defence,
+      'The two revealed moves differ from the saved clash');
       if (i === 0) {
-        await page.waitForFunction(() => window.__nrlGame.scene.getScene('IndividualChallenge').elapsed >= 2250);
-        await page.locator('[data-challenge-pause]').click();
         await shot('paused-carry');
         await page.setViewportSize({ width: 320, height: 568 });
         await page.waitForSelector('html.nrl-rotate-on');
@@ -244,14 +302,26 @@ export async function runIndividualChallenges(browser) {
         const saved = JSON.stringify(committed.contest.clashes);
         await reload(page); await open(page);
         assert(JSON.stringify(record(await state(page)).contest.clashes) === saved, 'Reload changed committed clash');
+        assert(!await page.locator('[data-challenge-guide]').isVisible(), 'Reload showed the dismissed rules again');
       } else if (i === 2) {
         await page.locator('[data-challenge-call="track"]').waitFor({ timeout: 10000 });
         assert(record(await state(page)).contest.clashes.length === 3, 'Natural playback did not stop at the next coaching decision');
         await shot('natural-completion');
       } else {
         if (i === 1) {
-          await page.waitForFunction(() => window.__nrlGame.scene.getScene('IndividualChallenge').elapsed >= 3650);
-          await page.locator('[data-challenge-pause]').click(); await shot('paused-defence-outcome');
+          const { score } = committed.contest.clashes[i];
+          const outcome = page.locator(`[data-challenge-outcome][data-score="${score}"]`);
+          await page.waitForFunction(() => {
+            const result = document.querySelector('[data-challenge-outcome][data-score]');
+            if (!result) return false;
+            document.querySelector('[data-challenge-pause]').click();
+            return true;
+          });
+          assert((await outcome.textContent()).includes(`+${score} · Mick’s crew`), 'Defence awarded the carry points to the wrong side');
+          const { playerScore, crewScore } = committed.contest.progress;
+          assert(await page.locator('[data-challenge-tally]').textContent() === `You ${playerScore} – ${crewScore} Crew`,
+            'The live tally differs from the saved clash');
+          await shot('paused-defence-outcome');
         }
         await page.locator('[data-challenge-skip]').click();
       }
@@ -259,7 +329,6 @@ export async function runIndividualChallenges(browser) {
     }
     if (record(await state(page)).status === 'coaching') {
       await page.locator('[data-challenge-call="power"]').click();
-      await page.locator('[data-challenge-watch]').click();
       await page.locator('[data-challenge-skip]').click();
     }
     await page.locator('[data-challenge-podium]').waitFor(); await controls(page); await shot('earned');
@@ -278,20 +347,13 @@ export async function runIndividualChallenges(browser) {
     report.result = { participant: id, clashes: settled.contest.clashes.length, result: settled.contest.progress.result, award: settled.award };
   });
 
-  await journey('uk-auto-667x375', [667, 375], async (page, report, shot) => {
+  await journey('uk-manual-667x375', [667, 375], async (page, report, shot) => {
     const s = fixture('uk', 5), after = fixture('uk', 6);
     const id = s.squad.find(p => !p.injuredWeeks && !p.suspendedWeeks && after.squad.some(q => q.id === p.id && !q.injuredWeeks && !q.suspendedWeeks))?.id;
     assert(id, 'No fit recorded UK entrant');
     await install(page, s); await open(page); await book(page, id); await leave(page); await advance(page); await startDue(page);
-    await page.locator('[data-challenge-auto]').click();
-    await page.getByRole('button', { name: 'Watch auto-coached clash', exact: true }).waitFor();
-    await page.locator('[data-challenge-watch]').click();
-    await page.locator('[data-challenge-skip]').click();
-    assert(record(await state(page)).contest.clashes.length === 1, 'Auto bypassed a checkpoint');
-    await page.locator('[data-challenge-auto]').click();
-    await page.locator('[data-challenge-call="shoot"]').waitFor();
-    await controls(page); await shot('manual-restored');
-    await finish(page); await shot('auto-finish');
+    await controls(page); await shot('manual-coaching');
+    await finishByPicking(page); await shot('earned');
     await leave(page); await advance(page);
     assert(record(await state(page)).status === 'completed', 'UK contest failed to return');
     report.award = record(await state(page)).award;
@@ -307,10 +369,12 @@ export async function runIndividualChallenges(browser) {
     await openNav(page, 'settings');
     await page.locator('.nrl-settings-textsize [data-seg="larger"]').click();
     await page.locator('.nrl-settings-modal .nrl-screen-x').click();
-    await open(page); await book(page, p.id); await controls(page); await shot('larger-booked');
-    await leave(page); await advance(page); await startDue(page);
+    await open(page); await book(page, p.id, true); await controls(page); await shot('larger-booked');
+    await leave(page); await advance(page); await startDue(page, true, shot);
     for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); assert(await page.locator(DIALOG).evaluate(el => el.contains(document.activeElement)), 'Focus left contest dialog'); }
-    await controls(page); await shot('larger-coaching'); await finish(page, true);
+    await controls(page); await shot('larger-coaching');
+    // This saved AU fixture earns the invitation through six counter picks.
+    await finishByPicking(page, 'showground', ['angle','shoot','power','shoot','power','wrap']);
     assert(record(await state(page)).contest.progress.result === 'won', 'Qualification fixture did not win');
     await leave(page); await advance(page);
     while ((await state(page)).week < 8) await advance(page);
@@ -356,7 +420,7 @@ export async function runIndividualChallenges(browser) {
     const entrant = now.squad.find(q => !q.injuredWeeks && !q.suspendedWeeks);
     await book(page, entrant.id); await shot('invitation'); await leave(page);
     while ((await state(page)).week < 14) await advance(page);
-    await startDue(page); await finish(page); await leave(page); await advance(page);
+    await startDue(page, false); await finishByPicking(page, 'invitational'); await leave(page); await advance(page);
     const end = await state(page);
     assert(record(end).status === 'completed' && record(end, 'invitational').status === 'completed', 'Both annual editions were not completed');
     await reload(page); await open(page, 'invitational'); await shot('invitation-return');
@@ -413,7 +477,11 @@ export async function runIndividualChallenges(browser) {
       while ((await state(page)).week < 6) await advance(page);
       await open(page);
       await page.locator('[data-challenge-start]').tap();
-      await finish(page);
+      await page.locator('[data-challenge-call]').first().waitFor();
+      // The rules popup opens on the first clash of a career.
+      await page.locator('[data-challenge-guide]').waitFor();
+      await page.locator('[data-challenge-help-close]').click();
+      await finishByPicking(page);
       await leave(page);
       await advance(page, async () => {
         const match = await page.evaluate(key => localStorage.getItem(key), SIDECAR);
@@ -437,7 +505,10 @@ export async function runIndividualChallenges(browser) {
       while ((await state(page)).week < 14) await advance(page);
       await open(page, 'invitational');
       await page.locator('[data-challenge-start]').tap();
-      await finish(page);
+      await page.locator('[data-challenge-call]').first().waitFor();
+      // Finn's saved Invitational draw is fixed: these six picks bank four carry points
+      // (the card's target) even though the crew still wins the contest.
+      await finishByPicking(page, 'invitational', ['power', 'shoot', 'angle', 'shoot', 'controlled', 'shoot']);
       await leave(page);
       await advance(page);
       await reload(page);

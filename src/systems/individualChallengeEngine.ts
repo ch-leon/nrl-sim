@@ -1,13 +1,14 @@
-// Pure #710 clash resolution. Checkpoints and previews use only public data.
-// Only the owner of a committed clash passes the indexed roll into the resolver.
+// Pure clash resolution. Checkpoints and previews use public data. The
+// committed clash takes its rival call or legacy roll from the saved seed.
 
 import type { Player } from '../core/state';
 import {
   ATTACK_CALLS, CHALLENGE_CALL_COST, CHALLENGE_JITTER10, CHALLENGE_OUTCOME_COUNT, CHALLENGE_RATINGS, CHALLENGE_ROLL_MAX,
-  CHALLENGE_ROLL_MIN, CHALLENGE_SCORE_THRESHOLD10, CHALLENGE_TRAIT_BONUS, DEFENCE_CALLS, REGULAR_CHALLENGE_CLASHES,
+  CHALLENGE_ROLL_MIN, CHALLENGE_SCORE_THRESHOLD10, CHALLENGE_TRAIT_BONUS, DEFENCE_CALLS,
+  DUEL_READS, DUEL_CHALLENGE_RULE_VERSION, LEGACY_CHALLENGE_RULE_VERSION, REGULAR_CHALLENGE_CLASHES,
   type ChallengeActionPreview, type ChallengeActor, type ChallengeAttackCall, type ChallengeCall,
   type ChallengeCheckpoint, type ChallengeClash, type ChallengeContact, type ChallengeDefenceCall, type ChallengeEdition,
-  type ChallengeProgress, type ChallengeReason, type ChallengeScore, type ChallengeTraitCredit,
+  type ChallengeProgress, type ChallengeReason, type ChallengeRuleVersion, type ChallengeScore, type ChallengeTraitCredit,
 } from '../data/individualChallengeRules';
 import { traitLevel } from '../data/traits';
 import { makeRng } from '../utils/rng';
@@ -65,7 +66,9 @@ export function initialChallengeProgress(player: ChallengeActor): ChallengeProgr
 
 const energyAfterCall = (energy: number, call: ChallengeCall): number => Math.max(0, energy - CHALLENGE_CALL_COST[call]);
 
-export function challengeCheckpoint(edition: ChallengeEdition, player: ChallengeActor, progress: ChallengeProgress): ChallengeCheckpoint | null {
+export function challengeCheckpoint(
+  edition: ChallengeEdition, player: ChallengeActor, progress: ChallengeProgress, revealedRivalEnergy?: number,
+): ChallengeCheckpoint | null {
   const { clashIndex, playerEnergy, playerScore, crewScore, result } = progress;
   if (result !== null || !Number.isInteger(clashIndex) || clashIndex < 0 || clashIndex > REGULAR_CHALLENGE_CLASHES) return null;
   const bonus = clashIndex === REGULAR_CHALLENGE_CLASHES;
@@ -75,11 +78,34 @@ export function challengeCheckpoint(edition: ChallengeEdition, player: Challenge
   let opponentEnergy = challengeStartingEnergy(opponent);
   if (role === 'defend' || bonus) opponentEnergy = energyAfterCall(opponentEnergy, opponent.defence);
   if (bonus) opponentEnergy = energyAfterCall(opponentEnergy, opponent.attack);
-  return { clashIndex, role, bonus, player, opponent, playerEnergy, opponentEnergy, playerScore, crewScore };
+  return { clashIndex, role, bonus, player, opponent, playerEnergy, opponentEnergy: revealedRivalEnergy ?? opponentEnergy, playerScore, crewScore };
 }
 
 export function challengeCalls(checkpoint: ChallengeCheckpoint): readonly ChallengeCall[] {
   return checkpoint.role === 'carry' ? ATTACK_CALLS : DEFENCE_CALLS;
+}
+
+/** Energy carries into the second clash with each rival and Mick's bonus. */
+export function duelRivalEnergy(progress: ChallengeProgress, last?: Pick<ChallengeClash, 'opponentEnergyAfter'>): number | undefined {
+  const at = progress.clashIndex;
+  return at % 2 === 1 || at === REGULAR_CHALLENGE_CLASHES ? last?.opponentEnergyAfter : undefined;
+}
+
+export function favouriteRivalCall({ role, opponent }: ChallengeCheckpoint): ChallengeCall {
+  return role === 'carry' ? opponent.defence : opponent.attack;
+}
+
+/** The public distribution, with no seed or player call. */
+export function duelRivalCalls(checkpoint: ChallengeCheckpoint): readonly ChallengeCall[] {
+  const favourite = favouriteRivalCall(checkpoint);
+  const calls = checkpoint.role === 'carry' ? DEFENCE_CALLS : ATTACK_CALLS;
+  return [favourite, favourite, ...calls.filter(call => call !== favourite)];
+}
+
+/** Each clash has its own fixed draw. Retries and either coach get the same rival call. */
+export function lockedRivalCall(checkpoint: ChallengeCheckpoint, eventSeed: number): ChallengeCall {
+  const rng = makeRng(eventSeed ^ 0x243f6a88 ^ Math.imul(checkpoint.clashIndex + 1, 2654435761));
+  return rng.pick(duelRivalCalls(checkpoint));
 }
 
 function isAttackCall(call: unknown): call is ChallengeAttackCall {
@@ -136,13 +162,14 @@ export function challengeTraitBonus(actor: ChallengeActor, call: ChallengeCall):
   }
 }
 
-function calculateContact(checkpoint: ChallengeCheckpoint, playerCall: ChallengeCall): {
+function calculateContact(checkpoint: ChallengeCheckpoint, playerCall: ChallengeCall, duelCall?: ChallengeCall): {
   contact: ChallengeContact; baseMargin10: number; jitter: number; reasons: ChallengeReason[];
 } {
   const { player, opponent, role, clashIndex, bonus, playerEnergy, opponentEnergy } = checkpoint;
   const carrying = role === 'carry';
-  const attack = carrying ? playerCall : opponent.attack;
-  const defence = carrying ? opponent.defence : playerCall;
+  const rivalCall = duelCall ?? favouriteRivalCall(checkpoint);
+  const attack = carrying ? playerCall : rivalCall;
+  const defence = carrying ? rivalCall : playerCall;
   if (!isAttackCall(attack) || !isDefenceCall(defence)) throw new Error('Invalid challenge call for this role');
 
   const attacker = carrying ? player : opponent;
@@ -158,7 +185,7 @@ function calculateContact(checkpoint: ChallengeCheckpoint, playerCall: Challenge
   const defenceAbility10 = defenceAbility(defender, defence);
   const fatiguedAttack10 = Math.floor(attackAbility10 * challengeEffectivenessPercent(attackerEnergyBefore) / 100);
   const fatiguedDefence10 = Math.floor(defenceAbility10 * challengeEffectivenessPercent(defenderEnergyBefore) / 100);
-  const matchup = MATCHUP[attack][defence];
+  const matchup = duelCall === undefined ? MATCHUP[attack][defence] : 0;
   const attackTrait = challengeTraitBonus(attacker, attack);
   const defenceTrait = challengeTraitBonus(defender, defence);
   const baseMargin10 = fatiguedAttack10 - fatiguedDefence10 + 10 * (matchup + (attackTrait?.bonus ?? 0) - (defenceTrait?.bonus ?? 0));
@@ -206,6 +233,23 @@ export function resolveChallengeAction(checkpoint: ChallengeCheckpoint, playerCa
   return { ...contact, j, margin10, score, reasons };
 }
 
+/** A winning read decides the score. Only an even read compares abilities. */
+export function resolveDuelAction(checkpoint: ChallengeCheckpoint, playerCall: ChallengeCall, rivalCall: ChallengeCall): ChallengeClash {
+  const { contact, baseMargin10, reasons } = calculateContact(checkpoint, playerCall, rivalCall);
+  const edge = DUEL_READS[contact.attack][contact.defence];
+  const score = edge === 'carry' ? 2 : edge === 'defend' ? 0 : classify(baseMargin10);
+  return { ...contact, j: 0, margin10: baseMargin10, score,
+    reasons: [{ kind: 'read', edge }, ...(edge === 'even' ? reasons : []), { kind: 'outcome', score }] };
+}
+
+export function resolveSeededChallengeAction(
+  checkpoint: ChallengeCheckpoint, playerCall: ChallengeCall, eventSeed: number, version: ChallengeRuleVersion,
+): ChallengeClash {
+  return version === DUEL_CHALLENGE_RULE_VERSION
+    ? resolveDuelAction(checkpoint, playerCall, lockedRivalCall(checkpoint, eventSeed))
+    : resolveChallengeAction(checkpoint, playerCall, challengeClashRoll(eventSeed, checkpoint.clashIndex));
+}
+
 export function advanceChallengeProgress(
   progress: ChallengeProgress, clash: Pick<ChallengeClash, 'role' | 'bonus' | 'score' | 'playerEnergyAfter'>,
 ): ChallengeProgress {
@@ -235,18 +279,22 @@ function sameRecord(actual: unknown, expected: unknown): boolean {
 /** Verify the recorded prefix after save validation has checked the canonical edition and actor snapshot. */
 export function replayChallenge(
   edition: ChallengeEdition, player: ChallengeActor, eventSeed: number, clashes: readonly unknown[],
+  version: ChallengeRuleVersion = LEGACY_CHALLENGE_RULE_VERSION,
 ): ChallengeProgress | null {
   if (!Number.isInteger(eventSeed) || eventSeed < 0 || eventSeed > 0xffffffff || clashes.length > REGULAR_CHALLENGE_CLASHES + 1) return null;
   let progress = initialChallengeProgress(player);
+  let last: ChallengeClash | undefined;
   for (const clash of clashes) {
-    const checkpoint = challengeCheckpoint(edition, player, progress);
+    const energy = version === DUEL_CHALLENGE_RULE_VERSION ? duelRivalEnergy(progress, last) : undefined;
+    const checkpoint = challengeCheckpoint(edition, player, progress, energy);
     if (!checkpoint || !clash || typeof clash !== 'object') return null;
     const call: unknown = (clash as Record<string, unknown>).playerCall;
     if (!isAttackCall(call) && !isDefenceCall(call)) return null;
     if (!challengeCalls(checkpoint).includes(call)) return null;
-    const result = resolveChallengeAction(checkpoint, call, challengeClashRoll(eventSeed, progress.clashIndex));
+    const result = resolveSeededChallengeAction(checkpoint, call, eventSeed, version);
     if (!sameRecord(clash, result)) return null;
     progress = advanceChallengeProgress(progress, result);
+    last = result;
   }
   return progress;
 }

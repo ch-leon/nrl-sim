@@ -12,9 +12,8 @@ import { supportedCampCalendar, validAssignmentAward, validAssignmentBasis } fro
 import { TRAIT_IDS } from '../data/traits';
 import { ageMod, traitMult } from './training';
 import { applyAssignmentAward } from './assignmentTraining';
-import { advanceChallengeProgress, freezeChallengeActor, initialChallengeProgress } from './individualChallengeEngine';
-import { challengeEventSeed } from './individualChallengeEngine';
-import { CHALLENGE_POLICY_VERSION, createChallengePolicy } from './individualChallengePolicy';
+import { advanceChallengeProgress, challengeEventSeed, duelRivalEnergy, freezeChallengeActor, initialChallengeProgress } from './individualChallengeEngine';
+import { createChallengePolicy, type ChallengePolicyVersion } from './individualChallengePolicy';
 
 const object = (v:unknown):v is Record<string,unknown> => !!v && typeof v==='object' && !Array.isArray(v);
 const fields = (v:unknown,keys:string[]) => object(v) && Object.keys(v).length===keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
@@ -32,11 +31,11 @@ function validActor(a:ChallengeActor,r:IndividualChallengeRecord): boolean {
 // Canonical content, not object identity, protects against mutated objects on import.
 // Limit retained DP tables to actors recently checked by the match pipeline.
 const policies = new Map<string,ReturnType<typeof createChallengePolicy>>();
-function policyFor(c:ChallengeContest) {
+function policyFor(c:ChallengeContest, version: ChallengePolicyVersion) {
   const key = canonicalLeagueJson([c.engineVersion,c.policyVersion,c.edition.id,c.actor]);
   const existing = policies.get(key);
   if (existing) return existing;
-  const policy = createChallengePolicy(c.edition,c.actor);
+  const policy = createChallengePolicy(c.edition, c.actor, version);
   if (policies.size>=16) policies.delete(policies.keys().next().value!);
   policies.set(key,policy);
   return policy;
@@ -58,11 +57,11 @@ function jsonProofSafe(value:unknown):boolean {
 }
 function validContest(contest: ChallengeContest, r: IndividualChallengeRecord, careerSeed:number, proofs:typeof contestProofs):boolean {
   if (!fields(contest,['actor','edition','engineVersion','policyVersion','eventSeed','autoCoach','titleProbability','clashes','commands','progress'])
-    || !integer(contest.engineVersion,1) || contest.policyVersion!==CHALLENGE_POLICY_VERSION || !validActor(contest.actor,r)
+    || !integer(contest.engineVersion,1) || !validActor(contest.actor,r)
     || !Array.isArray(contest.clashes) || contest.clashes.length>7 || !Array.isArray(contest.commands)
     || contest.eventSeed!==challengeEventSeed(careerSeed,r.id)) return false;
   const engine = challengeEngines[contest.engineVersion];
-  if (!engine || !same(contest.edition,engine.editions[r.editionId])) return false;
+  if (!engine || contest.policyVersion!==engine.policyVersion || !same(contest.edition,engine.editions[r.editionId])) return false;
   const proof = jsonProofSafe(contest) ? canonicalLeagueJson([careerSeed,r.id,r.editionId,r.participantId,r.participantName,contest]) : null;
   if (proof!==null && contestProofs.get(proof)===engine.replay) {
     proofs.set(proof,engine.replay);
@@ -70,7 +69,7 @@ function validContest(contest: ChallengeContest, r: IndividualChallengeRecord, c
   }
   const replayed = engine.replay(contest.edition,contest.actor,contest.eventSeed,contest.clashes);
   if (!replayed || !same(replayed,contest.progress)) return false;
-  const policy = policyFor(contest);
+  const policy = policyFor(contest, engine.policyVersion);
   let progress = initialChallengeProgress(contest.actor);
   if (policy.evaluate(progress).titleProbability!==contest.titleProbability) return false;
   let auto = false;
@@ -85,7 +84,8 @@ function validContest(contest: ChallengeContest, r: IndividualChallengeRecord, c
       || (cmd.kind==='call' && auto) || (cmd.kind==='auto-clash' && !auto)) return false;
     do {
       const clash = contest.clashes[progress.clashIndex];
-      if (!clash || (cmd.kind!=='call' && policy.choose(progress)?.call!==clash.playerCall)) return false;
+      const energy = duelRivalEnergy(progress, contest.clashes[progress.clashIndex - 1]);
+      if (!clash || (cmd.kind!=='call' && policy.choose(progress, energy)?.call!==clash.playerCall)) return false;
       progress = advanceChallengeProgress(progress,clash);
     } while (cmd.kind==='finish' && !progress.result);
   }

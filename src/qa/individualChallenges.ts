@@ -1,10 +1,9 @@
-// Reusable #710 balance runner. Exact policy values and seeded simulation are
-// measured independently using the same pure, versioned clash engine.
+// Original #710 balance gates for saved rule-version-1 contests.
 import type { Position } from '../core/state';
 import { generatePlayer, POSITION_GROUPS, POSITIONS, shownStats, type PositionGroup } from '../data/player';
 import {
   ATTACK_CALLS, CHALLENGE_CALL_COST, CHALLENGE_EDITIONS, CHALLENGE_JITTER10, CHALLENGE_OUTCOME_COUNT, CHALLENGE_RATINGS,
-  CHALLENGE_ROLL_MIN, CHALLENGE_RULE_VERSION, CHALLENGE_SCORE_THRESHOLD10, CHALLENGE_TRAIT_BONUS, DEFENCE_CALLS, REGULAR_CHALLENGE_CLASHES,
+  CHALLENGE_ROLL_MIN, CHALLENGE_SCORE_THRESHOLD10, CHALLENGE_TRAIT_BONUS, DEFENCE_CALLS, LEGACY_CHALLENGE_RULE_VERSION, REGULAR_CHALLENGE_CLASHES,
   type ChallengeActor, type ChallengeCall, type ChallengeCheckpoint, type ChallengeEdition, type ChallengeProgress,
   type ChallengeRatings, type ChallengeScore,
 } from '../data/individualChallengeRules';
@@ -14,7 +13,7 @@ import {
   freezeChallengeActor, initialChallengeProgress, previewChallengeAction, resolveChallengeAction,
 } from '../systems/individualChallengeEngine';
 import {
-  CHALLENGE_POLICY_VERSION, createChallengePolicy, type ChallengePolicyValue,
+  LEGACY_CHALLENGE_POLICY_VERSION, createChallengePolicy, type ChallengePolicyValue,
 } from '../systems/individualChallengePolicy';
 import { makeRng } from '../utils/rng';
 
@@ -457,7 +456,7 @@ export function runIndividualChallengeQA(options: IndividualChallengeQAOptions) 
   ];
 
   return {
-    ruleVersion: CHALLENGE_RULE_VERSION, policyVersion: CHALLENGE_POLICY_VERSION, options,
+    ruleVersion: LEGACY_CHALLENGE_RULE_VERSION, policyVersion: LEGACY_CHALLENGE_POLICY_VERSION, options,
     parameters: {
       jitter10: CHALLENGE_JITTER10, traitBonus: CHALLENGE_TRAIT_BONUS,
       callCost: CHALLENGE_CALL_COST, scoreThreshold10: CHALLENGE_SCORE_THRESHOLD10,
