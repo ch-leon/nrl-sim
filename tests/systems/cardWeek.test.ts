@@ -1134,8 +1134,9 @@ describe('a League week with the card week on', () => {
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 27 changes pass choices and formation at the scrum exit.
-    [577, '559fd5aeda30169a46552015841cd21229d98cb85c1dcd6342aadc34165687c1'],
-    [911, '2df7618d0c06d2bce94a3f379b19ac1ea5def3c330acb411c83e598b458f627e'],
+    // Banked level points change the match sheets over a season without spending.
+    [577, '758ae94d192175497c82a6ed1291a0f0ad17263f2adf0f3c2b2a8a2724080499'],
+    [911, '46c964fe8211866a4fd3a10f1dc73b977685f378aefc442771d8149d11d6b7f0'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

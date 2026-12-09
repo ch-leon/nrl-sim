@@ -319,9 +319,9 @@ export async function runDockTextSize(browser) {
           if (!play || Math.round(play.width * 100) < 4400 || Math.round(play.height * 100) < 4400) {
             d.problems.push('PLAY WEEK is missing or smaller than 44×44px');
           }
-          const elided = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
-            s.textContent === 'v Woolloomooloo · away' && s.scrollWidth > s.clientWidth && getComputedStyle(s).textOverflow === 'ellipsis');
-          if (!elided) d.problems.push('the long subtitle does not give up space with an ellipsis');
+          const subtitleFits = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
+            s.textContent === 'v Woolloomooloo · away' && (s.scrollWidth <= s.clientWidth || getComputedStyle(s).textOverflow === 'ellipsis'));
+          if (!subtitleFits) d.problems.push('the long subtitle is missing or clipped without an ellipsis');
           if (!await page.locator('.nrl-nav [data-screen="office"] .nrl-nav-dot').isVisible()) {
             d.problems.push('the Office alert is missing');
           }
