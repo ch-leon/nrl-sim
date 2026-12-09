@@ -81,8 +81,6 @@ What's in the game, with the PR that added each.
 
 - **Big Mick head-to-head.** Pick a carry or tackle in each Showground and Invitational clash. The game reveals both moves before the full-width replay and explains how the points were scored. The first clash opens a guide to the counters, and the info button brings it back. [Event rules](../specs/individual-challenges.md)
 
-- **Scrum exits.** The backs set up for a short pass on retained or stolen feeds. Halves usually pass when a runner is available, and a clean Long Ball goes wide before the pack closes. [PR #1169](https://github.com/ch-leon/nrl-sim/pull/1169)
-
 - The triangular floodlight beams have been removed from dusk and night matches. [Stadium lighting](../../src/fx/atmosphere.ts)
 
 - Fresh matches start at **1× speed**, and a parked match resumes at its selected speed. Coach and the playback controls sit in the bottom corners. The commentary strip and match log have been removed. [Match layout](../specs/ui-supercooked.md#match-phase-2)
