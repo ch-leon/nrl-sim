@@ -12,7 +12,7 @@ import { save } from '../../core/save';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
-import { DEFAULT_PLAYER_COLORS, TRAINING_FOCUS } from '../../config';
+import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { TRAINING_FOCI, focusLabel, setTrainingFocus } from '../../systems/training';
 import {
   ensureScreenStyles, fitChips, openRecruitScreen, popMenu, posShort, tableRow, traitChips, whoCell, type PopItem,
@@ -196,7 +196,7 @@ export function squadTrainingButton(view: SquadView): HTMLButtonElement {
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Training', 'data-squad-training-dialog': '' } },
       el('h2', { text: 'Training' }),
       el('div', { class: 'nrl-drills-dlist' },
-        el('p', { class: 'nrl-drills-status', text: `Weekly focus: ${focusLabel(current)}. Free; changes what the squad works on each week.` }),
+        el('p', { class: 'nrl-drills-status', text: `Weekly focus · ${focusLabel(current)}. Free. ${focusLine(current)}` }),
         el('div', { class: 'nrl-squad-focus', attrs: { role: 'group', 'aria-label': 'Weekly training focus' } },
           ...TRAINING_FOCI.map(f => {
             const pick = button(focusLabel(f), () => { setTrainingFocus(f); save(getState()); closeModal(); entry.focus(); });
@@ -249,11 +249,11 @@ function onSquadClosed(): void {
   if (unsub) { unsub(); unsub = null; }
 }
 
-/** What a training focus does to the week's gains. */
+/** Where each training focus spends automatic stat points. */
 export function focusLine(f: TrainingFocus): string {
   return f === 'balanced'
-    ? 'Every stat trains at its usual rate. Free to change any week.'
-    : `${focusLabel(f)} trains ×${TRAINING_FOCUS.ON}, every other stat ×${TRAINING_FOCUS.OFF}. Free to change any week.`;
+    ? 'Auto-spends stat points where there’s the most room to grow.'
+    : `Auto-spends stat points on ${focusLabel(f)} first when it can.`;
 }
 
 /** "out 2 wk", "banned 1 wk", or null for a man who can play. */

@@ -70,16 +70,18 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- Standard League careers show the weekly payout on the grounds. Buildings pay
-  Protein, Electrolytes and Snags into the resource strip, net cash counts there,
-  and level-ups fly to Squad. Level points are banked by default and the Squad tab
-  shows how many are waiting. Card Week keeps its weekly summary.
-  ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
+- **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
 
 - **Full-time ladder.** Full time shows your club's League ladder move beside the result on a landscape
   phone, with movement tags and a cue when you cross the finals line. Narrow screens
   keep the ladder chip, and reduced motion fades in the settled standings.
   [PR #1196](https://github.com/ch-leon/nrl-sim/pull/1196) · [spec](../specs/full-time-ladder.md)
+
+- Standard League careers show the weekly payout on the grounds. Buildings pay
+  Protein, Electrolytes and Snags into the resource strip, net cash counts there,
+  and level-ups fly to Squad. Level points are banked by default and the Squad tab
+  shows how many are waiting. Card Week keeps its weekly summary.
+  ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
 
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 

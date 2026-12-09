@@ -110,8 +110,8 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
       finish();
       const parts = LOOP_CURRENCIES.filter(key => resources[key] > 0).map(key => `${resources[key]} ${CURRENCY_LABEL[key]}`);
       const names = week.levelUps.map(p => surname(p.name));
-      const points = week.levelUps.reduce((n, p) => n + (p.unspent ?? 0), 0);
-      const first = week.levelUps.find(p => p.unspent)?.id;
+      const points = week.levelUps.reduce((n, p) => n + (p.unspentPoints), 0);
+      const first = week.levelUps.find(p => p.unspentPoints)?.id;
       const gained = names.length > 2 ? `${names.length} players` : joined(names);
       const label = points ? `${gained} levelled up: ${points} point${points === 1 ? '' : 's'} to spend ▸` : `${gained} levelled up.`;
       const message = el('div', { attrs: { role: 'status' } },
@@ -249,7 +249,7 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
     const target = tab ? centre(tab.getBoundingClientRect()) : fallback;
     const paddock = fromBuilding(facility('trainingPaddock'));
     const badge = tab?.querySelector<HTMLElement>('[data-squad-points]');
-    if (badge && week.levelUps.some(p => p.unspent)) {
+    if (badge && week.levelUps.some(p => p.unspentPoints)) {
       const arrival = levelAt + timing.squadAt + timing.squadFlight;
       animate(badge, 'week-squad-points-wait', [{ opacity: 0 }, { opacity: 0 }], arrival);
       const ring = placeCardMotionPiece(layer, el('span', { class: 'nrl-card-motion-ring' }), tab!.getBoundingClientRect());

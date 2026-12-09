@@ -14,7 +14,7 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, TRAINING_FOCUS, WILDCARDS } from '../../config';
+import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION, WILDCARDS } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
@@ -80,14 +80,14 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
 }
 
 /**
- * The Grounds page's Coach's Office line (N9.6): what it trains, morale, and the
+ * The Grounds page's Coach's Office line (N9.6): training XP, morale, and the
  * coach calls it unlocks, with what the club's next level unlocks (from CALLS.unlocks).
  * In the club loop (#965, `loop`) buildings train nothing, so the line starts at morale.
  */
 export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = clubNow(), loop = false): string {
   const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'coachsOffice' ? Math.max(m, f.level) : m), 0);
   const yours = level > 0 ? `Yours is level ${level}. ` : '';
-  return `Coach’s Office (${price('coachsOffice')}): ${loop ? '' : 'IQ, handling and kicking, and '}morale, and it unlocks coach calls (Office ▸ Coach calls lists them all). ${yours}${officeUnlockLine(level)}`;
+  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'} and unlocks coach calls. Find them under Office ▸ Coach calls. ${yours}${officeUnlockLine(level)}`;
 }
 
 /**
@@ -205,12 +205,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'squad',
     sections: [
       {
-        text: `Up to 30 players. A match-day side is nine starters and a four-man bench (13), but there is no minimum: with fewer, you play a man down or with empty bench spots. A player’s overall is handling and ${IQ_INLINE} (25% each), speed (20%), strength and stamina (15% each). Tap any player card for his page: stats, traits and tips, morale, contract, tallies and the actions that apply.`,
+        text: 'Up to 30 players. A full match-day side is nine starters and a four-man bench. With fewer players you play a man down or with empty bench spots. A player’s overall is the average of the four ratings shown for his position. Tap any player card for his stats, traits, contract and record.',
       },
       {
-        heading: 'Training and age',
+        heading: 'Player development',
         bullets: [
-          'Each facility trains particular stats every week; gains shrink as a stat climbs, so a 60 improves fast and an 85 barely moves. Workhorse and Young Gun train faster; from 31 a player slowly declines.',
+          `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
+          `Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point. Spend a point to raise one of the four ratings by 1, up to that player’s ceiling. A player can reach Level 2 with Speed 50 and raise it to 51 by spending the point there.`,
+          'The Stats tab shows Development and XP. New points wait there for you to spend. To assign them automatically, turn off Spend points myself in Settings and choose a Training focus. In Card Week, the weekly summary shows rating gains and points ready to spend.',
+          'Younger players earn XP faster. Workhorse and Young Gun boost XP. From age 31, a player’s Speed and Stamina can fall if those ratings are shown for his position.',
           'Traits are rare special skills with a level (I–III) that fire in a moment: a step, a big hit, an offload. Double-edged ones (Hothead, Razzle Dazzle, Gambler) are brilliant some days and costly on others.',
           'At the rollover everyone is a year older; retirement starts at 34 and is certain at 38.',
         ],
@@ -289,8 +292,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Training focus',
         bullets: [
-          `On the Squad screen pick what the squad trains hardest: that stat gains ×${TRAINING_FOCUS.ON}, the other four ×${TRAINING_FOCUS.OFF}. Balanced trains every stat evenly.`,
-          'A player’s page shows what each stat will gain in a week under the focus (an old player’s Speed and Stamina can still fall).',
+          'Choose a Training focus on the Squad screen. When points are spent automatically, the focus gets first pick if it’s one of the player’s four ratings and has room to grow.',
+          'Balanced spends each point on the rating with the most room before its ceiling. The same rule applies when the chosen focus is unavailable. All focuses earn XP at the same rate.',
         ],
       },
       {
@@ -363,18 +366,18 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'build',
     sections: [
       {
-        text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3, with about 1.6× then 2.2× the effect). ${facilityFees} Some pair up: a Weights Room next to a Training Paddock trains 25% harder.`,
+        text: `Build from the Build menu, tap a spot on the grounds, and the facility goes up. Tap a building to see its options. An upgrade costs the build price × the new level (up to level 3, with about 1.6× then 2.2× the effect). ${facilityFees}`,
       },
       {
         heading: 'What each one does',
         // A getter, so the Coach's Office line names what the club's next level unlocks each time the page is shown.
         get bullets(): string[] {
           return [
-            `Training Paddock (${price('trainingPaddock')}): speed and stamina. Weights Room (${price('weightsRoom')}): strength. Team Gym (${price('teamGym')}): strength, speed and stamina. Video Room (${price('videoRoom')}): ${IQ_INLINE}.`,
+            `Training buildings listed in Build boost weekly and match XP. Each gives +${percent(PROGRESSION.FACILITY_XP_BONUS)} at level 1, with a combined cap of +${percent(PROGRESSION.FACILITY_XP_CAP)}.`,
             coachsOfficeBullet(),
-            `Physio Centre (${price('physioCentre')}): stamina, and ${PHYSIO_LINE}`,
+            `Physio Centre (${price('physioCentre')}): boosts XP, and ${PHYSIO_LINE}`,
             `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on played non-trial matches at levels 1 / 2 / 3.`,
-            `Academy (${price('academy')}): handling, kicking and IQ, ${ACADEMY_LINE}`,
+            `Academy (${price('academy')}): boosts XP, with ${ACADEMY_LINE}`,
             `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
           ];
         },
@@ -428,7 +431,7 @@ export const CLUB_LOOP_GUIDE = {
       ],
     };
   },
-  training: 'Players earn XP every week and from each match they play: more when young, less from 28, a little more with Workhorse or Young Gun. Buildings add no XP in this career; drills (Squad ▸ ⋯ ▸ Drills) lift one stat for up to three players at a time, up to each player’s ceiling. From 31 a player slowly declines.',
+  training: 'In this career, buildings unlock drills through Squad ▸ Training. Drills can lift one stat for up to three players at a time, up to each player’s ceiling. Buildings give no XP bonus.',
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
     return {
@@ -487,8 +490,8 @@ export const CLUB_LOOP_GUIDE = {
 export function guidePageForCareer(page: GuidePage, state: GameState | null = clubNow()): GuidePage {
   const career = leagueCareerPage(page, state);
   if (!state || !clubLoopOn(state)) return career;
-  if (career.id === 'squad') return { ...career, sections: [...career.sections.map(section => section.heading === 'Training and age'
-    ? { ...section, bullets: [CLUB_LOOP_GUIDE.training, ...section.bullets!.slice(1)] }
+  if (career.id === 'squad') return { ...career, sections: [...career.sections.map(section => section.heading === 'Player development'
+    ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.training] }
     : section.heading === 'Recruiting' ? { ...section, bullets: [...section.bullets!, CLUB_LOOP_GUIDE.scouts] } : section), CLUB_LOOP_GUIDE.missions, CLUB_LOOP_GUIDE.gear] };
   if (career.id === 'money') return { ...career, sections: [...career.sections, CLUB_LOOP_GUIDE.sponsors] };
   if (career.id === 'ladder') {

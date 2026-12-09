@@ -176,7 +176,7 @@ export async function runDrills(browser) {
         await page.locator(training).tap();
         const dialog = page.locator('[data-squad-training-dialog]');
         const words = await dialog.textContent();
-        if (!/Weekly focus.*Free;/.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
+        if (!/Weekly focus.*Free\./.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
           rec.problems.push(`${size}: Training does not distinguish weekly focus and drills`);
         if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
         else await dialog.locator('[data-training-drills]').tap();

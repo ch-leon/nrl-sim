@@ -102,7 +102,7 @@ describe('Squad opens Drills', () => {
     expect(entry.textContent).toBe('Training');
     entry.click();
     const dialog = body().querySelector('[data-squad-training-dialog]')!;
-    expect(dialog.words()).toContain('Free; changes what the squad works on each week.');
+    expect(dialog.words()).toContain('Free. Auto-spends stat points');
     expect(dialog.words()).toContain('spend Protein or Electrolytes');
     expect(dialog.querySelectorAll('[data-training-focus]').some(b => b.attrs['aria-pressed'] === 'true')).toBe(true);
     dialog.querySelector('[data-training-drills]')!.click();
@@ -349,20 +349,21 @@ describe('Build and the facility card in the club loop', () => {
 });
 
 describe('the Guide in the club loop', () => {
-  it('describes drills and production instead of the buildings’ XP; a Card Week career reads as before', () => {
+  it('describes drills and production in the club loop and training XP in Card Week', () => {
     install({ electrolytes: 0, smarts: 0 });
     const page = (id: string, state: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
     const words = (id: string, state: GameState) => JSON.stringify(page(id, state).sections);
     const loop = getState();
-    expect(words('squad', loop)).toMatch(/Buildings add no XP in this career; drills/);
-    expect(words('squad', loop)).not.toMatch(/Each facility trains particular stats/);
+    expect(words('squad', loop)).toContain('Buildings give no XP bonus.');
+    expect(words('squad', loop)).toContain('Squad ▸ Training');
     expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
     expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 6 \/ 8 Snags a week by level; opens Sausage Sizzle Open Day/);
     expect(words('grounds', loop)).not.toMatch(/trains 25% harder|speed and stamina/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
-    expect(words('squad', cardWeek)).toMatch(/Each facility trains particular stats/);
-    expect(words('grounds', cardWeek)).not.toMatch(/Protein/);
+    expect(words('squad', cardWeek)).not.toContain('Buildings give no XP bonus.');
+    expect(words('grounds', cardWeek)).toContain('boost weekly and match XP');
+    expect(words('grounds', cardWeek)).not.toMatch(/Protein|Electrolytes/);
   });
 
   it('no Guide page claims a building trains stats or adds XP in a club loop career; Card Week keeps every line', () => {
@@ -381,16 +382,19 @@ describe('the Guide in the club loop', () => {
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
     expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. Medical Bay/);
     expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
-    expect(grounds).toMatch(/Coach’s Office \(\$30,000\): morale, and it unlocks coach calls/);
+    expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale and unlocks coach calls/);
     expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
     expect(grounds).toMatch(/Grandstand \(one only\)/);
-    // A Card Week career reads exactly as before: the building lines and the training line as authored.
+    // Card Week shows the authored XP bonuses, while the club loop describes drills.
     const section = (id: string, heading: string, state: GameState | null) =>
       (state ? guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state) : CLUB_PAGES.find(p => p.id === id)!).sections.find(x => x.heading === heading)!;
     expect(section('grounds', 'What each one does', cardWeek).bullets).toEqual(section('grounds', 'What each one does', null).bullets);
-    expect(section('squad', 'Training and age', cardWeek).bullets).toEqual(section('squad', 'Training and age', null).bullets);
-    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): stamina/);
-    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/IQ, handling and kicking, and morale/);
+    const development = section('squad', 'Player development', loop).bullets!;
+    expect(development.join(' ')).toContain('Spend points myself');
+    expect(development.join(' ')).toContain('Buildings give no XP bonus.');
+    expect(section('squad', 'Player development', cardWeek).bullets).toEqual(section('squad', 'Player development', null).bullets);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): boosts XP/);
+    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/boosts XP and morale/);
   });
 });
 

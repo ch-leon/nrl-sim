@@ -978,13 +978,13 @@ export function initAudioUi(): () => void {
   const weekSummary = clubLoopOn(getState())
     ? toggle('Week start', 'Club income and player level-ups after each week',
       () => getState().settings.weekSummary !== false, (on) => setSetting({ weekSummary: on }), 'nrl-summary-toggle')
-    : toggle('Weekly summary', 'Training, injuries, money and the board after each week',
+    : toggle('Weekly summary', 'Player development, injuries, money and the board after each week',
     () => getState().settings.weekSummary !== false, (on) => setSetting({ weekSummary: on }), 'nrl-summary-toggle');
   // #371: a letter over each side's players, so the sides read apart without their colours; off when absent.
   const teamLetters = toggle('Team letters on players', 'Each side’s letter over its players in a match.',
     () => getState().settings.teamLetters === true, (on) => setSetting({ teamLetters: on }), 'nrl-letters-toggle');
   // Level points bank by default. Switching off lets the training focus spend them.
-  const spendPoints = toggle('Spend points myself', 'Level points wait on the player page for you to spend. Off, your training focus spends them.',
+  const spendPoints = toggle('Spend points myself', 'Spend stat points on the player’s Stats tab. Off, your training focus spends them.',
     () => spendsPointsMyself(getState().settings), (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
   // #371: Normal, Large, Larger: main.ts puts the save's size on <html> when it changes.
   const textSize = segmented(TEXT_SIZES.map((t) => ({ id: t.id, label: t.label })), textSizeOf(settings.textSize), (id) => {
