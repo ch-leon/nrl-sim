@@ -190,7 +190,7 @@ export function spendPoint(player: Player, stat: keyof PlayerStats): Player {
 /** Settings' "spend points myself" switch (SuperCOOKED §7 #1). Off again, banked points go back to the focus at the next award. */
 export function setSpendPointsMyself(on: boolean): void {
   const settings = getState().settings;
-  if (spendsPointsMyself(settings) === on) return;
+  if (settings.spendPointsMyself === on) return;
   setState({ settings: { ...settings, spendPointsMyself: on } });
 }
 

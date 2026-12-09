@@ -1860,8 +1860,9 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
   .nrl-event-card { padding-top: 2px; }
-  .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 188px; }
-  .nrl-event-choice .nrl-cardpart-art { min-block-size: 44px; }
+  .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 174px; }
+  .nrl-event-choice .nrl-cardpart-art { min-block-size: 28px; }
+  .nrl-event-choice .nrl-cardpart-icon { width: 28px; height: 28px; }
 }
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }

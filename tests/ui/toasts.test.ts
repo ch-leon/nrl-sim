@@ -161,7 +161,7 @@ describe('the dock lane keeps off the list rows (Wave 3, #339)', () => {
     const lane = dockLane(plain, g667);
     expect(lane.bottom).toBe(64 + DOCK_GAP_PX);
     expect(lane.top).toBe(375 - 64 - DOCK_GAP_PX - 34);
-    expect(rule(CSS, '.nrl-toast-lane[data-lane="dock"]')).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + ${DOCK_GAP_PX}px)`);
+    expect(rule(CSS, '.nrl-toast-lane[data-lane="dock"]')).toContain(`bottom: calc(var(--nrl-nav-h, 0px) + ${DOCK_GAP_PX}px + var(--nrl-week-receipt-h, 0px))`);
   });
   it('a plain toast, an Undo or a short info toast stays centred', () => {
     expect(dockLane(plain, g667)).toMatchObject({ left: null, width: null });

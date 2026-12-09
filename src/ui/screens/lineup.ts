@@ -214,6 +214,13 @@ const LINEUP_CSS = `
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-block: 3px; }
   .nrl-side-cards > .nrl-pcard { min-height: 44px; }
 }
+/* At SE landscape height, scroll the bench tabs and cards together so a card
+   can reach its full tap height between the header and the two-row dock. */
+@media (max-width: 620px) and (max-height: 340px) {
+  .nrl-lineup-side { overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-lineup-side > .nrl-seg, .nrl-lineup-side > .nrl-swap-head { flex-shrink: 0; }
+  .nrl-side-cards { flex: none; overflow: visible; }
+}
 /* At small touch sizes the native overlay scroll thumb can catch taps meant
    for the rightmost card. The pitch still scrolls and keeps its existing fade. */
 @media (max-width: 760px) and (max-height: 400px) and (pointer: coarse) {

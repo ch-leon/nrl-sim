@@ -447,6 +447,12 @@ export const PLAYER_CSS = `
   .nrl-player-stats .nrl-stat-value { font-size: 1.75rem; }
   .nrl-player-head .nrl-back { min-height: 36px; }
 }
+/* The shortest landscape sheets still have room to read the Deal panel above its actions. */
+@media (max-height: 340px) {
+  .nrl-dialog-region .nrl-modal.nrl-player-modal { padding-block: 4px; }
+  .nrl-player { gap: 4px; }
+  .nrl-player-portrait { width: 44px; }
+}
 /* A narrow phone (667): the pills give way to the name; the deal's two halves stack when Large. */
 @media (max-width: 760px) {
   .nrl-player-head { gap: 8px; }
