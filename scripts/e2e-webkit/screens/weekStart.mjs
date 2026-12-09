@@ -197,6 +197,11 @@ export async function runWeekStart(browser) {
           return Number(shown) === window.__nrlState().clubLoop.electrolytes;
         }, null, { timeout: 2200 });
         assert.equal(await page.locator(report).count(), 0, 'Balances catch up while the menu blocks the receipt');
+        await openNav(page, 'build');
+        await page.evaluate(() => window.__nrlNotify({ text: 'Build feedback while the receipt waits', kind: 'info' }));
+        await notices.getByText('Build feedback while the receipt waits', { exact: true }).waitFor();
+        await openNav(page, 'club');
+        assert.equal(await notices.isVisible(), false, 'Returning to the grounds puts the notice on hold again');
         await page.locator('#week-start-test-menu').evaluate(node => node.remove());
         await page.locator(effects).waitFor();
         await page.setViewportSize({ width: 844, height: 379 });

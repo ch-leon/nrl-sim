@@ -403,8 +403,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       const act = first.querySelector<HTMLElement>('.nrl-toast-btn');
       if (act && n?.action?.enabled) act.hidden = !n.action.enabled();
     }
-    // The club lane waits for the receipt. An Undo's offer timer still runs while hidden.
-    lane.hidden = !first || rowTaken() || (weekStartHolds.size > 0 && !matchOn());
+    // Settlement holds notices on the grounds. An open sheet gets its own feedback
+    // while it delays the receipt. An Undo's offer timer keeps running while hidden.
+    const weekStartOn = weekStartHolds.has('receipt') || (weekStartHolds.has('settlement') && !activeScreen());
+    lane.hidden = !first || rowTaken() || (weekStartOn && !matchOn());
     if (!lane.hidden) place();
     else {
       release();
@@ -518,7 +520,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     wasAdvancing = on;
   });
-  onScreenChange(() => { if (shown && !lane.hidden) place(); });
+  onScreenChange(() => {
+    if (weekStartHolds.size) render();
+    else if (shown && !lane.hidden) place();
+  });
   let wasOn = matchOn();
   new MutationObserver(() => {
     const on = matchOn();
