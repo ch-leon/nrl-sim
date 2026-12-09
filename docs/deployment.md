@@ -44,8 +44,8 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
    *Coming with the release-notes changelog (#1185):* before tagging, add this version's
-   changelog entry on `main` (it feeds the in-game "What's new" card, the store notes and
-   the GitHub Release). Until that changelog exists, there is nothing to write here.
+   changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
+   and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
 2. Tag it and push the tag:
 
    ```bash
@@ -147,7 +147,10 @@ Prod covers the web game only. Real Android and iOS apps need, first:
 - One release-notes changelog (#1185, approved 9 Dec 2026): a changelog file with one entry
   per `vX.Y.Z`, a script that prints Play and App Store notes from it, a test that keeps it
   in step with the app version, and the "add the changelog entry before tagging" step
-  above. When it lands, describe the file's format here.
+  above. It also keeps `package.json` `version`, the Android `versionName` and the iOS
+  marketing version in step with the tag, and the "What's new" card (#1186) reads from it.
+  Using the entry as the GitHub Release body is optional and touches `.github`, so it needs
+  Leon's OK. When it lands, describe the file's format here.
 
 - GitHub warns that `actions/checkout@v4`, `actions/setup-node@v4` and
   `cloudflare/wrangler-action@v3` run on a Node version GitHub is retiring. Bumping them to
