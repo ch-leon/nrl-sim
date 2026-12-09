@@ -4,7 +4,9 @@ A Kairosoft-style rugby league club sim: Phaser 3 + TypeScript, all art generate
 in code. Read `docs/ARCHITECTURE.md` for structure and conventions, `README.md` for
 running it.
 
-Follow AGENTS.md for the development process (issues, build, check, prove, play-test, merge).
+Follow AGENTS.md for the development process (issues, build, check, prove, play-test, merge,
+release). Deploys and releases (dev site, prod tags, rollback) are in `docs/deployment.md`;
+never push a `vX.Y.Z` tag unless Leon has said that build is the release.
 
 Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle humour is welcome (about 12+); gambling stays flavour text only, and paid random rewards are never allowed.
 

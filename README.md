@@ -23,7 +23,8 @@ or set `CHROMIUM_PATH`); it never downloads a browser.
 
 CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
 GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; prod
-(https://nrl-sim.pages.dev) only updates for a release tag (`docs/deployment.md`). Architecture notes live in `docs/ARCHITECTURE.md`
+(https://nrl-sim.pages.dev) only updates for a release tag. How to cut, check and roll back
+a release: [docs/deployment.md](docs/deployment.md). Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
 ## Progression report
