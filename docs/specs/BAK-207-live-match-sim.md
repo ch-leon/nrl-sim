@@ -173,6 +173,8 @@ Phases 0–1 are the point: if the prototype isn't fun to watch, nothing after i
 > every speed, and the chosen speed is remembered. The rows below record what shipped
 > in October; the current numbers are in the tuning reference.
 >
+> Fresh matches now start at 1×. The progress record keeps the selected speed for a parked match.
+>
 > **Updated (Leon, 2026-10-26, #341):** the half-time card waits for Continue at every
 > speed; it no longer goes on by itself.
 
@@ -291,7 +293,7 @@ After Phase 2: Phase 3 (balance, with the harness on whole matches) and the line
    fatigue tuning already assume it; at ×1 a match takes 18 minutes to watch, about 4½ at ×4.
    The old playback took 5 minutes at ×1. The other way is a scaled clock (shorter halves of sim
    time, the clock running fast), which would mean retuning legs and gas and rescaling every §7
-   target. Recommended: real halves, and the live match screen defaults to ×2 (was ×4 until 12 Nov 2026, #628) with ×1 a tap away.
+   target. The live match now starts at 1× as shown in the tuning reference.
 2. **Conversions as Nines drop kicks** and **bonus-zone tries worth 5** (#77) built into 2c now,
    or plain conversions now and the Nines extras in Phase 5. Recommended: drop kicks now
    (it is the same work either way); bonus zone your call.

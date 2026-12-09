@@ -102,7 +102,7 @@ turns out they do not, the backstop is Capacitor's app `pause` event (`@capacito
 Phase 2 of the spec ([commercial-saves.md, "Native mirror"](specs/commercial-saves.md)).
 
 - **Where the copies live.** The game still plays from the web view's storage. Every
-  save, its meta, the live match, recovery copies, the device id, Labs, the log mode and
+  save, its meta, the live match, recovery copies, the device id, Labs and
   the commercial keys are also written to one file per key in the app's
   `Library/nrl-sim-saves/` folder (not shown in the Files app; included in the phone's
   backups). File names are the storage key, URI-encoded, plus `.txt`; a `.gone` file

@@ -113,15 +113,14 @@ const TODAY_TRAY = 'div.nrl-mo-tray.nrl-mo-calls[div.nrl-mo-tray-head[span.nrl-m
  *     counts the plays ("· 1 play"). The same with every call unlocked (a top Coach's
  *     Office): the calls give way to three tiles and the tray still does not scroll.
  *   - The bottom row with the tray shut and the longest badge ("6 calls · 3 plays"):
- *     COACH, LOG, visible PLAN and playback controls fit without overlap; the badge stacks,
- *     so COACH is no wider than with today's longest badge. The badge is one width (#608): LOG's left
- *     edge is the same whatever the badge reads and with the tray open, and the longest
+ *     COACH and playback stay in their corners. The stacked badge keeps COACH's width (#608)
+ *     across labels and with the tray open, and the longest
  *     label ("Take the two") is not cut.
  *   - Defending, the section is hidden.
  *   - A tap on a play: its tile lights and the tray shuts a moment later (#608; a tap
  *     inside 300ms of the tiles changing makes no call), the badge names the play, the
  *     call record has it, and once it is run (at the next play-the-ball) the tag over COACH says what
- *     came of it, on screen and clear of the commentary line.
+ *     came of it.
  * At ×4 to get through the sets; a minute or two a size.
  */
 export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [568, 320]]) {
@@ -306,8 +305,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
           problems.push(...await stableCoachCallsProblems(page));
         }
 
-        // The bottom row with the tray shut: force the longest badge so the fit check
-        // doesn't depend on the moment. Include the whole playback group and PLAN when shown.
+        // Measure the corner controls with the longest badge and the tray shut.
         await shutTray();
         const bar = await page.evaluate((longest) => {
           const badge = document.querySelector('.nrl-mo-coach-badge');
@@ -323,43 +321,26 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
             badge.replaceChildren(sp('nrl-mo-badge-calls', a), sp('nrl-mo-badge-sep', ' · '), sp('nrl-mo-badge-plays', b));
             badge.setAttribute('data-parts', '');
           }
-          const footer = document.querySelector('.nrl-mo-bar');
-          const rect = (sel) => footer.querySelector(sel)?.getBoundingClientRect() ?? null;
-          const row = footer.getBoundingClientRect();
-          const parts = [['COACH', rect('[data-coach]')], ['LOG', rect('.nrl-mo-strip')], ['playback', rect('.nrl-mo-controls')]];
-          const plan = rect('.nrl-mo-planchip:not([hidden])');
-          if (plan) parts.push(['PLAN', plan]);
+          const coachBox = document.querySelector('.nrl-mo-bar [data-coach]').getBoundingClientRect();
+          const playbackBox = document.querySelector('.nrl-mo-playback').getBoundingClientRect();
           const out = [];
-          if (row.left < -1 || row.right > innerWidth + 1 || row.top < -1 || row.bottom > innerHeight + 1) out.push('row off screen');
-          for (const [name, r] of parts) {
-            if (!r) out.push(`no ${name}`);
-            else if (r.left < row.left - 1 || r.right > row.right + 1 || r.top < row.top - 1 || r.bottom > row.bottom + 1) out.push(`${name} outside the row`);
-          }
-          for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
-            const [a, ra] = parts[i], [b, rb] = parts[j];
-            if (ra && rb && ra.left < rb.right - 1 && rb.left < ra.right - 1 && ra.top < rb.bottom - 1 && rb.top < ra.bottom - 1) out.push(`${a} overlaps ${b}`);
-          }
+          const offScreen = (r) => r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+          if (offScreen(coachBox) || offScreen(playbackBox)) out.push('the control groups extend off screen');
+          if (coachBox.right > playbackBox.left) out.push('Coach overlaps playback');
           if (longest && innerWidth <= 720 && coach() > todayW + 1) out.push(`COACH is ${Math.round(coach())}px wide with "${longest}", ${Math.round(todayW)}px with today's longest badge`);
-          // One width whatever it reads (#608): LOG's left edge does not move with the badge's text,
-          // and the longest label the badge shows is whole.
-          const logLeft = () => document.querySelector('.nrl-mo-strip').getBoundingClientRect().left;
-          const edges = [[longest ?? 'Gang tackle', logLeft()]];
           badge.removeAttribute('data-parts');
           for (const text of ['Their ball', 'No calls', '1 call', 'Take the two']) {
             badge.textContent = text;
-            edges.push([text, logLeft()]);
+            if (Math.abs(coach() - todayW) > 0.5) out.push(`Coach width changed with "${text}"`);
             if (badge.scrollWidth > badge.clientWidth + 1) out.push(`the badge cuts "${text}"`);
           }
-          const moved = edges.filter(([, x]) => Math.abs(x - edges[0][1]) > 0.5);
-          if (moved.length) out.push(`LOG's left edge is ${edges[0][1].toFixed(1)}px with "${edges[0][0]}" but ${moved.map(([t, x]) => `${x.toFixed(1)}px with "${t}"`).join(', ')}`);
-          return { out, logLeft: edges[0][1] };
+          return { out, coachWidth: todayW };
         }, withPlays ? '6 calls · 3 plays' : null);
         problems.push(...bar.out.map((p) => `bottom row: ${p}`));
         await page.screenshot({ path: join(OUT, `bar-${tag}-${w}x${h}.png`) });
         await openTray();
-        // Open, the badge keeps its room unseen (#608): LOG is where it was with the tray shut.
-        const openLeft = await page.evaluate(() => document.querySelector('.nrl-mo-strip').getBoundingClientRect().left);
-        if (Math.abs(openLeft - bar.logLeft) > 0.5) problems.push(`bottom row: LOG's left edge is ${openLeft.toFixed(1)}px with the tray open, ${bar.logLeft.toFixed(1)}px with it shut`);
+        const openWidth = await page.locator('.nrl-mo-bar [data-coach]').evaluate(el => el.getBoundingClientRect().width);
+        if (Math.abs(openWidth - bar.coachWidth) > 0.5) problems.push('bottom row: Coach width changed when the tray opened');
 
         // Defending: no plays. The same care: read again until it is still their ball in the read.
         let def = null;
@@ -424,8 +405,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
               const el = document.querySelector('.nrl-mo-call-result');
               return el && el.textContent.startsWith(short) ? el.textContent : null;
             }, SHORT[play], `${SHORT[play]} result`, { timeoutMs: 60000, tray: false });
-            // Seen: shown, on screen, and not under the commentary line or COACH, measured once its slide-up
-            // (nrl-sheet-up, 180ms) has settled. It has no pointer events, so measure rather than hit-test.
+            // Measure the tag when its entrance has settled. It passes pointer events through to the pitch.
             const seen = await page.evaluate(async () => {
               const el = document.querySelector('.nrl-mo-call-result');
               if (!el) return 'gone before it settled';
@@ -439,7 +419,7 @@ export async function runMatchPlays(browser, sizes = [[844, 390], [667, 375], [5
               };
               return getComputedStyle(el).display === 'none' || !(r.height > 0) ? 'hidden'
                 : r.top < 0 || r.bottom > innerHeight ? 'off screen'
-                  : clash('.nrl-mo-strip') ? 'under the commentary line' : clash('.nrl-mo-bar [data-coach]') ? 'over COACH' : 'seen';
+                  : clash('.nrl-mo-playback') ? 'over playback' : clash('.nrl-mo-bar [data-coach]') ? 'over COACH' : 'seen';
             });
             await page.screenshot({ path: join(OUT, `result-${w}x${h}.png`) });
             if (seen !== 'seen') problems.push(`the tag "${text}" is ${seen}`);

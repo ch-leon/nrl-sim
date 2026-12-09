@@ -38,9 +38,9 @@ describe('smart playback pace', () => {
     expect(playbackSpeedOf(1)).toBe(1);
     expect(playbackSpeedOf(2)).toBe(2);
     expect(playbackSpeedOf(8)).toBe(8);
-    expect(playbackSpeedOf(undefined)).toBe(2);
-    expect(playbackSpeedOf(3)).toBe(2);
-    expect(playbackSpeedOf('8')).toBe(2);
+    expect(playbackSpeedOf(undefined)).toBe(1);
+    expect(playbackSpeedOf(3)).toBe(1);
+    expect(playbackSpeedOf('8')).toBe(1);
     expect(playbackSpeedOf(4)).toBe(4);
   });
 });

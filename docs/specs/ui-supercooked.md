@@ -214,11 +214,11 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 ### Match (Phase 2)
 
 - **`40-match-live`** → `screens/matchOverlay.ts`, `hud.ts`
-  - **Score bar** top centre: home stripe, code (★ for yours), score box, clock + half, score box, code, away stripe.
-  - Under it, a small **ball-state chip**: "Your ball · tackle 2" / "Their ball".
+  - The **score bar** sits at the top left, clear of any screen notch. From left to right it shows the home stripe, code (★ for yours), score box, clock and half, score box, code and away stripe.
+  - The small **ball-state chip** lines up with the score bar's left edge and shows whose ball it is and the tackle count.
   - **Moment banners** (TRY, penalty goal, field goal, sin bin) sit under the chip.
-  - **One bottom bar:** Coach (accent, with the number of calls available), the latest commentary line (tap opens the full log), then pause / speed (one cycling button) / skip.
-  - The **LOG on/off switch goes**: the log is just "tap the line to open, ✕ to close". Keep persisting the log mode.
+  - **Coach** sits at bottom left. **Pause, Speed and Skip** sit together at bottom right, with Plan beside them when available. The pitch stays visible between the controls.
+  - The **speed button** starts at 1× each fresh match and cycles through 2×, 4× and 8× before returning to 1×. A parked match resumes at its selected speed.
 - **`41-match-coach-calls`**: tray above the bar. Header: ball and tackle, "1 call this set · match keeps playing". Big 2-column tiles of **only the calls legal now** (name + one-line effect), set plays from the Playbook as tiles with a SET PLAY tag and the IQ check. Footer: "Next: … from tackle n" (`coachCallsText`).
 - **`42-match-half-time`**: bottom sheet. Score and a one-line read first, the opponent's tendency on the right, then Attack / Defence / Bench as three segmented rows (white selected), a line explaining the picked option, the plays line, and **Start 2nd half ▸**. The same sheet is the pre-match plan sheet (§6).
 - **`43-match-full-time`**: centred card. Result tag, big score, one line, three effect pills (ladder move, gate, injuries), player of the match with portrait and stars, Report (outline) and **Back to club ▸**.
@@ -226,9 +226,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 - **Built in Phase 2 on the build plan's defaults** ([ui-supercooked-phase-2-plan.md](ui-supercooked-phase-2-plan.md) Q2–Q5; one PR for the phase, as asked):
   - The report's five are possession, line breaks, tackles, errors and big hits: completion, run metres and missed tackles are not tracked by the match. Kicks, scrambles won and calls paid off are behind All stats.
   - No Bench row at half-time: the bench is fixed once the match starts. The pre-match Game plan keeps it, and its primary reads **Save plan**.
-  - The LOG switch is gone; a stored `'hidden'` log mode reads as the line.
   - The full-time card's three stat rows are gone (they are in the report).
-  - Speed is one button that cycles 1× → 2× → 4× → 8×.
   - The ball chip keeps the tackle count for both sides ("Their ball · tackle 3/5"); the read at half-time is the score line, plus where the other side goes when behind once the Analyst is hired.
 
 ### Club (Phase 3)

@@ -12,24 +12,16 @@ import type { RosterEntry } from '../../sim/events';
 // tackle-count ratio, mirroring the engine) and land within rounding of
 // MatchResult.stats — see tests/ui/matchOverlayAccumulator.test.ts.
 //
-// Layout (3m): the score bug top-left (tap it for the stats), the commentary as
-// one line above the bottom row, or the full log on the right, or nothing (the
-// log mode, kept across matches), the key-moment banner under the score bug, and
-// the bottom row: COACH (MatchScene), the LOG switch, the Plan chip after a try
-// (MatchScene), and the speed pill (MatchScene). While mounted the overlay puts
+// The score bug sits top left (tap for stats), with the tackle count and
+// key-moment banner below. Coach sits at bottom left. Playback controls and the
+// Plan chip sit at bottom right. While mounted the overlay puts
 // `nrl-match-active` on <body>, which hides the dock (no Advance Week or screen
 // hopping mid-match); the toast lane (toasts.ts) moves to the row under the
 // score bug. It stays on through full time (GitHub #14: the match view stays
 // clean until Back to Club), when `nrl-match-final` is added too and the full-time
 // card (matchReport.ts) takes over. Both are removed on destroy (the scene's
 // teardown when leaving), which hands the dock back.
-//
-// The commentary's lines come from the live playback (match/view/commentary.ts,
-// N15.2) through `comment()`: the overlay keeps the score from the events and
-// only says something of its own when a score or a call came with no line.
 import { SET_TACKLES } from '../../config';
-import { browserStorage } from '../../core/storage/local';
-import { LOG_MODE_KEY } from '../../core/storageKeys';
 import { newReplayOffer, stepReplayOffer, type ReplayOffer } from '../../match/view/replay';
 import { el, button, mount, ensureStyles, getRoot, segmented, type Segmented } from '../dom';
 import { bus } from '../../core/events';
@@ -40,9 +32,7 @@ import { CALL_LABEL, callIsBench, callIsDefence, callIsKickoff, callIsPenalty, t
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
 import { surnameOf } from '../../match/view/popups';
-import { TICKER_FIT_CHARS } from '../../match/view/commentary';
-import { StripHold, type CommentWeight } from '../../match/view/stripHold';
-import { lockedCallsLine, officeLevelName, officeLevelOf } from '../coachCallsText';
+import { officeLevelName } from '../coachCallsText';
 import { teamTags } from '../teamTag';
 import { MOMENTUM_STEP_MIN, momentumLabel, momentumLeader, momentumShapes, momentumWindow, type MomentumEvent } from '../../match/view/momentum';
 
@@ -255,17 +245,6 @@ export function bannerLife(headline: string): number {
   return headline === 'TRY!' || headline === 'BONUS TRY!' ? BANNER_MS.try : BANNER_MS.kick;
 }
 
-/**
- * One ticker line, once a match, while the Coach's Office has calls still to
- * unlock (N15.6, the #224 note): the next level and what it unlocks ("Coach's
- * Office unlocks Shift, Rush, Offload and Gang tackle"), in season 1 too. A club
- * that keeps starting over never had a season behind it, so it never saw the
- * old line. Quiet once every call is unlocked. `unlocked` is what the match was given.
- */
-export function callsLockedHint(unlocked: readonly CoachCall[]): string | null {
-  return lockedCallsLine(officeLevelOf(unlocked), TICKER_FIT_CHARS);
-}
-
 // ── Key-moment banner (pure) ───────────────────────────────────────────────────
 
 /** What the key-moment banner under the score bug says (3n): the big word, who, and the team line. */
@@ -298,7 +277,7 @@ export function bannerText(b: ScoreBanner): BannerText {
   }
 }
 
-// ── Score bug, stats and log (pure) ────────────────────────────────────────────
+// ── Score bug and stats (pure) ─────────────────────────────────────
 
 /** The score bug's codes are the sides' tags (#371: src/ui/teamTag.ts), kept under these names for the report and the tests. */
 export { teamTag as teamCode, teamTags as teamCodes } from '../teamTag';
@@ -341,39 +320,6 @@ export function statTable(rows: readonly StatRow[], heads: readonly [string, str
     );
   }
   return table;
-}
-
-/**
- * The commentary's two states (SuperCOOKED 40): its line in the bottom bar, or the full log on the right.
- * The LOG on/off switch went with the bar; a stored 'hidden' (before it went) reads as the line.
- */
-export type LogMode = 'line' | 'full';
-
-/** Where the log mode is kept between matches (the prototype's key, storageKeys.ts). */
-export { LOG_MODE_KEY };
-
-type ModeStore = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** The storage layer (mirrored natively in the iOS app); null where there is none or it is blocked. */
-function localStore(): ModeStore | null {
-  return browserStorage();
-}
-
-/** The log mode a match opens with: the last one picked, 'line' the first time (a full log reopens as the line). */
-export function readLogMode(store: ModeStore | null = localStore()): LogMode {
-  // Whatever is stored ('hidden' from before the switch went, or blocked storage), a match opens on the line.
-  void store;
-  return 'line';
-}
-
-/** Keep the log mode for the next match: always the line ('full' comes back as it; 'hidden' is no longer written). Never throws. */
-export function saveLogMode(mode: LogMode, store: ModeStore | null = localStore()): void {
-  void mode;
-  try {
-    store?.setItem(LOG_MODE_KEY, 'line');
-  } catch {
-    // A private window or full storage: nothing to keep.
-  }
 }
 
 // ── Coach calls (pure) ─────────────────────────────────────────────────────────
@@ -940,18 +886,6 @@ export function trayTap(changedFor: number | null): 'call' | 'wait' {
   return changedFor !== null && changedFor < TRAY_SETTLE_MS ? 'wait' : 'call';
 }
 
-/** Smallest the ticker's line is drawn, px, when a long name would otherwise run over (#433). */
-export const TICKER_MIN_PX = 11;
-
-/**
- * Font size that fits `needed` px of text into `available` px. Unchanged when it
- * already fits. Never below `minPx`.
- */
-export function fittedTickerPx(basePx: number, neededPx: number, availablePx: number, minPx = TICKER_MIN_PX): number {
-  if (!(availablePx > 0) || neededPx <= availablePx + 1 || basePx <= minPx) return Math.max(minPx, basePx);
-  return Math.max(minPx, (basePx * availablePx) / neededPx);
-}
-
 /** The pause sheet's Settings (the Office's Settings dialog, fx/audio.ts), set once at boot. */
 let settingsOpener: (() => void) | null = null;
 
@@ -1138,23 +1072,6 @@ export const CARD_SELECTOR = '.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-moda
 
 // ── DOM overlay ────────────────────────────────────────────────────────────────
 
-/** Lines kept in the full log (newest first). */
-export const MAX_LOG = 80;
-
-/**
- * The line that goes when the full log passes MAX_LOG (#414): the oldest untagged
- * one, so a call or a score from the first minutes is still under its filter at
- * full time; the oldest of all once every line is tagged. `kinds` is each line's
- * data-kind, newest first.
- */
-export function logLineToDrop(kinds: readonly (string | undefined)[]): number {
-  for (let i = kinds.length - 1; i >= 0; i--) if (!kinds[i]) return i;
-  return kinds.length - 1;
-}
-
-/** What a filter of the full log says when it has nothing to list (#414). */
-export const LOG_EMPTY_TEXT = { scoring: 'No scores yet.', calls: 'No calls yet.' } as const;
-
 let active: MatchOverlayHandle | null = null;
 
 /** The sides' pitch colours of the match on screen, for the full-time card and report's stripes and bars. */
@@ -1254,16 +1171,7 @@ export interface MatchOverlayHandle {
   setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
   setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void;
-  /**
-   * A line in the commentary and the log: every line comes this way, from the live playback's commentary (N15.2).
-   * The log takes every line. The strip holds an 'important' one for a moment (stripHold.ts) before a routine line
-   * can replace it; 'now' takes the strip at once. `follow`: the line adds to the event's own line (the match's memory),
-   * so a score or a call is never tagged on it.
-   */
-  comment(line: string, weight?: CommentWeight, follow?: boolean): void;
-  /** Keep a protected read and its repeat duel in order, with time to read each line (#815). */
-  commentRun(lines: readonly string[]): void;
-  /** Coach calls made and paid off, home and away (#73): the stats line, and the coach's own lines in the log. */
+  /** Coach calls made and paid off, home and away, for the stats panel. */
   setCalls?(made: Readonly<Record<'home' | 'away', number>>, paid: Readonly<Record<'home' | 'away', number>>): void;
   /** Show Replay for eight seconds after a try (N15.5). Tapping hides it and calls `onTap`. */
   offerReplay(onTap: () => void): void;
@@ -1277,8 +1185,6 @@ export interface MatchOverlayHandle {
   showLiveScore(): void;
   /** A place in the bottom bar for the scene's controls: COACH, the Plan chip, pause / speed / skip. */
   slot?(name: 'coach' | 'plan' | 'speed'): HTMLElement;
-  /** The coach's call just went in (its name, for the log if the commentary has no line for it). */
-  noteCall?(label: string): void;
   /** A set play was just tapped (#825): "CALLED" over the action. A try or sin-bin banner stays. */
   flashCalled?(label: string, from?: 'ptb' | 'scrum'): void;
   /** The coach tray is open: the Replay chip and the call tag step out from over it. */
@@ -1298,7 +1204,7 @@ export interface MatchOverlayOptions {
   halfMinutes?: number;
   /** The colours the sides show on the pitch (their rings, #340): the stripes, the possession bar and the stats. Default: each club's first colour. */
   worn?: { home: string; away: string };
-  /** The coach's side: his club is starred on the score bug (#348 M8), and his calls are his in the log. */
+  /** The coach's side for the star on the scoreboard and the possession chip's wording. */
   mine?: 'home' | 'away';
   /** A knockout final, tagged on the score bug for the whole match. */
   occasion?: 'final';
@@ -1309,26 +1215,15 @@ export function cssHex(n: number): string {
   return `#${(n & 0xffffff).toString(16).padStart(6, '0')}`;
 }
 
-/** The commentary before the first line. */
-export const TICKER_WAIT_TEXT = 'Kick-off soon…';
-
 /** The countdown on the Replay try chip: whole seconds left, never 0 while it shows. */
 export function replayCountdown(leftMs: number): number {
   return Math.max(1, Math.ceil(leftMs / 1000));
 }
 
-/** The full log's filters (3m): everything, the scores, the coach's own calls. */
-const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'scoring', label: 'Scoring' },
-  { id: 'calls', label: 'Your calls' },
-] as const;
-
 /**
  * Mount the match overlay. Idempotent — mounting while one is active tears the
- * old one down first (guards against double-mount / leaks). Subscribes to
- * 'match:event' (accumulate + render; the commentary's lines come through comment())
- * and freezes on 'match:finished'. Returns a handle whose destroy() also unsubscribes.
+ * old one down first. The score and stats update on 'match:event' and freeze
+ * on 'match:finished'. Destroying the overlay unsubscribes both handlers.
  */
 export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle {
   if (active) active.destroy();
@@ -1354,7 +1249,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   const root = el('div', { class: 'nrl-match-overlay' });
 
-  // ── Score bar (SuperCOOKED 40): top centre; a stripe at each outer end, the codes, the scores, the clock
+  // ── Score bar (SuperCOOKED 40): top left; a stripe at each outer end, the codes, the scores, the clock
   // between them over the half; the momentum line under it. Tap: the stats.
   const teamCell = (side: 'home' | 'away', code: string, colour: string): { cell: HTMLElement; pts: HTMLElement } => {
     const mine = opts.mine === side;
@@ -1465,115 +1360,26 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     statsOpen = !statsOpen;
     statsSheet.hidden = !statsOpen;
     board.setAttribute('aria-expanded', String(statsOpen));
-    // The stats take the room the commentary line had; it comes back when they close.
-    root.classList.toggle('nrl-mo-stats-on', statsOpen);
     if (statsOpen) renderStats();
   });
 
-  // ── Commentary (SuperCOOKED 40): its latest line in the bottom bar, a red dot before it; a tap opens the full log on the right.
-  const stripText = el('span', { class: 'nrl-mo-strip-text nrl-mo-line-wait', text: TICKER_WAIT_TEXT });
-  const strip = el(
-    'button',
-    { class: 'nrl-mo-strip', attrs: { type: 'button', 'aria-controls': 'nrl-mo-log' } },
-    el('span', { class: 'nrl-mo-strip-live' }, el('span', { class: 'nrl-mo-sr', text: 'Live: ' })),
-    stripText,
-    el('span', { class: 'nrl-mo-strip-more', text: 'Log ▴' }),
-  );
-  strip.addEventListener('click', () => setMode('full'));
-  // A long typed name wraps (the CSS) and, on a narrow window, draws smaller until the
-  // whole line is inside the strip (#433). The size resets when the line or the width changes.
-  // Measuring forces a layout mid-frame (#602): none while the line is not showing (the log
-  // off or full, the stats or the tray in its place, full time), and one a frame at most:
-  // the first ask measures at once, any more that frame wait for the next.
-  let fitKey = '';
-  let fitFrame = 0;
-  let fitAgain = false;
-  const fitStrip = (): void => {
-    if (mode !== 'line' || statsOpen || finalClock !== null || root.classList.contains('nrl-mo-tray-open')) return;
-    if (fitFrame) {
-      fitAgain = true;
-      return;
-    }
-    fitFrame = requestAnimationFrame(() => {
-      fitFrame = 0;
-      if (!fitAgain) return;
-      fitAgain = false;
-      fitStrip();
-    });
-    if (stripText.clientHeight < 1) return;
-    const key = `${stripText.textContent}\0${strip.clientWidth}\0${document.documentElement.getAttribute('data-text-size') ?? ''}`;
-    if (key === fitKey) return;
-    fitKey = key;
-    stripText.style.fontSize = '';
-    for (let i = 0; i < 4; i++) {
-      if (stripText.scrollHeight <= stripText.clientHeight + 1) break;
-      const base = parseFloat(getComputedStyle(stripText).fontSize);
-      const next = fittedTickerPx(base, stripText.scrollHeight, stripText.clientHeight);
-      if (next >= base - 0.4) break;
-      stripText.style.fontSize = `${next}px`;
-    }
-  };
-  const fitObserver = new MutationObserver(fitStrip);
-  fitObserver.observe(stripText, { childList: true, characterData: true, subtree: true });
-  fitObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text-size'] });
-  const stripObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitStrip) : null;
-  stripObserver?.observe(strip);
-  const feed = el('div', { class: 'nrl-mo-feed' });
-  const closeLog = button('✕', () => setMode('line'), { class: 'nrl-mo-full-x' });
-  closeLog.setAttribute('aria-label', 'Close the log');
-  const full = el('div', { class: 'nrl-mo-full', attrs: { id: 'nrl-mo-log', role: 'log', 'aria-label': 'Match log', 'data-filter': 'all' } });
-  const filterBtns = FILTERS.filter((f) => f.id !== 'calls' || opts.mine).map((f) => {
-    const b = button(f.label, () => {
-      full.dataset.filter = f.id;
-      for (const o of filterBtns) {
-        const on = o.dataset.filter === f.id;
-        o.toggleAttribute('data-active', on);
-        o.setAttribute('aria-pressed', String(on));
-      }
-    }, { class: 'nrl-mo-filter' });
-    b.dataset.filter = f.id;
-    b.setAttribute('aria-pressed', String(f.id === 'all'));
-    b.toggleAttribute('data-active', f.id === 'all');
-    return b;
-  });
-  full.append(
-    el('div', { class: 'nrl-mo-full-head' }, el('span', { class: 'nrl-mo-full-title', text: 'Match log' }), closeLog),
-    el('div', { class: 'nrl-mo-filters' }, ...filterBtns),
-    ...Object.entries(LOG_EMPTY_TEXT).map(([f, text]) => el('div', { class: 'nrl-mo-log-empty', text, attrs: { 'data-for': f } })),
-    feed,
-  );
-
-  // ── The bottom bar (SuperCOOKED 40): one ink bar, COACH · the commentary line · Plan · pause / speed / skip.
-  // The scene fills its slots. The LOG on/off switch went with it (the spec): the line is always there.
   const slots = {
     coach: el('div', { class: 'nrl-mo-slot nrl-mo-slot-coach' }),
     plan: el('div', { class: 'nrl-mo-slot nrl-mo-slot-plan' }),
     speed: el('div', { class: 'nrl-mo-slot nrl-mo-slot-speed' }),
   };
-  const bar = el('div', { class: 'nrl-mo-bar' }, slots.coach, strip, slots.plan, el('span', { class: 'nrl-mo-bar-div', attrs: { 'aria-hidden': 'true' } }), slots.speed);
+  const playback = el('div', { class: 'nrl-mo-playback' }, slots.plan, slots.speed);
+  const bar = el('div', { class: 'nrl-mo-bar' }, slots.coach, playback);
 
-  // ── Key-moment banner (3n): under the score bug, whatever the log mode.
+  // ── Key-moment banner under the score bug.
   const bannerHead = el('span', { class: 'nrl-mo-banner-head' });
   const bannerWho = el('span', { class: 'nrl-mo-banner-who' });
   const bannerSub = el('span', { class: 'nrl-mo-banner-sub' });
   const banner = el('div', { class: 'nrl-mo-banner', attrs: { role: 'status', 'aria-live': 'polite' } }, bannerHead, el('span', { class: 'nrl-mo-banner-text' }, bannerWho, bannerSub));
   banner.hidden = true;
 
-  root.append(board, tackleEl, statsSheet, full, banner, bar);
+  root.append(board, tackleEl, statsSheet, banner, bar);
   mount(root);
-
-  let mode: LogMode = readLogMode();
-  const setMode = (m: LogMode): void => {
-    mode = m;
-    root.dataset.log = m;
-    root.classList.toggle('nrl-mo-full-on', m === 'full');
-    strip.setAttribute('aria-expanded', String(m === 'full'));
-    if (m === 'full') feed.scrollTop = 0;
-    saveLogMode(m);
-    // Opened: beside the score bug, or under it if there is no room (placeBoard).
-    if (m === 'full') requestAnimationFrame(() => placeBoard());
-  };
-  setMode(mode);
 
   // The score bug's foot, for what hangs under it: the banner, the replay chip, the stats, the toasts.
   let boardFrame = 0;
@@ -1582,12 +1388,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     const b = board.getBoundingClientRect();
     // What hangs under the bar (the banner, the replay chip, the stats, the toasts) goes under the ball chip too.
     document.documentElement.style.setProperty(SCORE_FOOT_VAR, `${Math.ceil(b.bottom)}px`);
-    const chip = tackleEl.hidden ? null : tackleEl.getBoundingClientRect();
-    document.documentElement.style.setProperty(BOARD_VAR, `${Math.ceil(Math.max(b.bottom, chip && chip.height > 0 ? chip.bottom : 0))}px`);
-    // The open full log sits beside the score bug where there is room, else under it, so the
-    // tackle count stays in view: a narrow phone, the notch's insets or a larger text size.
-    // Its resting left edge from layout: the slide-in's transform is not where it settles.
-    if (full.offsetWidth > 0) root.classList.toggle('nrl-mo-full-under', b.right + 8 > innerWidth - parseFloat(getComputedStyle(full).right) - full.offsetWidth);
+    const chip = tackleEl.getBoundingClientRect();
+    document.documentElement.style.setProperty(BOARD_VAR, `${Math.ceil(Math.max(b.bottom, chip.bottom))}px`);
   };
   const scheduleBoard = (): void => {
     if (!boardFrame) boardFrame = requestAnimationFrame(placeBoard);
@@ -1650,69 +1452,6 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     }
     if (statsOpen) renderStats();
   };
-
-  // ── The log: newest first, each line stamped with the clock. A score or the coach's
-  // own call tags the line the commentary just said for it (same tick, same task).
-  /** The lines said since the last event: the tick in hand (its events come after its lines). */
-  let batch: HTMLElement[] = [];
-  let eventSince = false;
-  const hold = new StripHold();
-  let holdTimer: ReturnType<typeof setTimeout> | null = null;
-  const showOnStrip = (text: string): void => {
-    stripText.classList.remove('nrl-mo-line-wait');
-    stripText.textContent = text;
-  };
-  /** The hold on the strip has run out: the next important line waiting for it goes up. */
-  const releaseStrip = (): void => {
-    holdTimer = null;
-    const next = hold.release(performance.now());
-    if (next !== null) showOnStrip(next);
-    const at = hold.nextAt();
-    if (at !== null) holdTimer = setTimeout(releaseStrip, Math.max(0, at - performance.now()));
-  };
-  const applyStrip = (shown: string | null, now: number): void => {
-    if (shown !== null) showOnStrip(shown);
-    if (holdTimer) clearTimeout(holdTimer);
-    holdTimer = null;
-    const at = hold.nextAt();
-    if (at !== null) holdTimer = setTimeout(releaseStrip, Math.max(0, at - now));
-  };
-  const addLine = (text: string, kind = '', strip: CommentWeight | null = 'routine'): HTMLElement => {
-    const line = el('div', { class: 'nrl-mo-line' }, el('span', { class: 'nrl-mo-line-t', text: clockEl.textContent ?? '' }), el('span', { class: 'nrl-mo-line-text nrl-name-wrap', text }));
-    if (kind) line.dataset.kind = kind;
-    feed.prepend(line);
-    while (feed.childElementCount > MAX_LOG) {
-      const lines = [...feed.children] as HTMLElement[];
-      lines[logLineToDrop(lines.map((l) => l.dataset.kind))]?.remove();
-    }
-    if (strip) {
-      const now = performance.now();
-      applyStrip(hold.offer(text, strip, now), now);
-    }
-    if (eventSince) {
-      batch = [];
-      eventSince = false;
-    }
-    batch.push(line);
-    return line;
-  };
-  /** The latest line of the tick with no tag yet: the call's line (setCalls follows it at once). */
-  const untagged = (): HTMLElement | null => {
-    for (let i = batch.length - 1; i >= 0; i--) if (!batch[i]!.dataset.kind && !batch[i]!.dataset.follow) return batch[i]!;
-    return null;
-  };
-  /**
-   * The tick's line for a score: the latest that names the scorer, else the tick's
-   * first untagged line (a whistle in the same tick comes after the kick).
-   */
-  const scoreLine = (player: string | undefined): HTMLElement | null => {
-    const open = batch.filter((l) => !l.dataset.kind && !l.dataset.follow);
-    const name = player?.trim().split(/\s+/).pop();
-    const named = name ? open.filter((l) => l.textContent?.includes(name)) : [];
-    return named[named.length - 1] ?? open[0] ?? null;
-  };
-  /** The coach's call waiting for its line (noteCall). */
-  let pendingCall: string | null = null;
 
   // ── Key moments ──
   let bannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1777,7 +1516,6 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   let burst = 0;
   const onEvent = (ev: MatchEvent): void => {
     if (burst++ === 0) setTimeout(() => (burst = 0), 0);
-    eventSince = true;
     state = reduceEvent(state, ev, homeId, halfMinutes);
     const i = ev.teamId === homeId ? 0 : 1;
     if (ev.kind === 'break') counts.breaks[i]!++;
@@ -1797,10 +1535,6 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     }
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
-      const kind = ev.kind === 'try' ? 'score try' : 'score';
-      const line = scoreLine(ev.player);
-      if (line) line.dataset.kind = kind;
-      else addLine(`${b.headline} ${b.scorer}${b.scorer === b.team ? '' : `, ${b.team}`}. ${state.homeScore}–${state.awayScore}`, kind);
       queue(() => showBanner(b));
     } else if (ev.kind === 'sin-bin') {
       const team = i === 0 ? home.name : away.name;
@@ -1826,16 +1560,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       offStand();
       offFinished();
       if (bannerTimer) clearTimeout(bannerTimer);
-      if (holdTimer) clearTimeout(holdTimer);
       clearReplayOffer();
       replayTag?.remove();
       document.documentElement.style.removeProperty(BOARD_VAR);
       document.documentElement.style.removeProperty(SCORE_FOOT_VAR);
       if (boardFrame) cancelAnimationFrame(boardFrame);
       boardObserver?.disconnect();
-      if (fitFrame) cancelAnimationFrame(fitFrame);
-      fitObserver.disconnect();
-      stripObserver?.disconnect();
       cardWatch.disconnect();
       window.removeEventListener('resize', scheduleBoard);
       queued = null;
@@ -1843,31 +1573,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       document.body?.classList.remove(MATCH_ACTIVE_CLASS, MATCH_FINAL_CLASS);
       if (active === handle) active = null;
     },
-    comment(line: string, weight: CommentWeight = 'routine', follow = false): void {
-      const added = addLine(line, '', weight);
-      if (follow) added.dataset.follow = '1';
-    },
-    commentRun(lines): void {
-      lines.forEach((line, i) => {
-        const added = addLine(line, '', null);
-        if (i > 0) added.dataset.follow = '1';
-      });
-      const now = performance.now();
-      applyStrip(hold.offerRun(lines, now), now);
-    },
     setCalls(made, paid): void {
-      const mine = opts.mine;
-      if (mine && made[mine] > calls.made[mine]) {
-        // The commentary's line for the call (this tick), or one of ours if it had none.
-        const line = untagged();
-        if (line) line.dataset.kind = 'call';
-        else if (pendingCall) addLine(`Your call: ${pendingCall}.`, 'call');
-        pendingCall = null;
-      }
-      if (mine && paid[mine] > calls.paid[mine]) {
-        const line = untagged();
-        if (line) line.dataset.kind = 'call paid';
-      }
       calls = { made: { ...made }, paid: { ...paid } };
       if (statsOpen) renderStats();
     },
@@ -1946,9 +1652,6 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     slot(name) {
       return slots[name];
     },
-    noteCall(label: string): void {
-      pendingCall = label;
-    },
     flashCalled(label: string, from?: 'ptb' | 'scrum'): void {
       if (!banner.hidden && (bannerWasTry || banner.dataset.tone === 'bin')) return;
       showMoment(calledBanner(label, from));
@@ -1956,6 +1659,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     },
     setTrayOpen(on: boolean): void {
       root.classList.toggle('nrl-mo-tray-open', on);
+      scheduleBoard();
       // The Replay try chip steps out from over the tray at once, and back when it shuts (#348).
       tickReplay();
     },
@@ -1967,8 +1671,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   // The dock stays hidden until MatchScene destroys the overlay on Back to Club.
   offFinished = bus.on('match:finished', () => {
     offEvent();
-    // Skip fires the whole log in one go: don't pop (or leave up) a stale
-    // banner over the result. A natural finish keeps the last score's banner.
+    // Skip emits the remaining events in one go. A natural finish keeps the last score's banner.
     queued = null;
     if (burst > 1) {
       if (bannerTimer) clearTimeout(bannerTimer);
@@ -2072,12 +1775,11 @@ export const OVERLAY_CSS = `
 /* Match mode (live AND full time, until Back to Club): the dock steps aside. */
 body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Score bar (SuperCOOKED 40): top centre on ink; per side a stripe at the outer end in the colour it wears on the
-   pitch, its code, its score in an Archivo box; the clock between, over the half. Centred by its margins, not a
-   transform, so the press's scale (#604) has nothing to replace. */
+/* Score bar (SuperCOOKED 40): top left on ink, aligned with the bottom bar. The clock and half sit between the scores. */
 .nrl-mo-scoreboard {
-  position: fixed; top: calc(12px + var(--nrl-safe-t)); left: 0; right: 0; z-index: 15; width: max-content; max-width: calc(100vw - 24px);
-  pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; margin: 0 auto; padding: 0; border: 0;
+  position: fixed; top: calc(12px + var(--nrl-safe-t)); left: calc(12px + var(--nrl-safe-l)); z-index: 15;
+  width: max-content; max-width: calc(100vw - 24px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0;
   border-radius: 12px; overflow: hidden; background: var(--nrl-ink); color: var(--nrl-text); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 4px 14px rgba(0, 0, 0, 0.35);
   font: inherit; text-align: left;
 }
@@ -2086,8 +1788,9 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 /* The ball chip (40): under the score bar, a dot and whose ball, then the tackle; on the last tackle it goes orange.
    One width, room for the longest it says ("Their ball · last tackle · 5/5"), so a new count never moves it. */
 .nrl-mo-tackle {
-  position: fixed; top: calc(var(--nrl-mo-score-foot, 66px) + 6px); left: 0; right: 0; z-index: 15; width: 18.5em; max-width: calc(100vw - 24px); margin: 0 auto;
-  display: flex; align-items: center; justify-content: center; gap: 8px; height: 24px; padding: 0 12px; box-sizing: border-box; border-radius: 12px; pointer-events: none;
+  position: fixed; top: calc(var(--nrl-mo-score-foot, 66px) + 6px); left: calc(12px + var(--nrl-safe-l)); z-index: 15;
+  width: 18.5em; max-width: calc(100vw - 24px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 12px; box-sizing: border-box; border-radius: 12px; pointer-events: none;
   background: rgba(5, 7, 13, 0.85); color: var(--nrl-text); font: 700 0.75rem var(--nrl-f-label); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
 }
 .nrl-mo-tackle::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-accent); }
@@ -2113,6 +1816,9 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-clockbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 12px; color: var(--nrl-text); }
 .nrl-mo-clock { font-family: var(--nrl-f-num); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nrl-mo-half { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.14em; color: var(--nrl-muted); }
+@media (max-width: 720px) {
+  .nrl-mo-code, .nrl-mo-team[data-side="away"] .nrl-mo-code, .nrl-mo-pts, .nrl-mo-clockbox { padding-inline: 6px; }
+}
 /* The momentum line (#366), the team-colour split under the bug: home above the middle, away below. */
 .nrl-mo-momentum-row { display: flex; align-items: center; background: var(--nrl-panel); }
 .nrl-mo-momentum { display: block; flex: 1 1 auto; min-width: 0; height: 8px; }
@@ -2137,7 +1843,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 /* The pulse never ends, so reduced motion stops it; the entrances keep their fade and lose their travel (dom.ts, #597). */
 @media (prefers-reduced-motion: reduce) { .nrl-mo-controls .nrl-btn.nrl-mo-speed[data-slow] { animation: none; } }
 /* The stats, opened from the score bug: the report's stat column (3t). Asked for, so over the banner.
-   dvh follows Safari's toolbars, so the last rows stay above COACH and LOG; the vh line is the fallback (#609). */
+   dvh follows Safari's toolbars, so the last rows stay above the bottom bar (#609). */
 .nrl-mo-statsheet {
   position: fixed; top: calc(var(--nrl-mo-board, 60px) + 6px); left: 0; right: 0; margin: 0 auto; z-index: 19;
   width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - var(--nrl-mo-board, 60px) - 94px);
@@ -2145,7 +1851,6 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   padding: 8px 12px 10px; border-radius: 14px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray); pointer-events: auto;
 }
 .nrl-mo-statsheet[hidden] { display: none; }
-.nrl-mo-full-on .nrl-mo-statsheet { width: min(340px, calc(100vw - 32px - 342px)); }
 .nrl-mo-stat-foot, .nrl-mo-stat-note { margin-top: 6px; font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-mo-stat-note { color: var(--nrl-accent); }
 .nrl-mo-stat-note[hidden] { display: none; }
@@ -2161,66 +1866,18 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-stat-bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--nrl-line); }
 .nrl-mo-stat-bar > i { display: block; height: 100%; }
 .nrl-mo-stat-bar > i:last-child { flex: 1 1 auto; }
-/* The commentary line (SuperCOOKED 40): in the bottom bar between COACH and the controls, a red dot, the line, LOG ▴. Tap it for the full log. */
-.nrl-mo-strip {
-  flex: 1 1 auto; min-width: 0; height: 46px; min-height: 40px; display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 12px; border: 0;
-  border-radius: 10px; overflow: hidden; background: var(--nrl-panel); color: var(--nrl-text);
-  font: inherit; text-align: left; cursor: pointer; pointer-events: auto;
-}
-.nrl-mo-strip:active { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
-.nrl-mo-strip:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
-.nrl-mo-strip-live { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-alert); }
-/* #433: a long typed name wraps onto a second line inside the bar instead of running over LOG ▴.
-   A third line still ends in an ellipsis. */
-.nrl-mo-strip-text {
-  flex: 1 1 auto; min-width: 0; align-self: center; padding: 0; font-size: 0.875rem; line-height: 1.2;
-  white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-}
-/* A narrow window (portrait width): a third line, then the fitter draws it smaller (#433). */
-@media (max-width: 520px) {
-  .nrl-mo-strip-text { -webkit-line-clamp: 3; }
-}
-.nrl-mo-strip-more { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
-.nrl-mo-line-wait { font-style: italic; opacity: 0.75; }
-/* Log = full: the log on the right, filtered; the line stays in the bar, its way back. */
-.nrl-mo-full {
-  position: fixed; top: calc(12px + var(--nrl-safe-t)); right: calc(12px + var(--nrl-safe-r)); bottom: calc(80px + var(--nrl-safe-b)); z-index: 18;
-  width: min(330px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 12px; border-radius: 14px;
-  background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray); display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
-  animation: nrl-mo-in-right var(--nrl-dur-sheet) var(--nrl-ease-out);
-}
-/* Under the score bar: beside the ball chip, not under it, so a short phone keeps four lines of log (the chip is centred, the log on the right). */
-.nrl-mo-full-under .nrl-mo-full { top: calc(var(--nrl-mo-score-foot, 60px) + 6px); }
-.nrl-match-overlay:not([data-log="full"]) .nrl-mo-full { display: none; }
-.nrl-mo-full-head { display: flex; align-items: center; justify-content: space-between; }
-.nrl-mo-full-title { font-family: var(--nrl-f-label); font-size: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); }
-.nrl-btn.nrl-mo-full-x { position: relative; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 8px; font-family: var(--nrl-f-body); font-size: 0.875rem; }
-.nrl-mo-full-x::after { content: ''; position: absolute; inset: -4px; }
-.nrl-mo-filters { display: flex; gap: 4px; }
-.nrl-btn.nrl-mo-filter { position: relative; height: 30px; min-height: 30px; padding: 0 10px; border-radius: 6px; background: var(--nrl-raised); font-size: 0.8125rem; font-weight: 600; }
-.nrl-btn.nrl-mo-filter[data-active], .nrl-btn.nrl-mo-filter[data-active]:hover:not(:disabled), .nrl-btn.nrl-mo-filter[data-active]:active:not(:disabled) { background: var(--nrl-accent); color: var(--nrl-on-accent); font-weight: 700; }
-.nrl-mo-filter::after { content: ''; position: absolute; inset: -7px 0; } /* a 44px hit area */
-.nrl-mo-feed { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
-.nrl-mo-line { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 5px 0; border-top: 1px solid var(--nrl-button); font-size: 0.75rem; line-height: 1.35; }
-.nrl-mo-line-t { font-family: var(--nrl-f-num); color: var(--nrl-muted); font-variant-numeric: tabular-nums; }
-.nrl-mo-line[data-kind~="try"] .nrl-mo-line-text { color: var(--nrl-accent); font-weight: 600; }
-.nrl-mo-line[data-kind~="call"] .nrl-mo-line-text { color: var(--nrl-pos); font-weight: 500; }
-.nrl-mo-full[data-filter="scoring"] .nrl-mo-line:not([data-kind~="score"]),
-.nrl-mo-full[data-filter="calls"] .nrl-mo-line:not([data-kind~="call"]) { display: none; }
-/* A filter with nothing under it says so (#414). */
-.nrl-mo-log-empty { display: none; padding: 5px 0; border-top: 1px solid var(--nrl-button); font-size: 0.75rem; line-height: 1.35; color: var(--nrl-muted); }
-.nrl-mo-full[data-filter="scoring"]:not(:has(.nrl-mo-line[data-kind~="score"])) .nrl-mo-log-empty[data-for="scoring"],
-.nrl-mo-full[data-filter="calls"]:not(:has(.nrl-mo-line[data-kind~="call"])) .nrl-mo-log-empty[data-for="calls"] { display: block; }
-/* The bottom bar (SuperCOOKED 40): one ink bar, COACH · the commentary line · Plan · pause / speed / skip. It never shifts. */
+/* Coach anchors the left. Plan and playback sit at the right, with the pitch visible between them. */
 .nrl-mo-bar {
   position: fixed; left: calc(12px + var(--nrl-safe-l)); right: calc(12px + var(--nrl-safe-r)); bottom: calc(12px + var(--nrl-safe-b)); z-index: 20;
-  height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 16px;
-  background: rgba(5, 7, 13, 0.95); box-shadow: inset 0 0 0 1px var(--nrl-line); pointer-events: auto;
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
 }
 .nrl-mo-slot { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 .nrl-mo-slot:empty { display: none; }
-.nrl-mo-bar-div { flex: 0 0 auto; width: 1px; height: 28px; background: var(--nrl-line); }
+.nrl-mo-playback { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.nrl-mo-slot-speed {
+  height: 60px; padding: 0 8px; border-radius: 16px;
+  background: rgba(5, 7, 13, 0.95); box-shadow: inset 0 0 0 1px var(--nrl-line);
+}
 .nrl-mo-coach {
   pointer-events: auto; height: 46px; display: flex; align-items: center; margin: 0; border: 0; border-radius: 10px;
   background: var(--nrl-accent); color: var(--nrl-on-accent); cursor: pointer;
@@ -2228,8 +1885,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 }
 .nrl-mo-coach:focus-visible { outline: 2px solid var(--nrl-text); outline-offset: 2px; }
 /* COACH (MatchScene, 40): orange, its badge in navy says how many calls are on, or why none ("THEIR BALL"). The badge
-   is one width, its text centred (#608): room for the longest it shows ("TAKE THE TWO"), so COACH keeps its width
-   and the line beside it stays put as the text changes. Anything longer would end in an ellipsis. */
+   has room for its longest label ("TAKE THE TWO") so COACH keeps a steady width (#608). */
 .nrl-mo-coach { gap: 10px; padding: 0 7px 0 16px; font-size: 1.125rem; }
 .nrl-mo-coach-label { position: relative; }
 .nrl-mo-coach-badge {
@@ -2269,8 +1925,6 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 /* Its rows changed while it was open (#608): they dip and come back, so the change reads before a tap lands. */
 .nrl-mo-tray[data-changed] .nrl-mo-tray-list, .nrl-mo-tray[data-changed] .nrl-mo-tray-plays { animation: nrl-mo-tray-changed var(--nrl-dur-fast) var(--nrl-ease-out); }
 @keyframes nrl-mo-tray-changed { from { opacity: 0.6; } }
-/* The tray and the full log side by side: the log gives way on a narrow phone (667px) rather than sit under the tray. */
-.nrl-mo-tray-open .nrl-mo-full { width: min(330px, calc(100vw - 32px - 440px - 8px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
 .nrl-mo-tray-list {
   --nrl-tray-columns: 2;
   --nrl-tray-row: 44px;
@@ -2338,15 +1992,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 @media (max-height: 360px) and (min-width: 760px) {
   .nrl-mo-tray { width: min(540px, calc(100vw - 32px)); }
   .nrl-mo-tray-list { --nrl-tray-columns: 3; }
-  .nrl-mo-tray-open .nrl-mo-full { width: min(330px, calc(100vw - 32px - 540px - 8px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
 }
-/* A short narrow phone (568×320, 640×360; #403 review): three a line as well, the tray as wide as the
-   screen allows, so a full tray (a pair and four, at Larger text) is two lines and never scrolls. No
-   room for the full log beside it: the log gives way while the tray is open. */
+/* A short narrow phone (568×320, 640×360) fits the full tray into two rows of three (#403). */
 @media (max-height: 360px) and (max-width: 759px) {
   .nrl-mo-tray { width: min(540px, calc(100vw - 32px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
   .nrl-mo-tray-list { --nrl-tray-columns: 3; }
-  .nrl-mo-tray-open .nrl-mo-full { display: none; }
 }
 /* Any short phone (#403 review): a little less padding, and the footer one line that never shrinks
    away (its "+2 more" comes first), so at Larger text a full tray keeps its footer as well. */
@@ -2360,14 +2010,13 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 }
 @media (min-height: 361px) {
   html[data-text-size] .nrl-mo-tray { width: min(480px, calc(100vw - 32px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
-  html[data-text-size] .nrl-mo-tray-open .nrl-mo-full { width: min(330px, calc(100vw - 32px - 480px - 8px - var(--nrl-safe-l) - var(--nrl-safe-r))); }
   html[data-text-size] .nrl-mo-tray-foot { -webkit-line-clamp: 4; }
 }
 /* 667×375 and 844×390 at Large and Larger (#432): two columns of 44px tiles leave the
    footer to shrink under the tray's max height, so a 4-line clamp still ellipsizes
    inside one leftover line. Three columns drop a row. The footer then keeps every
    line (it does not shrink), the captions still fit one line in the wider tray, and
-   a full tray does not scroll. The log gives way while the tray is open. Shorter
+   a full tray does not scroll. Shorter
    phones (568×320, 956×330) stay on the one-line footer. */
 @media (min-height: 361px) and (max-height: 400px) {
   html[data-text-size] .nrl-mo-tray {
@@ -2376,7 +2025,6 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
     padding: 6px 10px;
   }
   html[data-text-size] .nrl-mo-tray-list { --nrl-tray-columns: 3; }
-  html[data-text-size] .nrl-mo-tray-open .nrl-mo-full { display: none; }
   html[data-text-size] .nrl-mo-tray-foot {
     flex-shrink: 0;
     display: block;
@@ -2411,17 +2059,16 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 /* The Plan chip after a try (N11): opens the plan sheet. */
 .nrl-btn.nrl-mo-planchip { height: 46px; min-height: 46px; padding: 0 14px; border-radius: 10px; background: var(--nrl-raised); color: var(--nrl-accent); font-size: 1.0625rem; }
 .nrl-mo-planchip[hidden] { display: none; }
-/* A narrow phone (667): COACH and the controls close up; the line gives way first. */
+/* Reduce the control padding on narrow phones. */
 @media (max-width: 720px) {
-  .nrl-mo-bar { gap: 6px; padding: 0 6px; }
+  .nrl-mo-bar, .nrl-mo-playback { gap: 6px; }
+  .nrl-mo-slot-speed { padding: 0 6px; }
   .nrl-mo-coach { padding: 0 6px 0 12px; gap: 8px; }
   .nrl-mo-controls .nrl-btn.nrl-mo-skip { padding: 0 6px; }
-  .nrl-mo-strip { padding: 0 10px; gap: 8px; }
-  .nrl-mo-strip-more { display: none; }
 }
 /* Large and Larger text (#371) on a narrow phone: tighter still, and at Larger a smaller coach badge (the controls keep 44, #389). */
 @media (max-width: 720px) {
-  html[data-text-size] .nrl-mo-bar, html[data-text-size] .nrl-mo-slot { gap: 4px; }
+  html[data-text-size] .nrl-mo-bar, html[data-text-size] .nrl-mo-playback { gap: 4px; }
   html[data-text-size] .nrl-mo-coach { padding: 0 4px 0 10px; gap: 6px; }
   html[data-text-size] .nrl-btn.nrl-mo-planchip { padding: 0 10px; }
   html[data-text-size="larger"] .nrl-mo-coach-badge { font-size: 0.75rem; }
@@ -2450,7 +2097,6 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 @keyframes nrl-mo-scored { 0%, 35% { background: var(--nrl-accent); color: var(--nrl-on-accent); } 100% { background: var(--nrl-panel); } }
 /* Sideways by the shared travel (#597); the tray, the cards and the sheets rise on dom.ts's nrl-sheet-up. */
 @keyframes nrl-mo-in-left { from { opacity: 0; transform: translateX(calc(var(--nrl-rise) * -1)); } to { opacity: 1; transform: none; } }
-@keyframes nrl-mo-in-right { from { opacity: 0; transform: translateX(var(--nrl-rise)); } to { opacity: 1; transform: none; } }
 /* Replay (N15.5, #348 M5): a small chip under the banner, its seconds left beside it. Never
    centred with a transform: the press's scale (.nrl-btn:active, #604) would replace it. */
 .nrl-mo-replay, .nrl-mo-replay-tag {
@@ -2470,8 +2116,8 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   background: var(--nrl-accent); color: var(--nrl-on-accent); box-shadow: var(--nrl-shadow-chip);
   font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.08em;
 }
-/* Full time: the full-time card (matchReport.ts) takes over; the controls and the commentary go. */
-.nrl-mo-final .nrl-mo-bar, .nrl-mo-final .nrl-mo-full, .nrl-mo-final .nrl-mo-tackle { display: none; }
+/* The full-time card (matchReport.ts) takes over from the match controls. */
+.nrl-mo-final .nrl-mo-bar, .nrl-mo-final .nrl-mo-tackle { display: none; }
 /* The plan sheet (3r) and the pause sheet: over the dimmed field, above every match control
    and the toasts, under a dialog. The plan sheet waits for its primary (#341). */
 .nrl-mo-plan, .nrl-mo-sheet { position: fixed; inset: 0; z-index: 65; display: flex; pointer-events: auto; background: rgba(5, 9, 22, 0.5); }
