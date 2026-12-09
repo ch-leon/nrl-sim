@@ -446,7 +446,10 @@ async function answerCards(rec) {
   // (News lists them on one row too, #345, and is the way in with a sheet up.)
   await closeAny();
   if (await page.locator('.nrl-screen-region').count()) await goHome();
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
+  // The Week Start payout and receipt hide the grounds' decision chip together.
+  // Let that sequence finish before trying to use the chip.
+  await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached', timeout: 20000 });
+  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review:visible');
   if (await chip.count()) await press(chip.first());
   else {
     await navTo('news');
