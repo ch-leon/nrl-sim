@@ -213,6 +213,16 @@ export async function runLeagueSelection(browser) {
         'Premier season review omits the trophy');
       await resume(page); await skipIntro(page);
       assert(await gateHasPennant(), 'Reload removed the gate pennant');
+      await openNav(page, 'build');
+      await page.locator('[data-build-card="grandstand"]').tap();
+      await page.locator('[data-place-facility="grandstand"]').tap();
+      const stadium = page.locator('[data-stadium-popup]');
+      for (const level of [1, 2, 3]) {
+        await stadium.locator('[data-stadium-upgrade]').press('Enter');
+        await page.waitForFunction(level => window.__nrlState().facilities.some(
+          facility => facility.defId === 'grandstand' && facility.level === level), level);
+      }
+      await stadium.getByRole('button', { name: 'Close' }).tap();
       const before = await state(page);
       const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
         .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
@@ -228,7 +238,12 @@ export async function runLeagueSelection(browser) {
         const scene = window.__nrlGame.scene.getScene('Match');
         const scoreboard = scene.children.getByName('match-scoreboard');
         const trophy = scene.children.getByName('premier-trophy');
-        if (!scoreboard || !trophy || trophy.getBounds().top < scoreboard.getBounds().bottom) return false;
+        if (scene.ground.stand !== 3 || !scoreboard || !trophy) return false;
+        const bounds = trophy.getBounds();
+        const canvas = scoreboard.texture.getSourceImage();
+        const pixels = canvas.getContext('2d').getImageData(bounds.x - scoreboard.x, bounds.y - scoreboard.y,
+          bounds.width, bounds.height).data;
+        if (pixels.some((value, index) => index % 4 === 3 && value > 0)) return false;
         // Frame both objects for the evidence screenshot instead of following the ball.
         scene.scene.pause();
         scene.cameras.main.setZoom(2).centerOn(trophy.x, scoreboard.y + 70);

@@ -2,8 +2,9 @@ import type { GameState } from '../core/state';
 import { gearDef } from '../data/gear';
 import { clubLoopOn } from './clubLoop';
 
-/** The cap keeps its existing Kit Bag award. The higher-tier displays read saved titles. */
 const cap = gearDef('scrumCap');
+
+/** The cap keeps its existing Kit Bag award. The higher-tier displays read saved titles. */
 export const LEAGUE_TITLE_REWARDS = [
   { name: cap.name, preview: cap.effect, earned: `In your Kit Bag. ${cap.effect}` },
   { name: 'The Milk-Crate Pennant', preview: 'Will hang at the club entrance with the winning season.',

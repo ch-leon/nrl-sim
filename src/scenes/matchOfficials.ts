@@ -32,7 +32,7 @@ import { toFieldPt } from '../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
 import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet } from '../match/view/officials';
 import type { MatchArtRegistry } from './matchArt';
-import { BOARD_TEX_H, BOARD_TEX_W, boardColor, drawPremierTrophy, drawScoreboard, flashWord, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
+import { BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
 import { reducedMotion } from '../match/view/impact';
 import { breakKind } from '../match/view/walkOff';
@@ -139,6 +139,7 @@ export class MatchOfficials {
   private readonly art: MatchArtRegistry;
   private readonly board: Canvas;
   private readonly boardColors: readonly [number, number];
+  private readonly boardLift: number;
   private boardShown = '';
   private boardLast: readonly [number, number] | null = null;
   private boardFlash: { word: string; side: Side; from: number } | null = null;
@@ -216,19 +217,21 @@ export class MatchOfficials {
     this.judges = [buildJudge(0), buildJudge(1)];
     // The scoreboard on the grandstand roof (#673): one texture, repainted when what it shows changes.
     this.boardColors = [boardColor(opts.kits.home), boardColor(opts.kits.away)];
-    this.board = new Canvas(scene, art, 'scoreboard', BOARD_TEX_W, BOARD_TEX_H);
+    this.boardLift = opts.premierTrophy ? PREMIER_SCOREBOARD_LIFT : 0;
+    this.board = new Canvas(scene, art, 'scoreboard', BOARD_TEX_W, BOARD_TEX_H + this.boardLift);
     const o = scoreboardOrigin(opts.offsetX, opts.boardGround);
-    scene.add.image(o.x, o.y, this.board.key).setOrigin(0, 0).setDepth(opts.boardDepth).setName('match-scoreboard');
+    const boardY = o.y - this.boardLift;
+    scene.add.image(o.x, boardY, this.board.key).setOrigin(0, 0).setDepth(opts.boardDepth).setName('match-scoreboard');
     if (opts.premierTrophy) {
-      // Static art beside the scoreboard legs. The LED texture still repaints on its own.
       const trophy = art.texture('premier-trophy', drawPremierTrophy());
-      scene.add.image(o.x + BOARD_TEX_W / 2, o.y + BOARD_TEX_H, trophy)
+      const position = premierTrophyOrigin(o);
+      scene.add.image(position.x, position.y, trophy)
         .setOrigin(0.5, 0).setDepth(opts.boardDepth + 1).setName('premier-trophy');
     }
     if (opts.boardGlow) {
-      scene.add.image(o.x, o.y, this.board.key).setOrigin(0, 0).setDepth(opts.boardGlow.depth).setAlpha(opts.boardGlow.alpha).setBlendMode(BLEND_ADD);
+      scene.add.image(o.x, boardY, this.board.key).setOrigin(0, 0).setDepth(opts.boardGlow.depth).setAlpha(opts.boardGlow.alpha).setBlendMode(BLEND_ADD);
     }
-    this.board.paint(drawScoreboard({ tags: opts.tags, score: [0, 0] }, this.boardColors));
+    this.board.paint(drawScoreboard({ tags: opts.tags, score: [0, 0] }, this.boardColors, this.boardLift));
   }
 
   /**
@@ -256,7 +259,7 @@ export class MatchOfficials {
     const key = JSON.stringify(state);
     if (key === this.boardShown) return;
     this.boardShown = key;
-    this.board.paint(drawScoreboard(state, this.boardColors));
+    this.board.paint(drawScoreboard(state, this.boardColors, this.boardLift));
   }
 
   /** Where a sin-binned man is drawn (his side's bin), or null to leave him where the sim has him. */

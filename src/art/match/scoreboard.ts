@@ -14,6 +14,9 @@ export const BOARD_W = 58;
 export const BOARD_H = 32;
 /** Legs from the face down to the roof (px). */
 const LEG_H = 9;
+/** Longer legs make room on the roof for the Lid without lowering it into the crowd. */
+export const PREMIER_SCOREBOARD_LIFT = 44;
+const PREMIER_TROPHY_H = 25;
 /** The text's scale: each font pixel a 2×2 LED block. */
 const SCALE = 2;
 
@@ -33,9 +36,15 @@ export function scoreboardOrigin(offsetX: number, ground?: GroundLook): { x: num
   return { x: Math.round(foot.x) - 1, y: Math.round(foot.y) - LEG_H - BOARD_H - 1 };
 }
 
+/** Place the Lid on the centre of the roof, below the raised scoreboard face. */
+export function premierTrophyOrigin(board: { x: number; y: number }): { x: number; y: number } {
+  const centre = BOARD_TEX_W / 2;
+  return { x: board.x + centre, y: board.y + BOARD_H + LEG_H + 1 + Math.floor((centre - 1) / 2) - PREMIER_TROPHY_H };
+}
+
 /** Static silverware beneath the scoreboard. */
 export function drawPremierTrophy(): PixelBuffer {
-  const buf = new PixelBuffer(28, 25);
+  const buf = new PixelBuffer(28, PREMIER_TROPHY_H);
   const shadow = 0x353944;
   const silver = 0xa8b4c3;
   const shine = 0xf5f8fc;
@@ -122,9 +131,9 @@ export function drawBoardFace(state: BoardState, colors: readonly [number, numbe
 }
 
 /** The whole board: the face sheared onto the stand's line, on two legs, outlined. */
-export function drawScoreboard(state: BoardState, colors: readonly [number, number]): PixelBuffer {
+export function drawScoreboard(state: BoardState, colors: readonly [number, number], lift = 0): PixelBuffer {
   const face = drawBoardFace(state, colors);
-  const out = new PixelBuffer(BOARD_TEX_W, BOARD_TEX_H);
+  const out = new PixelBuffer(BOARD_TEX_W, BOARD_TEX_H + lift);
   for (let x = 0; x < BOARD_W; x++) {
     const dy = Math.floor(x / 2);
     for (let y = 0; y < BOARD_H; y++) {
@@ -133,7 +142,7 @@ export function drawScoreboard(state: BoardState, colors: readonly [number, numb
     }
     // The legs, a little in from each end, down to the roof.
     if (x === 8 || x === 9 || x === BOARD_W - 10 || x === BOARD_W - 9) {
-      for (let y = BOARD_H; y < BOARD_H + LEG_H; y++) out.set(x + 1, y + 1 + dy, x % 2 ? shade(CASE, 0.8) : CASE_LIGHT);
+      for (let y = BOARD_H; y < BOARD_H + LEG_H + lift; y++) out.set(x + 1, y + 1 + dy, x % 2 ? shade(CASE, 0.8) : CASE_LIGHT);
     }
   }
   out.outline(OUTLINE);
