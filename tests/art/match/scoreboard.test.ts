@@ -1,11 +1,13 @@
 // #673: the ground's scoreboard and the floodlights coming on.
 import { describe, it, expect } from 'vitest';
 import { kitFromColors } from '../../../src/art/match/kit';
-import { BOARD_FOOT_Z, BOARD_GX, BOARD_GY, BOARD_TEX_H, BOARD_TEX_W, boardColor, drawBoardFace, drawScoreboard, flashWord, scoreboardOrigin } from '../../../src/art/match/scoreboard';
+import { BOARD_FOOT_Z, BOARD_GX, BOARD_GY, BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawBoardFace, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin } from '../../../src/art/match/scoreboard';
 import { LIGHTS_FLICKER_MS, floodlightRamp, lightsOnMs } from '../../../src/art/match/atmosphere';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../src/art/prototype/player';
-import { CLASSIC_GROUND, SCORE_GX, cameraWorldBounds, scoreboardFoot } from '../../../src/art/match/stadium';
+import { CROWD_BASE, CROWD_FW, POSE_LIFT } from '../../../src/art/match/crowd';
+import { isoProject } from '../../../src/art/match/iso3d';
+import { CLASSIC_GROUND, SCORE_GX, cameraWorldBounds, crowdSeats, scoreboardFoot } from '../../../src/art/match/stadium';
 
 const home = kitFromColors(['#8e1c1c', '#f2c14e'], 'rival-reapers');
 const away = kitFromColors(['#1b1d22', '#2d3436'], 'dark-side');
@@ -21,6 +23,30 @@ describe('the scoreboard (#673)', () => {
     expect([c.w, c.h]).toEqual([BOARD_TEX_W, BOARD_TEX_H]);
     expect(same(a, b)).toBe(true);
     expect(same(a, c)).toBe(false);
+  });
+
+  it.each([0, 1, 2, 3] as const)('keeps Premier silverware clear of the score and crowd at stand level %i', stand => {
+    const ground = { stand, sponsor: 0, canteen: 0, fill: 1 } as const;
+    const offset = fieldOffsetX();
+    const board = scoreboardOrigin(offset, ground);
+    const trophy = drawPremierTrophy();
+    const origin = premierTrophyOrigin(board);
+    const left = origin.x - trophy.w / 2;
+    const right = left + trophy.w;
+    const bottom = origin.y + trophy.h;
+    const boardTop = board.y - PREMIER_SCOREBOARD_LIFT;
+    const pixels = drawScoreboard({ tags: ['RED', 'WOL'], score: [10, 28] }, colors, PREMIER_SCOREBOARD_LIFT);
+    for (let y = origin.y; y < bottom; y++) {
+      for (let x = left; x < right; x++) expect(pixels.get(x - board.x, y - boardTop).alpha).toBe(0);
+    }
+    const cam = cameraWorldBounds(offset);
+    expect(boardTop).toBeGreaterThan(cam.y);
+    for (const seat of crowdSeats(ground).filter(seat => seat.layer === 'back')) {
+      const point = isoProject(seat.gx, seat.gy, seat.z, offset);
+      if (point.x + CROWD_FW / 2 <= left || point.x - CROWD_FW / 2 >= right) continue;
+      const highest = Math.round(point.y - CROWD_BASE) - Math.max(...Object.values(POSE_LIFT));
+      expect(highest).toBeGreaterThanOrEqual(bottom);
+    }
   });
 
   it('flashes the scorer’s word, lit and unlit beats differing', () => {
