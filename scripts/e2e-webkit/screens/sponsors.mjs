@@ -58,9 +58,11 @@ function readProblems(page) {
 
 /** Toasts left from a reload or played weeks (match results, the kit bag) can sit over SIT DOWN: tap them away. Ones with a button (undo) stay. */
 async function clearToasts(page) {
-  for (const toast of await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').all()) {
-    await toast.click().catch(() => {});
-    await toast.waitFor({ state: 'detached' }).catch(() => {});
+  const sel = '.nrl-toast:not(:has(.nrl-toast-btn))';
+  // One at a time from the front of the queue (all() would hand back nth() locators that go stale as it moves up).
+  for (let i = 0, n = await page.locator(sel).count(); n > 0 && i < 12; i++, n = await page.locator(sel).count()) {
+    await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+    await page.waitForFunction(([s, before]) => document.querySelectorAll(s).length < before, [sel, n], { timeout: 7000 }).catch(() => {});
   }
 }
 
