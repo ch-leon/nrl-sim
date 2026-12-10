@@ -2171,24 +2171,25 @@ in which nobody lapses is the same match, tick for tick, as with it off.
 The rating spread (§19) moves each side's stats toward the match average before
 kick-off, so a footy IQ 30 side against a 60 side plays at about 42 (shortfall 0.7).
 
-**Measured** (runs `20261210-082211-ball-watching`, 200 matches a row, and
-`20261210-083230-ball-watching-confirm`, 1200 a row, on the `balance-log` branch; two
-2.5-minute halves on the 80 m field with chasing late on; `*` = beyond luck). Off
+**Measured** (runs `20261210-090901-ball-watching`, 200 matches a row, and
+`20261210-091918-ball-watching-confirm`, 1200 a row, on the `balance-log` branch; two
+2.5-minute halves on the 60 m field with chasing late on; `*` = beyond luck). Off
 against `lapse.chance` 0.35:
 
 | Matchup | Line breaks | Tries | Points | Lapses | BALL WATCHING! |
 |---|---:|---:|---:|---:|---:|
-| footy IQ 30 v footy IQ 30 | 6.6 → 8.6* | 2.3 → 3.1* | 12.4 → 16.0* | 24.3 | 11.6 |
-| average v footy IQ 30 line (plays at about 42) | 6.3 → 6.7* | 2.3 → 2.5 | 12.4 → 13.1 | 10.4 | 4.1 |
-| even 60 v 60 | 5.5 → 5.5 | 1.9 → 1.9 | 9.9 → 9.9 | 1.7 | 0.4 |
-| average v footy IQ 80 line | 5.1 → 5.1 | 1.7 → 1.7 | 9.2 → 9.2 | 0.0 | 0 |
-| Normal: player v rival | 3.1 → 3.3 | 1.9 → 2.0 | 10.0 → 10.7 | 4.0 | 0.9 |
+| footy IQ 30 v footy IQ 30 | 7.1 → 8.2* | 3.5 → 4.5* | 18.6 → 23.7* | 23.6 | 11.8 |
+| average v footy IQ 30 line (plays at about 42) | 6.8 → 6.9 | 3.4 → 3.5 | 18.0 → 18.5 | 10.4 | 4.4 |
+| even 60 v 60 | 6.2 → 6.3 | 3.0 → 3.1 | 16.2 → 16.4 | 1.8 | 0.4 |
+| average v footy IQ 80 line | 5.9 → 5.9 | 2.7 → 2.7 | 14.3 → 14.3 | 0.0 | 0 |
+| Normal: player v rival | 3.5 → 3.5 | 2.6 → 2.5 | 14.3 → 13.5 | 4.1 | 1.2 |
 
-Over 1200 matches a row the 70 side beats the 50 side 64.1% off and 62.0% on, and
-even sides and the Normal and Hard player win rates stay inside luck. The average
-side's win share over the footy IQ 30 line does not move beyond luck (46.3% to
-47.5% over 400). 0.5 adds lapses and no more tries; 0.2 gives the 30 v 30 row 2.8
-tries. The full tables and the three earlier builds that did not work are in
+Over 1200 matches a row the 70 side beats the 50 side 62.9% off and 64.7% on, and
+even sides and the Normal player's win rate stay inside luck. The Hard player's win
+rate goes 46.7% to 43.9%: inside luck, but it was 2 to 3 points lower in each of
+three runs, so it is worth watching. 0.5 adds a third more lapses for 0.2 more
+tries in the 30 v 30 row; 0.2 gives it 4.2 tries. The full tables, the 80 m runs
+and the three earlier builds that did not work are in
 `docs/specs/1203-ball-watching.md`.
 
 | Knob | Default | Meaning |
