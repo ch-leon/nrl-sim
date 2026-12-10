@@ -107,6 +107,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
     if (this.phase.kind === 'restart' && this.phase.from === undefined) this.takeNewPlans();
     // The AI coaches (N9.6) read the play at each play-the-ball.
     if (this.aiCoach.length > 0 && this.phase.kind === 'ruck') for (const s of this.aiCoach) this.aiCall(s);
+    // A side going into the chase late (#651) is said, once each time.
+    this.watchChase();
     let recovery: { at: Vec; collector: Player } | undefined;
     if (this.phase.kind === 'half-time') this.stepHalfTime(this.phase);
     else if (this.phase.kind !== 'conversion' && this.phase.kind !== 'scrum') {

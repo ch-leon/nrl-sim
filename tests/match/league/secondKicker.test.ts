@@ -28,7 +28,9 @@ class HalvesSim extends LiveSim {
     this.tackles = SET_TACKLES - 1;
     this.tick = 100;
     const dir = this.dir;
-    this.mark = { x: dir > 0 ? 37 : FIELD_LENGTH - 37, y: MID_Y - dir * 3 };
+    // 43 m from their line, as 37 m out was on the 80m field it was staged on (17 m out on the 60m default).
+    const out = FIELD_LENGTH - 43;
+    this.mark = { x: dir > 0 ? out : FIELD_LENGTH - out, y: MID_Y - dir * 3 };
     const h = this.dummyHalf(side), halfback = this.at(side, KICKER), fiveEighth = this.at(side, FIVE_EIGHTH);
     const carrier = this.at(side, 7), defender = this.at(other(side), 3), tackler = this.at(other(side), 7);
     for (const p of this.players) {

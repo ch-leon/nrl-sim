@@ -70,6 +70,18 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
+  footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
+  and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are
+  squeezed up, 6m apart, and the 40/20 is back on (kick it from behind your 40, find touch
+  inside their 20). A ball that goes dead restarts on the 20. Developer settings ›
+  Experiments still offers 100m and 80m; a browser that picked 100m keeps it.
+- **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
+  the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
+  wide, the kick-off goes short, and they tap and run rather than take a two that won't
+  catch them. The commentary tells you when someone's chasing. Your side does it too,
+  unless you have a call on, which always wins.
+
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so

@@ -2,6 +2,7 @@
 import { SET_TACKLES } from '../../../src/config';
 import { describe, expect, it, vi } from 'vitest';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
+import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { controlAim, controlKickBand, controlReceiver, type ControlInput } from '../../../src/match/league/controls';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { MatchRecorder, runMatch } from '../../../src/match/league/match';
@@ -191,7 +192,8 @@ describe('timed decisions', () => {
     for (const dir of [1, -1] as const) {
       const { s, carrier } = moment();
       s.dir = dir; s.tackles = SET_TACKLES - 1; s.lastPlay = true;
-      carrier.body.pos = { x: dir > 0 ? 20 : 80, y: 34 };
+      // Deep in his own end, more than controlsBombFromM from their line on every length (it was 20 m out on 80m).
+      carrier.body.pos = { x: dir > 0 ? 5 : FIELD_LENGTH - 5, y: 34 };
       s.pendingControl[carrier.side] = { tick: s.tick, side: carrier.side, kind: 'kick', aim: { x: carrier.body.pos.x + dir * 30, y: 999 } };
       s.stepPlay();
       expect(s.pendingKick?.kind).toBe('long');

@@ -9,6 +9,14 @@ import type { Side } from './snapshot';
 /** Try-line to try-line. */
 export const FIELD_LENGTH = MATCH_PREVIEW?.fieldLength ?? bootFieldLength();
 export const MID_X = FIELD_LENGTH / 2;
+/**
+ * A marked line, in metres from its try line. Every field is marked as 100 "line
+ * metres" long whatever its length, so the 10, 20, 30, 40 and 50 squeeze up on a
+ * shorter field (the 20 is 12 m out on 60 m, 16 m on 80 m, 20 m on 100 m). Use it
+ * where the rules name a line (the 40/20, the 20 m restart), not for a physical
+ * distance (the 10 m back at the ruck, a kick's range, a run).
+ */
+export const lineM = (n: number): number => n * FIELD_LENGTH / 100;
 /** Touchline to touchline. */
 export const FIELD_WIDTH = 68;
 /** Depth of each in-goal behind the try-line. */

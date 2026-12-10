@@ -20,7 +20,8 @@ class AdvantageMatch extends LiveSim {
 
 /** These measured clip endpoints belong to the rules in play when penalty advantage shipped. */
 function historicalPassage(seed: number, from: number, to: number) {
-  const restoreScrums = applyTuning({ 'scrum.on': 0 });
+  // Chasing late (#651) came after it too.
+  const restoreScrums = applyTuning({ 'chase.on': 0, 'scrum.on': 0 });
   try {
     const sim = new AdvantageMatch(seed);
     const ticks = [];

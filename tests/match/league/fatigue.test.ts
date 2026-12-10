@@ -2,6 +2,10 @@
 // energy drains with running and contact and costs pace and contest odds;
 // a held tackle is a wrestle whose length sets the play-the-ball; more men
 // end it sooner; a carrier with fight left when the grip goes is through.
+// On the 100m field: the drain bands (Stamina 40 under 0.77 after ten minutes) were set on a
+// long field. On the 60m default there is less running between stoppages and the same seeds
+// leave the Stamina-40 side at 0.80 (the Stamina-80 side still well ahead).
+import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -239,7 +243,8 @@ describe('legs and the wrestle in the live sim', () => {
         const w = snap.wrestle;
         if (w && !last) start = snap.tick;
         if (w && last && w.fight > last.fight + 1e-9) bad++;
-        const held = snap.events.find((e) => e.kind === 'tackle');
+        // A try-saver is a diving tackle on a man in the clear, with no wrestle (seed 5 has one on the 60m field).
+        const held = snap.events.find((e) => e.kind === 'tackle' && e.detail !== 'try-saver');
         if (held) {
           if (!last) bad++; // every plain tackle ends a wrestle
           else lengths[last.men]!.push(snap.tick - start);

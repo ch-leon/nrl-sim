@@ -169,12 +169,12 @@ describe('kick contests in the live sim (#99)', () => {
     // Current Balanced / Slide matches: seed 7's attacker scores, and seed 18's defender grounds the ball.
     expect(races(play([7], () => true, 'balanced').es).scored).toBeGreaterThan(0);
     expect(races(play([18], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
-    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       expect(races(play([45], () => true, 'balanced').es).scored).toBeGreaterThan(0);
       expect(races(play([7], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
     } finally { shiftOff(); }
-    const advantageOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+    const advantageOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
     try {
       expect(races(play([5], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
       const restore = applyTuning({ 'live.dummyChance': 0 });

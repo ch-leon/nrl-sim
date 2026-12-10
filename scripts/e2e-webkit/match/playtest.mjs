@@ -58,7 +58,8 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 2 on the 80m field (engine revision 27; seed 1 lost its contested take): the planted take is the kickoff (tick 120), the contested one at tick 671.
+        // Seed 2 (engine revision 27 on 80m; seed 1 lost its contested take): the planted take is the kickoff (tick 120). The contested
+        // one was at tick 671 on 80m; on the 60m default (revision 31) it is at tick 6058, inside the 6000-tick window from the kickoff.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
           return cue?.arrivesTick === s.tick && cue.players.length === (contested ? 2 : 1)
@@ -242,7 +243,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(6); // 80m field: grubber gathered on the last bounce at tick 1721 (seed 2 has none on 80m).
+      ctrl.reseed(6); // Grubber gathered on the last bounce: tick 1721 on 80m, tick 5545 on the 60m default (seed 2 has none on either).
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];
