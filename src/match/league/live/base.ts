@@ -595,6 +595,7 @@ export abstract class LiveBase {
       golden: this.golden,
       leftS: this.length.halfMinutes * 60 - this.clockTicks * TICK_S,
       toLine,
+      fieldM: FIELD_LENGTH,
     });
   }
   /** How the defending side's line is set. */

@@ -2,7 +2,7 @@
 // second half throws it about. The level from the margin, the clock and the
 // field; the leans it puts on existing decisions; that a match nobody chases
 // is the match as before; and that the coach's own call still wins.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { CHASE, chaseLastWeights, chaseLevel, goalWontDo, type ChaseRead } from '../../../src/match/league/chase';
 import { choosePenalty, PENALTY } from '../../../src/match/league/penalties';
@@ -13,14 +13,13 @@ import { popupFor } from '../../../src/match/view/popups';
 import { Commentator } from '../../../src/match/view/commentary';
 import { TICK_S } from '../../../src/match/core/engine';
 
-// The chase ships off (chase.on 0) until it is signed off; these tests switch it on.
-let restoreOn: () => void;
-beforeAll(() => { restoreOn = applyTuning({ 'chase.on': 1 }); });
-afterAll(() => restoreOn());
-
-const read = (over: Partial<ChaseRead> = {}): ChaseRead => ({ margin: -2, finalHalf: true, golden: false, leftS: 70, toLine: 50, ...over });
+const read = (over: Partial<ChaseRead> = {}): ChaseRead => ({ margin: -2, finalHalf: true, golden: false, leftS: 70, toLine: 40, fieldM: 80, ...over });
 
 describe('chase: the level', () => {
+  it('is on by default (engine revision 30)', () => {
+    expect(CHASE.on).toBe(1);
+  });
+
   it('is nothing in the first half, level, in front, in golden point, or before the window', () => {
     expect(chaseLevel(read())).toBeGreaterThan(0);
     expect(chaseLevel(read({ finalHalf: false }))).toBe(0);
@@ -43,10 +42,13 @@ describe('chase: the level', () => {
     expect(chaseLevel(read({ leftS: 35 }))).toBeGreaterThan(mild);
     expect(chaseLevel(read({ leftS: 0 }))).toBe(1);
   });
-  it('is harder from deep, nothing extra from halfway on', () => {
-    const half = chaseLevel(read({ leftS: 85 }));
-    expect(chaseLevel(read({ leftS: 85, toLine: 20 }))).toBeCloseTo(half);
-    expect(chaseLevel(read({ leftS: 85, toLine: 100 }))).toBeCloseTo(half * (1 + CHASE.deepLean));
+  it('is harder from deep, nothing extra from halfway on, on any length of field', () => {
+    for (const fieldM of [60, 80, 100]) {
+      const half = chaseLevel(read({ leftS: 85, fieldM, toLine: fieldM / 2 }));
+      expect(chaseLevel(read({ leftS: 85, fieldM, toLine: 10 }))).toBeCloseTo(half);
+      expect(chaseLevel(read({ leftS: 85, fieldM, toLine: fieldM * 0.75 }))).toBeCloseTo(half * (1 + CHASE.deepLean / 2));
+      expect(chaseLevel(read({ leftS: 85, fieldM, toLine: fieldM }))).toBeCloseTo(half * (1 + CHASE.deepLean));
+    }
   });
   it('off (chase.on 0) is nobody chasing', () => {
     const restore = applyTuning({ 'chase.on': 0 });

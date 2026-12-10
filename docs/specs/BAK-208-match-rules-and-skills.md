@@ -273,16 +273,17 @@ for both sides, with preset weights, manual inputs, coach calls and set plays st
 their usual order. `lastTackle.scoreClock.on:0` keeps the previous final-tackle leans.
 Live-match recovery uses engine revision 18.
 
-**Chasing late (#651, the chasing half) — built, off by default (`chase.on` 0).** With it on, a side behind in the second half with 90 s or
+**Chasing late (#651, the chasing half) — on (`chase.on` 1, engine revision 30).** A side behind in the second half with 90 s or
 less left is *chasing* (golden point is level, so nobody chases there). How hard is one
 level from 0 to 1 (`chaseLevel`, `chase.ts`): the scores it needs (the deficit over a
 converted try's 6, rounded up) × 30 s each, over the seconds left, at most 1, and up to half
-as much again from deep in its own half. Two behind with 70 s to go is about 0.4; ten
+as much again from deep in its own half (nothing from halfway, all of it at its own line,
+measured against the real field's length). Two behind with 70 s to go is about 0.4; ten
 behind with 40 s is everything. While a side chases, scaled by the level:
 
 - **Chip and chase from anywhere.** Its halfback or five-eighth, with the ball before the
   last tackle, chips over the line on one roll a catch (30% × level), deep in his own half
-  too. With a defender under it, he or the other half still comes up with it a quarter of
+  too. With a defender under it, he or the other half still comes up with it 40% of
   the time (the set-play chip's regather).
 - **Throw it about.** More passes when engaged (+0.1), more offloads (+0.8 on the plan's
   offload multiplier, so a Tight side offloads too) and more width (+0.25).
@@ -304,8 +305,10 @@ overrules the tap). New rolls (the chip, its regather, the short kick-off) are d
 while a side chases, so a match in which nobody chases is the match as before;
 `chase.on:0` turns it all off. Protecting a lead late and level-late play are unchanged
 beyond the first slice and the field-goal rule: a later PR. Numbers: tuning reference §6.
-It ships off: in the harness it did not raise lead changes or matches decided in the last
-minute at any setting tried (tuning reference §6), so switching it on waits for a decision.
+It is on: over 1000 seeds a row, lead changes, close finishes, last-minute deciders and the
+winner's biggest deficit held within luck, with more kicks, offloads and completed sets
+(run `20261210-045805-651-chasing-late-final`); the standard run lost no §7 mark
+(`20261210-050228-standard`). Tuning reference §6 has the numbers.
 
 | Kick | When the AI chooses it | Resolution |
 |---|---|---|
@@ -990,7 +993,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
-| #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *built, off (`chase.on` 0); no measured gain in late drama, awaiting a decision*. Tuning §6 | §4.4 |
+| #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *on (`chase.on` 1, engine revision 30); runs `20261210-045805-651-chasing-late-final`, `20261210-050228-standard`*. Tuning §6 | §4.4 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 
