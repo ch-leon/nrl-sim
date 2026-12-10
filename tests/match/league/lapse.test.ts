@@ -1,6 +1,6 @@
 // Ball-watching (#1203, BAK-208 §5.2): when an attacker catches an ordinary pass,
 // a low footy IQ or tired line defender marking him can be caught watching the
-// ball and leave a hole. Off by default and inert.
+// ball and leave a hole. On by default; `lapse.on` 0 is inert.
 import { afterEach, describe, expect, it } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import { passFlight } from '../../../src/match/core/ball';
