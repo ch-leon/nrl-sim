@@ -214,6 +214,17 @@ const LINEUP_CSS = `
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-block: 3px; }
   .nrl-side-cards > .nrl-pcard { min-height: 44px; }
 }
+@media (min-width: 561px) and (max-width: 760px) and (max-height: 400px) {
+  .nrl-lineup .nrl-screen-head { margin-bottom: 0; }
+  .nrl-lineup-field { padding-block: 1px; gap: 0; }
+}
+/* At SE landscape height, scroll the bench tabs and cards together so a card
+   can reach its full tap height between the header and the two-row dock. */
+@media (max-width: 620px) and (max-height: 340px) {
+  .nrl-lineup-side { overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-lineup-side > .nrl-seg, .nrl-lineup-side > .nrl-swap-head { flex-shrink: 0; }
+  .nrl-side-cards { flex: none; overflow: visible; }
+}
 /* At small touch sizes the native overlay scroll thumb can catch taps meant
    for the rightmost card. The pitch still scrolls and keeps its existing fade. */
 @media (max-width: 760px) and (max-height: 400px) and (pointer: coarse) {
@@ -263,6 +274,7 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-tac-hint { font-size: 0.75rem; }
 }
 @media (max-height: 340px) {
+  .nrl-dialog-region .nrl-modal.nrl-lineup-plan-modal { padding-block: 3px; }
   .nrl-lineup-plan .nrl-seg { padding: 1px; }
 }
 /* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */

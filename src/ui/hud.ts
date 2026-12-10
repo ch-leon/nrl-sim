@@ -5,10 +5,12 @@ import { inTrials, seasonWeekLabel } from '../core/season';
 // dock, 3a). No Phaser imports. The HUD lives independently of Phaser scenes;
 // call destroy() to unsubscribe and remove it.
 
+import { createResourceStrip, type ResourceStrip } from './resourceStrip';
+import { clubLoopOn } from '../systems/clubLoop';
 import { bus } from '../core/events';
-import { getState, type GameState, type Objective } from '../core/state';
+import { getState, stateInstallation, type GameState, type Objective } from '../core/state';
 import type { AdvanceTarget } from '../core/advanceRules';
-import { weekHeld } from '../core/time';
+import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
 import { leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
@@ -16,7 +18,7 @@ import { RISK_WORD, ladderStanding, worstObjective, type ObjectiveRisk } from '.
 import { BOARD, ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
-import { el, button, mount, ensureStyles, dock, activeScreen, onScreenChange } from './dom';
+import { el, button, mount, ensureStyles, dock, activeScreen, dialogOpen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
@@ -59,6 +61,9 @@ export const ADVANCE_MENU: readonly { label: string; target: AdvanceTarget }[] =
 /** Handle to a mounted HUD. */
 export interface Hud {
   el: HTMLElement;
+  resources: ResourceStrip;
+  finishPayout(): void;
+  syncDeferredPayout(): void;
   destroy(): void;
 }
 
@@ -302,18 +307,10 @@ export function createHud(opts: HudOpts = {}): Hud {
   ensureStyles();
   const parts = dock();
 
-  // Status: the balance (amber or red as the runway shortens, #351 H2; a tap opens
-  // Finance) over the week and season.
-  const moneyEl = el('span', { class: 'nrl-dock-money', attrs: { 'data-hud': 'money' } });
+  const resources = createResourceStrip(opts.onMoney);
+  const moneyEl = resources.slots.cash;
   const weekEl = el('span', { class: 'nrl-dock-week', attrs: { 'data-hud': 'week' } });
-  // SuperCOOKED 20: the money carries a small word before it (on the money's line, so the status
-  // block is no wider than the week under it: the dock's tabs keep their room). When it opens
-  // Finance the word says so (#1075); a bare money readout keeps Cash.
-  const moneyLabel = el('span', { class: 'nrl-dock-cash nrl-dock-money-label', text: opts.onMoney ? 'Finance' : 'Cash', attrs: { 'aria-hidden': 'true' } });
-  const moneyLine = el('span', { class: 'nrl-dock-money-line' }, moneyLabel, moneyEl);
-  const statusBox = opts.onMoney
-    ? el('button', { class: 'nrl-dock-statusbox', attrs: { type: 'button' }, onClick: () => opts.onMoney?.() }, moneyLine, weekEl)
-    : el('div', { class: 'nrl-dock-statusbox' }, moneyLine, weekEl);
+  const statusBox = el('div', { class: 'nrl-dock-statusbox' }, weekEl);
   let runway: number | null = null;
   parts.status.replaceChildren(statusBox, el('span', { class: 'nrl-dock-divider', attrs: { 'aria-hidden': 'true' } }));
 
@@ -447,26 +444,37 @@ export function createHud(opts: HudOpts = {}): Hud {
     }, FLASH_MS);
   }
 
-  function renderMoney(balance: number): void {
+  let installation = stateInstallation();
+  let pendingPayout = false;
+  function deferBalances(s: GameState): boolean {
+    return clubLoopOn(s) && s.settings.weekSummary !== false && !s.sacked
+      && (leagueIntervalInProgress() || advanceInProgress() || (pendingPayout && !activeScreen() && !dialogOpen()));
+  }
+
+  function renderMoney(balance: number, instant = false): void {
+    if (deferBalances(getState()) && !instant) return;
     const tile = moneyTile(balance);
-    moneyEl.textContent = tile.text;
-    // The space keeps the tile's text "-$6,070 in debt" for screen readers (#239).
-    if (tile.inDebt) moneyEl.append(' ', el('span', { class: 'nrl-hud-debt', text: IN_DEBT_TEXT }));
+    resources.set('cash', balance, instant);
     moneyEl.classList.toggle(IN_DEBT_CLASS, tile.inDebt);
     const level = tile.inDebt ? 'ok' : runwayLevel(runway);
     moneyEl.classList.toggle(RUNWAY_CLASS.low, level === 'low');
     moneyEl.classList.toggle(RUNWAY_CLASS.short, level === 'short');
     const label = moneyTileLabel(balance, runway, !!opts.onMoney);
-    statusBox.setAttribute('aria-label', label);
-    statusBox.title = label;
+    moneyEl.setAttribute('aria-label', label);
+    moneyEl.title = label;
 
-    if (lastMoney !== null && balance !== lastMoney) flashMoney(flashFrom ?? lastMoney, balance);
+    if (!instant && !resources.playing() && lastMoney !== null && balance !== lastMoney) flashMoney(flashFrom ?? lastMoney, balance);
     lastMoney = balance;
   }
 
   function render(s: GameState): void {
     runway = opts.runwayWeeks?.(s) ?? null;
-    renderMoney(s.money);
+    const installed = installation !== stateInstallation();
+    installation = stateInstallation();
+    if (installed || s.sacked || s.settings.weekSummary === false) pendingPayout = false;
+    resources.setMode(!!s.cardWeek);
+    renderMoney(s.money, installed || lastMoney === null);
+    if (installed || !deferBalances(s)) resources.syncCurrencies(s, installed);
     // "/total" is a separate span so a narrow dock can drop it.
     const calendar = s.competitions?.leagueCareer ? s.competitions.calendar : undefined;
     // SuperCOOKED 20: the week as "WK 2/27", then the season.
@@ -594,7 +602,12 @@ export function createHud(opts: HudOpts = {}): Hud {
   // record in the same turn as match:finished, so the label updates after that.
   const offParked = bus.on('match:parked', () => render(getState()));
   const offFinished = bus.on('match:finished', () => queueMicrotask(() => render(getState())));
-  const offScreen = onScreenChange(() => renderChip(getState()));
+  const offBlocked = bus.on('week:blocked', () => queueMicrotask(() => render(getState())));
+  const offPaid = bus.on('clubLoop:paid', () => { pendingPayout = getState().settings.weekSummary !== false; });
+  const offScreen = onScreenChange(() => {
+    if (pendingPayout && activeScreen()) render(getState());
+    else renderChip(getState());
+  });
 
   // #599: a played week's flash starts at the tap and the match hides the dock
   // about 250ms later, so it is shown again when the dock is next on screen: Back
@@ -608,6 +621,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     if (on === matchOn) return;
     matchOn = on;
     if (on || matchFrom === null || lastMoney === null) return;
+    if (clubLoopOn(getState()) && getState().settings.weekSummary !== false) { matchFrom = null; return; }
     flashMoney(matchFrom, lastMoney);
     matchFrom = null;
   });
@@ -615,12 +629,26 @@ export function createHud(opts: HudOpts = {}): Hud {
 
   return {
     el: root,
+    resources,
+    finishPayout() {
+      pendingPayout = false;
+      lastMoney = getState().money;
+      render(getState());
+    },
+    syncDeferredPayout() {
+      if (!pendingPayout || leagueIntervalInProgress() || advanceInProgress()) return;
+      pendingPayout = false;
+      render(getState());
+    },
     destroy() {
       cancelAdvanceRender();
       offState();
       offMoney();
       offParked();
       offFinished();
+      offBlocked();
+      offPaid();
+      resources.destroy();
       offScreen();
       offStarted();
       matchWatch?.disconnect();

@@ -30,6 +30,7 @@ import { KICKOFF } from './kickoff';
 import { KICK_CONTEST } from './kickContest';
 import { KICK_RETURN } from './live/kickReturn';
 import { LAST_TACKLE, SECOND_KICKER } from './lastTackle';
+import { CHASE } from './chase';
 import { LONG_KICK, WING_BOMB } from './tactics';
 import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
@@ -94,6 +95,7 @@ export const KNOBS = {
   kickReturn: KICK_RETURN,
   lastTackle: LAST_TACKLE,
   secondKicker: SECOND_KICKER,
+  chase: CHASE,
   longKick: LONG_KICK,
   wingBomb: WING_BOMB,
   breaks: BREAKS,

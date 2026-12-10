@@ -2,7 +2,7 @@
 // Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
 // from Squad ▸ ⋯ it shows the Roundabout and the Bush Bus on offer, then the bus blocked
-// without a Scout Office and short of Smarts, each with its reason. It walks the send flow
+// without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow
 // (offer, the player step with the blocked players and their reasons, the ask, a confirm
 // that lists both matches missed), Cancels (nothing spent), confirms (he is away, the offer
 // gone), reloads (still away), and calls him home: Cancel, then confirm (back, nothing paid
@@ -239,6 +239,15 @@ function clearOfHeads(page, row) {
   }, row);
 }
 
+/**
+ * Wait for `row`'s sheet to finish rising (dom.ts nrl-sheet-up: 12px over 180ms). WebKit gives
+ * each getBoundingClientRect the sheet's place at that instant, not one place for the whole
+ * script, so two rects read a few milliseconds apart on a rising sheet disagree: the row and
+ * the one after it, read later and so higher, looked 1px into each other on a slow runner.
+ */
+const landed = (page, row) => page.evaluate((row) =>
+  Promise.all((document.querySelector(row)?.closest('.nrl-screen-region')?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))), row);
+
 /** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
 const toasts = (page, show) => page.evaluate((show) => {
   document.getElementById('e2e-no-toasts')?.remove();
@@ -283,7 +292,7 @@ async function openMissions(page) {
   await page.locator(SCREEN).waitFor();
 }
 
-/** Put the offers, the Scout Office and the Smarts on the live career (nothing out). */
+/** Put the offers, the Scout Office and the Electrolytes on the live career (nothing out). */
 function scene(page, { offers = ['roundabout', 'bushBus'], scout = true, smarts = 40 } = {}) {
   return page.evaluate(({ offers, scout, smarts }) => {
     const s = window.__nrlState();
@@ -439,7 +448,7 @@ export async function runMissions(browser) {
     const week = await page.evaluate(() => window.__nrlState().week);
     if (week !== 5) throw new Error(`reached Week ${week}, not Week 5`);
 
-    // The screen with two offers, then the bus blocked: no Scout Office, then short of Smarts.
+    // The screen with two offers, then the bus blocked: no Scout Office, then short of Electrolytes.
     await everySize(async (size) => {
       await scene(page);
       await openMissions(page);
@@ -452,7 +461,7 @@ export async function runMissions(browser) {
       const tell = (await page.locator(`${SCREEN} [data-mission-offer="showAndTell"] [data-term-back]`).textContent()) ?? '';
       if (!/Nan's Scarf\. \+2 Snags a week while the wearer is fit and at the club\./.test(tell)) rec.problems.push(`${at} ${size}: Show and Tell does not name the scarf ("${tell}")`);
       await look(page, rec, shot, `${size}-offers-tell`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="showAndTell"]`);
-      for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Smarts.', { smarts: 10 }]]) {
+      for (const [why, opts] of [['Needs a Scout Office.', { scout: false }], ['Need 6 more Electrolytes.', { smarts: 10 }]]) {
         await scene(page, opts);
         await openMissions(page);
         const said = (await page.locator(`${SCREEN} [data-mission-offer="bushBus"] [data-mission-why]`).textContent())?.trim();
@@ -519,6 +528,7 @@ export async function runMissions(browser) {
         await openNav(page, 'squad');
         await toasts(page, false);
         const row = `[data-mission-absence="${id}"]`;
+        await landed(page, row); // the rects below are compared with each other: none while the sheet moves
         const placed = await clearOfHeads(page, row);
         const tag = `${at} ${size} squad row (${where}${long ? ', long name' : ''})`;
         if (!placed.ok) rec.problems.push(`${tag}: ${placed.why}`);
@@ -555,7 +565,7 @@ export async function runMissions(browser) {
       if (still.out?.playerId !== goer.id || still.smarts !== 24) rec.problems.push(`${at} ${size}: Cancel left ${JSON.stringify(still)}`);
     });
 
-    // Call him home: back, nothing comes back, the Smarts not refunded, and a receipt.
+    // Call him home: back, nothing comes back, the Electrolytes not refunded, and a receipt.
     await openMissions(page);
     await page.locator(`${SCREEN} [data-mission-call-home]`).tap();
     await page.locator(`${CALL} [data-mission-call-confirm]`).tap();

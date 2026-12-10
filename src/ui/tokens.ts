@@ -59,3 +59,19 @@ export const CARD_MOTION = {
     curve: 'cubic-bezier(.23,1,.32,1)',
   },
 } as const;
+
+// Signing on Recruit (docs/design/cards/69-motion-recruit-sign.html), from the tap on Sign ▸.
+// The card's lift (lift), flight (take) and the Squad tab's ring (slotRing) are CARD_MOTION's;
+// the cash counts in the strip in WEEK_START_MOTION.count.
+export const RECRUIT_SIGN_MOTION = {
+  press: 120, stampAt: 60, liftAt: 520, gauge: 300, close: 300,
+  closeCurve: 'cubic-bezier(.23,1,.32,1)',
+} as const;
+
+// Week start, measured against the 7s reference loop.
+export const WEEK_START_MOTION = {
+  chip: 180, productionAt: 700, gap: 100, pop: 140, launch: 350,
+  flight: 500, countAt: 770, count: 450, glow: 420, coinGap: 60,
+  levelAt: 2520, rise: 350, stampAt: 420, stamp: 200, squadAt: 980, squadFlight: 420,
+  receiptAt: 4270, receiptFade: 280, receiptHold: 2500,
+} as const;

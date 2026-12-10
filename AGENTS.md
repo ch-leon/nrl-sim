@@ -6,7 +6,7 @@ Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle h
 
 This file covers how work moves through the repo. `CLAUDE.md` covers how the game
 is built, where decisions live, and the conventions. The cloud setup below is the
-short version of its **Cloud environment** section.
+full version; `CLAUDE.md` only points here.
 
 ## Development process
 

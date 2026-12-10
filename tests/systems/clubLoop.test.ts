@@ -34,7 +34,7 @@ describe('who the club loop runs for', () => {
 describe('payClubLoopSlot', () => {
   it('pays one week of all three currencies for the next slot and marks it paid', () => {
     const s = league();
-    // Paddock L3 8 + Weights Room L1 4 Electrolytes; Video Room L2 6 Smarts; Canteen L1 4 + 1,200 supporters 4 Snags (#986).
+    // Paddock L3 8 + Weights Room L1 4 Protein; Video Room L2 6 Electrolytes; Canteen L1 4 + 1,200 supporters 4 Snags (#986).
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop)
       .toEqual({ electrolytes: 15, smarts: 7, snags: 8, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
   });
@@ -97,7 +97,7 @@ describe('the buildings’ XP bonus', () => {
   it('the weekly hook gives a Card Week squad what it gave before, and a League squad no bonus', () => {
     for (const [s, facilities] of [[league({ cardWeek: newCardWeek(5) }), buildings], [league(), []]] as const) {
       loadState(s);
-      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced', s.settings.spendPointsMyself === true));
+      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced', !s.cardWeek));
       applyTraining(getState());
       expect(getState().squad).toEqual(expected);
     }

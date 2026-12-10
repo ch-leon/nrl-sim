@@ -3,11 +3,13 @@ export const FIELD_LENGTHS = [100, 80, 60] as const;
 export type FieldLength = typeof FIELD_LENGTHS[number];
 export const isFieldLength = (value: unknown): value is FieldLength => FIELD_LENGTHS.some(n => n === value);
 /**
- * The field everyone plays on unless they pick another in Experiments (Leon, 7 Dec 2026:
- * 80m by default; it was 100m). Stored settings leave the default out, so a browser that
- * never chose a length (the old 100m default) moves to 80m, and an explicit 100m or 60m stays.
+ * The field everyone plays on unless they pick another in Experiments (Leon, 10 Dec 2026:
+ * 60m by default for more scoring; it was 80m from 7 Dec, 100m before that). Stored settings
+ * leave the default out, so a browser that never chose a length moves to 60m, and an explicit
+ * 100m or 80m still in storage stays. The marked lines scale with the field (lineM in
+ * src/match/core/field.ts), so 60m still reads as a whole field and 40/20s still happen.
  */
-export const DEFAULT_FIELD_LENGTH: FieldLength = 80;
+export const DEFAULT_FIELD_LENGTH: FieldLength = 60;
 
 /** Keep normal worker names intact; workers on another length freeze the page's choice. */
 export function fieldWorkerName(name: string, length: FieldLength): string {

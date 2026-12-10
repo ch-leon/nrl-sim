@@ -37,7 +37,7 @@ import { bus } from '../core/events';
 import { strengthChanges, applySeasonReputation } from './league';
 import { fmtSupporters, supporterDelta, supportersText } from './supporters';
 import { rolloverRivalPopulation, withRivalSquads } from './rivals';
-import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
+import { calendarGoldenPoint, calendarKnockout, currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
 import { closeOpenCupRegistration, resolveOpenCupWithdrawal } from './openCupEntry';
 import { prepareOpenCup } from './openCupCareer';
 import { prepareDivisionFinals } from './divisionCareer';
@@ -335,19 +335,30 @@ export const CHEAP = {
  * Cheap-sim a single fixture from the two clubs' strength ratings, on the live
  * sim's scale (CHEAP). Deterministic given `rng`. Draws are allowed.
  *   score = max(0, round(base ± gap × (H − A) (+ home) + rng.int(0, spread)))
+ * `goldenPoint` (a league round, N9.4): a level score goes to the side whose
+ * score was higher before rounding, by a field goal, as the live sim's golden
+ * point would; no extra dice. Exactly equal stays a draw. Finals leave it off.
  */
 export function cheapSimScore(
   home: RivalClub,
   away: RivalClub,
   rng: Rng,
+  goldenPoint = false,
 ): { homeScore: number; awayScore: number } {
   const homeBase = CHEAP.base + (home.strength - away.strength) * CHEAP.gap + CHEAP.home;
   const awayBase = CHEAP.base + (away.strength - home.strength) * CHEAP.gap;
   // CHEAP was calibrated on seven-minute halves. Keep its score rate when the
   // normal clock changes, retaining the same two draws and strength/home inputs.
   const duration = NINES.halfMinutes / 7;
-  const homeScore = Math.max(0, Math.round((homeBase + rng.int(0, CHEAP.spread)) * duration));
-  const awayScore = Math.max(0, Math.round((awayBase + rng.int(0, CHEAP.spread)) * duration));
+  const homeRaw = (homeBase + rng.int(0, CHEAP.spread)) * duration;
+  const awayRaw = (awayBase + rng.int(0, CHEAP.spread)) * duration;
+  const homeScore = Math.max(0, Math.round(homeRaw));
+  const awayScore = Math.max(0, Math.round(awayRaw));
+  if (goldenPoint && homeScore === awayScore && homeRaw !== awayRaw) {
+    return homeRaw > awayRaw
+      ? { homeScore: homeScore + NINES.fieldGoalPoints, awayScore }
+      : { homeScore, awayScore: awayScore + NINES.fieldGoalPoints };
+  }
   return { homeScore, awayScore };
 }
 
@@ -367,7 +378,9 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
       const home = state.league.clubs.find(c => c.id === f.homeId);
       const away = state.league.clubs.find(c => c.id === f.awayId);
       if (!home || !away) continue;
-      results.push({ bridge: f, score: cheapSimScore(home, away, rng) });
+      // A league round goes to golden point when level; a knockout keeps its tie rule.
+      const golden = calendarGoldenPoint(next, f) && !calendarKnockout(next, f);
+      results.push({ bridge: f, score: cheapSimScore(home, away, rng, golden) });
     }
     // One whole-save check for the round, not one per result (#739).
     return finaliseCalendarRound(next, results);
@@ -386,7 +399,8 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
     const away = byId.get(fixture.awayId);
     if (!home || !away) continue;
 
-    const result = cheapSimScore(home, away, rng);
+    // Golden point in a league round; trials can end level, finals keep the higher-seed rule.
+    const result = cheapSimScore(home, away, rng, round > 0 && round <= SEASON_ROUNDS);
     next = applyResult(next, fixture, result);
   }
   return next;

@@ -1186,7 +1186,7 @@ async function play() {
   await step('contracts', async () => {
     await press(page.locator('.nrl-rival-modal .nrl-screen-x'));
     await closeAny();
-    await tap('button.nrl-dock-statusbox');
+    await tap('button[data-hud="money"]');
     await page.waitForSelector('[data-screen-key="finance"]');
     await navTo('contracts');
     await wait(300);

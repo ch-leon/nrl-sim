@@ -3,7 +3,7 @@
 // with one recruit in the group asked for, signable as anyone is; the same save finds
 // the same man and the shared dice never move; a level-3 Scout Office finds him young;
 // he is pinned until the next yearly list; called home, nobody; refused without the
-// Scout Office or the Smarts; and a failed save at the return makes him once.
+// Scout Office or the Electrolytes; and a failed save at the return makes him once.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
@@ -105,7 +105,7 @@ const withSeed = (s: GameState, scheduleSeed: number): GameState =>
   ({ ...s, competitions: { ...s.competitions!, leagueCareer: { ...s.competitions!.leagueCareer!, scheduleSeed } } });
 
 describe('Two Weeks on the Bush Bus, end to end', () => {
-  it('a club with a Scout Office and 16 Smarts loses a best-nine player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
+  it('a club with a Scout Office and 16 Electrolytes loses a best-nine player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
     await careerAt(6);
     club(1, 16);
     offerBus();
@@ -165,7 +165,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(lines).toHaveLength(1);
   });
 
-  it('refuses without a Scout Office, or with 15 Smarts, and spends nothing', async () => {
+  it('refuses without a Scout Office, or with 15 Electrolytes, and spends nothing', async () => {
     await careerAt(6);
     for (const [level, smarts, reason] of [[0, 40, 'locked'], [1, 15, 'short']] as const) {
       club(level, smarts);
@@ -179,7 +179,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     }
   });
 
-  it('called home early brings no recruit, and the Smarts stay spent', async () => {
+  it('called home early brings no recruit, and the Electrolytes stay spent', async () => {
     await careerAt(6);
     club(1, 16);
     offerBus();
@@ -198,7 +198,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(getState().freeAgents).toEqual(pool);
     expect(getState().playerPopulation.nextPlayerOrdinal).toBe(ordinal);
     expect(missionFinds(getState()).size).toBe(0);
-    expect(toasts).toEqual([`${BUS}: ${goer.name} got off the bus early. No casserole, no recruit, and the Smarts stay spent.`]);
+    expect(toasts).toEqual([`${BUS}: ${goer.name} got off the bus early. No casserole, no recruit, and the Electrolytes stay spent.`]);
     playWeek();
     expect(getState().freeAgents).toHaveLength(pool.length);
     expect(missions().log).toHaveLength(1);

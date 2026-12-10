@@ -332,6 +332,10 @@ export const CONTRACTS_CSS = `
   .nrl-contract-sub > .nrl-contract-pos { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrl-contract-sub > .nrl-stars { flex: 0 0 auto; }
 }
+@media (max-height: 340px) {
+  .nrl-contracts .nrl-screen-head { margin-bottom: 0; }
+  .nrl-contracts-table th { padding-block: 0; line-height: 1.05; }
+}
 /* On upright sheets, keep the player's details above a full-width row of actions. */
 @media (max-width: 560px) {
   .nrl-contracts-table :is(colgroup, thead th:last-child) { display: none; }

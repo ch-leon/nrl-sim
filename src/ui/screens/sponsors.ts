@@ -78,7 +78,7 @@ export function sponsorPayText(def: Pick<SponsorDef, 'pay'>, matchBase: number):
   return `${fmtMoney(amount)} ${def.pay.when === 'home' ? 'a home game' : def.pay.when === 'win' ? 'a win' : 'a match'}`;
 }
 
-/** A perk in a line: "Chase the Ute costs 6 Electrolytes, not 8". */
+/** A perk in a line: "Chase the Ute costs 6 Protein, not 8". */
 export function sponsorPerkText(perk: SponsorPerk): string {
   switch (perk.kind) {
     case 'drillPrice': {
@@ -170,7 +170,7 @@ export function sitDownLine(state: GameState): string {
     : 'One sit-down a week, across all sponsors. This week\'s is still to run.';
 }
 
-/** "2 Snags and 3 Smarts", what the signed sponsors add each week; null when nothing. */
+/** "2 Snags and 3 Electrolytes", what the signed sponsors add each week; null when nothing. */
 export function sponsorWeeklyText(state: GameState): string | null {
   const weekly = sponsorWeekly(state);
   const parts = (['electrolytes', 'smarts', 'snags'] as const).filter(c => weekly[c] > 0).map(c => `${weekly[c]} ${CURRENCY_LABEL[c]}`);
@@ -306,7 +306,7 @@ export function openSponsorsScreen(): HTMLElement | null {
         signed.length || season.total ? `Signed sponsors have paid ${fmtMoney(season.total)} this season.` : 'Nobody\'s signed yet, so nobody\'s paid.'),
       ...(season.paid.length > 1 ? [el('ul', { class: 'nrl-sup-list', attrs: { 'data-sponsors-paid-list': '' } },
         ...season.paid.map(p => el('li', { text: `${SPONSORS[p.id].name}: ${fmtMoney(p.amount)}` })))] : []),
-      // Big Reg's Smarts are paid with the week and show nowhere else.
+      // Big Reg's Electrolytes are paid with the week and show nowhere else.
       ...(weekly ? [el('p', { class: 'nrl-sup-line', text: `Each week the sponsors add ${weekly}.`, attrs: { 'data-sponsors-weekly': '' } })] : []),
       el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'A signed sponsor stays signed until you take its sign down. It pays from the next match that kicks off, and its perk starts at once.' }));
   }
@@ -533,6 +533,10 @@ export const SPONSORS_CSS = `
 .nrl-spon-note { color: var(--nrl-text-2); font-size: .75rem; }
 .nrl-spon-gives { align-items: baseline; }
 .nrl-spon-gives > span:last-child { text-align: right; }
+@media (max-height: 400px) {
+  .nrl-drills-modal [data-sitdown-dialog] { gap: 3px; }
+  [data-sitdown-dialog] .nrl-drills-dline { min-height: 28px; padding-block: 2px; }
+}
 .nrl-spon-action {
   flex: none;
   display: grid;

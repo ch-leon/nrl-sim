@@ -48,7 +48,7 @@ const owed = (s: GameState) => {
 };
 
 describe('sponsor perks in the League loop (#1021)', () => {
-  it('a settled week pays the pizza shop\'s 3 Electrolytes with its cash and the Dim Sim\'s 2 Snags, once, and the squad is as it was', async () => {
+  it('a settled week pays the pizza shop\'s 3 Protein with its cash and the Dim Sim\'s 2 Snags, once, and the squad is as it was', async () => {
     await careerWith(THREE);
     toMatchWeek();
     // The same week played twice from one saved state: once with the sponsors, once with none signed.

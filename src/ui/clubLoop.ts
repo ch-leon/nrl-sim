@@ -1,8 +1,8 @@
 // src/ui/clubLoop.ts — the club loop's currencies on screen (#965,
 // docs/specs/club-loop-stage-1.md): each one's label and icon, a balance, and a
-// price. Drills spend Electrolytes and Smarts, so the bank beside them shows those
+// price. Drills spend Protein and Electrolytes, so the bank beside them shows those
 // two; Stage 2's Supporters screen shows Snags (#987). The icons are drawn in code
-// like the rest of the art: an energy drink can, a light bulb and a sausage in bread.
+// like the rest of the art.
 import { GEAR_IDS, gearDef, type GearId } from '../data/gear';
 import type { ClubCurrency } from '../data/facility';
 import { CURRENCY_LABEL } from '../systems/drills';
@@ -14,10 +14,13 @@ export type ShownCurrency = typeof SHOWN_CURRENCIES[number];
 /** Every club loop currency, each with its icon. */
 export const LOOP_CURRENCIES = ['electrolytes', 'smarts', 'snags'] as const satisfies readonly ClubCurrency[];
 
-// 8×10 pixel grids: 'o' outline, 'b' body, 'h' highlight, 's' stripe (the sausage
-// on Snags), 'm' mustard.
-const ICON_GRID: Readonly<Record<ClubCurrency, readonly string[]>> = {
-  electrolytes: [
+export type Resource = ClubCurrency | 'cash';
+
+// 8×10 pixel grids, including the protein tub and coin from the motion reference.
+const ICON_GRID: Readonly<Record<Resource, readonly string[]>> = {
+  cash: ['..aaaa..', '.abccba.', 'abcddcba', 'abdbbdba', 'abbdbbba', 'abbbdbba', 'abdbbdba', 'abbddbba', '.abbbba.', '..aaaa..'],
+  electrolytes: ['..aaaa..', '.abbbba.', '.acccca.', 'adddddda', 'adeeeeda', 'affffffa', 'afeffefa', 'agggggga', 'adddddda', '.aaaaaa.'],
+  smarts: [
     '..oooo..',
     '.ohhhho.',
     '.obbbbo.',
@@ -28,18 +31,6 @@ const ICON_GRID: Readonly<Record<ClubCurrency, readonly string[]>> = {
     '.obsbbo.',
     '.obbbbo.',
     '..oooo..',
-  ],
-  smarts: [
-    '..oooo..',
-    '.obhhbo.',
-    'obhbbbbo',
-    'obbbbbbo',
-    'obbbbbbo',
-    '.obbbbo.',
-    '..obbo..',
-    '..osso..',
-    '..osso..',
-    '...oo...',
   ],
   // A sausage in a folded slice of white bread, mustard across it.
   snags: [
@@ -55,9 +46,10 @@ const ICON_GRID: Readonly<Record<ClubCurrency, readonly string[]>> = {
     '........',
   ],
 };
-const ICON_FILL: Readonly<Record<ClubCurrency, Readonly<Record<string, string>>>> = {
-  electrolytes: { o: '#0b1220', b: '#14c38e', h: '#c8f7e6', s: '#ffd23f' },
-  smarts: { o: '#0b1220', b: '#ffd23f', h: '#fff6c8', s: '#9aa6bd' },
+const ICON_FILL: Readonly<Record<Resource, Readonly<Record<string, string>>>> = {
+  cash: { a: '#0b1220', b: '#ffd23f', c: '#fff6c8', d: '#c99a1e' },
+  electrolytes: { a: '#0b1220', b: '#8a5a3b', c: '#6b4228', d: '#fff4f0', e: '#ffffff', f: '#ff5a4f', g: '#c23a33' },
+  smarts: { o: '#0b1220', b: '#14c38e', h: '#c8f7e6', s: '#ffd23f' },
   snags: { o: '#0b1220', b: '#f1d9a8', h: '#fff4dc', s: '#b5532f', m: '#ffd23f' },
 };
 
@@ -67,7 +59,12 @@ function pixelIcon(grid: readonly string[], fill: Readonly<Record<string, string
 }
 
 /** The currency's pixel icon as inline SVG markup, built once from its grid. */
-const ICON_SVG: Readonly<Record<ClubCurrency, string>> = Object.fromEntries(LOOP_CURRENCIES.map(c => [c, pixelIcon(ICON_GRID[c], ICON_FILL[c])])) as Record<ClubCurrency, string>;
+const ICON_SVG: Record<Resource, string> = {
+  cash: pixelIcon(ICON_GRID.cash, ICON_FILL.cash),
+  electrolytes: pixelIcon(ICON_GRID.electrolytes, ICON_FILL.electrolytes),
+  smarts: pixelIcon(ICON_GRID.smarts, ICON_FILL.smarts),
+  snags: pixelIcon(ICON_GRID.snags, ICON_FILL.snags),
+};
 
 // The eight items use the same pixel grid as the currencies. The locked shelf
 // keeps only the outline pixels, so each item still has its own silhouette.
@@ -124,11 +121,12 @@ export function gearIcon(id: GearId, opts: { locked?: boolean; label?: boolean }
 }
 
 /** The currency's pixel icon, decorative (its label always sits beside it). */
-export function currencyIcon(currency: ClubCurrency): HTMLElement {
+export function currencyIcon(currency: Resource): HTMLElement {
+  ensureLoopStyles();
   return el('span', { class: `nrl-loop-icon nrl-loop-icon-${currency}`, html: ICON_SVG[currency], attrs: { 'aria-hidden': 'true' } });
 }
 
-/** "12 Electrolytes" with its icon, for a balance, a price or a week's production. */
+/** "12 Protein" with its icon, for a balance, a price or a week's production. */
 export function currencyAmount(currency: ClubCurrency, amount: number, opts: { suffix?: string; attr?: string; was?: number | null } = {}): HTMLElement {
   const was = opts.was ?? null;
   return el('span', { class: 'nrl-loop-amount', attrs: { 'data-currency': currency, ...(opts.attr ? { [opts.attr]: '' } : {}), ...(was === null ? {} : { 'data-loop-was': String(was) }) } },

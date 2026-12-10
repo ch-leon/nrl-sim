@@ -40,6 +40,8 @@ export interface NavPlacement {
   /** A tile in Office's sheet rather than a tab of its own. */
   more?: boolean;
   badgeLabel?: (count: number) => string;
+  /** A visible point total, alongside any contract warning dot. */
+  showPoints?: boolean;
   /** Office only: a visible tile explains why it has not opened yet. */
   locked?: () => string | null;
   /** Other screen keys this entry stands for (League holds the ladder, Squad the lineup). */
@@ -61,6 +63,7 @@ export interface NavScreen {
   holds: string[];
   hidden: boolean;
   badgeLabel?: NavPlacement['badgeLabel'];
+  showPoints?: boolean;
   status?: () => NavStatus | null;
   locked?: () => string | null;
   shown?: () => boolean;
@@ -124,6 +127,7 @@ export class ScreenRegistry {
     const existed = this.map.has(id);
     this.map.set(id, {
       id, label, open, more: placement.more === true, holds: placement.holds ?? [], hidden: placement.hidden === true,
+      ...(placement.showPoints ? { showPoints: true } : {}),
       ...(placement.badgeLabel ? { badgeLabel: placement.badgeLabel } : {}),
       ...(placement.status ? { status: placement.status } : {}),
       ...(placement.locked ? { locked: placement.locked } : {}),
@@ -413,8 +417,19 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (!btn || !sc) return;
     const count = counts.get(id) ?? 0;
     const v = badgeView(sc.label, count, dots.get(id) ?? null);
-    if (count && sc.badgeLabel) v.ariaLabel = `${sc.label}, ${sc.badgeLabel(count)}`;
-    paint(btn, v, !sc.more);
+    const dot = dots.get(id);
+    if (count && sc.badgeLabel) v.ariaLabel = [`${sc.label}, ${sc.badgeLabel(count)}`, dot].filter(Boolean).join('; ');
+    if (sc.showPoints) {
+      let points = btn.querySelector<HTMLElement>('[data-squad-points]');
+      if (count) {
+        if (!points) {
+          points = el('span', { class: 'nrl-squad-points', attrs: { 'data-squad-points': '', 'aria-hidden': 'true' } });
+          btn.append(points);
+        }
+        points.textContent = String(count);
+      } else points?.remove();
+    }
+    paint(btn, sc.showPoints ? { ...v, count: null } : v, !sc.more);
     // A tile with nothing to add reads its name and status line as they show.
     if (sc.more && v.ariaLabel === null) btn.removeAttribute('aria-label');
     else say(btn, sc.label, v);

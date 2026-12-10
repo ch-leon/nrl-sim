@@ -21,6 +21,8 @@ export const NINES_FACTS = {
   tackles: 5,
   tryPoints: 4,
   bonusTryPoints: 5,
+  /** The default field, try line to try line, metres (DEFAULT_FIELD_LENGTH; its lines are marked a tenth of it apart). */
+  fieldM: 60,
   /** The bonus zone (the picture): the gap between the posts, and the in-goal's depth, metres. */
   postGapM: 5.5,
   inGoalM: 10,
@@ -32,7 +34,7 @@ export const NINES_FACTS = {
   fieldGoalLastS: 140,
   /** A sin bin, minutes of the match clock. Was 5; the same share of a 14-minute match. */
   sinBinMinutes: 4,
-  /** Golden point in a drawn final, minutes. Was 5. */
+  /** Golden point in a drawn league round or final, minutes. Was 5. */
   goldenPointMinutes: 4,
   /** A field goal is tried from inside this many metres. */
   fieldGoalRangeM: 30,
@@ -48,7 +50,7 @@ export const NINES_PAGE: GuidePage = {
   title: 'How Nines works',
   sections: [
     {
-      text: `Matches are Rugby League Nines: ${F.aSide} a side on a full-size field, two halves of ${F.halfMinutes} minutes. The clock runs while the ball is in play and stops from a try to the restart; when the siren goes, play carries on until the ball is next dead. At half-time everyone gets back ${Math.round(F.halfTimeLegsBack * 100)}% of the legs he has lost. A drawn final plays ${F.goldenPointMinutes} minutes of golden point: the next score wins.`,
+      text: `Matches are Rugby League Nines: ${F.aSide} a side on a ${F.fieldM} m field marked like a full one, two halves of ${F.halfMinutes} minutes. The clock runs while the ball is in play and stops from a try to the restart; when the siren goes, play carries on until the ball is next dead. At half-time everyone gets back ${Math.round(F.halfTimeLegsBack * 100)}% of the legs he has lost. Level at full time in a league round or a final, it goes to ${F.goldenPointMinutes} minutes of golden point: the next score wins. A league match still level after that is a draw; a trial can end level.`,
     },
     {
       heading: 'Sets and scoring',

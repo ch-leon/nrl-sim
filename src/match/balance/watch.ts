@@ -342,7 +342,7 @@ const sideOf = (holder: number): Side => (holder < PLAYERS ? 'home' : 'away');
  * Where the ball is kicked and where sets start (#650): `earlyKicks`, kicks in
  * play on the second-last tackle of a set, a match (a count); `startM`, the
  * metres to go at the first play-the-ball after the ball changes hands
- * (FIELD_LENGTH is a side's own line: 80 on the default field), the match's mean, 0 with none.
+ * (FIELD_LENGTH is a side's own line: 60 on the default field), the match's mean, 0 with none.
  */
 export const TERRITORY = ['earlyKicks', 'startM'] as const;
 export type TerritoryKey = (typeof TERRITORY)[number];

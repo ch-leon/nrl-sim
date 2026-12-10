@@ -278,8 +278,9 @@ async function checkCapBoost(page) {
   assert.match(await finance.textContent(), /\$350,000/);
   await openNav(page, 'club');
   await openNav(page, 'recruit');
-  const recruit = page.locator('[data-screen-key="recruit"] .nrl-screen-sub');
-  const capRoom = async () => Number((await recruit.textContent()).match(/cap room \$([\d,]+)/)[1].replaceAll(',', ''));
+  // Recruit's cap room gauge (recruit redesign): "$168,500" in the header's first row.
+  const recruit = page.locator('[data-screen-key="recruit"] [data-recruit-cap] .nrl-num');
+  const capRoom = async () => Number((await recruit.textContent()).match(/\$([\d,]+)/)[1].replaceAll(',', ''));
   const room = await capRoom();
   await openNav(page, 'club');
 
@@ -571,6 +572,7 @@ export async function runCardWeek(browser) {
     assert.ok(Math.abs(larger - 1.3) < 0.01, 'The Larger text setting must scale rem units');
     await page.locator(`${PICK} .nrl-screen-x`).waitFor();
     await checkPick(page, false);
+    assert.deepEqual(await page.locator('.nrl-resource-slot:visible').evaluateAll(nodes => nodes.map(node => node.dataset.resource)), ['cash']);
     const reroll = page.locator(`${PICK} [data-card-reroll]`);
     assert.match(await reroll.textContent(), /Reroll \(\$1,500\)/);
     const money = await page.evaluate(() => window.__nrlState().money);

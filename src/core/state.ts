@@ -101,7 +101,7 @@ export interface CalendarSlot { season: number; elapsedIntervals: number }
 export interface MissionOffer { missionId: MissionId; offeredAt: number; lapsesAfter: number; why: MissionOfferReason }
 
 /** The mission away now: who went, when, the weeks still to go, what was asked
- *  for (a position group, or nothing) and the Smarts paid. */
+ *  for (a position group, or nothing) and the Electrolytes paid. */
 export interface MissionOut {
   missionId: MissionId; playerId: string; playerName: string; season: number;
   leftAt: number; weeksToGo: 1 | 2; ask: PositionGroup | null; smartsPaid: number;

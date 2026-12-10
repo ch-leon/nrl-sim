@@ -12,7 +12,7 @@ import { advanceChallengeProgress, challengeCalls, challengeEventSeed,
   freezeChallengeActor, initialChallengeProgress, resolveSeededChallengeAction } from './individualChallengeEngine';
 import { createChallengePolicy } from './individualChallengePolicy';
 import { projectCampDeparture } from './playerAssignments';
-import { levelPointSpendMode } from './training';
+import { spendsPointsMyself, levelPointSpendMode } from './training';
 
 export type ChallengeAction = { kind: 'book'; participantId: string } | { kind: 'call'; call: ChallengeCall }
   | { kind: 'set-auto'; enabled: boolean } | { kind: 'keep' | 'start' | 'cancel' | 'withdraw' | 'auto-clash' | 'finish' | 'interrupt' };
@@ -227,7 +227,7 @@ export function settleIndividualChallenge(state: GameState): GameState {
     xpTraits:participant.traits.filter(t=>t.id==='youngGun'||t.id==='workhorse').map(({id,level})=>({id,level})),
     stats:Object.fromEntries(shownStats(participant.position).map(k=>[k,participant.stats[k]]))};
   const {player,receipt} = applyAssignmentAward(participant,edition.completionXp+(won ? edition.winnerXp : 0),
-    {mode:levelPointSpendMode(state.settings.spendPointsMyself),clubFocus:awardBasis.clubFocus});
+    {mode:levelPointSpendMode(spendsPointsMyself(state)),clubFocus:awardBasis.clubFocus});
   const credited = cash ? creditPlayerPrize(state,r.season,cash) : state;
   const rewarded = won ? grantClubGear(credited, CHALLENGE_GEAR[r.editionId]) : credited;
   return replace(addBonusEventFatigue({...rewarded,squad:state.squad.map(p=>p.id===player.id ? player : p)}, [player.id]),

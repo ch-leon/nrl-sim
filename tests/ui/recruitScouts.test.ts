@@ -1,14 +1,14 @@
 // tests/ui/recruitScouts.test.ts — SEND THE SCOUTS on the Recruit screen (#994) on the
 // stand-in DOM, on a saved League career: the button only in the club loop, off with its
 // reason, a confirm that names no one, Cancel that spends nothing, a confirm that spends
-// the Smarts, marks the new faces and survives a reload, and the Build, facility card and
+// the Electrolytes, marks the new faces and survives a reload, and the Build, facility card and
 // Guide lines that say what the scouts do.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
-import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
+import { liveMatchKey, RECRUIT_VIEW_KEY, slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { signPlayer } from '../../src/systems/freeagency';
@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
   bytes.clear();
+  bytes.set(RECRUIT_VIEW_KEY, 'list'); // these read the List rows; Cards is the default (recruitScreen.test.ts)
   const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
   vi.stubGlobal('localStorage', store);
   __setStorage(store);
@@ -78,9 +79,10 @@ describe('SEND THE SCOUTS on Recruit', () => {
   it('shows in a League career with Card Week off, beside Sort, with its price; a Card Week career has none', () => {
     install(1, 40);
     openRecruitScreen();
-    const head = screen().querySelector('.nrl-screen-tools') ?? body().querySelectorAll('.nrl-screen-tools')[0]!;
-    const tools = head.children;
-    expect(tools.indexOf(scouts())).toBe(tools.findIndex(n => 'data-sort-menu' in n.attrs) - 1);
+    // On the right of the header's second row: Cards / List, Sort, then Send the scouts.
+    const tools = screen().querySelector('.nrl-recruit-tools')!.children;
+    expect(tools.indexOf(scouts())).toBe(tools.findIndex(n => 'data-sort-menu' in n.attrs) + 1);
+    expect(tools.indexOf(scouts())).toBe(tools.length - 1);
     expect(scouts().style.display).toBe('');
     expect(scouts().disabled).toBe(false);
     expect(scouts().words()).toMatch(/Send the scouts/);
@@ -96,7 +98,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
 
   it.each([
     ['no Scout Office', 0, 400, 'Needs a Scout Office'],
-    ['too little Smarts', 1, 28, 'Need 12 more Smarts'],
+    ['too little Electrolytes', 1, 28, 'Need 12 more Electrolytes'],
   ] as const)('is off with %s and says why', (_label, level, smarts, why) => {
     install(level, smarts);
     openRecruitScreen();
@@ -138,7 +140,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Finish the week first');
   });
 
-  it('the confirm shows the price, the Smarts left and how many, and no one by name; Cancel changes nothing', () => {
+  it('the confirm shows the price, the Electrolytes left and how many, and no one by name; Cancel changes nothing', () => {
     install(2, 52);
     openRecruitScreen();
     const before = getState();
@@ -166,11 +168,12 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
   });
 
-  it('a confirm spends the Smarts, lists the new faces first marked New, counts the trip, and a reload keeps both', () => {
+  it('a confirm spends the Electrolytes, lists the new faces first marked New, counts the trip, and a reload keeps both', () => {
     install(2, 52);
     openRecruitScreen();
-    const sub = () => body().querySelector('.nrl-recruit-sub')!;
-    expect(sub().textContent).toMatch(/ · bank \$[\d,]+ · scouts sent 0$/);
+    // The trips this season live in the button's title (the old summary line is gone).
+    expect(scouts().attrs.title).toContain('Scouts sent 0 this season.');
+    expect(screen().querySelector('[data-recruit-which="upgrades"]')!.attrs['aria-pressed']).toBe('true');
     const preview = previewRefresh(getState());
     if (!preview.ok) throw Error(preview.message);
     const faces = preview.preview.players.map(p => p.id);
@@ -180,26 +183,27 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(12);
     expect(getState().clubLoop.recruitRefresh).toEqual({ season: getState().season, used: 1 });
     // The whole list, the new faces first and marked.
-    expect(screen().querySelector('[data-recruit-view]')!.textContent).toBe('All free agents');
+    expect(screen().querySelector('[data-recruit-which="all"]')!.attrs['aria-pressed']).toBe('true');
+    expect(screen().querySelector('[data-sort-menu]')!.textContent).toBe('Sort: OVR ▾');
     expect(rows().slice(0, 6)).toEqual(expect.arrayContaining(faces));
     expect(body().querySelectorAll('[data-recruit-new]').map(n => n.closest('[data-row-player]')!.attrs['data-row-player']).sort()).toEqual([...faces].sort());
     expect(toasts[toasts.length - 1]).toMatchObject({ text: 'Six new names, coach. One of them can apparently catch.', kind: 'success' });
-    expect(sub().textContent).toMatch(/ · scouts sent 1$/);
-    expect((sub() as unknown as { title: string }).title).toContain('The scouts have gone out once this season');
+    expect(scouts().attrs.title).toContain('Scouts sent 1 this season.');
+    expect(scouts().attrs.title).toContain('The price starts at 40 Electrolytes again next season.');
     // The next trip is dearer, and the bank can't cover it.
-    expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Smarts');
-    // Reload: the Smarts stay spent and the new faces stay on the list; the New marks go with the screen.
+    expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Electrolytes');
+    // Reload: the Electrolytes stay spent and the new faces stay on the list; the New marks go with the screen.
     closeScreen();
     reload();
     expect(getState().clubLoop.smarts).toBe(12);
     openRecruitScreen();
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
-    body().querySelector('[data-recruit-pool-switch]')?.click();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(rows()).toEqual(expect.arrayContaining(faces));
-    expect(body().querySelector('.nrl-recruit-sub')!.textContent).toMatch(/ · scouts sent 1$/);
+    expect(scouts().attrs.title).toContain('Scouts sent 1 this season.');
   });
 
-  it('when the Smarts moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
+  it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
     install(1, 40);
     openRecruitScreen();
     scouts().click();
@@ -215,9 +219,9 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(10);
   });
 
-  it('counts the trips under the header', () => {
-    expect(scoutsCountText(0)).toBe('scouts sent 0');
-    expect(scoutsCountText(2)).toBe('scouts sent 2');
+  it('counts the trips in the button\'s title', () => {
+    expect(scoutsCountText(0)).toBe('Scouts sent 0 this season.');
+    expect(scoutsCountText(2)).toBe('Scouts sent 2 this season.');
     expect(scoutsBackText(4)).toBe('Four new names, coach. One of them can apparently catch.');
     expect(scoutsBackText(8)).toMatch(/^Eight new names/);
   });
@@ -243,15 +247,19 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
   }
   const chip = (): StubNode | null => body().querySelector('[data-recruit-found]');
 
-  it('pins him at the top of the shortlist and the whole list, marked "Found by" the player who went', () => {
+  it('pins him at the top of every list he is in, marked "Found by" the player who went', () => {
     const him = found();
     openRecruitScreen();
+    // Upgrades lists him only if he would start; Can sign if the club can afford him; All always.
+    for (const which of ['upgrades', 'canSign'] as const) {
+      body().querySelector(`[data-recruit-which="${which}"]`)!.click();
+      if (rows().includes(him.id)) expect(rows()[0]).toBe(him.id);
+    }
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(rows()[0]).toBe(him.id);
     expect(chip()!.textContent).toBe('Found by McTavish');
     expect(chip()!.attrs['data-recruit-found']).toBe('Gazza McTavish');
     expect(chip()!.closest('[data-row-player]')!.attrs['data-row-player']).toBe(him.id);
-    body().querySelector('[data-recruit-pool-switch]')?.click();
-    expect(rows()[0]).toBe(him.id);
     expect(body().querySelectorAll('[data-recruit-found]')).toHaveLength(1);
   });
 
@@ -259,6 +267,7 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
     const him = found();
     setState({ money: getState().money + 1_000_000 });
     openRecruitScreen();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     const sign = body().querySelector(`[data-row-player="${him.id}"]`)!.querySelector('.nrl-row-action')!;
     expect(sign.textContent).toBe('SIGN');
     expect(sign.disabled).toBe(false);
@@ -274,6 +283,7 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
     const m = getState().clubLoop.missions;
     setState({ clubLoop: { ...getState().clubLoop, missions: { ...m, log: m.log.map(r => ({ ...r, season: r.season - 1 })) } } });
     openRecruitScreen();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(chip()).toBeNull();
     expect(rows()).not.toContain(him.id);
   });
@@ -283,12 +293,12 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
   it('the Build tile and the facility card say it sends the scouts, and how many by level', () => {
     install(1, 0);
     const def = FACILITY_CATALOG.scoutOffice;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 5 Smarts a week\. Sends the scouts from Recruit: 6 new faces from 40 Smarts\./);
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 5 Electrolytes a week\. Sends the scouts from Recruit: 6 new faces from 40 Electrolytes\./);
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).not.toMatch(/scouts/);
 
     openBuildScreen(null);
     body().querySelector('[data-build-layout="list"]')!.click(); // these check the List rows' copy
-    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Smarts a week · the scouts: 4 new faces/);
+    expect(body().querySelector('[data-build-tile="scoutOffice"]')!.words()).toMatch(/3 Electrolytes a week · the scouts: 4 new faces/);
     closeScreen();
 
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
@@ -307,8 +317,8 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
     const words = (id: string, state: GameState) => JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state).sections);
     const loop = getState();
     const recruiting = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, loop).sections.find(s => s.heading === 'Recruiting')!;
-    expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Smarts.*4 \/ 6 \/ 8 new faces/);
-    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 5 \/ 7 Smarts a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
+    expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Electrolytes.*4 \/ 6 \/ 8 new faces/);
+    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 5 \/ 7 Electrolytes a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).not.toMatch(/scouts/i);
   });

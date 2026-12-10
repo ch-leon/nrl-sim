@@ -45,7 +45,7 @@ function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
   return c.instances.some(i => i.season === s.season && i.fixtures.some(f => f.slot === id && (f.homeId === s.clubId || f.awayId === s.clubId))) ? 'match' : 'bye';
 }
 
-/** A fresh League career with a level-1 Paddock (4 Electrolytes), Video Room (4 Smarts) and Canteen (4 Snags), at 1,200 supporters. */
+/** A fresh League career with a level-1 Paddock (4 Protein), Video Room (4 Electrolytes) and Canteen (4 Snags), at 1,200 supporters. */
 async function builtCareer(): Promise<void> {
   await leagueCareer(43);
   expect(addFacility('trainingPaddock', 0, 0, 1)).not.toBeNull();
@@ -78,6 +78,26 @@ describe('each settled League slot pays once', () => {
       expect(saved().clubLoop).toEqual(loop());
     }
     expect([...kinds].sort()).toEqual(['bye', 'match', 'rest', 'trial']);
+  });
+
+  it('announces the actual producers and other income after the balances have settled', async () => {
+    await builtCareer();
+    const payouts: Events['clubLoop:paid'][] = [];
+    const off = bus.on('clubLoop:paid', payment => {
+      expect(loop()).toMatchObject(payment.total);
+      payouts.push(payment);
+    });
+    try { playSlot(); } finally { off(); }
+    expect(payouts).toHaveLength(1);
+    expect(payouts[0]).toMatchObject({
+      facilities: [
+        { currency: 'electrolytes', amount: 4 },
+        { currency: 'smarts', amount: 4 },
+        { currency: 'snags', amount: 4 },
+      ],
+      other: { electrolytes: 0, smarts: 0, snags: supporterSnags(getState().reputation) },
+      total: paidFor(1),
+    });
   });
 
   it('fast-forward pays every slot it settles, once', async () => {
@@ -230,7 +250,7 @@ describe('the end of the season', () => {
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;
-    // One level-1 Paddock and no other Electrolytes maker: 4 a slot.
+    // One level-1 Paddock and no other Protein maker: 4 a slot.
     loadState({ ...s, facilities: [...s.facilities.filter(f => !['trainingPaddock', 'weightsRoom', 'teamGym'].includes(f.defId)),
       { id: 'loop-paddock', defId: 'trainingPaddock', level: 1, x: 0, y: 0 }] });
     const marker = getState().clubLoop.lastPaidSlot;

@@ -40,6 +40,7 @@ import { fullMatch } from '../match/league/rules';
 import { FIELD_LENGTH } from '../match/core/field';
 import { MATCH_PREVIEW } from '../match/preview';
 import { FORTY_TWENTY_ENABLED } from '../match/league/touch';
+import { DEFAULT_FIELD_LENGTH } from '../labs/fieldLength';
 import { overallRating } from '../data/player';
 import { cardById } from '../data/events';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../data/facility';
@@ -698,7 +699,7 @@ export function measuredMatch(): { fieldLength: number; halfMinutes: number; hal
   const name = (globalThis as { name?: unknown }).name;
   const how = MATCH_PREVIEW
     ? `FIELD_LENGTH is ${FIELD_LENGTH}m because NRL_MATCH_PREVIEW_LENGTH=${MATCH_PREVIEW.fieldLength} (vite define __NRL_MATCH_PREVIEW__, read in src/match/core/field.ts).`
-    : `FIELD_LENGTH is ${FIELD_LENGTH}m from bootFieldLength() in src/match/fieldSettings.ts. Headless Node treats the process as a worker and reads globalThis.name (${typeof name === 'string' ? name : 'unset'}). With no --field- suffix it is DEFAULT_FIELD_LENGTH (80m); match-skip|background|replay|art--field-100|80|60 select a length (src/labs/fieldLength.ts, NRL_SOAK_FIELD in scripts/primeField.ts). Experiments can store 100, 80 or 60 in the browser and reload; runMatch has no field-length argument.`;
+    : `FIELD_LENGTH is ${FIELD_LENGTH}m from bootFieldLength() in src/match/fieldSettings.ts. Headless Node treats the process as a worker and reads globalThis.name (${typeof name === 'string' ? name : 'unset'}). With no --field- suffix it is DEFAULT_FIELD_LENGTH (${DEFAULT_FIELD_LENGTH}m); match-skip|background|replay|art--field-100|80|60 select a length (src/labs/fieldLength.ts, NRL_SOAK_FIELD in scripts/primeField.ts). Experiments can store 100, 80 or 60 in the browser and reload; runMatch has no field-length argument.`;
   return { fieldLength: FIELD_LENGTH, halfMinutes: length.halfMinutes, halves: length.halves, totalMinutes: length.halves * length.halfMinutes, fortyTwenty: FORTY_TWENTY_ENABLED, how };
 }
 

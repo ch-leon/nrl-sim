@@ -74,7 +74,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Dazza\'s Discount Utes: Chase the Ute costs 6 Electrolytes', () => {
+describe('Dazza\'s Discount Utes: Chase the Ute costs 6 Protein', () => {
   it('previews, confirms and debits 6, and the reload finds 14 left', () => {
     setup({ signed: ['dazzasUtes'] });
     const ids = fitThree();
@@ -98,7 +98,7 @@ describe('Dazza\'s Discount Utes: Chase the Ute costs 6 Electrolytes', () => {
     expect(canAfford(club, ute)).toBe(true);
     const preview = previewDrill(club, 'chaseTheUte', fitThree());
     expect(preview.ok && preview.preview.balanceAfter.electrolytes).toBe(0);
-    // Without Dazza's the same 6 Electrolytes are 2 short.
+    // Without Dazza's the same 6 Protein are 2 short.
     const plain = drillClub({ ...getState(), clubLoop: { ...getState().clubLoop, sponsors: { ...getState().clubLoop.sponsors, signed: [] } } });
     expect(canAfford(plain, ute)).toBe(false);
     expect(previewDrill(plain, 'chaseTheUte', fitThree())).toMatchObject({ ok: false, reason: 'funds' });
@@ -127,7 +127,7 @@ describe('Dazza\'s Discount Utes: Chase the Ute costs 6 Electrolytes', () => {
   });
 });
 
-describe('Crackin\' Backs Physio: Ice baths cost 4 Electrolytes', () => {
+describe('Crackin\' Backs Physio: Ice baths cost 4 Protein', () => {
   it('previews, confirms and debits 4 for an injured player', () => {
     setup({ signed: ['crackinBacks'], extra: s => ({ squad: s.squad.map((p, i) => (i === 0 ? { ...p, injuredWeeks: 3 } : p)) }) });
     const hurt = getState().squad[0]!;
@@ -143,7 +143,7 @@ describe('Crackin\' Backs Physio: Ice baths cost 4 Electrolytes', () => {
   });
 });
 
-describe('the weekly perks: +2 Snags and +3 Smarts', () => {
+describe('the weekly perks: +2 Snags and +3 Electrolytes', () => {
   it('the Dim Sim adds 2 Snags to the week\'s income, as a Sponsors line, and the slot pays 2 more', () => {
     setup({ signed: ['wanderingDimSim'] });
     const s = getState();
@@ -162,7 +162,7 @@ describe('the weekly perks: +2 Snags and +3 Smarts', () => {
     expect(paid.clubLoop.electrolytes).toBe(usualPaid.clubLoop.electrolytes);
   });
 
-  it('Big Reg adds 3 Smarts a week, and the two together add both', () => {
+  it('Big Reg adds 3 Electrolytes a week, and the two together add both', () => {
     setup({ signed: ['bigRegs', 'wanderingDimSim'] });
     const s = getState();
     const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [] } } };

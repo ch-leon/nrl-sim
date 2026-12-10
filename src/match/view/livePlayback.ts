@@ -272,8 +272,10 @@ export interface LivePlaybackOptions {
   breakRuleSides?: ('home' | 'away')[];
   /** Rival-only difficulty context; serialisable for workers and replays (#469). */
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
+  /** A final or other knockout: finals commentary. Not implied by golden point. */
+  knockout?: boolean;
   /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
   /** Spoken commentary for this watched match. */
@@ -368,7 +370,7 @@ export class LivePlayback {
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId });
-    this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.goldenPoint });
+    this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;

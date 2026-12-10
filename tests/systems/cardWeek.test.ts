@@ -4,7 +4,6 @@ import { cardPairingLines } from '../../src/systems/cardPairings';
 import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
 // League match. Rules, state and save; the pick screen comes later.
-import { createHash } from 'node:crypto';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -1081,10 +1080,11 @@ describe('a League week with the card week on', () => {
   });
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
-    activeLeague(573);
+    // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
+    activeLeague(574);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(573)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1134,13 +1134,16 @@ describe('a League week with the card week on', () => {
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 28 passes immediately on ordinary scrum exits.
-    [577, 'b0c9452a78ca63190f0649b23e8705a08cefc278930dba9b6340edb74d4b2dd4'],
-    [911, '35fa983808b7c18d44e48d49214636724134eb5dc16728a7f6d92de28ff11985'],
+    // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…).
+    [577, '1fdf7f970d845bf35def055d046af494d793fc828f7188a26e5559244f6a2b83'],
+    [911, 'f10ec1010ee5b9134cfcbf35367e2c1ae41c8e19b8d3a423799cf39fffaa502c'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
       activeLeague(seed);
+      // Keep the pre-change automatic-spending policy for these match fingerprints.
+      setState({ settings: { ...getState().settings, spendPointsMyself: false } });
       registerTrainingSystem(); registerEconomySystem(); registerFinanceSystem();
       registerFixturesSystem(); registerPlayerMatchSystem(); registerEventsSystem(); registerMoraleSystem();
       if (hook) registerCardWeekSystem();
@@ -1163,7 +1166,7 @@ describe('a League week with the card week on', () => {
       expect(weeks).toHaveLength(getState().competitions!.calendar!.slots.length);
       expect(getState().cardWeek).toBeUndefined();
       expect(matches.length).toBeGreaterThan(0);
-      if (!hook) fingerprint = createHash('sha256').update(JSON.stringify(matches)).digest('hex');
+      if (!hook) fingerprint = gameplayDigest(matches);
       const closed = getState();
       if (closed.sacked) return [...weeks, ...matches];
       const leagueId = closed.competitions!.leagueCareer!.accepted!.leagueId;

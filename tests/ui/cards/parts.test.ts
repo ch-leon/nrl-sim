@@ -90,7 +90,7 @@ describe('shared card faces', () => {
       const node = stub(builder(view));
       expect(node.querySelector('.nrl-cardpart-title')?.textContent).toBe('Kade Moana');
       expect(node.querySelector('.nrl-cardpart-portrait')?.getAttribute('src')).toBe('portrait.png');
-      expect(node.getAttribute('aria-label')).toBe('Player, Gold, Centre off the market, $24,500 and 8 Electrolytes');
+      expect(node.getAttribute('aria-label')).toBe('Player, Gold, Centre off the market, $24,500 and 8 Protein');
       expect(node.getAttribute('aria-description')).toContain('Kade Moana, 5 stars, 82, Age 23');
       expect(node.hasAttribute('data-five-star')).toBe(true);
     }
@@ -189,7 +189,7 @@ describe('price badges', () => {
       const old = badge.querySelector('[data-loop-was="10"]')?.querySelector('.nrl-loop-was');
       expect(old?.tagName).toBe('S');
       expect(old?.textContent).toBe('10');
-      expect(badge.querySelector('.nrl-loop-label')?.textContent).toBe(' Electrolytes');
+      expect(badge.querySelector('.nrl-loop-label')?.textContent).toBe(' Protein');
     }
     const cash = stub(priceBadge({ kind: 'cash', amount: 600, was: 800 }));
     expect(cash.querySelector('.nrl-loop-was')?.textContent).toBe('$800');

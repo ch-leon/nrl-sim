@@ -273,6 +273,43 @@ for both sides, with preset weights, manual inputs, coach calls and set plays st
 their usual order. `lastTackle.scoreClock.on:0` keeps the previous final-tackle leans.
 Live-match recovery uses engine revision 18.
 
+**Chasing late (#651, the chasing half) — on (`chase.on` 1, engine revision 30).** A side behind in the second half with 90 s or
+less left is *chasing* (golden point is level, so nobody chases there). How hard is one
+level from 0 to 1 (`chaseLevel`, `chase.ts`): the scores it needs (the deficit over a
+converted try's 6, rounded up) × 30 s each, over the seconds left, at most 1, and up to half
+as much again from deep in its own half (nothing from halfway, all of it at its own line,
+measured against the real field's length). Two behind with 70 s to go is about 0.4; ten
+behind with 40 s is everything. While a side chases, scaled by the level:
+
+- **Chip and chase from anywhere.** Its halfback or five-eighth, with the ball before the
+  last tackle, chips over the line on one roll a catch (30% × level), deep in his own half
+  too. With a defender under it, he or the other half still comes up with it 40% of
+  the time (the set-play chip's regather).
+- **Throw it about.** More passes when engaged (+0.1), more offloads (+0.8 on the plan's
+  offload multiplier, so a Tight side offloads too) and more width (+0.25).
+- **No long kick on the last.** The run and pass weights × (1 + level); a kick is a bomb,
+  cross-field kick, grubber or chip (chip weight +0.6 × level), never the territory punt,
+  so no touch-finder or 40/20. No early territory kick on the second-last.
+- **Short kick-offs** after conceding (level × 100%), with the Short kick-off's own
+  regather odds.
+- **A tap, not a goal that can't win it.** A penalty goal that would still leave it
+  behind is a tap and go; one that levels or wins it is still taken. Its captain reads a
+  quick tap on a defence 2 m less far back × level.
+
+The first time a side goes into the chase the commentary says so and CHASING! pops over
+its halfback; again only if it stops chasing and starts again. The same read applies to
+both sides, the player's included, exactly as the first slice's last-tackle lean does: the
+player's coach calls, lab control inputs and set plays come first (an attack call in force
+means no chase chip and no plan lean; a kick-off call is taken as called; Take the two
+overrules the tap). New rolls (the chip, its regather, the short kick-off) are drawn only
+while a side chases, so a match in which nobody chases is the match as before;
+`chase.on:0` turns it all off. Protecting a lead late and level-late play are unchanged
+beyond the first slice and the field-goal rule: a later PR. Numbers: tuning reference §6.
+It is on: over 1000 seeds a row, lead changes, close finishes, last-minute deciders and the
+winner's biggest deficit held within luck, with more kicks, offloads and completed sets
+(run `20261210-045805-651-chasing-late-final`); the standard run lost no §7 mark
+(`20261210-050228-standard`). Tuning reference §6 has the numbers.
+
 | Kick | When the AI chooses it | Resolution |
 |---|---|---|
 | **Territory** (long) | Beyond 50 m (85%), or 40–50 m (20%) | Distance from Boot and wind. The kicker looks for space across from a fullback who has shaded to one side. The chase sets the line |
@@ -280,7 +317,7 @@ Live-match recovery uses engine revision 18.
 | **Cross-field** | 40–50 m (30%), 22–40 m (35%), inside 22 m (30%) | Peak 13 m, to the far winger, 2 m short of the line; winger vs winger under it |
 | **Grubber** | 22–40 m (20%), inside 22 m (50%) | From inside 16 m, skids about 3 m into the in-goal; from further out, about 8 m short of the line, aimed at a winger's lane pulled back toward the kicker. The wingers start their run on the second-last. A try or a repeat set sometimes; usually the defence gets it |
 | **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own |
-| **40/20** | Inside own 40, last tackle: 8% of kickers, +20% a level of Big Boot or Playmaker | *Implemented in BAK-207 2d:* lands 26 m out, 3 m in from touch and rolls on; out inside their 20 after a bounce → **40/20!**, a tap restart for the kicking side 10 m in from touch |
+| **40/20** | Inside own 40, last tackle: 8% of kickers, +20% a level of Big Boot or Playmaker | *Implemented in BAK-207 2d:* lands 26 m out, 3 m in from touch and rolls on; out inside their 20 after a bounce → **40/20!**, a tap restart for the kicking side 10 m in from touch. The 40, the 20 and the landing spot are marked lines, scaled with the field (`lineM`, 10 Dec 2026): on the 60 m default it is kicked from 36 m or more out, lands 15.6 m out and must go out inside 12 m |
 | **Touch-finder** | Territory kick from deep: own 20 60%, own half 50%, midfield 35%, attacking half 15% | *Implemented in BAK-207 2d:* aims to land 4 m in from the nearer touchline (± 5 m × Boot), rolls 9–13 m for the line; out on the full → the other side's play-the-ball level with the kick |
 | **Field goal** | Last 3 minutes, his side level or a point behind, inside 30 m, tackle 3 or later | *Implemented in BAK-207 2c:* a drop kick, odds by angle, distance, Skill and Boot; charge-down 8%; a miss is a 20 m restart |
 | **Conversion** | After every try | *Implemented in BAK-207 2c:* a Nines drop kick in line with the try, from where the posts look widest; GOAL! / MISSED! |
@@ -945,6 +982,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | F | Fatigue and the wrestle — *shipped* | §8 |
 | F2 | Sprint and gas; legs as their ceiling — *shipped* (half-time shipped with BAK-207 2a, the bench with 2b) | §8.2 |
 | F2+ | Sprint follow-ups (kick chase, line speed on cruise, lab legs bar, stamina knobs) — *shipped* (N9.3) | §8.2, §11 |
+| N9.4 | Golden point: level at full time, 4 more minutes and the next score wins, in finals and knockouts and (since December 2026, #1202) every league round — *shipped*. A league round still level is a draw, a point each on the ladder; a final still level goes to the higher seed (or the saved tie draw) as before. Trials and exhibitions play none and can end level. On the cheap sim a level league round goes by a field goal to the side ahead before rounding (exactly equal stays a draw). Tuning §26, §24 | — |
 | #656 | Dummy-half darts against tired markers and a slower advance for a tired line. Tuning §10 | §8 |
 | N13.5 | A side's plan can change at half-time and after a try, by a rule the match opts into — *shipped* (off unless a side is named; N14 wires the rivals). Tuning §30 | §5 |
 | #649.1 | The weighted receiver: the pass goes to one of the near-best options by weight, not always the best — *awaiting lab sign-off*. Tuning §5 | §4.2 |
@@ -956,6 +994,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
+| #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *on (`chase.on` 1, engine revision 30); runs `20261210-045805-651-chasing-late-final`, `20261210-050228-standard`*. Tuning §6 | §4.4 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

@@ -173,10 +173,10 @@ describe('currency', () => {
     expect(preview(club([half], { balance: { electrolytes: 4, smarts: 4, snags: 0 } }), 'hotPotato', ['h']).balanceAfter)
       .toEqual({ electrolytes: 0, smarts: 0, snags: 0 });
     for (const balance of [{ electrolytes: 8, smarts: 3, snags: 0 }, { electrolytes: 3, smarts: 8, snags: 0 }]) {
-      expect(previewDrill(club([half], { balance }), 'hotPotato', ['h'])).toMatchObject({ ok: false, reason: 'funds', message: 'Hot Potato costs 4 Electrolytes and 4 Smarts.' });
+      expect(previewDrill(club([half], { balance }), 'hotPotato', ['h'])).toMatchObject({ ok: false, reason: 'funds', message: 'Hot Potato costs 4 Protein and 4 Electrolytes.' });
     }
     expect(previewDrill(club([half], { balance: { electrolytes: 100, smarts: 7, snags: 99 } }), 'pauseItThereGaz', ['h']))
-      .toMatchObject({ ok: false, reason: 'funds', message: 'Pause It There, Gaz costs 8 Smarts.' });
+      .toMatchObject({ ok: false, reason: 'funds', message: 'Pause It There, Gaz costs 8 Electrolytes.' });
   });
 });
 

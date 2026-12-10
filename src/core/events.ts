@@ -10,6 +10,7 @@ import type {
 // from src/sim/events.ts (WU-6, ARCHITECTURE §6).
 import type { MatchResult, MatchEvent, TeamSheet, WeatherKind } from '../sim/events';
 import type { CallInput, CoachCall } from '../match/league/calls';
+import type { ClubLoopPayment } from '../systems/clubLoop';
 import type { PlanInput } from '../match/league/live';
 import type { DifficultyEdge } from '../match/league/spread';
 import type { PlaybackSpeed } from '../match/view/livePlayback';
@@ -48,8 +49,10 @@ export interface LiveMatchData {
   breakRuleSides?: ('home' | 'away')[];
   /** Rival-only difficulty context; serialisable for workers and replays (#469). */
   aiRival?: { side: 'home' | 'away'; difficulty: import('../config').Difficulty };
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
+  /** A final or other knockout: the FINAL tag and finals commentary. Not implied by golden point. */
+  knockout?: boolean;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
 }
@@ -57,6 +60,7 @@ export interface LiveMatchData {
 /** Event name -> payload type map (verbatim from ARCHITECTURE §5). */
 export interface Events {
   'state:changed': GameState;
+  'clubLoop:paid': ClubLoopPayment;
   'week:advanced': { week: number; season: number };
   'week:blocked': { week: number; season: number; reason: string };
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
@@ -173,7 +177,7 @@ export class EventEmitter {
   }
 
   /** A committed League interval must reach every observer, including its waiting advance. */
-  emitSettled<K extends 'state:changed' | 'season:ended' | 'board:sacked' | 'week:advanced' | 'week:blocked' | 'ui:notify'>(
+  emitSettled<K extends 'state:changed' | 'season:ended' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

@@ -447,6 +447,12 @@ export const PLAYER_CSS = `
   .nrl-player-stats .nrl-stat-value { font-size: 1.75rem; }
   .nrl-player-head .nrl-back { min-height: 36px; }
 }
+/* The shortest landscape sheets still have room to read the Deal panel above its actions. */
+@media (max-height: 340px) {
+  .nrl-dialog-region .nrl-modal.nrl-player-modal { padding-block: 4px; }
+  .nrl-player { gap: 4px; }
+  .nrl-player-portrait { width: 44px; }
+}
 /* A narrow phone (667): the pills give way to the name; the deal's two halves stack when Large. */
 @media (max-width: 760px) {
   .nrl-player-head { gap: 8px; }
@@ -459,6 +465,14 @@ export const PLAYER_CSS = `
 @media (max-width: 600px) {
   .nrl-player-pills { flex-direction: column; align-items: flex-start; }
   .nrl-player-portrait { width: 36px; image-rendering: auto; }
+}
+/* Give the name the rest of the first line on a narrow portrait sheet. */
+@media (max-width: 420px) and (orientation: portrait) {
+  .nrl-player-head { display: grid; grid-template-columns: fit-content(7rem) 36px minmax(0, 1fr) auto; gap: 6px 8px; }
+  .nrl-player-head .nrl-back { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .nrl-player-id { grid-column: 3 / -1; }
+  .nrl-player-pills { grid-row: 2; grid-column: 1 / 4; flex-flow: row wrap; align-items: center; }
+  .nrl-player-head .nrl-stars { grid-row: 2; grid-column: 4; justify-self: end; }
 }
 /* A short, narrow sheet cannot fit the full header, tabs and Deal actions around
    a readable panel. Scroll the whole sheet so every line and control stays reachable. */
@@ -544,13 +558,13 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  * signing closes it). `onClose` runs when it closes by any route (◂ back, a
  * dock tap), so a rival squad can come back.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: () => void } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: () => void; spend?: boolean } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
   let tab: PlayerTab = 'stats';
   // Spending level points by hand (§7 #1): the tiles take a + while it is open.
-  let spending = false;
+  let spending = opts.spend === true;
   let armed: PlayerActionId | null = null;
   // The armed button's wait (#612, dom.ts armGuard): four seconds or a tap anywhere else puts
   // it back in place, with no re-render under that tap.

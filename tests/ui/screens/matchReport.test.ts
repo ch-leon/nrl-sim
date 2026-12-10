@@ -388,8 +388,8 @@ describe('named sponsors on the match report (#1020)', () => {
       const fed = { ...income!, sponsors: [...sponsors, { id: 'dummyHalfPizza' as const, amount: 400 }] };
       const modal = openMatchReport(buildMatchReport(result, accepted, names, null, [], saved, fed)) as unknown as StubNode;
       const text = modal.querySelector('[data-match-payment="ordinary"]')!.words();
-      expect(text).toContain('$400 and 3 Electrolytes');
-      expect(text.match(/Electrolytes/g)).toHaveLength(1);
+      expect(text).toContain('$400 and 3 Protein');
+      expect(text.match(/Protein/g)).toHaveLength(1);
     } finally { closeModal(); vi.unstubAllGlobals(); }
     // A receipt without sponsors, as every older save has, shows none.
     state.matchIncome = [{ ...record, receipt: { home: quote, away: other } }];

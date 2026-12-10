@@ -3,7 +3,7 @@ import '../helpers/onField100';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
 import { describe, it, expect } from 'vitest';
-import { getState } from '../../src/core/state';
+import { getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { initLeague } from '../../src/systems/fixtures';
 import { advanceWeeks, registerTickHook, TICK_ORDER } from '../../src/core/time';
@@ -62,8 +62,13 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // The open-side shift (revision 24) leaves this seed-1 career on the same stream.
 // It moves the corner-off season, so that pin and the wind pin under it also set shapes.openSide.on to 0.
 // Both AI modes still compare UI-read and no-read runs, and AI=0 pins this stream.
-const MAIN_SEED_AFTER_SEASON = 3782523015;
-const BEFORE_CORNER_COVER = 1950957202;
+// Chasing late (revision 30) moves the main stream to 119391389 (was 3782523015); the
+// pins under it set chase.on to 0 and stay.
+const MAIN_SEED_AFTER_SEASON = 119391389;
+// Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
+// (they were 3782523015 and 1950957202); the main stream is unchanged.
+const SCRUM_OFF_AFTER_SEASON = 1950957202;
+const BEFORE_CORNER_COVER = 3782523015;
 const BEFORE_PUNT_WIND = 3782523015;
 
 describe('the rng stream (#369)', () => {
@@ -73,6 +78,8 @@ describe('the rng stream (#369)', () => {
       const season = (readPages: boolean) => {
         bus.clear();
         createNewGame('Rng', 1);
+        // Compare with the same automatic point policy the historical pins used.
+        setState({ settings: { ...getState().settings, spendPointsMyself: false } });
         initLeague(getState());
         registerAllSystems();
         let looked = 0;
@@ -94,9 +101,9 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const dummyOff = applyTuning({ 'scrum.on': 0, 'live.dummyChance': 0 });
+        const dummyOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
         try {
-          expect(season(false).seed).toBe(MAIN_SEED_AFTER_SEASON);
+          expect(season(false).seed).toBe(SCRUM_OFF_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });
           try {
             expect(season(false).seed).toBe(BEFORE_CORNER_COVER);

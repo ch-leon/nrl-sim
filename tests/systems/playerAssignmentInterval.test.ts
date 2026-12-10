@@ -72,6 +72,7 @@ function setup() {
   const opening = boundary(4),
     start = boundary(5),
     offer = currentSkillsCamp(opening)!;
+  opening.settings = { ...opening.settings, spendPointsMyself: false };
   const player = start.squad.find(
     (p) =>
       start.lineup.starters.includes(p.id) &&

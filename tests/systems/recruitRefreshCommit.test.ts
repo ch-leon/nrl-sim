@@ -66,7 +66,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it.each([[1, 4], [2, 6], [3, 8]] as const)('a level-%i Scout Office takes 40 Smarts, lists %i new players and survives reload', (level, faces) => {
+it.each([[1, 4], [2, 6], [3, 8]] as const)('a level-%i Scout Office takes 40 Electrolytes, lists %i new players and survives reload', (level, faces) => {
   setup(level, 40);
   const before = getState();
   const known = careerIds(before);
@@ -174,7 +174,7 @@ it('refuses a preview it did not capture, even when it matches', () => {
 
 it.each([
   ['no Scout Office', 0, 40, 'locked'],
-  ['too little Smarts', 1, 39, 'funds'],
+  ['too little Electrolytes', 1, 39, 'funds'],
 ] as const)('refuses with %s, spending nothing and saving nothing', (_label, level, smarts, reason) => {
   const { bytes } = setup(level, smarts);
   const saved = bytes.get(slotKey(1));
@@ -184,7 +184,7 @@ it.each([
   expect(bytes.get(slotKey(1))).toBe(saved);
 });
 
-it('refuses on confirm when the Smarts went since the preview', () => {
+it('refuses on confirm when the Electrolytes went since the preview', () => {
   const { bytes } = setup(1, 40);
   const preview = capture();
   setState({ clubLoop: { ...getState().clubLoop, smarts: 39 } });

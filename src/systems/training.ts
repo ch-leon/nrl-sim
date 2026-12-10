@@ -96,6 +96,11 @@ let spendMode: LevelPointSpendMode = 'auto';
 export function setSpendMode(mode: LevelPointSpendMode): void {
   spendMode = mode;
 }
+/** Standard League banks new points by default. Other careers keep their training focus. */
+export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions' | 'cardWeek'>): boolean {
+  return state.settings.spendPointsMyself ?? clubLoopOn(state);
+}
+
 export function levelPointSpendMode(byHand = false): LevelPointSpendMode {
   return spendMode === 'manual' || byHand ? 'manual' : 'auto';
 }
@@ -185,7 +190,7 @@ export function spendPoint(player: Player, stat: keyof PlayerStats): Player {
 /** Settings' "spend points myself" switch (SuperCOOKED §7 #1). Off again, banked points go back to the focus at the next award. */
 export function setSpendPointsMyself(on: boolean): void {
   const settings = getState().settings;
-  if ((settings.spendPointsMyself === true) === on) return;
+  if (settings.spendPointsMyself === on) return;
   setState({ settings: { ...settings, spendPointsMyself: on } });
 }
 
@@ -240,7 +245,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
   const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', state.settings.spendPointsMyself === true, {
+  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', spendsPointsMyself(state), {
     skipXp: away.has(p.id),
     xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
   }));

@@ -175,7 +175,7 @@ export function reconcileMatchIncome(state: GameState): GameState {
       if (!Object.values(lines).every(Number.isSafeInteger)) throw new Error('Match income exceeds safe season book total');
       return { ...book, ...lines };
     }) : next.finance;
-    // Dummy-Half Pizza's feed (#1021): Electrolytes with its cash, in the change that settles the receipt.
+    // Dummy-Half Pizza's feed (#1021): Protein with its cash, in the change that settles the receipt.
     const feed = sponsorMatchElectrolytes(named);
     next = { ...next, money, league: { ...next.league, clubs }, finance,
       ...(feed ? { clubLoop: { ...next.clubLoop, electrolytes: next.clubLoop.electrolytes + feed } } : {}),
@@ -290,13 +290,13 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
 export function commitMatchState(next: GameState, extra: Partial<GameState> = {}): void {
   const before = getState();
   const delivered = new Set(before.matchIncome.filter(r => r.receipt).map(r => r.id));
-  // The pizza shop's Electrolytes land with the receipt that paid them (#1021): counted from the
+  // The pizza shop's Protein land with the receipt that paid them (#1021): counted from the
   // receipts this commit delivers, so a receipt already installed never pays its feed again.
   const feed = next.matchIncome.reduce((n, r) => n + (r.receipt?.sponsors && !delivered.has(r.id) ? sponsorMatchElectrolytes(r.receipt.sponsors) : 0), 0);
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
     ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
     // Gear (#1012), the league-wins quest (#1018) and the pizza shop's feed (#1021) are saved with the result that earned them.
-    // Only those parts move: a late commit never hands back Electrolytes spent since the result.
+    // Only those parts move: a late commit never hands back Protein spent since the result.
     ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || next.clubLoop.gear !== before.clubLoop.gear || feed ? { clubLoop: { ...before.clubLoop,
       sponsors: next.clubLoop.sponsors, gear: next.clubLoop.gear, electrolytes: before.clubLoop.electrolytes + feed } } : {}),
     ...matchIncomePatch(next), ...extra });

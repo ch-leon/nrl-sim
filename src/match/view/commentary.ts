@@ -229,6 +229,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   // Phase 3: the half's own call from the three (no word from the box), and a coach's play that pays off.
   'set-play:half': ['{player} calls {play} himself.', 'Off the cuff: {play}.', '{player} sees it: {play}.'],
   'call-paid:play': ['{play} comes off for {team}!', 'Straight off the whiteboard: {play} works.', 'Called from the box, and {play} pays off.'],
+  // Chasing late (#651): a side behind with the clock running down starts throwing it about.
+  chase: ['{team} have to chase it now. Expect anything.', '{team} are chasing. Time to throw it about.', '{team} need points, fast. Out come the chips.', 'Nothing to lose now. {team} will try anything.'],
   plan: ['{team} switch to {plan}.', 'New plan for {team}: {plan}.', '{team} go {plan}.'],
   // ── The whistles ──
   siren: ["There's the siren — play on till it's dead.", 'The siren goes. Play on until the ball is dead.', 'Siren! The ball has to go dead first.'],
@@ -273,7 +275,7 @@ const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
-  'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside',
+  'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
   'golden-point', 'half-time:lead', 'half-time:level', 'full-time:win', 'full-time:draw', 'full-time:golden-point',
 ]);
 
@@ -526,7 +528,7 @@ export class Commentator {
     private readonly seed: number,
     names: Readonly<Record<Side, string>>,
     sheets?: Readonly<Record<Side, TeamSheet>>,
-    /** `knockout`: a final (the match plays golden point if level); `matchMinutes`: its length, for "n to play". */
+    /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
     this.knockout = !!opts.knockout;

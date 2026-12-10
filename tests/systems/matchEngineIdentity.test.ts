@@ -8,7 +8,7 @@ it('separates recovery identities by engine revision and the actual frozen field
   const accepts: ((engineId: string) => boolean)[] = [];
   for (const length of [100, 80, 60]) {
     vi.resetModules();
-    vi.stubGlobal('name', length === 80 ? 'match-replay' : `match-replay--field-${length}`);
+    vi.stubGlobal('name', length === 60 ? 'match-replay' : `match-replay--field-${length}`);
     const { FIELD_LENGTH } = await import('../../src/match/core/field');
     const { matchEngineIdentity, MATCH_ENGINE_REVISION } = await import('../../src/systems/matchEngineIdentity');
     expect(FIELD_LENGTH).toBe(length);
@@ -19,12 +19,12 @@ it('separates recovery identities by engine revision and the actual frozen field
     accepts.push(engineId => liveMatchSameRules({ engineId, halfMinutes: NINES.halfMinutes }));
   }
   expect(new Set(identities).size).toBe(3);
-  expect(revisions).toEqual([28, 28, 28]);
+  expect(revisions).toEqual([31, 31, 31]);
   for (let current = 0; current < identities.length; current++) {
     for (let saved = 0; saved < identities.length; saved++) {
       expect(accepts[current]!(identities[saved]!)).toBe(current === saved);
     }
-    for (const prior of [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]) {
+    for (const prior of [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]) {
       const otherEngine = identities[current]!.replace(/^nrl-live-\d+-/, `nrl-live-${prior}-`);
       expect(accepts[current]!(otherEngine)).toBe(false);
     }

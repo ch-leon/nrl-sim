@@ -56,6 +56,16 @@ function readProblems(page) {
   }, [SCREEN]);
 }
 
+/** Toasts left from a reload or played weeks (match results, the kit bag) can sit over SIT DOWN: tap them away. Ones with a button (undo) stay. */
+async function clearToasts(page) {
+  const sel = '.nrl-toast:not(:has(.nrl-toast-btn))';
+  // One at a time from the front of the queue (all() would hand back nth() locators that go stale as it moves up).
+  for (let i = 0, n = await page.locator(sel).count(); n > 0 && i < 12; i++, n = await page.locator(sel).count()) {
+    await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+    await page.waitForFunction(([s, before]) => document.querySelectorAll(s).length < before, [sel, n], { timeout: 7000 }).catch(() => {});
+  }
+}
+
 const sponsorsNow = (page) => page.evaluate(() => { const l = window.__nrlState().clubLoop; return { snags: l.snags, signed: l.sponsors.signed, steps: l.sponsors.steps }; });
 const why = async (page, id) => {
   const node = page.locator(`${SCREEN} [data-sponsor="${id}"] [data-sponsor-why]`);
@@ -91,6 +101,8 @@ async function checkScreen(page, rec, shot, tag, snags) {
   const after = (await page.locator(`${SCREEN} [data-sponsors-after]`).textContent()).trim();
   if (after !== '0 of 2 → 1 of 2') rec.problems.push(`${tag}: the bar before and after reads "${after}"`);
   await readAll(page, rec, tag);
+  // The weeks played to bank Snags leave result toasts (#1202: league rounds can end in golden point).
+  await clearToasts(page);
   rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-sponsors-sit]`])).map((p) => `${tag}: ${p}`));
   await shot(`${tag}-picked`);
   await page.locator(`${SCREEN} [data-sponsors-sit]`).tap();
@@ -128,6 +140,8 @@ async function checkGear(page, rec, shot) {
   await openNav(page, 'club');
   await openNav(page, 'sponsors');
   await page.locator(SCREEN).waitFor();
+  // The match and the reload before leave toasts.
+  await clearToasts(page);
   const gearLine = async (id) => (await page.locator(`${SCREEN} [data-sponsor="${id}"] [data-sponsor-gear]`).textContent()).trim();
   if (await gearLine('studsAndDuds') !== `Sports Store Specials for the kit bag. ${SPECIALS}`) rec.problems.push(`the store's gear reads "${await gearLine('studsAndDuds')}"`);
   if (await gearLine('crackinBacks') !== `Industrial Strapping Tape for the kit bag. ${TAPE}`) rec.problems.push(`the physio's gear reads "${await gearLine('crackinBacks')}"`);
@@ -216,10 +230,7 @@ async function checkSignDown(page, rec, shot) {
   await openNav(page, 'sponsors');
   await page.locator(SCREEN).waitFor();
   // The kit bag's toasts from the reload before are not this check's: tap them away.
-  for (const toast of await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').all()) {
-    await toast.click().catch(() => {});
-    await toast.waitFor({ state: 'detached' }).catch(() => {});
-  }
+  await clearToasts(page);
   const spaces = async () => (await page.locator(`${SCREEN} [data-sponsors-spaces]`).textContent()).trim();
   if (await spaces() !== 'Sign spaces: 3 of 3 used, none free.') rec.problems.push(`sign down: before, the board reads "${await spaces()}"`);
   const sheds = page.locator(`${SCREEN} [data-sponsor="shedsFm"]`);
@@ -388,12 +399,13 @@ export async function runSponsors(browser) {
       const again = await bankSnags(page, 15);
       await openNav(page, 'sponsors');
       await page.locator(SCREEN).waitFor();
+      await clearToasts(page); // from the weeks just played
       await page.locator(DAZZA).tap();
       await page.locator(`${SCREEN} [data-sponsors-sit]`).tap();
       await page.locator(DIALOG).waitFor();
       const paysLine = (await page.locator(`${DIALOG} [data-sitdown-pays]`).textContent()).trim();
       if (!/\$160 a match/.test(paysLine)) rec.problems.push(`the signing step's pay reads "${paysLine}"`);
-      if (!/Chase the Ute costs 6 Electrolytes, not 8/.test(await page.locator(`${DIALOG} [data-sitdown-gives]`).textContent())) rec.problems.push('the signing step does not say what Dazza\'s gives');
+      if (!/Chase the Ute costs 6 Protein, not 8/.test(await page.locator(`${DIALOG} [data-sitdown-gives]`).textContent())) rec.problems.push('the signing step does not say what Dazza\'s gives');
       rec.problems.push(...(await reachProblems(page, DIALOG, [`${DIALOG} [data-sitdown-confirm]`, `${DIALOG} [data-sitdown-cancel]`])).map((p) => `signing confirm: ${p}`));
       // What it pays and gives show without scrolling the dialog.
       rec.problems.push(...(await page.evaluate(([dialog]) => {

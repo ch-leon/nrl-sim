@@ -86,10 +86,10 @@ export async function runOfficeUnlocks(browser) {
 
       // The dock's balance says Finance at phone landscape (it gives the word up at 620px and
       // under, where the dock's tabs need the room), and still opens Finance at 568×320.
-      const financeLabel = page.locator('.nrl-dock-statusbox').getByText('Finance', { exact: true });
+      const financeLabel = page.locator('[data-hud="money"][aria-label$="Tap for Finance"]');
       await financeLabel.waitFor({ state: 'visible' });
       await page.setViewportSize({ width: 568, height: 320 });
-      await page.locator('.nrl-dock-statusbox').tap();
+      await financeLabel.tap();
       await page.locator('[data-finance-contracts]').tap();
       await page.locator('[data-screen-key="contracts"] [data-contract-renew]').first().waitFor();
       await page.locator(SHEET_EXIT).tap();

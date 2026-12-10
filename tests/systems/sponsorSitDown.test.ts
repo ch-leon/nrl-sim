@@ -195,7 +195,7 @@ describe('a sit-down', () => {
     const mid = getState();
     expect(mid.clubLoop.snags).toBe(15);
     expect(mid.clubLoop.sponsors).toEqual({ ...start.clubLoop.sponsors, steps: { dazzasUtes: 1 }, lastSitDown: { season: start.season, elapsedIntervals: 5 } });
-    // No cash, supporters, squad, Electrolytes, Smarts or dice.
+    // No cash, supporters, squad, Protein, Electrolytes or dice.
     expect({ ...mid, clubLoop: null }).toEqual({ ...start, clubLoop: null });
     expect({ ...mid.clubLoop, snags: 0, sponsors: null }).toEqual({ ...start.clubLoop, snags: 0, sponsors: null });
     expect(validateInput(JSON.parse(JSON.stringify(mid)), mid.version)).toBeNull();

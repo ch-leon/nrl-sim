@@ -264,11 +264,11 @@ describe('paid once', () => {
   });
 });
 
-// Dummy-Half Pizza's perk (#1021, Perks): +3 Electrolytes after a win, on the matches its cash is paid.
+// Dummy-Half Pizza's perk (#1021, Perks): +3 Protein after a win, on the matches its cash is paid.
 describe('the pizza shop\'s feed', () => {
   const gained = (opts: Setup, outcome: Outcome) => { const { state, paid } = play(opts, outcome); return paid.clubLoop.electrolytes - state.clubLoop.electrolytes; };
 
-  it('a win pays 3 Electrolytes with the pizza shop\'s cash, home, away or neutral', () => {
+  it('a win pays 3 Protein with the pizza shop\'s cash, home, away or neutral', () => {
     expect(gained({ home: true }, 'win')).toBe(3);
     expect(gained({ home: false }, 'win')).toBe(3);
     expect(gained({ neutral: true }, 'win')).toBe(3);
@@ -318,13 +318,13 @@ describe('the pizza shop\'s feed', () => {
     commitMatchState(paid);
     commitMatchState(reconcileMatchIncome(getState()));
     expect(getState().clubLoop.electrolytes).toBe(state.clubLoop.electrolytes + 3);
-    // Electrolytes spent since the result are not handed back by a late commit.
+    // Protein spent since the result are not handed back by a late commit.
     loadState({ ...getState(), clubLoop: { ...getState().clubLoop, electrolytes: 1 } });
     commitMatchState(paid);
     expect(getState().clubLoop.electrolytes).toBe(1);
   });
 
-  it('committing a loss leaves the Electrolytes alone', () => {
+  it('committing a loss leaves the Protein alone', () => {
     const { state, fixture } = setup();
     const lost = settle(freezeMatchIncome(state, fixture), fixture, 'loss');
     bus.clear();
