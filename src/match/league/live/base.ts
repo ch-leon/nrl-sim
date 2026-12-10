@@ -281,7 +281,7 @@ export abstract class LiveBase {
   protected ends: 1 | -1 = 1;
   /** The side that received the opening kick-off kicks off the second half: a coin toss (Phase 3; always home before, and home then won a third of even matches). */
   protected readonly firstReceiver: Side;
-  /** A final: golden point if level at full time (N9.4); `golden` once it is being played. */
+  /** A league round or a final: golden point if level at full time (N9.4); `golden` once it is being played. */
   protected readonly goldenPoint: boolean;
   protected golden = false;
 

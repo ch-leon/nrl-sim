@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,12 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Golden point in every league round.** A league match level at full time now plays four
+  minutes of golden point, next score wins, as finals already did. Still level after that, it's
+  a draw and a point each. Rival-v-rival league results settle level scores the same way, so
+  draws are rare right across the ladder. Trials can still end level, and only finals carry
+  the FINAL tag.
 
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
