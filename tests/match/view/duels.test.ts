@@ -56,7 +56,7 @@ it('finds the first step-then-bust repeat and hears the first win when resumed f
   expect(memory.result(bust)).toBeUndefined();
 
   // The recorded pre-scrum, pre-shift replay still gives Goalby's original two wins.
-  const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+  const shiftOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
   try {
     const again = new Runner(seed => new LiveSim(home, away, seed), 3);
     const quiet = new DuelTimeline();

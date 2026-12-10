@@ -6,6 +6,7 @@ import { knockOnChance } from '../contest';
 import { legsSpeed } from '../fatigue';
 import { GAS, canSprint, paceMult } from '../gas';
 import { KICKOFF, kickoffLanding, pinnedDeep, regatherChance, type KickoffCall } from '../kickoff';
+import { CHASE } from '../chase';
 import { KICK_CONTEST, fieldingRead, grubberRace, highBall } from '../kickContest';
 import { TOUCH, exitPoint, inOwnInGoal, outOfPlay, ownLineX, touchRestartSpot } from '../touch';
 import { ROLES } from '../roles';
@@ -649,8 +650,13 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     const kd = this.dirOf(ph.kicking);
     const r1 = this.rng.next();
     // The kick-off call (#397) is the kicking side's own; its dice are drawn only when one is made.
-    const kc = ph.from === undefined && this.kickoffCall?.side === ph.kicking ? this.kickoffCall.call : null;
+    let kc = ph.from === undefined && this.kickoffCall?.side === ph.kicking ? this.kickoffCall.call : null;
     this.kickoffCall = null;
+    // A side chasing late (#651) kicks off short for the regather, unless its coach called the kick-off.
+    if (ph.from === undefined && kc === null && !this.siren) {
+      const chase = this.chaseOf(ph.kicking, FIELD_LENGTH / 2);
+      if (chase > 0 && this.rng.next() < CHASE.shortKickoff * chase) kc = 'kickoff-short';
+    }
     const land = ph.from === 'goal-line' ? null : kickoffLanding(kc, rd, r1, kicker.stats.kicking);
     const called = kc && land ? this.kickoffRoll(kc, ph.kicking, land.to, rd, r1, kicker.stats.kicking) : null;
     const to = land

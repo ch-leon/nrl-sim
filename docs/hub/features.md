@@ -70,6 +70,12 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
+  the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
+  wide, the kick-off goes short, and they tap and run rather than take a two that won't
+  catch them. The commentary tells you when someone's chasing. Your side does it too,
+  unless you have a call on, which always wins.
+
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so

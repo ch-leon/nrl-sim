@@ -98,6 +98,8 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'set-play': { word: 'PLAY!', tone: 'attack' },
   'signature-play': { word: `${POSTS_CHARGE_PLAY.short.toUpperCase()}!`, tone: 'attack' },
   'play-breaks-down': { word: 'BROKE DOWN', tone: 'neutral' },
+  // Chasing late (#651): over the half of the side that has to chase it.
+  chase: { word: 'CHASING!', tone: 'attack' },
 };
 
 /** The captain's call on a penalty (2e). */
