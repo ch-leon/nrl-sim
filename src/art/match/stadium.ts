@@ -27,7 +27,6 @@
 // the top-left: faces toward +gx (screen bottom-right) are the darker side.
 import { mix, noise2, shade } from '../pixel';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from '../../scenes/matchField';
-import { FIELD_LENGTH } from '../../match/core/field';
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
 import type { Kit } from './kit';
@@ -243,7 +242,8 @@ function snap(v: number): number {
   return Math.round(v * 64) / 64;
 }
 
-const TEN_M_LINES = Array.from({ length: FIELD_LENGTH / 10 - 1 }, (_, i) => snap(TRY_A + (i + 1) * TEN_METRES));
+/** The nine marked lines between the try lines (10 … 50 … 10, halfway among them) on every field length. */
+const TEN_M_LINES = Array.from({ length: 9 }, (_, i) => snap(TRY_A + (i + 1) * TEN_METRES));
 const HALFWAY = snap((TRY_A + TRY_B) / 2);
 
 /**

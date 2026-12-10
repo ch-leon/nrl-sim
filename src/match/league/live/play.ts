@@ -1,7 +1,7 @@
 import { controlAim, controlKickBand, controlReceiver } from '../controls';
 import { SET_TACKLES } from '../../../config';
 import { TICK_S } from '../../core/engine';
-import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, inGoal } from '../../core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, inGoal, lineM } from '../../core/field';
 import { speedOf } from '../../core/body';
 import { add, clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import type { DummyPassSnap } from '../../core/snapshot';
@@ -19,7 +19,7 @@ import { GOALS } from '../goals';
 import { PENALTY } from '../penalties';
 import { CALLS } from '../calls';
 import { bombPeak } from '../kickContest';
-import { FORTY_TWENTY_ENABLED, TOUCH, inOwnInGoal } from '../touch';
+import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_FROM_M, FORTY_TWENTY_INTO_M, TOUCH, inOwnInGoal } from '../touch';
 import { BIN } from '../sinbin';
 import { PLAYS, livePlay } from '../plays';
 import { WEATHER, puntCarry } from '../weather';
@@ -593,19 +593,19 @@ export abstract class LivePlay extends LiveKicks {
           const to = kickTarget(h.body.pos, this.dir, fb.body.pos, this.rng.next(), boot);
           return { ...punt, to: controlAim(to, aim, kickTarget(h.body.pos, this.dir, fb.body.pos, 0, boot), kickTarget(h.body.pos, this.dir, fb.body.pos, 1, boot)), receiver: this.indexOf(fb), peak: 12, ...trait };
         }
-        // Territory (2d): from his own 40 on the last he may go for the 40/20; from deep, often for touch.
+        // Territory (2d): from behind his own marked 40 on the last he may go for the 40/20; from deep, often for touch.
         const toLine = this.toLine(h);
         const lever = traitBoost(h.traits, 'bigBoot') + traitBoost(h.traits, 'playmaker');
         // The coach's 40/20 call (#396) goes for it without the roll, as far as calls.fortyTwenty.reachM goes. It is only
         // offered in reach (fortyTwentyReach); if the last carry took him out of it, it falls short and is said as the
         // kick for touch it is (in reach: the shortest roll on, touchRollM, gets it inside their 20).
         if (this.lastPlay && this.callState[this.attacking].attack === 'forty-twenty') {
-          const land = Math.max(TOUCH.fortyTwentyLandM, toLine - CALLS.fortyTwenty.reachM * boot.dist);
-          const aim = land - TOUCH.touchRollM <= 20 ? '40-20' : 'touch';
+          const land = Math.max(lineM(TOUCH.fortyTwentyLandM), toLine - CALLS.fortyTwenty.reachM * boot.dist);
+          const aim = land - TOUCH.touchRollM <= lineM(FORTY_TWENTY_INTO_M) ? '40-20' : 'touch';
           return { ...punt, to: this.touchTarget(h, land, TOUCH.fortyTwentyInsideM, boot.acc * CALLS.fortyTwenty.scatter), receiver: this.indexOf(fb), peak: 11, aim, ...trait };
         }
-        if (FORTY_TWENTY_ENABLED && this.lastPlay && toLine >= FIELD_LENGTH - 40 && this.rng.next() < TOUCH.fortyTwenty + TOUCH.fortyTwentyTrait * lever) {
-          return { ...punt, to: this.touchTarget(h, TOUCH.fortyTwentyLandM, TOUCH.fortyTwentyInsideM, boot.acc * 0.6), receiver: this.indexOf(fb), peak: 11, aim: '40-20', ...trait };
+        if (FORTY_TWENTY_ENABLED && this.lastPlay && toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M) && this.rng.next() < TOUCH.fortyTwenty + TOUCH.fortyTwentyTrait * lever) {
+          return { ...punt, to: this.touchTarget(h, lineM(TOUCH.fortyTwentyLandM), TOUCH.fortyTwentyInsideM, boot.acc * 0.6), receiver: this.indexOf(fb), peak: 11, aim: '40-20', ...trait };
         }
         if (this.rng.next() < TOUCH.findTouch[zoneOf(toLine)]) {
           const land = Math.max(toLine - 32 * boot.dist, 12);

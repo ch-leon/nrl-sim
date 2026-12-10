@@ -6,8 +6,7 @@
 // Pure: no DOM, no state.
 import { CALLS, CALL_LABEL, callIsBench, callIsDefence, callIsKickoff, callIsPenalty, type CoachCall } from '../match/league/calls';
 import { GOALS } from '../match/league/goals';
-import { FIELD_LENGTH } from '../match/core/field';
-import { FORTY_TWENTY_INTO_M } from '../match/league/touch';
+import { FORTY_TWENTY_FROM_M, FORTY_TWENTY_INTO_M } from '../match/league/touch';
 import { SET_TACKLES } from '../config';
 
 /** The top Coach's Office level (3): every call is unlocked there. */
@@ -123,7 +122,7 @@ function callWhen(call: CoachCall): string {
     case 'grubber':
       return `${late}, inside their ${CALLS.grubberInsideM}`;
     case 'forty-twenty':
-      return `${late}, behind your ${FIELD_LENGTH - CALLS.fortyTwentyFromM}, in reach of their ${FORTY_TWENTY_INTO_M}`;
+      return `${late}, behind your ${FORTY_TWENTY_FROM_M}, in reach of their ${FORTY_TWENTY_INTO_M}`;
     case 'field-goal':
       return `Last ${clock(GOALS.fieldGoalLastS)} of the match or golden point, from tackle ${tackle(GOALS.fieldGoalFromTackle)}, within ${GOALS.fieldGoalRangeM} m, ${marginWords(GOALS.fieldGoalMargin)}`;
     case 'rush':

@@ -358,7 +358,7 @@ describe('one-match boosters', () => {
   }, 30_000);
 
   it('names and uses a League final when it is the next match', async () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const state = await beforeLeagueMatch(573);
     setState({ squad: state.squad.map(p => ({ ...p, injuryRisk: 1, stats: {

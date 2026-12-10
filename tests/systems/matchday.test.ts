@@ -511,7 +511,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the edge (seed 42 now ends level at full time, so the fixture goes to golden point and the watched run does not), so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the edge (seed 42 now ends level at full time, so the fixture goes to golden point and the watched run does not), so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const seed = 42;
     const k = kickoff('hard', undefined, seed);

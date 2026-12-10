@@ -179,7 +179,7 @@ describe('the bench and the sin bin (#642)', () => {
   const away = sideSheet('A', { rating: 58 });
 
   it('seats the four reserves at kick-off, and an interchange swaps who is sitting', () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the interchange this seed contains, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the interchange this seed contains, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // Keep enough play for the existing fatigue/substitution thresholds.
     const sim = new LiveSim(home, away, 3, { length: { halves: 2, halfMinutes: 7 } });

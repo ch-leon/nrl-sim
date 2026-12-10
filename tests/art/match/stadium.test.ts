@@ -14,8 +14,8 @@ import {
   type GroundLook,
 } from '../../../src/art/match/stadium';
 import { isoProject, isoUnproject } from '../../../src/art/match/iso3d';
-import { toFieldPt } from '../../../src/match/core/field';
-import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, bonusZoneGrid, fieldOffsetX, fieldToWorldPoint, fieldWorldBounds } from '../../../src/scenes/matchField';
+import { FIELD_LENGTH, toFieldPt } from '../../../src/match/core/field';
+import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid, fieldOffsetX, fieldToWorldPoint, fieldWorldBounds } from '../../../src/scenes/matchField';
 
 /** Byte-for-byte equality of two pixel arrays. */
 function sameData(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
@@ -68,7 +68,7 @@ describe('paintBackground / paintForeground', () => {
   });
 
   it('paints grass on the field, white on the try-line and halfway', () => {
-    // 25 metres out: between the 20 and 30 m lines on every field length.
+    // 25 metres out: between two marked lines on every field length (the 20 and 30 on 100 m, the 30 and 40 on 80 m, the 40 and 50 on 60 m).
     const grass = bgAt(fieldToWorldPoint(toFieldPt({ x: 25, y: 0 }).fx, 30, off));
     expect(grass.color === PAL.line).toBe(false);
     expect((grass.color >> 8) & 0xff).toBeGreaterThan((grass.color >> 16) & 0xff); // green dominant
@@ -79,6 +79,24 @@ describe('paintBackground / paintForeground', () => {
       for (let dx = -2; dx <= 2; dx++) if (bgAt({ x: w.x + dx, y: w.y }).color === PAL.line) lines++;
     }
     expect(lines).toBeGreaterThan(30);
+  });
+
+  it('marks nine lines between the try lines on every length, a tenth of the field apart (6 m on 60 m)', () => {
+    // Field points run 0..100 try line to try line, so marked line n is at fx = n whatever the length.
+    const across = (fx: number): number => {
+      let hits = 0;
+      for (let fy = 30; fy < 70; fy += 2) {
+        const w = fieldToWorldPoint(fx, fy, off);
+        for (let dx = -2; dx <= 2; dx++) if (bgAt({ x: w.x + dx, y: w.y }).color === PAL.line) hits++;
+      }
+      return hits;
+    };
+    const marked = [10, 20, 30, 40, 50, 60, 70, 80, 90].filter((fx) => across(fx) > 10);
+    expect(marked).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    // Nothing painted halfway between them.
+    for (const fx of [5, 15, 25, 35, 45, 55, 65, 75, 85, 95]) expect(across(fx), `fx ${fx}`).toBe(0);
+    expect(TEN_METRES).toBeCloseTo((FIELD_LONG - 2 * IN_GOAL_DEPTH) / 10);
+    expect(TEN_METRES * 100 / 24).toBeCloseTo(FIELD_LENGTH / 10); // metres between lines: 6 on the 60 m default
   });
 
   // Nines (#77): the bonus zone, a lighter band between the uprights, quieter than the try line.

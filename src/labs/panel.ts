@@ -25,7 +25,7 @@ export function fieldSelectionModel(selected: FieldLength = DEFAULT_FIELD_LENGTH
     selected, label: 'Field length', applyLabel: 'Apply', wait,
     options: FIELD_LENGTHS.map(value => ({ value, label: value === DEFAULT_FIELD_LENGTH ? `${value}m (default)` : `${value}m` })),
     note: 'On this browser only; never saved as a career rule.',
-    smallPrint: 'Apply saves your progress and reloads between matches.' + (selected === 60 ? ' 40/20 is off on a 60m field.' : ''),
+    smallPrint: 'Apply saves your progress and reloads between matches. The marked lines (and the 40/20) scale with the field.',
   };
 }
 

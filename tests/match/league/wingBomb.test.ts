@@ -200,7 +200,7 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
   });
 
   it('finds both corners in ordinary seeded play without a coach call or a Lab aim', () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the corner bombs these seeds contain, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the corner bombs these seeds contain, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // Current natural kicks: Reapers/Wolves at tick 1071 on seed 19 and at 989 on seed 22.
     // The earlier high-corner clips retain the rules and tuning they were recorded with.

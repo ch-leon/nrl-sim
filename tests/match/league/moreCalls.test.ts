@@ -215,7 +215,7 @@ describe('five more calls (#396): each does what it says', () => {
   });
 
   it('40/20: the last-tackle kick is aimed at touch inside their 20, and finds it', () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the 40/20 call these seeds find, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the 40/20 call these seeds find, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     let kicks = 0;
     let inReach = 0;

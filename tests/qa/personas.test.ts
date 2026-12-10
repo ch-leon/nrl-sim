@@ -110,12 +110,13 @@ describe('AI personas (#534)', () => {
   }, 60_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
     // Chasing late (#651, engine revision 30) moved seed 7919's results (2 sit-downs, no Pizza);
-    // seed 7817 is the nearest that still plays all four.
-    const spec = { seed: 7817, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+    // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)
+    // left 7817 with two sit-downs again; 7824 is the nearest after it that plays all four.
+    const spec = { seed: 7824, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
       buildings: [{ defId: 'sponsorBoard' as const, level: 1 as const }] };
     const loop = await runLeaguePersona(spec);
@@ -123,14 +124,15 @@ describe('AI personas (#534)', () => {
     const season = loop.seasons[0]!.clubLoop!;
     // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
     // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
-    expect(season).toEqual({ supporters: 1230, snags: 14, outreachDays: 0, sitDowns: 4, sponsors: 1,
+    expect(season).toEqual({ supporters: 1200, snags: 14, // 1230 on seed 7817, 80m
+      outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });
     expect(getState().clubLoop.sponsors.steps).toEqual({ dummyHalfPizza: 2 });
     expect(12 * 7 - 2 * 15 - 2 * 20).toBe(season.snags);
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
-    expect(md).toContain('| 1230 | 14 | 0 | 4 | 1 | dazzasUtes W6 |');
+    expect(md).toContain('| 1200 | 14 | 0 | 4 | 1 | dazzasUtes W6 |'); // 1230 on seed 7817, 80m
     // Without a board there is nobody to sit down with, and Card Week has no sponsors.
     const { buildings: _buildings, ...bare } = spec;
     const none = await runLeaguePersona(bare);

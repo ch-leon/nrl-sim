@@ -132,7 +132,7 @@ describe('ordinary open-side movement', () => {
     { seed: 6, home: 'rival-mariners', away: 'rival-brumbies', release: 1796, end: 1871, dir: 1, wing: 1 },
     { seed: 11, home: 'rival-mariners', away: 'rival-swagmen', release: 2104, end: 2171, dir: 1, wing: 2 },
   ])('moves through real hands to winger $wing in balanced seed $seed toward x direction $dir', ({ seed, home, away, release, end, dir, wing }) => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the open-side shift at these ticks, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the open-side shift at these ticks, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const sheet = (id: string) => ({ ...labSheet(id, 'gen', { attack: 'balanced', defence: 'slide' }), rotation: DEFAULT_ROTATION });
     const sim = new LiveSim(sheet(home), sheet(away), seed, { energy: 1, weather: 'clear', calls: [] });

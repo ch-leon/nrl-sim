@@ -149,7 +149,7 @@ describe('kick contests in the live sim (#99)', () => {
   });
 
   it('a grubber into the in-goal is a race: the attacker can score it and the defender can ground it', () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the grubber race these seeds contain, so it plays without it.
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the grubber race these seeds contain, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     /** After LOOSE BALL! in the in-goal: who got it (a regather is the attacker, a set-start the defender), then what came of it. */
     const races = (all: readonly SimEvent[]): { scored: number; grounded: number } => {
