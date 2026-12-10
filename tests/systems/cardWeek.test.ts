@@ -7,8 +7,7 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
-import { applyTuning } from '../../src/match/league/tuning';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
@@ -1081,12 +1080,11 @@ describe('a League week with the card week on', () => {
   });
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
-    // Ball-watching (engine revision 30) changes this seed's matches; the test is about finals picks (the career now stops on a starter's injury), so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
-    activeLeague(573);
+    // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
+    activeLeague(574);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(573)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1136,9 +1134,9 @@ describe('a League week with the card week on', () => {
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 28 passes immediately on ordinary scrum exits.
-    // Revision 30 (ball-watching on by default) moves both (577 was c29b97aa…, 911 was f9175d50…).
-    [577, 'c5757b0512da9f8c8e72bf1dc0abdc1a849bea077f549b723793850ab172e44d'],
-    [911, 'bc9a058361facd3fe571838610f2b64b4de55818381aa876b8d77b7d38460c3a'],
+    // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…).
+    [577, '1fdf7f970d845bf35def055d046af494d793fc828f7188a26e5559244f6a2b83'],
+    [911, 'f10ec1010ee5b9134cfcbf35367e2c1ae41c8e19b8d3a423799cf39fffaa502c'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

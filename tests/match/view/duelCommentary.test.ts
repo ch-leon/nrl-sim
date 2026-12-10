@@ -65,7 +65,7 @@ describe('a tactic counter survives a tagged clean bust', () => {
     const { event, heard } = hear(ALL_OUT, SLIDE, 1, 2263);
     expect(event.duel).toBeTruthy();
     expect(heard).toEqual(['All-out breaks through Slide.']);
-    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 1, 2480);
       expect(old.heard).toEqual(['All-out breaks through Slide.']);
@@ -78,11 +78,12 @@ describe('a tactic counter survives a tagged clean bust', () => {
   });
 
   it('offers the counter to the voice on both second and later wins', () => {
-    const second = hear(ALL_OUT, SLIDE, 21, 7036);
+    // Chasing late (#651, engine revision 30) moved seed 21's second win at 7036; seed 1's comes at 5979.
+    const second = hear(ALL_OUT, SLIDE, 1, 5979);
     expect(second.heard).toEqual(['All-out gets through the Slide line.']);
 
     // The fourth-win fixture uses the pre-scrum and pre-shift rules.
-    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       const old = hear(ALL_OUT, SLIDE, 2, 5898);
       expect(old.heard).toEqual(['All-out finds a gap in Slide.']);

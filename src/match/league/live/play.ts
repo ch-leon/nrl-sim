@@ -6,10 +6,11 @@ import { speedOf } from '../../core/body';
 import { add, clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import type { DummyPassSnap } from '../../core/snapshot';
 import { angleFrom, stepChance, type Situation } from '../contest';
-import { PLAYERS, ROLES } from '../roles';
+import { FIVE_EIGHTH, KICKER, PLAYERS, ROLES } from '../roles';
 import { CLOSE_ATTACK_KICK_M, LONG_KICK, MAX_LAT_M, RUN_CLOSE_M, RUN_IT_CHANCE, RUN_IT_ZONE_M, WING_BOMB, bombTarget, chipTarget, chooseKick, crossFieldTarget, grubberTarget, kickTarget, longKickTarget, pickReceiver, pickReceiverWeighted, type KickChoice } from '../tactics';
 import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
+import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
 import { traitBoost } from '../../../data/traits';
 import { tiredness } from '../fatigue';
@@ -157,14 +158,17 @@ export abstract class LivePlay extends LiveKicks {
     }
     // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then.
     const forLast = called === 'grubber' || called === 'forty-twenty';
-    const early = this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const kickEarly = called === 'kick-early' && !this.lastPlay;
+    // Chasing late (#651): a half with the ball before the last may chip and chase, from anywhere.
+    const chip = own && !this.lastPlay && !kickEarly && !called && !intent && !this.scripted && this.chaseChip(h, toLine);
+    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const alternate = this.phase.kind === 'play' ? this.phase.secondKicker : undefined;
     const tookLastPass = this.lastPlay && alternate?.side === h.side && alternate.slot === h.slot
       && alternate.who === h.key && alternate.catchTick === h.catchTick && this.onField(h) && h.subFor === null;
-    if (own && (this.lastPlay || early || kickEarly) && (isKicker || tookLastPass)) {
+    if (own && (this.lastPlay || early || kickEarly || chip) && (isKicker || tookLastPass || chip)) {
       // Grubber or 40/20 (#396) sets the last-tackle kick even when it comes after his own choice, till the kick is struck.
       if (this.lastPlay && forLast) this.kickCall = called === 'grubber' ? 'grubber' : 'long';
+      else if (chip) this.kickCall = 'chip';
       else if (this.kickCall === null) {
         if (kickEarly) this.kickCall = toLine <= LIVE.earlyKickM ? (this.rng.next() < 0.6 ? 'grubber' : 'chip') : 'long';
         else if (this.lastPlay && called === 'run-it') this.kickCall = 'run';
@@ -183,6 +187,8 @@ export abstract class LivePlay extends LiveKicks {
       } else if (this.kickCall !== 'run' && (this.tick - h.catchTick >= LIVE.kickRunTicks || nearD < LIVE.engageM)) {
         this.pendingKick = this.planKick(h, this.kickCall, undefined, true);
         this.lock(h, 'kick', LIVE.kickLockTicks);
+        // A chasing side's chip (#651): he and the other half go after it.
+        if (this.kickCall === 'chip' && this.chaseOf(h.side, toLine) > 0) this.chaseChipChase(h);
         return;
       }
     }
@@ -373,6 +379,8 @@ export abstract class LivePlay extends LiveKicks {
       if (this.rng.next() >= chance + pressure * GOAL_LINE_STAND.earlyKick) return 'run';
       return this.rng.next() < 0.6 ? 'grubber' : 'chip';
     }
+    // Chasing late (#651): no kicking it away for territory.
+    if (this.chaseOf(h.side, toLine) > 0) return 'run';
     const chance = on ? earlyKickChance(plan.earlyTerritory, this.lastTackleRead(h, toLine), false) : plan.earlyTerritory;
     if (chance <= 0 || this.rng.next() >= chance) return 'run';
     return (plan.kickBias.bomb ?? 1) > 1 && this.rng.next() < 0.4 ? 'bomb' : 'long';
@@ -387,9 +395,12 @@ export abstract class LivePlay extends LiveKicks {
    */
   private callLastPlay(toLine: number, plan: AttackPlan, h: Player): 'run' | 'pass' | KickChoice {
     let longBonus = 0;
+    // Chasing late (#651): keep the ball more, and a kick is never the long one.
+    const chase = this.chaseOf(h.side, toLine);
     if (LAST_TACKLE.on > 0) {
       const read = this.lastTackleRead(h, toLine);
-      const play = chooseLastPlay(lastTackleWeights(read), this.rng.next());
+      const w = lastTackleWeights(read);
+      const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
       if (play !== 'kick') return play;
       if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
     } else {
@@ -401,7 +412,51 @@ export abstract class LivePlay extends LiveKicks {
     const closeBombWeight = WING_BOMB.on > 0 && toLine <= CLOSE_ATTACK_KICK_M
       && this.wingBombTarget(h, 0.5, bombPeak(traitBoost(h.traits, 'bigBoot')))
       ? WING_BOMB.closeWeight + pressure * GOAL_LINE_STAND.cornerBombWeight : 0;
+    if (chase > 0) return chooseKick(toLine, this.rng.next(), { ...plan.kickBias, long: 0 }, closeBombWeight, 0, CHASE.lastChip * chase);
     return chooseKick(toLine, this.rng.next(), plan.kickBias, closeBombWeight, longBonus);
+  }
+
+  /**
+   * A chasing half's chip and chase (#651): one roll the first time he has
+   * the ball on this catch, `chase.chip` × the level; the same answer after.
+   * Only the halfback and five-eighth, and only while his side chases.
+   */
+  private chaseChip(h: Player, toLine: number): boolean {
+    if (h.slot !== KICKER && h.slot !== FIVE_EIGHTH) return false;
+    const i = this.indexOf(h);
+    const done = this.chaseRoll;
+    if (done && done.idx === i && done.catchTick === h.catchTick) return done.chip;
+    const chase = this.chaseOf(h.side, toLine);
+    if (chase <= 0) return false;
+    const chip = this.rng.next() < CHASE.chip * chase;
+    this.chaseRoll = { idx: i, catchTick: h.catchTick, chip };
+    return chip;
+  }
+
+  /** The chip is in the air for his side (#651): a defender under it, he or the other half may still take it (`chase.chipRegather`). */
+  private chaseChipChase(h: Player): void {
+    const mate = this.at(h.side, h.slot === KICKER ? FIVE_EIGHTH : KICKER);
+    this.playKick = { side: h.side, edge: CHASE.chipRegather, chasers: [this.indexOf(h), ...(this.onField(mate) ? [this.indexOf(mate)] : [])] };
+  }
+
+  /**
+   * Chasing late (#651): the moment a side goes into the chase it is said, in
+   * play or at a restart (not over a try or a goal), over its halfback. Said
+   * again only after it has stopped chasing (levelled, or in front).
+   */
+  protected watchChase(): void {
+    if (CHASE.on <= 0) return;
+    const k = this.phase.kind;
+    if (k !== 'play' && k !== 'tackle' && k !== 'ruck' && k !== 'restart' && k !== 'set-piece' && k !== 'scrum') return;
+    for (const side of ['home', 'away'] as const) {
+      const now = this.chaseOf(side, FIELD_LENGTH / 2) > 0;
+      if (now && !this.chasing[side]) {
+        const behind = this.points[other(side)] - this.points[side];
+        this.emit('chase', `${this.names[side]} are ${behind} behind and chasing it`, this.kicker(side));
+        this.events[this.events.length - 1]!.detail = String(behind);
+      }
+      this.chasing[side] = now;
+    }
   }
 
   /** What the kicker reads for the last-tackle call (#650): the zone, the style, the score and the clock, his boot, the edge's pace. */
