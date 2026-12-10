@@ -7,8 +7,8 @@ import { initLeague, registerFixturesSystem } from '../../../src/systems/fixture
 import { leagueSeasonView } from '../../../src/systems/leagueSeasonView';
 import { registerPlayerMatchSystem, resumePlayerMatch } from '../../../src/systems/matchday';
 import { CARD_MOTION } from '../../../src/ui/tokens';
-import { ladderWindow, showFullTimeLadder, snapshotLadder, type FullTimeLadderRow } from '../../../src/ui/screens/fullTimeLadder';
-import { initMatchReport } from '../../../src/ui/screens/matchReport';
+import { ladderWindow, readFullTimeLadder, showFullTimeLadder, snapshotLadder, type FullTimeLadderRow } from '../../../src/ui/screens/fullTimeLadder';
+import { buildMatchReport, initMatchReport, showFullTime } from '../../../src/ui/screens/matchReport';
 import { finishMatch, leagueCareer, playSlot } from '../../helpers/clubLoopCareer';
 import { createLegacyGame } from '../../helpers/legacyGame';
 import { installCupTestHooks } from '../../helpers/openCupCareer';
@@ -146,6 +146,50 @@ describe('full-time ladder presentation', () => {
     expect(playerTag.getAttribute('aria-label')).toBe('Up 2');
   });
 
+  function showScoreCard(): HTMLElement {
+    initLeague(createLegacyGame('Cut Test', 573));
+    const state = getState();
+    const rival = state.league.clubs.find(club => club.id !== 'player')!;
+    const fixture = { round: 1, homeId: 'player', awayId: rival.id };
+    const result: Events['match:finished']['result'] = {
+      homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
+      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+    };
+    const report = buildMatchReport(result, fixture, { player: state.clubName, [rival.id]: rival.name }, null);
+    document.body.classList.add('nrl-match-active');
+    return showFullTime(report, result, fixture, {}, undefined, readFullTimeLadder(state));
+  }
+
+  it('keeps the score and actions visible for three seconds before revealing the ladder', () => {
+    const card = showScoreCard();
+    bus.emit('week:advanced', { week: 2, season: 1 });
+    expect(card.querySelector('.nrl-ft-pts')?.getAttribute('aria-label')).toBe('24 to 0');
+    expect(card.querySelector('[data-report]')).toBeTruthy();
+    expect(card.querySelector('[data-back-to-club]')).toBeTruthy();
+
+    vi.advanceTimersByTime(2999);
+    expect(card.querySelector('.nrl-ft-ladder')).toBeNull();
+    expect(card.querySelector('.nrl-ft-chips')?.textContent).not.toContain('Ladder');
+    vi.advanceTimersByTime(1);
+    expect(card.querySelector('.nrl-ft-ladder')).toBeTruthy();
+  });
+
+  it('reveals the ladder as soon as a slow round settles after the score delay', () => {
+    const card = showScoreCard();
+    vi.advanceTimersByTime(3500);
+    expect(card.querySelector('.nrl-ft-ladder')).toBeNull();
+    bus.emit('week:advanced', { week: 2, season: 1 });
+    expect(card.querySelector('.nrl-ft-ladder')).toBeTruthy();
+  });
+
+  it('does not reveal the ladder after the full-time card closes during the delay', () => {
+    const card = showScoreCard();
+    bus.emit('week:advanced', { week: 2, season: 1 });
+    card.remove();
+    vi.advanceTimersByTime(3000);
+    expect(card.querySelector('.nrl-ft-ladder')).toBeNull();
+  });
+
   it('reads the settled League interval when the report did not see kickoff', async () => {
     await leagueCareer();
     const scheduled = leagueSeasonView(getState())!.fixtures.find(match => match.stageKind === 'league'
@@ -161,6 +205,7 @@ describe('full-time ladder presentation', () => {
       expect(kickoff.match?.fixture.round).toBe(1);
       stopReport = initMatchReport();
       finishMatch(kickoff.match!);
+      vi.advanceTimersByTime(motion.scoreLead);
 
       const panel = (document.body as unknown as StubNode).querySelector('.nrl-ft-ladder')!;
       const player = panel.querySelector('[data-player]')!;
@@ -189,6 +234,7 @@ describe('full-time ladder presentation', () => {
       expect(getState().league.ladder.filter(row => row.clubId !== 'player' && row.played === 1)).toHaveLength(14);
       if (resumed) expect(resumePlayerMatch()).toBe(true);
       finishMatch(kickoff.match!);
+      vi.advanceTimersByTime(motion.scoreLead);
       const panel = (document.body as unknown as StubNode).querySelector('.nrl-ft-ladder')!;
       const player = panel.querySelector('[data-player]')!;
       expect(player.children[0]?.textContent).toBe('1');

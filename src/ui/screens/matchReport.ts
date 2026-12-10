@@ -31,6 +31,7 @@ import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/compet
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
+import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
 import { el, button, mount, openModal, closeModal, activeScreen, dialogOpen, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
@@ -450,9 +451,8 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
 }
 
 /**
- * The full-time card (3s) over the dimmed pitch. The ladder chip comes once the
- * week has finished (the rest of the round is played after the whistle); the gate
- * is this home week's, as the books took it.
+ * The full-time card over the dimmed pitch. Show the score first, then the
+ * ladder once the rest of the round settles. The gate uses the booked receipt.
  */
 export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {},
   readIncome?: () => MatchReportIncome | undefined,
@@ -544,6 +544,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
       if (box.isConnected) return;
       watch.disconnect();
       wrap.hidden = false;
+      revealLadderWhenReady();
     });
     watch.observe(getRoot(), { childList: true });
   }, { class: 'nrl-btn-outline' });
@@ -558,12 +559,22 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
 
-  // The rest of the round is played after the whistle. Wait until it settles
-  // to compare both sets of standings, even if Report was opened in the meantime.
   let offWeek: (() => void) | undefined;
+  let scoreLeadTimer: ReturnType<typeof setTimeout> | undefined;
+  let revealLadder: (() => void) | undefined;
   let ladderPlayback: ReturnType<typeof showFullTimeLadder>;
+  function revealLadderWhenReady(): void {
+    if (scoreLeadTimer !== undefined || wrap.hidden || !wrap.isConnected) return;
+    revealLadder?.();
+    revealLadder = undefined;
+  }
   if (mine && ladderBefore && ladderBefore.place > 0
     && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
+    scoreLeadTimer = setTimeout(() => {
+      scoreLeadTimer = undefined;
+      revealLadderWhenReady();
+    }, CARD_MOTION.fullTimeLadder.scoreLead);
+    // Capture the round as it settles, even if the reveal has to wait.
     offWeek = bus.on('week:advanced', () => {
       offWeek?.();
       offWeek = undefined;
@@ -572,15 +583,24 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
       if (after.place <= 0) return;
       const l = ladderPill(ladderMove(ladderBefore.place, after.place));
       ladder = l.text + (l.to ?? '');
-      ladderPlayback = showFullTimeLadder(wrap, ladderBefore.rows, after.rows, after.cut, fixture.round, clubNames(), () => {
-        const pill = chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : []));
-        chips.prepend(pill);
-        chips.hidden = false;
-        return pill;
-      });
+      const names = clubNames();
+      revealLadder = () => {
+        ladderPlayback = showFullTimeLadder(wrap, ladderBefore.rows, after.rows, after.cut, fixture.round, names, () => {
+          const pill = chip(l.tone, l.text, ...(l.to ? [el('b', { text: l.to })] : []));
+          chips.prepend(pill);
+          chips.hidden = false;
+          return pill;
+        });
+      };
+      revealLadderWhenReady();
     });
   }
-  closeWithMatch(wrap, () => { offWeek?.(); offState?.(); ladderPlayback?.dispose(); });
+  closeWithMatch(wrap, () => {
+    offWeek?.();
+    offState?.();
+    clearTimeout(scoreLeadTimer);
+    ladderPlayback?.dispose();
+  });
   return wrap;
 }
 
