@@ -945,6 +945,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | F | Fatigue and the wrestle — *shipped* | §8 |
 | F2 | Sprint and gas; legs as their ceiling — *shipped* (half-time shipped with BAK-207 2a, the bench with 2b) | §8.2 |
 | F2+ | Sprint follow-ups (kick chase, line speed on cruise, lab legs bar, stamina knobs) — *shipped* (N9.3) | §8.2, §11 |
+| N9.4 | Golden point: level at full time, 4 more minutes and the next score wins, in finals and knockouts and (since December 2026, #1202) every league round — *shipped*. A league round still level is a draw, a point each on the ladder; a final still level goes to the higher seed as before. Trials and exhibitions play none and can end level. On the cheap sim a level league round goes by a field goal to the side ahead before rounding (exactly equal stays a draw). Tuning §26, §24 | — |
 | #656 | Dummy-half darts against tired markers and a slower advance for a tired line. Tuning §10 | §8 |
 | N13.5 | A side's plan can change at half-time and after a try, by a rule the match opts into — *shipped* (off unless a side is named; N14 wires the rivals). Tuning §30 | §5 |
 | #649.1 | The weighted receiver: the pass goes to one of the near-best options by weight, not always the best — *awaiting lab sign-off*. Tuning §5 | §4.2 |
