@@ -51,7 +51,7 @@ export abstract class LiveClock extends LiveSetPlays {
       this.phase = { kind: 'half-time', t0: this.tick };
       this.considerBreak('half-time');
     } else if (this.goldenPoint && !this.golden && NINES.goldenPointMinutes > 0 && this.points.home === this.points.away) {
-      // A drawn final: golden point, the next score wins (N9.4).
+      // Level at full time: golden point, the next score wins (N9.4).
       this.emit('golden-point', `Full time: ${score} — golden point! The next score wins`);
       this.golden = true;
       this.phase = { kind: 'half-time', t0: this.tick };

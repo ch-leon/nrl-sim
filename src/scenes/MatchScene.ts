@@ -610,7 +610,7 @@ export class MatchScene extends Phaser.Scene {
         halfMinutes: NINES.halfMinutes,
         worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
         ...(mine ? { mine } : {}),
-        ...(live.goldenPoint ? { occasion: 'final' as const } : {}),
+        ...(live.knockout ? { occasion: 'final' as const } : {}),
       });
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
@@ -629,6 +629,7 @@ export class MatchScene extends Phaser.Scene {
         ...(live.aiRival ? { aiRival: live.aiRival } : {}),
         ...(live.breakRuleSides?.length ? { breakRuleSides: live.breakRuleSides } : {}),
         ...(live.goldenPoint ? { goldenPoint: true } : {}),
+        ...(live.knockout ? { knockout: true } : {}),
         ...(live.resumeAt ? { resumeAt: live.resumeAt } : {}),
         ...(live.onProgress ? { onProgress: live.onProgress } : {}),
         fixture: this.fixture,

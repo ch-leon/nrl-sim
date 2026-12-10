@@ -29,7 +29,7 @@ export const AU_RULES: MatchRules = {
   /** After the siren the half ends at the next dead ball, or after this many seconds whatever happens. */
   playOnMaxS: 60,
   /**
-   * Golden point (N9.4): a final level at full time plays on this many minutes, next score wins (0 = no golden point).
+   * Golden point (N9.4): a league round or final level at full time plays on this many minutes, next score wins (0 = no golden point).
    * Was 5 of an 18-minute match. 5 × 7/9 ≈ 3.9; 4 keeps that share of a 14-minute match (4/14 against 5/18).
    */
   goldenPointMinutes: 4,
