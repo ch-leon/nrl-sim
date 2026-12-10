@@ -526,3 +526,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261210-070555-field60-fortytwenty-sweep-2 | field60-fortytwenty-sweep-2 | cab91da2 (uncommitted changes) | claude/field-60-default | [report](runs/20261210-070555-field60-fortytwenty-sweep-2/report.md) |
 | 20261210-081846-standard | standard | 5ace712 | main | [report](runs/20261210-081846-standard/report.md) |
 | 20261210-082211-ball-watching | ball-watching | bff68de3 | claude/exciting-ardinghelli-b029af | [report](runs/20261210-082211-ball-watching/report.md) |
+| 20261210-083230-ball-watching-confirm | ball-watching-confirm | bff68de3 | claude/exciting-ardinghelli-b029af | [report](runs/20261210-083230-ball-watching-confirm/report.md) |
