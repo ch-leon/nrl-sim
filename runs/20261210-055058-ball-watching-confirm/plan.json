@@ -1,0 +1,72 @@
+{
+  "name": "ball-watching-confirm",
+  "description": "#1203: at lapse.chance 0.35, does ball-watching leave a 20-point gap (70 v 50), an even match and the Normal player's win rate where they were? 600 seeds, both ways round, so the win shares are over 1200 matches a row.",
+  "seeds": 600,
+  "seedStart": 2001,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "70 v 50",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "Normal: player v rival",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "squad": "player",
+        "difficulty": "normal"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    },
+    {
+      "name": "Hard: player v rival",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "squad": "player",
+        "difficulty": "hard"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "hard"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "on 0.2",
+      "tuning": {
+        "lapse.on": 1,
+        "lapse.chance": 0.2
+      }
+    },
+    {
+      "name": "on 0.35",
+      "tuning": {
+        "lapse.on": 1,
+        "lapse.chance": 0.35
+      }
+    }
+  ]
+}
