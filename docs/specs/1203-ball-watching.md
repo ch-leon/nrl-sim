@@ -116,36 +116,40 @@ Commentary lines (tone: `docs/hub/tone.md`), picked like any other key:
 
 ## Measurement
 
-Runs on the `balance-log` branch, whole matches (two 2.5-minute halves), counts
-for both sides together, `*` = beyond luck (over two standard errors):
+Runs on the `balance-log` branch, whole matches (two 2.5-minute halves) on the 80 m
+field with chasing late on (current main), counts for both sides together. Each row
+was compared with the 0.35 row; `*` on a 0.35 row = differs from off beyond luck
+(over two standard errors).
 
-- `20261210-054532-ball-watching`: 200 matches a row, `lapse.chance` swept.
-- `20261210-055058-ball-watching-confirm`: 600 seeds both ways round (1200 matches a
+- `20261210-082211-ball-watching`: 200 matches a row, `lapse.chance` swept.
+- `20261210-083230-ball-watching-confirm`: 600 seeds both ways round (1200 matches a
   row) for the win rates.
-- `20261210-052808-ball-watching`: the third build (see above), kept as the null result.
+- Before chasing late landed: `20261210-054532-ball-watching` and
+  `20261210-055058-ball-watching-confirm` (the same two plans, the same story), and
+  `20261210-052808-ball-watching`, the third build (see above), kept as the null result.
 
 | Matchup | Variant | Line breaks | Tries | Points | Lapses | BALL WATCHING! | of those: line break / try | Home win (drawn) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| even 60 v 60 | off | 5.7 | 1.8 | 9.8 | 0 | 0 | 0 / 0 | 48% (14%) |
-| | 0.2 | 5.8 | 1.9 | 10.2 | 1.0 | 0.2 | 0.1 / 0.0 | 47% (10%) |
-| | **0.35** | 5.8 | 1.8 | 9.6 | 1.8 | 0.4 | 0.2 / 0.0 | 46% (10%) |
-| | 0.5 | 5.9 | 1.9 | 9.9 | 2.5 | 0.5 | 0.2 / 0.0 | 44% (12%) |
-| average v footy IQ 30 line | off | 6.3 | 2.2 | 11.8 | 0 | 0 | 0 / 0 | 43% (11%) |
-| | 0.2 | 6.7 | 2.2 | 11.6 | 6.2 | 2.4 | 0.9 / 0.2 | 48% (14%) |
-| | **0.35** | 6.8* | 2.4 | 12.5 | 10.3 | 4.1 | 1.5 / 0.3 | 54% (9%) |
-| | 0.5 | 6.8* | 2.5 | 13.2* | 14.9 | 5.7 | 2.0 / 0.5 | 49% (9%) |
-| average v footy IQ 80 line | off | 5.2 | 1.7 | 9.4 | 0 | 0 | 0 / 0 | 37% (21%) |
-| | **0.35** | 5.2 | 1.8 | 9.5 | 0.0 | 0 | 0 / 0 | 37% (21%) |
-| footy IQ 30 v footy IQ 30 | off | 6.8 | 2.3 | 12.2 | 0 | 0 | 0 / 0 | 47% (14%) |
-| | 0.2 | 7.9* | 2.7* | 14.5* | 14.9 | 7.2 | 2.6 / 0.6 | 44% (10%) |
-| | **0.35** | 8.5* | 3.0* | 15.6* | 24.3 | 11.6 | 4.1 / 0.9 | 41% (12%) |
-| | 0.5 | 8.4* | 3.0* | 15.8* | 33.5 | 15.0 | 5.3 / 1.0 | 47% (5%) |
-| 70 v 50 | off | 6.0 | 2.2 | 11.8 | 0 | 0 | 0 / 0 | 59% (14%) |
-| | **0.35** | 5.8 | 2.2 | 11.9 | 1.9 | 0.4 | 0.1 / 0.0 | 64% (9%) |
-| Normal: player v rival | off | 3.1 | 1.9 | 10.0 | 0 | 0 | 0 / 0 | 49% (17%) |
-| | **0.35** | 3.5 | 2.1* | 11.6* | 4.0 | 0.9 | 0.2 / 0.1 | 46% (17%) |
-| Normal: rival v player | off | 3.4 | 1.8 | 9.8 | 0 | 0 | 0 / 0 | 37% (17%) |
-| | **0.35** | 3.4 | 2.0 | 10.7 | 4.0 | 0.8 | 0.2 / 0.1 | 36% (12%) |
+| even 60 v 60 | off | 5.5 | 1.9 | 9.9 | 0 | 0 | 0 / 0 | 50% (11%) |
+| | 0.2 | 5.5 | 1.9 | 9.9 | 1.0 | 0.2 | 0.1 / 0.0 | 49% (9%) |
+| | **0.35** | 5.5 | 1.9 | 9.9 | 1.7 | 0.4 | 0.1 / 0.0 | 46% (10%) |
+| | 0.5 | 5.8 | 2.0 | 10.6 | 2.5 | 0.6 | 0.3 / 0.0 | 44% (13%) |
+| average v footy IQ 30 line | off | 6.3 | 2.3 | 12.4 | 0 | 0 | 0 / 0 | 48% (8%) |
+| | 0.2 | 6.6 | 2.4 | 12.5 | 6.2 | 2.5 | 0.9 / 0.2 | 48% (14%) |
+| | **0.35** | 6.7* | 2.5 | 13.1 | 10.4 | 4.1 | 1.5 / 0.3 | 49% (8%) |
+| | 0.5 | 6.7 | 2.5 | 13.8 | 14.9 | 5.6 | 2.0 / 0.5 | 49% (12%) |
+| average v footy IQ 80 line | off | 5.1 | 1.7 | 9.2 | 0 | 0 | 0 / 0 | 40% (15%) |
+| | **0.35** | 5.1 | 1.7 | 9.2 | 0.0 | 0 | 0 / 0 | 40% (14%) |
+| footy IQ 30 v footy IQ 30 | off | 6.6 | 2.3 | 12.4 | 0 | 0 | 0 / 0 | 48% (12%) |
+| | 0.2 | 7.8 | 2.8 | 14.6 | 15.0 | 7.1 | 2.6 / 0.6 | 39% (11%) |
+| | **0.35** | 8.6* | 3.1* | 16.0* | 24.3 | 11.6 | 4.0 / 0.9 | 50% (8%) |
+| | 0.5 | 8.2 | 3.1 | 16.6 | 33.4 | 15.1 | 5.1 / 1.1 | 46% (6%) |
+| 70 v 50 | off | 5.9 | 2.3 | 12.4 | 0 | 0 | 0 / 0 | 55% (13%) |
+| | **0.35** | 5.8 | 2.3 | 12.5 | 1.9 | 0.5 | 0.2 / 0.1 | 60% (10%) |
+| Normal: player v rival | off | 3.1 | 1.9 | 10.0 | 0 | 0 | 0 / 0 | 47% (17%) |
+| | **0.35** | 3.3 | 2.0 | 10.7 | 4.0 | 0.9 | 0.2 / 0.1 | 48% (14%) |
+| Normal: rival v player | off | 3.5 | 1.9 | 10.1 | 0 | 0 | 0 / 0 | 40% (13%) |
+| | **0.35** | 3.4 | 2.0 | 10.8 | 4.0 | 0.8 | 0.2 / 0.1 | 37% (11%) |
 
 A flat footy IQ 30 side against a flat 60 side plays at about 42 on the day, because
 the rating spread keeps a fifth of the gap between two sides (tuning §19). The
@@ -155,22 +159,24 @@ Win rates over 1200 matches a row (the confirmation run):
 
 | Matchup | off | 0.2 | 0.35 |
 |---|---:|---:|---:|
-| 70 v 50, the 70 side wins | 63.2% | 61.8% | 61.4% |
-| even 60 v 60, home wins | 43.4% | 43.5% | 43.1% |
-| Normal, the player wins | 47.3% | 45.8% | 47.7% |
-| Hard, the player wins | 46.2% | 46.8% | 44.5% |
-| average v footy IQ 30 line, the average side wins (400 matches, the sweep run) | 43.0% | 50.0% | 51.5% |
+| 70 v 50, the 70 side wins | 64.1% | 62.6% | 62.0% |
+| even 60 v 60, home wins | 43.8% | 43.6% | 43.4% |
+| Normal, the player wins | 47.7% | 46.1% | 48.7% |
+| Hard, the player wins | 45.8% | 46.1% | 44.2% |
+| average v footy IQ 30 line, the average side wins (400 matches, the sweep run) | 46.3% | 49.3% | 47.5% |
 
 **Default: on, `lapse.chance` 0.35.** It is the lowest value at which a footy IQ 30
 line leaks the most (0.5 adds lapses but no more tries). Two footy IQ 30 sides score
-30% more tries (2.3 to 3.0) and make a quarter more line breaks. An even 60 v 60
+a third more tries (2.3 to 3.1) and make 30% more line breaks. An even 60 v 60
 match gets under two lapses and one BALL WATCHING! every two or three matches, with
 no count moving beyond luck. A footy IQ 80 line never lapses. A 20-point rating gap
 is no more lopsided and the Normal and Hard win rates stay inside luck.
 
-What it does not do: lift scoring much in an ordinary fixture. Player v rival on
-Normal gains 0.1 to 0.3 tries a match across the runs. It makes footy IQ count in defence; it
-is not the lever for more points across the board.
+What it does not do: lift scoring much in an ordinary fixture, or by itself win
+matches. Player v rival on Normal gains at most 0.1 tries a match, and the average
+side's win share against a footy IQ 30 line (which plays at about 42) does not move
+beyond luck. It makes footy IQ count in defence; it is not the lever for more points
+across the board.
 
 ## Sign-off
 
