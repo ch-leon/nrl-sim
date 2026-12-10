@@ -2,7 +2,7 @@
 // energy drains with running and contact and costs pace and contest odds;
 // a held tackle is a wrestle whose length sets the play-the-ball; more men
 // end it sooner; a carrier with fight left when the grip goes is through.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
 import {
@@ -229,6 +229,8 @@ describe('legs and the wrestle in the live sim', () => {
     }
   });
   it('a held tackle is a wrestle: the bar runs down, more men end it sooner, and the tackle comes when he is held', () => {
+    // Ball-watching (engine revision 30) changes this seed's matches; the test is about wrestle length (seed 6 now has a try-saver tackle, which ends no wrestle), so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const lengths: Record<number, number[]> = { 1: [], 2: [], 3: [] };
     let bad = 0;
     // Six seeds: an offload ends some wrestles too (Phase 3), and the sample needs 80 plain tackles.

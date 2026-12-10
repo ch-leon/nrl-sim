@@ -7,7 +7,8 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
@@ -1080,6 +1081,8 @@ describe('a League week with the card week on', () => {
   });
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
+    // Ball-watching (engine revision 30) changes this seed's matches; the test is about finals picks (the career now stops on a starter's injury), so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     activeLeague(573);
     const s = getState();
     setState({
@@ -1133,8 +1136,9 @@ describe('a League week with the card week on', () => {
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 28 passes immediately on ordinary scrum exits.
-    [577, 'c29b97aaa0b4be084029a4072fb8deadfa1314b52c4d9d16f6f36ca8bbe13b3b'],
-    [911, 'f9175d50e3eb09a0762b622a471953e37f202e848268d24eb8737a0ea8c948bf'],
+    // Revision 30 (ball-watching on by default) moves both (577 was c29b97aa…, 911 was f9175d50…).
+    [577, 'c5757b0512da9f8c8e72bf1dc0abdc1a849bea077f549b723793850ab172e44d'],
+    [911, 'bc9a058361facd3fe571838610f2b64b4de55818381aa876b8d77b7d38460c3a'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

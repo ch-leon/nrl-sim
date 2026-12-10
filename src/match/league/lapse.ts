@@ -4,12 +4,13 @@ import { clamp } from '../core/vec';
  * Ball-watching (#1203, BAK-208 §5.2): when an attacker catches an ordinary pass
  * in open play, the line defender marking him can be caught watching the ball.
  * He comes up with the line but drifts in toward where the pass came from, off
- * his man, and is late to react; the carrier runs at the hole. Overridable as
- * `lapse.*`; `on: 0` draws nothing and changes nothing.
+ * his man; the line still counts him on his man but he makes no tackle, and the
+ * carrier runs at the hole. Overridable as `lapse.*`; `on: 0` draws nothing and
+ * changes nothing.
  */
 export const LAPSE = {
-  on: 0,
-  chance: 0.06,
+  on: 1,
+  chance: 0.35,
   iqSafe: 70,
   iqSpan: 40,
   curve: 2,

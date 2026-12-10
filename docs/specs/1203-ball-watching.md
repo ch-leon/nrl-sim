@@ -55,7 +55,7 @@ a defender read the game like a duller one. A man at or above `lapse.iqSafe` on
 fresh legs never lapses.
 
 - **Chance** per catch in front of him: `lapse.chance × shortfall ^ lapse.curve`.
-  The curve is steep on purpose. With the provisional numbers a footy IQ 60 man has
+  The curve is steep on purpose. At the defaults a footy IQ 60 man has
   one sixteenth of the chance of a footy IQ 30 man.
 - **Size**: how long he is caught and how far he drifts in both scale with the same
   shortfall: `lapse.ticks × (lapse.sizeFloor + (1 − lapse.sizeFloor) × shortfall)` ticks
@@ -100,12 +100,10 @@ Commentary lines (tone: `docs/hub/tone.md`), picked like any other key:
 
 ## Knobs (`src/match/league/lapse.ts`, group `lapse`)
 
-Provisional until the measurement in this ticket picks the defaults.
-
-| Knob | Provisional | Meaning |
+| Knob | Default | Meaning |
 |---|---:|---|
-| `lapse.on` | 0 | 1 turns the mechanic on. 0 draws nothing and changes nothing. |
-| `lapse.chance` | 0.06 | Chance per catch in front of a marker at full shortfall. The main strength knob. |
+| `lapse.on` | 1 | 0 turns the mechanic off: it draws nothing and changes nothing. |
+| `lapse.chance` | 0.35 | Chance per catch in front of a marker at full shortfall. The main strength knob. |
 | `lapse.iqSafe` | 70 | Footy IQ at or above which a fresh defender never lapses. |
 | `lapse.iqSpan` | 40 | Footy IQ points below `iqSafe` for full shortfall (so 30 is full). |
 | `lapse.curve` | 2 | Power on the shortfall for the chance. Higher spares average IQ more. |
@@ -118,20 +116,65 @@ Provisional until the measurement in this ticket picks the defaults.
 
 ## Measurement
 
-Plan `balance/plans/experiments/<date>-ball-watching.json` (the plan and its report
-are kept on the `balance-log` branch). Scenarios: even 60 v 60; footy IQ 30 defence
-against an average side; footy IQ 80 defence; 70 v 50; player v rival (Normal), both
-ways round. Variants: baseline (off) and `lapse.chance` swept with `lapse.on: 1`.
-Report tries, line breaks, points, home win and draws per row, plus `lapses`,
-`lapseBreaks` and `lapseTries`.
+Runs on the `balance-log` branch, whole matches (two 2.5-minute halves), counts
+for both sides together, `*` = beyond luck (over two standard errors):
 
-Pick the largest chance at which: even 60 v 60 stays inside the §7 bands; 70 v 50
-is not starred as more lopsided; the footy IQ 30 line's line breaks and tries
-conceded are starred up; and the footy IQ 80 row does not move.
+- `20261210-054532-ball-watching`: 200 matches a row, `lapse.chance` swept.
+- `20261210-055058-ball-watching-confirm`: 600 seeds both ways round (1200 matches a
+  row) for the win rates.
+- `20261210-052808-ball-watching`: the third build (see above), kept as the null result.
+
+| Matchup | Variant | Line breaks | Tries | Points | Lapses | BALL WATCHING! | of those: line break / try | Home win (drawn) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| even 60 v 60 | off | 5.7 | 1.8 | 9.8 | 0 | 0 | 0 / 0 | 48% (14%) |
+| | 0.2 | 5.8 | 1.9 | 10.2 | 1.0 | 0.2 | 0.1 / 0.0 | 47% (10%) |
+| | **0.35** | 5.8 | 1.8 | 9.6 | 1.8 | 0.4 | 0.2 / 0.0 | 46% (10%) |
+| | 0.5 | 5.9 | 1.9 | 9.9 | 2.5 | 0.5 | 0.2 / 0.0 | 44% (12%) |
+| average v footy IQ 30 line | off | 6.3 | 2.2 | 11.8 | 0 | 0 | 0 / 0 | 43% (11%) |
+| | 0.2 | 6.7 | 2.2 | 11.6 | 6.2 | 2.4 | 0.9 / 0.2 | 48% (14%) |
+| | **0.35** | 6.8* | 2.4 | 12.5 | 10.3 | 4.1 | 1.5 / 0.3 | 54% (9%) |
+| | 0.5 | 6.8* | 2.5 | 13.2* | 14.9 | 5.7 | 2.0 / 0.5 | 49% (9%) |
+| average v footy IQ 80 line | off | 5.2 | 1.7 | 9.4 | 0 | 0 | 0 / 0 | 37% (21%) |
+| | **0.35** | 5.2 | 1.8 | 9.5 | 0.0 | 0 | 0 / 0 | 37% (21%) |
+| footy IQ 30 v footy IQ 30 | off | 6.8 | 2.3 | 12.2 | 0 | 0 | 0 / 0 | 47% (14%) |
+| | 0.2 | 7.9* | 2.7* | 14.5* | 14.9 | 7.2 | 2.6 / 0.6 | 44% (10%) |
+| | **0.35** | 8.5* | 3.0* | 15.6* | 24.3 | 11.6 | 4.1 / 0.9 | 41% (12%) |
+| | 0.5 | 8.4* | 3.0* | 15.8* | 33.5 | 15.0 | 5.3 / 1.0 | 47% (5%) |
+| 70 v 50 | off | 6.0 | 2.2 | 11.8 | 0 | 0 | 0 / 0 | 59% (14%) |
+| | **0.35** | 5.8 | 2.2 | 11.9 | 1.9 | 0.4 | 0.1 / 0.0 | 64% (9%) |
+| Normal: player v rival | off | 3.1 | 1.9 | 10.0 | 0 | 0 | 0 / 0 | 49% (17%) |
+| | **0.35** | 3.5 | 2.1* | 11.6* | 4.0 | 0.9 | 0.2 / 0.1 | 46% (17%) |
+| Normal: rival v player | off | 3.4 | 1.8 | 9.8 | 0 | 0 | 0 / 0 | 37% (17%) |
+| | **0.35** | 3.4 | 2.0 | 10.7 | 4.0 | 0.8 | 0.2 / 0.1 | 36% (12%) |
+
+A flat footy IQ 30 side against a flat 60 side plays at about 42 on the day, because
+the rating spread keeps a fifth of the gap between two sides (tuning §19). The
+30 v 30 row is the mechanic at full strength.
+
+Win rates over 1200 matches a row (the confirmation run):
+
+| Matchup | off | 0.2 | 0.35 |
+|---|---:|---:|---:|
+| 70 v 50, the 70 side wins | 63.2% | 61.8% | 61.4% |
+| even 60 v 60, home wins | 43.4% | 43.5% | 43.1% |
+| Normal, the player wins | 47.3% | 45.8% | 47.7% |
+| Hard, the player wins | 46.2% | 46.8% | 44.5% |
+| average v footy IQ 30 line, the average side wins (400 matches, the sweep run) | 43.0% | 50.0% | 51.5% |
+
+**Default: on, `lapse.chance` 0.35.** It is the lowest value at which a footy IQ 30
+line leaks the most (0.5 adds lapses but no more tries). Two footy IQ 30 sides score
+30% more tries (2.3 to 3.0) and make a quarter more line breaks. An even 60 v 60
+match gets under two lapses and one BALL WATCHING! every two or three matches, with
+no count moving beyond luck. A footy IQ 80 line never lapses. A 20-point rating gap
+is no more lopsided and the Normal and Hard win rates stay inside luck.
+
+What it does not do: lift scoring much in an ordinary fixture. Player v rival on
+Normal gains 0.1 to 0.3 tries a match across the runs. It makes footy IQ count in defence; it
+is not the lever for more points across the board.
 
 ## Sign-off
 
-Lab: `/#lab?knobs=lapse.on:1` with a low footy IQ side defending. Watch for a
+Lab: `/#lab?home=rival-larrikins&away=rival-brollys` (two low footy IQ clubs; add `&knobs=lapse.on:0` to play the same match without it). Watch for a
 defender drifting in off his man as the pass arrives, the runner going straight at
 the spot he left, the BALL WATCHING! pop-up over the defender as the runner goes
 through, and the break that follows.

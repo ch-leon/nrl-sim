@@ -54,7 +54,7 @@ poses.
 | **Speed** | Top (sprint) speed, acceleration, chase, the burst after a break |
 | **Strength** | Winning contact both ways: busting, driving back, holding |
 | **Skill** | Execution: passing, catching, offloading, kicking accuracy, footwork |
-| **Footy IQ** | Decisions: when to pass or kick, running the right line, defensive positioning and intercept angles, cover defence; a low footy IQ (or tired) line defender can be caught ball-watching when the ball goes to his man (#1203, §5.2, off by default) |
+| **Footy IQ** | Decisions: when to pass or kick, running the right line, defensive positioning and intercept angles, cover defence; a low footy IQ (or tired) line defender can be caught ball-watching when the ball goes to his man (#1203, §5.2) |
 | **Stamina** | How fast fatigue sets in (§8); tired players lose speed and contest odds. With F2, also how long a player can sprint and how fast he gets his gas back (§8.2) |
 
 Derived (not stored): **Footwork** = (Speed + Skill) / 2 for steps; **Defence** =
@@ -614,8 +614,8 @@ himself (no pass or dummy at the line) until he is level with the man. When he g
 level within 4 m of the hole the man is caught out: BALL WATCHING!. The break itself
 goes through the ordinary carry, step and tackle contest; a lapse adds no bust
 chance of its own. It ends early if the carrier passes or loses the ball, or at a
-tackle or stoppage. Off by default (`lapse.on`); with it
-off nothing is drawn and every match is as it was. Tuning: Ball-watching.
+tackle or stoppage. On by default; `lapse.on: 0` turns it off, and with it off
+nothing is drawn and every match is as it was before it. Tuning: Ball-watching.
 
 ### 5.3 Who plays what
 Rivals' styles follow from the nine they field (N11, tuning reference §28): a half with Big
@@ -983,7 +983,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
-| #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (off by default: lapse.on). Tuning: Ball-watching | §5.2 |
+| #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

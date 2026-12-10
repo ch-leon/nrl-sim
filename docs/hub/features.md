@@ -70,13 +70,12 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Ball-watching (off for now).** When the ball goes to his man, a low footy IQ or tired
+- **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
   from, off his man; his mates still think he has his man, and he can't make a tackle
   until he wakes up. The carrier runs straight at
   the hole; get level with him there and BALL WATCHING! goes up over him and the commentator
-  names him. It is off until it is
-  measured and signed off in the lab (`#lab?knobs=lapse.on:1`).
+  names him. To watch a match without it, turn it off in the lab (`#lab?knobs=lapse.on:0`).
   (#1203, [spec](../specs/1203-ball-watching.md))
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's

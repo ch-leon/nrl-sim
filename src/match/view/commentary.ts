@@ -150,6 +150,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     "{player} switched off. On the video Monday!",
     "Straight at {player}. Never saw it coming.",
   ],
+  // The start is never said (said() drops it); these lines only keep every emitted kind covered.
+  lapse: ['{player} is watching the ball.', '{player} has switched off.', '{player} is off his man.'],
   'big-hit': ['{player} smashes him backwards!', 'Big hit from {player}!', '{player} drives him back in the tackle!', 'Huge shot from {player}!', '{player} flattens him!', 'Bone-rattling hit from {player}!'],
   // Held up over the line (#652): {player} is the first man in the tackle, {team} the side that held out.
   'held-up': ['Held up! {player} gets under the ball.', '{player} holds him up — no try!', 'Held up over the line! {team} survive.', "Held up! {player} won't let him ground it."],

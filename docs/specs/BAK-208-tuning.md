@@ -2146,8 +2146,9 @@ tackle or any stoppage, or when the man is locked or goes off. A carrier who get
 level with him within `channelM` of the hole catches him out (`lapse` event, detail
 `caught`: BALL WATCHING!).
 
-**Off by default.** `lapse.on: 0` makes no draw and changes nothing: every seed and
-pin stays as it was. **Its own dice:** the draw comes from a second stream seeded
+**On by default** (recovery engine revision 30). `lapse.on: 0` makes no draw and
+changes nothing: with it off, the event stream matches the previous engine (revision
+29), and `lapse.on:0` in the lab address plays the match without it. **Its own dice:** the draw comes from a second stream seeded
 from the match seed (`LAPSE_SEED_MIX`), never the match's main stream, so a match
 in which nobody lapses is the same match, tick for tick, as with it off.
 
@@ -2156,8 +2157,8 @@ kick-off, so a footy IQ 30 side against a 60 side plays at about 42 (shortfall 0
 
 | Knob | Default | Meaning |
 |---|---:|---|
-| `lapse.on` | 0 | 1 turns the mechanic on. 0 draws nothing and changes nothing. |
-| `lapse.chance` | 0.06 | Chance at full shortfall when the ball goes to his man. The main strength knob. |
+| `lapse.on` | 1 | 0 turns the mechanic off: no draw and no change (the previous engine, revision 29). `lapse.on:0` in the lab address plays the match without it. |
+| `lapse.chance` | 0.35 | Chance at full shortfall when the ball goes to his man. The main strength knob. |
 | `lapse.iqSafe` | 70 | Footy IQ at or above which a fresh defender never lapses. |
 | `lapse.iqSpan` | 40 | Footy IQ points below `iqSafe` for full shortfall (so 30 is full). |
 | `lapse.curve` | 2 | Power on the shortfall for the chance. Higher spares average IQ more (footy IQ 60 has 1/16 of footy IQ 30's chance at 2). |

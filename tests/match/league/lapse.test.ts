@@ -140,19 +140,20 @@ describe('ball-watching: chance and size', () => {
 
 describe('ball-watching off', () => {
   it('draws nothing and leaves the match as it was', () => {
+    tune({ 'lapse.on': 0 });
     const sim = new LapseSim(7, { rating: 60 }, IQ30);
     const events = play(sim, () => expect(sim.watching).toBeNull());
     expect(events.some(e => e.kind === 'lapse')).toBe(false);
     expect(sim.draws).toBe(0);
     // Every other lapse knob may move: off is still off, the match the same.
-    tune({ 'lapse.chance': 1, 'lapse.iqSafe': 100, 'lapse.markM': 70 });
+    tune({ 'lapse.on': 0, 'lapse.chance': 1, 'lapse.iqSafe': 100, 'lapse.markM': 70 });
     const moved = new LapseSim(7, { rating: 60 }, IQ30);
     expect(play(moved)).toEqual(events);
     expect(moved.draws).toBe(0);
   });
 
   it('rolls nothing at a catch', () => {
-    tune({ 'lapse.chance': 1 });
+    tune({ 'lapse.on': 0, 'lapse.chance': 1 });
     const { sim, passer, r, d } = setUp();
     sim.throwTo(passer, r);
     expect(sim.watching).toBeNull();

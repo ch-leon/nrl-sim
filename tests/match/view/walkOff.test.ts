@@ -54,11 +54,12 @@ function decidedGolden(snaps: Snapshot[]): boolean {
 }
 
 function play(): Snapshot[] {
-  const restore = applyTuning({ 'bench.impact.on': 0 });
+  // Ball-watching (engine revision 30) is held off too, so seed 11 is still the decided golden-point match.
+  const restore = applyTuning({ 'lapse.on': 0, 'bench.impact.on': 0 });
   try {
     const snaps = goldenSnaps(11);
     if (!decidedGolden(snaps)) throw new Error('seed 11 is not a decided golden-point match');
-    const shiftOff = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       if (!decidedGolden(goldenSnaps(103))) throw new Error('seed 103 is not a decided golden-point match with the shift off');
       const old = applyTuning({ 'live.dummyChance': 0 });

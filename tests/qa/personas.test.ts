@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { readFileSync } from 'node:fs';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { stubLocalStorage } from '../commercial/memStorage';
@@ -109,6 +110,8 @@ describe('AI personas (#534)', () => {
   }, 60_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
+    // Ball-watching (engine revision 30) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
     const spec = { seed: 7919, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
