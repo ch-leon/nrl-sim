@@ -79,8 +79,7 @@ difficulties, starter/bench/reserve, age/traits/facilities and automatic/manual
 spending. Compare actual receipts, appearance/training XP, legal cover, finances,
 clock counts and ceilings. Label controlled terminal outcomes separately.
 
-Update `docs/hub/features.md`, roadmap, competition plan, issue and canonical
-Notion with verified status. Broader #582 balance remains open. Run typecheck,
+Update `docs/hub/features.md`, roadmap, competition plan, issue and career spec with verified status. Broader #582 balance remains open. Run typecheck,
 full Vitest and production build. Resolve independent Claude findings, open one
 PR with evidence and checker verdict, and run required CI/WebKit and full QA.
 Merge only after all required checks and independent approval; verify deployed

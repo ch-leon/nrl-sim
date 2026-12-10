@@ -7,6 +7,9 @@ every pixel of art generated in code.
 **Play it:** https://ch-leon.github.io/nrl-sim/ (deployed from `main`; installable
 as an app from the browser's share / install menu)
 
+**Project docs:** Start at the [project hub](docs/hub/README.md) for the roadmap,
+current features, decisions and project library.
+
 ## Develop
 
 ```bash

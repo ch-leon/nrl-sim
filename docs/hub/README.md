@@ -1,10 +1,9 @@
 # Project hub
 
-Last updated: 2026-12-02
+Last updated: 2026-12-10
 
-The hub is the one place Leon and every agent read to see what NRL Sim is, what's
-in it and what's next. Each page is short and plain. Anything not decided yet is
-marked **Open** with its question.
+Start here for NRL Sim's product direction, current game and upcoming work.
+Project documentation and decisions live in this repository.
 
 - [Overview](overview.md): what the game is, who it's for, how to play it and where
   things stand.
@@ -15,10 +14,21 @@ marked **Open** with its question.
 
 - [Tone](tone.md): the game's voice, what's in, what's out (gambling and paid
   chance), and the ratings target.
+- [Project library](../project/README.md) for design history, the decision log,
+  game content, research, playtesting and delivery records.
+- [Deployment and release guide](../deployment.md) for sites, tags, verification
+  and rollback.
+- [Project maintenance](../project/maintenance.md) for where to record decisions,
+  keep the hub current and put review evidence.
+
+Live work is tracked in the repository's [issues](https://github.com/ch-leon/nrl-sim/issues)
+and [pull requests](https://github.com/ch-leon/nrl-sim/pulls). For the current
+deployment and checks, use [GitHub Actions](https://github.com/ch-leon/nrl-sim/actions)
+and the build's title-screen SHA.
 
 ## Keeping it current
 
-Update features.md and roadmap.md in the same PR as the change. A PR that changes
-the game adds a line to features.md's **Recently added** (and moves or removes its
-roadmap line if it had one). Every claim should trace to the repo, a merged PR, an
-open issue or a decision Leon has written down; link the PR, not a ticket number.
+Update the affected spec and hub pages in the same PR as the change. Add game
+changes to **Recently added**, reconcile the roadmap when relevant, and link the
+PR, issue or dated decision that supports the claim. Mark questions awaiting a
+decision **Open**.
