@@ -6,7 +6,7 @@
 // sim what it would refuse never moves the match.
 // The penalty and 40/20 seeds were chosen on the 100m field.
 import '../../helpers/onField100';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -186,7 +186,7 @@ describe('five more calls (#396): when the sim takes them', () => {
     tap.awardHomePenalty();
     expect(tap.callRefusal('away', 'tap-go')).not.toBeNull();
     expect(tap.callRefusal('home', 'tap-go')).toBeNull();
-    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
       for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) {
@@ -215,6 +215,8 @@ describe('five more calls (#396): each does what it says', () => {
   });
 
   it('40/20: the last-tackle kick is aimed at touch inside their 20, and finds it', () => {
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the 40/20 call these seeds find, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     let kicks = 0;
     let inReach = 0;
     let found = 0;
@@ -269,7 +271,7 @@ describe('five more calls (#396): each does what it says', () => {
       expect(after.find((e) => e.kind === 'penalty-choice')?.detail).toBe('goal');
       expect(after.some((e) => e.kind === 'penalty-goal' && e.side === 'home')).toBe(true);
     }
-    const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       let old = 0;
       for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) old += afterCalls(play(seed, 'take-two'), 'take-two').length;

@@ -51,7 +51,7 @@ describe('dummy-and-go in ordinary play', () => {
     // Chasing late (#651, engine revision 30) moved seed 27's late fake (7584, break at 7600); the first
     // bite that draws its defender across and breaks the line in seeds 1–80 is now seed 3 at 2842 (break at 2875).
     breaksLine(3, 2842, 2875);
-    const beforeScrums = applyTuning({ 'chase.on': 0, 'scrum.on': 0 });
+    const beforeScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try { breaksLine(2, 2607, 2616); } finally { beforeScrums(); }
   });
 
@@ -74,7 +74,7 @@ describe('dummy-and-go in ordinary play', () => {
     // Chasing late (#651, engine revision 30) moved seed 2's square at 6366; the first in seeds 1–60 is now
     // seed 1 at 1681 (contact at 1688, tackle at 1701).
     square(1, 1681, 1688, 1701);
-    const beforeScrums = applyTuning({ 'chase.on': 0, 'scrum.on': 0 });
+    const beforeScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try {
       square(5, 1077, 1080, 1092);
       const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });

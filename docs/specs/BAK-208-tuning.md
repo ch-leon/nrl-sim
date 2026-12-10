@@ -2130,3 +2130,83 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 |---|---:|---|
 | `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
 | `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |
+
+## Ball-watching (#1203)
+
+A low footy IQ or tired line defender can be caught watching the ball when it goes
+to his man (BAK-208 §5.2, spec `docs/specs/1203-ball-watching.md`). The knobs are
+in `src/match/league/lapse.ts`; the sim's side is `rollLapse` / `lapseRun` /
+`watchLapse` in `src/match/league/live/base.ts` (rolled at the catch in
+`live/kicks.ts`). Tests: `tests/match/league/lapse.test.ts`.
+
+When an attacker catches an ordinary pass in open play (not a kick, an offload, a
+set play or a manually steered carry), his marker is the free line defender ahead
+of him nearest across the field, within `markM`: on the field, not locked, not on
+cooldown, not still retreating, not the fullback, not a marker still held at the
+ruck. No marker, or a chance of 0, draws nothing; a new lapse can only start when
+none holds. His shortfall is
+`clamp((iqSafe − footyIQ) / iqSpan + tired × tiredness, 0, 1)` and his chance
+`min(1, chance × shortfall ^ curve)`; one draw, `roll < chance`. While it holds (the
+scaled `ticks` from the catch) he comes up with the line as normal, but shaded toward
+where the pass came from (the passer's y at the catch) by the scaled `shadeM`,
+never past it. The hole is where he stood at the catch. The line still counts him as
+on his man, so nobody is sent across in his place: he stays in `committed()` and
+takes one of its slots, but takes the drifted line target, not the intercept. He makes
+no tackle until the lapse ends: `stepPlay` drops him from the tacklers (the step, the
+contact and the contest's count), and he is left out of a lead read and a hold-up on
+the line. The carrier's
+target is the hole (`LOOKAHEAD_M` ahead, at the hole's y), sprinting, and he skips
+the engaged pass/dummy decision, until he is level with the man; then the usual
+carry chain resumes. It ends early when the carrier passes or loses the ball, at a
+tackle or any stoppage, or when the man is locked or goes off. A carrier who gets
+level with him within `channelM` of the hole catches him out (`lapse` event, detail
+`caught`: BALL WATCHING!).
+
+**On by default** (recovery engine revision 32). `lapse.on: 0` makes no draw and
+changes nothing: with it off, the event stream matches the previous engine (revision
+31), and `lapse.on:0` in the lab address plays the match without it. **Its own dice:** the draw comes from a second stream seeded
+from the match seed (`LAPSE_SEED_MIX`), never the match's main stream, so a match
+in which nobody lapses is the same match, tick for tick, as with it off.
+
+The rating spread (§19) moves each side's stats toward the match average before
+kick-off, so a footy IQ 30 side against a 60 side plays at about 42 (shortfall 0.7).
+
+**Measured** (runs `20261210-090901-ball-watching`, 200 matches a row, and
+`20261210-091918-ball-watching-confirm`, 1200 a row, on the `balance-log` branch; two
+2.5-minute halves on the 60 m field with chasing late on; `*` = beyond luck). Off
+against `lapse.chance` 0.35:
+
+| Matchup | Line breaks | Tries | Points | Lapses | BALL WATCHING! |
+|---|---:|---:|---:|---:|---:|
+| footy IQ 30 v footy IQ 30 | 7.1 → 8.2* | 3.5 → 4.5* | 18.6 → 23.7* | 23.6 | 11.8 |
+| average v footy IQ 30 line (plays at about 42) | 6.8 → 6.9 | 3.4 → 3.5 | 18.0 → 18.5 | 10.4 | 4.4 |
+| even 60 v 60 | 6.2 → 6.3 | 3.0 → 3.1 | 16.2 → 16.4 | 1.8 | 0.4 |
+| average v footy IQ 80 line | 5.9 → 5.9 | 2.7 → 2.7 | 14.3 → 14.3 | 0.0 | 0 |
+| Normal: player v rival | 3.5 → 3.5 | 2.6 → 2.5 | 14.3 → 13.5 | 4.1 | 1.2 |
+
+Over 1200 matches a row the 70 side beats the 50 side 62.9% off and 64.7% on, and
+even sides and the Normal player's win rate stay inside luck. The Hard player's win
+rate goes 46.7% to 43.9%: inside luck, but it was 2 to 3 points lower in each of
+three runs, so it is worth watching. 0.5 adds a third more lapses for 0.2 more
+tries in the 30 v 30 row; 0.2 gives it 4.2 tries. The full tables, the 80 m runs
+and the three earlier builds that did not work are in
+`docs/specs/1203-ball-watching.md`.
+
+| Knob | Default | Meaning |
+|---|---:|---|
+| `lapse.on` | 1 | 0 turns the mechanic off: no draw and no change (the previous engine, revision 31). `lapse.on:0` in the lab address plays the match without it. |
+| `lapse.chance` | 0.35 | Chance at full shortfall when the ball goes to his man. The main strength knob. |
+| `lapse.iqSafe` | 70 | Footy IQ at or above which a fresh defender never lapses. |
+| `lapse.iqSpan` | 40 | Footy IQ points below `iqSafe` for full shortfall (so 30 is full). |
+| `lapse.curve` | 2 | Power on the shortfall for the chance. Higher spares average IQ more (footy IQ 60 has 1/16 of footy IQ 30's chance at 2). |
+| `lapse.tired` | 0.25 | Shortfall added on spent legs (a spent man reads like one 10 footy IQ lower). |
+| `lapse.ticks` | 40 (2 s) | How long a full-shortfall man is caught, from the catch. |
+| `lapse.sizeFloor` | 0.5 | Share of the full time and drift at the smallest shortfall. |
+| `lapse.shadeM` | 4 m | How far a full-shortfall man drifts toward where the pass came from (never past it). |
+| `lapse.channelM` | 4 m | Half-width of the hole (where he stood at the catch), for "caught". |
+| `lapse.markM` | 6 m | How far across the field from the catcher his marker may stand. |
+
+The balance report shows `lapses` (starts), `lapsesCaught`, `lapseBreaks` (the
+attack's line break in the same play after a caught lapse, before the next
+tackle, kick or stoppage) and `lapseTries` (a try in that play) once any row has a
+lapse. They have no §7 band.

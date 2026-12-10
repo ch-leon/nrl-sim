@@ -8,10 +8,11 @@ import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import type { Situation } from '../contest';
 import { FULLBACK, HOOKER, KICKER, PLAYERS, ROLES } from '../roles';
-import type { Candidate, KickChoice } from '../tactics';
+import { LOOKAHEAD_M, type Candidate, type KickChoice } from '../tactics';
 import { DEFAULT_TACTICS, attackPlan, defencePlan, zoneOf, type AttackPlan, type DefencePlan, type DefencePreset, type TeamTactics } from '../presets';
 import { defaultBreakRule, type BreakRule, type PlanChange } from '../breaks';
-import { FATIGUE, drainRate } from '../fatigue';
+import { FATIGUE, drainRate, tiredness } from '../fatigue';
+import { LAPSE, LAPSE_SEED_MIX, lapseChance, lapseShortfall, lapseSize } from '../lapse';
 import { refillSeconds, tankSeconds } from '../gas';
 import type { WrestleState } from '../wrestle';
 import { fullMatch, type MatchLength } from '../rules';
@@ -38,6 +39,24 @@ export abstract class LiveBase {
   tick = 0;
   finished = false;
   protected readonly rng: Rng;
+  /**
+   * Ball-watching's own dice (#1203), from the match seed: a match in which nobody
+   * lapses is the same match, tick for tick, as with `lapse.on` at 0. `lapseDraws`
+   * counts its draws (a test reads it: off must draw nothing).
+   */
+  protected readonly lapseRng: Rng;
+  protected lapseDraws = 0;
+  /**
+   * The line defender caught ball-watching (#1203), null when nobody is: the man
+   * marking `carrier` when he caught the ball at `catchTick`. Until `until` he is
+   * late to react and drifts toward `towardY` (where the pass came from) by
+   * `shadeM`; the hole is `holeY`, where he stood at the catch. `caught`: the
+   * carrier has got level with him at the hole.
+   */
+  protected lapse: {
+    defender: Player; key: string; side: Side; carrier: Player; catchTick: number;
+    until: number; towardY: number; holeY: number; shadeM: number; caught: boolean;
+  } | null = null;
   protected visualExits: InterchangeExit[] = [];
   protected readonly players: Player[];
   /** Each side's men on the field, kept once (side() is called many times a tick) and rebuilt when a man goes to or comes back from the sin bin (#71). */
@@ -339,6 +358,7 @@ export abstract class LiveBase {
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
     [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);
     this.rng = makeRng(seed);
+    this.lapseRng = makeRng((seed ^ LAPSE_SEED_MIX) >>> 0);
     this.firstReceiver = this.rng.next() < 0.5 ? 'home' : 'away';
     this.callList = opts.calls ?? [];
     this.controlList = opts.controls ?? [];
@@ -531,6 +551,93 @@ export abstract class LiveBase {
       return null;
     }
     return r.line;
+  }
+
+  /**
+   * Ball-watching (#1203), as an attacker catches an ordinary pass in open play
+   * (not a kick, an offload, a set play or a carry the coach is steering): his
+   * marker, the free line defender ahead of him nearest across the field within
+   * `markM`, may be caught watching the ball. One draw on the lapse's own stream;
+   * none when nobody marks him or the man cannot lapse, and one lapse at a time.
+   */
+  protected rollLapse(r: Player, fromY: number): void {
+    if (LAPSE.on <= 0) return;
+    if (this.lapse && this.lapseHolds()) return;
+    this.lapse = null;
+    if (this.phase.kind !== 'play' || r.side !== this.attacking || this.scripted || this.tucked === this.indexOf(r)
+      || this.offloadReceiver !== null || this.pendingControl[r.side] || this.locked(r) || !this.onField(r) || r.subFor !== null) return;
+    const def = other(r.side);
+    const fullback = this.fullback(def);
+    const heldMarkers = this.tick < this.ruckPlayedAt + LIVE.markerReleaseTicks * this.defPlan().markerHold;
+    let d: Player | null = null;
+    let across = LAPSE.markM;
+    for (const p of this.side(def)) {
+      if (p === fullback || this.locked(p) || p.subFor !== null || this.tick < p.cooldownUntil || this.retreatLine(p) !== null
+        || (heldMarkers && this.markers.includes(this.indexOf(p)))) continue;
+      const dy = Math.abs(p.body.pos.y - r.body.pos.y);
+      if ((p.body.pos.x - r.body.pos.x) * this.dir <= 0 || dy > across) continue;
+      d = p;
+      across = dy;
+    }
+    if (!d) return;
+    const shortfall = lapseShortfall(d.stats.footyIQ, tiredness(d.energy));
+    const chance = lapseChance(shortfall);
+    if (chance <= 0) return;
+    this.lapseDraws++;
+    if (this.lapseRng.next() >= chance) return;
+    const size = lapseSize(shortfall);
+    this.lapse = { defender: d, key: d.key, side: def, carrier: r, catchTick: r.catchTick, until: this.tick + size.ticks,
+      towardY: fromY, holeY: d.body.pos.y, shadeM: size.shadeM, caught: false };
+    this.emit('lapse', `${d.name} is ball-watching`, d);
+    this.events[this.events.length - 1]!.detail = 'start';
+  }
+
+  /** He is the man ball-watching and the lapse holds: the line still counts him on his man, but he makes no tackle. */
+  protected lapsed(d: Player): boolean {
+    return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
+  }
+
+  /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */
+  protected realTacklers(committed: Player[]): Player[] {
+    const l = this.lapse;
+    return l && committed.includes(l.defender) && this.lapseHolds() ? committed.filter((d) => d !== l.defender) : committed;
+  }
+
+  /** The lapse still holds: inside its time, in open play, the same carrier still with the ball, and his marker still in the line. */
+  protected lapseHolds(): boolean {
+    const l = this.lapse;
+    if (!l) return false;
+    const d = l.defender, c = l.carrier;
+    return this.tick < l.until && this.phase.kind === 'play' && this.attacking !== l.side
+      && this.holder() === c && c.catchTick === l.catchTick
+      && d.key === l.key && this.onField(d) && d.subFor === null && !this.locked(d);
+  }
+
+  /** The carrier's line at the hole while he is still short of the man ball-watching (null otherwise). */
+  protected lapseRun(p: Player): Vec | null {
+    const l = this.lapse;
+    if (!l || p !== l.carrier || this.pendingControl[p.side] || !this.lapseHolds() || (l.defender.body.pos.x - p.body.pos.x) * this.dir <= 0) return null;
+    return clampToGround({ x: p.body.pos.x + this.dir * LOOKAHEAD_M, y: l.holeY }, 1);
+  }
+
+  /**
+   * Each tick while a man is ball-watching: end it when it no longer holds, and
+   * catch him out the first time the carrier gets level with him at the hole.
+   */
+  protected watchLapse(h: Player | null): void {
+    const l = this.lapse;
+    if (!l) return;
+    if (!this.lapseHolds()) {
+      this.lapse = null;
+      return;
+    }
+    const d = l.defender;
+    if (l.caught || !h || h.side === l.side) return;
+    if ((h.body.pos.x - d.body.pos.x) * this.dir < 0 || Math.abs(h.body.pos.y - l.holeY) > LAPSE.channelM) return;
+    l.caught = true;
+    this.emit('lapse', `${h.name} runs into the gap ${d.name} left, ball-watching`, d);
+    this.events[this.events.length - 1]!.detail = 'caught';
+    this.tagDuel(h, d);
   }
 
   /** Observe every movement tick, including ticks between targeting decisions. */

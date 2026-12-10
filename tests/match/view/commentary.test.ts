@@ -65,6 +65,8 @@ const SAMPLES: SimEvent[] = [
   ev('dummy-pass', { detail: 'bite' }), ev('dummy-pass', { detail: 'square' }),
   ev('tackle'), ev('tackle', { trait: 'Wrecking Ball II' }), ev('big-hit'), ev('run-down'), ev('held-up'), ev('intercept'), ev('gamble'), ev('strip'),
   ev('tackle', { detail: 'try-saver' }), ev('cover-miss'),
+  // Ball-watching (#1203): only the moment he is caught out is said; the start is the lab's.
+  ev('lapse', { detail: 'caught' }),
   ev('loose'), nobody('loose'), ev('error'), ev('error', { detail: 'contact' }),
   ev('gassed'), ev('blown'), ev('injury'), ev('interchange'),
   ev('fresh-impact', { detail: 'carry' }), ev('fresh-impact', { detail: 'tackle' }),

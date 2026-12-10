@@ -66,9 +66,9 @@ describe('corner cover in ordinary live matches', () => {
 
   it('lets an on-field fullback make a low tackle on a winger short of the line', () => {
     expectSave(38, 868, 878);
-    const shiftOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { expectSave(79, 3037, 3047); } finally { shiftOff(); }
-    const advantageOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+    const advantageOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
     try {
       expectSave(47, 4707, 4717);
       const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
@@ -78,7 +78,7 @@ describe('corner cover in ordinary live matches', () => {
 
   it('leaves the winger free to ground it when the same fullback misses in another match', () => {
     expectMiss(7, 1903, 1915);
-    const beforeScrums = applyTuning({ 'chase.on': 0, 'scrum.on': 0 });
+    const beforeScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try {
       expectMiss(19, 2991, 3006);
       const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
