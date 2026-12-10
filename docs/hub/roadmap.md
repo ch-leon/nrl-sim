@@ -259,8 +259,8 @@ club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
 League title cash, invitations and the named title rewards are implemented. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821) · [Named rewards](https://github.com/ch-leon/nrl-sim/issues/954)
 The older implementation and filing context below is retained for traceability:
-The [Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
-is filed in NRL Sim HQ → Specs & Decisions, linked to NRL Sim and **In review**.
+The [career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md)
+records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent

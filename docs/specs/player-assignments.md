@@ -212,4 +212,4 @@ that evidence with the actual new assignment paths before enabling the offer.
   after reopening/reload. Label controlled outcomes separately.
 - Different-tool Claude review at the design and implementation checkpoints,
   required PR CI/WebKit and full QA, then public-build verification and maintained
-  repo/Notion evidence under the existing delivery process.
+  evidence in the repository under the existing delivery process.

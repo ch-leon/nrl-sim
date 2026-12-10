@@ -1,6 +1,6 @@
 # Simplified finance delivery
 
-Product: [Notion](https://app.notion.com/p/4140870d4c448148b6b5c6a940d1cae6).
+Product: [Finance design record](../project/records/product-documents/simplified-finances-and-salary-cap-progression.md).
 Tracker: [#555](https://github.com/ch-leon/nrl-sim/issues/555).
 
 ## #556 — prototype contract and executable quotes

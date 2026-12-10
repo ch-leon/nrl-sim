@@ -4,7 +4,7 @@ Approved by Leon on 6 Dec 2026. Spec: `docs/specs/ui-cards.md`. Mockups:
 `docs/design/cards/`. Filed on GitHub on 6 Dec 2026 under the epic
 [#1115](https://github.com/ch-leon/nrl-sim/issues/1115), one issue per section, in build order (label `enhancement`;
 the parked ideas `documentation` and `backlog`). The GitHub issues are the live
-copies; each heading keeps its Notion work item id (CARDS-n) for reference.
+copies; each heading keeps its original work item ID (CARDS-n) for reference.
 
 Every issue starts with these lines:
 

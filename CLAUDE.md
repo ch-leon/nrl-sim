@@ -26,6 +26,15 @@ Don't commit screenshots. Use the webkit job's per-shard `e2e-webkit-<group>` ar
 
 ## Where things are decided
 
+- Start at the [project hub](docs/hub/README.md) and use the [project library](docs/project/README.md)
+  to find design research, proposals, review discussions and historical records.
+- Record new design decisions and their evidence in the relevant spec or the
+  [decision log](docs/project/records/decision-log/README.md). Keep the spec,
+  feature summary and roadmap in step in the PR that changes them. When a
+  proposal is still open or an experiment is default-off, say so explicitly.
+- Use this repo's issues and PRs for live delivery status. Keep verified
+  findings in `docs/status/` and follow the [maintenance guide](docs/project/maintenance.md)
+  when reviewing or updating the project.
 - `docs/specs/` holds one spec per ticket. The live match sim's design is
   `BAK-207-live-match-sim.md` (architecture) and `BAK-208-match-rules-and-skills.md`
   (rules, traits, tactics, fatigue). BAK-208 is a living doc: its delivery table (§9)

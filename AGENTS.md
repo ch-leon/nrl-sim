@@ -1,6 +1,6 @@
 # NRL Sim
 
-Start with docs/hub/ ([README.md](docs/hub/README.md)) for what NRL Sim is, what's in it and what's next.
+Start with the [project hub](docs/hub/README.md) for what NRL Sim is, what's in it and what's next. The repository is the source of truth for project documentation, design, decisions and delivery evidence. GitHub issues and pull requests in this repository track live work.
 
 Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle humour is welcome (about 12+); gambling stays flavour text only, and paid random rewards are never allowed.
 
@@ -34,7 +34,15 @@ short version of its **Cloud environment** section.
    tag on their own. The steps, checks and rollback are in
    [docs/deployment.md](docs/deployment.md).
 
-Update docs/hub/features.md Recently added (and roadmap.md if relevant) in every PR that changes the game.
+In every PR that changes the game, update [Features](docs/hub/features.md) under
+**Recently added**, the [roadmap](docs/hub/roadmap.md) when relevant, and any
+affected spec or decision. Record a new product decision in the relevant spec or
+the [decision log](docs/project/records/decision-log/README.md), with its date,
+status and evidence. Keep open questions visible in the spec or roadmap.
+
+Save playtest findings and delivery evidence in the PR or the relevant
+`docs/status/` report. Follow the [project maintenance guide](docs/project/maintenance.md)
+for scheduled reviews, release evidence and work that needs Leon's decision.
 
 ## Checks
 

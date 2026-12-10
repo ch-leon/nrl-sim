@@ -2,8 +2,8 @@
 
 For [#556](https://github.com/ch-leon/nrl-sim/issues/556), part of
 [#555](https://github.com/ch-leon/nrl-sim/issues/555). Product intent:
-[finance](https://app.notion.com/p/4140870d4c448148b6b5c6a940d1cae6) and
-[career competitions](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0).
+[finance](../project/records/product-documents/simplified-finances-and-salary-cap-progression.md) and
+[career competitions](../project/records/product-documents/career-progression-competitions-and-rewards.md).
 
 Leon accepted the model for **initial testing on 11 November 2026**. These are
 starting rules and adjustable coefficients, not measured balance or launch
