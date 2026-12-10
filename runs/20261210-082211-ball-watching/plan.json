@@ -1,0 +1,119 @@
+{
+  "name": "ball-watching",
+  "description": "#1203: does a ball-watching lapse (lapse.on 1) lift line breaks and tries against a footy IQ 30 line without pushing even 60 v 60 outside the §7 bands, moving a footy IQ 80 line, or making 70 v 50 more lopsided? lapse.chance swept; baseline is the shipped default (on, lapse.chance 0.35); \"off\" is lapse.on 0. Read tries, lineBreaks, points, home win, draws, lapses, lapsesCaught, lapseBreaks and lapseTries per row.",
+  "seeds": 200,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "average v iq30 line",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 30
+        }
+      }
+    },
+    {
+      "name": "average v iq80 line",
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 80
+        }
+      }
+    },
+    {
+      "name": "iq30 v iq30",
+      "home": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 30
+        }
+      },
+      "away": {
+        "rating": 60,
+        "stats": {
+          "footyIQ": 30
+        }
+      }
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "Normal: player v rival",
+      "home": {
+        "squad": "player",
+        "difficulty": "normal"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    },
+    {
+      "name": "Normal: rival v player",
+      "home": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      },
+      "away": {
+        "squad": "player",
+        "difficulty": "normal"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "off",
+      "tuning": {
+        "lapse.on": 0
+      }
+    },
+    {
+      "name": "on 0.1",
+      "tuning": {
+        "lapse.on": 1,
+        "lapse.chance": 0.1
+      }
+    },
+    {
+      "name": "on 0.2",
+      "tuning": {
+        "lapse.on": 1,
+        "lapse.chance": 0.2
+      }
+    },
+    {
+      "name": "on 0.5",
+      "tuning": {
+        "lapse.on": 1,
+        "lapse.chance": 0.5
+      }
+    }
+  ]
+}
