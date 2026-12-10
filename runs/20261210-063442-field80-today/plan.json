@@ -1,0 +1,35 @@
+{
+  "name": "field80-today",
+  "description": "Field 60 default: the code before the change (HEAD cab91da2) on the 80m field, what players have today. Run with NRL_MATCH_PREVIEW_LENGTH=80.",
+  "seeds": 1000,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "player v rival",
+      "home": {
+        "squad": "player"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    }
+  ]
+}

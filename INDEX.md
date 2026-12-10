@@ -518,3 +518,9 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261210-055058-ball-watching-confirm | ball-watching-confirm | fd0bc61e | claude/exciting-ardinghelli-b029af | [report](runs/20261210-055058-ball-watching-confirm/report.md) |
 | 20261210-045805-651-chasing-late-final | 651-chasing-late-final | b3e971fb (uncommitted changes) | claude/651-chasing-late | [report](runs/20261210-045805-651-chasing-late-final/report.md) |
 | 20261210-050228-standard | standard | b3e971fb (uncommitted changes) | claude/651-chasing-late | [report](runs/20261210-050228-standard/report.md) |
+| 20261210-063111-field60-before | field60-before | ? (uncommitted changes) | ? | [report](runs/20261210-063111-field60-before/report.md) |
+| 20261210-063442-field80-today | field80-today | ? (uncommitted changes) | ? | [report](runs/20261210-063442-field80-today/report.md) |
+| 20261210-065711-field60-after | field60-after | cab91da2 (uncommitted changes) | claude/field-60-default | [report](runs/20261210-065711-field60-after/report.md) |
+| 20261210-065917-standard | standard | cab91da2 (uncommitted changes) | claude/field-60-default | [report](runs/20261210-065917-standard/report.md) |
+| 20261210-070141-field60-fortytwenty-sweep | field60-fortytwenty-sweep | cab91da2 (uncommitted changes) | claude/field-60-default | [report](runs/20261210-070141-field60-fortytwenty-sweep/report.md) |
+| 20261210-070555-field60-fortytwenty-sweep-2 | field60-fortytwenty-sweep-2 | cab91da2 (uncommitted changes) | claude/field-60-default | [report](runs/20261210-070555-field60-fortytwenty-sweep-2/report.md) |

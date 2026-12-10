@@ -1,0 +1,42 @@
+{
+  "name": "field60-fortytwenty-sweep-2",
+  "description": "60m default with scaled lines: the 40/20 comes off about 0.09 a match against 0.17-0.20 on the 80m field today. Which touch.fortyTwenty (attempt rate on the last behind his own marked 40, 0.08 now) brings it back near the 80m rate without costing tries or points? Second pass: 0.08–0.32 moved it only 0.07–0.10 → 0.10–0.14.",
+  "seeds": 500,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "player v rival",
+      "home": {
+        "squad": "player"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    }
+  ],
+  "sweep": {
+    "touch.fortyTwenty": [
+      0.32,
+      0.48,
+      0.64
+    ]
+  }
+}

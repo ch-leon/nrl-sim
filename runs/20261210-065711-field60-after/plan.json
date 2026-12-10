@@ -1,0 +1,35 @@
+{
+  "name": "field60-after",
+  "description": "Field 60 default: the change at its default (60m, marked lines scaled, 40/20 on). Run with no NRL_MATCH_PREVIEW_LENGTH; compare --previous with field60-before.",
+  "seeds": 1000,
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "player v rival",
+      "home": {
+        "squad": "player"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    }
+  ]
+}
