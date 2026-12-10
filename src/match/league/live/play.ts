@@ -205,7 +205,7 @@ export abstract class LivePlay extends LiveKicks {
     // Engaged: decide once — shift it to a better option out the back, or
     // take the line on. Re-deciding every tick would pass out of every contact.
     // A Playmaker passes more and can find a man beyond the normal width.
-    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown) {
+    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown && !this.lapseRun(h)) {
       h.decided = true;
       const maker = traitBoost(h.traits, 'playmaker');
       const reach = MAX_LAT_M + (maker > 0 ? LIVE.cutOutPerLevelM * maker : 0) + (plan.width > 0 ? 3 : 0);

@@ -142,6 +142,14 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'tackle:drive': ['{player} hangs on as he drives through.', 'He drives on, but {player} holds him.', '{player} is carried back but holds on.'],
   'tackle:try-saver': ['Try-saver from {player}!', '{player} stops him short!', '{player} dives low and saves it!'],
   'cover-miss': ['{player} dives and misses.', '{player} cannot hang on.', 'He gets past {player}!'],
+  // Ball-watching (#1203): {player} is the defender caught out; the start is the lab's alone.
+  'lapse:caught': [
+    "{player} is ball-watching. There's a hole!",
+    "Nobody home at {player}'s spot.",
+    "{player} hasn't marked up. Bus-sized gap!",
+    "{player} switched off. On the video Monday!",
+    "Straight at {player}. Never saw it coming.",
+  ],
   'big-hit': ['{player} smashes him backwards!', 'Big hit from {player}!', '{player} drives him back in the tackle!', 'Huge shot from {player}!', '{player} flattens him!', 'Bone-rattling hit from {player}!'],
   // Held up over the line (#652): {player} is the first man in the tackle, {team} the side that held out.
   'held-up': ['Held up! {player} gets under the ball.', '{player} holds him up — no try!', 'Held up over the line! {team} survive.', "Held up! {player} won't let him ground it."],
@@ -371,6 +379,8 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return d === 'half' ? 'line-break:half' : 'line-break';
     case 'dummy-pass':
       return d === 'bite' || d === 'square' ? `dummy-pass:${d}` : 'dummy-pass';
+    case 'lapse':
+      return d === 'caught' ? 'lapse:caught' : 'lapse';
     case 'break-tackle':
       return d === 'wrestle' ? 'break-tackle:wrestle' : 'break-tackle';
     case 'fresh-impact':
@@ -548,6 +558,8 @@ export class Commentator {
    */
   said(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): Said[] {
     if (e.cardWeekPlay && !showCardWeekPlay(e.cardWeekPlay)) return [];
+    // A man starting to ball-watch (#1203) is for the lab's feed; the ticker speaks when he is caught out.
+    if (e.kind === 'lapse' && e.detail !== 'caught') return [];
     const main = this.main(e, score, minute, ballY);
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];

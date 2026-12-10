@@ -514,13 +514,15 @@ export abstract class LivePositioning extends LiveScrums {
           p.wantsSprint = true;
         } else if (ph.kind === 'play') {
           const posts = this.chargingPosts(p) ? postsFor(this.dir, FIELD_LENGTH, MID_Y) : null;
-          p.target = posts ?? kickReturn?.target ?? this.centreCarryTarget(p)
+          // Ball-watching (#1203): his marker has switched off, so he runs at the hole until he is level with him.
+          const lapseRun = posts || kickReturn?.target ? null : this.lapseRun(p);
+          p.target = posts ?? kickReturn?.target ?? lapseRun ?? this.centreCarryTarget(p)
             ?? gapTarget(p.body.pos, this.dir, this.side(def)
               .filter((d) => !this.locked(d) && (!this.retreat?.tap || this.retreatLine(d) === null))
               .map((d) => d.body.pos));
           p.through = true;
           // Space ahead, just beaten a man, or through the line: go.
-          p.wantsSprint = posts !== null || this.tick < p.burstUntil || broken || this.laneClear(p);
+          p.wantsSprint = posts !== null || lapseRun !== null || this.tick < p.burstUntil || broken || this.laneClear(p);
         } else p.target = { ...p.body.pos };
       } else if (p === receiver) {
         const sweep = shape?.secondPass?.supportTo;
@@ -637,6 +639,7 @@ export abstract class LivePositioning extends LiveScrums {
     const leadRead = ph.kind === 'play' && carrier && shape
       ? this.readLead(shape, carrier, defenders, committed, markers, broken) : null;
     const corner = ph.kind === 'play' && carrier ? this.cornerCover(carrier, defenders) : null;
+    const watching = this.lapse && this.lapseHolds() ? this.lapse : null;
     for (const p of defenders) {
       const role = ROLES[p.slot]!;
       p.through = false;
@@ -688,7 +691,12 @@ export abstract class LivePositioning extends LiveScrums {
         const expansive = this.tactics[atk].attack === 'expansive' ? slide : 0;
         const lane = clamp(role.lane + (anchor.y - MID_Y) * Math.min(1, (role.defPull ?? role.pull) * dplan.pull + expansive)
           + (MID_Y - role.lane) * compressed, 1.5, 66.5);
-        const y = lane + (this.mark.y - lane) * compression;
+        let y = lane + (this.mark.y - lane) * compression;
+        if (watching && p === watching.defender) {
+          // Ball-watching (#1203): he comes up with the line but has drifted toward where the pass came from, off his man.
+          const toBall = watching.towardY - y;
+          y += Math.sign(toBall) * Math.min(watching.shadeM, Math.abs(toBall));
+        }
         const depth = role.name === 'winger'
           ? (this.lastPlay ? LIVE.fullbackLastM : LIVE.fullbackDeepM) * coverDepth - LIVE.fullbackDeepM * rushDepth : 0;
         p.target = { x: clamp(this.lineX + this.dir * depth, -8, FIELD_LENGTH + 8), y };

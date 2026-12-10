@@ -2101,3 +2101,58 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 |---|---:|---|
 | `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
 | `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |
+
+## Ball-watching (#1203)
+
+A low footy IQ or tired line defender can be caught watching the ball when it goes
+to his man (BAK-208 §5.2, spec `docs/specs/1203-ball-watching.md`). The knobs are
+in `src/match/league/lapse.ts`; the sim's side is `rollLapse` / `lapseRun` /
+`watchLapse` in `src/match/league/live/base.ts` (rolled at the catch in
+`live/kicks.ts`). Tests: `tests/match/league/lapse.test.ts`.
+
+When an attacker catches an ordinary pass in open play (not a kick, an offload, a
+set play or a manually steered carry), his marker is the free line defender ahead
+of him nearest across the field, within `markM`: on the field, not locked, not on
+cooldown, not still retreating, not the fullback, not a marker still held at the
+ruck. No marker, or a chance of 0, draws nothing; a new lapse can only start when
+none holds. His shortfall is
+`clamp((iqSafe − footyIQ) / iqSpan + tired × tiredness, 0, 1)` and his chance
+`min(1, chance × shortfall ^ curve)`; one draw, `roll < chance`. While it holds (the
+scaled `ticks` from the catch) he comes up with the line as normal, but shaded toward
+where the pass came from (the passer's y at the catch) by the scaled `shadeM`,
+never past it. The hole is where he stood at the catch. He is late to react: his
+`cooldownUntil` is kept two ticks ahead, so he cannot commit to a tackle, cover a
+corner or read a lead, and it runs out by itself when the lapse ends. The carrier's
+target is the hole (`LOOKAHEAD_M` ahead, at the hole's y), sprinting, and he skips
+the engaged pass/dummy decision, until he is level with the man; then the usual
+carry chain resumes. It ends early when the carrier passes or loses the ball, at a
+tackle or any stoppage, or when the man is locked or goes off. A carrier who gets
+level with him within `channelM` of the hole catches him out (`lapse` event, detail
+`caught`: BALL WATCHING!).
+
+**Off by default.** `lapse.on: 0` makes no draw and changes nothing: every seed and
+pin stays as it was. **Its own dice:** the draw comes from a second stream seeded
+from the match seed (`LAPSE_SEED_MIX`), never the match's main stream, so a match
+in which nobody lapses is the same match, tick for tick, as with it off.
+
+The rating spread (§19) moves each side's stats toward the match average before
+kick-off, so a footy IQ 30 side against a 60 side plays at about 42 (shortfall 0.7).
+
+| Knob | Default | Meaning |
+|---|---:|---|
+| `lapse.on` | 0 | 1 turns the mechanic on. 0 draws nothing and changes nothing. |
+| `lapse.chance` | 0.06 | Chance at full shortfall when the ball goes to his man. The main strength knob. |
+| `lapse.iqSafe` | 70 | Footy IQ at or above which a fresh defender never lapses. |
+| `lapse.iqSpan` | 40 | Footy IQ points below `iqSafe` for full shortfall (so 30 is full). |
+| `lapse.curve` | 2 | Power on the shortfall for the chance. Higher spares average IQ more (footy IQ 60 has 1/16 of footy IQ 30's chance at 2). |
+| `lapse.tired` | 0.25 | Shortfall added on spent legs (a spent man reads like one 10 footy IQ lower). |
+| `lapse.ticks` | 40 (2 s) | How long a full-shortfall man is caught, from the catch. |
+| `lapse.sizeFloor` | 0.5 | Share of the full time and drift at the smallest shortfall. |
+| `lapse.shadeM` | 4 m | How far a full-shortfall man drifts toward where the pass came from (never past it). |
+| `lapse.channelM` | 4 m | Half-width of the hole (where he stood at the catch), for "caught". |
+| `lapse.markM` | 6 m | How far across the field from the catcher his marker may stand. |
+
+The balance report shows `lapses` (starts), `lapsesCaught`, `lapseBreaks` (the
+attack's line break in the same play after a caught lapse, before the next
+tackle, kick or stoppage) and `lapseTries` (a try in that play) once any row has a
+lapse. They have no §7 band.

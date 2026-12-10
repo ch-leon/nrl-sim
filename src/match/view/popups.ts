@@ -64,6 +64,8 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'held-up': { word: 'HELD UP!', tone: 'defence', big: true },
   'tackle:try-saver': { word: 'TRY-SAVER!', tone: 'defence', big: true },
   'cover-miss': { word: 'MISSED!', tone: 'bad' },
+  // Ball-watching (#1203): over the defender, once the runner is past him in his channel; the start shows nothing.
+  'lapse:caught': { word: 'BALL WATCHING!', tone: 'bad' },
   // Interchanges (BAK-207 2b): over the man coming on.
   interchange: { word: 'ON!', tone: 'neutral' },
   'fresh-impact': { word: 'FRESH LEGS', tone: 'neutral' },

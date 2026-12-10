@@ -178,6 +178,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       || h?.slot !== tap.player.slot || h.side !== tap.player.side || h.key !== tap.player.who || h.catchTick !== tap.tick || this.locked(h))) {
       this.quickTapPicture = null;
     }
+    this.watchLapse(h);
     this.watchLineBreak(h);
     this.stepAdvantage(h);
     this.stepErrorAdvantage();
