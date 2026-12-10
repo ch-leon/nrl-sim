@@ -12,6 +12,7 @@ import { pickFreshLegs } from '../bench';
 import { GOALS } from '../goals';
 import { CALLS, CALL_LABEL, callIsBench, callIsDefence, callIsPenalty, callIsPlay, callScope, paidOffText, penaltyChoiceOf, type CallVerdict, type CoachCall } from '../calls';
 import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_INTO_M, TOUCH } from '../touch';
+import { lineM } from '../../core/field';
 import type { PlayId } from '../../../data/plays';
 import { WEATHER, puntCarry } from '../weather';
 import { LIVE } from './knobs';
@@ -116,11 +117,11 @@ export abstract class LiveCalls extends LiveBase {
 
   /**
    * How far from their line a 40/20 can be kicked from (#396): the kick's reach (calls.fortyTwenty.reachM × his
-   * kicker's Big Boot and the wind, without its gusts), the shortest roll on (touchRollM), and their 20 (isFortyTwenty's).
+   * kicker's Big Boot and the wind, without its gusts), the shortest roll on (touchRollM), and their marked 20 (isFortyTwenty's, lineM).
    */
   private fortyTwentyReach(side: Side): number {
     const wind = this.wind !== 0 && WEATHER.windPuntOn > 0 ? puntCarry(this.wind, this.dirOf(side)) : this.wx.kickDistance;
-    return FORTY_TWENTY_INTO_M + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(this.kicker(side).traits).dist * wind;
+    return lineM(FORTY_TWENTY_INTO_M) + TOUCH.touchRollM + CALLS.fortyTwenty.reachM * bootMult(this.kicker(side).traits).dist * wind;
   }
 
   /**

@@ -1,5 +1,19 @@
 # Short halves and field-length experiment
 
+> **Leon, 10 Dec 2026: 60m is the default, with the marked lines scaled.** The normal
+> field is now 60m (`DEFAULT_FIELD_LENGTH`), for more scoring; 100m and 80m are the
+> Experiments choices. Every field is marked as 100 "line metres" (`lineM` in
+> `src/match/core/field.ts`): the 10, 20, 30, 40 and 50 sit n × length / 100 from the
+> try line, so the pitch shows nine lines between the try lines on every length (6m
+> apart on 60m) and reads as a whole field. The 40/20 (from behind the marked 40, out
+> inside the marked 20) and the 20m restart (on the marked 20) follow the lines, so the
+> 40/20 is on at every length; "Disable 40/20 at 60m" below is superseded. Physical
+> distances (the 10m back, kick ranges, speeds, `zoneOf`'s zones) are unchanged. A
+> browser that never chose, or chose 80m while it was the default, moves to 60m; a
+> stored 100m or 80m stays. Worker names keep plain names at 60m and carry `--field-100`
+> / `--field-80` otherwise. Headless Node runs on 60m unless its worker name says
+> otherwise. Match engine revision 31.
+
 > **Leon, 7 Dec 2026: 80m is the default.** The normal field is now 80m
 > (`DEFAULT_FIELD_LENGTH` in `src/labs/fieldLength.ts`); 100m and 60m are the
 > Experiments choices. Stored Labs settings leave the default out, so a browser that

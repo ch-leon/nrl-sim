@@ -52,8 +52,8 @@ npm run soak:personas:classic -- --pack uk --seasons 5 --seeds 20 --jobs 4 --jso
 
 Persona matches use `fullMatch()`: two halves of `rules.halfMinutes` (2.5), five
 minutes of match clock. Field length is the process's frozen `FIELD_LENGTH`.
-Headless Node reads it from the worker name; with no suffix it is the default 80m
-(100m before 7 Dec 2026). `NRL_SOAK_FIELD=100` (or 60) sets that name to
+Headless Node reads it from the worker name; with no suffix it is the default 60m
+(80m from 7 Dec 2026, 100m before). `NRL_SOAK_FIELD=100` (or 80) sets that name to
 `match-skip--field-100` before the field module loads. `runMatch` has no
 field-length argument. The report states the values the process actually used.
 
