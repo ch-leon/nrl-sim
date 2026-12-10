@@ -529,3 +529,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261210-083230-ball-watching-confirm | ball-watching-confirm | bff68de3 | claude/exciting-ardinghelli-b029af | [report](runs/20261210-083230-ball-watching-confirm/report.md) |
 | 20261210-090707-standard | standard | 2e96bac | main | [report](runs/20261210-090707-standard/report.md) |
 | 20261210-090901-ball-watching | ball-watching | 99b4807e | claude/exciting-ardinghelli-b029af | [report](runs/20261210-090901-ball-watching/report.md) |
+| 20261210-091918-ball-watching-confirm | ball-watching-confirm | 99b4807e | claude/exciting-ardinghelli-b029af | [report](runs/20261210-091918-ball-watching-confirm/report.md) |
