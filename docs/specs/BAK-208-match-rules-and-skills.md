@@ -647,7 +647,8 @@ with the line but has drifted up to 4 m toward where the pass came from, off his
 man; the hole is where he stood at the catch. The line still counts him as on his
 man, so nobody is sent across in his place, and he makes no tackle (nor reads a lead
 runner) until the lapse ends. The carrier runs straight at the hole, at full pace, and backs
-himself (no pass or dummy at the line) until he is level with the man. When he gets
+himself (no pass or dummy at the line, no link pass in an open-side shift, no shift
+on the last) until he is level with the man. When he gets
 level within 4 m of the hole the man is caught out: BALL WATCHING!. The break itself
 goes through the ordinary carry, step and tackle contest; a lapse adds no bust
 chance of its own. It ends early if the carrier passes or loses the ball, or at a

@@ -175,6 +175,8 @@ export abstract class LivePlay extends LiveKicks {
         else if (this.lastPlay && called === 'bomb') this.kickCall = 'bomb';
         else this.kickCall = this.lastPlay ? this.callLastPlay(toLine, plan, h) : this.callEarlyKick(toLine, plan, h);
       }
+      // Ball-watching (#1203): his marker caught out, he takes the hole himself rather than shift it.
+      if (this.kickCall === 'pass' && this.lapseRun(h)) this.kickCall = 'run';
       // Shift it wide (#650): to the widest man in reach once he can pass; from there it is played on.
       if (this.kickCall === 'pass') {
         const to = this.tick - h.catchTick >= LIVE.passCooldown ? this.shiftReceiver(h, plan) : null;
@@ -200,7 +202,8 @@ export abstract class LivePlay extends LiveKicks {
       const held = this.tick - h.catchTick;
       const next = this.wideReceiver(h, shape);
       const crowded = nearD <= wide.pressureM || (next && this.receiverSpace(next, defenders) <= LIVE.pressureM);
-      if (crowded || h.decided || held > wide.waitTicks) this.phase.shape = null;
+      // Ball-watching (#1203): a link whose marker is caught out backs himself at the hole, as when crowded the shift is off.
+      if (crowded || h.decided || held > wide.waitTicks || this.lapseRun(h)) this.phase.shape = null;
       else if (held >= wide.handsTicks && next) {
         shape.openSide.receiving++;
         h.decided = true;

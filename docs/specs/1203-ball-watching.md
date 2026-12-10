@@ -24,7 +24,12 @@ For the next second or two he:
   runner until the lapse ends.
 
 The man with the ball sees it and **runs straight at the hole**, flat out, and backs
-himself instead of passing. One fewer real tackler is coming, and the one who does
+himself instead of passing: no pass or dummy at the line, and no quick hands on
+either. A link in an open-side shift keeps it and the shift is off for that play,
+as when the line closes on it; a kicker whose own call on the last was to shift it
+wide takes it himself instead. Both are the side's own choices (a coach's call puts
+no open-side shift on, and his calls on the last are kicks or run it); a manually
+controlled pass still goes, and a kick on the last is still kicked. One fewer real tackler is coming, and the one who does
 has to come from the next lane. The break itself still goes
 through the ordinary carry, step and tackle contest. A lapse adds no bust chance of
 its own.

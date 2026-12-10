@@ -2,6 +2,7 @@
 // a low footy IQ or tired line defender marking him can be caught watching the
 // ball and leave a hole. Off by default and inert.
 import { afterEach, describe, expect, it } from 'vitest';
+import { SET_TACKLES } from '../../../src/config';
 import { passFlight } from '../../../src/match/core/ball';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -90,6 +91,15 @@ class LapseSim extends LiveSim {
   }
   playTick(): void { this.stepPlay(); }
   indexOfMan(p: Player): number { return this.indexOf(p); }
+  /** An ordinary open-side shift (#649) under way toward `edge`, `links` its hands from the carrier out. */
+  shiftWide(edge: 1 | -1, links: Player[]): void {
+    this.phase = { kind: 'play', shape: { kind: 'spread', dir: this.dir, side: this.attacking, edge, startedTick: this.tick,
+      openSide: { line: links.map(p => ({ player: { side: p.side, slot: p.slot, who: p.key }, y: p.body.pos.y })), receiving: 0 } } };
+  }
+  get shape() { return this.phase.kind === 'play' ? this.phase.shape : undefined; }
+  /** The last tackle, the side's own call to shift it wide (#650). */
+  shiftOnLast(): void { this.lastPlay = true; this.tackles = SET_TACKLES - 1; this.kickCall = 'pass'; }
+  get lastCall() { return this.kickCall; }
 }
 
 function play(sim: LiveSim, check?: () => void): SimEvent[] {
@@ -385,6 +395,58 @@ describe('ball-watching on', () => {
     sim.throwTo(r, next);
     expect(sim.watching).not.toBe(first);
     expect(sim.watching?.carrier ?? next).toBe(next);
+  });
+
+  it('keeps the ball in a link of an open-side shift: the shift is off and he runs at the hole', () => {
+    tune(sure);
+    // Home 4 the first link, home 3 and the winger out wide of him, hands due this tick.
+    const shift = (lapse: boolean) => {
+      const { sim, passer, r, d } = setUp();
+      sim.throwTo(passer, r);
+      expect(sim.watching?.defender).toBe(d);
+      if (!lapse) sim.drop();
+      const next = sim.at('home', 3), wing = sim.at('home', 1);
+      next.body.pos = { x: r.body.pos.x - 3, y: r.body.pos.y - 7 };
+      wing.body.pos = { x: r.body.pos.x - 4, y: r.body.pos.y - 21 };
+      sim.shiftWide(-1, [r, next, wing]);
+      sim.setTick(r.catchTick + 5);
+      sim.playTick();
+      return { sim, r, next };
+    };
+    // Nobody watching: he passes on to the next link.
+    const off = shift(false);
+    expect(off.sim.ballNow).toMatchObject({ kind: 'flight', receiver: off.sim.indexOfMan(off.next) });
+    // His marker watching: he backs himself, the shift is dropped and the lapse still holds.
+    const on = shift(true);
+    expect(on.sim.ballNow).toEqual({ kind: 'held', by: on.sim.indexOfMan(on.r) });
+    expect(on.sim.shape).toBeNull();
+    expect(on.sim.watching?.carrier).toBe(on.r);
+    on.sim.watch(on.r);
+    expect(on.sim.watching).not.toBeNull();
+  });
+
+  it('takes it himself on the last instead of shifting it wide', () => {
+    tune(sure);
+    // The kicker (home 5) takes the pass on the last; home 7 is a shift's width out the back.
+    const last = (lapse: boolean) => {
+      const { sim, passer } = setUp();
+      const k = sim.at('home', 5), wide = sim.at('home', 7);
+      sim.throwTo(passer, k);
+      expect(sim.watching?.carrier).toBe(k);
+      if (!lapse) sim.drop();
+      wide.body.pos = { x: k.body.pos.x - 3, y: k.body.pos.y + 5 };
+      sim.shiftOnLast();
+      sim.setTick(k.catchTick + 12);
+      sim.playTick();
+      return { sim, k, wide };
+    };
+    const off = last(false);
+    expect(off.sim.ballNow).toMatchObject({ kind: 'flight', receiver: off.sim.indexOfMan(off.wide) });
+    const on = last(true);
+    expect(on.sim.ballNow).toEqual({ kind: 'held', by: on.sim.indexOfMan(on.k) });
+    expect(on.sim.lastCall).toBe('run');
+    on.sim.watch(on.k);
+    expect(on.sim.watching?.carrier).toBe(on.k);
   });
 
   it('is caught when the carrier gets level with him at the hole, once, and not wide of it', () => {
