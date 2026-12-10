@@ -1,0 +1,46 @@
+{
+  "name": "651-chasing-late-final",
+  "description": "#651 chasing half, confirm run before shipping on: the final defaults (chase.on 1, chipRegather 0.4, the deep lean relative to the real field) against chase.on 0. Stop if any flow metric drops by a starred amount, 70 v 50's home win moves by a starred amount, or tries/points fall by a starred amount.",
+  "seeds": 1000,
+  "base": {
+    "chase.on": 0
+  },
+  "scenarios": [
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      }
+    },
+    {
+      "name": "player v rival",
+      "home": {
+        "squad": "player"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "on (final defaults)",
+      "tuning": {
+        "chase.on": 1
+      }
+    }
+  ]
+}
