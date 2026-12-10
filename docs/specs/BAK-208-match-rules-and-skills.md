@@ -273,6 +273,40 @@ for both sides, with preset weights, manual inputs, coach calls and set plays st
 their usual order. `lastTackle.scoreClock.on:0` keeps the previous final-tackle leans.
 Live-match recovery uses engine revision 18.
 
+**Chasing late (#651, the chasing half) — built, off by default (`chase.on` 0).** With it on, a side behind in the second half with 90 s or
+less left is *chasing* (golden point is level, so nobody chases there). How hard is one
+level from 0 to 1 (`chaseLevel`, `chase.ts`): the scores it needs (the deficit over a
+converted try's 6, rounded up) × 30 s each, over the seconds left, at most 1, and up to half
+as much again from deep in its own half. Two behind with 70 s to go is about 0.4; ten
+behind with 40 s is everything. While a side chases, scaled by the level:
+
+- **Chip and chase from anywhere.** Its halfback or five-eighth, with the ball before the
+  last tackle, chips over the line on one roll a catch (30% × level), deep in his own half
+  too. With a defender under it, he or the other half still comes up with it a quarter of
+  the time (the set-play chip's regather).
+- **Throw it about.** More passes when engaged (+0.1), more offloads (+0.8 on the plan's
+  offload multiplier, so a Tight side offloads too) and more width (+0.25).
+- **No long kick on the last.** The run and pass weights × (1 + level); a kick is a bomb,
+  cross-field kick, grubber or chip (chip weight +0.6 × level), never the territory punt,
+  so no touch-finder or 40/20. No early territory kick on the second-last.
+- **Short kick-offs** after conceding (level × 100%), with the Short kick-off's own
+  regather odds.
+- **A tap, not a goal that can't win it.** A penalty goal that would still leave it
+  behind is a tap and go; one that levels or wins it is still taken. Its captain reads a
+  quick tap on a defence 2 m less far back × level.
+
+The first time a side goes into the chase the commentary says so and CHASING! pops over
+its halfback; again only if it stops chasing and starts again. The same read applies to
+both sides, the player's included, exactly as the first slice's last-tackle lean does: the
+player's coach calls, lab control inputs and set plays come first (an attack call in force
+means no chase chip and no plan lean; a kick-off call is taken as called; Take the two
+overrules the tap). New rolls (the chip, its regather, the short kick-off) are drawn only
+while a side chases, so a match in which nobody chases is the match as before;
+`chase.on:0` turns it all off. Protecting a lead late and level-late play are unchanged
+beyond the first slice and the field-goal rule: a later PR. Numbers: tuning reference §6.
+It ships off: in the harness it did not raise lead changes or matches decided in the last
+minute at any setting tried (tuning reference §6), so switching it on waits for a decision.
+
 | Kick | When the AI chooses it | Resolution |
 |---|---|---|
 | **Territory** (long) | Beyond 50 m (85%), or 40–50 m (20%) | Distance from Boot and wind. The kicker looks for space across from a fullback who has shaded to one side. The chase sets the line |
@@ -956,6 +990,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
+| #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *built, off (`chase.on` 0); no measured gain in late drama, awaiting a decision*. Tuning §6 | §4.4 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

@@ -7,6 +7,7 @@ import type { ConversionSnap, QuickTapSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, scale, type Vec } from '../../core/vec';
 import { FIVE_EIGHTH, FULLBACK, KICKER } from '../roles';
 import { SECOND_KICKER } from '../lastTackle';
+import { CHASE } from '../chase';
 import { FATIGUE, tiredness } from '../fatigue';
 import { MAX_LAT_M, pickReceiver, pickReceiverWeighted } from '../tactics';
 import { NINES } from '../rules';
@@ -486,8 +487,10 @@ export abstract class LiveRestarts extends LivePlay {
     const captain = this.onFieldCaptain(side);
     if (!captain) return false;
     const hothead = traitBoost(captain.traits, 'hothead');
+    // A side chasing late (#651) taps on a little less.
+    const chase = this.chaseOf(side, this.toLineFor(side, ph.spot));
     const depth = Math.max(QUICK_TAP.minShortM, QUICK_TAP.shortM
-      - (captain.stats.footyIQ - PENALTY.captainIqMid) * QUICK_TAP.iqPerPointM - hothead * QUICK_TAP.hotheadPerLevelM);
+      - (captain.stats.footyIQ - PENALTY.captainIqMid) * QUICK_TAP.iqPerPointM - hothead * QUICK_TAP.hotheadPerLevelM - CHASE.quickTapM * chase);
     const line = clamp(this.lineX, 0, FIELD_LENGTH);
     const short = this.side(other(side)).filter(d =>
       // A man beyond the legal line, or at his shape's mark, offers no read.

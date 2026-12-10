@@ -71,6 +71,8 @@ export interface PenaltySituation {
   margin: number;
   /** Who makes the call (N11); neutral when absent. */
   captain?: CaptainRead;
+  /** His side is chasing the game late (#651, chase.ts): a goal that leaves it behind is a tap instead. */
+  chasing?: boolean;
 }
 
 /** The captain as the penalty call reads him (N11). */
@@ -86,7 +88,8 @@ export const NEUTRAL_CAPTAIN: CaptainRead = { footyIQ: 60, hothead: 0 };
 /**
  * The captain's call: a shot at goal when it is likely to go over and the
  * points matter now (late and close, or the half ending); else tap and go near
- * the line, or kick for touch from further out.
+ * the line, or kick for touch from further out. A side chasing late (#651)
+ * that would still be behind after the two taps and goes instead.
  */
 export function choosePenalty(s: PenaltySituation): PenaltyChoice {
   // The captain (N11): a smart one takes the points on a slimmer chance, a Hothead taps and runs from further out.
@@ -96,6 +99,6 @@ export function choosePenalty(s: PenaltySituation): PenaltyChoice {
   const likely = s.shotChance >= shotMin;
   const lateAndClose = s.matchLeftS <= PENALTY.shotLateS && s.margin >= -PENALTY.shotBehind && s.margin <= PENALTY.shotAhead;
   const halfEnding = s.siren || s.halfLeftS <= PENALTY.shotHalfEndS;
-  if (likely && (lateAndClose || halfEnding)) return 'goal';
+  if (likely && (lateAndClose || halfEnding)) return s.chasing && s.margin + PENALTY.goalPoints < 0 ? 'tap' : 'goal';
   return s.toLine <= tapInsideM ? 'tap' : 'touch';
 }

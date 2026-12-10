@@ -29,6 +29,8 @@ import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
 import { GOAL_LINE_STAND, STAND_SETS, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
+import { CHASE, chaseLevel } from '../chase';
+import { TICK_S } from '../../core/engine';
 import { LIVE } from './knobs';
 import { other, STAND_INS, captainOf, benchOf, statsOf, type Player, type BenchMan, type Phase, type PendingKick, type LiveOptions, type PlanInput, type ScriptedPlay } from './types';
 
@@ -85,6 +87,10 @@ export abstract class LiveBase {
   protected kickoffUp = false;
   /** The kicker's call for this last tackle (rolled once): run it, shift it wide (#650), or which kick. */
   protected kickCall: 'run' | 'pass' | KickChoice | null = null;
+  /** A chasing half's chip-and-chase roll (#651): for this man on this catch, and what it said. */
+  protected chaseRoll: { idx: number; catchTick: number; chip: boolean } | null = null;
+  /** Whether each side was chasing when last looked at (#651), so going into the chase is said once. */
+  protected readonly chasing: Record<Side, boolean> = { home: false, away: false };
   /** The kicker's field-goal call for this set (rolled once, only when one is on). */
   protected fgCall: boolean | null = null;
   /** A field goal about to leave the boot, and one in the air (with how it will end). */
@@ -571,9 +577,25 @@ export abstract class LiveBase {
   }
   /** The attacking side's plan for the zone the carrier is in. */
   protected atkPlan(h: Player): AttackPlan {
-    const plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(this.toLine(h)), this.tightFit[this.attacking], ROLES[h.slot]!.name), this.playCall());
+    const call = this.playCall();
+    const toLine = this.toLine(h);
+    let plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(toLine), this.tightFit[this.attacking], ROLES[h.slot]!.name), call);
+    // Chasing late (#651): more passes, offloads and width. A coach's play call is his to make.
+    const chase = call ? 0 : this.chaseOf(this.attacking, toLine);
+    if (chase > 0) plan = { ...plan, pass: plan.pass + CHASE.pass * chase, offload: plan.offload + CHASE.offload * chase, width: plan.width + CHASE.width * chase };
     // A set play that broke down (#326): its caller tucks it and takes the tackle — no step, no offload.
     return this.tucked >= 0 && this.tucked === this.indexOf(h) ? { ...plan, step: 0, offload: 0 } : plan;
+  }
+  /** How hard `side` is chasing the game (#651, chase.ts) with the ball `toLine` metres out: 0 when it isn't. */
+  protected chaseOf(side: Side, toLine: number): number {
+    if (CHASE.on <= 0) return 0;
+    return chaseLevel({
+      margin: this.points[side] - this.points[other(side)],
+      finalHalf: this.half >= this.length.halves,
+      golden: this.golden,
+      leftS: this.length.halfMinutes * 60 - this.clockTicks * TICK_S,
+      toLine,
+    });
   }
   /** How the defending side's line is set. */
   protected defPlan(): DefencePlan {
