@@ -6,7 +6,7 @@
 // long field. On the 60m default there is less running between stoppages and the same seeds
 // leave the Stamina-40 side at 0.80 (the Stamina-80 side still well ahead).
 import '../../helpers/onField100';
-import { describe, it, expect, onTestFinished } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
 import {
@@ -233,8 +233,6 @@ describe('legs and the wrestle in the live sim', () => {
     }
   });
   it('a held tackle is a wrestle: the bar runs down, more men end it sooner, and the tackle comes when he is held', () => {
-    // Ball-watching (engine revision 32) changes this seed's matches; the test is about wrestle length (seed 6 now has a try-saver tackle, which ends no wrestle), so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const lengths: Record<number, number[]> = { 1: [], 2: [], 3: [] };
     let bad = 0;
     // Six seeds: an offload ends some wrestles too (Phase 3), and the sample needs 80 plain tackles.

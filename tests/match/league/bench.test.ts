@@ -4,7 +4,6 @@
 // side finishing on better legs than the same side without a bench.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { BENCH, benchRecover, pickSwaps } from '../../../src/match/league/bench';
-import { applyTuning } from '../../../src/match/league/tuning';
 import { LiveSim } from '../../../src/match/league/live';
 import { teamSheetFromRival, teamSheetFromSquad } from '../../../src/match/league/sheets';
 import { generatedRoster } from '../../../src/match/league/sheets';
@@ -91,26 +90,21 @@ describe('interchanges in the live sim', () => {
     }
     return { events, lateLegs: sum / n };
   }
-  const seeds = [1, 2, 3];
+  // Thirty seeds: three (the old list) were lucky. Over 30 the rotating side ends about 0.07 above the same side without a bench, with ball-watching off or on (engine revision 32), so the line is 0.05, not 0.08.
+  const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
   const on: Game[] = [];
   const off: Game[] = [];
   beforeAll(() => {
-    // Ball-watching (engine revision 32) changes these seeds' matches and narrows the late-legs gap; the test is about the bench, so it plays without it.
-    const restore = applyTuning({ 'lapse.on': 0 });
-    try {
-      const away = sideSheet('A', { rating: 60 });
-      for (const s of seeds) {
-        on.push(play(sideSheet('H', { rating: 60, rotation: 'heavy' }), away, s));
-        off.push(play(sideSheet('H', { rating: 60, rotation: 'off' }), away, s));
-      }
-    } finally {
-      restore();
+    const away = sideSheet('A', { rating: 60 });
+    for (const s of seeds) {
+      on.push(play(sideSheet('H', { rating: 60, rotation: 'heavy' }), away, s));
+      off.push(play(sideSheet('H', { rating: 60, rotation: 'off' }), away, s));
     }
   });
 
   it('a side that rotates finishes on better legs than the same side without a bench', () => {
     const mean = (gs: Game[]): number => gs.reduce((a, g) => a + g.lateLegs, 0) / gs.length;
-    expect(mean(on)).toBeGreaterThan(mean(off) + 0.08);
+    expect(mean(on)).toBeGreaterThan(mean(off) + 0.05);
     // Without a rotation the coach only takes off a man hurt in a big hit (2f).
     for (const g of off) expect(g.events.some((x) => x.e.kind === 'interchange' && x.e.side === 'home' && !x.e.text.includes('the injured'))).toBe(false);
   });

@@ -1,13 +1,12 @@
 // tests/match/league/presets.test.ts — team tactics (BAK-208 §5, D): the zone
 // plans as data, rival styles from identity, and the sim playing them so that
 // Grind and Expansive look different while Balanced stays in the §7 bands.
-import { describe, it, expect, onTestFinished } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import {
   ATTACK_PRESETS, DEFAULT_TACTICS, DEFENCE_PRESETS, attackPlan, defencePlan, rivalTactics, tacticsLabel, zoneOf, type AttackPreset, type DefencePreset,
 } from '../../../src/match/league/presets';
 import { teamSheetFromRival } from '../../../src/match/league/sheets';
-import { applyTuning } from '../../../src/match/league/tuning';
 import type { TeamSheet } from '../../../src/sim/events';
 import type { SimEvent } from '../../../src/match/core/snapshot';
 
@@ -134,8 +133,6 @@ describe('tactics in the live sim', () => {
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
     // Kick-chase on both sides against Balanced on both, over 10-minute matches: one side's
     // extra kicks in a 2½-minute window are within the noise.
-    // Ball-watching (engine revision 32) changes these seeds' matches and puts the kick counts level; the test is about the presets, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const bal = events(sheet('H'), away, SEEDS + 4, SECS * 4);
     const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), SEEDS + 4, SECS * 4);
     expect(count(kc, 'kick')).toBeGreaterThan(count(bal, 'kick'));
