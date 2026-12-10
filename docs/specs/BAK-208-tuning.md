@@ -2133,9 +2133,12 @@ none holds. His shortfall is
 `min(1, chance × shortfall ^ curve)`; one draw, `roll < chance`. While it holds (the
 scaled `ticks` from the catch) he comes up with the line as normal, but shaded toward
 where the pass came from (the passer's y at the catch) by the scaled `shadeM`,
-never past it. The hole is where he stood at the catch. He is late to react: his
-`cooldownUntil` is kept two ticks ahead, so he cannot commit to a tackle, cover a
-corner or read a lead, and it runs out by itself when the lapse ends. The carrier's
+never past it. The hole is where he stood at the catch. The line still counts him as
+on his man, so nobody is sent across in his place: he stays in `committed()` and
+takes one of its slots, but takes the drifted line target, not the intercept. He makes
+no tackle until the lapse ends: `stepPlay` drops him from the tacklers (the step, the
+contact and the contest's count), and he is left out of a lead read and a hold-up on
+the line. The carrier's
 target is the hole (`LOOKAHEAD_M` ahead, at the hole's y), sprinting, and he skips
 the engaged pass/dummy decision, until he is level with the man; then the usual
 carry chain resumes. It ends early when the carrier passes or loses the ball, at a

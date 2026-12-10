@@ -72,7 +72,8 @@ What's in the game, with the PR that added each.
 
 - **Ball-watching (off for now).** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
-  from, off his man, and can't make a tackle until he wakes up. The carrier runs straight at
+  from, off his man; his mates still think he has his man, and he can't make a tackle
+  until he wakes up. The carrier runs straight at
   the hole; get level with him there and BALL WATCHING! goes up over him and the commentator
   names him. It is off until it is
   measured and signed off in the lab (`#lab?knobs=lapse.on:1`).

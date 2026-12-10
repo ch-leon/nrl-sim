@@ -80,7 +80,8 @@ export abstract class LivePlay extends LiveKicks {
     }
     this.overLineAt = -1;
     const defenders = this.side(other(this.attacking));
-    const committed = this.committed(h, defenders);
+    // Ball-watching (#1203): the line counts him on his man, but he makes no tackle; everything below reads the real tacklers.
+    const committed = this.realTacklers(this.committed(h, defenders));
     const nearest = committed[0];
     const nearD = nearest ? dist(nearest.body.pos, h.body.pos) : Infinity;
 

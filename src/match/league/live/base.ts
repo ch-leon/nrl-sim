@@ -582,18 +582,19 @@ export abstract class LiveBase {
     const size = lapseSize(shortfall);
     this.lapse = { defender: d, key: d.key, side: def, carrier: r, catchTick: r.catchTick, until: this.tick + size.ticks,
       towardY: fromY, holeY: d.body.pos.y, shadeM: size.shadeM, caught: false };
-    this.holdLapseCooldown(d);
     this.emit('lapse', `${d.name} is ball-watching`, d);
     this.events[this.events.length - 1]!.detail = 'start';
   }
 
-  /**
-   * Late to react: while the lapse holds his cooldown stays just ahead of the clock.
-   * It is renewed at the end of each tick (watchLapse) and read during the next, so
-   * +2 keeps him out on every tick the lapse holds; it runs out by itself after.
-   */
-  private holdLapseCooldown(d: Player): void {
-    d.cooldownUntil = Math.max(d.cooldownUntil, this.tick + 2);
+  /** He is the man ball-watching and the lapse holds: the line still counts him on his man, but he makes no tackle. */
+  protected lapsed(d: Player): boolean {
+    return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
+  }
+
+  /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */
+  protected realTacklers(committed: Player[]): Player[] {
+    const l = this.lapse;
+    return l && committed.includes(l.defender) && this.lapseHolds() ? committed.filter((d) => d !== l.defender) : committed;
   }
 
   /** The lapse still holds: inside its time, in open play, the same carrier still with the ball, and his marker still in the line. */
@@ -614,9 +615,8 @@ export abstract class LiveBase {
   }
 
   /**
-   * Each tick while a man is ball-watching: end it when it no longer holds, keep
-   * him late to react, and catch him out the first time the carrier gets level
-   * with him at the hole.
+   * Each tick while a man is ball-watching: end it when it no longer holds, and
+   * catch him out the first time the carrier gets level with him at the hole.
    */
   protected watchLapse(h: Player | null): void {
     const l = this.lapse;
@@ -626,7 +626,6 @@ export abstract class LiveBase {
       return;
     }
     const d = l.defender;
-    this.holdLapseCooldown(d);
     if (l.caught || !h || h.side === l.side) return;
     if ((h.body.pos.x - d.body.pos.x) * this.dir < 0 || Math.abs(h.body.pos.y - l.holeY) > LAPSE.channelM) return;
     l.caught = true;

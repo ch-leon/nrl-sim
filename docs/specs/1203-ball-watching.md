@@ -19,13 +19,13 @@ For the next second or two he:
 
 - **drifts in off his man**: he keeps coming up with the line, but a few metres in
   toward where the pass came from, so the spot he was standing in is a hole;
-- **is late to react**: he cannot commit to a tackle, cover a corner or read a
-  lead runner until the lapse ends (the same state as a defender who has just
-  been beaten, `cooldownUntil`).
+- **makes no tackle**: the line still counts him as on his man, so nobody is sent
+  across in his place, but he does not make the tackle and cannot read a lead
+  runner until the lapse ends.
 
 The man with the ball sees it and **runs straight at the hole**, flat out, and backs
-himself instead of passing. The defenders either side have to come across from ten
-metres away, and they arrive side-on or not at all. The break itself still goes
+himself instead of passing. One fewer real tackler is coming, and the one who does
+has to come from the next lane. The break itself still goes
 through the ordinary carry, step and tackle contest. A lapse adds no bust chance of
 its own.
 
@@ -76,6 +76,11 @@ defender behind the hole. In the second he came up with the line but drifted in.
 Traced over 16 lapses, the ball went within 4 m of the hole three times and 10 m or
 more wide of it nine times, so the lapse almost never mattered. Rolling it on the
 marker of the man who has just caught the ball puts every lapse where the ball is.
+
+A third build did that but took the lapsed man out of the tackle count at the catch,
+so the next two defenders were sent across at once with 14 m to cover it. Over 200
+matches a row the lapses were run at, and total line breaks and tries did not move.
+He now keeps his place in the count and simply does not make the tackle.
 
 ## How it shows
 

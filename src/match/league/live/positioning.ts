@@ -160,7 +160,7 @@ export abstract class LivePositioning extends LiveScrums {
     }
     const cover = this.fullback(other(carrier.side));
     const available = (d: Player) => d !== cover && this.onField(d) && !this.locked(d) && d.subFor === null
-      && this.tick >= d.cooldownUntil && !committed.includes(d) && !markers.includes(d) && this.retreatLine(d) === null
+      && this.tick >= d.cooldownUntil && !this.lapsed(d) && !committed.includes(d) && !markers.includes(d) && this.retreatLine(d) === null
       && (d.body.pos.x - lead.body.pos.x) * this.dir >= 0 && dist(d.body.pos, carrier.body.pos) > LIVE.tackleReach;
     let defender: Player | undefined;
     if (shape.leadRead) {
@@ -658,7 +658,7 @@ export abstract class LivePositioning extends LiveScrums {
         // Follow the runner for a beat. He can still tackle if the carrier is within reach.
         p.target = dummy.target;
         p.wantsSprint = false;
-      } else if ((p === corner || committed.includes(p)) && target) {
+      } else if ((p === corner || committed.includes(p)) && target && !(watching && p === watching.defender)) {
         // Cut the angle: meet him where he's going, not where he is (in a wrestle, straight in to help).
         p.target = clampToGround(intercept(p.body.pos, p.body.maxSpeed, target.body.pos, target.body.vel), 0.5);
         p.through = true;

@@ -83,6 +83,13 @@ class LapseSim extends LiveSim {
   at(side: 'home' | 'away', slot: number): Player { return super.at(side, slot); }
   fb(side: 'home' | 'away'): Player { return this.fullback(side); }
   setTick(t: number): void { this.tick = t; }
+  /** Contests started, with who made them and the defenders the contest counted (not played out). */
+  readonly contests: { t: Player; committed: Player[]; defenders: number }[] = [];
+  protected override contest(c: Player, t: Player, committed: readonly Player[]): void {
+    this.contests.push({ t, committed: [...committed], defenders: this.situation(c, t, committed).defenders });
+  }
+  playTick(): void { this.stepPlay(); }
+  indexOfMan(p: Player): number { return this.indexOf(p); }
 }
 
 function play(sim: LiveSim, check?: () => void): SimEvent[] {
@@ -179,7 +186,8 @@ describe('ball-watching on', () => {
       expect(l.until).toBe(sim.tick + LAPSE.ticks);
       expect(l.shadeM).toBe(LAPSE.shadeM);
       expect(sim.draws).toBe(1);
-      expect(d.cooldownUntil).toBe(sim.tick + 2);
+      // No cooldown: the line still counts him on his man.
+      expect(d.cooldownUntil).toBe(0);
       const start = sim.evs.filter(e => e.kind === 'lapse');
       expect(start).toEqual([expect.objectContaining({ detail: 'start', side: 'away', slot: 4 })]);
       expect(popupFor(start[0]!)).toBeNull();
@@ -250,24 +258,60 @@ describe('ball-watching on', () => {
     expect(sim.draws).toBe(0);
   });
 
-  it('keeps him out of the tackle for the whole lapse, and back in after', () => {
+  it('leaves him among the committed men, as with it off: nobody is sent across in his place', () => {
     tune(sure);
     const { sim, passer, r, d } = setUp();
     sim.throwTo(passer, r);
-    const l = sim.watching!;
-    r.body.pos = { x: d.body.pos.x - 1, y: d.body.pos.y };
-    sim.watch(r);
-    for (let t = sim.tick + 1; t < l.until; t++) {
-      sim.setTick(t);
-      expect(sim.committedTo(r), `tick ${t}`).not.toContain(d);
-      sim.watch(r);
-      expect(sim.watching).toBe(l);
+    r.body.pos = { x: d.body.pos.x - 3, y: d.body.pos.y + 1 };
+    const withLapse = sim.committedTo(r);
+    expect(sim.watching).not.toBeNull();
+    expect(withLapse).toContain(d);
+    sim.drop();
+    expect(sim.committedTo(r)).toEqual(withLapse);
+  });
+
+  /** Open play with the lapse on away 4, the carrier just short of him and only `near` within reach of the carrier. */
+  function inReach(near: number[]): { sim: LapseSim; r: Player; d: Player } {
+    const { sim, passer, r, d } = setUp();
+    sim.throwTo(passer, r);
+    expect(sim.watching?.defender).toBe(d);
+    for (let slot = 1; slot <= 8; slot++) {
+      const m = sim.at('away', slot);
+      if (m !== d) m.body.pos = { x: 70, y: 4 + slot * 7 };
     }
-    sim.setTick(l.until);
-    sim.watch(r);
+    r.body.pos = { x: d.body.pos.x - 0.4, y: d.body.pos.y };
+    near.forEach((slot, i) => { sim.at('away', slot).body.pos = { x: d.body.pos.x, y: d.body.pos.y + (i % 2 ? -0.6 : 0.6) }; });
+    return { sim, r, d };
+  }
+
+  it('makes no tackle while the lapse holds, and tackles again once it ends', () => {
+    tune(sure);
+    const { sim, r, d } = inReach([]);
+    sim.setTick(sim.tick + 1);
+    sim.playTick();
+    expect(sim.contests).toEqual([]);
+    const until = sim.watching!.until;
+    sim.setTick(until);
+    sim.watch(null);
     expect(sim.watching).toBeNull();
-    sim.setTick(l.until + 1);
-    expect(sim.committedTo(r)).toContain(d);
+    // He has had his pass/step call already: the next thing is contact.
+    r.decided = true;
+    r.steppedOn = sim.indexOfMan(d);
+    sim.playTick();
+    expect(sim.contests.map(c => c.t)).toEqual([d]);
+    expect(sim.contests[0]!.committed).toContain(d);
+  });
+
+  it('leaves him out of a contest another man makes in his window', () => {
+    tune(sure);
+    const { sim, d } = inReach([3, 5]);
+    sim.setTick(sim.tick + 1);
+    sim.playTick();
+    expect(sim.contests).toHaveLength(1);
+    const c = sim.contests[0]!;
+    expect(c.t).not.toBe(d);
+    expect(c.committed).not.toContain(d);
+    expect(c.defenders).toBe(2);
   });
 
   it('brings him up with the line, drifted toward the passer by the scaled metres, never past him', () => {
