@@ -1,7 +1,7 @@
 // tests/match/view/kickLayer.test.ts — kicks go wide (N15.3): the landing read off the
 // ball, the framing maths and its return within a second, the trail's life, the watch
 // over a kick, the framing of real matches' kicks, and the perf probe's longest-frame read.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import {
   FRAME_MARGIN,
   KICK_BACK_PER_S,
@@ -30,6 +30,7 @@ import { easeZoom } from '../../../src/world/readability';
 import { panTowards, fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { flightAt, flightLift, grubberFlight, kickFlight, type BallState } from '../../../src/match/core/ball';
 import { LiveSim } from '../../../src/match/league/live';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { PlayerSnap, SimEvent, Snapshot } from '../../../src/match/core/snapshot';
 
@@ -337,6 +338,8 @@ describe('KickWatch', () => {
 
 describe('kicks in real matches', () => {
   it('every kick comes down before the next, lands where the view read it would, and its framing holds the landing in a whole-number zoom', () => {
+    // Ball-watching (engine revision 32) changes these seeds' matches and leaves too few framing checks; the test is about the kick view, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // The sim's own flight, read here only to check the view's reading of it.
     const flightOf = (sim: LiveSim): Flight | null => {
       const b = (sim as unknown as { ball: BallState }).ball;

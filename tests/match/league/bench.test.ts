@@ -4,6 +4,7 @@
 // side finishing on better legs than the same side without a bench.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { BENCH, benchRecover, pickSwaps } from '../../../src/match/league/bench';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { LiveSim } from '../../../src/match/league/live';
 import { teamSheetFromRival, teamSheetFromSquad } from '../../../src/match/league/sheets';
 import { generatedRoster } from '../../../src/match/league/sheets';
@@ -94,10 +95,16 @@ describe('interchanges in the live sim', () => {
   const on: Game[] = [];
   const off: Game[] = [];
   beforeAll(() => {
-    const away = sideSheet('A', { rating: 60 });
-    for (const s of seeds) {
-      on.push(play(sideSheet('H', { rating: 60, rotation: 'heavy' }), away, s));
-      off.push(play(sideSheet('H', { rating: 60, rotation: 'off' }), away, s));
+    // Ball-watching (engine revision 32) changes these seeds' matches and narrows the late-legs gap; the test is about the bench, so it plays without it.
+    const restore = applyTuning({ 'lapse.on': 0 });
+    try {
+      const away = sideSheet('A', { rating: 60 });
+      for (const s of seeds) {
+        on.push(play(sideSheet('H', { rating: 60, rotation: 'heavy' }), away, s));
+        off.push(play(sideSheet('H', { rating: 60, rotation: 'off' }), away, s));
+      }
+    } finally {
+      restore();
     }
   });
 

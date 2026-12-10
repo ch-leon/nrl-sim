@@ -1135,7 +1135,7 @@ describe('a League week with the card week on', () => {
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 28 passes immediately on ordinary scrum exits.
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
-    // ball-watching (#1203, revision 31) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
+    // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
     [577, 'd26f2b68d065b96e35cc1065f16ea55291c8f300334edaceb5ea6b70f016e9dc'],
     [911, '7a60cde1df25131ca7a63b6d9320fe86bb016e2361b87792a529ae686aac6a46'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {

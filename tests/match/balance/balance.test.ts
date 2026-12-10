@@ -340,7 +340,7 @@ describe('measuring and reporting', () => {
     // Revision 26 adds handling advantage, forward releases and physical scrum restarts.
     // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
     // Chasing late (#651, engine revision 30) re-pinned balanced (0-1:144:fa49812130c79726 before it; expansive
-    // stayed). Ball-watching (#1203, revision 31) re-pins both (balanced 0-1:152:943e562e61686e45, expansive
+    // stayed). Ball-watching (#1203, revision 32) re-pins both (balanced 0-1:152:943e562e61686e45, expansive
     // 0-0:141:e2addb361a3f34d5 before it). Every nested replay sets chase.on and lapse.on to 0, so each is still the match from before.
     { attack: 'balanced' as const, expected: '0-6:151:12fd903031b27870', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
     { attack: 'expansive' as const, expected: '0-4:143:8b7e15d034df2eb7', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
@@ -431,7 +431,7 @@ describe('measuring and reporting', () => {
     // together with the older knobs. Both fixtures also replay with only the shift off.
     // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
     // Chasing late (#651, engine revision 30) re-pinned plays-on (10-0:147:cd7669d498a55fbc before it). Ball-watching
-    // (#1203, revision 31) re-pins both (plays-on 10-4:159:dddbbb09c8594a8f, plays-on-hard 4-4:171:9e120db867faa7b4
+    // (#1203, revision 32) re-pins both (plays-on 10-4:159:dddbbb09c8594a8f, plays-on-hard 4-4:171:9e120db867faa7b4
     // before it). Every nested replay sets chase.on and lapse.on to 0.
     { name: 'plays-on', aiCoach: false, expected: '4-0:158:d2d52f912af4aa91', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
     { name: 'plays-on-hard', aiCoach: true, expected: '8-0:164:ef22df585d1de571', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
