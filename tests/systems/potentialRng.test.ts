@@ -62,9 +62,10 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // The open-side shift (revision 24) leaves this seed-1 career on the same stream.
 // It moves the corner-off season, so that pin and the wind pin under it also set shapes.openSide.on to 0.
 // Both AI modes still compare UI-read and no-read runs, and AI=0 pins this stream.
-// Chasing late (revision 30) moves the main stream to 119391389 (was 3782523015); the
-// pins under it set chase.on to 0 and stay.
-const MAIN_SEED_AFTER_SEASON = 119391389;
+// Chasing late (revision 30) moved the main stream to 119391389 (was 3782523015), and
+// ball-watching (revision 31) moves it to 1950957202; the pins under it set chase.on and
+// lapse.on to 0 and stay.
+const MAIN_SEED_AFTER_SEASON = 1950957202;
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
 // (they were 3782523015 and 1950957202); the main stream is unchanged.
 const SCRUM_OFF_AFTER_SEASON = 1950957202;
