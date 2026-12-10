@@ -76,7 +76,7 @@ What's in the game, with the PR that added each.
   until he wakes up. The carrier runs straight at
   the hole; get level with him there and BALL WATCHING! goes up over him and the commentator
   names him. To watch a match without it, turn it off in the lab (`#lab?knobs=lapse.on:0`).
-  (#1203, [spec](../specs/1203-ball-watching.md))
+  ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so
