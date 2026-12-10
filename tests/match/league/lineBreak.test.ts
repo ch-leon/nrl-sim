@@ -35,7 +35,8 @@ describe('line breaks in the live sim', () => {
         open = true;
         const c = snap.players.find((p) => p.side === e.side && p.slot === e.slot)!;
         const dir = snap.label.includes('2nd') === (e.side === 'home') ? -1 : 1; // home attacks +x in the first half
-        const unbeaten = snap.players.filter((p) => p.side !== e.side && (c.x - p.x) * dir < LIVE.lineBreakM).length;
+        // A sin-binned man sits in the bin by halfway, off the field: he is not a defender (on 60m the bin seat can be ahead of the break).
+        const unbeaten = snap.players.filter((p) => p.side !== e.side && !p.binned && (c.x - p.x) * dir < LIVE.lineBreakM).length;
         expect(unbeaten).toBeLessThanOrEqual(1);
       }
     }

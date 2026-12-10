@@ -4,7 +4,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { TOUCH, exitPoint, inOwnInGoal, isFortyTwenty, outOfPlay, touchRestartSpot, twentySpot } from '../../../src/match/league/touch';
 import { LiveSim } from '../../../src/match/league/live';
-import { FIELD_LENGTH, IN_GOAL } from '../../../src/match/core/field';
+import { FIELD_LENGTH, IN_GOAL, lineM } from '../../../src/match/core/field';
 import { runMatch } from '../../../src/match/league/match';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -30,13 +30,15 @@ describe('touch and dead ball (pure)', () => {
   it('restarts: 10 m in from touch and off the try lines; the 20 m line; own in-goal; the 40/20', () => {
     expect(touchRestartSpot({ x: 37, y: 0 })).toEqual({ x: 37, y: TOUCH.restartInM });
     expect(touchRestartSpot({ x: FIELD_LENGTH - 2, y: 68 })).toEqual({ x: FIELD_LENGTH - TOUCH.restartFromLineM, y: 68 - TOUCH.restartInM });
-    expect(twentySpot(1, 2)).toEqual({ x: 20, y: TOUCH.restartInM });
-    expect(twentySpot(-1, 34)).toEqual({ x: FIELD_LENGTH - 20, y: 34 });
+    // On the marked 20 (lineM): 12 m out on the 60m default.
+    expect(twentySpot(1, 2)).toEqual({ x: lineM(20), y: TOUCH.restartInM });
+    expect(twentySpot(-1, 34)).toEqual({ x: FIELD_LENGTH - lineM(20), y: 34 });
     expect(inOwnInGoal({ x: -2, y: 30 }, 1)).toBe(true);
     expect(inOwnInGoal({ x: -2, y: 30 }, -1)).toBe(false);
-    expect(isFortyTwenty(FIELD_LENGTH - 35, 15)).toBe(true); // kicked from his own 35, out at their 15
-    expect(isFortyTwenty(FIELD_LENGTH - 45, 15)).toBe(false); // not from inside his own 40
-    expect(isFortyTwenty(FIELD_LENGTH - 35, 25)).toBe(false); // not inside their 20
+    // The marked lines (lineM): kicked from behind his own 40, out inside their 20.
+    expect(isFortyTwenty(FIELD_LENGTH - lineM(35), lineM(15))).toBe(true); // kicked from his own 35, out at their 15
+    expect(isFortyTwenty(FIELD_LENGTH - lineM(45), lineM(15))).toBe(false); // not from inside his own 40
+    expect(isFortyTwenty(FIELD_LENGTH - lineM(35), lineM(25))).toBe(false); // not inside their 20
   });
 });
 

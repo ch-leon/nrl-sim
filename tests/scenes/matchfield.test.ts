@@ -52,12 +52,15 @@ describe('matchField.fieldToGrid', () => {
     expect(mid.gx).toBeCloseTo(FIELD_LONG / 2, 9);
     expect(mid.gy).toBe(FIELD_WIDE / 2);
     expect(PLAY_LONG).toBeCloseTo(FIELD_LONG - 2 * IN_GOAL_DEPTH, 9);
-    expect(TEN_METRES * FIELD_LENGTH / 10).toBeCloseTo(PLAY_LONG);
+    // The marked lines are a tenth of the field apart on every length (lineM): 6 m on the 60m default.
+    expect(TEN_METRES * 10).toBeCloseTo(PLAY_LONG);
   });
 
   it('places fx outside 0..100 in the in-goal areas', () => {
-    expect(fieldToGrid(-12.5, 50).gx).toBeCloseTo(0);
-    expect(fieldToGrid(112.5, 50).gx).toBeCloseTo(FIELD_LONG);
+    // The dead-ball lines in field coords: -10 / 110 on 100m, -12.5 / 112.5 on 80m, about -16.7 / 116.7 on 60m.
+    const deadBall = toFieldPt({ x: FIELD_LENGTH + IN_GOAL, y: 0 }).fx;
+    expect(fieldToGrid(100 - deadBall, 50).gx).toBeCloseTo(0);
+    expect(fieldToGrid(deadBall, 50).gx).toBeCloseTo(FIELD_LONG);
   });
 
   it('produces fractional cells for off-grid values', () => {
@@ -200,13 +203,14 @@ describe('matchField.bonusZone', () => {
     const c = bonusZoneCorners(1, toWorld);
     const z = bonusZone(1);
     expect(c).toHaveLength(4);
-    // The dead-ball line in field coords: 110 on 100m, 112.5 on 80m.
+    // The dead-ball line in field coords: 110 on 100m, 112.5 on 80m, about 116.7 on 60m.
     const deadBall = toFieldPt({ x: FIELD_LENGTH + IN_GOAL, y: 0 }).fx;
     expect(c[0]).toEqual(toWorld(100, (z.y0 / 68) * 100));
     expect(c[1]).toEqual(toWorld(100, (z.y1 / 68) * 100));
-    expect(c[2]).toEqual(toWorld(deadBall, (z.y1 / 68) * 100));
+    const near = (p: { x: number; y: number }, q: { x: number; y: number }) => { expect(p.x).toBeCloseTo(q.x, 6); expect(p.y).toBeCloseTo(q.y, 6); };
+    near(c[2]!, toWorld(deadBall, (z.y1 / 68) * 100));
     const back = bonusZoneCorners(-1, toWorld);
     expect(back[0]).toEqual(toWorld(0, (z.y0 / 68) * 100));
-    expect(back[3]).toEqual(toWorld(100 - deadBall, (z.y0 / 68) * 100));
+    near(back[3]!, toWorld(100 - deadBall, (z.y0 / 68) * 100));
   });
 });

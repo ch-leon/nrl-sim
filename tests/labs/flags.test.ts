@@ -44,7 +44,7 @@ describe('browser-local Labs', () => {
     __setLabs(hidden);
     expect(experimentOn('match-controls')).toBe(false);
     expect(overrideOn(OPEN_SCREENS)).toBe(false);
-    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(80);
+    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(60);
     expect(labsBlocksAnalytics()).toBe(false);
     vi.unstubAllEnvs();
     __setLabs(hidden);
