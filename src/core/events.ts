@@ -49,8 +49,10 @@ export interface LiveMatchData {
   breakRuleSides?: ('home' | 'away')[];
   /** Rival-only difficulty context; serialisable for workers and replays (#469). */
   aiRival?: { side: 'home' | 'away'; difficulty: import('../config').Difficulty };
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
+  /** A final or other knockout: the FINAL tag and finals commentary. Not implied by golden point. */
+  knockout?: boolean;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
 }

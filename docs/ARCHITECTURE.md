@@ -476,7 +476,8 @@ In a browser a fast-forwarded match plays headless in the Worker
 
 **Finals** (weeks 25–27): after the ladder step of week 24/25/26 the fixtures system
 appends the next knockout round (QF 1v8/2v7/3v6/4v5, SF re-seeded, GF). A final level
-at full time goes to golden point (N9.4); still level, the higher seed goes through.
+at full time goes to golden point (N9.4); still level, the higher seed goes through. A
+league round level at full time plays the same golden point; still level, it is a draw.
 Finals stamp the fixture only; the ladder stays the regular-season finish.
 
 ## 6. Match simulation contract (src/match/, types in src/sim/events.ts)

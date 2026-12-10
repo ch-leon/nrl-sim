@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 What's in the game, with the PR that added each.
 
@@ -77,6 +77,11 @@ What's in the game, with the PR that added each.
   names him. It is off until it is
   measured and signed off in the lab (`#lab?knobs=lapse.on:1`).
   (#1203, [spec](../specs/1203-ball-watching.md))
+- **Golden point in every league round.** A league match level at full time now plays four
+  minutes of golden point, next score wins, as finals already did. Still level after that, it's
+  a draw and a point each. Rival-v-rival league results settle level scores the same way, so
+  draws are rare right across the ladder. Trials can still end level, and only finals carry
+  the FINAL tag.
 
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit

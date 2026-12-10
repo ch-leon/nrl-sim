@@ -1143,6 +1143,14 @@ scored about 18 a side, gave home 2 points, and the stronger side won nearly eve
 Re-measured after N9.3's kick chase (`20261020-014111-rival-scores`): 30.6 a match and a margin
 of 10.5 (were 30.2 and 10.6), so `CHEAP` stays.
 
+**Golden point (N9.4).** In a league round (a `league` stage, or legacy rounds 1 to
+`SEASON_ROUNDS`) a level cheap score goes to the side whose score was higher before rounding
+(after the half-length scale), by a field goal (`rules.fieldGoalPoints`, 1), so rival rounds
+draw about as rarely as the live sim's golden point leaves them. No extra dice: the same two
+draws in the same order, and a non-level score is unchanged. Exactly equal scores before
+rounding stay a draw. Trials can still end level, and finals and knockouts keep their scores
+and their tie rule (`cheapSimScore`'s `goldenPoint` flag, off by default).
+
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `CHEAP.base` | `src/systems/fixtures.ts` | 0.5 | A side's score before the dice. |
@@ -1217,17 +1225,22 @@ there more often. Tries move by +0.4 at most (inside luck).
 - **Cruise can come down further now.** 0.88 cost 1.1 tries a match at F2 (5.0 → 3.9); with
   the line following cruise it costs 0.3–1.1 (5.7 → 5.3 between even sides). Kept at 0.94.
 
-## 26. Golden point in drawn finals (N9.4)
+## 26. Golden point in drawn league rounds and finals (N9.4)
 
-A final (rounds past `SEASON_ROUNDS`) level at full time on the live sim goes to **golden
-point**: a short break with no legs back and no swaps, ends swapped, a kick-off by the side that
+A league round or a final level at full time on the live sim goes to **golden
+point** (finals only until December 2026; league rounds added because about one league match in
+seven ended level): a short break with no legs back and no swaps, ends swapped, a kick-off by the side that
 kicked off the match, and the next score wins it. A try ends it on the spot (no conversion); so
 does a penalty goal or a field goal. Field goals are on from the first second (the usual last-
 140-seconds rule is off) and a penalty shot reads golden point's own clock. Still level when golden
-point is up, it stays a draw and the higher seed goes through, as before. `runMatch` / `LiveSim`
-take `goldenPoint`; matchday sets it for the player's finals, the rival jobs for live rival
-finals. The cheap sim (fast-forward, or rival matches off the match engine) keeps the
-higher-seed rule. Who kicks off after a try is unchanged (Leon's call).
+point is up, it stays a draw: a league round is a draw on the ladder (a point each), and in a final
+the higher seed (or the saved tie draw) goes through, as before. A pre-season trial plays no golden
+point and can end level. `runMatch` / `LiveSim` take `goldenPoint`; matchday sets it for the
+player's league rounds and finals, the rival jobs for live rival league rounds and finals. The
+match screen's FINAL tag and finals commentary follow a separate `knockout` flag, not
+`goldenPoint`. The cheap sim (fast-forward, or rival matches off the match engine) keeps the
+higher-seed rule in finals; in a league round it settles a level score by golden point too (§24).
+Who kicks off after a try is unchanged (Leon's call).
 
 | Knob | File | Value | Effect |
 |---|---|---|---|

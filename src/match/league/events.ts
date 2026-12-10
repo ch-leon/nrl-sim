@@ -26,7 +26,7 @@ const KIND: Readonly<Record<string, MatchEventKind>> = {
   regather: 'run',
   'half-time': 'half-time',
   'full-time': 'full-time',
-  // A drawn final going to golden point (N9.4): a break in play with the whistle, like half-time.
+  // A match level at full time going to golden point (N9.4): a break in play with the whistle, like half-time.
   'golden-point': 'half-time',
   conversion: 'conversion',
   'field-goal': 'field-goal',

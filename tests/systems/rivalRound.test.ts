@@ -14,6 +14,7 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { applyRivalResults, onRivalPlanChanges, playRivalJob, playRivalJobsInWorker, rivalJobs } from '../../src/systems/rivalRound';
 import { makeRng } from '../../src/utils/rng';
 import { NINES } from '../../src/match/league/rules';
+import { SEASON_ROUNDS } from '../../src/config';
 import type { MatchResult, TeamSheet } from '../../src/sim/events';
 
 /** The state just before the rival round runs (a hook of the same order registered first). */
@@ -69,11 +70,21 @@ describe('rival rounds on the live sim (N9.2)', () => {
     resumeWeek();
   }, 60_000);
 
-  it('golden point (N9.4) only in finals: a regular round’s jobs play without it', () => {
+  it('golden point (N9.4) in league rounds and finals, not in a pre-season trial', () => {
     newGame(true);
     const jobs = rivalJobs(getState(), makeRng(3), PLAYER_ID);
     expect(jobs.length).toBeGreaterThan(0);
-    expect(jobs.every((j) => j.goldenPoint === false)).toBe(true);
+    expect(jobs.every((j) => j.round === 1 && j.goldenPoint === true)).toBe(true);
+    // A final between two rivals plays it too.
+    const s = getState();
+    const [a, b] = s.league.clubs.filter((c) => c.id !== PLAYER_ID);
+    setState({ week: SEASON_ROUNDS + 1, league: { ...s.league, fixtures: [...s.league.fixtures, { round: SEASON_ROUNDS + 1, homeId: a!.id, awayId: b!.id }] } });
+    const finals = rivalJobs(getState(), makeRng(3), PLAYER_ID);
+    expect(finals.map((j) => [j.round, j.goldenPoint])).toEqual([[SEASON_ROUNDS + 1, true]]);
+    // A trial can still end level.
+    setState({ week: 1, preseason: 1, league: { ...s.league, fixtures: [...s.league.fixtures, { round: -1, homeId: a!.id, awayId: b!.id }] } });
+    const trials = rivalJobs(getState(), makeRng(3), PLAYER_ID);
+    expect(trials.map((j) => [j.round, j.goldenPoint])).toEqual([[-1, false]]);
   });
 
   it('the scoring rate sits on the cheap sim’s scale: about 30 per fourteen minutes', () => {

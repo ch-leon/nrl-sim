@@ -536,7 +536,7 @@ export class Commentator {
     private readonly seed: number,
     names: Readonly<Record<Side, string>>,
     sheets?: Readonly<Record<Side, TeamSheet>>,
-    /** `knockout`: a final (the match plays golden point if level); `matchMinutes`: its length, for "n to play". */
+    /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
     this.knockout = !!opts.knockout;

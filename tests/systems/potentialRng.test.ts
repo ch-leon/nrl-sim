@@ -63,7 +63,10 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // It moves the corner-off season, so that pin and the wind pin under it also set shapes.openSide.on to 0.
 // Both AI modes still compare UI-read and no-read runs, and AI=0 pins this stream.
 const MAIN_SEED_AFTER_SEASON = 3782523015;
-const BEFORE_CORNER_COVER = 1950957202;
+// Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
+// (they were 3782523015 and 1950957202); the main stream is unchanged.
+const SCRUM_OFF_AFTER_SEASON = 1950957202;
+const BEFORE_CORNER_COVER = 3782523015;
 const BEFORE_PUNT_WIND = 3782523015;
 
 describe('the rng stream (#369)', () => {
@@ -98,7 +101,7 @@ describe('the rng stream (#369)', () => {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
         const dummyOff = applyTuning({ 'scrum.on': 0, 'live.dummyChance': 0 });
         try {
-          expect(season(false).seed).toBe(MAIN_SEED_AFTER_SEASON);
+          expect(season(false).seed).toBe(SCRUM_OFF_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });
           try {
             expect(season(false).seed).toBe(BEFORE_CORNER_COVER);
