@@ -4,7 +4,7 @@ Replaces the week summary in standard careers. Status: ready to build. Decided b
 
 **Before you start:** read `AGENTS.md`, `CLAUDE.md` and `docs/hub/`. Branch from the latest `main`: this spec names files that only exist there (`src/ui/cardMotion.ts`, `CARD_MOTION`, the club loop).
 
-**Motion reference:** `docs/design/cards/66-motion-week-start.html`. Open it in a browser (844×390 landscape phone frame, loops every 7 s). Treat the timings and the order of events as the spec. The markup and class names are mock-up only.
+**Motion reference:** `docs/design/cards/66-motion-week-start.html`. Open it in a browser (844×390 landscape phone frame, loops every 7 s). Treat the order of events as the spec. The markup and class names are mock-up only. The phone timings in `WEEK_START_MOTION` (`src/ui/tokens.ts`) replace the reference's timings: see *Pacing on the phone* below.
 
 ### Why
 The week summary modal is a wall of text that players dismiss. This change shows the week's payoff on the grounds instead: every building's earnings fly into one resource strip, cash counts up there too, and a small pop-up sums up the week.
@@ -42,21 +42,28 @@ The week summary modal is a wall of text that players dismiss. This change shows
 
 **3. Week start motion** (standard careers, after the week settles)
 - When it plays: use the same gate as `summaryCanShow`, so it plays when the grounds are visible and nothing is open.
-- "Week N" chip drops in at the top (180 ms).
-- **Buildings:** each producing building bumps and pops its icons with "+n" above it, 100 ms apart by building. The icons arc to their slot in the strip (500 ms, `cubic-bezier(.2,.8,.2,1)`). The slot counts up as they land and glows once.
+- "Week N" chip drops in at the top (220 ms).
+- **Buildings:** each producing building bumps and pops its icons with "+n" above it. Each building gets 220 ms before the next one starts. The icons arc to their slot in the strip (620 ms, `cubic-bezier(.2,.8,.2,1)`). The slot counts up as they land and glows once.
 - **Income with no building** (supporter Snags, sponsor perks, Nan's Scarf): show "+n" on the slot itself.
-- **Net cash** for the week counts in the Cash slot. If it's positive, coins fly in from the Sponsor Board, or from the grounds centre if there's no board. If it's negative, coins leave the slot and it flashes orange.
-- **Players who gained a level this week:** a mini player card rises from the Training Paddock (or the grounds centre), stamps "LV n" (200 ms, overshoot), then flies into the Squad tab (420 ms).
+- **Net cash** for the week counts in the Cash slot. It waits until the resource counts have landed. If it's positive, coins fly in from the Sponsor Board, or from the grounds centre if there's no board. If it's negative, coins leave the slot and it flashes orange.
+- **Players who gained a level this week:** a mini player card rises from the Training Paddock (or the grounds centre), stamps "LV n" (230 ms, overshoot) and stays readable, then flies into the Squad tab (490 ms).
 - **Pop-up** (above the dock, centre), with these lines:
   - "Week N"
   - "+$X net" (or "−$X net")
   - "The club made 6 Protein, 4 Electrolytes and 3 Snags." Leave out zero parts.
   - "Moana and Ashby levelled up: 2 points to spend ▸". For three or more names, use "3 players levelled up: 3 points to spend ▸".
   - Tapping the last line opens the first player with points on the existing spend view (`[data-spend-open]` in `src/ui/screens/player.ts`).
-  - The pop-up goes by itself after about 2.5 s, or on a tap.
+  - The pop-up goes by itself after about 4 s, or on a tap.
 - Nothing blocks input. A tap anywhere jumps to the end state.
 - Reduced motion: no flights; numbers swap and the pop-up fades (follow `animateCardUi`'s reduced-motion fallback).
 - Reuse `src/ui/cardMotion.ts` (`animateCardUi`, the `.nrl-card-motion-layer` overlay) and add the new timings next to `CARD_MOTION` in `src/ui/tokens.ts`.
+
+**Pacing on the phone** (revised 11 Dec 2026, [Week Start payouts PR](https://github.com/ch-leon/nrl-sim/pull/1198))
+- Status: built. The reference loop's beats ran together at 844×390, so each beat now gets its own time: resources, then cash, then any level-ups, then the receipt.
+- Club toasts raised from settlement wait until the receipt closes. The club update panels and the update prompt stay hidden while the payout and receipt show. The dock and resource strip stay usable, and a sheet opened before the receipt still shows its own feedback.
+- Small Safari viewport changes (the toolbar showing or hiding) leave the motion playing. Rotation or a large resize settles it to the end state and keeps the receipt.
+- Card Week careers are unchanged: they keep their week summary and notices.
+- Evidence: the WebKit Week Start check covers the order of beats, the receipt staying past the old timeout, and the held notices returning after it closes (`scripts/e2e-webkit/screens/weekStart.mjs`).
 
 **4. Data the motion needs**
 - `payClubLoopSlot` is pure and nothing announces what it paid. From `finishLeagueInterval` (`src/core/time.ts`), after `setState`, emit a new bus event, e.g. `clubLoop:paid`, with:

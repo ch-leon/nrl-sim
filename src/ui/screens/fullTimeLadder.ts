@@ -16,7 +16,7 @@ export interface FullTimeLadderRow {
   points: number;
 }
 
-export function snapshotLadder(ladder: LadderRow[], leagueOrder: boolean): FullTimeLadderRow[] {
+export function snapshotLadder(ladder: readonly LadderRow[], leagueOrder: boolean): FullTimeLadderRow[] {
   // Keep the calendar's tie policy and the legacy opening order as published.
   const publishedOrder = leagueOrder || ladder.every(row => row.played === 0);
   return (publishedOrder ? ladder : sortLadder(ladder)).map(({ clubId, played, points }, index) => ({
@@ -24,9 +24,9 @@ export function snapshotLadder(ladder: LadderRow[], leagueOrder: boolean): FullT
   }));
 }
 
-export function readFullTimeLadder(state: GameState) {
+export function readFullTimeLadder(state: GameState, weekStartLadder: readonly LadderRow[] = state.league.ladder) {
   const view = leagueSeasonView(state);
-  const rows = snapshotLadder(view?.ladder ?? state.league.ladder, !!view);
+  const rows = snapshotLadder(view?.ladder ?? weekStartLadder, !!view);
   return {
     rows,
     place: rows.find(row => row.clubId === PLAYER_ID)?.position ?? 0,
@@ -105,11 +105,11 @@ export function showFullTimeLadder(
   }
 
   const setHeading = (r: number) => { heading.textContent = r > 0 ? `Ladder · after R${r}` : 'Ladder'; };
-  function placeLine(first: number, count: number): void {
+  function placeLine(first: number, count: number, glowAtEdge = false): void {
     const slot = cut - first + 1;
     // On an exceptionally large crossing the cut may leave the six-row
     // viewport. Mark the edge in the direction of the cut during the glow.
-    line.hidden = cut <= 0 || cut >= after.length || (!crossing && (slot < 0 || slot > count));
+    line.hidden = cut <= 0 || cut >= after.length || (!glowAtEdge && (slot < 0 || slot > count));
     line.style.gridRow = String(Math.max(1, Math.min(slot, count)));
     line.style.alignSelf = slot < 1 ? 'start' : 'end';
   }
@@ -183,25 +183,32 @@ export function showFullTimeLadder(
   play(panel, 'ladder-panel', [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], motion.panel);
   const newIds = new Set(windowed.after.map(row => row.clubId));
   const outgoing: HTMLElement[] = [];
+  const openingNodes = new Map<string, HTMLElement>();
   for (const row of windowed.before) {
     if (newIds.has(row.clubId)) continue;
     const node = makeRow(row, row.position - oldFirst).node;
     outgoing.push(node);
+    openingNodes.set(row.clubId, node);
     rows.append(node);
   }
 
   const updating: (() => void)[] = [];
+  const settledNodes: HTMLElement[] = [];
+  const tags: { node: HTMLElement; row: FullTimeLadderRow }[] = [];
   const oldVisible = new Set(windowed.before.map(row => row.clubId));
   for (const row of windowed.after) {
     const old = oldById.get(row.clubId);
     const inWindow = old && oldVisible.has(row.clubId);
     const view = makeRow(inWindow ? old : row, row.position - newFirst);
     rows.append(view.node);
+    settledNodes.push(view.node);
+    tags.push({ node: view.tag, row });
     if (!inWindow) {
       view.node.setAttribute('aria-hidden', 'true');
       updating.push(() => view.node.removeAttribute('aria-hidden'));
       play(view.node, 'ladder-row-in', [{ opacity: 0 }, { opacity: 1 }], CARD_MOTION.fade, motion.numbersAt);
     } else {
+      openingNodes.set(row.clubId, view.node);
       updating.push(() => view.update(row));
       const distance = (old.position - oldFirst) - (row.position - newFirst);
       const from = `translateY(${distance * 100}%)`;
@@ -225,8 +232,9 @@ export function showFullTimeLadder(
         play(view.node, 'ladder-held-rival', [{ transform: from }, { transform: 'none' }], 0, motion.numbersAt);
       }
     }
-    if (setTag(view.tag, row)) animations.push(pop(view.tag, 'ladder-tag', motion.tagsAt));
   }
+  // Grid positions animate independently of table reading order.
+  rows.append(...windowed.before.map(row => openingNodes.get(row.clubId)!));
 
   for (const node of outgoing) {
     animations.push(animateCardUi(node, 'ladder-row-out', [{ opacity: 1 }, { opacity: 0 }], CARD_MOTION.fade,
@@ -236,20 +244,32 @@ export function showFullTimeLadder(
     setHeading(round);
     for (const update of updating) update();
     for (const node of outgoing) node.setAttribute('aria-hidden', 'true');
+    rows.append(...settledNodes);
     placeLine(newFirst, windowed.after.length);
   });
   at(motion.numbersAt + CARD_MOTION.fade, () => {
     for (const node of outgoing) node.remove();
   });
   if (status) {
-    const glow = intoFinals ? 'var(--nrl-pos)' : 'var(--nrl-neg)';
-    play(line, 'ladder-finals-line', [
-      { borderColor: 'var(--nrl-muted)', boxShadow: 'none' },
-      { offset: .28, borderColor: glow, boxShadow: `0 0 12px ${glow}` },
-      { borderColor: 'var(--nrl-muted)', boxShadow: 'none' },
-    ], motion.glow, motion.glowAt);
+    at(motion.glowAt, () => {
+      placeLine(newFirst, windowed.after.length, true);
+      const glow = intoFinals ? 'var(--nrl-pos)' : 'var(--nrl-neg)';
+      play(line, 'ladder-finals-line', [
+        { borderColor: 'var(--nrl-muted)', boxShadow: 'none' },
+        { offset: .28, borderColor: glow, boxShadow: `0 0 12px ${glow}` },
+        { borderColor: 'var(--nrl-muted)', boxShadow: 'none' },
+      ], motion.glow);
+      at(motion.glow, () => placeLine(newFirst, windowed.after.length));
+    });
+    status.setAttribute('aria-hidden', 'true');
+    at(motion.finalsPillAt, () => status.removeAttribute('aria-hidden'));
     animations.push(pop(status, 'ladder-finals-pill', motion.finalsPillAt));
   }
+  at(motion.tagsAt, () => {
+    for (const { node, row } of tags) {
+      if (setTag(node, row)) animations.push(pop(node, 'ladder-tag'));
+    }
+  });
   at(motion.chipAt, () => { animations.push(pop(addChip(), 'ladder-chip')); });
 
   return {
