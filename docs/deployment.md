@@ -47,7 +47,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
-   The privacy contact in `public/privacy.html` is filled in (no `TODO` left in it).
+   Check `public/privacy.html` still reads right (contact: support@straightcooked.com).
    *Coming with the release-notes changelog (#1185):* before tagging, add this version's
    changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
    and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
@@ -193,8 +193,9 @@ address: https://play.straightcooked.com/privacy, https://nrl-sim-dev.pages.dev/
 https://ch-leon.github.io/nrl-sim/privacy.html. That is the address to give Google Play
 Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy, which
 exists once the first release tag is pushed; until then use https://nrl-sim-dev.pages.dev/privacy
-if a store form needs a working address). The page has one placeholder, the privacy contact
-email (search `TODO` in the file): fill it in before the first release tag or a store listing.
+if a store form needs a working address). The privacy contact is support@straightcooked.com, a
+Cloudflare Email Routing address on the straightcooked.com zone that forwards to Leon's own inbox
+(the destination is set in Cloudflare only and never written in the repo).
 The apps have no analytics opt-out switch yet (the page says so); the web build honours Do Not
 Track and Global Privacy Control.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update

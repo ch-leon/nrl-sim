@@ -26,6 +26,13 @@ describe('public/privacy.html', () => {
     }
   });
 
+  it('has its privacy contact and no placeholder left', () => {
+    expect(html).toContain('mailto:support@straightcooked.com');
+    expect(html).not.toMatch(/TODO/);
+    const addresses = [...new Set(html.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])];
+    expect(addresses).toEqual(['support@straightcooked.com']);
+  });
+
   it('is a plain page: no scripts, no outside styles, fonts or trackers', () => {
     expect(html).not.toMatch(/<script/i);
     expect(html).not.toMatch(/<link[^>]+rel=["']?stylesheet/i);
