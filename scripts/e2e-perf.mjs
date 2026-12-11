@@ -512,16 +512,20 @@ async function run() {
       const blocked = () => [...document.querySelectorAll('.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-modal, .nrl-event-card, [data-contract-expiry-continue]')]
         .some(el => el.getClientRects().length > 0);
       const startClock = clock(), startSpeed = speed();
-      let paused = document.hidden || blocked() || startSpeed !== '4';
+      const playback = window.__nrlGame.scene.getScene('Match').playback;
+      let peakRunnerSpeed = playback.runSpeed;
+      let paused = document.hidden || blocked() || startSpeed !== '4' || playback.getSpeed() !== 4;
       const tick = (t) => {
         const d = t - last;
         last = t;
         frames++;
-        if (document.hidden || blocked() || speed() !== '4') paused = true;
+        peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
+        if (document.hidden || blocked() || speed() !== '4' || playback.getSpeed() !== 4) paused = true;
         if (d > longest) longest = d;
         if (d > 100) over++;
         if (t - t0 < ms) requestAnimationFrame(tick);
-        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(), startSpeed, endSpeed: speed(), paused });
+        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(),
+          startSpeed, endSpeed: speed(), elapsedMs: t - t0, peakRunnerSpeed, paused });
       };
       requestAnimationFrame(tick);
     }), MATCH_WATCH_MS);

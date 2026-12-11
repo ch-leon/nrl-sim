@@ -449,6 +449,8 @@ describe('the perf probe', () => {
     const select = PROBE.indexOf('await setMatchSpeed(page, 4)');
     expect(select).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
     expect(select).toBeLessThan(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT'));
+    expect(PROBE).toContain('playback.getSpeed() !== 4');
+    expect(PROBE).toContain('playback.runSpeed');
     expect(PROBE).toContain('playbackSample(r)');
     expect(PROBE).toContain('if (!sample.valid) throw');
   });
