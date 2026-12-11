@@ -1,0 +1,2192 @@
+{
+  "import_date": "2026-12-10",
+  "source_collections": [
+    {
+      "source_id": "cb6501dd1b0a4faaa357445b2e9e46be",
+      "title": "Assets",
+      "active_rows": 8,
+      "archived_rows": 0,
+      "index": "docs/project/records/assets/README.md"
+    },
+    {
+      "source_id": "3bf3012e1d4343cf86bda14b1b82a518",
+      "title": "Clubs",
+      "active_rows": 26,
+      "archived_rows": 0,
+      "index": "docs/project/records/clubs/README.md"
+    },
+    {
+      "source_id": "c9deab5f64ad4bc4a68fdc82a9b17926",
+      "title": "Competitors",
+      "active_rows": 11,
+      "archived_rows": 0,
+      "index": "docs/project/records/competitors/README.md"
+    },
+    {
+      "source_id": "29c5b2e03a7e4148b6d326e2147f1653",
+      "title": "Decision Log",
+      "active_rows": 17,
+      "archived_rows": 0,
+      "index": "docs/project/records/decision-log/README.md"
+    },
+    {
+      "source_id": "aa55c3ff70f64888822bfce6e4f0ae79",
+      "title": "Delivery Runs",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/delivery-runs/README.md"
+    },
+    {
+      "source_id": "3895d5da24c94808aaf5592f23b4307e",
+      "title": "Experiments",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/experiments/README.md"
+    },
+    {
+      "source_id": "9f94e143ebc044709f4febbd144ca4f3",
+      "title": "Facilities",
+      "active_rows": 12,
+      "archived_rows": 0,
+      "index": "docs/project/records/facilities/README.md"
+    },
+    {
+      "source_id": "e7fd0b58e0154f8caea39fcafa21dc93",
+      "title": "Game Systems",
+      "active_rows": 12,
+      "archived_rows": 0,
+      "index": "docs/project/records/game-systems/README.md"
+    },
+    {
+      "source_id": "dbd6a90b11d4490aa9ed3b79cd52e8de",
+      "title": "Ideas",
+      "active_rows": 2,
+      "archived_rows": 0,
+      "index": "docs/project/records/ideas/README.md"
+    },
+    {
+      "source_id": "9a1600713d6f4115970a975b5ce09f22",
+      "title": "Milestones",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/milestones/README.md"
+    },
+    {
+      "source_id": "7ab788e3017e4f37b97d6337d863263d",
+      "title": "Playtest Sessions",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/playtest-sessions/README.md"
+    },
+    {
+      "source_id": "6b06000529bd4564ba0cb52a6841b71d",
+      "title": "Product Documents",
+      "active_rows": 5,
+      "archived_rows": 0,
+      "index": "docs/project/records/product-documents/README.md"
+    },
+    {
+      "source_id": "b530cbf7103d4b15ad83ce09d57e174c",
+      "title": "Random Events",
+      "active_rows": 28,
+      "archived_rows": 0,
+      "index": "docs/project/records/random-events/README.md"
+    },
+    {
+      "source_id": "67f9183615ba499d8cf23e0dddd64d69",
+      "title": "Releases",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/releases/README.md"
+    },
+    {
+      "source_id": "d1f4a93d75264b559f1f3bfd6e503b9e",
+      "title": "Tactics & Coach Calls",
+      "active_rows": 36,
+      "archived_rows": 0,
+      "index": "docs/project/records/tactics-coach-calls/README.md"
+    },
+    {
+      "source_id": "fb8c7959fdaa4ad3854327c2c7176184",
+      "title": "Traits & Archetypes",
+      "active_rows": 21,
+      "archived_rows": 0,
+      "index": "docs/project/records/traits-archetypes/README.md"
+    },
+    {
+      "source_id": "ed3df0ff4e7d42149df2b737dbbbd527",
+      "title": "Tuning Knobs",
+      "active_rows": 0,
+      "archived_rows": 0,
+      "index": "docs/project/records/tuning-knobs/README.md"
+    },
+    {
+      "source_id": "730db4ecb8b74e3080d1e50af64746f5",
+      "title": "Work Items",
+      "active_rows": 21,
+      "archived_rows": 0,
+      "index": "docs/project/records/work-items/README.md"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "42c0870d4c448130b14dc3ce8a3bc5b4",
+      "path": "docs/project/records/research-captures/20-free-open-source-repos-for-an-ai-game-studio-double-burger-2.md",
+      "source_updated_at": "2026-12-04T20:36:48.360Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e186dc516e62090a070ae8da4c60feb6b29a3a7ba33623efa1444c17c804e46e"
+    },
+    {
+      "source_id": "4110870d4c448131a743fc72c4f0d798",
+      "path": "docs/project/records/tactics-coach-calls/40-20.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "d417e005c4e7cb74d8b37bebd6a642140870e086d5ea37a0f4be713442a65e70"
+    },
+    {
+      "source_id": "4110870d4c448132a8aaef08b6764197",
+      "path": "docs/project/records/facilities/academy.md",
+      "source_updated_at": "2026-11-11T02:31:38.671Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9920ea7300f5ddd21b9753b36fea7b4d0fd350844f733a866eb7e4d2934cdfa2"
+    },
+    {
+      "source_id": "3f070906a76446f5af98c74e11ec7830",
+      "path": "docs/project/records/workspace-pages/agent-ops.md",
+      "source_updated_at": "2026-11-11T07:13:30.887Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b0e7e0028e7b8dea20b22249130ef2524eeaf8978d6957264f40c1f28509ba2a"
+    },
+    {
+      "source_id": "4110870d4c4481618e0bd9e78ed4085b",
+      "path": "docs/project/records/tactics-coach-calls/all-out.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f213908b516b1146b121045ab05a123c7614ab345cba9bb15a00392d5686c16d"
+    },
+    {
+      "source_id": "4110870d4c448199aba0de52cc497d51",
+      "path": "docs/project/records/decision-log/android-distribution-app-identifier.md",
+      "source_updated_at": "2026-11-07T23:22:52.483Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c56150bf3f508b6208d271fc4361a10a685939cbca4324cfcbceb975bbfa2313"
+    },
+    {
+      "source_id": "4110870d4c4481cb87f4d694e7f67b71",
+      "path": "docs/project/records/decision-log/anonymous-cookieless-analytics-and-presentation-only-flags.md",
+      "source_updated_at": "2026-11-07T23:22:52.483Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "d76a9bcd0fda0d2d1311e9d23ec3fd7cba69899631b69560dab3f04b373dad8b"
+    },
+    {
+      "source_id": "337cd441219848eb8cd533cdc87db053",
+      "path": "docs/project/records/workspace-pages/art-audio.md",
+      "source_updated_at": "2026-11-07T23:20:11.425Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b54b35e0357ef044be2c2b4816e6170718166de83f6445a7695c10a98aa96229"
+    },
+    {
+      "source_id": "4110870d4c4481c29650d921083f7bc7",
+      "path": "docs/project/records/clubs/ashcombe-lanterns.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9aca635d21e64572798a6583e9ecb05707c1f2521bcf1f657655181e3215177b"
+    },
+    {
+      "source_id": "300ffec5d5d54d9cae2258dda2f15d22",
+      "path": "docs/project/records/workspace-pages/balance-tuning.md",
+      "source_updated_at": "2026-11-11T02:30:04.862Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c90dca73b2f617e726c66cc171732f84bacba68e6a728023fe5cf2140228637d"
+    },
+    {
+      "source_id": "4110870d4c4481f68a56d60644bc5dd5",
+      "path": "docs/project/records/tactics-coach-calls/balanced.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "74026ac0d4d6df00fbdbe1b6e7601b4ac95eb8a7d7c084a1b0764ea0e0f1993f"
+    },
+    {
+      "source_id": "4110870d4c4481fab507e902a70dc1ee",
+      "path": "docs/project/records/clubs/ballarat-bushrangers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5c02b07c79259a309ad80dd86047a1237553e2bbe09eb25b4f0c31b1501e95d8"
+    },
+    {
+      "source_id": "4110870d4c4481caa560c65ab7f52430",
+      "path": "docs/project/records/traits-archetypes/big-boot.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "aa17a3230f3358a5f5843c7201b36b16a89552e572842042a0afa82f63bc58db"
+    },
+    {
+      "source_id": "41d0870d4c44813888c3c05c3b8ad833",
+      "path": "docs/project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md",
+      "source_updated_at": "2026-11-19T21:04:51.939Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "59224160d07ed4945e983e6cf35c784425fb9816795482d536981b92826b32ec"
+    },
+    {
+      "source_id": "4110870d4c4481e39ec8c0f2ca857d0d",
+      "path": "docs/project/records/random-events/billboard-offer.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "71d64e36f3bb08b258ce1d6c03bba2857750993604931a64d0bc78830ab8ed46"
+    },
+    {
+      "source_id": "4110870d4c44812a91abc1e62a1c9dce",
+      "path": "docs/project/records/tactics-coach-calls/block-play.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b57448b0ccc29a642a633806b613394d89e72eb81aa2a2b412bd0ce56aa0d7b5"
+    },
+    {
+      "source_id": "4110870d4c44813dac8dd034be17b299",
+      "path": "docs/project/records/tactics-coach-calls/block-shift.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b7849bc2dcc525e5ddf2bd455e27bb91861e6bc2889abf712fc8e0e2bfe85633"
+    },
+    {
+      "source_id": "4110870d4c448121b29de78db3f8c1bc",
+      "path": "docs/project/records/tactics-coach-calls/bomb.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e00da6b90613f90ac1d202331b819d559adf4e47d2e9854416b6c4917bf5c094"
+    },
+    {
+      "source_id": "4110870d4c4481549fc7c63bf9ad05c7",
+      "path": "docs/project/records/clubs/bramblewick-foundry.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6933dc8d6be6ad458199960f6f7414bec56cffb4f77ef64fe3918e308c0dafed"
+    },
+    {
+      "source_id": "4110870d4c44819d9406d834a492b8a6",
+      "path": "docs/project/records/traits-archetypes/brick-wall.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e5564db2c6a2c554e4fbfb28f1e1346af08b0498fae9a00dfd2d0a1d2cf5c2fa"
+    },
+    {
+      "source_id": "4110870d4c448104b990ebb31c982f61",
+      "path": "docs/project/records/clubs/broken-hill-brollys.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "483978b40c8d846b78635a27f04989c2006dc92d55c335423228d2d6b2749771"
+    },
+    {
+      "source_id": "4110870d4c44815cb60fc2e9a2a5508b",
+      "path": "docs/project/records/assets/build.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "1fd9b5b7795b0df3bc2b59b489bf09d3c90c6a866dc850e7edbe19361195fe37"
+    },
+    {
+      "source_id": "384763838e9b45629b50cf59864e79d6",
+      "path": "docs/project/records/workspace-pages/business-launch.md",
+      "source_updated_at": "2026-11-11T02:30:03.714Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2bbd0ae175ba4b2f2c50c4ea4ca1004e2792711e7eeaea9ad16340e79675bdaa"
+    },
+    {
+      "source_id": "4110870d4c448132bed3fe995a1ce57b",
+      "path": "docs/project/records/clubs/cairns-cyclones.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "00f4e95f69169b1e82f6252bf615671b0b614db532de8b455e1cab862a8bfebb"
+    },
+    {
+      "source_id": "4110870d4c44818fb7d4ee0263dba4e3",
+      "path": "docs/project/records/facilities/canteen.md",
+      "source_updated_at": "2026-11-11T02:32:13.608Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3b97b2bc445f18dbb9d510b8689c0f79df3203e94dd1f66522a54906d0b7b792"
+    },
+    {
+      "source_id": "42e0870d4c4481039e92cebb0788fcea",
+      "path": "docs/project/records/work-items/cards-ui-rollout-both-games.md",
+      "source_updated_at": "2026-12-06T10:48:09.011Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "2cde226e43a5b07f6467df2dea85afccd8f182819964c51ef5311fc579dd8779"
+    },
+    {
+      "source_id": "42e0870d4c4481e6ae02da2ee7ead549",
+      "path": "docs/project/records/work-items/cards-1-cards-shared-card-parts-for-both-games-face-mini-back-price-badge-tiers.md",
+      "source_updated_at": "2026-12-06T10:49:11.318Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "346f5d2e4cdd0cc459176650af92a50a7674d2b67a717b89e12e5003c69539a2"
+    },
+    {
+      "source_id": "42e0870d4c4481488693c740999cbdf3",
+      "path": "docs/project/records/work-items/cards-10-card-week-a-full-screen-pick.md",
+      "source_updated_at": "2026-12-06T10:49:47.297Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "3dc250c60668d733b4ac31172976df19b93f0e691bde3f3999f6a769551f81e5"
+    },
+    {
+      "source_id": "42e0870d4c44810c81a4f0fd03b8b166",
+      "path": "docs/project/records/work-items/cards-11-card-week-hand-tray-above-the-dock-and-the-in-play-sheet.md",
+      "source_updated_at": "2026-12-06T10:49:47.986Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "93c13391bd1b5bb8e12f3406c7d27675594d5c98be4f060233d366ecad6884d0"
+    },
+    {
+      "source_id": "42e0870d4c4481a890b9d70a29cdc837",
+      "path": "docs/project/records/work-items/cards-12-card-week-play-cards-onto-players-on-the-squad-pitch.md",
+      "source_updated_at": "2026-12-06T10:49:48.824Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "b63ce0ba66057ae496174098c972ecb9e32d288228110a708098d1d51bb09c35"
+    },
+    {
+      "source_id": "42e0870d4c4481109a81d2320064a37e",
+      "path": "docs/project/records/work-items/cards-13-card-week-the-last-match-after-full-time.md",
+      "source_updated_at": "2026-12-06T10:49:49.525Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "605251fc8b7df993a86e681d68ea9a27993b103519ecd6378a433576b6aeaec1"
+    },
+    {
+      "source_id": "42e0870d4c44817f9397ff96fbc0620b",
+      "path": "docs/project/records/work-items/cards-14-card-week-opening-pack-reveal-and-library-picks.md",
+      "source_updated_at": "2026-12-06T10:49:50.248Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "95ed6bc49a16a8461421ecdfd34fa8dcba337632c77bf04dac1d2cf2fd89a43e"
+    },
+    {
+      "source_id": "42e0870d4c44815e97cdf525a9e3cf11",
+      "path": "docs/project/records/work-items/cards-15-card-week-motion.md",
+      "source_updated_at": "2026-12-06T10:49:50.949Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "204ad3c3e89d30ff64dabc4bd990603fb3957a63e47c8d32998d85a2e9bee552"
+    },
+    {
+      "source_id": "42e0870d4c44812e9c07c5a6e31bf12f",
+      "path": "docs/project/records/work-items/cards-16-later-card-ideas-that-need-new-rules-parked.md",
+      "source_updated_at": "2026-12-06T10:49:11.318Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "0ba50e56a4c6046c33ed3e3f3cee334c33c23fc12f68eeba616b94c94c7e7d54"
+    },
+    {
+      "source_id": "42e0870d4c44814a9756f644aeaa0972",
+      "path": "docs/project/records/work-items/cards-2-recruit-a-cards-view-of-the-free-agents.md",
+      "source_updated_at": "2026-12-06T10:49:40.673Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "9e7424a5fdf7223e48d064f45bce925660d51802fd410d91e5225decd21c7395"
+    },
+    {
+      "source_id": "42e0870d4c44819baa2ad79f9b33f9c5",
+      "path": "docs/project/records/work-items/cards-3-build-a-cards-view-of-the-facilities.md",
+      "source_updated_at": "2026-12-06T10:49:41.510Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "29e9c5bb0cfdb1af80eb6695dc4803a19db7850d746a06d89ae7dedf9a98985c"
+    },
+    {
+      "source_id": "42e0870d4c4481cf8162d3ed36e16512",
+      "path": "docs/project/records/work-items/cards-4-staff-and-playbook-as-cards.md",
+      "source_updated_at": "2026-12-06T10:49:42.517Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "f7c1a43e06cd47b73f1eecf52becf70e1067317385aa14877bce509f850cd516"
+    },
+    {
+      "source_id": "42e0870d4c4481b2942bef26824cecb5",
+      "path": "docs/project/records/work-items/cards-5-decisions-and-player-traits-as-cards.md",
+      "source_updated_at": "2026-12-06T10:49:43.338Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "82d9183e0d4ef7ba5b66a4e59163a9e8d18cb4155b59b39bf5cc9416987e06c2"
+    },
+    {
+      "source_id": "42e0870d4c4481c6a84de099abf6002d",
+      "path": "docs/project/records/work-items/cards-6-sponsors-as-cards.md",
+      "source_updated_at": "2026-12-06T10:49:44.338Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "2bb913efcb3c5eb9e2572a72638112160eebf07d54ab9efc407388a38d7a0bcc"
+    },
+    {
+      "source_id": "42e0870d4c44819bb01ec37dc2f795b8",
+      "path": "docs/project/records/work-items/cards-7-drills-and-the-kit-bag-as-cards.md",
+      "source_updated_at": "2026-12-06T10:49:45.030Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "4e36bddfcff382d9e2bd660486ef4b60793b435c97d8d9477500bda7c9f1a39f"
+    },
+    {
+      "source_id": "42e0870d4c4481a8babaed9e2873fe54",
+      "path": "docs/project/records/work-items/cards-8-missions-and-outreach-days-as-cards.md",
+      "source_updated_at": "2026-12-06T10:49:45.869Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "091c2744910a93235ec98f09b1fc212ddde863e75e01fdd25e09e35049b2c952"
+    },
+    {
+      "source_id": "42e0870d4c4481499038f22b6df6e10b",
+      "path": "docs/project/records/work-items/cards-9-card-week-faces-use-the-shared-parts.md",
+      "source_updated_at": "2026-12-06T10:49:46.579Z",
+      "source_status": "active",
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "f5bd18492aef525dbc5effe8fcfdaae84de7a1ba185bc93a6c995326e9634a40"
+    },
+    {
+      "source_id": "4150870d4c44810c880ae3395086e9d0",
+      "path": "docs/project/records/product-documents/career-progression-competitions-and-rewards.md",
+      "source_updated_at": "2026-12-08T11:38:25.141Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "111c26a3d98ef17c2ab1d856f106c6d261f8c729c854a515a2f4519ca0ba902d"
+    },
+    {
+      "source_id": "4110870d4c44810d9371e1e82dea203a",
+      "path": "docs/project/records/game-systems/career-state-save-migration-and-week-progression.md",
+      "source_updated_at": "2026-11-11T07:13:24.438Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "0a9f81570d826b1c22f95d36ce70d7c9eab877bb4033b19fb792d8ef58e5e4be"
+    },
+    {
+      "source_id": "4110870d4c4481e6bbe5c20d9ae9ab81",
+      "path": "docs/project/records/random-events/charity-gala.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "218a3b73a1d1d2772eb3b4b836af8df2fc98a26c224729c473d5edeace6ee220"
+    },
+    {
+      "source_id": "4110870d4c44815395f7cb3aa605f6ef",
+      "path": "docs/project/records/assets/cheer.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "36b6c1a29721357f5cf3a91ff8d6ba0df0647cfc9de9be4908712e6dac0a51ab"
+    },
+    {
+      "source_id": "4110870d4c4481028e8bcdd27c28bfa0",
+      "path": "docs/project/records/tactics-coach-calls/chip-and-chase.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a603ceac3da7d3c9a946cfa3faf1e08ee97859a5da08e26ac64b9336539340e7"
+    },
+    {
+      "source_id": "4110870d4c448193a011f3a6c0eee902",
+      "path": "docs/project/records/clubs/cinder-vale-comets.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ebcce0153cd9402e99c797836e627c66ae8f8d4a0a1f99812c52b65fc654efd7"
+    },
+    {
+      "source_id": "4110870d4c4481eb8f96d40d53aba91a",
+      "path": "docs/project/records/assets/click.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "18d6cd0e1e294ced563704c0a0a1e3fa795b71a0ac6816d002efdee5d6fb33f0"
+    },
+    {
+      "source_id": "4110870d4c44812e9510fbd2127f16f5",
+      "path": "docs/project/records/game-systems/club-finance-and-board-objectives.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5133f8a546cb18d3a376b63c3cd78bd2186fe2bced6294b4ca85b4597cfcee84"
+    },
+    {
+      "source_id": "4110870d4c4481658484edb3569620ef",
+      "path": "docs/project/records/game-systems/club-grounds-and-facilities.md",
+      "source_updated_at": "2026-12-02T03:16:32.202Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "7b426be65013d1d4c50e68b52536f06231502634e715d92ed3b46fa35a3b1614"
+    },
+    {
+      "source_id": "4110870d4c44811db00ce760432a14ce",
+      "path": "docs/project/records/traits-archetypes/club-legend.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "85eda54102320918cd60f88c6acb0d411fbc8518d41e957884d29a43ed61a3ef"
+    },
+    {
+      "source_id": "4290870d4c448164888cf3ee3f7ba985",
+      "path": "docs/project/records/decision-log/club-loop-build-order-drills-then-supporters-then-missions-and-sponsors-then-gear.md",
+      "source_updated_at": "2026-12-01T12:02:32.867Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9cefabf6693f4f907cbd6e86912538afeb12f87fd4c6f90c4b13c54f46125e5a"
+    },
+    {
+      "source_id": "4290870d4c44817696c6f2841041ea11",
+      "path": "docs/project/records/decision-log/club-loop-stage-1-approved-rules-for-drills-production-and-the-xp-bonus.md",
+      "source_updated_at": "2026-12-02T03:16:30.017Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "cd8a60aeb11352028d919080b6cf053efa86363a43c54e04f7c61da5b5c9fa74"
+    },
+    {
+      "source_id": "4290870d4c4481218c0bfd211f26c55b",
+      "path": "docs/project/records/work-items/club-loop-stage-1-spec-for-currencies-and-drills.md",
+      "source_updated_at": "2026-12-02T03:16:29.133Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9623c63d12d3f564db7cc8f4fa743f9c7502eb831e2642c77da531b8516ba22f"
+    },
+    {
+      "source_id": "4290870d4c44814298dadef2e5478895",
+      "path": "docs/project/records/work-items/club-loop-stage-2-supporters-and-outreach.md",
+      "source_updated_at": "2026-12-01T12:09:58.057Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e8f22cec3229685028cfcbc711571d5c273993cecb29cbb7b945003543bb732e"
+    },
+    {
+      "source_id": "4290870d4c44813ab261e2479304d2eb",
+      "path": "docs/project/records/work-items/club-loop-stage-3-missions-and-sponsors.md",
+      "source_updated_at": "2026-12-02T04:12:13.513Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c5cee21c647cadf2ad06c8745aafe40916ed9ece565de8e27fe9844b1a766993"
+    },
+    {
+      "source_id": "4290870d4c448173b3b3faa1310cfe91",
+      "path": "docs/project/records/work-items/club-loop-stage-4-gear.md",
+      "source_updated_at": "2026-12-02T09:18:50.582Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3452b179eba881f81683993ca9e84418118ec7cf6fe70e494175ad5330d96141"
+    },
+    {
+      "source_id": "4290870d4c4481fa893dc8f14dcdf5d0",
+      "path": "docs/project/records/decision-log/club-loop-currencies-buy-drills-not-stats-and-match-xp-stays.md",
+      "source_updated_at": "2026-12-01T12:49:24.688Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6ef4b2c45886a71d925aadc5a413f3722f7bc3fb3bc55bd4fdabd24602d8fb57"
+    },
+    {
+      "source_id": "4290870d4c4481869a25d06636e1c879",
+      "path": "docs/project/records/decision-log/club-loop-three-currencies-made-by-buildings-and-spent-between-matches.md",
+      "source_updated_at": "2026-12-01T12:02:32.867Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5b1aa225b9a0a371f9e7e919c7432c50c65daa41b784075cba65ec9ee773b291"
+    },
+    {
+      "source_id": "4110870d4c4481d3a06fc709a1dacafd",
+      "path": "docs/project/records/facilities/coachs-office.md",
+      "source_updated_at": "2026-11-11T02:31:35.090Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9ca1f459f3db536370e1be3a8e22a6fc0a75c5172b375872d43dac1cdf56d6b0"
+    },
+    {
+      "source_id": "4110870d4c4481f6ade2c9e64fff1df1",
+      "path": "docs/project/records/random-events/coastal-camp.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "220ab80252f24c3bb609659a9bb1b436d0f8e8f8fbde6320f47918557b88ed51"
+    },
+    {
+      "source_id": "4110870d4c4481d2a751dec3c901a011",
+      "path": "docs/project/records/assets/coin.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8a4d251e2f9519b81a561bcde163920f1fb1d9c0c3364021cfe946cd731e2062"
+    },
+    {
+      "source_id": "4110870d4c448161a0bec9322f404fc8",
+      "path": "docs/project/records/game-systems/commercial-demo-and-entitlement-foundation.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "93d07e677163baceac149ecd086892ce3829bc9afcb3f8c98631169f8ef536bf"
+    },
+    {
+      "source_id": "4110870d4c448112944ce06aa8a83d1c",
+      "path": "docs/project/records/tactics-coach-calls/compressed.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "7a4957099f03e1daa02fac5da0360e1c6014d5e1e8d787e13273e83c076a28b1"
+    },
+    {
+      "source_id": "4150870d4c44814ebbeed1257977902d",
+      "path": "docs/project/records/research-captures/corey-haines-reverse-engineer-marketing-skill-marketing-skills.md",
+      "source_updated_at": "2026-11-11T19:16:30.948Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a84ea2a0d1edc12fe574a34a31b56d5153cfcf9c45efcf4a418275f802266469"
+    },
+    {
+      "source_id": "4110870d4c4481d9aebaf3786882cf2f",
+      "path": "docs/project/records/tactics-coach-calls/cut-out-to-the-winger.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5b93809fcd38473a71f265262a9126a7e4c6fc917cc0aa9266d87bad378a4041"
+    },
+    {
+      "source_id": "4110870d4c448124baedd36ca4856808",
+      "path": "docs/project/records/traits-archetypes/dancing-feet.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a259bdde4d970ebe8b89a1df48804e4f782b473fecebb60ee4fd5fcf3ab46b31"
+    },
+    {
+      "source_id": "4110870d4c44815397cbdde5c34cd0fc",
+      "path": "docs/project/records/clubs/darwin-drovers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "94a2c4f5e202aa5b0a08be240cdb94b75b7410eaf22fd39fc0bcd843aa6be5a7"
+    },
+    {
+      "source_id": "4110870d4c448132994fc8dd41509676",
+      "path": "docs/project/records/traits-archetypes/dont-argue.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "51e7cb4fa50a1849cc0bf1b6dbd4cef6a1786e0e3a2d85d780ee73f22c8687b4"
+    },
+    {
+      "source_id": "4110870d4c4481a4a363ee1958e0fea2",
+      "path": "docs/project/records/clubs/dubbo-diggers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "014ea5758d8926c5576806194e2da2f7184e30f0b6f1121fe1194b69a0fd3d9a"
+    },
+    {
+      "source_id": "4110870d4c44811f8730dd8f0da69fe8",
+      "path": "docs/project/records/clubs/dunmere-spires.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "0ecc2bf2b47f176e74bfcfe3d29c0aeb0be0f8c056f08dfac66190c4e38d8a33"
+    },
+    {
+      "source_id": "4110870d4c4481ae84eaca300e757c18",
+      "path": "docs/project/records/clubs/emberford-anvils.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "bc5ea149c5e265b1e8dfa7897728f88845adada460673f33c79f118d5504c7c4"
+    },
+    {
+      "source_id": "4110870d4c448161b10ce9728dcb8ce1",
+      "path": "docs/project/records/game-systems/events-and-temporary-club-modifiers.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "149de0d26976bc02380ce1b061c6083c54ff50afcfabf84f9ae8a34a824d3f77"
+    },
+    {
+      "source_id": "4110870d4c4481c68770fb3669bb8da7",
+      "path": "docs/project/records/tactics-coach-calls/expansive.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "331c8ef950960e5fd2d0a9ca2cecd7f6e27a6efe698e25ee741d0c45f58cf816"
+    },
+    {
+      "source_id": "4110870d4c4481e3bf14c381aabad72f",
+      "path": "docs/project/records/clubs/fallowbridge-weavers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "36ae06edbafe5bdc7bd8a53a67bfb86b5254730d62dbf8434fec86b53f09e16f"
+    },
+    {
+      "source_id": "4110870d4c44814d910df323903fac04",
+      "path": "docs/project/records/random-events/fan-day.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "90cb43e649648b38d5dddf8bb78b28a22f9d987d7a4db33871cb3d2fdb893e2a"
+    },
+    {
+      "source_id": "4110870d4c4481309449fc96f259f41a",
+      "path": "docs/project/records/tactics-coach-calls/field-goal.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6b7bb23ffb55a6f77b3c467479659457534fdfa7f8de209581815c291dbcf4a5"
+    },
+    {
+      "source_id": "4110870d4c4481dd8736f8a59cf60c98",
+      "path": "docs/project/records/traits-archetypes/finisher.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "7a95da54c3e36ef164511560237d3af20262de17b986e3b27b9be91e540d563f"
+    },
+    {
+      "source_id": "4110870d4c448154b478c7db4088a622",
+      "path": "docs/project/records/random-events/food-truck.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "da2b8154ddafe0d2091e03a8e9492df6a010d9a5af541c21047e1cbdcd37c709"
+    },
+    {
+      "source_id": "4130870d4c4481f29d7bc643d604c155",
+      "path": "docs/project/records/competitors/football-chairman-pro-2.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ff3bc5ddca0db1f9e5b1696977dc5f114bb6a44a5270309d7f2b801c1930a8bd"
+    },
+    {
+      "source_id": "4110870d4c44815f8ae4ef509cecd1cc",
+      "path": "docs/project/records/tactics-coach-calls/fresh-legs.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e781d2b63ce1a5f35879e28183aa272f4942353eab2fc7247d20c3fbc7ce2605"
+    },
+    {
+      "source_id": "4110870d4c4481bd9893c4aed9c1be53",
+      "path": "docs/project/records/traits-archetypes/gambler.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e012f8649147c33607c8519e837a85f49d63e379b12eea948d6431bab222bf2d"
+    },
+    {
+      "source_id": "402c264ecd464130ab87eb898df671fd",
+      "path": "docs/project/records/workspace-pages/game-content.md",
+      "source_updated_at": "2026-11-11T02:30:47.493Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "89e31865c4bb0d16b54e8c6ebc19c9252265f8aa4fa56fe8ce89347a8667adde"
+    },
+    {
+      "source_id": "fdc989b03e85494282c853b73e59fe65",
+      "path": "docs/project/records/workspace-pages/game-design-bible.md",
+      "source_updated_at": "2026-12-01T12:03:04.103Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3c8628ace42d7a2475814cd6d950de7e3362b8253130442f7ff9fd0ed526e66c"
+    },
+    {
+      "source_id": "4110870d4c44819cbe5bcff2499e2233",
+      "path": "docs/project/records/tactics-coach-calls/gang-tackle.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "662b84d2d36f2910a78dc1c5ad0cc7a6b902d28f160c7773c5312d000a3a6b24"
+    },
+    {
+      "source_id": "4290870d4c4481daa5d0f5de80789727",
+      "path": "docs/project/records/decision-log/gear-boots-headgear-is-unparked-as-stage-4-of-the-club-loop.md",
+      "source_updated_at": "2026-12-01T12:02:32.867Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "222ed15e2d24efd78f18d5ac9e57d6e57a37d7846964cb18acf35601bf1decde"
+    },
+    {
+      "source_id": "4110870d4c448142b3f9d81c79ddeb01",
+      "path": "docs/project/records/clubs/geelong-gulls.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a712f1002bfebd90a4d7059de2b33199fe836351ae956c96913f6d19b4f5b6fd"
+    },
+    {
+      "source_id": "4110870d4c448167bafad627c880f860",
+      "path": "docs/project/records/clubs/gorsehaven-kites.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e8b007bc98d1bfae10a380bd074a249e9bf85a33d49520424bfa2d132930de00"
+    },
+    {
+      "source_id": "4110870d4c4481fcbf25e5f77e1b8c8a",
+      "path": "docs/project/records/facilities/grandstand.md",
+      "source_updated_at": "2026-11-11T02:32:15.768Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a31dfc6951591e727e9ce5a8bc88cf35e63dd79cd92bd23ae2138a62a73b4eab"
+    },
+    {
+      "source_id": "4110870d4c448145bf23c7c7252aef20",
+      "path": "docs/project/records/assets/grounds.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ac40b622c0a66a1faede88de226f75590ffd0e1837404a14306d2a36e995a2e5"
+    },
+    {
+      "source_id": "4110870d4c44816b82e9d26547c2dfb0",
+      "path": "docs/project/records/tactics-coach-calls/grubber.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2f56fc88d0be4e9473afcfbf3104873c98c54dc898205c24a173641e4ce631aa"
+    },
+    {
+      "source_id": "4110870d4c44810698e6ccd9ca0087ed",
+      "path": "docs/project/records/tactics-coach-calls/hit-up.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9d69f551ddd241dbdeadb2641a24ec0ac59ef800ac790b5e3398f8332fa48563"
+    },
+    {
+      "source_id": "4110870d4c448178b503fc747d6b9ec2",
+      "path": "docs/project/records/traits-archetypes/hitman.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "addf4865e23a8efef36cd2eff01282b29890bdd78da9cc8339fe34e197d5594f"
+    },
+    {
+      "source_id": "4110870d4c4481d5824beccdf8bc6ab8",
+      "path": "docs/project/records/tactics-coach-calls/hold.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "1eb7211a74aa699d482a118f462cdb5df42c4916f3209cd4cca2c60b30eccb46"
+    },
+    {
+      "source_id": "4110870d4c4481c5b57ac89b5bd1ccd8",
+      "path": "docs/project/records/clubs/hollowbeck-sparks.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6e373c21a4ab94c52625194a2e49404e1ce3b47d8794c885bc843a2e6a870964"
+    },
+    {
+      "source_id": "4110870d4c4481e886e2d732e8b9af6e",
+      "path": "docs/project/records/random-events/homesick-youngster.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "284ed73f53257b40467f8b08032c3943b1c78ce70e4688882b0d89ab939b28b3"
+    },
+    {
+      "source_id": "4110870d4c4481c8b1e6cc0adce86d85",
+      "path": "docs/project/records/traits-archetypes/hothead.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6493b98333f1dbf2acbe4f5ff7027709f8b4e71d168d1ed0377e4971cb767958"
+    },
+    {
+      "source_id": "0190e785332b4cf88a4a8a5db2ace3c3",
+      "path": "docs/project/records/workspace-pages/ideas-dev-log.md",
+      "source_updated_at": "2026-11-11T20:30:39.822Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8ae5890b7f69103a79afe30e48639e67196010d1bf4583a76b94954b4c64183e"
+    },
+    {
+      "source_id": "4110870d4c4481efa71dce15a666295c",
+      "path": "docs/project/records/traits-archetypes/injury-prone.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f731270c4aa69cec597f6f1b148592f3e6ba071cd1a85b7fb514cce081cd4eac"
+    },
+    {
+      "source_id": "4110870d4c448153a9b3e84856ee40b9",
+      "path": "docs/project/records/tactics-coach-calls/inside-ball.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "45b266e6a8967ea33cc821867b2497976847c533284fd50c737bb4a68d7bdd61"
+    },
+    {
+      "source_id": "4110870d4c448171889bd41e21be4fc0",
+      "path": "docs/project/records/clubs/ivymoor-millers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5e45cbcf8be0175d3d10d25f1fa5f7f25bb7c9c6f54fa19df97ec2b0b00032af"
+    },
+    {
+      "source_id": "4110870d4c44819f92fddd4d433e61fb",
+      "path": "docs/project/records/random-events/jet-ski-photo.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ccb65ce867d690a374849a286526f9d52dd6644d2d03ee38a5588059fccac574"
+    },
+    {
+      "source_id": "4110870d4c44811da008c8f497699e27",
+      "path": "docs/project/records/traits-archetypes/jets.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c412374d18e0b2fc8f6716bfbd8c56cb38969feff1805e003b32aab328962a24"
+    },
+    {
+      "source_id": "4110870d4c44815b812df2617fcc26f2",
+      "path": "docs/project/records/random-events/junior-clinics.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "66e01d767edd0dfe5fea2f4facd10a32dc9d75192ea1c4562bc539ca2f3cdf74"
+    },
+    {
+      "source_id": "4110870d4c4481f1a988d56340402480",
+      "path": "docs/project/records/clubs/juniper-fold-rooks.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b2c8cc78343e3d7248c0be811b40b9f9ded8df7bfa992ad3ca4cc37274721b3b"
+    },
+    {
+      "source_id": "4110870d4c44817bb846f03f6749e350",
+      "path": "docs/project/records/clubs/katherine-crocs.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "68f001717484566aff5037c85e82398ec4061e5da6376f6f9369bcb04bd2211e"
+    },
+    {
+      "source_id": "4110870d4c4481269424e5af0f226f3d",
+      "path": "docs/project/records/clubs/kestrel-dene-cogs.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5c0537a76601da471ca6046e7d73f1e36eea9ef7f45ee0f2ca42405d7f3f609c"
+    },
+    {
+      "source_id": "4110870d4c4481e2ab16df47534c403a",
+      "path": "docs/project/records/tactics-coach-calls/kick-early.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "48385ad007978e19e62974d30ba432f49b45500f1d91d9e4e009878d9bc9948c"
+    },
+    {
+      "source_id": "4110870d4c4481098f0cce4288fd4f74",
+      "path": "docs/project/records/tactics-coach-calls/kick-chase.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ea7457f6eb92a90134efda3bcfbfa34589fe9253fc7ea108c3a4955afb99499f"
+    },
+    {
+      "source_id": "4110870d4c4481ab85b0fb03b0411ab3",
+      "path": "docs/project/records/tactics-coach-calls/kick-pass-to-the-corner.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c7d3c0c132f7604b447b57bf4741aa8a04e724e427a162750ca08efdaefd2fd7"
+    },
+    {
+      "source_id": "4110870d4c4481d5b847ee052eec0101",
+      "path": "docs/project/records/ideas/labs-controls-phase-2.md",
+      "source_updated_at": "2026-11-07T23:22:53.501Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "0c964907df8df4f66427dafff29da0429a981af5a74f847ca72e79d4295b609d"
+    },
+    {
+      "source_id": "4110870d4c4481438ee1fa02b02f56e6",
+      "path": "docs/project/records/traits-archetypes/last-line.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "deecd8f18e3bd593be5aa78ff81e19318ffdc3c8d98d431e6dea6b5875d87eb5"
+    },
+    {
+      "source_id": "4110870d4c4481c3bbb4e18b5d8f1aa4",
+      "path": "docs/project/records/clubs/launceston-larrikins.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "0cbfdce3a48700543846d8c684bf010c0e5325fad3b9bf343e65ee519ca0c998"
+    },
+    {
+      "source_id": "4110870d4c4481929ea8fecf5a26a551",
+      "path": "docs/project/records/decision-log/launch-hosting-and-tester-delivery-use-firebase.md",
+      "source_updated_at": "2026-11-07T23:22:52.483Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ec620cb6ae137c923b4dec95d4deeb7411ad4d82ca56f00394c6e7a5e9570dd5"
+    },
+    {
+      "source_id": "4110870d4c4481d2ade0f237b2bf976b",
+      "path": "docs/project/records/game-systems/league-content-packs-and-locale-specific-career-setup.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c8645afaeae3ccd2cea989b613ab37643e505cf0d54e0e45c841f33585073834"
+    },
+    {
+      "source_id": "4110870d4c448191b028ee848a3e2dd1",
+      "path": "docs/project/records/game-systems/league-season-fixtures-and-finals.md",
+      "source_updated_at": "2026-11-11T02:30:35.620Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2991f4564f5b4d3bc2d6ee76ed62036fa63f2f1116a0a93851822044426e427f"
+    },
+    {
+      "source_id": "4110870d4c4481cd930cf07cb62e8987",
+      "path": "docs/project/records/game-systems/live-nines-match-simulation-and-playback.md",
+      "source_updated_at": "2026-11-11T02:30:33.920Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "985d7721e104d924223b9248ec74d5a8dc0b8e22b487af8c2436aaf60d86a984"
+    },
+    {
+      "source_id": "4110870d4c44816ba522db6b6376fa60",
+      "path": "docs/project/records/tactics-coach-calls/long-kick.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a5b30d3a86a48882fe7bc55aec6e46acc00b02ace89e74f343d4be0ab28ccdcd"
+    },
+    {
+      "source_id": "4110870d4c44818fb224d8c547a168f2",
+      "path": "docs/project/records/clubs/mackay-marlins.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6b74a8bca0b9d6e39dff6858bd544ca28c9f0374591cececfda8aafc4df2e2e2"
+    },
+    {
+      "source_id": "4140870d4c448146bfb2e4e5e32d6108",
+      "path": "docs/project/records/decision-log/manual-stat-point-spending-with-a-spend-by-focus-button.md",
+      "source_updated_at": "2026-11-10T07:41:51.836Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3f69fce493d56f31520bc2d1717a53913773e9496b9dc1b48a4d064b107ad129"
+    },
+    {
+      "source_id": "4110870d4c44811b8ae9d2dc05f76aa3",
+      "path": "docs/project/records/assets/match.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "82b8e39dc80448427e64f7919116599f20260cd837403f3b711e5486ef826812"
+    },
+    {
+      "source_id": "4210870d4c44816aafc0dff55e8c3f08",
+      "path": "docs/project/records/workspace-pages/match-sim-improvements-seven-plays-to-review.md",
+      "source_updated_at": "2026-11-24T01:56:18.590Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b956119bf5af9a2e38a27dd9a6e8c88dee55d42c20b004867e32eb32aa5b5b1d"
+    },
+    {
+      "source_id": "4110870d4c4481539d96e29725f3fb8b",
+      "path": "docs/project/records/facilities/medical-bay.md",
+      "source_updated_at": "2026-11-11T02:32:10.100Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "eb82e97e7690d0d1f2cc0fa4f4db86c0a56341d459aa3ba913be6acc900445dd"
+    },
+    {
+      "source_id": "4110870d4c4481e79184ff71fdc32202",
+      "path": "docs/project/records/random-events/mentor-sessions.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8e1a30f5a7a8215c022f97f2bfe621afe4dec66ccb4bb9b9f02cf8a26c3791f0"
+    },
+    {
+      "source_id": "4110870d4c4481d4945adfabd88abe8b",
+      "path": "docs/project/records/random-events/merchandise-deal.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9929ed9afee4e0a36fd7a77171146b8af40454e534e255b2a0c25a80a268743f"
+    },
+    {
+      "source_id": "4110870d4c44810e92d5fd602d56ecb7",
+      "path": "docs/project/records/random-events/missed-curfew.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f5b49f16dbd4dbb298cb277b5fb2362a781957c77e399223a7c9651bab04c6eb"
+    },
+    {
+      "source_id": "4110870d4c44810b895ac61a61db7485",
+      "path": "docs/project/records/random-events/mouthing-off.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "94da3adac815c5104745571a25bd4299aa8f5b523170fd2dc14d7eb60e2f45fe"
+    },
+    {
+      "source_id": "4110870d4c4481338c4ef5b7163f7ab1",
+      "path": "docs/project/records/random-events/night-out.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a85c0cee16af85f2c8e45cebbe4775adedb84ae5e5df7c1884b9335f2fed1b46"
+    },
+    {
+      "source_id": "3a70870d4c44816eb8dfcd0702175d05",
+      "path": "docs/project/records/project-snapshot/nrl-sim.md",
+      "source_updated_at": "2026-11-07T11:46:17.900Z",
+      "source_status": null,
+      "discussions": 1,
+      "comments": 1,
+      "sha256_at_import": "4579a6594a363e0ea2b77163b187a6883e4c5538708b2ca6d7deed1dbaf7a198"
+    },
+    {
+      "source_id": "5025e49026d84b50bd7f621b49408c05",
+      "path": "docs/project/records/project-snapshot/nrl-sim-hq.md",
+      "source_updated_at": "2026-12-09T21:32:15.798Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9ac9f7179ae1109615002e09828870e80e0065994c9c90386729dd2e34dc8a51"
+    },
+    {
+      "source_id": "3ff0870d4c448140a519d492f21a6199",
+      "path": "docs/project/records/sprint-plans/nrl-sim-next-plans-n10n12.md",
+      "source_updated_at": "2026-10-20T02:35:36.043Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "bdfd7b03a822a015d5d7d41f78401de7559cd4223a097f1062e355b2d6387fc4"
+    },
+    {
+      "source_id": "3ff0870d4c4481df996cce96f3b10e78",
+      "path": "docs/project/records/sprint-plans/nrl-sim-next-plans-n13n15.md",
+      "source_updated_at": "2026-10-20T12:41:46.280Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b4d26d88e33649126230e71a855a9aeebca202b55d84865de850af4205e5c781"
+    },
+    {
+      "source_id": "3fe0870d4c4481858c0df055870adef0",
+      "path": "docs/project/records/sprint-plans/nrl-sim-next-plans-n5n9.md",
+      "source_updated_at": "2026-10-19T13:41:57.262Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6ed3920f9bc3c1a1299f8fba5d6012ed923437830fa5c0323a749bb590d8e401"
+    },
+    {
+      "source_id": "3fe0870d4c44814db4cffeb0f68fe036",
+      "path": "docs/project/records/sprint-plans/nrl-sim-plans-n1-n4.md",
+      "source_updated_at": "2026-10-19T01:12:38.343Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6ae52c2fe9767a6924268fd79ed2c06a8b8f82ffee8aea1d72e0701bd26e2685"
+    },
+    {
+      "source_id": "42e0870d4c4481e8a0c6dffff85e7d09",
+      "path": "docs/project/records/product-documents/cards-ui.md",
+      "source_updated_at": "2026-12-06T10:47:57.193Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "29fc92d760e7bd58d4fea32416a55cc10b3a40fc724ff587d7443283d0749096"
+    },
+    {
+      "source_id": "4200870d4c4481aa8201e2ffa32c4e69",
+      "path": "docs/project/records/product-documents/cards-collections-and-branching-careers.md",
+      "source_updated_at": "2026-11-27T20:53:10.544Z",
+      "source_status": "active",
+      "discussions": 37,
+      "comments": 37,
+      "sha256_at_import": "187e00c17131d4aeede091e0425b9e35d5ea3c0572b1c82187683b97e235513c"
+    },
+    {
+      "source_id": "4130870d4c448166af76d5641341c65f",
+      "path": "docs/project/records/product-documents/development-architecture-review.md",
+      "source_updated_at": "2026-11-11T07:12:03.786Z",
+      "source_status": "active",
+      "discussions": 11,
+      "comments": 11,
+      "sha256_at_import": "3029c5cc4fa52aedf5a9ca0a78d33f161f18cca422f8e3a26afde9892919dc5e"
+    },
+    {
+      "source_id": "4140870d4c448148b6b5c6a940d1cae6",
+      "path": "docs/project/records/product-documents/simplified-finances-and-salary-cap-progression.md",
+      "source_updated_at": "2026-11-18T09:23:30.905Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c23db00862442db5c120130814a918d2c1c07a26f2f433c8d0a2f338404cea54"
+    },
+    {
+      "source_id": "4110870d4c4481b785d2d33500fb54b0",
+      "path": "docs/project/records/tactics-coach-calls/offload.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "82efd9c4a6c36c8efac69bcf045a5a2a17adcbd4a1162e2065fe8a898f81af1b"
+    },
+    {
+      "source_id": "4110870d4c44812094e7c9f3e6bdf0b5",
+      "path": "docs/project/records/traits-archetypes/offload-king.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "27897ad6644cc9a786129c46e969d3c55013168a0fd44085a8b05248217bd081"
+    },
+    {
+      "source_id": "4140870d4c44818d8168d5701224b7ac",
+      "path": "docs/project/records/decision-log/offloads-lean-on-strength-offload-king-is-the-specialist-trait.md",
+      "source_updated_at": "2026-11-11T02:28:55.366Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "87aa6ef4caca9f3ff4b02f4d9fb793131b6aec9b75e78c87e15a9203a12c6641"
+    },
+    {
+      "source_id": "4110870d4c44817f8784ddbac01612f1",
+      "path": "docs/project/records/random-events/pay-rise-demand.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "4bf7184157cb34d2f6002405ebc78f1f81bcb17942d2d5094f4dc47a1f711868"
+    },
+    {
+      "source_id": "4110870d4c448188aa63cb2d5eb8ca1c",
+      "path": "docs/project/records/facilities/physio-centre.md",
+      "source_updated_at": "2026-11-11T02:31:33.274Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "371727c8f2d252c8cd3965411686b71cbe66eccc1a10626e93491de09ef3d175"
+    },
+    {
+      "source_id": "4110870d4c4481fb85ecd51c24d3e2d7",
+      "path": "docs/project/records/traits-archetypes/pickpocket.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ce24ee37f5176d51aa04c9c31adc89f2b569580c33e5f30e605834daeacf70f1"
+    },
+    {
+      "source_id": "4130870d4c4481d59224fbe0e977d8d3",
+      "path": "docs/project/records/research-captures/pixel-art-atlas-1-4m-free-1616-ai-sprites-on-hugging-face.md",
+      "source_updated_at": "2026-11-09T11:18:11.806Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f1dc4784dfca107dc9bd793283c8e7c6abd0a91e12bc2c88376b4652dbdcf5f4"
+    },
+    {
+      "source_id": "4130870d4c44816c9286c7a6d132f436",
+      "path": "docs/project/records/workspace-pages/player-feedback-competitor-reviews-8-nov-2026.md",
+      "source_updated_at": "2026-11-09T03:10:41.580Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "801645547b59d7bde3eb8207be47c5cc05287b9f177505c4a9f241aad1a0239e"
+    },
+    {
+      "source_id": "4130870d4c4481b4887feaad70fe35d8",
+      "path": "docs/project/records/product-documents/player-progression-stars-potential-and-xp.md",
+      "source_updated_at": "2026-11-11T02:29:24.434Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "25ef7973c25fe7597681957b2fab5971a7598d7230f7c1e35839fcd80f71b3aa"
+    },
+    {
+      "source_id": "4140870d4c448108a9d1c5baaf4f9a35",
+      "path": "docs/project/records/decision-log/players-have-visible-potential-a-ceiling-on-each-shown-stat.md",
+      "source_updated_at": "2026-11-11T02:28:53.640Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "abd2abe2eba6b7e4e532fb9ea8a947faeaabba1ea762f80d5171263cae1cf771"
+    },
+    {
+      "source_id": "4110870d4c4481628c7ef67c281f9b1c",
+      "path": "docs/project/records/traits-archetypes/playmaker.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b8fbeb5e31dfa7104bbc4d175926d433d74ea6cf2702283a62923c61c1f2c348"
+    },
+    {
+      "source_id": "4110870d4c4481f1ba45df2c5c1ef9a4",
+      "path": "docs/project/records/traits-archetypes/poacher.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e4336e9da802650369311c30ebcb50376237b9bfee8c725dcdb802fe1aade256"
+    },
+    {
+      "source_id": "4130870d4c44818fb0aff5fd38ff8e01",
+      "path": "docs/project/records/competitors/pocket-gm-3.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "255663cf003f87e3cbd0a221f1d83c0ad96bd673fa827f9fe784110192739f5f"
+    },
+    {
+      "source_id": "4130870d4c4481f8b870e1ec8d71eb4d",
+      "path": "docs/project/records/competitors/pocket-gm-basketball.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "96e6961837bdd4dbcc4c984b643a56f629dc5316ecfec729ba4f3ab672e918dc"
+    },
+    {
+      "source_id": "4110870d4c44818f8571fbd12b977727",
+      "path": "docs/project/records/game-systems/presentation-generated-art-and-accessibility.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "16ed3b1f15ca6e3a4171614a3ee414855d66697e296c5f38d1f22509735167e5"
+    },
+    {
+      "source_id": "d33da42dbe864eeabf7d594c485911b0",
+      "path": "docs/project/records/workspace-pages/product.md",
+      "source_updated_at": "2026-11-11T02:29:31.235Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "7c1df1515bbf68366edc345aee6aca2853602a65f81de579dc41fe9efd9c7afb"
+    },
+    {
+      "source_id": "4140870d4c4481c39aa6e29b6b42e0a0",
+      "path": "docs/project/records/decision-log/progression-rework-supports-new-careers-only-save-format-24-no-migration.md",
+      "source_updated_at": "2026-11-11T02:28:56.331Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3242562d1879d796756a4023f064019ddd0a614bc686684de3cb46d71846e607"
+    },
+    {
+      "source_id": "168f5a279b294ae6bdeb435fe77b0580",
+      "path": "docs/project/records/workspace-pages/qa-playtesting.md",
+      "source_updated_at": "2026-11-11T02:29:49.588Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "975517fa51b6cfacca6777ece08a53dbb8ad35bf0caaad75dd0a067208d6222a"
+    },
+    {
+      "source_id": "4110870d4c4481efbf84e85e124864cb",
+      "path": "docs/project/records/random-events/radio-gaffe.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9e365b348d7ab6f4dc9fd7e72b59bd136afad8865ec310694c03f14ba7c8f27e"
+    },
+    {
+      "source_id": "4110870d4c44815f9474fe1ffa348a18",
+      "path": "docs/project/records/traits-archetypes/razzle-dazzle.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b8f83edbe0e128ae667f3cb300072a7034f42b91bae0c73793fee8530f98d240"
+    },
+    {
+      "source_id": "4110870d4c4481838839decee37dcaf3",
+      "path": "docs/project/records/ideas/recruitment-talks-and-a-scout-staff-role.md",
+      "source_updated_at": "2026-11-07T23:22:53.501Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3ec241213e9a293d66e4c7af85fcb014fed5856da0c056b8fdaf90c57de33a03"
+    },
+    {
+      "source_id": "4110870d4c4481b3849fec1c7f558696",
+      "path": "docs/project/records/clubs/redcliffe-reapers.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "979cf2341c18b7125fec77fe3621617c08e14589ccd895849055d8f55787e9b4"
+    },
+    {
+      "source_id": "0f958b74485e42d99144dac7e76c0208",
+      "path": "docs/project/records/workspace-pages/releases.md",
+      "source_updated_at": "2026-12-09T00:21:25.112Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b375bd1cb1bde78351a9e24fb9a76bd7254590178a3b99f7c80483854fcc123a"
+    },
+    {
+      "source_id": "7b6b930cf62d4904a4a203b10b9a582b",
+      "path": "docs/project/records/workspace-pages/research-inspiration.md",
+      "source_updated_at": "2026-11-09T03:11:03.121Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "eef625c3a04aa5e3d3998ae63b264e8c49f79a183a1250a19ed426b7530f613b"
+    },
+    {
+      "source_id": "4130870d4c4481ff9820ddffeb58e260",
+      "path": "docs/project/records/competitors/retro-bowl.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5d5b3ebb1d62e5a2d6cbea11f1eccb0ec715b3c383214f016fa9eeb1c7db69ca"
+    },
+    {
+      "source_id": "86b54ad8777542eeb129e960800169d0",
+      "path": "docs/project/records/workspace-pages/roadmap-delivery.md",
+      "source_updated_at": "2026-12-09T21:32:26.585Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "46b99aeb2d05c2d1ac87c573d062083cb0b20229f0e6a0d78dc01511dd53d407"
+    },
+    {
+      "source_id": "4130870d4c4481d68d6cff7d248ffc0f",
+      "path": "docs/project/records/competitors/rugby-league-team-manager-2015.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e7ee0b0a3bc7c7bec379630c8796352f94e86b74f701f5285c545b7b30c0693e"
+    },
+    {
+      "source_id": "4130870d4c44818fbaf9d9bf8a716b5c",
+      "path": "docs/project/records/competitors/rugby-league-team-manager-2018.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "921beb0f2b74ab00a10fce075c36f205852e37a75114d6014a94bceeeaefc6ad"
+    },
+    {
+      "source_id": "4130870d4c4481eb8b71c58741c23d27",
+      "path": "docs/project/records/competitors/rugby-league-team-manager-3.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "06ae50a7be3c9bba630d439517d8955cad591bcd960ae5fe60203b2a1bf5a2e4"
+    },
+    {
+      "source_id": "4130870d4c4481faa35bf06869745596",
+      "path": "docs/project/records/competitors/rugby-league-team-manager-4.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "929750f265343738ccfc412de71abfb676e56757883858955956fe86b38c318a"
+    },
+    {
+      "source_id": "4130870d4c4481dda685d3564ae32837",
+      "path": "docs/project/records/competitors/rugby-manager-sweet-nitro.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "76cda50fa9380d170f5ff7b831001f02403b334ae512020c4409e06f8c48d5e5"
+    },
+    {
+      "source_id": "4130870d4c4481b59f14dce6c77a60a8",
+      "path": "docs/project/records/competitors/rugby-manager-25.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c84f9b04bab8f199d5ef16dbe51568d8bcbaf23c8d782305a3f56f9c6570b4da"
+    },
+    {
+      "source_id": "4130870d4c44817fabe5e56660c5f14b",
+      "path": "docs/project/records/competitors/rugby-manager-26.md",
+      "source_updated_at": "2026-11-09T03:10:40.342Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c946109d191cf33967cab7135a4cfc9f114f2541a0c24fc72686c5b42d8c71ff"
+    },
+    {
+      "source_id": "4110870d4c4481fbaaa8ef0c67866be7",
+      "path": "docs/project/records/tactics-coach-calls/run-it.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c09c57cb17e3d5185c2903c5d3befb3c7cc2fd60454e4b7686bc6bd99f0ac64b"
+    },
+    {
+      "source_id": "4110870d4c44814d9ba6cd6fdd4e6738",
+      "path": "docs/project/records/tactics-coach-calls/rush.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e900a83e06cbea32729c5d841a54bbaedfedbc4bb7068199f2d4a4a5cd455157"
+    },
+    {
+      "source_id": "4110870d4c44816e9881dbe83cd8c7e6",
+      "path": "docs/project/records/tactics-coach-calls/rush-3cd8c7e6.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "64fa82483656fc0ab288540b24e49532941b4b810dd51e70e2bd92ebd1bd399b"
+    },
+    {
+      "source_id": "4140870d4c4481e6a0bff6b7cac49b2a",
+      "path": "docs/project/records/decision-log/scout-fog-rival-and-free-agent-potential-shows-as-a-range.md",
+      "source_updated_at": "2026-11-10T07:41:51.836Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "b09a600437be98357cfc74905796bdd861e1c69dc92fb26db4f2c163479f78ff"
+    },
+    {
+      "source_id": "4110870d4c4481ebbc2cea49a2dec1ee",
+      "path": "docs/project/records/facilities/scout-office.md",
+      "source_updated_at": "2026-11-11T02:32:14.504Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9e58d762f5374b4b0117926efed6b27622a636f87888c21f1049b348e220e674"
+    },
+    {
+      "source_id": "4110870d4c4481d3a952e22f6d870d1a",
+      "path": "docs/project/records/tactics-coach-calls/second-man-play.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "45a6d847603b061766967ba0962ea41d1baaacf8f9644c95bb5cb1e6b67e9e0e"
+    },
+    {
+      "source_id": "4110870d4c4481e9937dc74a4d2b07f1",
+      "path": "docs/project/records/game-systems/set-plays-and-the-club-playbook.md",
+      "source_updated_at": "2026-11-07T20:58:34.722Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "21b2e543d80b535dd642e516495406f334b9a1a7fb0b2bcaf0019d01c680b084"
+    },
+    {
+      "source_id": "4110870d4c4481039f54fd900073f346",
+      "path": "docs/project/records/decision-log/shared-opt-in-email-list-for-supercooked.md",
+      "source_updated_at": "2026-11-07T23:22:52.483Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8c83d6dfe1f163bfc10234683f1b68321d4dab637a8bf5d0d0aee28f032cb09e"
+    },
+    {
+      "source_id": "4110870d4c4481e0a6e5ff9f2053dbda",
+      "path": "docs/project/records/clubs/shellharbour-scorpions.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8fe1073bb17ac9069797e178cff1c963c88bcdb3042dc730f03671b7d83ccf55"
+    },
+    {
+      "source_id": "4110870d4c4481deabbdd298ad0cdb9c",
+      "path": "docs/project/records/tactics-coach-calls/shift-left.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2fd98a0cae9033963545932b191df0618635898aa16765dcbbb6fa137c90de1c"
+    },
+    {
+      "source_id": "4110870d4c44814a86d9e9237067aa05",
+      "path": "docs/project/records/tactics-coach-calls/shift-right.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ffe93a6397e09128eda33e8b25e901fa8d819207f486778f065494a940b00637"
+    },
+    {
+      "source_id": "4150870d4c4481a794ccd19962775689",
+      "path": "docs/project/records/workspace-pages/shipped-changelog.md",
+      "source_updated_at": "2026-12-09T21:31:51.745Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c730d9791d245121bdccd02be61ada7999f0d70016e39a8d0d0dfe6624f02fb4"
+    },
+    {
+      "source_id": "4110870d4c4481589659df7af4c59b21",
+      "path": "docs/project/records/tactics-coach-calls/short-kick.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "cbb02509a1f0975c2a28e025af82e5566013dbce48fe53bfc8696503d3ed9070"
+    },
+    {
+      "source_id": "4110870d4c44810faf61df4e6d272343",
+      "path": "docs/project/records/tactics-coach-calls/short-side-raid.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "5291840fd5df28dc66586f27da8f34056cb486cd2e5c9d8cd653fa4b64671372"
+    },
+    {
+      "source_id": "3fe0870d4c4481ee9324f6868b68203f",
+      "path": "docs/project/records/sprint-plans/sim-sprint-oct-2026-plans-runbook.md",
+      "source_updated_at": "2026-10-19T10:49:41.658Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "33956a1b2ceb6530cdf3129ee69c010927853eb58909312842bb14aa0ffef517"
+    },
+    {
+      "source_id": "4140870d4c44813e9abccd2d5ed1a1ac",
+      "path": "docs/project/records/decision-log/six-player-stats-four-shown-per-position-group.md",
+      "source_updated_at": "2026-11-11T02:28:54.113Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2438046011d5668659b59283e6f158f6c837c254329c1304e86bf5c9af566e9b"
+    },
+    {
+      "source_id": "4110870d4c44812688c6c032c36d2e9c",
+      "path": "docs/project/records/tactics-coach-calls/slide.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f46b48cf0247f682634d015dafb21464ef44321b8faafe1388ef9222e7a104ff"
+    },
+    {
+      "source_id": "4110870d4c44815e9bcede128f74ef5f",
+      "path": "docs/project/records/clubs/southport-stingrays.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a1b223c73e75302fcda0bd6741d24459bf831cfbf559ce30e7cda6d4d8435c91"
+    },
+    {
+      "source_id": "4110870d4c4481cfaa9eda88c7de2e50",
+      "path": "docs/project/records/random-events/specialist-coach.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f4fa26e67ac74c2f21a18baee09490846846b4b99ba6df20815454e8364c9409"
+    },
+    {
+      "source_id": "30e641b31f2b4a8ab89d45642f5f4f5b",
+      "path": "docs/project/records/workspace-pages/specs-decisions.md",
+      "source_updated_at": "2026-11-11T07:12:28.548Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "90366886c302626eafb1d02468e27e6948cf637659d2d3521dcdc48963b0ca95"
+    },
+    {
+      "source_id": "4110870d4c44817e98d2f7efb2042011",
+      "path": "docs/project/records/facilities/sponsor-board.md",
+      "source_updated_at": "2026-11-11T02:32:11.701Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "7e8fe8b4f3776bcde3adce552f4a5229f22132ce496ae9cfca40e678bfbd0650"
+    },
+    {
+      "source_id": "4110870d4c44810f8de8c9787a1eb72c",
+      "path": "docs/project/records/random-events/sponsor-jitters.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "14496a67719b73c31dccf78801f24b29639d1da70c9bc590457b3c97b89d9223"
+    },
+    {
+      "source_id": "4110870d4c44816ca030f81c0cd97400",
+      "path": "docs/project/records/research-captures/sprite-fusion-exact-size-style-matched-pixel-art-via-mcp.md",
+      "source_updated_at": "2026-11-07T00:12:18.509Z",
+      "source_status": null,
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "85cb5e4b8335e9f88ebc4b2d09963547b68438e54b85716cb1ab4936858f7b97"
+    },
+    {
+      "source_id": "4110870d4c448129bf9ef11c07d57ba6",
+      "path": "docs/project/records/game-systems/squad-development-selection-and-player-movement.md",
+      "source_updated_at": "2026-12-02T03:16:30.795Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ab4a4a1ee7090710d4d2df1f8ee5ccb7033926a449dd6a5dd7643cf147c2a996"
+    },
+    {
+      "source_id": "4140870d4c4481cea8c1fcc69e15c05c",
+      "path": "docs/project/records/decision-log/stats-grow-only-through-xp-facilities-change-the-rate-not-the-ceiling.md",
+      "source_updated_at": "2026-11-11T02:28:54.864Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "e2009e3cecaeb6262b6619a9f38ebc1be065222c0d9baf5cc85b87088612b0d4"
+    },
+    {
+      "source_id": "4110870d4c4481bb866ed9284eea55c0",
+      "path": "docs/project/records/random-events/still-filthy.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6cdec32b2efa6e8aa320473d53599877f8f1155ba5b38dec347b28f41f9ba776"
+    },
+    {
+      "source_id": "4110870d4c44816682e4da2bc7abab35",
+      "path": "docs/project/records/random-events/storm-damage.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "00ce07988e97251f8666e686816f611be5ae19d71a4d1a6f4dc3da8860ef3639"
+    },
+    {
+      "source_id": "4110870d4c4481839192d7253f3c8c70",
+      "path": "docs/project/records/random-events/storm-morning.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ce8d2e19fa8330325df95c861e54ab99edc8db5a87dc9c12cd145cc1d8c8cd9e"
+    },
+    {
+      "source_id": "4290870d4c44810fa519fc5f11e823c9",
+      "path": "docs/project/records/decision-log/supporters-become-the-visible-face-of-reputation.md",
+      "source_updated_at": "2026-12-01T12:02:32.867Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "bf1cbc0b60cd9621fc33ddfd158617d743e286af5a4727b83d43fa092495746d"
+    },
+    {
+      "source_id": "4110870d4c448121b8f6c22d4ab87742",
+      "path": "docs/project/records/assets/tackle.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "35720d2cfcbc6f3ffd8b38bb725513159e1a270ee5efae9c21280004b1783d37"
+    },
+    {
+      "source_id": "4110870d4c448121a857dcf1add07d8b",
+      "path": "docs/project/records/game-systems/tactics-coach-calls-and-rival-planning.md",
+      "source_updated_at": "2026-11-23T09:13:29.827Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "d638c2cca3a2a39ba53ab84c96242ba46cdfc852cfe57ebf5313c5f88d28a332"
+    },
+    {
+      "source_id": "4110870d4c4481e39beefc1b85e6d45f",
+      "path": "docs/project/records/tactics-coach-calls/take-the-two.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9372659b94e646183ab8ae88e4abe66cea23f42d9fa5f23eee509e9fc6aa7789"
+    },
+    {
+      "source_id": "4110870d4c4481e296d9d9ddafc3e1f8",
+      "path": "docs/project/records/tactics-coach-calls/tap-and-go.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "cd14f416d8a26a40fbfcba4eeff4f18bfed9ada07cafe76329075d86ac083398"
+    },
+    {
+      "source_id": "4110870d4c448183b1dffbb2ec63d579",
+      "path": "docs/project/records/facilities/team-gym.md",
+      "source_updated_at": "2026-11-11T02:31:31.122Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "8e47a03f92df607a19d9ac4cfbadac3fd1e2c0825c6d8dc11cbb250b3a37e151"
+    },
+    {
+      "source_id": "4110870d4c448118b510c895453f45ec",
+      "path": "docs/project/records/random-events/the-clip.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f01f30b842fe33cbc6a6a1b63008251f4154050b50d7b37e1bb0ed43027ee632"
+    },
+    {
+      "source_id": "4110870d4c44812d95cdd6600e8bcee6",
+      "path": "docs/project/records/tactics-coach-calls/the-long-ball.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "36151f44b453204c7be0290514a718eadb47076da706971b862a91dbf9a155e6"
+    },
+    {
+      "source_id": "4110870d4c4481528a08faa21ea4fde6",
+      "path": "docs/project/records/tactics-coach-calls/the-rambo.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a76e673aeb40a62aed795ea409a978ae4626d43a3440a5755a57271bd96b987b"
+    },
+    {
+      "source_id": "4110870d4c448132936cea447d0f4474",
+      "path": "docs/project/records/random-events/the-sponsor-saw-it.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "6d8d29b6a534e61b64381f664733cc4c014913bd66931cb942fda852c61d5081"
+    },
+    {
+      "source_id": "4110870d4c44817eb972d27ff717e9f1",
+      "path": "docs/project/records/tactics-coach-calls/tight.md",
+      "source_updated_at": "2026-11-07T23:18:15.535Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "2070fb0b007be7eaf0c15d4e16bea82f0b2e20c13419c9ccdb9f76bc1b3246a5"
+    },
+    {
+      "source_id": "4110870d4c4481c9b6bad15d5ba27683",
+      "path": "docs/project/records/clubs/toowoomba-thunder.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "ea7b2dcaf390a7f6a76fa92886f6697bfb0a1d2e7c786c7ef5ee86687edd499e"
+    },
+    {
+      "source_id": "4110870d4c4481d593d4ca6f390335ed",
+      "path": "docs/project/records/facilities/training-paddock.md",
+      "source_updated_at": "2026-11-11T02:31:26.084Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a6da2b764ac016fdaf0f16ae05c58892bdc06db0ce931c435f5d894f3a6da0dc"
+    },
+    {
+      "source_id": "4110870d4c44810aa617d66d46233883",
+      "path": "docs/project/records/random-events/trip-to-bali.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "68e55bd851d1b65b6b082698a224deb57a84dc0af2abc769f1535f96d7b72461"
+    },
+    {
+      "source_id": "4110870d4c448140a1f2ed9ed82425d3",
+      "path": "docs/project/records/assets/try.md",
+      "source_updated_at": "2026-11-07T23:22:50.990Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "37407e7babc8e35e4e21429d66e0899279eda7a0b5cf6b827a416fe5f35352e9"
+    },
+    {
+      "source_id": "4110870d4c4481acb2f0d056d4356aa8",
+      "path": "docs/project/records/random-events/tv-feature.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c4e03e8710aa3b9e86aa8b2ba4aeb4960dc8bf4ffd401139445271b8a55b7b9a"
+    },
+    {
+      "source_id": "4110870d4c448163bd49f6ad5417807e",
+      "path": "docs/project/records/random-events/unsettled-at-a-rival.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "22ac0c690cc250773e974b5b4ff1c9fbd5a27dc481177b7eb6e9ae0ea35fba1d"
+    },
+    {
+      "source_id": "4110870d4c4481659c39e061fa956395",
+      "path": "docs/project/records/random-events/unsettled-player.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a5e7645c8e270464387b4c6c175249ac1898f5aeaad5c2c24d06b22fe6d4ac77"
+    },
+    {
+      "source_id": "4110870d4c4481c6a99ece7c46873363",
+      "path": "docs/project/records/random-events/upside-down-crest.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "9346897ce92fe6b024d8e2c7d8148b02b9b2474cf88687ebc8c051206f0864b1"
+    },
+    {
+      "source_id": "4110870d4c4481d8a54bcd5c53aa41f8",
+      "path": "docs/project/records/traits-archetypes/veteran.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "a0cd0e405f5923249e8eee820fba6ed4b60cddc131829344d60549ff9217a0d6"
+    },
+    {
+      "source_id": "4110870d4c4481778ae3c6b7be7e2d53",
+      "path": "docs/project/records/facilities/video-room.md",
+      "source_updated_at": "2026-11-11T02:31:29.239Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "f79c287e8e61dcca389e199a697c2e0a31008052c225c4a5fb6ec716f0b87257"
+    },
+    {
+      "source_id": "4110870d4c448130b9e6d945a2b9ee9f",
+      "path": "docs/project/records/clubs/wagga-swagmen.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "3fb2019d2e9e1f723a23da1780e7d54d33695a95b00ecb06df8cb89aca401142"
+    },
+    {
+      "source_id": "4110870d4c448129baa1f1158f9482e8",
+      "path": "docs/project/records/facilities/weights-room.md",
+      "source_updated_at": "2026-11-11T02:31:28.121Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "99d41089babc2d44e19f5505caade7f4fca366bf7ff75f54d0ccba949ac8a09a"
+    },
+    {
+      "source_id": "4110870d4c4481d6ab30d3ad8f77d045",
+      "path": "docs/project/records/random-events/win-bonus-sponsor.md",
+      "source_updated_at": "2026-11-07T23:17:33.695Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "07c9293a941583a9c4e560004c9a520f1d24d639c420be362cd4e68888b64650"
+    },
+    {
+      "source_id": "4110870d4c4481148aacfdcfbd91ab0f",
+      "path": "docs/project/records/clubs/woolloomooloo-wolves.md",
+      "source_updated_at": "2026-11-07T23:17:10.819Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "d37af7f934a17e2b8c61ed84fec551df251dc226222d1fc365a11feb28a44aa8"
+    },
+    {
+      "source_id": "4110870d4c448161b9d7ca22b7fa6020",
+      "path": "docs/project/records/traits-archetypes/workhorse.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "bc67cbf300aa9e5b25c764c28dedb88608eda6fc9d656281169911add7829de7"
+    },
+    {
+      "source_id": "4110870d4c4481c0b431f8d456f6b29a",
+      "path": "docs/project/records/traits-archetypes/wrecking-ball.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "c6204b027f0f4977eab0792eb857d9c73d9bf19566e6f938688969cd295565c0"
+    },
+    {
+      "source_id": "4110870d4c4481439877c5a31f923103",
+      "path": "docs/project/records/traits-archetypes/young-gun.md",
+      "source_updated_at": "2026-11-07T23:17:07.855Z",
+      "source_status": "active",
+      "discussions": 0,
+      "comments": 0,
+      "sha256_at_import": "37a5bd931c7927f866aa866461b3bc1403135c4b9e46de6f788f3b5567dba662"
+    }
+  ],
+  "attachments": [
+    {
+      "name": "corpus.csv",
+      "page": "docs/project/records/workspace-pages/player-feedback-competitor-reviews-8-nov-2026.md",
+      "downloaded": false
+    }
+  ]
+}

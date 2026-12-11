@@ -81,7 +81,8 @@ export abstract class LivePlay extends LiveKicks {
     }
     this.overLineAt = -1;
     const defenders = this.side(other(this.attacking));
-    const committed = this.committed(h, defenders);
+    // Ball-watching (#1203): the line counts him on his man, but he makes no tackle; everything below reads the real tacklers.
+    const committed = this.realTacklers(this.committed(h, defenders));
     const nearest = committed[0];
     const nearD = nearest ? dist(nearest.body.pos, h.body.pos) : Infinity;
 
@@ -174,6 +175,8 @@ export abstract class LivePlay extends LiveKicks {
         else if (this.lastPlay && called === 'bomb') this.kickCall = 'bomb';
         else this.kickCall = this.lastPlay ? this.callLastPlay(toLine, plan, h) : this.callEarlyKick(toLine, plan, h);
       }
+      // Ball-watching (#1203): his marker caught out, he takes the hole himself rather than shift it.
+      if (this.kickCall === 'pass' && this.lapseRun(h)) this.kickCall = 'run';
       // Shift it wide (#650): to the widest man in reach once he can pass; from there it is played on.
       if (this.kickCall === 'pass') {
         const to = this.tick - h.catchTick >= LIVE.passCooldown ? this.shiftReceiver(h, plan) : null;
@@ -199,7 +202,8 @@ export abstract class LivePlay extends LiveKicks {
       const held = this.tick - h.catchTick;
       const next = this.wideReceiver(h, shape);
       const crowded = nearD <= wide.pressureM || (next && this.receiverSpace(next, defenders) <= LIVE.pressureM);
-      if (crowded || h.decided || held > wide.waitTicks) this.phase.shape = null;
+      // Ball-watching (#1203): a link whose marker is caught out backs himself at the hole, as when crowded the shift is off.
+      if (crowded || h.decided || held > wide.waitTicks || this.lapseRun(h)) this.phase.shape = null;
       else if (held >= wide.handsTicks && next) {
         shape.openSide.receiving++;
         h.decided = true;
@@ -211,7 +215,7 @@ export abstract class LivePlay extends LiveKicks {
     // Engaged: decide once — shift it to a better option out the back, or
     // take the line on. Re-deciding every tick would pass out of every contact.
     // A Playmaker passes more and can find a man beyond the normal width.
-    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown) {
+    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown && !this.lapseRun(h)) {
       h.decided = true;
       const maker = traitBoost(h.traits, 'playmaker');
       const reach = MAX_LAT_M + (maker > 0 ? LIVE.cutOutPerLevelM * maker : 0) + (plan.width > 0 ? 3 : 0);

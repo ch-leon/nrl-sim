@@ -127,6 +127,9 @@ export default defineConfig(({ command }) => ({
       manifest: PWA_MANIFEST,
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        // The privacy page (public/privacy.html, #455) is its own page, not the game: a visit to
+        // /privacy must show it, never the game's index.html fallback.
+        navigateFallbackDenylist: [/\/privacy(?:\.html)?$/],
         // UK is fetched only for UK careers, including on installed AU builds.
         // The analytics SDK (#450) only when the build has a token and the title is done;
         // offline it simply stays off.

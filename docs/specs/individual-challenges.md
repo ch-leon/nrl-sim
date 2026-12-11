@@ -7,8 +7,8 @@ three-opponent gauntlet and alternating running/defending duels. Leon approved t
 implementation on 19 November. Numeric combat tuning remains subject to the
 published proof gates; this document alone does not enable an event. Skills Camp remains governed by its existing specification.
 
-Readable reference: [Big Mick’s Break the Line — rules, coaching and rewards](https://app.notion.com/p/41d0870d4c44813888c3c05c3b8ad833).
-The Notion guide preserves the full product contract and numerical appendix;
+Readable reference: [Big Mick’s Break the Line — rules, coaching and rewards](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md).
+The rules guide preserves the full product contract and numerical appendix;
 keep it reconciled with measured tuning and release status.
 
 ## Player experience

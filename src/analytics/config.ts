@@ -24,6 +24,8 @@ export interface AnalyticsEnv {
   MODE?: string;
   VITE_POSTHOG_KEY?: string;
   VITE_POSTHOG_DEV?: string;
+  /** Which deployment built this (appEnv.ts); stamped on every event, not read by the guard. */
+  VITE_APP_ENV?: string;
 }
 
 /** The page the guard reads. */

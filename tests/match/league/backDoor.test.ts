@@ -239,7 +239,7 @@ describe('ordinary back-door option (#649)',()=>{
 
   it('off preserves the preceding ordinary-shapes event and RNG fingerprint exactly',async()=>{
     // This historical fingerprint predates later attacking shapes, kick options, advantage and scrums.
-    restores.push(applyTuning({'chase.on':0,'scrum.on':0,'shapes.openSide.on':0,'shapes.backDoor.on':0,'longKick.on':0,'wingBomb.on':0,'secondKicker.on':0,'kickReturn.on':0,'goalLineStand.on':0,'bench.impact.on':0,'cornerCover.on':0,'live.dummyChance':0,'penalty.advantageTicks':0}));
+    restores.push(applyTuning({'chase.on':0,'lapse.on':0,'scrum.on':0,'shapes.openSide.on':0,'shapes.backDoor.on':0,'longKick.on':0,'wingBomb.on':0,'secondKicker.on':0,'kickReturn.on':0,'goalLineStand.on':0,'bench.impact.on':0,'cornerCover.on':0,'live.dummyChance':0,'penalty.advantageTicks':0}));
     const sim=new LiveSim(sideSheet('H',{rating:60}),sideSheet('A',{rating:60}),1),parts:string[]=[];
     const rng=(sim as unknown as {rng:{next:()=>number}}).rng,next=rng.next.bind(rng);let draws=0;
     rng.next=()=>{draws++;return next();};
@@ -322,7 +322,7 @@ describe('reading the back-door lead (#649)', () => {
 
   it('with the read off preserves the revision 7 back-door event fingerprint', async () => {
     // Keep the later centre shoulder read, kicking, return, goal-line, dummy, advantage and scrum mechanics off for revision 7.
-    restores.push(applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.leadDecoy.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 }));
+    restores.push(applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.leadDecoy.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 }));
     const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 1);
     const rng = (sim as unknown as { rng: { next: () => number } }).rng;
     const next = rng.next.bind(rng);

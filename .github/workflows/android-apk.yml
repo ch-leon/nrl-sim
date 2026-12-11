@@ -29,6 +29,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/android-apk.yml'
+      - '.github/workflows/android-aab.yml'
 
 # The release job writes a release and its asset; the PR build needs no write.
 permissions:
@@ -65,10 +66,20 @@ jobs:
       - run: npm ci
       - name: Build the web app for the APK (native config, no SW, obfuscated)
         run: npm run build:android
+        env:
+          # Anonymous analytics (#450), tagged app_env=android-test. Not on a pull request,
+          # whose build is only checked, never installed. Empty when the secret does not exist.
+          VITE_POSTHOG_KEY: ${{ github.event_name != 'pull_request' && secrets.POSTHOG_PROJECT_TOKEN || '' }}
+          VITE_APP_ENV: android-test
       - name: Sync Capacitor and assemble the debug APK
         run: |
           npx cap sync android
           ./android/gradlew -p android assembleDebug
+      # #940: on a pull request, also prove the Play release bundle builds. It is unsigned
+      # here (no secrets in this job's env); android-aab.yml signs the real one on main.
+      - name: Check the release bundle builds (pull requests)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: ./android/gradlew -p android bundleRelease
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk nrl-sim-test.apk
       - name: Upload the APK artifact

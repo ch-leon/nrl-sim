@@ -4,7 +4,7 @@
 // caught, a grubber scored and grounded in-goal, the scramble said and counted.
 // The in-goal grubber races are found on seeds chosen on the 100m field.
 import '../../helpers/onField100';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { KICK_CONTEST, bombPeak, chaserWins, grubberRace, highBall } from '../../../src/match/league/kickContest';
 import { KICKOFF, regatherChance } from '../../../src/match/league/kickoff';
 import { WEATHER } from '../../../src/match/league/weather';
@@ -149,6 +149,8 @@ describe('kick contests in the live sim (#99)', () => {
   });
 
   it('a grubber into the in-goal is a race: the attacker can score it and the defender can ground it', () => {
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the grubber race these seeds contain, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     /** After LOOSE BALL! in the in-goal: who got it (a regather is the attacker, a set-start the defender), then what came of it. */
     const races = (all: readonly SimEvent[]): { scored: number; grounded: number } => {
       let scored = 0;
@@ -169,12 +171,12 @@ describe('kick contests in the live sim (#99)', () => {
     // Current Balanced / Slide matches: seed 7's attacker scores, and seed 18's defender grounds the ball.
     expect(races(play([7], () => true, 'balanced').es).scored).toBeGreaterThan(0);
     expect(races(play([18], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
-    const shiftOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       expect(races(play([45], () => true, 'balanced').es).scored).toBeGreaterThan(0);
       expect(races(play([7], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
     } finally { shiftOff(); }
-    const advantageOff = applyTuning({ 'chase.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+    const advantageOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
     try {
       expect(races(play([5], () => true, 'balanced').es).grounded).toBeGreaterThan(0);
       const restore = applyTuning({ 'live.dummyChance': 0 });

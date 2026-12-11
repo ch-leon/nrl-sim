@@ -3,7 +3,7 @@
 19 November 2026. Issue #710. Branch `codex/individual-challenges`; implementation
 baseline `008c7cee`. Leon approved the combined carry/defend format, dates and
 starting rewards and explicitly requested implementation, orchestration, Claude
-reviews and a complete readable Notion record. No further design approval gate.
+reviews and a complete readable rules guide. No further design approval gate.
 
 **Goal:** Play Big Mick's six-clash individual contest with a real player, meaningful
 coaching, honest animation, durable choices, temporary club cover, exactly-once
@@ -157,7 +157,7 @@ expect(policy(publicSnapshot)).toEqual(policy(publicSnapshot));
 
 ## 6. Documentation, review and release
 
-- [x] Save a readable Notion companion linked from canonical career opportunities:
+- [x] Save a [readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md) linked from the career opportunities spec:
   all accepted rules, every coaching choice, scoring/tie, energy/traits, dates,
   rewards, repeat policy, returns, club-vs-player unlock ownership and recovery.
   Include a clearly labelled technical tuning appendix and current delivery status.
@@ -168,6 +168,6 @@ expect(policy(publicSnapshot)).toEqual(policy(publicSnapshot));
 - [ ] Run required TypeScript, full Vitest, build, all required CI/WebKit groups and
   aggregates, full QA and meaningful balance evidence on final PR head.
 - [ ] Merge only when green and independently approved; verify deployed SHA and
-  actual public challenge journey, then reconcile Notion/PR/issue with receipts.
+  actual public challenge journey, then reconcile the rules guide, PR and issue with release evidence.
 
 Implementation checkpoint: tasks 1–5 are built and locally verified. Claude approved the full candidate with four non-blocking follow-ups (historical validation cost, malformed/legacy sidecar recovery, XP formatting and cover messaging). Regression fixes and final exact-head Claude review are part of [PR #745](https://github.com/ch-leon/nrl-sim/pull/745); green CI/full QA and deployed verification remain required before release. The completed-actor validation regression was included in the approved candidate review.

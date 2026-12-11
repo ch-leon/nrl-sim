@@ -134,6 +134,7 @@ export const COUNTS = [
   'sinBins', 'shortMin', 'binSwing', 'points', 'margin', 'homeMargin', 'goldenPoint', 'goldenPointWon', 'draws', 'possession',
   'bombs', 'bombsWon', 'bombsSpilled', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers', 'kickTries',
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
+  'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
@@ -367,6 +368,12 @@ const KICK_TRY_TICKS = 240;
 const DUMMY_BREAK_TICKS = 40;
 const DUMMY_TRY_TICKS = 80;
 
+/** What ends the play a ball-watching lapse was caught in (#1203): a tackle, a turnover, a kick or a stoppage. */
+const LAPSE_PLAY_ENDS: ReadonlySet<string> = new Set([
+  'tackle', 'big-hit', 'held-up', 'error', 'drop', 'intercept', 'strip', 'kick', 'touch', 'dead-ball', 'on-full', 'penalty',
+  'handover', 'set-start', 'scrum', 'half-time', 'full-time', 'golden-point', 'lapse',
+]);
+
 const LATE = (e: SimEvent): boolean => e.kind === 'break-tackle' && e.detail === 'wrestle';
 
 /** Per-match counts from one match's events. */
@@ -376,6 +383,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   // A grubber's next act is one of: try, repeat set (the chase regathers), dropout, or turnover.
   let lastKick: { side: string | undefined; detail: string | undefined; tick: number } | null = null;
   let dummy: { side: string; slot: number; tick: number; broke: boolean; scored: boolean } | null = null;
+  // A man caught ball-watching (#1203): the attack's line break or try in the same play, before the next tackle or stoppage.
+  let lapse: { attack: Side; broke: boolean } | null = null;
   let grubber: { side: string; tick: number; ours: boolean } | null = null;
   const closeGrubber = (kind: 'grubberTries' | 'grubberRepeats' | 'grubberDropouts' | 'grubberTurnovers'): void => {
     if (!grubber) return;
@@ -387,7 +396,14 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   const ignored = { ...counts };
   for (const e of es) {
     const c = !side || e.side === side ? counts : ignored;
+    if (lapse && LAPSE_PLAY_ENDS.has(e.kind)) lapse = null;
     switch (e.kind) {
+      case 'lapse':
+        if (e.detail === 'caught') {
+          c.lapsesCaught++;
+          if (e.side) lapse = { attack: e.side === 'home' ? 'away' : 'home', broke: false };
+        } else c.lapses++;
+        break;
       case 'tackle':
         c.tackles++;
         if (e.detail === 'try-saver') c.trySavers++;
@@ -431,6 +447,10 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'line-break':
         c.lineBreaks++;
+        if (lapse && e.side === lapse.attack && !lapse.broke) {
+          c.lapseBreaks++;
+          lapse.broke = true;
+        }
         if (dummy && e.side === dummy.side && e.slot === dummy.slot && e.tick - dummy.tick <= DUMMY_BREAK_TICKS && !dummy.broke) {
           c.dummyBreaks++;
           dummy.broke = true;
@@ -475,6 +495,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'try':
         c.tries++;
+        if (lapse && e.side === lapse.attack) c.lapseTries++;
+        lapse = null;
         if (dummy && e.side === dummy.side && e.slot === dummy.slot && e.tick - dummy.tick <= DUMMY_TRY_TICKS && !dummy.scored) {
           c.dummyTries++;
           dummy.scored = true;

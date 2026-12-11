@@ -86,7 +86,7 @@ the official pricing pages.
 | Pop-ups | **Our own styled pop-up** (text, button, image). **Firebase Remote Config** decides who sees it while cookieless is on; PostHog surveys stay off under cookieless. | Leon wants pop-ups, not inbox items. Firebase In-App Messaging has no web support ([docs](https://firebase.google.com/docs/in-app-messaging)). PostHog surveys are unsupported in cookieless mode, so Remote Config is the primary targeting while cookieless stays on. | Remote Config: 100k fetches/day free ([Firebase pricing](https://firebase.google.com/pricing)) | [#451](https://github.com/ch-leon/nrl-sim/issues/451) |
 | Flags and A/B tests | **PostHog remote flags**, for presentation only. They **never** change match results, the RNG, sim knobs, the save or what you own. `src/commercial/flags.ts` stays as the build-time switches. | This keeps matches and saves reproducible and keeps the fingerprint pins and `SAVE_VERSION` stable. | Included in the 1M flag requests above | [#452](https://github.com/ch-leon/nrl-sim/issues/452) |
 | Email | **EmailOctopus**, sending from our own verified domain. One shared list for all SuperCOOKED games, tagged per game. Export the list regularly. Backups: Loops, then Plunk. | It has the biggest free tier of those compared. The list can move if we switch. | EmailOctopus: 2,500 subscribers, 10,000 emails/mo, 3 automations ([pricing](https://emailoctopus.com/pricing)). Loops: 1,000 contacts, 4,000 sends/30 days ([pricing](https://loops.so/pricing)). Plunk: 1,000 emails/mo ([pricing](https://www.useplunk.com/pricing)) | [#453](https://github.com/ch-leon/nrl-sim/issues/453) |
-| Android tester build | **Firebase App Distribution**, replacing the `android-test-latest` GitHub release. Final app id decided 4 Nov 2026: `au.com.supercooked.bigrugbycoach` (replaces placeholder `au.supercooked.nrlsim.test`). Wiring it into the Android build is still to do. | The repo goes private. Changing the app id makes it a new app, so testers reinstall. | No cost ([Firebase pricing](https://firebase.google.com/pricing)) | [#454](https://github.com/ch-leon/nrl-sim/issues/454) |
+| Android tester build | **Firebase App Distribution**, replacing the `android-test-latest` GitHub release. Android app id: `au.straightcooked.bigrugbycoach` (Leon, 1 Dec 2026, #940; it replaces the 4 Nov 2026 pick `au.com.supercooked.bigrugbycoach` and the placeholder `au.supercooked.nrlsim.test`), wired into the Android build with a signed Play bundle from `android-aab.yml` (#940). The iPhone id is separate (docs/specs/ios.md). | The repo goes private. Changing the app id makes it a new app, so testers reinstall. | No cost ([Firebase pricing](https://firebase.google.com/pricing)) | [#454](https://github.com/ch-leon/nrl-sim/issues/454) |
 | Privacy | A **privacy policy page** covering analytics, push, email and overseas storage (EU/US). A **legal check** against the OAIC Children's Online Privacy Code before launch. | Some NRL fans are under 18. The code must be registered by 10 Dec 2026 ([OAIC](https://www.oaic.gov.au/privacy/privacy-registers/privacy-codes/childrens-online-privacy-code)). | n/a | [#455](https://github.com/ch-leon/nrl-sim/issues/455) |
 
 **Email rules (Spam Act).** We only email people who opted in: the consent box
@@ -105,8 +105,8 @@ can promote a new game to current players.
 **Moving off GitHub Pages.** No "we've moved" notice: Leon is the only player
 today and will move his career with save export/import.
 
-**Open.** The custom domain and the result of the children's privacy code
-check. Both are on Leon's checklist in
+**Open.** The result of the children's privacy code check, which is on Leon's checklist in
 [issue #456](https://github.com/ch-leon/nrl-sim/issues/456). Wiring the decided
 Android app id into the build is still to do
-([issue #454](https://github.com/ch-leon/nrl-sim/issues/454)).
+([issue #454](https://github.com/ch-leon/nrl-sim/issues/454)). The custom domain is done: prod is
+https://play.straightcooked.com (11 Dec 2026).

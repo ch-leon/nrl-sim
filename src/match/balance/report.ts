@@ -28,7 +28,7 @@ export const BANDS: Partial<Record<CountKey, readonly [number, number]>> = {
 };
 
 /** The columns of the summary table. */
-const COLUMNS: readonly CountKey[] = ['tackles', 'lineBreaks', 'breaks', 'lateBusts', 'offloads', 'errors', 'kicks', 'tries', 'bonusTries', 'bigHits', 'runDowns', 'heldUp', 'heldUpMatches', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries', 'gassed', 'subs', 'goals', 'fieldGoals', 'touchFinds', 'fortyTwenties', 'deadBalls', 'kickMetres', 'penalties', 'penaltiesWaived', 'sixAgains', 'penaltyGoals', 'sinBins', 'shortMin', 'binSwing', 'lostInContact', 'injuries', 'completion', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers'];
+const COLUMNS: readonly CountKey[] = ['tackles', 'lineBreaks', 'breaks', 'lateBusts', 'offloads', 'errors', 'kicks', 'tries', 'bonusTries', 'points', 'bigHits', 'runDowns', 'heldUp', 'heldUpMatches', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries', 'gassed', 'subs', 'goals', 'fieldGoals', 'touchFinds', 'fortyTwenties', 'deadBalls', 'kickMetres', 'penalties', 'penaltiesWaived', 'sixAgains', 'penaltyGoals', 'sinBins', 'shortMin', 'binSwing', 'lostInContact', 'injuries', 'completion', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers'];
 
 /** ✓ inside the §7 band, ↑ above, ↓ below, '' when the metric has no band. */
 export function bandMark(key: CountKey, v: number): string {
@@ -120,7 +120,9 @@ export function reportMarkdown(r: ReportInput): string {
     }
     const columns: CountKey[] = [...COLUMNS];
     if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
-    if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'points', 'possession', 'elapsedSeconds');
+    if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'possession', 'elapsedSeconds');
+    // Ball-watching (#1203): shown once any row has a lapse, so the baseline's zeros sit beside them.
+    if (rows.some((x) => x.counts.lapses?.mean)) columns.push('lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries');
     out.push(`| Variant | ${columns.join(' | ')} | Home win |${tracked ? ' Side win |' : ''} Wrestle s | Legs end H/A |`);
     out.push(`|---|${columns.map(() => '---:').join('|')}|---:|${tracked ? '---:|' : ''}---:|---:|`);
     for (const row of rows) {

@@ -5,7 +5,7 @@ Version 1 structural contract, 11 November 2026; product reconciliation added
 [#569](https://github.com/ch-leon/nrl-sim/issues/569), under
 [#323](https://github.com/ch-leon/nrl-sim/issues/323). Product intent and the open
 event catalogue live in the
-[Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0).
+[career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md).
 This file owns the implementation boundaries and prototype configuration. The
 selectable League career shipped on 18 November through [PR #719](https://github.com/ch-leon/nrl-sim/pull/719).
 See the [league release evidence](../status/2026-11-league-selection.md). The normal

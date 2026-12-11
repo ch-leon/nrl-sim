@@ -310,6 +310,8 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (b.via === 'pass') this.recordPairCatch(b, r);
       this.centreCarry = null;
       if (b.via === 'pass') this.readCentreCarry(r);
+      // Ball-watching (#1203): the man marking him may be watching the ball.
+      if (b.via === 'pass') this.rollLapse(r, b.from.y);
       if (b.via === 'kick' && b.bounces === 0) r.aerialCatchTick = this.tick;
       r.decided = false;
       r.steppedOn = -1;

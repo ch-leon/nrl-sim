@@ -154,7 +154,8 @@ describe('coach calls in the live sim', () => {
 
   it('each call is announced and moves its play: rush hits harder and is busted more; run it kicks less; kick early kicks more', () => {
     const count = (es: SimEvent[], kind: string, side?: string): number => es.filter((e) => e.kind === kind && (!side || e.side === side)).length;
-    const runs = (side: 'home' | null, call: CoachCall | null): SimEvent[] => [1, 2, 3, 4, 5, 6].flatMap((s) => play(s, side, call).events);
+    // Twelve seeds: with ball-watching on (engine revision 32) six left the rush's big hits level with no call, within the noise of a reshuffle.
+    const runs = (side: 'home' | null, call: CoachCall | null): SimEvent[] => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap((s) => play(s, side, call).events);
     const none = runs(null, null);
     const rush = runs('home', 'rush');
     expect(rush.some((e) => e.kind === 'coach-call' && e.detail === 'rush' && e.side === 'home')).toBe(true);
