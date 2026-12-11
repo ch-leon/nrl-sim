@@ -372,7 +372,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
       const men = sorted.filter((p) => POSITION_GROUPS[p.position] === group);
       if (!men.length) continue;
       const keys = SHOWN_BY_GROUP[group];
-      const grid = cards ? el('div', { class: 'nrl-squad-card-grid' }) : list;
+      const grid = cards ? el('div', { class: 'nrl-player-card-grid nrl-squad-card-grid' }) : list;
       // The group name is a heading a screen reader steps between; the column labels repeat the row's own cells, so they stay silent.
       const quiet = { 'aria-hidden': 'true' };
       if (cards) list.append(el('h3', { class: 'nrl-squad-group-name nrl-squad-card-heading', text: label, attrs: { 'data-group': group } }), grid);
@@ -439,8 +439,9 @@ function openSquadRoster(view: 'cards' | 'list'): void {
 
   const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton(view)] : [])], sub,
     controls: [squadViewSeg(view), sort.button, squadMore(view)] });
-  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` }, head,
-    ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list);
+  const content = [head, ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list];
+  const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` },
+    ...(cards ? [el('div', { class: 'nrl-squad-card-browser' }, ...content)] : content));
   // openScreen closes any other open screen (running its teardown) first.
   openScreen(screen, onSquadClosed, 'squad');
   render();
@@ -486,14 +487,11 @@ export const SQUAD_CSS = `
   html[data-text-size] .nrl-squad .nrl-screen-titles { column-gap: 4px; }
   html[data-text-size] .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-squad-training], [data-sort-menu]) { padding-inline: 8px; }
 }
-.nrl-squad-card-list { overflow: hidden auto; }
+/* On short screens the header scrolls with the cards, giving every row room to come into view. */
+.nrl-squad-card-browser { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.nrl-squad-card-browser > .nrl-grid-body { overflow: visible; }
 .nrl-squad-card-heading { flex: none; margin: 6px 6px 0; }
-.nrl-squad-card-grid {
-  flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
-  justify-items: center; align-items: start; gap: 12px 8px; padding: 8px 6px 14px;
-}
-.nrl-squad-card-grid .nrl-cardpart-art { min-block-size: 70px; }
-.nrl-squad-card-grid .nrl-cardpart-portrait { width: 66px; height: 70px; }
+.nrl-screen .nrl-squad-card-grid { flex: none; padding-block-start: 4px; }
 .nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
 /* The List summary gives way before the view switch, Sort and ⋯. */

@@ -32,13 +32,24 @@ async function checkCards(page, inset) {
   }, squad);
   assert.deepEqual(await reachProblems(page, squad, controls), []);
   const geometry = await page.locator(squad).evaluate(sheet => {
+    const browser = sheet.querySelector('.nrl-squad-card-browser');
     const list = sheet.querySelector('.nrl-squad-card-list');
     const cards = [...list.querySelectorAll('[data-squad-card]')];
     const sheetBox = sheet.getBoundingClientRect();
     const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
+    const browserBox = browser.getBoundingClientRect();
+    const initialScroll = browser.scrollTop;
+    // Check both ends of the roster, including cards initially below a wrapped header.
+    const fitsWhenScrolled = [cards[0], cards.at(-1)].every(card => {
+      browser.scrollTop += card.getBoundingClientRect().top - browserBox.top;
+      const rect = card.getBoundingClientRect();
+      return rect.top >= browserBox.top - 1 && rect.bottom <= browserBox.bottom + 1;
+    });
+    browser.scrollTop = initialScroll;
     return {
       left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > innerWidth || list.scrollWidth > list.clientWidth,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth || browser.scrollWidth > browser.clientWidth,
+      fitsWhenScrolled, cardWidth: cards[0].getBoundingClientRect().width,
       clipped: cards.filter(card => {
         const body = card.querySelector('.nrl-cardpart-body');
         const rect = card.getBoundingClientRect();
@@ -51,6 +62,8 @@ async function checkCards(page, inset) {
   });
   assert.ok(geometry.left >= inset && geometry.right >= inset && geometry.dockGap >= 0, JSON.stringify(geometry));
   assert.equal(geometry.horizontalOverflow, false);
+  assert.ok(geometry.fitsWhenScrolled, 'first and last cards can each be brought fully into view');
+  assert.ok(Math.abs(geometry.cardWidth - 148 * 0.78) < 1, 'landscape cards use the compact player card width');
   assert.deepEqual(geometry.clipped, []);
   assert.deepEqual(geometry.ids, geometry.players);
   const viewport = page.viewportSize();
