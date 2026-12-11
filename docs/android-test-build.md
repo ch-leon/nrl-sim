@@ -9,10 +9,12 @@ The app is wrapped with [Capacitor](https://capacitorjs.com/): the same Vite bui
 website uses, inside a thin native shell. The web/PWA build and the GitHub Pages deploy
 are unchanged.
 
-> **Placeholder identity.** This test build is `NRL Sim (Test)`, app id
-> `au.supercooked.nrlsim.test` (see `capacitor.config.ts`). Both are placeholders until
-> Leon picks the final name. Changing the app id later makes it a *different* app on the
-> phone — a fresh install, so a tester's saves won't carry over.
+> **Identity.** The app id is `au.straightcooked.bigrugbycoach` (see `capacitor.config.ts`;
+> it moved from the placeholder `au.supercooked.nrlsim.test` in #940, so an old test
+> install is a *different* app: install fresh, saves don't carry over). The debug test APK
+> installs as `au.straightcooked.bigrugbycoach.test`, so it sits beside the Play build
+> instead of clashing with its signature. The name,
+> `NRL Sim (Test)`, is still a placeholder until Leon picks the final one.
 
 ## Build it
 
@@ -101,3 +103,27 @@ Workers out by name, so those two take the index chunk's settings. Measured on t
 throttle): **60 fps before and after** obfuscation; the APK's JS grows about **+22%**
 (2344 → 2853 KiB uncompressed; it compresses inside the APK's zip). Since the slimmer
 Phaser (#400) it is 1631 → 2056 KiB (+26%) over five chunks.
+
+## Play Store bundle (closed testing)
+
+`.github/workflows/android-aab.yml` builds the signed Android App Bundle for the Play
+Console (#940). It runs on every push to `main` and on manual dispatch, and uploads
+`big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run page: download it and
+drag it into the Play Console release. The bundle is signed with the **upload key**
+(Play App Signing re-signs it for users).
+
+- **Version.** versionName `0.1.0`. versionCode is the dispatch input `version_code`, else
+  the workflow's run number, so it rises on every run (Play rejects a repeated one). The
+  first run is versionCode 1. A "Re-run" of a run reuses its run number, so after uploading a
+  bundle, dispatch with a higher `version_code` instead of re-running it. Change versionName in the workflow's `ANDROID_VERSION_NAME`.
+- **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
+  `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
+  `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)
+  turns analytics on for the build.
+- **No secrets, no problem for Gradle.** `./android/gradlew -p android bundleRelease`
+  builds an unsigned bundle without them, and the debug APK flow never signs with the
+  upload key. Locally, set `ANDROID_UPLOAD_KEYSTORE_FILE` plus the three other variables
+  (or the gradle properties `uploadKeystoreFile`, `uploadKeystorePassword`,
+  `uploadKeyAlias`, `uploadKeyPassword`) to sign.
+- **Keys are never committed** (`*.jks` and `*.keystore` are gitignored). Losing the
+  upload key is recoverable: Play lets the owner register a new upload key.

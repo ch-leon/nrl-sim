@@ -1,4 +1,4 @@
-package au.supercooked.nrlsim.test;
+package au.straightcooked.bigrugbycoach;
 
 import com.getcapacitor.BridgeActivity;
 
