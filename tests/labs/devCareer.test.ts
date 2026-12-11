@@ -69,6 +69,7 @@ function bootPlaytestPage(): void {
   } else {
     const s = load();
     expect(s).not.toBeNull();
+    loadState(s!);
   }
 }
 
@@ -264,6 +265,7 @@ describe('the playtest career', () => {
     bootPlaytestPage();
     setState({ money: 99 });
     save(getState());
+    setState({ money: 0 }); // A reload must read the saved 99 instead of reusing memory.
     setCareerNamespace(null);
     bootPlaytestPage(); // the reload
     expect(getState().clubName).toBe('Playtest XIII');
