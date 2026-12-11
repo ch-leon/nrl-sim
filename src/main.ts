@@ -157,7 +157,7 @@ async function boot(): Promise<void> {
       requestAnimationFrame(() => game?.scale.refresh());
     },
   });
-  initToasts(uiRoot, { advancing: advanceInProgress });
+  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initFinanceLedger();
@@ -364,8 +364,9 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
     onClubWeekDeferred: hud.syncDeferredPayout,
+    holdClubNotices: hold => holdClubNotices('settlement', hold),
   });
   // #846: the card week's pick opens by itself behind the summary and any decision. Other careers have none.
   initCardWeekPick(weekSummary.pending);
