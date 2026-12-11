@@ -190,6 +190,13 @@ export async function runDrills(browser) {
       // Run the session in one tap, read the gains, and find them saved after a reload.
       const before = await page.evaluate(() => window.__nrlState().squad.map((p) => [p.id, p.stats.speed]));
       const picked = await page.locator('[data-drill-player][aria-checked="true"]').evaluateAll(rows => rows.map(row => row.dataset.drillPlayer));
+      // Exercise the animation while a wrapping notice is pending, without an older
+      // queued notice taking its place. Dismiss through the existing toast handlers.
+      await page.evaluate(() => {
+        for (const toast of document.querySelectorAll('.nrl-toast-lane > .nrl-toast')) (toast.querySelector('.nrl-toast-x') ?? toast).click();
+        window.__nrlNotify({ text: 'Training Paddock built. Your squad now earns 4 Protein every week and can run Chase the Ute or Hot Potato.', kind: 'info' });
+      });
+      assert.match(await page.locator('.nrl-toast-lane').innerText(), /Your squad now earns 4 Protein/);
       await page.locator(`${SCREEN} [data-drills-run]`).tap();
       const chase = '[data-drill-animation="chaseTheUte"]';
       const chaseScene = page.locator(chase);
