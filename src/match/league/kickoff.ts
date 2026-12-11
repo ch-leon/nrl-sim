@@ -27,7 +27,7 @@ export const KICKOFF = {
    * Short kick-off: high, `pastHalfwayM` past halfway (the 10 m rule) for the
    * chase. Regathered `base` of the time, plus `perPoint` for each point of the
    * best chaser's Speed over the catcher's Handling, kept to `min`–`max`. The best
-   * chaser is the quickest of the `chasers` kicking men nearest the spot.
+   * chaser is the quickest in reach of the `chasers` kicking men sent after it.
    */
   short: { pastHalfwayM: 12, peak: 20, base: 0.25, perPoint: 0.005, min: 0.15, max: 0.4, chasers: 3 },
   /**
@@ -41,6 +41,16 @@ export const KICKOFF = {
 };
 
 export type KickoffCall = 'kickoff-short' | 'kickoff-long';
+export type RestartLane = 'left' | 'middle' | 'right';
+
+export function isRestartLane(value: unknown): value is RestartLane {
+  return value === 'left' || value === 'middle' || value === 'right';
+}
+
+/** The same width as an unaimed restart, with left and right facing upfield. */
+export function restartAim(lane: RestartLane, dir: 1 | -1): number {
+  return lane === 'middle' ? 0.5 : (lane === 'left') === (dir > 0) ? 1 : 0;
+}
 
 /** Where the kick-off comes down on the receivers' side of halfway, in metres from their own try line, by the kicker's Kicking. */
 export function kickoffLineM(call: KickoffCall | null, kicking: number, deep = KICKOFF.deepDefault > 0): number {

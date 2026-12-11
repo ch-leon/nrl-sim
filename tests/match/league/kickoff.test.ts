@@ -1,10 +1,12 @@
 // The kick-off (#397): the deeper default, and the kicking side's Short and Long calls.
 import { describe, it, expect, afterEach } from 'vitest';
-import { FIELD_LENGTH, IN_GOAL } from '../../../src/match/core/field';
+import { FIELD_LENGTH, IN_GOAL, MID_X, MID_Y } from '../../../src/match/core/field';
 import type { Side, SimEvent } from '../../../src/match/core/snapshot';
+import { dist } from '../../../src/match/core/vec';
 import { CALL_LABEL, callIsKickoff, callResultText, chipState, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
-import { KICKOFF, kickoffLanding, kickoffLineM, pinnedDeep, regatherChance } from '../../../src/match/league/kickoff';
+import { KICKOFF, kickoffLanding, kickoffLineM, pinnedDeep, regatherChance, type RestartLane } from '../../../src/match/league/kickoff';
 import { LiveSim } from '../../../src/match/league/live';
+import { LIVE } from '../../../src/match/league/live/knobs';
 import { kickoffTarget } from '../../../src/match/league/tactics';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { SideSpec } from '../../../src/match/balance/plan';
@@ -103,6 +105,42 @@ describe('the kick-off depth (#397)', () => {
 });
 
 describe('the Short kick-off (#397)', () => {
+  it('sends the chasers and a catcher to the landing spot on wins and losses', () => {
+    const sides = new Set<Side>();
+    const results = new Set<boolean>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), seed);
+      const kicking = other(sim.inPossession);
+      expect(sim.call(kicking, 'kickoff-short')).toBeNull();
+      while (sim.tick < 2000 && !sim.tickEvents.some((e) => e.kind === 'kickoff')) sim.step();
+
+      const launch = sim.snapshot();
+      const flight = launch.ball.flight!;
+      const chasers = launch.players.filter((p) => p.side === kicking && p.sprint);
+      expect(chasers).toHaveLength(KICKOFF.short.chasers);
+      expect(flight.receiver?.side).toBe(other(kicking));
+      while (sim.tick < flight.arrivesTick - 1) sim.step();
+
+      const near = sim.snapshot().players.filter((p) => dist(p, flight.to) <= LIVE.kickCatchReach);
+      expect(near.some((p) => p.side === kicking && chasers.some((c) => c.slot === p.slot))).toBe(true);
+      expect(near.some((p) => p.side === other(kicking))).toBe(true);
+      sim.step();
+
+      const verdict = sim.verdicts[0]!;
+      if (verdict.paid) {
+        const holder = sim.snapshot().ball.holder;
+        expect(holder?.side).toBe(kicking);
+        expect(near.some((p) => p.side === kicking && p.slot === holder?.slot)).toBe(true);
+      } else {
+        expect(sim.inPossession).toBe(other(kicking));
+      }
+      sides.add(kicking);
+      results.add(verdict.paid);
+    }
+    expect(sides.size).toBe(2);
+    expect(results.size).toBe(2);
+  });
+
   it('is regathered 25% of the time with even sides, more with a quicker chaser, less against a surer catcher, kept to 15–40%', () => {
     expect(regatherChance(60, 60)).toBe(0.25);
     expect(regatherChance(80, 60)).toBeGreaterThan(0.25);
@@ -179,6 +217,45 @@ describe('the Long kick-off (#397)', () => {
 });
 
 describe('kick-off calls in the match (#397)', () => {
+  it.each(['kickoff', 'drop-out'] as const)('aims all five %s choices in the kicking team’s direction', (kind) => {
+    class RestartSim extends LiveSim {
+      arrange(side: Side): void {
+        if (kind === 'kickoff') this.setForKickoff(side);
+        else this.startDropOut(side);
+      }
+    }
+    const choices: ['kickoff-short' | 'kickoff-long', RestartLane][] = [
+      ['kickoff-short', 'left'], ['kickoff-short', 'right'], ['kickoff-long', 'left'],
+      ['kickoff-long', 'middle'], ['kickoff-long', 'right'],
+    ];
+    for (const side of ['home', 'away'] as const) {
+      for (const [call, restartLane] of choices) {
+        const calls: CallInput[] = [{ tick: 1, side, call, restartLane }];
+        const sim = new RestartSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 2, { calls });
+        sim.arrange(side);
+        expect(sim.restartKickOf(side)).toBe(kind);
+        expect(sim.restartKickOf(other(side))).toBeNull();
+        expect(sim.callRefusal(side, 'kickoff-short', undefined, 'middle')).toBe('choose a side');
+        while (sim.tick < 1000 && !sim.tickEvents.some((e) => e.kind === kind)) sim.step();
+        const flight = sim.snapshot().ball.flight!;
+        const dir = side === 'home' ? 1 : -1;
+        const origin = kind === 'kickoff' ? MID_X : dir > 0 ? 0 : FIELD_LENGTH;
+        expect(Math.sign(flight.to.y - MID_Y)).toBe(restartLane === 'middle' ? 0 : restartLane === 'left' ? dir : -dir);
+        if (call === 'kickoff-short') {
+          expect((flight.to.x - origin) * dir).toBe(KICKOFF.short.pastHalfwayM);
+          expect(flight.receiver?.side).toBe(other(side));
+        }
+        if (call === 'kickoff-long' && restartLane === 'middle' && kind === 'kickoff') {
+          expect((flight.to.x - MID_X) * dir).toBeGreaterThanOrEqual(MID_X - KICKOFF.deep.worstM);
+          expect((flight.to.x - MID_X) * dir).toBeLessThanOrEqual(MID_X - KICKOFF.deep.bestM);
+        }
+        expect(sim.restartKickOf(side)).toBeNull();
+        while (sim.tick < flight.arrivesTick) sim.step();
+        expect(sim.verdicts[0]?.metres).toBe(Math.round((flight.to.x - origin) * dir));
+      }
+    }
+  });
+
   it('only the kicking side, only in the break before its kick-off, once', () => {
     const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
     const kicking = other(sim.inPossession);
@@ -192,19 +269,19 @@ describe('kick-off calls in the match (#397)', () => {
     expect(sim.callRefusal(kicking, 'kickoff-short')).toBe('at the kick-off');
   });
 
-  it('may be made after a try, by the side that conceded, and the next kick-off takes it', () => {
+  it.each(['kickoff-short', 'kickoff-long'] as const)('%s can be called by the side that conceded', (call) => {
     const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 2);
     while (!sim.finished && !sim.tickEvents.some((e) => e.kind === 'try')) sim.step();
     const scorer = sim.tickEvents.find((e) => e.kind === 'try')!.side!;
     expect(sim.phaseKind).toBe('try');
-    expect(sim.callRefusal(scorer, 'kickoff-long')).toBe('their kick-off');
-    expect(sim.call(other(scorer), 'kickoff-long')).toBeNull();
+    expect(sim.callRefusal(scorer, call)).toBe('their kick-off');
+    expect(sim.call(other(scorer), call)).toBeNull();
     // Still the set's calls aside: the plan's break, not open play.
     expect(sim.callRefusal(other(scorer), 'hit-up')).toBe('not now');
     while (!sim.tickEvents.some((e) => e.kind === 'kickoff')) sim.step();
     expect(sim.tickEvents.find((e) => e.kind === 'kickoff')!.side).toBe(other(scorer));
     while (sim.verdicts.length === 0) sim.step();
-    expect(sim.verdicts[0]!.call).toBe('kickoff-long');
+    expect(sim.verdicts[0]!.call).toBe(call);
     expect(sim.verdicts[0]!.how).not.toBe('lapsed');
   });
 

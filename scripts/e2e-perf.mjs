@@ -337,6 +337,9 @@ async function run() {
   }, THROTTLE);
   // Every Long Task from the first script on, for the block column.
   await ctx.addInitScript(() => {
+    new MutationObserver(() => {
+      document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
+    }).observe(document, { childList: true, subtree: true });
     window.__nrlLongTasks = [];
     try {
       window.__nrlLongObs = new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__nrlLongTasks.push([e.startTime, e.duration]); });
