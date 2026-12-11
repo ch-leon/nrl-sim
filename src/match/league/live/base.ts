@@ -21,7 +21,7 @@ import type { CaptainRead, PenaltyChoice } from '../penalties';
 import type { TapOrigin } from '../touch';
 import { edgeSheets, spreadSheets } from '../spread';
 import { CallJudge, callDefence, withAttackCall, withDefenceCall, type CallInput, type CallVerdict, type CoachCall } from '../calls';
-import type { KickoffCall } from '../kickoff';
+import type { KickoffCall, RestartLane } from '../kickoff';
 import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, type WindDirection } from '../weather';
 import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
@@ -228,8 +228,11 @@ export abstract class LiveBase {
   /** Which calls paid off (spec §3's last column). */
   protected readonly judge = new CallJudge();
   /** The kicking side's kick-off call (#397), made in the restart break and taken by the kick; then what the kick will do, settled where it comes down. */
-  protected kickoffCall: { side: Side; call: KickoffCall } | null = null;
-  protected kickoffPlay: { side: Side; call: KickoffCall; outcome: 'regather' | 'taken' | 'dead' } | null = null;
+  protected kickoffCall: { side: Side; call: KickoffCall; lane?: RestartLane } | null = null;
+  protected kickoffPlay:
+    | { side: Side; fromX: number; call: 'kickoff-short'; chasers: number[]; roll: number }
+    | { side: Side; fromX: number; call: 'kickoff-long'; dead: boolean }
+    | null = null;
   /**
    * Every call judged so far, paid or not, with its ground (#366): the match screen
    * reads the new ones after each tick for the result tag by the chips. A view-side

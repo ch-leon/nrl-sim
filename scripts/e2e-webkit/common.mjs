@@ -4,11 +4,12 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * This probe measures other screens, so every page closes the card as it opens.
+ * Probes using this helper close that card and take the default kick at restarts.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
+    document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
   }).observe(document, { childList: true, subtree: true });
 }
 

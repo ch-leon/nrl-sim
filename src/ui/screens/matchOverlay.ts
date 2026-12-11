@@ -29,6 +29,7 @@ import type { MatchEvent, MatchResult, TeamSheet, WeatherKind } from '../../sim/
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset, type TeamTactics } from '../../match/league/presets';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { CALL_LABEL, callIsBench, callIsDefence, callIsKickoff, callIsPenalty, type CoachCall } from '../../match/league/calls';
+import type { KickoffCall, RestartLane } from '../../match/league/kickoff';
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
 import { surnameOf } from '../../match/view/popups';
@@ -1018,6 +1019,47 @@ export function showPlanCard(o: PlanCardOptions): PlanCardHandle {
   render();
   mount(wrap);
   return { el: wrap, close };
+}
+
+/** A player's restart waits behind this card until they choose a kick. */
+export function showRestartKickCard(
+  kind: 'kickoff' | 'drop-out',
+  onPick: (call: KickoffCall, lane: RestartLane) => void,
+  onMenu: () => void,
+): PlanCardHandle {
+  ensureStyles();
+  injectOverlayStyles();
+  const head = kind === 'kickoff' ? 'Choose your kick-off' : 'Choose your drop-out';
+  const choices = el('div', { class: 'nrl-mo-restart-options' });
+  const kick = (label: string, call: KickoffCall, lane: RestartLane): HTMLButtonElement => {
+    const b = button(label, () => onPick(call, lane));
+    b.dataset.restartLane = lane;
+    return b;
+  };
+  const middle = kick('Long Middle', 'kickoff-long', 'middle');
+  middle.classList.add('nrl-btn-primary');
+  choices.append(
+    kick('Short Left', 'kickoff-short', 'left'), kick('Short Right', 'kickoff-short', 'right'),
+    kick('Long Left', 'kickoff-long', 'left'), middle, kick('Long Right', 'kickoff-long', 'right'),
+  );
+  const sheet = el('div', {
+    class: 'nrl-mo-plan nrl-mo-restart',
+    attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': head },
+  }, el('div', { class: 'nrl-mo-plan-sheet' },
+    el('div', { class: 'nrl-mo-plan-top' },
+      el('div', { class: 'nrl-mo-plan-head', text: head }),
+      button('Match menu', onMenu),
+    ),
+    el('p', {
+      class: 'nrl-mo-plan-hint', text: kind === 'kickoff'
+        ? 'Go short to contest possession. Long kicks to either side can go dead on the full.'
+        : 'Go short to contest possession or kick long to push play away from your line.',
+    }),
+    choices,
+  ));
+  mount(sheet);
+  middle.focus({ preventScroll: true });
+  return { el: sheet, close: () => sheet.remove() };
 }
 
 /** A sheet over the field (the pause menu): a head, some lines, a column of actions. */
@@ -2122,6 +2164,13 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
    and the toasts, under a dialog. The plan sheet waits for its primary (#341). */
 .nrl-mo-plan, .nrl-mo-sheet { position: fixed; inset: 0; z-index: 65; display: flex; pointer-events: auto; background: rgba(5, 9, 22, 0.5); }
 .nrl-mo-plan { align-items: flex-end; justify-content: center; }
+.nrl-mo-restart .nrl-mo-plan-sheet { max-width: 480px; min-height: 0; overflow-y: auto; }
+.nrl-mo-restart .nrl-mo-plan-top { align-items: center; }
+.nrl-mo-restart .nrl-mo-plan-hint { margin: 0; }
+.nrl-mo-restart .nrl-btn { min-height: 44px; }
+.nrl-mo-restart-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nrl-mo-restart-options > .nrl-btn { height: auto; white-space: normal; padding: 6px; }
+.nrl-mo-restart-options > .nrl-btn:nth-child(2) { grid-column: 3; }
 ${PLAN_FIT_CSS}
 .nrl-mo-working { font-size: 0.8125rem; flex: 0 0 auto; }
 .nrl-mo-plan-sheet {
