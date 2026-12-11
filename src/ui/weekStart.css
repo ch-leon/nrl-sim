@@ -57,24 +57,29 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   .nrl-resource-slot { flex: 1 0 auto; }
 }
 
-.nrl-dock-tabs > [data-screen="squad"] { position: relative; }
-.nrl-squad-points {
+.nrl-dock-tabs > [data-screen="squad"] > .nrl-squad-points {
   position: absolute;
   z-index: 1;
-  top: -4px;
-  right: 3px;
-  min-width: 16px;
-  height: 16px;
+  inset-block-start: 2px;
+  inset-inline-end: 3px;
+  min-inline-size: 14px;
+  block-size: 14px;
   box-sizing: border-box;
-  padding: 0 4px;
+  padding-inline: 3px;
   display: grid;
   place-items: center;
   border-radius: 9px;
   background: var(--nrl-accent);
-  color: #0b1220;
-  font: 700 11px/1 var(--nrl-f-num);
+  color: var(--nrl-on-accent);
+  font: 700 10px/1 var(--nrl-f-num);
   letter-spacing: 0;
   text-shadow: none;
+}
+.nrl-dock-tabs > .nrl-btn[data-screen="squad"]:has(> .nrl-squad-points) > .nrl-nav-dot {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  right: auto;
 }
 .nrl-week-chip {
   position: fixed;

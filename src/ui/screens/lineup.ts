@@ -33,7 +33,8 @@ import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, positionFit,
   resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
-import { squadMore, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
+import { showSquadPoints, squadMore, squadPointBadge, squadPointsButton, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
+import { playersWithSpendablePoints } from '../../systems/training';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { ensureScreenStyles } from './recruit';
 import { PLAYS_BY_ID } from '../../data/plays';
@@ -100,6 +101,7 @@ const LINEUP_CSS = `
 .nrl-pcard[data-selected], .nrl-btn.nrl-pitch-empty[data-selected] { box-shadow: 0 0 0 2px var(--nrl-accent), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .nrl-pcard[data-dim] { opacity: 0.5; }
 .nrl-pcard[data-out], .nrl-pcard[data-banned] { opacity: 0.7; }
+.nrl-lineup .nrl-pcard > .nrl-squad-banked { position: absolute; inset-block-end: 3px; inset-inline-start: 3px; padding-inline: 3px; font-size: .625rem; }
 /* The side: Bench n / Reserves n, then the cards; or the swap's candidates. */
 .nrl-lineup-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .nrl-lineup-side > .nrl-seg { align-self: stretch; }
@@ -161,6 +163,9 @@ const LINEUP_CSS = `
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-inline: 4px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-name { padding-right: 0; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-fit { top: auto; right: auto; bottom: 4px; left: 3px; }
+  .nrl-lineup .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset-block-end: 15px; }
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset: 3px 3px auto auto; }
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard:has(> .nrl-squad-banked) .nrl-pcard-name { padding-inline-end: 1.65rem; }
   .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 8px; }
   .nrl-lineup .nrl-screen-head { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 6px; }
   .nrl-lineup .nrl-screen-head > .nrl-screen-titles { display: contents; }
@@ -372,7 +377,9 @@ export function openLineupScreen(): void {
   swapping = null;
   choosing = false;
 
-  const sub = el('div', { class: 'nrl-screen-sub' });
+  const points = squadPointsButton('pitch');
+  const summary = el('span', { class: 'nrl-squad-summary-copy' });
+  const sub = el('div', { class: 'nrl-screen-sub nrl-squad-summary' }, points, summary);
   const field = el('div', { class: 'nrl-lineup-field' });
   hintScroll(field); // on a short screen (956×330) the fullback's lane runs under the sheet's foot
   const side = el('div', { class: 'nrl-lineup-side' });
@@ -423,6 +430,7 @@ export function openLineupScreen(): void {
 
   // Who kicks and who captains today (N11): the coach's picks, or the defaults.
   let roles: { kicker?: string; captain?: string } = {};
+  let pointsByPlayer = new Map<string, number>();
   let fatigue: WeeklyFatiguePreview | undefined;
   let cupFatigue: WeeklyFatiguePreview | undefined;
   let boosters: ReadonlyMap<string, string>;
@@ -478,6 +486,12 @@ export function openLineupScreen(): void {
       c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
       c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. Next match. ${boost}`);
     }
+    const banked = pointsByPlayer.get(p.id);
+    if (banked) {
+      const badge = squadPointBadge(banked);
+      c.append(badge);
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+    }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);
     if (away || injured) c.setAttribute('data-out', '');
@@ -521,6 +535,8 @@ export function openLineupScreen(): void {
       if (commitLineup(today.lineup)) return; // state:changed renders again
       // Commit refused (a camp replay, or an away man): still draw today's side.
     }
+    pointsByPlayer = new Map(playersWithSpendablePoints(s).map(p => [p.id, p.unspentPoints ?? 0]));
+    showSquadPoints(points, pointsByPlayer.size);
     const lineup = s.lineup;
     fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
     const cup = nextOpenCupTie(s);
@@ -665,13 +681,13 @@ export function openLineupScreen(): void {
     const avg = lineupAverage({ ...lineup, starters }, s.squad);
     if (swapping) {
       const slotPos = swapping.kind === 'starter' ? LINEUP_SLOTS[swapping.slot]! : null;
-      sub.textContent = slotPos ? `Pick who plays ${positionLabel(slotPos).toLowerCase()}` : `Pick who sits on bench seat ${(swapping as { index: number }).index + 1}`;
-      sub.title = sub.textContent;
+      summary.textContent = slotPos ? `Pick who plays ${positionLabel(slotPos).toLowerCase()}` : `Pick who sits on bench seat ${(swapping as { index: number }).index + 1}`;
+      sub.title = summary.textContent;
     } else if (choosing) {
-      sub.textContent = 'Tap the card to swap';
-      sub.title = sub.textContent;
+      summary.textContent = 'Tap the card to swap';
+      sub.title = summary.textContent;
     } else {
-      sub.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
+      summary.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
         el('span', { text: `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} ·` }), ' ',
         el('span', { text: `${fitCount}/${s.squad.length} fit` })), notes);
       sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;

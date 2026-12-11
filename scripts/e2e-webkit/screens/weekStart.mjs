@@ -151,6 +151,13 @@ export async function runWeekStart(browser) {
       assert.match(await page.locator(report).textContent(), /The club made 4 Protein, 4 Electrolytes and [1-9]\d* Snags\./);
       assert.match(await page.locator(report).textContent(), /1 point to spend/);
       assert.equal(await page.locator(squadPoints).textContent(), '1');
+      const badge = await page.locator(squadPoints).boundingBox();
+      const tab = await page.locator('.nrl-dock [data-screen="squad"]').boundingBox();
+      assert.ok(
+        badge && tab && badge.x >= tab.x && badge.y >= tab.y
+          && badge.x + badge.width <= tab.x + tab.width && badge.y + badge.height <= tab.y + tab.height,
+        'The full stat-point badge fits inside the Squad tab',
+      );
       const balances = await page.evaluate(() => {
         const s = window.__nrlState();
         return [s.money, s.clubLoop.electrolytes, s.clubLoop.smarts, s.clubLoop.snags];
@@ -164,10 +171,29 @@ export async function runWeekStart(browser) {
       await page.waitForTimeout(3000);
       assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
       assert.equal(await notices.isVisible(), false);
-      await page.locator(`[data-week-spend="${player}"]`).tap();
+      if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
+      if (reducedMotion === 'reduce') {
+        await page.locator(report).waitFor({ state: 'detached' });
+        await openNav(page, 'squad');
+        assert.equal(await page.locator(`[data-row-player="${player}"] .nrl-squad-banked`).textContent(), '+1');
+        await page.locator('.nrl-screen-region [data-squad-view="cards"]').tap();
+        const card = page.locator(`[data-squad-card="${player}"]`);
+        assert.equal(await card.locator('.nrl-squad-banked').textContent(), '+1');
+        await page.getByRole('button', { name: 'Show 1 player with stat points to spend' }).tap();
+        assert.equal(await page.locator('[data-squad-card]').count(), 1);
+        await page.screenshot({ path: join(out, 'squad-stat-points-844x390.png'), animations: 'disabled' });
+        await card.tap();
+        await page.locator('[data-spend-open]').tap();
+      } else {
+        await page.locator(`[data-week-spend="${player}"]`).tap();
+      }
       await page.locator(`[data-player-page="${player}"] [data-spend-stat]:enabled`).first().tap();
       assert.equal(await page.locator(squadPoints).count(), 0);
       await page.locator('.nrl-player-modal [data-back]').tap();
+      if (reducedMotion === 'reduce') {
+        assert.equal(await page.locator('[data-squad-card]').count(), 0);
+        await page.getByText('No players have stat points to spend.').waitFor();
+      }
       await openNav(page, 'club');
       await updates.waitFor();
       await notices.getByText('Already waiting at Week Start', { exact: true }).waitFor();
