@@ -4,7 +4,7 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // matchWorker.ts does (runMatch on each job, results back in a later task): an
 // async advance that holds each match week for it must end in the same state,
 // byte for byte, as one that plays in place; a failing Worker falls back in place.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, resumeWeek, TICK_ORDER, weekHeld, withFastForward } from '../../src/core/time';
@@ -13,7 +13,7 @@ import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerAllSystems } from '../../src/qa/soak';
 import { runMatch } from '../../src/match/league/match';
 import { teamSheetFromRival } from '../../src/match/league/sheets';
-import { playMatchesInWorker, type MatchJob } from '../../src/systems/matchJobs';
+import { MatchFallbackError, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
 
 type Mode = 'play' | 'error' | 'first-silent';
 const g = globalThis as { Worker?: unknown; window?: unknown };
@@ -148,6 +148,129 @@ describe('one worker for the session (N10.3)', () => {
     expect(built).toBe(2);
     void rivals;
   }, 60_000);
+});
+
+describe('worker fallback failures (W1)', () => {
+  const jobsFor = (seed: number): MatchJob[] => {
+    const [a, b] = getState().league.clubs.filter((c) => c.id !== PLAYER_ID);
+    return [{ home: teamSheetFromRival(a!), away: teamSheetFromRival(b!), opts: { seed } }];
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['background', 'error'],
+    ['skip', 'error'],
+    ['background', 'timeout'],
+    ['skip', 'timeout'],
+  ] as const)('%s lane settles neighbours after local fallback throws on %s', async (lane: MatchLane, failure: 'error' | 'timeout') => {
+    vi.useFakeTimers();
+    createNewGame('Fallback', 10);
+    initLeague(getState());
+    const resultBySeed = new Map([41, 42, 43].map((seed) => {
+      const job = jobsFor(seed)[0]!;
+      return [seed, runMatch(job.home, job.away, job.opts)] as const;
+    }));
+    const warmupJob = jobsFor(40)[0]!;
+    const warmupResult = runMatch(warmupJob.home, warmupJob.away, warmupJob.opts);
+    g.window = {};
+    g.Worker = class {
+      onerror: (() => void) | null = null;
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      postMessage(): void { setTimeout(() => this.onmessage?.({ data: [warmupResult] }), 0); }
+      terminate(): void {}
+    };
+    const warmup = playMatchesInWorker([warmupJob], 1_000, lane);
+    await vi.advanceTimersByTimeAsync(0);
+    await warmup;
+
+    let posts = 0;
+    let worker!: { onerror: (() => void) | null; onmessage: ((e: { data: unknown }) => void) | null };
+    g.Worker = class {
+      onerror: (() => void) | null = null;
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      constructor() { worker = this; }
+      postMessage(jobs: MatchJob[]): void {
+        const result = structuredClone(jobs.map((job) => resultBySeed.get(job.opts.seed!)!));
+        posts++;
+        setTimeout(() => this.onmessage?.({ data: result }), failure === 'timeout' && posts <= 2 ? 2_000 : 100);
+      }
+      terminate(): void {}
+    };
+    const original = new Error(`local ${lane} failure`);
+    const realRunMatch = runMatch;
+    const play = vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+      .mockImplementationOnce(() => { throw original; })
+      .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
+    const first = playMatchesInWorker(jobsFor(41), 1_000, lane);
+    const second = playMatchesInWorker(jobsFor(42), 1_000, lane);
+    const outcomes = ['pending', 'pending'];
+    let firstError: unknown;
+    let secondResult: unknown;
+    void first.then(() => { outcomes[0] = 'ok'; }, (error: unknown) => { firstError = error; outcomes[0] = 'error'; });
+    void second.then((result) => { secondResult = result; outcomes[1] = 'ok'; }, () => { outcomes[1] = 'error'; });
+
+    if (failure === 'error') {
+      try { worker.onerror?.(); } catch { /* The original bug escaped the worker callback. */ }
+    } else {
+      try { await vi.advanceTimersByTimeAsync(1_000); } catch { /* The original bug escaped the timeout callback. */ }
+    }
+    await Promise.resolve();
+
+    expect(outcomes).toEqual(['error', 'ok']);
+    expect(firstError).toBeInstanceOf(MatchFallbackError);
+    expect((firstError as MatchFallbackError).cause).toBe(original);
+    expect(secondResult).toEqual(jobsFor(42).map((job) => runMatch(job.home, job.away, job.opts)));
+    expect(vi.getTimerCount()).toBe(2); // Only the deliberately delayed, abandoned worker replies remain.
+
+    // A reply from the abandoned worker must not consume a later request.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(secondResult).toEqual(jobsFor(42).map((job) => runMatch(job.home, job.away, job.opts)));
+    const next = playMatchesInWorker(jobsFor(43), 1_000, lane);
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(next).resolves.toEqual(jobsFor(43).map((job) => runMatch(job.home, job.away, job.opts)));
+    expect(play).toHaveBeenCalled();
+  });
+
+  it.each(['constructor', 'postMessage'] as const)('rejects a failed %s fallback and allows a later request on a new worker', async (failure) => {
+    vi.useFakeTimers();
+    createNewGame('Fallback setup', 11);
+    initLeague(getState());
+    const job52 = jobsFor(52)[0]!;
+    const result52 = runMatch(job52.home, job52.away, job52.opts);
+    const realRunMatch = runMatch;
+    const original = new Error(`local ${failure} failure`);
+    vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+      .mockImplementationOnce(() => { throw original; })
+      .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
+    g.window = {};
+    g.Worker = class {
+      onerror: (() => void) | null = null;
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      constructor() { if (failure === 'constructor') throw new Error('worker unavailable'); }
+      postMessage(): void { if (failure === 'postMessage') throw new Error('clone failed'); }
+      terminate(): void {}
+    };
+
+    const failed = playMatchesInWorker(jobsFor(51), 1_000);
+    await expect(failed).rejects.toMatchObject({ name: 'MatchFallbackError', cause: original });
+    expect(vi.getTimerCount()).toBe(0);
+
+    g.Worker = class {
+      onerror: (() => void) | null = null;
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      postMessage(jobs: MatchJob[]): void {
+        const result = structuredClone(jobs.map(() => result52));
+        setTimeout(() => this.onmessage?.({ data: result }), 0);
+      }
+      terminate(): void {}
+    };
+    const nextJobs = jobsFor(52);
+    const next = playMatchesInWorker(nextJobs, 1_000);
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(next).resolves.toEqual(nextJobs.map((job) => realRunMatch(job.home, job.away, job.opts)));
+  });
 });
 
 describe('holds under fast-forward (N10.3)', () => {

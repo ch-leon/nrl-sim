@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Match recovery.** If Skip fails, you can keep watching or save and exit.
+  A failed simulation stops its week before the game can save a missing result.
+  Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
   the player who went out a News payoff. Camps and mentoring award training XP. The star
   asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid

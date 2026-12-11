@@ -468,7 +468,22 @@ describe('async result ownership across fresh careers', () => {
     expect(JSON.parse(exportSave(getState())).competitions).toEqual(JSON.parse(original).competitions);
   });
 
-  it.each(['partial', 'compute failure', 'fallback failure'] as const)('handles a rival worker %s with the watched match in the same interval', async fault => {
+  it('ends a fast-forward on a failed local simulation without committing the week', async () => {
+    const { bytes, original } = startLeagueMatch();
+    const blocked = vi.fn();
+    bus.on('week:blocked', blocked);
+    vi.spyOn(jobs, 'canUseWorker').mockReturnValue(true);
+    const play = vi.spyOn(jobs, 'playMatchesInWorker').mockRejectedValue(new jobs.MatchFallbackError(new Error('sim failed')));
+    registerPlayerMatchSystem();
+    const run = await advanceUntil({kind: 'weeks', weeks: 1});
+    expect(run).toMatchObject({weeksPlayed: 0, stop: {kind: 'stopped', text: expect.stringMatching(/reload/i)}});
+    expect(play).toHaveBeenCalledOnce();
+    expect(blocked).toHaveBeenCalledOnce();
+    expect(weekHeld()).toBe(false);
+    expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(original);
+  });
+
+  it.each(['partial', 'compute failure', 'fallback failure', 'already retried'] as const)('handles a rival worker %s with the watched match in the same interval', async fault => {
     const { bytes } = startLeagueMatch();
     setState({ settings: {...getState().settings, liveRivals:true} });
     expect(saveIfChanged(getState())).toBe(true);
@@ -480,6 +495,7 @@ describe('async result ownership across fresh careers', () => {
       return result;
     });
     vi.spyOn(rivalRound, 'playRivalJobsInWorker').mockImplementation(async pending => {
+      if (fault === 'already retried') throw new jobs.MatchFallbackError(new Error('sim failed'));
       if (fault !== 'partial') throw new Error('Worker unavailable');
       return pending.map(() => result);
     });
@@ -491,6 +507,8 @@ describe('async result ownership across fresh careers', () => {
     const key = DEV_TEST_PREFIX + liveMatchKey(1);
     const sidecar = bytes.get(key);
     expect(sidecar).toBeDefined();
+    const notices = vi.fn();
+    bus.on('ui:notify', notices);
     bus.emit('match:finished', {fixture: watched!.fixture, result});
     expect(weekHeld()).toBe(true);
     expect(bytes.get(key)).toBe(sidecar);
@@ -510,6 +528,10 @@ describe('async result ownership across fresh careers', () => {
       return;
     }
     expect(blocked).toHaveBeenCalledOnce();
+    if (fault === 'already retried') {
+      expect(fallback).not.toHaveBeenCalled();
+      expect(notices).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger', text: expect.stringMatching(/reload/i) }));
+    }
     if (fault === 'partial') {
       expect(landing).toHaveBeenCalledOnce();
       expect(fallback).not.toHaveBeenCalled();
@@ -543,6 +565,33 @@ describe('async result ownership across fresh careers', () => {
     expect(weekHeld()).toBe(true);
     expect(failedIntervalProblem()).toBeNull();
     expect(blocked).not.toHaveBeenCalled();
+  });
+
+  it.each(['player', 'rivals'] as const)('a failed Classic %s simulation cannot silently advance the week', async owner => {
+    const bytes = installStorage();
+    createLegacyGame('Failed match', 573);
+    initLeague(getState());
+    setState({ settings: { ...getState().settings, liveRivals: true } });
+    expect(saveIfChanged(getState())).toBe(true);
+    const original = bytes.get(slotKey(1));
+    expect(original).toBeDefined();
+    vi.spyOn(jobs, 'canUseWorker').mockReturnValue(true);
+    const play = vi.spyOn(jobs, 'playMatchesInWorker').mockRejectedValue(new jobs.MatchFallbackError(new Error('sim failed')));
+    const fallback = vi.spyOn(rivalRound, 'playRivalJob');
+    if (owner === 'player') {
+      registerPlayerMatchSystem();
+      withFastForward(advanceWeek, { holds: true });
+    } else {
+      registerFixturesSystem();
+      advanceWeek();
+    }
+    await vi.waitFor(() => expect(weekHeld()).toBe(false));
+    expect(play).toHaveBeenCalledOnce();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(failedIntervalProblem()).toMatch(/reload/i);
+    expect(getState().week).toBe(1);
+    expect(saveIfChanged(getState())).toBe(false);
+    expect(bytes.get(slotKey(1))).toBe(original);
   });
 
   it.each(['player','rivals'] as const)('a stale %s worker answer cannot mutate a fresh same-profile interval or release its hold', async owner => {

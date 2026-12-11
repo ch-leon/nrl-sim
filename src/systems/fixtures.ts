@@ -17,6 +17,7 @@ import { NINES } from '../match/league/rules';
 import {
   getState,
   setState,
+  stateInstallation,
   type GameState,
   type Fixture,
   type LadderRow,
@@ -28,6 +29,7 @@ import { makeRng, type Rng } from '../utils/rng';
 import { rollWeather } from '../sim/weather';
 import { topTryScorer } from './stats';
 import { registerTickHook, registerSeasonHook, TICK_ORDER, type TickContext } from '../core/time';
+import { MatchFallbackError } from './matchJobs';
 import { applyRivalResults, canUseWorker, playRivalJob, playRivalJobsInWorker, rivalJobs } from './rivalRound';
 import { applyBoardReview } from './board';
 import { SEASON_ROUNDS, FINALS_WEEKS, WEEKS_PER_SEASON, DEFAULT_PLAYER_COLORS } from '../config';
@@ -714,24 +716,25 @@ export function registerFixturesSystem(): void {
       };
       if (ctx.hold && canUseWorker() && jobs.length > 0) {
         const release = ctx.hold();
-        // A rejected worker computation hasn't touched the career. Only that
-        // failure is safe to retry in a League interval: landing may throw
-        // after a result or a payment has already reached the live state.
+        const installation = stateInstallation();
+        // An ordinary worker rejection can be retried here. Never replay a failed
+        // local computation, or a landing that may already have applied a result.
         const playLocally = (error: unknown): void => {
           if (!release.current()) return;
-          console.error('rival round failed to land; playing it on the main thread', error);
+          if (error instanceof MatchFallbackError) throw error;
+          console.error('rival worker unavailable, playing on the main thread', error);
           release.applyResult(() => land(jobs.map(playRivalJob)));
         };
-        const worker = playRivalJobsInWorker(jobs);
-        if (release.fail) {
-          void worker.then(results => release.applyResult(() => land(results)), playLocally)
-            .catch(release.fail).finally(release);
-        } else {
-          void worker.then(results => { if (release.current()) land(results); }).catch(error => {
-            try { playLocally(error); }
-            catch (again) { console.error('rival round failed to land again', again); }
-          }).finally(release);
-        }
+        void playRivalJobsInWorker(jobs)
+          .then(results => release.applyResult(() => land(results)), playLocally)
+          .catch(error => {
+            if (!release.current()) return;
+            release.fail(error);
+            bus.emitSettled('ui:notify', {
+              text: 'The rival round could not finish. Reload your saved week to try again.', kind: 'danger', match: true,
+            }, () => stateInstallation() === installation);
+          })
+          .finally(release);
         return;
       }
       land(jobs.map(playRivalJob));

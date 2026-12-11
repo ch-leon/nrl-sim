@@ -123,6 +123,11 @@ Every transition is a thing that physically happens on the field; nothing is imp
   the fast-forwarded match and Skip play in a Worker with byte-identical results, and the
   match scene's art is painted ahead in another. The phone's taps stop freezing; the
   per-match cost is unchanged (ARCHITECTURE §6, `docs/status/2026-10-perf.md`).
+  *Worker recovery (#1232, 2026-12-12).* A failed worker gets one local attempt
+  per queued request. If that also fails, reject just that request. Fast-forward
+  and rival rounds block the affected week until reload. Skip keeps the checkpoint,
+  restores its button and resumes the existing match when any other holds release.
+  A removed match ignores late replies.
   *N15 (2026-10-24):* the view grew layers on the same sim, listed in ARCHITECTURE §6:
   shouts, the kick, the six trait moves, the line-break flash and the big-hit dust, the
   bonus-zone glow, the wrestle bar and the sprint trail. The commentary ticker and the

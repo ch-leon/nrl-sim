@@ -807,9 +807,9 @@ export class LivePlayback {
    * Play the rest of the match at once: every event still reaches the overlay (the
    * full-time score), no pop-ups. With somewhere else to play, the match goes there
    * from its record and the screen holds on "Skipping…" until the result is back;
-   * if that fails, the rest is played here.
+   * if both the worker and its local attempt fail, keep watching from this tick.
    */
-  skip(): void {
+  skip(onFailure?: () => void): void {
     if (this.finishEmitted || this.awaitingSkip) return;
     this.releaseScrum();
     this.abortReplay();
@@ -827,11 +827,15 @@ export class LivePlayback {
     this.kicks.clear();
     this.runner.pause();
     void elsewhere({ home: this.opts.home, away: this.opts.away, opts: this.runOptions() })
-      .then((result) => this.finishFrom(result))
-      .catch((err: unknown) => {
-        console.error('the skipped match failed to come back; playing it here', err);
+      .then((result) => {
+        if (this.awaitingSkip) this.finishFrom(result);
+      }, (err: unknown) => {
+        if (!this.awaitingSkip) return;
+        console.error('could not skip the rest of the match', err);
         this.awaitingSkip = false;
-        this.skipHere();
+        this.skipping = false;
+        this.playWhenReady();
+        onFailure?.();
       });
   }
 
@@ -965,6 +969,7 @@ export class LivePlayback {
   }
 
   destroy(): void {
+    this.awaitingSkip = false;
     this.opts.voice?.destroy();
     this.abortReplay();
     this.runner.onEvents = null;
