@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
-import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
+import { liveMatchKey, RECRUIT_VIEW_KEY, slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { signPlayer } from '../../src/systems/freeagency';
@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
   bytes.clear();
+  bytes.set(RECRUIT_VIEW_KEY, 'list'); // these read the List rows; Cards is the default (recruitScreen.test.ts)
   const store = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
   vi.stubGlobal('localStorage', store);
   __setStorage(store);
@@ -78,9 +79,10 @@ describe('SEND THE SCOUTS on Recruit', () => {
   it('shows in a League career with Card Week off, beside Sort, with its price; a Card Week career has none', () => {
     install(1, 40);
     openRecruitScreen();
-    const head = screen().querySelector('.nrl-screen-tools') ?? body().querySelectorAll('.nrl-screen-tools')[0]!;
-    const tools = head.children;
-    expect(tools.indexOf(scouts())).toBe(tools.findIndex(n => 'data-sort-menu' in n.attrs) - 1);
+    // On the right of the header's second row: Cards / List, Sort, then Send the scouts.
+    const tools = screen().querySelector('.nrl-recruit-tools')!.children;
+    expect(tools.indexOf(scouts())).toBe(tools.findIndex(n => 'data-sort-menu' in n.attrs) + 1);
+    expect(tools.indexOf(scouts())).toBe(tools.length - 1);
     expect(scouts().style.display).toBe('');
     expect(scouts().disabled).toBe(false);
     expect(scouts().words()).toMatch(/Send the scouts/);
@@ -169,8 +171,9 @@ describe('SEND THE SCOUTS on Recruit', () => {
   it('a confirm spends the Electrolytes, lists the new faces first marked New, counts the trip, and a reload keeps both', () => {
     install(2, 52);
     openRecruitScreen();
-    const sub = () => body().querySelector('.nrl-recruit-sub')!;
-    expect(sub().textContent).toMatch(/ · bank \$[\d,]+ · scouts sent 0$/);
+    // The trips this season live in the button's title (the old summary line is gone).
+    expect(scouts().attrs.title).toContain('Scouts sent 0 this season.');
+    expect(screen().querySelector('[data-recruit-which="upgrades"]')!.attrs['aria-pressed']).toBe('true');
     const preview = previewRefresh(getState());
     if (!preview.ok) throw Error(preview.message);
     const faces = preview.preview.players.map(p => p.id);
@@ -180,12 +183,13 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(12);
     expect(getState().clubLoop.recruitRefresh).toEqual({ season: getState().season, used: 1 });
     // The whole list, the new faces first and marked.
-    expect(screen().querySelector('[data-recruit-view]')!.textContent).toBe('All free agents');
+    expect(screen().querySelector('[data-recruit-which="all"]')!.attrs['aria-pressed']).toBe('true');
+    expect(screen().querySelector('[data-sort-menu]')!.textContent).toBe('Sort: OVR ▾');
     expect(rows().slice(0, 6)).toEqual(expect.arrayContaining(faces));
     expect(body().querySelectorAll('[data-recruit-new]').map(n => n.closest('[data-row-player]')!.attrs['data-row-player']).sort()).toEqual([...faces].sort());
     expect(toasts[toasts.length - 1]).toMatchObject({ text: 'Six new names, coach. One of them can apparently catch.', kind: 'success' });
-    expect(sub().textContent).toMatch(/ · scouts sent 1$/);
-    expect((sub() as unknown as { title: string }).title).toContain('The scouts have gone out once this season');
+    expect(scouts().attrs.title).toContain('Scouts sent 1 this season.');
+    expect(scouts().attrs.title).toContain('The price starts at 40 Electrolytes again next season.');
     // The next trip is dearer, and the bank can't cover it.
     expect(scouts().querySelector('[data-scouts-why]')!.textContent).toBe('Need 68 more Electrolytes');
     // Reload: the Electrolytes stay spent and the new faces stay on the list; the New marks go with the screen.
@@ -194,9 +198,9 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(12);
     openRecruitScreen();
     expect(body().querySelector('[data-recruit-new]')).toBeNull();
-    body().querySelector('[data-recruit-pool-switch]')?.click();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(rows()).toEqual(expect.arrayContaining(faces));
-    expect(body().querySelector('.nrl-recruit-sub')!.textContent).toMatch(/ · scouts sent 1$/);
+    expect(scouts().attrs.title).toContain('Scouts sent 1 this season.');
   });
 
   it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
@@ -215,9 +219,9 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(getState().clubLoop.smarts).toBe(10);
   });
 
-  it('counts the trips under the header', () => {
-    expect(scoutsCountText(0)).toBe('scouts sent 0');
-    expect(scoutsCountText(2)).toBe('scouts sent 2');
+  it('counts the trips in the button\'s title', () => {
+    expect(scoutsCountText(0)).toBe('Scouts sent 0 this season.');
+    expect(scoutsCountText(2)).toBe('Scouts sent 2 this season.');
     expect(scoutsBackText(4)).toBe('Four new names, coach. One of them can apparently catch.');
     expect(scoutsBackText(8)).toMatch(/^Eight new names/);
   });
@@ -243,15 +247,19 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
   }
   const chip = (): StubNode | null => body().querySelector('[data-recruit-found]');
 
-  it('pins him at the top of the shortlist and the whole list, marked "Found by" the player who went', () => {
+  it('pins him at the top of every list he is in, marked "Found by" the player who went', () => {
     const him = found();
     openRecruitScreen();
+    // Upgrades lists him only if he would start; Can sign if the club can afford him; All always.
+    for (const which of ['upgrades', 'canSign'] as const) {
+      body().querySelector(`[data-recruit-which="${which}"]`)!.click();
+      if (rows().includes(him.id)) expect(rows()[0]).toBe(him.id);
+    }
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(rows()[0]).toBe(him.id);
     expect(chip()!.textContent).toBe('Found by McTavish');
     expect(chip()!.attrs['data-recruit-found']).toBe('Gazza McTavish');
     expect(chip()!.closest('[data-row-player]')!.attrs['data-row-player']).toBe(him.id);
-    body().querySelector('[data-recruit-pool-switch]')?.click();
-    expect(rows()[0]).toBe(him.id);
     expect(body().querySelectorAll('[data-recruit-found]')).toHaveLength(1);
   });
 
@@ -259,6 +267,7 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
     const him = found();
     setState({ money: getState().money + 1_000_000 });
     openRecruitScreen();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     const sign = body().querySelector(`[data-row-player="${him.id}"]`)!.querySelector('.nrl-row-action')!;
     expect(sign.textContent).toBe('SIGN');
     expect(sign.disabled).toBe(false);
@@ -274,6 +283,7 @@ describe('a Bush Bus recruit on Recruit (#998)', () => {
     const m = getState().clubLoop.missions;
     setState({ clubLoop: { ...getState().clubLoop, missions: { ...m, log: m.log.map(r => ({ ...r, season: r.season - 1 })) } } });
     openRecruitScreen();
+    body().querySelector('[data-recruit-which="all"]')!.click();
     expect(chip()).toBeNull();
     expect(rows()).not.toContain(him.id);
   });

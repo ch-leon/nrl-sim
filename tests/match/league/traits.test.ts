@@ -122,9 +122,10 @@ describe('contest odds with trait mods', () => {
     const boot = bootMult(T('bigBoot'));
     expect(boot.dist).toBeCloseTo(1.1);
     expect(boot.acc).toBeCloseTo(0.85);
-    // A Big Boot kick goes further than a plain one from the same spot.
-    const plain = kickTarget({ x: 30, y: 34 }, 1, { x: 80, y: 34 }, 0.5);
-    const big = kickTarget({ x: 30, y: 34 }, 1, { x: 80, y: 34 }, 0.5, boot);
+    // A Big Boot kick goes further than a plain one from the same spot. From his own 10 m out
+    // (it was 30 m, which on the 60m default reaches their line either way and both stop 4 m short).
+    const plain = kickTarget({ x: 10, y: 34 }, 1, { x: 50, y: 34 }, 0.5);
+    const big = kickTarget({ x: 10, y: 34 }, 1, { x: 50, y: 34 }, 0.5, boot);
     expect(big.x).toBeGreaterThan(plain.x);
     // A Playmaker's wider reach finds a receiver the normal pass can't.
     const cands = [{ idx: 1, pos: { x: 48, y: 48 }, busy: false }];

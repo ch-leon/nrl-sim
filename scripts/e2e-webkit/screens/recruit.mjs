@@ -1,4 +1,5 @@
-// #478: fresh Easy/Hard games, shortlist/full/sign/undo on landscape phones.
+// #478: fresh Easy/Hard games, Upgrades / Can sign / All, sign and undo on landscape phones
+// (docs/specs/recruit-redesign.md).
 // Screenshots stay in CI's e2e-webkit-screens artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,8 +51,20 @@ export async function runRecruitTutorial(browser) {
 
         const freeAgentPage = '.nrl-player-modal.nrl-player-free';
         const player = page.locator(freeAgentPage);
-        const recruit = page.locator(`${list} [data-row-player]`).filter({ has: page.locator('.nrl-row-action:enabled') }).first();
-        await recruit.locator('.nrl-row-name').click();
+        // Recruit opens on Cards: a card the coach can sign, then the sign bar's Player page.
+        if (!await page.locator(`${list} [data-recruit-card]`).count()) await press('[data-recruit-more-to="canSign"]');
+        await page.locator(`${list} [data-recruit-card]:not([aria-disabled])`).first().click();
+        const bar = '[data-screen-key="recruit"] .nrl-recruit-signbar';
+        await page.locator(`${bar}:not([hidden])`).waitFor();
+        // The ring moves from the list to the sign bar, which takes the dock's place.
+        await page.waitForFunction((bar) => {
+          const b = document.querySelector(bar)?.getBoundingClientRect();
+          const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
+          return b && ring && ring.top <= b.top && ring.bottom >= b.bottom - 1;
+        }, bar);
+        const barProblems = await reachProblems(page, bar, [`${bar} .nrl-btn-outline`, `${bar} .nrl-recruit-sign`]);
+        if (barProblems.length) throw new Error(barProblems.join('; '));
+        await press(`${bar} .nrl-btn-outline`);
         await player.waitFor();
         const deal = player.locator('[data-player-tab="deal"]');
         const sign = '[data-player-action="sign"]';
@@ -120,7 +133,7 @@ export async function runRecruit(browser) {
       page.on('pageerror', (err) => report.errors.push(err.message));
       const check = (ok, text) => { if (!ok) throw new Error(text); };
       const shot = async (name) => {
-        // Dismiss plain hints so four rows are visible on the short phones.
+        // Dismiss plain hints so the cards are clear on the short phones.
         // Keep the signing's action toast in the signed screenshot.
         for (const toast of await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').all()) await toast.tap();
         await page.screenshot({ path: join(out, `${name}.png`), animations: 'disabled' });
@@ -129,7 +142,7 @@ export async function runRecruit(browser) {
       try {
         await page.goto(BASE);
         await setupStep(page, 1);
-        await page.locator('[data-nrl-clubname]').fill('Shortlist FC');
+        await page.locator('[data-nrl-clubname]').fill('Upgrades FC');
         await setupStep(page, 2);
         await page.locator(`[data-nrl-difficulty-${difficulty}]`).tap();
         await page.locator('[data-nrl-start]').tap();
@@ -145,35 +158,45 @@ export async function runRecruit(browser) {
         await page.waitForTimeout(5500);
         await shot('club-home');
         await openNav(page, 'recruit');
-        const rows = page.locator('.nrl-recruit [data-row-player]');
-        await rows.first().waitFor();
-        const view = page.locator('[data-recruit-view]');
-        const switchPool = page.locator('[data-recruit-pool-switch]');
-        const problems = await reachProblems(page, '[data-screen-key="recruit"]', ['[data-recruit-pool-switch]']);
+        // Recruit opens on Cards, in Upgrades, under the two-row header with its gauges.
+        const screen = '[data-screen-key="recruit"]';
+        const cards = page.locator(`${screen} [data-recruit-card]`);
+        const which = (id) => page.locator(`${screen} [data-recruit-which="${id}"]`);
+        const count = async (id) => Number(await which(id).locator('.nrl-recruit-which-count').textContent());
+        const cardIds = () => cards.evaluateAll((ns) => ns.map((n) => n.getAttribute('data-recruit-card')));
+        await page.locator(`${screen} [data-recruit-cap]`).waitFor();
+        check(await page.locator(`${screen} [data-recruit-layout="cards"]`).getAttribute('aria-pressed') === 'true', 'opens on Cards');
+        check(await which('upgrades').getAttribute('aria-pressed') === 'true', 'opens in Upgrades');
+        check(await page.locator(`${screen} .nrl-recruit-row`).count() === 2, 'two header rows');
+        check(!await page.locator(`${screen} .nrl-recruit-sub`).count(), 'no run-on line under the header');
+        const problems = await reachProblems(page, screen, ['upgrades', 'canSign', 'all'].map((id) => `${screen} [data-recruit-which="${id}"]`)
+          .concat([`${screen} [data-recruit-layout="list"]`, `${screen} [data-sort-menu]`]));
         check(problems.length === 0, problems.join('; '));
-        check(await view.textContent() === 'Shortlist', 'shortlist labelled');
-        const shown = await rows.count();
-        check(shown >= 1 && shown <= 4, `new game showed ${shown} rows`);
-        const shortlist = await rows.evaluateAll((ns) => ns.map((n) => n.getAttribute('data-row-player')));
-        check(await page.locator('[data-coach-pick]').count() === 1, 'exactly one pick');
-        check(!await page.locator('[data-sort-menu]').isVisible(), 'sort hidden on shortlist');
-        const picked = await page.locator('[data-coach-pick]').evaluate((e) => e.closest('[data-row-player]').getAttribute('data-row-player'));
-        await shot('shortlist');
-        // Visible chip text must fit its cell at phone landscape.
-        check(await page.locator('[data-coach-pick]').evaluate((e) => {
-          const r = e.getBoundingClientRect(), parent = e.parentElement.getBoundingClientRect();
-          return r.left >= parent.left && r.right <= parent.right + 1 && r.bottom <= parent.bottom + 1;
-        }), 'pick badge clipped');
-        const pool = await page.evaluate(() => window.__nrlState().freeAgents.length);
-        check(await page.locator('[data-recruit-pool-action]').textContent() === `Show all ${pool}`, 'pool count');
-        await switchPool.tap();
-        check(await view.textContent() === 'All free agents', 'full pool labelled');
-        check(await rows.count() === pool, 'full pool shown');
-        check(await page.locator('[data-sort-menu]').isVisible(), 'sort shown in full view');
-        const original = await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute('data-row-player')));
-        // #537 puts stars beside a rounded label. Sort by the exact average of
-        // the four shown stats, independently of that presentation text.
-        check(await rows.evaluateAll((rs) => {
+        // The header is two rows: nothing in a row wraps below the row's first control.
+        const wraps = await page.locator(`${screen} .nrl-recruit-row`).evaluateAll((rs) => rs.flatMap((r, i) => {
+          const kids = [...r.children].filter((c) => c.getBoundingClientRect().width > 0);
+          const first = kids[0].getBoundingClientRect();
+          return kids.filter((c) => c.getBoundingClientRect().top >= first.bottom - 1).map((c) => `row ${i + 1}: ${c.className}`);
+        }));
+        check(wraps.length === 0, `the header wraps (${wraps.join('; ')})`);
+        const upgrades = await count('upgrades');
+        const canSign = await count('canSign');
+        const all = await count('all');
+        check(upgrades <= canSign && canSign <= all, `counts ${upgrades}/${canSign}/${all}`);
+        check(await page.locator('[data-sort-menu]').textContent() === 'Sort: Gain ▾', 'Gain sorts Upgrades');
+        const shown = await cards.count();
+        check(shown === upgrades, `Upgrades shows ${shown} cards for a count of ${upgrades}`);
+        check(await page.locator('[data-coach-pick]').count() === (upgrades ? 1 : 0), 'one Coach\'s pick when there is an upgrade');
+        if (!upgrades) check(/No upgrades you can sign today/.test(await page.locator(`${screen} .nrl-screen-empty`).textContent()), 'empty Upgrades says so');
+        const opening = await cardIds();
+        await shot('upgrades');
+        // Every card's fit line is there; the dashed tile ends the list and counts the rest.
+        if (upgrades) check(await page.locator(`${screen} [data-recruit-card] .nrl-recruit-fit`).count() === shown, 'a fit line on every card');
+        // All: everyone, OVR first.
+        await which('all').tap();
+        check(await page.locator('[data-sort-menu]').textContent() === 'Sort: OVR ▾', 'OVR sorts All');
+        check(await cards.count() === all, 'All shows everyone');
+        check(await cards.evaluateAll((cs) => {
           const overall = (p) => {
             const keys = p.position === 'hooker' ? ['handling', 'footyIQ', 'stamina', 'strength']
               : ['five-eighth', 'halfback'].includes(p.position) ? ['handling', 'kicking', 'footyIQ', 'speed']
@@ -181,32 +204,55 @@ export async function runRecruit(browser) {
               : ['strength', 'stamina', 'speed', 'footyIQ'];
             return keys.reduce((sum, key) => sum + p.stats[key], 0) / 4;
           };
-          const expected = [...window.__nrlState().freeAgents]
-            .sort((a, b) => overall(b) - overall(a)).map((p) => p.id);
-          return JSON.stringify(rs.map((r) => r.getAttribute('data-row-player'))) === JSON.stringify(expected);
+          const s = window.__nrlState();
+          const shown = cs.map((c) => s.freeAgents.find((p) => p.id === c.getAttribute('data-recruit-card')));
+          return shown.every((p, i) => i === 0 || overall(shown[i - 1]) >= overall(p));
         }), 'overall order');
-        await shot('show-all');
+        const refused = page.locator(`${screen} [data-recruit-card][data-state="refused"] .nrl-cardpart-reason`);
+        for (const text of await refused.allTextContents()) check(/^(NEED \$[\d.,]+k?|OVER CAP|SQUAD FULL)$/.test(text.trim()), `refusal reads "${text}"`);
+        check(await refused.count() === all - canSign, `${await refused.count()} out of reach for ${all - canSign}`);
+        await shot('all');
         for (const sort of ['fee', 'age', 'rating']) {
           await page.locator('[data-sort-menu]').tap();
           await page.locator(`[data-sort="${sort}"]`).tap();
-          if (sort === 'rating') check(JSON.stringify(await rows.evaluateAll((rs) => rs.map((r) => r.getAttribute('data-row-player')))) === JSON.stringify(original), 'rating order restored');
         }
-        await switchPool.tap();
-        check(await view.textContent() === 'Shortlist' && await rows.count() === shown, 'switch back to shortlist');
-        await switchPool.tap();
+        await which('canSign').tap();
+        check(await cards.count() === canSign, 'Can sign shows who you can sign');
+        // List keeps the same lists, rows and Sign.
+        await page.locator(`${screen} [data-recruit-layout="list"]`).tap();
+        check(await page.locator(`${screen} [data-row-player]`).count() === canSign, 'List shows the same players');
+        check(await page.locator(`${screen} [data-row-player] .nrl-recruit-fit`).count() === canSign, 'the fit line is the row\'s second line');
+        await shot('list');
+        await page.locator(`${screen} [data-recruit-layout="cards"]`).tap();
+        // Reopening returns to Upgrades and the same cards.
         await page.locator(SHEET_EXIT).tap();
         await openNav(page, 'recruit');
-        // A reach player, or a thin affordable pool, makes the shortlist shorter than four. Reopening returns to that same list.
-        await rows.first().waitFor();
-        const reopened = await rows.evaluateAll((ns) => ns.map((n) => n.getAttribute('data-row-player')));
-        check(reopened.join(',') === shortlist.join(','), `reopening resets shortlist to the same players (${reopened.length} of ${shown})`);
+        await page.locator(`${screen} [data-recruit-cap]`).waitFor();
+        check((await cardIds()).join(',') === opening.join(','), 'reopening returns to the same Upgrades');
+        // Sign: the pick if there is one, else the first in Can sign. The sign bar takes the dock's place.
+        if (!upgrades) await which('canSign').tap();
+        const card = page.locator(`${screen} [data-recruit-card]:not([aria-disabled])`).first();
+        const picked = await card.getAttribute('data-recruit-card');
+        await card.tap();
+        const bar = `${screen} .nrl-recruit-signbar`;
+        await page.locator(`${bar}:not([hidden])`).waitFor();
+        check(/^Fee · from cash/.test(await page.locator(`${bar} [data-signbar-fee]`).textContent()), 'fee labelled in the sign bar');
+        check(/^Wage · on the cap/.test(await page.locator(`${bar} [data-signbar-wage]`).textContent()), 'wage labelled in the sign bar');
+        check(/cap room after \$/.test(await page.locator(`${bar} [data-signbar-wage]`).textContent()), 'cap room after shown');
+        // The dock fades out; its visibility turns hidden at the end of the fade.
+        const dockGone = await page.waitForFunction(() => getComputedStyle(document.querySelector('.nrl-dock-wrap')).visibility === 'hidden', null, { timeout: 2000 }).then(() => true, () => false);
+        check(dockGone, 'the sign bar replaces the dock');
+        await shot('selected');
         const before = await page.evaluate(() => ({ bank: window.__nrlState().money, squad: window.__nrlState().squad.length }));
-        await page.locator(`[data-row-player="${picked}"] .nrl-row-action`).tap();
-        check(await page.evaluate((id) => window.__nrlState().squad.some((p) => p.id === id), picked), 'pick signed');
+        await page.locator(`${bar} .nrl-recruit-sign`).tap();
+        await page.waitForFunction((id) => window.__nrlState().squad.some((p) => p.id === id), picked);
         check(await page.locator('.nrl-toast-btn').textContent() === 'Undo', 'undo toast');
+        await page.waitForTimeout(1300); // the card's flight and the gap closing
+        check(!await page.locator(`${screen} [data-recruit-card="${picked}"]`).count(), 'the signed card left the list');
         await shot('signed');
         await page.locator('.nrl-toast-btn').tap();
         check(await page.evaluate((b) => window.__nrlState().money === b.bank && window.__nrlState().squad.length === b.squad, before), 'undo restores bank and squad');
+        await page.locator(`${screen} [data-recruit-card="${picked}"]`).waitFor();
         await shot('undone');
       } catch (err) { report.errors.push(err.message); await shot('failure').catch(() => {}); }
       failures += report.errors.length;

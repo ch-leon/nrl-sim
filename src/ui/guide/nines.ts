@@ -21,6 +21,8 @@ export const NINES_FACTS = {
   tackles: 5,
   tryPoints: 4,
   bonusTryPoints: 5,
+  /** The default field, try line to try line, metres (DEFAULT_FIELD_LENGTH; its lines are marked a tenth of it apart). */
+  fieldM: 60,
   /** The bonus zone (the picture): the gap between the posts, and the in-goal's depth, metres. */
   postGapM: 5.5,
   inGoalM: 10,
@@ -32,7 +34,7 @@ export const NINES_FACTS = {
   fieldGoalLastS: 140,
   /** A sin bin, minutes of the match clock. Was 5; the same share of a 14-minute match. */
   sinBinMinutes: 4,
-  /** Golden point in a drawn final, minutes. Was 5. */
+  /** Golden point in a drawn league round or final, minutes. Was 5. */
   goldenPointMinutes: 4,
   /** A field goal is tried from inside this many metres. */
   fieldGoalRangeM: 30,
@@ -48,7 +50,7 @@ export const NINES_PAGE: GuidePage = {
   title: 'How Nines works',
   sections: [
     {
-      text: `Matches are Rugby League Nines: ${F.aSide} a side on a full-size field, two halves of ${F.halfMinutes} minutes. The clock runs while the ball is in play and stops from a try to the restart; when the siren goes, play carries on until the ball is next dead. At half-time everyone gets back ${Math.round(F.halfTimeLegsBack * 100)}% of the legs he has lost. A drawn final plays ${F.goldenPointMinutes} minutes of golden point: the next score wins.`,
+      text: `Matches are Rugby League Nines: ${F.aSide} a side on a ${F.fieldM} m field marked like a full one, two halves of ${F.halfMinutes} minutes. The clock runs while the ball is in play and stops from a try to the restart; when the siren goes, play carries on until the ball is next dead. At half-time everyone gets back ${Math.round(F.halfTimeLegsBack * 100)}% of the legs he has lost. Level at full time in a league round or a final, it goes to ${F.goldenPointMinutes} minutes of golden point: the next score wins. A league match still level after that is a draw; a trial can end level.`,
     },
     {
       heading: 'Sets and scoring',
@@ -119,7 +121,7 @@ export const NINES_PAGE: GuidePage = {
         'In a live match COACH, bottom left, opens the coach calls for the next play (only the ones you can make now, five at most; the match keeps playing): with the ball Hit-up, Shift left or right, Offload (the next two carries look for it, tackles 1–4), Kick early, Run it, Bomb, Grubber (inside their 25), 40/20 (from behind your 40, in reach of their 20) and Field goal; defending Rush, Hold or Gang tackle (an extra man in the next two tackles, but more room out wide). One call a set; the stats (tap the score) count the calls that paid off. Fresh legs (your most tired man off for the freshest on the bench) is any time, once a half, and doesn’t use up the set’s call.',
         'Win a penalty within kicking range and the tray offers Take the two or Tap and go, over your captain’s choice (his own shows greyed). It doesn’t use up the set’s call.',
         `With no Coach’s Office you have ${andList(callNames(CALLS.unlocks[0]!))}; each level of it adds calls: ${CALLS.unlocks.slice(1).map((tier, i) => `level ${i + 1}, ${andList(callNames(tier))}`).join('; ')}. A locked call that would fit the moment shows greyed in the tray, tagged with the level that unlocks it. Office ▸ Coach calls lists every call, what it does and when you can make it.`,
-        'Your kick-off: after they score, and in the pause before your kicker runs in, COACH offers Short or Long (from the start, once a kick-off, and it doesn’t use up a set’s call). Short goes high about 12 m past halfway for your chasers: about one in four comes back to you (more with quick chasers, fewer against a sure catcher), and if it doesn’t they have the ball near halfway. Long goes for their in-goal and the 5 m line to pin them deep, but about one in ten goes dead on the full: a penalty to them at halfway. With no call your kicker puts it deep, his Kicking deciding how deep. Rival coaches always kick it deep.',
+        'The match waits at your kick-offs and goal-line drop-outs. Choose Short Left, Short Right, Long Left, Long Middle or Long Right. Short kicks give your chasers a chance to win it back. At halfway, Long Middle is the standard deep kick and a long kick to either side can go dead on the full. On a drop-out, Long pushes play away from your line.',
       ],
     },
     {

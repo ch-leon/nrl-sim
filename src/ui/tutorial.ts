@@ -78,6 +78,8 @@ const PADDOCK = FACILITY_CATALOG.trainingPaddock.name;
 const PLACE_PADDOCK = '[data-screen-key="build"] [data-place-facility="trainingPaddock"]';
 const paddockSelected = (): boolean => typeof document !== 'undefined' && !!document.querySelector(PLACE_PADDOCK);
 const RECRUIT_LIST = '[data-screen-key="recruit"] .nrl-screen-body';
+/** In Cards, a picked card puts its sign bar where the dock was: the ring moves to its Sign. */
+const RECRUIT_SIGN_BAR = '[data-screen-key="recruit"] .nrl-recruit-signbar:not([hidden])';
 const FREE_AGENT_PAGE = '.nrl-player-modal.nrl-player-free';
 
 export const STEPS: readonly TutorialStep[] = [
@@ -108,10 +110,11 @@ export const STEPS: readonly TutorialStep[] = [
   {
     id: 'recruit',
     // Who to sign is the coach's choice, so the ring takes the whole list, not one row; a
-    // free agent's page opened over it is rung whole in its place (Sign is on its Deal tab).
+    // picked card's sign bar takes it next; a free agent's page opened over them is rung
+    // whole in its place (Sign is on its Deal tab).
     // A squad man's page has no Sign (Renew, Sell, Release), so it gets no ring.
     text: 'Sign a player you can afford, and leave enough for the bills.',
-    anchor: `${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
+    anchor: `${RECRUIT_SIGN_BAR}, ${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
     advanceOn: 'player:signed',
     opens: 'recruit',
     tap: 2,
@@ -588,6 +591,11 @@ export function onSheetIn(anchorEl: Pick<HTMLElement, 'closest'>, fn: () => void
 
 /** Centre the anchor in view before highlighting (mobile-friendly). */
 function scrollAnchorIntoView(anchorEl: HTMLElement): void {
+  // A whole list taller than half the screen whose top is in sight (Recruit's cards) is rung
+  // where it shows: centring it would scroll the header above it, and its Squad tab, away.
+  const r = anchorEl.getBoundingClientRect();
+  const h = window.innerHeight;
+  if (r.height > h / 2 && r.top >= 0 && r.top < h) return;
   try {
     anchorEl.scrollIntoView({ block: 'center', inline: 'center' });
   } catch {
@@ -618,8 +626,12 @@ export function visiblePart(box: Box, clips: readonly Box[]): Box | null {
 function clipBoxes(node: HTMLElement): Box[] {
   const out: Box[] = [];
   if (typeof getComputedStyle === 'function') {
+    // A fixed box (Recruit's sign bar) escapes its ancestors' overflow until one holds it.
+    let escapes = getComputedStyle(node).position === 'fixed';
     for (let p = node.parentElement; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
+      if (escapes && s.transform === 'none' && s.filter === 'none' && !/paint|layout|strict|content/.test(s.contain ?? '')) continue;
+      escapes = false;
       if (s.overflowX !== 'visible' || s.overflowY !== 'visible') out.push(p.getBoundingClientRect());
     }
   }

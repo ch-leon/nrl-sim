@@ -1080,10 +1080,11 @@ describe('a League week with the card week on', () => {
   });
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
-    activeLeague(573);
+    // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
+    activeLeague(574);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(573)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1133,8 +1134,11 @@ describe('a League week with the card week on', () => {
     // (was 9cc50d9a…). The match dice are untouched: with the three cards left in, the old fingerprint still holds.
     // 4 Dec 2026: the 10-player start changes who plays, so both fingerprints moved (577 was 03268b1d…, 911 was a5383b08…).
     // Revision 28 passes immediately on ordinary scrum exits.
-    [577, 'b0c9452a78ca63190f0649b23e8705a08cefc278930dba9b6340edb74d4b2dd4'],
-    [911, '35fa983808b7c18d44e48d49214636724134eb5dc16728a7f6d92de28ff11985'],
+    // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
+    // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
+    // Revision 33 plays out the chase on short kick-offs (577 was d26f2b68…, 911 was 7a60cde1…).
+    [577, '4af6e1dc9e3cedc64fa7c4ad34e1c36ef3c47ef6c3f09db42dda6e04db915c30'],
+    [911, '7083e3e3f0cf71f432244ee89df1fe0ab0497bcc751f3c792dc72f607e005c1a'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

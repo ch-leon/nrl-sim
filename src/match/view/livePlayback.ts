@@ -24,6 +24,7 @@ import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
 import { MatchRecorder, type RunMatchOptions } from '../league/match';
 import { callIsBench, callIsPenalty, callResultText, type CallInput, type CallVerdict, type CoachCall } from '../league/calls';
 import type { PlayId } from '../../data/plays';
+import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
 import type { TeamTactics } from '../league/presets';
@@ -262,6 +263,8 @@ export interface LivePlaybackOptions {
   plans?: PlanInput[];
   controls?: ControlInput[];
   controlsSide?: Side;
+  /** The side whose restarts wait for the player to choose a kick. */
+  restartSide?: Side;
   /** The side the player coaches (#639): its calls paying off are shouted over the field and sounded. */
   coachSide?: Side;
   /** Settings can switch Coach calls off while the pause sheet is open. */
@@ -272,8 +275,10 @@ export interface LivePlaybackOptions {
   breakRuleSides?: ('home' | 'away')[];
   /** Rival-only difficulty context; serialisable for workers and replays (#469). */
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
+  /** A final or other knockout: finals commentary. Not implied by golden point. */
+  knockout?: boolean;
   /** The selected speed for a resumed match. */
   speed?: PlaybackSpeed;
   /** Spoken commentary for this watched match. */
@@ -368,7 +373,7 @@ export class LivePlayback {
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId });
-    this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.goldenPoint });
+    this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
@@ -395,6 +400,7 @@ export class LivePlayback {
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       this.passVerdicts();
       this.checkScrum();
+      if (!this.skipping && this.restartKickPrompt) this.runner.pause();
       if (opts.controlsSide && !this.skipping && this.sim.inPossession === opts.controlsSide) {
         this.runner.setSpeed(Math.min(1, this.runner.speed));
         const key = this.sim.controlEngagement;
@@ -413,7 +419,7 @@ export class LivePlayback {
     }
     // Kick-off and a resume already wrote this tick; the next write is one interval on.
     this.lastSavedTick = this.runner.tick;
-    this.runner.play();
+    this.playWhenReady();
     this.checkScrum();
     this.view = new LiveView(scene);
     this.popups = new PopupLayer(scene, DEPTH_POPUP);
@@ -502,12 +508,12 @@ export class LivePlayback {
     try {
       do {
         this.runner.step();
-        if (this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
+        if (this.restartKickPrompt || this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
         if (attacking) {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
       } while (!this.runner.finished && this.runner.tick - start < CONTROLS_SKIP_MAX_TICKS);
-    } finally { this.skipping = false; if (!this.runner.finished && this.holds === 0) this.runner.play(); }
+    } finally { this.skipping = false; this.playWhenReady(); }
     this.checkScrum();
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     const ball = this.runner.cur.ball;
@@ -572,6 +578,23 @@ export class LivePlayback {
     return null;
   }
 
+  get restartKickPrompt(): 'kickoff' | 'drop-out' | null {
+    const side = this.opts.restartSide;
+    if (!side || this.finishEmitted || this.awaitingSkip) return null;
+    const restart = this.sim.restartKickOf(side);
+    if (!restart || this.queuedCall(side, 'kickoff-short') || this.queuedCall(side, 'kickoff-long')) return null;
+    return restart;
+  }
+
+  chooseRestartKick(call: KickoffCall, lane: RestartLane): boolean {
+    const side = this.opts.restartSide;
+    if (!side || !this.restartKickPrompt || this.sim.callRefusal(side, call, undefined, lane)) return false;
+    this.opts.calls.push({ tick: this.runner.tick + 1, side, call, restartLane: lane });
+    this.persistProgress();
+    this.playWhenReady();
+    return true;
+  }
+
   /** Why the coach can't change the plan now (N11: only at the breaks), or null. */
   planRefusal(): string | null {
     return this.finishEmitted || this.awaitingSkip ? 'full time' : this.sim.planRefusal();
@@ -633,7 +656,13 @@ export class LivePlayback {
   release(card = false): void {
     this.holds = Math.max(0, this.holds - 1);
     if (card) this.cardHolds = Math.max(0, this.cardHolds - 1);
-    if (this.holds === 0 && this.replayGate === 'off' && !this.finishEmitted && !this.awaitingSkip) this.runner.play();
+    this.playWhenReady();
+  }
+
+  private playWhenReady(): void {
+    if (this.holds === 0 && this.replayGate === 'off' && !this.runner.finished && !this.finishEmitted && !this.awaitingSkip && !this.restartKickPrompt) {
+      this.runner.play();
+    }
   }
 
   /** Who has the ball in the picture on screen, the replay's while one plays (the coach tray shows attack or defence calls, #348). */
@@ -1079,7 +1108,7 @@ export class LivePlayback {
     this.opts.overlay?.noteReplayBlock(block);
     if (snaps.length === 0) {
       this.replayGate = 'off';
-      if (this.holds === 0 && !this.finishEmitted && !this.awaitingSkip) this.runner.play();
+      this.playWhenReady();
       return;
     }
     this.replayKicks.clear();
@@ -1143,7 +1172,7 @@ export class LivePlayback {
     const r = this.runner;
     this.view.draw(r.prev, r.cur, r.alpha, r.playing ? r.speed : 0.001);
     this.showClock();
-    if (this.holds === 0 && !this.finishEmitted && !this.awaitingSkip) this.runner.play();
+    this.playWhenReady();
   }
 
   /** Drop a replay (Skip, leaving the match) without starting the live clock. */

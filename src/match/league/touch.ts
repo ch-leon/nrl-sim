@@ -6,7 +6,7 @@
 // referee's advantage and scrum ruling. Other restarts include a tap on the
 // 20 m line, a tap for a 40/20, or a goal-line drop-out. Pure: live.ts plays
 // them out.
-import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_Y } from '../core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_Y, lineM } from '../core/field';
 import { clamp, type Vec } from '../core/vec';
 import type { Zone } from './presets';
 
@@ -24,7 +24,7 @@ export const TOUCH = {
   fortyTwenty: 0.08,
   /** …plus this much per level of Big Boot or Playmaker. */
   fortyTwentyTrait: 0.2,
-  /** A 40/20 attempt lands this far from the line it is going for, this far in from touch, and rolls on. */
+  /** A 40/20 attempt lands this far from the line it is going for (in line metres: lineM, 26 is 15.6 m out on 60 m), this far in from touch, and rolls on. */
   fortyTwentyLandM: 26,
   fortyTwentyInsideM: 3,
   /** A grubber can run on this far past its spot (some roll dead). */
@@ -97,9 +97,9 @@ export function touchRestartSpot(at: Vec): Vec {
 /** A side's own try line (the one it defends), for a side attacking in `dir`. */
 export const ownLineX = (dir: 1 | -1): number => (dir > 0 ? 0 : FIELD_LENGTH);
 
-/** The 20 m restart: on the defending side's 20 m line, level with where it went dead (kept 10 m in from touch). */
+/** The 20 m restart: on the defending side's marked 20 (lineM), level with where it went dead (kept 10 m in from touch). */
 export function twentySpot(dir: 1 | -1, y: number): Vec {
-  return { x: ownLineX(dir) + dir * 20, y: clamp(y, TOUCH.restartInM, FIELD_WIDTH - TOUCH.restartInM) };
+  return { x: ownLineX(dir) + dir * lineM(20), y: clamp(y, TOUCH.restartInM, FIELD_WIDTH - TOUCH.restartInM) };
 }
 
 /** In the in-goal a side defends (it attacks in `dir`). */
@@ -107,13 +107,13 @@ export function inOwnInGoal(p: Vec, dir: 1 | -1): boolean {
   return dir > 0 ? p.x < 0 : p.x > FIELD_LENGTH;
 }
 
-/** The 40/20's lines: kicked from behind his own 40, out inside their 20 (metres from each try line). */
+/** The 40/20's marked lines: kicked from behind his own 40, out inside their 20 (line numbers; lineM gives the metres). */
 export const FORTY_TWENTY_FROM_M = 40;
 export const FORTY_TWENTY_INTO_M = 20;
-/** Both kick zones need distinct space between them; a 60m preview has none. */
-export const FORTY_TWENTY_ENABLED = FIELD_LENGTH > FORTY_TWENTY_FROM_M + FORTY_TWENTY_INTO_M;
+/** The marked lines scale with the field, so both zones have space between them on every length (60 m included). */
+export const FORTY_TWENTY_ENABLED = lineM(FORTY_TWENTY_FROM_M) + lineM(FORTY_TWENTY_INTO_M) < FIELD_LENGTH;
 
 /** A 40/20: kicked from inside the kicker's own 40, bounced into touch inside the other side's 20 (metres to the line he attacks, at the kick and where it went out). */
 export function isFortyTwenty(kickToLine: number, outToLine: number): boolean {
-  return FORTY_TWENTY_ENABLED && kickToLine >= FIELD_LENGTH - FORTY_TWENTY_FROM_M && outToLine <= FORTY_TWENTY_INTO_M && outToLine >= 0;
+  return FORTY_TWENTY_ENABLED && kickToLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M) && outToLine <= lineM(FORTY_TWENTY_INTO_M) && outToLine >= 0;
 }

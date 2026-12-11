@@ -26,7 +26,7 @@ export interface RunMatchOptions {
   controls?: ControlInput[] | undefined;
   /** Sides with an AI coach (N9.6). */
   aiCoach?: ('home' | 'away')[];
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
   /** Plan changes at the breaks by tick (N11). */
   plans?: PlanInput[];

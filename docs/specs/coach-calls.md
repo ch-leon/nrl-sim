@@ -58,7 +58,7 @@ scope. No new mechanics.
 | **Field goal** | Only when 2c's field-goal rule is on (last minutes, close, in range) | This set | The kicker drops for goal on the next tackle he has it | Over |
 | **Rush** | Defending | Next set | Defence plan = Rush for one set | Tackle behind the advantage line, intercept, strip or error |
 | **Hold** | Defending | Next set | Defence plan = Compressed for one set | Set ends with < 25 m gained |
-| **Short kick-off** (#397) | The kicking side, in the break before its kick-off: after the try they conceded until the conversion is taken, and the restart until the kicker runs in (not a drop-out, not at the siren or in golden point); once a kick-off, not a set call | The kick-off | High, 12 m past halfway, the chase under it. Regathered 25% ± 0.5% a point of the best chaser's Speed over the catcher's Skill (15–40%); one draw, only when called | Regathered (a miss is their ball about 12 m from halfway) |
+| **Short kick-off** (#397) | The kicking side, in the break before its kick-off: after the try they conceded until the conversion is taken, and the restart until the kicker runs in (not a drop-out, not at the siren or in golden point); once a kick-off, not a set call | The kick-off | High, 12 m past halfway. The three nearest available chasers and a receiver run to the landing spot. When both sides can reach it, the quickest chaser in reach regathers 25% ± 0.5% a point of Speed over the catcher's Handling (15–40%); one draw, only when called. A side there alone gets first chance to catch it. | Regathered |
 | **Long kick-off** (#397) | As Short | The kick-off | For the in-goal and the 5 m line (the receivers' 5–0 m line by the kicker's Skill), to the fullback. Dead on the full 10%: a penalty to the receivers at halfway, no sin bin; one draw, only when called | Taken inside their 10 m |
 | **Fresh legs** (#367) | Either way, once a half, while a man on the field is under 0.40 legs and the bench has someone with 0.40 or more | Until the swap | The most tired man (ties by slot) comes off for the freshest bench man, his position group first: at the next play-the-ball where he is free (swapped where he stands), else the next stoppage (he jogs off, as a Rotation swap), else in the sheds at half-time. No dice | The swap is made. Lapses unpaid (and the half's call comes back) if nobody is tired by then; a call still waiting at full time stays unpaid |
 
@@ -168,7 +168,7 @@ the runs that sized them.
 | **Gang tackle** | Defending | The next two tackles | One more defender commits to the carrier (`commit` +1) and the ruck takes 6 ticks longer to clear (a slower play-the-ball); with a man more in the tackle the edges are thin, so a carrier one-on-one out wide steps his man more often (`stepAgainst` +0.2) | Their two carries make under 10 m, or the defence wins the ball | 1 |
 | **Grubber** | With the ball, from tackle 4 ("late in the set"), the ball inside their 25 ("not inside their 25"), until the kick is struck ("the kick’s away") | This set's last tackle | The last-tackle kick is a grubber for the line or the in-goal; the kicker keeps it for the last (no early kick), the dummy-half finds him rather than dart, and the call sets his kick even after his own choice | A goal-line drop-out (a repeat set), the ball regathered, dropped, or a try. Not if the ball goes to them (taken, into touch, dead off the attack) or no kick comes | 2 |
 | **Take the two / Tap and go** | A penalty his side has won and not yet taken, with the shot at goal at least 35% likely ("too far out"); not the captain's own choice ("the captain's call"); no tap once the siren has gone | This penalty | Overrules the captain: the goal-kicker takes the shot at goal, or the penalty is tapped. One row, two buttons; the captain's own choice shows greyed. Uses neither of the set's calls; one a penalty | Take the two: the goal is over. Tap and go: the set ends in a try or another penalty | 2 |
-| **40/20** | With the ball, from tackle 4, the ball behind his own 40 ("not behind your 40") and in reach of their 20 ("out of reach of their 20": no more than 20 m + the shortest roll on + 35 m × Big Boot × wind from their line, 64 m for a plain kicker), until the kick is struck ("the kick’s away") | This set's last tackle | The last-tackle kick goes for touch inside their 20 (the 2d 40/20 aim, without its dice), 26 m out or as near as 35 m gets it. The kicker keeps it for the last, the dummy-half finds him, and the call sets his kick even after his own choice. If the last carry took him out of reach it falls short, and is said as a kick for touch | It finds touch inside their 20 (the `40-20` event). Not on a regather, a drop or a drop-out off it, if the ball goes to them, or if no kick comes | 3 |
+| **40/20** | With the ball, from tackle 4, the ball behind his own 40 ("not behind your 40") and in reach of their 20 ("out of reach of their 20": no more than their marked 20 + the shortest roll on + 35 m × Big Boot × wind from their line, 64 m for a plain kicker on 100 m and 56 m on the 60 m default; the 40 and 20 are the marked lines, scaled with the field since 10 Dec 2026), until the kick is struck ("the kick’s away") | This set's last tackle | The last-tackle kick goes for touch inside their 20 (the 2d 40/20 aim, without its dice), 26 m out or as near as 35 m gets it. The kicker keeps it for the last, the dummy-half finds him, and the call sets his kick even after his own choice. If the last carry took him out of reach it falls short, and is said as a kick for touch | It finds touch inside their 20 (the `40-20` event). Not on a regather, a drop or a drop-out off it, if the ball goes to them, or if no kick comes | 3 |
 
 The issue asked for Grubber on "the last tackle". With five tackles a set, the last tackle's
 ruck is under a second at ×4, so Grubber is on from tackle 4, as Bomb and Run it are, and is
@@ -209,17 +209,21 @@ refusal checks and the tray roll no dice, and both balance fingerprints are unch
 
 ## 11. Kick-off calls (#397)
 
-Leon, 28 Oct: "Kick offs don't go very far. Should we influence? Short / long etc". The
-kicking side had no call to make at a restart (the sim treats the receivers as attacking
-from the moment the kick-off is set), so Short and Long are one more pair in the coach tray
-(`TRAY_PAIRS`, id `kickoff`: first in §10's priority and order, under the same five-row cap),
-two tiles side by side under the title **Kick-off**, shown only to the kicking side in the break
-before its kick-off: the same break as the plan's (N11), from the try it conceded through
-the conversion and the restart until the kicker runs in. The restart alone is about two
-seconds of match time, too short at ×1 to open the tray and choose. A call the half ends
-on (the siren goes during the conversion) lapses unpaid. They use up neither of the set's calls, and are on from Coach's Office level 0. Rival coaches
-never make them: with no call the kick-off is the default deep one. The rules are in §3;
-the knobs in `src/match/league/kickoff.ts` (tuning reference §6).
+**11 Dec 2026, approved for implementation.** In a watched match, the player's
+restart waits before the run-up. The coach chooses
+Short Left, Short Right, Long Left, Long Middle or Long Right. Left and right are
+relative to the kicker facing upfield. Short drop-outs land 12 m from the goal line
+and use the same chase and contest as a short kick-off. Long drop-outs use standard
+drop-out depth. At halfway, Long Middle uses the standard deep kick-off and the
+two long side options carry the dead-on-the-full risk. Rival and simulated restarts
+use their usual automatic choice, including short kick-offs when chasing late.
+The Lab retains its optional Short and Long chips.
+
+The optional Lab calls remain available to the kicking side from the try it
+conceded through the conversion and restart until the kicker runs in. A call
+made during a conversion lapses unpaid if the siren ends the half. Restart
+choices use up neither of the set's calls and are available from the start.
+The tuning knobs are in `src/match/league/kickoff.ts` (tuning reference §6).
 
 The judge settles a kick-off call where its kick comes down: "Short kick: regathered!",
 "Short kick: they took it", "Long kick: pinned them deep", "Long kick: dead on the full".

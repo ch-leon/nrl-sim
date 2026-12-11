@@ -5,7 +5,8 @@ import { clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import { knockOnChance } from '../contest';
 import { legsSpeed } from '../fatigue';
 import { GAS, canSprint, paceMult } from '../gas';
-import { KICKOFF, kickoffLanding, pinnedDeep, regatherChance, type KickoffCall } from '../kickoff';
+import { KICKOFF, kickoffLanding, pinnedDeep, regatherChance, restartAim, type KickoffCall } from '../kickoff';
+import { CHASE } from '../chase';
 import { KICK_CONTEST, fieldingRead, grubberRace, highBall } from '../kickContest';
 import { TOUCH, exitPoint, inOwnInGoal, outOfPlay, ownLineX, touchRestartSpot } from '../touch';
 import { ROLES } from '../roles';
@@ -238,8 +239,9 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
         this.maybeScramble(b.to);
         return;
       }
-      // A called kick-off (#397) settles itself first.
-      if (b.via === 'kick' && this.kickoffUp && this.kickoffPlay && this.landKickoff(b.to, b.receiver)) return;
+      const kickoff = b.via === 'kick' && this.kickoffUp ? this.kickoffPlay : null;
+      if (kickoff) this.kickoffPlay = null;
+      if (kickoff?.call === 'kickoff-long' && this.landLongKickoff(kickoff, b.to)) return;
       // A kick landing out of the field: on the full (2d).
       if (b.via === 'kick' && outOfPlay(b.to)) {
         this.outOnTheFull(b.from, b.to);
@@ -255,7 +257,15 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
         return;
       }
       // A kick is anyone's: whoever is under it takes it, the nominated man on a tie.
-      let r = b.via === 'kick' ? this.underKick(b.to, b.receiver) : b.receiver !== null ? this.players[b.receiver] : undefined;
+      const short = kickoff?.call === 'kickoff-short' ? kickoff : null;
+      let r = short ? this.shortKickoffWinner(short, b.to)
+        : b.via === 'kick' ? this.underKick(b.to, b.receiver) : b.receiver !== null ? this.players[b.receiver] : undefined;
+      const shortRegather = short !== null && r?.side === short.side;
+      const shortVerdict = short ? this.judge.kickoff(
+        short.side, shortRegather, shortRegather ? 'regather' : 'kick',
+        Math.round((b.to.x - short.fromX) * this.dirOf(short.side)),
+      ) : [];
+      if (short && !shortRegather) this.announcePaid(shortVerdict);
       if (playKick && r && r.side !== playKick.side) r = this.playKickEdge(playKick, b.to) ?? r;
       if (!r || (b.via !== 'roll' && dist(r.body.pos, b.to) > (b.via === 'kick' ? LIVE.kickCatchReach : LIVE.catchReach))) {
         // Nobody under it: it comes down and bounces on in the direction it was going.
@@ -282,7 +292,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (contested) r = contested;
       const pressured = this.side(other(r.side)).some((d) => !this.locked(d) && dist(d.body.pos, r.body.pos) < LIVE.pressureM);
       const cover = !this.kickoffUp && r.side === this.attacking ? this.kickCover(other(r.side)) : 0;
-      if (b.via === 'kick' && !contested && this.rng.next() < (pressured ? LIVE.dropPressured - (r.stats.handling - 50) / 300 : LIVE.dropChance) * this.wx.handling / (1 + cover)) {
+      if (b.via === 'kick' && !contested && !shortRegather && this.rng.next() < (pressured ? LIVE.dropPressured - (r.stats.handling - 50) / 300 : LIVE.dropChance) * this.wx.handling / (1 + cover)) {
         this.spillKick(r, b.to, `${r.name} spills the kick under pressure!`);
         return;
       }
@@ -309,6 +319,8 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (b.via === 'pass') this.recordPairCatch(b, r);
       this.centreCarry = null;
       if (b.via === 'pass') this.readCentreCarry(r);
+      // Ball-watching (#1203): the man marking him may be watching the ball.
+      if (b.via === 'pass') this.rollLapse(r, b.from.y);
       if (b.via === 'kick' && b.bounces === 0) r.aerialCatchTick = this.tick;
       r.decided = false;
       r.steppedOn = -1;
@@ -325,8 +337,9 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (b.via === 'kick' && r.side !== this.attacking) {
         // The kicking side got there first: their ball, a fresh set (or a try, next tick, if he is over the line).
         this.lock(r, 'catch', 3);
-        this.emit('regather', `${r.name} regathers the kick!`, r);
+        this.emit('regather', shortRegather ? `${r.name} regathers the short kick-off!` : `${r.name} regathers the kick!`, r);
         this.turnover('turnover', b.to);
+        if (shortRegather) this.announcePaid(shortVerdict);
         return;
       }
       if (b.via === 'kick') {
@@ -406,12 +419,12 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
   }
 
   /** Who takes a kick coming down at `at`: the nearest free player within reach, the nominated man on a near-tie. */
-  protected underKick(at: Vec, nominated: number | null): Player | undefined {
+  protected underKick(at: Vec, nominated: number | null, side?: Side): Player | undefined {
     const cover = this.kickoffUp ? 0 : this.kickCover(other(this.attacking));
     const fullback = this.fullback(this.attacking);
     let best: Player | undefined;
     let bd = Infinity;
-    for (const p of this.players) {
+    for (const p of side ? this.side(side) : this.players) {
       if (this.locked(p) || !this.onField(p) || this.retreatLine(p) !== null) continue;
       let d = dist(p.body.pos, at);
       if (cover > 0 && p.side === this.attacking && (p === fullback || ROLES[p.slot]!.name === 'winger')) d = fieldingRead(d, cover, LIVE.kickCatchReach);
@@ -648,78 +661,86 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     this.lock(kicker, 'kick', LIVE.kickLockTicks);
     const kd = this.dirOf(ph.kicking);
     const r1 = this.rng.next();
-    // The kick-off call (#397) is the kicking side's own; its dice are drawn only when one is made.
-    const kc = ph.from === undefined && this.kickoffCall?.side === ph.kicking ? this.kickoffCall.call : null;
+    const choice = this.kickoffCall?.side === ph.kicking ? this.kickoffCall : null;
     this.kickoffCall = null;
-    const land = ph.from === 'goal-line' ? null : kickoffLanding(kc, rd, r1, kicker.stats.kicking);
-    const called = kc && land ? this.kickoffRoll(kc, ph.kicking, land.to, rd, r1, kicker.stats.kicking) : null;
-    const to = land
-      ? called?.to ?? land.to
-      : { x: ownLineX(kd) + kd * (TOUCH.dropOutM + (r1 - 0.5) * TOUCH.dropOutSpreadM), y: clamp(MID_Y + (this.rng.next() - 0.5) * 24, 8, FIELD_WIDTH - 8) };
+    const dropOut = ph.from === 'goal-line';
+    const fromX = dropOut ? ownLineX(kd) : MID_X;
+    let kc = dropOut && !choice?.lane ? null : choice?.call ?? null;
+    // A side chasing late (#651) kicks off short for the regather, unless its coach called the kick-off.
+    if (!dropOut && kc === null && !this.siren) {
+      const chase = this.chaseOf(ph.kicking, FIELD_LENGTH / 2);
+      if (chase > 0 && this.rng.next() < CHASE.shortKickoff * chase) kc = 'kickoff-short';
+    }
+    const aim = choice?.lane ? restartAim(choice.lane, kd) : null;
+    const safeMiddle = kc === 'kickoff-long' && choice?.lane === 'middle';
+    const land = dropOut
+      ? {
+          to: {
+            x: fromX + kd * (kc === 'kickoff-short' ? KICKOFF.short.pastHalfwayM : TOUCH.dropOutM + (r1 - 0.5) * TOUCH.dropOutSpreadM),
+            y: clamp(MID_Y + ((aim ?? this.rng.next()) - 0.5) * 24, 8, FIELD_WIDTH - 8),
+          },
+          peak: kc === 'kickoff-short' ? KICKOFF.short.peak : 16,
+        }
+      : kickoffLanding(safeMiddle ? null : kc, rd, aim ?? r1, kicker.stats.kicking);
+    const called = kc ? this.kickoffRoll(kc, ph.kicking, land.to, {
+      fromX, aim: aim ?? r1, kickingStat: kicker.stats.kicking, canGoDead: !dropOut && !safeMiddle,
+    }) : null;
     this.pendingKick = {
       at: this.tick + LIVE.kickContactTicks,
       kicker: this.indexOf(kicker),
-      to,
+      to: called?.to ?? land.to,
       receiver: called ? called.receiver : this.indexOf(this.fullback(receiving)),
-      peak: land?.peak ?? 16,
+      peak: land.peak,
       kickoff: true,
       kind: 'long',
-      ...(ph.from === 'goal-line' ? { dropOut: true } : {}),
+      ...(dropOut ? { dropOut: true } : {}),
     };
   }
 
   /**
-   * A called kick-off (#397), as it leaves the boot: one more draw, and only for
-   * a call. Short: regathered on the best chaser's Speed against the catcher's
-   * Handling, and the man who will take it goes under it. Long: dead on the full,
-   * or for the fullback deep.
+   * Short sends the chase and a catcher to the spot, with a draw for the
+   * contest. A long kick-off aimed deep uses a draw for going dead on the full.
    */
-  private kickoffRoll(call: KickoffCall, kicking: Side, to: Vec, rd: 1 | -1, r1: number, kickingStat: number): { to: Vec; receiver: number } {
+  private kickoffRoll(
+    call: KickoffCall, kicking: Side, to: Vec,
+    { fromX, aim, kickingStat, canGoDead }: { fromX: number; aim: number; kickingStat: number; canGoDead: boolean },
+  ): { to: Vec; receiver: number } {
     const receiving = other(kicking);
-    const near = (ps: readonly Player[]): Player[] => ps.filter((p) => this.onField(p) && p !== this.kicker(kicking)).sort((a, b) => dist(a.body.pos, to) - dist(b.body.pos, to));
     if (call === 'kickoff-short') {
-      const chaser = near(this.side(kicking)).slice(0, KICKOFF.short.chasers).sort((a, b) => b.stats.speed - a.stats.speed)[0] ?? this.kicker(kicking);
-      const catcher = near(this.side(receiving))[0] ?? this.fullback(receiving);
-      const regather = this.rng.next() < regatherChance(chaser.stats.speed, catcher.stats.handling);
-      this.kickoffPlay = { side: kicking, call, outcome: regather ? 'regather' : 'taken' };
-      return { to, receiver: this.indexOf(regather ? chaser : catcher) };
+      const near = (s: Side): Player[] => this.side(s).filter((p) => !this.locked(p))
+        .sort((a, b) => dist(a.body.pos, to) - dist(b.body.pos, to));
+      const chasers = near(kicking).slice(0, KICKOFF.short.chasers)
+        .sort((a, b) => b.stats.speed - a.stats.speed).map((p) => this.indexOf(p));
+      const catcher = near(receiving)[0] ?? this.fullback(receiving);
+      this.kickoffPlay = { side: kicking, fromX, call, chasers, roll: this.rng.next() };
+      return { to, receiver: this.indexOf(catcher) };
     }
-    const dead = this.rng.next() < KICKOFF.long.deadOnFull;
-    this.kickoffPlay = { side: kicking, call, outcome: dead ? 'dead' : 'taken' };
-    return { to: dead ? kickoffLanding(call, rd, r1, kickingStat, true).to : to, receiver: this.indexOf(this.fullback(receiving)) };
+    const dead = canGoDead && this.rng.next() < KICKOFF.long.deadOnFull;
+    this.kickoffPlay = { side: kicking, fromX, call, dead };
+    return { to: dead ? kickoffLanding(call, this.dirOf(receiving), aim, kickingStat, true).to : to, receiver: this.indexOf(this.fullback(receiving)) };
   }
 
-  /**
-   * A called kick-off comes down (#397). Dead on the full: a penalty at halfway.
-   * A short one regathered: the chaser under it takes it, the kicking side's ball.
-   * Anything else plays on as any kick-off. The call is judged here. Returns true
-   * when it settled the ball.
-   */
-  private landKickoff(at: Vec, receiver: number | null): boolean {
-    const k = this.kickoffPlay!;
-    this.kickoffPlay = null;
+  /** The quickest of the chase in reach contests the catcher's Handling. */
+  private shortKickoffWinner(k: { side: Side; chasers: number[]; roll: number }, at: Vec): Player | undefined {
+    const chaser = k.chasers.map((i) => this.players[i]!)
+      .find((p) => this.onField(p) && !this.locked(p) && dist(p.body.pos, at) <= LIVE.kickCatchReach);
+    const under = this.underKick(at, null, other(k.side));
+    const catcher = under && dist(under.body.pos, at) <= LIVE.kickCatchReach ? under : undefined;
+    if (!chaser) return catcher;
+    return !catcher || k.roll < regatherChance(chaser.stats.speed, catcher.stats.handling) ? chaser : catcher;
+  }
+
+  /** A long kick-off dead on the full is a penalty at halfway. */
+  private landLongKickoff(k: { side: Side; fromX: number; dead: boolean }, at: Vec): boolean {
     const kd = this.dirOf(k.side);
-    const metres = Math.round((at.x - FIELD_LENGTH / 2) * kd);
-    if (k.outcome === 'dead') {
+    const metres = Math.round((at.x - k.fromX) * kd);
+    if (k.dead) {
       this.announcePaid(this.judge.kickoff(k.side, false, 'dead-on-full', metres));
       this.penalize({ x: FIELD_LENGTH / 2, y: MID_Y }, 'the kick-off is dead on the full', this.players[this.lastKicker]!, 'kickoff');
       return true;
     }
-    if (k.outcome === 'regather' && receiver !== null) {
-      const r = this.players[receiver]!;
-      this.ball = { kind: 'held', by: receiver };
-      r.catchTick = this.tick;
-      r.aerialCatchTick = this.tick;
-      r.decided = false;
-      r.steppedOn = -1;
-      this.lock(r, 'catch', 3);
-      this.emit('regather', `${r.name} regathers the short kick-off!`, r);
-      this.turnover();
-      this.announcePaid(this.judge.kickoff(k.side, true, 'regather', metres));
-      return true;
-    }
     const lineM = this.toLineFor(k.side, at);
-    this.announcePaid(this.judge.kickoff(k.side, k.call === 'kickoff-long' && pinnedDeep(lineM), 'kick', metres));
+    this.announcePaid(this.judge.kickoff(k.side, pinnedDeep(lineM), 'kick', metres));
     return false;
   }
 }

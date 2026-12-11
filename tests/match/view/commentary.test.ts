@@ -65,6 +65,8 @@ const SAMPLES: SimEvent[] = [
   ev('dummy-pass', { detail: 'bite' }), ev('dummy-pass', { detail: 'square' }),
   ev('tackle'), ev('tackle', { trait: 'Wrecking Ball II' }), ev('big-hit'), ev('run-down'), ev('held-up'), ev('intercept'), ev('gamble'), ev('strip'),
   ev('tackle', { detail: 'try-saver' }), ev('cover-miss'),
+  // Ball-watching (#1203): only the moment he is caught out is said; the start is the lab's.
+  ev('lapse', { detail: 'caught' }),
   ev('loose'), nobody('loose'), ev('error'), ev('error', { detail: 'contact' }),
   ev('gassed'), ev('blown'), ev('injury'), ev('interchange'),
   ev('fresh-impact', { detail: 'carry' }), ev('fresh-impact', { detail: 'tackle' }),
@@ -82,6 +84,8 @@ const SAMPLES: SimEvent[] = [
   ...['conversion', 'penalty-goal', 'field-goal'].flatMap((k) => ['good', 'missed'].map((d) => ev(k, { detail: d }))), ev('drop-goal'),
   ...COACH_CALLS.flatMap((c) => [ev('coach-call', { detail: c }), nobody('call-paid', { detail: c, side: 'home' })]),
   ev('plan', { detail: 'kick-chase/compressed' }),
+  // Chasing late (#651).
+  ev('chase', { detail: '6' }),
   // Set plays (#326): a coach's call, the launch, the breakdown, and one paying off.
   ev('coach-call', { detail: 'set-play:block-play' }), ev('set-play', { detail: 'block-play' }), ev('set-play', { detail: 'tap-rambo' }),
   ev('play-breaks-down', { detail: 'cut-out-winger' }), nobody('call-paid', { detail: 'set-play', side: 'home' }),

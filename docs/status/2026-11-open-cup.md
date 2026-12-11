@@ -87,6 +87,6 @@ those pass can the change merge under AGENTS.md. The PR also records deployment
 verification and the public play-test link. Its `e2e-webkit-screens` artifact owns
 the screenshots and JSON report; they are not committed to the repository.
 
-Notion's canonical competition page is reconciled with the actual delivered scope
+The [career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md) is reconciled with the actual delivered scope
 and release evidence after these gates, preserving wider balance and later events
 as open work.

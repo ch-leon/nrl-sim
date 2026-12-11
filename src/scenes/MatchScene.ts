@@ -29,7 +29,7 @@ import { button, getRoot, mount, tapBuzz } from '../ui/dom';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, type Fixture } from '../core/state';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
@@ -610,7 +610,7 @@ export class MatchScene extends Phaser.Scene {
         halfMinutes: NINES.halfMinutes,
         worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
         ...(mine ? { mine } : {}),
-        ...(live.goldenPoint ? { occasion: 'final' as const } : {}),
+        ...(live.knockout ? { occasion: 'final' as const } : {}),
       });
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
@@ -624,11 +624,13 @@ export class MatchScene extends Phaser.Scene {
         calls: live.calls ?? [],
         controls: live.controls ?? [],
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
+        ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
         ...(live.aiCoach?.length ? { aiCoach: live.aiCoach } : {}),
         ...(live.aiRival ? { aiRival: live.aiRival } : {}),
         ...(live.breakRuleSides?.length ? { breakRuleSides: live.breakRuleSides } : {}),
         ...(live.goldenPoint ? { goldenPoint: true } : {}),
+        ...(live.knockout ? { knockout: true } : {}),
         ...(live.resumeAt ? { resumeAt: live.resumeAt } : {}),
         ...(live.onProgress ? { onProgress: live.onProgress } : {}),
         fixture: this.fixture,
@@ -647,8 +649,12 @@ export class MatchScene extends Phaser.Scene {
       this.mountPlaybackControls(this.playback.getSpeed());
       // Labs: match controls (Leon, 30 Oct). Snapshot the switch for this match.
       if (experimentOn('match-controls') && live.planSide && this.controlsEl) this.controlsLayer = new ControlsLayer(this, this.playback, live.planSide, this.controlsEl, (held) => this.camController.holdPan(held));
-      if (live.coachSide) this.mountCoach(live.coachSide, live.unlockedCalls ?? COACH_CALLS);
+      if (live.coachSide) {
+        const unlocked = live.unlockedCalls ?? COACH_CALLS;
+        this.mountCoach(live.coachSide, live.planSide ? unlocked.filter((call) => !callIsKickoff(call)) : unlocked);
+      }
       if (live.planSide) this.mountPlanChip(live.planSide);
+      this.refreshRestartKick();
       bus.on('match:finished', this.onFinished);
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
       setFullTimeExit(() => this.exitToGrounds());
@@ -698,6 +704,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshCallChips();
       this.refreshPlan();
     }
+    this.refreshRestartKick();
 
     this.updateReadability(delta);
 
@@ -711,8 +718,9 @@ export class MatchScene extends Phaser.Scene {
     // The follow centres the ball (and the room ahead of him) on the band the overlay leaves
     // clear, between the score bug and the bottom bar, the way a kick's framing does.
     const shiftY = ((FRAME_MARGIN.top - FRAME_MARGIN.bottom) / 2) * screenDensity();
-    const tx = (kf ? kf.cx : this.ball.gx + this.lead.x) - cam.width / 2;
-    const ty = (kf ? kf.cy : this.ball.gy + this.lead.y - shiftY / cam.zoom) - cam.height / 2;
+    const scrum = kf ? null : this.scrumFrame();
+    const tx = (kf ? kf.cx : scrum ? scrum.x : this.ball.gx + this.lead.x) - cam.width / 2;
+    const ty = (kf ? kf.cy : scrum ? scrum.y - scrum.shiftY / cam.zoom : this.ball.gy + this.lead.y - shiftY / cam.zoom) - cam.height / 2;
     // Frame-rate independent; the speed cap scales with ×2/×4 playback. Going out to a
     // kick and back the ease alone sets the pace, so the return takes under a second at ×1 too.
     const speed = this.playSpeed();
@@ -728,6 +736,35 @@ export class MatchScene extends Phaser.Scene {
     }
     // A live match's pop-ups and bars sit over the sprites where the camera now has them.
     if (this.playback instanceof LivePlayback) this.playback.late(delta);
+  }
+
+  /**
+   * Own feed held for the coach: the scrum tray is taller than the bottom bar the follow
+   * leaves room for, and a scrum fed from the far side of the ball sits below the half on
+   * screen. Frame the bound front rows instead of the ball, centred in the band between the
+   * score bug and the tray's top edge, so the tray never covers them. Null when no tray is up.
+   */
+  private scrumFrame(): { x: number; y: number; shiftY: number } | null {
+    const pb = this.playback;
+    if (!this.scrumTray || !(pb instanceof LivePlayback) || !pb.scrumDecision) return null;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pb.controlPicture.players) {
+      if (p.pose !== 'scrumBind' && p.pose !== 'scrumHook') continue;
+      const s = this.players[p.side][p.slot]?.sprite;
+      if (!s) continue;
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x);
+      y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    }
+    if (x0 > x1) return null;
+    const cam = this.cameras.main;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    if (!canvas.height) return null;
+    // Canvas px per CSS px; the tray's top edge in camera px.
+    const k = cam.height / canvas.height;
+    const trayTop = (this.scrumTray.getBoundingClientRect().top - canvas.top) * k;
+    const bandTop = FRAME_MARGIN.top * screenDensity();
+    if (trayTop <= bandTop) return null;
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, shiftY: (bandTop + trayTop) / 2 - cam.height / 2 };
   }
 
   /** How fast the match is playing (1, 2, 4…): the follow keeps pace with it. */
@@ -1137,6 +1174,9 @@ export class MatchScene extends Phaser.Scene {
         lines: [score, half],
         actions: [
           { label: 'Resume', onTap: () => {}, primary: true },
+          ...(pb.restartKickPrompt === 'kickoff' && this.planSide && pb.planRefusal() === null
+            ? [{ label: 'Change the plan', onTap: () => this.openPlanCard('Change the plan') }]
+            : []),
           { label: 'Skip to full time', onTap: () => this.skipToFullTime(), attrs: { 'data-skip': '' } },
           // The Office's Settings dialog (sound, coach calls…), the match still held under it.
           ...(settings ? [{ label: 'Settings', onTap: () => this.openSettings(settings), attrs: { 'data-settings': '' } }] : []),
@@ -1654,6 +1694,28 @@ export class MatchScene extends Phaser.Scene {
     if (this.playback?.canPark()) this.playback.saveProgress();
   }
 
+  // ── Restart kick selection ────────────────────────────────────────────────
+  private restartCard: PlanCardHandle | null = null;
+
+  private refreshRestartKick(): void {
+    const pb = this.playback;
+    const kick = pb instanceof LivePlayback ? pb.restartKickPrompt : null;
+    if (!kick || this.finished) {
+      this.closeRestartKick();
+      return;
+    }
+    if (this.restartCard || this.planCard || this.sheet || !(pb instanceof LivePlayback)) return;
+    this.toggleTray(false);
+    this.restartCard = showRestartKickCard(kick, (call, lane) => {
+      if (pb.chooseRestartKick(call, lane)) this.closeRestartKick();
+    }, () => this.openPauseSheet());
+  }
+
+  private closeRestartKick(): void {
+    this.restartCard?.close();
+    this.restartCard = null;
+  }
+
   // ── The plan at the breaks (N11, 3r): the half-time sheet and the Plan chip after a try ──
   private planSide: 'home' | 'away' | null = null;
   private planBtn: HTMLButtonElement | null = null;
@@ -1786,6 +1848,7 @@ export class MatchScene extends Phaser.Scene {
     if (result.homeScore !== result.awayScore) this.hype(result.homeScore > result.awayScore ? 'home' : 'away', 0.9, 60_000);
     this.removeCoach();
     this.closePlan();
+    this.closeRestartKick();
     this.sheet?.close();
     this.disarmSkip();
     if (this.controlsEl) {
@@ -1867,6 +1930,7 @@ export class MatchScene extends Phaser.Scene {
     }
     this.removeCoach();
     this.closePlan();
+    this.closeRestartKick();
     this.sheet?.close();
     this.disarmSkip();
     this.settingsWatch?.disconnect();

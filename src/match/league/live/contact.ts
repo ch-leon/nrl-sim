@@ -612,7 +612,7 @@ export abstract class LiveContact extends LivePenalties {
    */
   protected heldUpAtLine(h: Player): boolean {
     const men = this.side(other(h.side))
-      .filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
+      .filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !this.lapsed(d) && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
       .sort((a, b) => dist(a.body.pos, h.body.pos) - dist(b.body.pos, h.body.pos))
       .slice(0, WRESTLE.maxMen);
     if (men.length === 0) return false;

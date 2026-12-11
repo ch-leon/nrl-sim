@@ -142,6 +142,16 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'tackle:drive': ['{player} hangs on as he drives through.', 'He drives on, but {player} holds him.', '{player} is carried back but holds on.'],
   'tackle:try-saver': ['Try-saver from {player}!', '{player} stops him short!', '{player} dives low and saves it!'],
   'cover-miss': ['{player} dives and misses.', '{player} cannot hang on.', 'He gets past {player}!'],
+  // Ball-watching (#1203): {player} is the defender caught out; the start is the lab's alone.
+  'lapse:caught': [
+    "{player} is ball-watching. There's a hole!",
+    "Nobody home at {player}'s spot.",
+    "{player} hasn't marked up. Bus-sized gap!",
+    "{player} switched off. On the video Monday!",
+    "Straight at {player}. Never saw it coming.",
+  ],
+  // The start is never said (said() drops it); these lines only keep every emitted kind covered.
+  lapse: ['{player} is watching the ball.', '{player} has switched off.', '{player} is off his man.'],
   'big-hit': ['{player} smashes him backwards!', 'Big hit from {player}!', '{player} drives him back in the tackle!', 'Huge shot from {player}!', '{player} flattens him!', 'Bone-rattling hit from {player}!'],
   // Held up over the line (#652): {player} is the first man in the tackle, {team} the side that held out.
   'held-up': ['Held up! {player} gets under the ball.', '{player} holds him up — no try!', 'Held up over the line! {team} survive.', "Held up! {player} won't let him ground it."],
@@ -229,6 +239,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   // Phase 3: the half's own call from the three (no word from the box), and a coach's play that pays off.
   'set-play:half': ['{player} calls {play} himself.', 'Off the cuff: {play}.', '{player} sees it: {play}.'],
   'call-paid:play': ['{play} comes off for {team}!', 'Straight off the whiteboard: {play} works.', 'Called from the box, and {play} pays off.'],
+  // Chasing late (#651): a side behind with the clock running down starts throwing it about.
+  chase: ['{team} have to chase it now. Expect anything.', '{team} are chasing. Time to throw it about.', '{team} need points, fast. Out come the chips.', 'Nothing to lose now. {team} will try anything.'],
   plan: ['{team} switch to {plan}.', 'New plan for {team}: {plan}.', '{team} go {plan}.'],
   // ── The whistles ──
   siren: ["There's the siren — play on till it's dead.", 'The siren goes. Play on until the ball is dead.', 'Siren! The ball has to go dead first.'],
@@ -273,7 +285,7 @@ const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
-  'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside',
+  'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
   'golden-point', 'half-time:lead', 'half-time:level', 'full-time:win', 'full-time:draw', 'full-time:golden-point',
 ]);
 
@@ -371,6 +383,8 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return d === 'half' ? 'line-break:half' : 'line-break';
     case 'dummy-pass':
       return d === 'bite' || d === 'square' ? `dummy-pass:${d}` : 'dummy-pass';
+    case 'lapse':
+      return d === 'caught' ? 'lapse:caught' : 'lapse';
     case 'break-tackle':
       return d === 'wrestle' ? 'break-tackle:wrestle' : 'break-tackle';
     case 'fresh-impact':
@@ -526,7 +540,7 @@ export class Commentator {
     private readonly seed: number,
     names: Readonly<Record<Side, string>>,
     sheets?: Readonly<Record<Side, TeamSheet>>,
-    /** `knockout`: a final (the match plays golden point if level); `matchMinutes`: its length, for "n to play". */
+    /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
     this.knockout = !!opts.knockout;
@@ -548,6 +562,8 @@ export class Commentator {
    */
   said(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): Said[] {
     if (e.cardWeekPlay && !showCardWeekPlay(e.cardWeekPlay)) return [];
+    // A man starting to ball-watch (#1203) is for the lab's feed; the ticker speaks when he is caught out.
+    if (e.kind === 'lapse' && e.detail !== 'caught') return [];
     const main = this.main(e, score, minute, ballY);
     const feel = this.noteLivePlay(e);
     const out: Said[] = main.text ? [{ text: main.text, important: isImportantKey(main.key, e.detail), ...(main.key.startsWith('counter:') ? { counter: true } : {}), ...(feel.miss ? { playMiss: true } : {}) }] : [];

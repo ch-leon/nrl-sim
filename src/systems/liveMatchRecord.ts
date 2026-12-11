@@ -16,7 +16,8 @@ import { getActiveSlot } from '../core/save';
 import { browserStorage, inCareerNamespace, type StorageLike } from '../core/storage/local';
 import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
-import { isCoachCall } from '../match/league/calls';
+import { callIsKickoff, isCoachCall } from '../match/league/calls';
+import { isRestartLane } from '../match/league/kickoff';
 import { POSITIONS } from '../data/player';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { TRAIT_IDS } from '../data/traits';
@@ -93,8 +94,10 @@ const tick = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numbe
 const timed = (x: unknown): x is Record<string, unknown> => object(x) && tick(x.tick) && (x.side === 'home' || x.side === 'away');
 
 function isCall(x: unknown): boolean {
-  if (timed(x) && x.call === 'scrum-delegate') return x.play === undefined;
+  if (timed(x) && x.call === 'scrum-delegate') return x.play === undefined && x.restartLane === undefined;
   return timed(x) && isCoachCall(x.call)
+    && (x.restartLane === undefined || callIsKickoff(x.call) && isRestartLane(x.restartLane)
+      && (x.call !== 'kickoff-short' || x.restartLane !== 'middle'))
     && (x.play === undefined || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play))
     && (x.call !== 'set-play' || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play));
 }

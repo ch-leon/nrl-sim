@@ -21,7 +21,7 @@ import { expireEndedDeals, freezeSignedTerms, publishedCap } from '../../src/sys
 import { validateInput } from '../../src/core/saveValidation';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
 import { importSave, installImportedSave } from '../../src/core/save';
-import { recruitShortlist } from '../../src/ui/recruitShortlist';
+import { recruitPools } from '../../src/ui/recruitShortlist';
 import { registerFinanceSystem, stampMovement } from '../../src/systems/economy';
 import { spendMoney, earnMoney } from '../../src/data/club';
 import { financeSummary, seasonPnl, FinanceLedger, initFinanceLedger } from '../../src/ui/screens/finance';
@@ -104,7 +104,7 @@ describe('League management action clock', () => {
     s.capAccount=freezeSignedTerms([p],s.capAccount,1);setState(s);
     expect(signPlayer(s,s.freeAgents[0]!.id)).toMatchObject({ok:false,reason:'over-cap'});
     expect(playerActions(s.freeAgents[0]!,{kind:'freeAgent'},s)[0]!.enabled).toBe(false);
-    const shortlist=recruitShortlist(s);
+    const shortlist=recruitPools(s);
     expect(shortlist.pickId).toBeNull();
     expect(getState()).toEqual(s);
   });

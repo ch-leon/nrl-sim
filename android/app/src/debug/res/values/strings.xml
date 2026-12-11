@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The debug test APK (au.straightcooked.bigrugbycoach.test) shows "Big Coach (Test)" on the
+     home screen, so it is easy to tell apart from the Play build ("Big Coach"). Overrides
+     src/main/res/values/strings.xml for the debug build type only. -->
+<resources>
+    <string name="app_name">Big Coach (Test)</string>
+    <string name="title_activity_main">Big Coach (Test)</string>
+</resources>

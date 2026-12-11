@@ -19,7 +19,7 @@ now has an implementation candidate: [Big Mick's rules](individual-challenges.md
 [verification evidence](../status/2026-11-individual-challenges.md). Three carry/defend
 duels lead to a finite bonus if tied; Showground and a permanently unlocked Invitational
 both have annual entry windows, actual player absence, XP and cash receipts, and personal
-honours. The [readable Notion guide](https://app.notion.com/p/41d0870d4c44813888c3c05c3b8ad833)
+honours. The [readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md)
 records every mechanic. Further assignments, the distinct small-sided event
 [#711](https://github.com/ch-leon/nrl-sim/issues/711), sponsors and gear remain later work.
 
@@ -29,8 +29,8 @@ slices remain working designs, not separately approved implementation details.
 The execution update above identifies what has shipped; it does not claim that
 the full opportunities catalogue is delivered or balanced.
 
-Canonical product record: [Notion competition specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0).
-This repository copy supplies the design to developers alongside the
+Original product direction is recorded in the [career competition design](../project/records/product-documents/career-progression-competitions-and-rewards.md).
+This spec supplies the design to developers alongside the
 [technical contract](career-competitions.md), [updated plan](../plans/2026-11-career-competitions.md)
 and [delivery evidence](../status/2026-11-career.md). Continue under
 [tracker #323](https://github.com/ch-leon/nrl-sim/issues/323).

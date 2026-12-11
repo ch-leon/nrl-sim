@@ -237,7 +237,7 @@ export interface LiveOptions {
   calls?: CallInput[];
   /** Sides whose coach makes his own calls (N9.6). The game gives rival coaches one when `calls.ai.on` (aiCoachSides). */
   aiCoach?: Side[];
-  /** A final (N9.4): level at full time, play golden point — the next score wins. */
+  /** A league round or a final (N9.4): level at full time, play golden point — the next score wins. */
   goldenPoint?: boolean;
   /** Plan changes by tick (N11): read like the calls, each taking effect at the next restart. */
   plans?: PlanInput[];

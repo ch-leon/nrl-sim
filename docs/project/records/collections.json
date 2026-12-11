@@ -1,0 +1,2329 @@
+[
+  {
+    "source_id": "cb6501dd1b0a4faaa357445b2e9e46be",
+    "title": "Assets",
+    "index": "docs/project/records/assets/README.md",
+    "properties": {
+      "Generator file": {
+        "name": "Generator file",
+        "type": "text"
+      },
+      "Kind": {
+        "name": "Kind",
+        "options": [
+          {
+            "color": "purple",
+            "name": "Art"
+          },
+          {
+            "color": "blue",
+            "name": "Audio"
+          }
+        ],
+        "type": "select"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "green",
+            "name": "Generated"
+          },
+          {
+            "color": "gray",
+            "name": "Placeholder"
+          },
+          {
+            "color": "orange",
+            "name": "Hand-drawn"
+          }
+        ],
+        "type": "select"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "Texture key": {
+        "name": "Texture key",
+        "type": "title"
+      }
+    },
+    "views": [
+      {
+        "source_id": "4092602caea04117a08b41230ea88f07",
+        "displayProperties": [
+          "Texture key",
+          "Generator file",
+          "Kind",
+          "Last verified",
+          "Source",
+          "Status",
+          "Systems"
+        ],
+        "groupBy": {
+          "property": "Kind",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "All assets",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "3bf3012e1d4343cf86bda14b1b82a518",
+    "title": "Clubs",
+    "index": "docs/project/records/clubs/README.md",
+    "properties": {
+      "Club": {
+        "name": "Club",
+        "type": "title"
+      },
+      "Home ground": {
+        "name": "Home ground",
+        "type": "text"
+      },
+      "Kit notes": {
+        "name": "Kit notes",
+        "type": "text"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Player club": {
+        "name": "Player club",
+        "type": "checkbox"
+      },
+      "Primary colour": {
+        "name": "Primary colour",
+        "type": "text"
+      },
+      "Reputation": {
+        "name": "Reputation",
+        "type": "number"
+      },
+      "Secondary colour": {
+        "name": "Secondary colour",
+        "type": "text"
+      },
+      "Short name": {
+        "name": "Short name",
+        "type": "text"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      }
+    },
+    "views": [
+      {
+        "source_id": "71b4c1d26d9a4ecc8286d6ffebc6a762",
+        "displayProperties": [
+          "Club",
+          "Home ground",
+          "Kit notes",
+          "Last verified",
+          "Player club",
+          "Primary colour",
+          "Reputation",
+          "Secondary colour",
+          "Short name",
+          "Source"
+        ],
+        "name": "All clubs",
+        "sorts": [
+          {
+            "direction": "ascending",
+            "property": "Club"
+          }
+        ],
+        "type": "table"
+      },
+      {
+        "source_id": "f5b674c56ba24c4085bef013c7600ee1",
+        "cardLayoutMode": "default",
+        "displayProperties": [
+          "Club",
+          "Short name",
+          "Primary colour",
+          "Secondary colour",
+          "Home ground"
+        ],
+        "fullWidthProperties": [],
+        "name": "Gallery",
+        "type": "gallery",
+        "wrapProperties": []
+      }
+    ]
+  },
+  {
+    "source_id": "c9deab5f64ad4bc4a68fdc82a9b17926",
+    "title": "Competitors",
+    "index": "docs/project/records/competitors/README.md",
+    "properties": {
+      "Game": {
+        "name": "Game",
+        "type": "title"
+      },
+      "Model": {
+        "name": "Model",
+        "options": [
+          {
+            "color": "blue",
+            "name": "Paid"
+          },
+          {
+            "color": "green",
+            "name": "Free-to-play"
+          },
+          {
+            "color": "orange",
+            "name": "Freemium"
+          },
+          {
+            "color": "gray",
+            "name": "Mixed/unclear"
+          }
+        ],
+        "type": "select"
+      },
+      "NRL Sim takeaway": {
+        "name": "NRL Sim takeaway",
+        "type": "text"
+      },
+      "Platforms": {
+        "name": "Platforms",
+        "type": "text"
+      },
+      "Reviews collected": {
+        "name": "Reviews collected",
+        "type": "number"
+      },
+      "Top complaints": {
+        "name": "Top complaints",
+        "type": "text"
+      },
+      "Top praise": {
+        "name": "Top praise",
+        "type": "text"
+      }
+    },
+    "views": [
+      {
+        "source_id": "e7b200ac55e54f5a8f62f2a59f694de3",
+        "displayProperties": [
+          "Game",
+          "Model",
+          "NRL Sim takeaway",
+          "Platforms",
+          "Reviews collected",
+          "Top complaints",
+          "Top praise"
+        ],
+        "name": "Default view",
+        "type": "table"
+      },
+      {
+        "source_id": "4130870d4c4481ed89c7000c4314de77",
+        "displayProperties": [
+          "Game",
+          "Platforms",
+          "Reviews collected",
+          "Model",
+          "Top praise",
+          "Top complaints",
+          "NRL Sim takeaway"
+        ],
+        "name": "All competitors",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Reviews collected"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "29c5b2e03a7e4148b6d326e2147f1653",
+    "title": "Decision Log",
+    "index": "docs/project/records/decision-log/README.md",
+    "properties": {
+      "Context": {
+        "name": "Context",
+        "type": "text"
+      },
+      "Date": {
+        "name": "Date",
+        "type": "date"
+      },
+      "Decision": {
+        "name": "Decision",
+        "type": "title"
+      },
+      "Replaced by": {
+        "name": "Replaced by",
+        "type": "relation",
+        "related_records": "docs/project/records/decision-log/README.md"
+      },
+      "Replaces": {
+        "name": "Replaces",
+        "type": "relation",
+        "related_records": "docs/project/records/decision-log/README.md"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "green",
+            "name": "Active"
+          },
+          {
+            "color": "gray",
+            "name": "Replaced"
+          }
+        ],
+        "type": "select"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "5e51a1f309f64c95a77b798d793c0467",
+        "displayProperties": [
+          "Decision",
+          "Context",
+          "Date",
+          "Replaced by",
+          "Replaces",
+          "Source",
+          "Status",
+          "Systems"
+        ],
+        "name": "All decisions",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Date"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "aa55c3ff70f64888822bfce6e4f0ae79",
+    "title": "Delivery Runs",
+    "index": "docs/project/records/delivery-runs/README.md",
+    "properties": {
+      "Attempt": {
+        "name": "Attempt",
+        "type": "number"
+      },
+      "Base commit": {
+        "name": "Base commit",
+        "type": "text"
+      },
+      "Branch": {
+        "name": "Branch",
+        "type": "text"
+      },
+      "CI evidence": {
+        "name": "CI evidence",
+        "type": "url"
+      },
+      "Deployed version": {
+        "name": "Deployed version",
+        "type": "text"
+      },
+      "Deployment": {
+        "name": "Deployment",
+        "type": "url"
+      },
+      "Executor": {
+        "name": "Executor",
+        "options": [
+          {
+            "color": "blue",
+            "name": "Cursor"
+          },
+          {
+            "color": "orange",
+            "name": "Claude"
+          },
+          {
+            "color": "green",
+            "name": "GPT"
+          },
+          {
+            "color": "gray",
+            "name": "Manual"
+          }
+        ],
+        "type": "select"
+      },
+      "Failure class": {
+        "name": "Failure class",
+        "options": [
+          {
+            "color": "gray",
+            "name": "Input"
+          },
+          {
+            "color": "red",
+            "name": "Implementation"
+          },
+          {
+            "color": "orange",
+            "name": "Verification"
+          },
+          {
+            "color": "yellow",
+            "name": "CI"
+          },
+          {
+            "color": "purple",
+            "name": "Deployment"
+          },
+          {
+            "color": "blue",
+            "name": "Smoke"
+          },
+          {
+            "color": "pink",
+            "name": "Integration"
+          },
+          {
+            "color": "brown",
+            "name": "Budget"
+          }
+        ],
+        "type": "select"
+      },
+      "Failure summary": {
+        "name": "Failure summary",
+        "type": "text"
+      },
+      "Finished at": {
+        "name": "Finished at",
+        "type": "date"
+      },
+      "Head commit": {
+        "name": "Head commit",
+        "type": "text"
+      },
+      "Implementer": {
+        "name": "Implementer",
+        "type": "text"
+      },
+      "Project": {
+        "name": "Project",
+        "type": "relation",
+        "related_records": "docs/project/records/project-snapshot/nrl-sim.md"
+      },
+      "Pull request": {
+        "name": "Pull request",
+        "type": "url"
+      },
+      "Rollback version": {
+        "name": "Rollback version",
+        "type": "text"
+      },
+      "Run": {
+        "name": "Run",
+        "type": "title"
+      },
+      "Run ID": {
+        "name": "Run ID",
+        "type": "auto_increment_id"
+      },
+      "Smoke evidence": {
+        "name": "Smoke evidence",
+        "type": "url"
+      },
+      "Started at": {
+        "name": "Started at",
+        "type": "date"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "gray",
+            "name": "Queued"
+          },
+          {
+            "color": "blue",
+            "name": "Implementing"
+          },
+          {
+            "color": "purple",
+            "name": "Verifying"
+          },
+          {
+            "color": "yellow",
+            "name": "Deploying"
+          },
+          {
+            "color": "green",
+            "name": "Passed"
+          },
+          {
+            "color": "red",
+            "name": "Failed"
+          },
+          {
+            "color": "orange",
+            "name": "Rolled back"
+          },
+          {
+            "color": "gray",
+            "name": "Cancelled"
+          },
+          {
+            "color": "brown",
+            "name": "Parked"
+          }
+        ],
+        "type": "select"
+      },
+      "Ticket version": {
+        "name": "Ticket version",
+        "type": "text"
+      },
+      "Verifier": {
+        "name": "Verifier",
+        "type": "text"
+      },
+      "Verifier evidence": {
+        "name": "Verifier evidence",
+        "type": "url"
+      },
+      "Verifier verdict": {
+        "name": "Verifier verdict",
+        "options": [
+          {
+            "color": "green",
+            "name": "PASS"
+          },
+          {
+            "color": "red",
+            "name": "FAIL"
+          }
+        ],
+        "type": "select"
+      },
+      "Work Item": {
+        "name": "Work Item",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "77bcdc719bde464ebb3958f1642d36e4",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "docs/project/records/project-snapshot/nrl-sim.md"
+              }
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "displayProperties": [
+          "Run",
+          "Status",
+          "Work Item",
+          "Executor",
+          "Pull request",
+          "Verifier verdict",
+          "Started at",
+          "Attempt",
+          "Base commit",
+          "Branch",
+          "CI evidence",
+          "Deployed version",
+          "Deployment",
+          "Failure class",
+          "Failure summary",
+          "Finished at",
+          "Head commit",
+          "Implementer",
+          "Project",
+          "Rollback version",
+          "Run ID",
+          "Smoke evidence",
+          "Ticket version",
+          "Verifier",
+          "Verifier evidence"
+        ],
+        "name": "Runs",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Started at"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "3895d5da24c94808aaf5592f23b4307e",
+    "title": "Experiments",
+    "index": "docs/project/records/experiments/README.md",
+    "properties": {
+      "Baseline": {
+        "name": "Baseline",
+        "type": "text"
+      },
+      "Build / commit": {
+        "name": "Build / commit",
+        "type": "text"
+      },
+      "Experiment": {
+        "name": "Experiment",
+        "type": "title"
+      },
+      "Hypothesis": {
+        "name": "Hypothesis",
+        "type": "text"
+      },
+      "Knobs": {
+        "name": "Knobs",
+        "type": "relation",
+        "related_records": "docs/project/records/tuning-knobs/README.md"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "PR": {
+        "name": "PR",
+        "type": "url"
+      },
+      "Results": {
+        "name": "Results",
+        "type": "text"
+      },
+      "Seed set": {
+        "name": "Seed set",
+        "type": "text"
+      },
+      "Settings": {
+        "name": "Settings",
+        "type": "text"
+      },
+      "Simulation count": {
+        "name": "Simulation count",
+        "type": "number"
+      },
+      "Started": {
+        "name": "Started",
+        "type": "date"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "Target metric": {
+        "name": "Target metric",
+        "type": "text"
+      },
+      "Verdict": {
+        "name": "Verdict",
+        "options": [
+          {
+            "color": "yellow",
+            "name": "Ongoing"
+          },
+          {
+            "color": "green",
+            "name": "Adopt"
+          },
+          {
+            "color": "red",
+            "name": "Reject"
+          },
+          {
+            "color": "gray",
+            "name": "Inconclusive"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "views": [
+      {
+        "source_id": "5e237d75c8a84766b19886c84cc078d1",
+        "displayProperties": [
+          "Experiment",
+          "Baseline",
+          "Build / commit",
+          "Hypothesis",
+          "Knobs",
+          "Last verified",
+          "PR",
+          "Results",
+          "Seed set",
+          "Settings",
+          "Simulation count",
+          "Started",
+          "Systems",
+          "Target metric",
+          "Verdict"
+        ],
+        "name": "All experiments",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Started"
+          }
+        ],
+        "type": "table"
+      },
+      {
+        "source_id": "60c33a3604cc4a4f84d58afd3e33ee63",
+        "cardLayoutMode": "default",
+        "displayProperties": [
+          "Experiment"
+        ],
+        "fullWidthProperties": [],
+        "groupBy": {
+          "property": "Verdict",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "By verdict",
+        "type": "board"
+      }
+    ]
+  },
+  {
+    "source_id": "9f94e143ebc044709f4febbd144ca4f3",
+    "title": "Facilities",
+    "index": "docs/project/records/facilities/README.md",
+    "properties": {
+      "Adjacency rules": {
+        "name": "Adjacency rules",
+        "type": "text"
+      },
+      "Category": {
+        "name": "Category",
+        "options": [
+          {
+            "color": "green",
+            "name": "Training"
+          },
+          {
+            "color": "red",
+            "name": "Medical"
+          },
+          {
+            "color": "blue",
+            "name": "Fans"
+          },
+          {
+            "color": "orange",
+            "name": "Commercial"
+          },
+          {
+            "color": "gray",
+            "name": "Admin"
+          }
+        ],
+        "type": "select"
+      },
+      "Cost L1": {
+        "name": "Cost L1",
+        "number_format": "australian_dollar",
+        "type": "number"
+      },
+      "Cost L2": {
+        "name": "Cost L2",
+        "number_format": "australian_dollar",
+        "type": "number"
+      },
+      "Cost L3": {
+        "name": "Cost L3",
+        "number_format": "australian_dollar",
+        "type": "number"
+      },
+      "Facility": {
+        "name": "Facility",
+        "type": "title"
+      },
+      "Footprint": {
+        "name": "Footprint",
+        "type": "text"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "Training bonus": {
+        "name": "Training bonus",
+        "type": "text"
+      },
+      "Upkeep": {
+        "name": "Upkeep",
+        "number_format": "australian_dollar",
+        "type": "number"
+      }
+    },
+    "views": [
+      {
+        "source_id": "52e798c168994faf9837e60f2d7e2e2a",
+        "displayProperties": [
+          "Facility",
+          "Adjacency rules",
+          "Category",
+          "Cost L1",
+          "Cost L2",
+          "Cost L3",
+          "Footprint",
+          "Last verified",
+          "Source",
+          "Systems",
+          "Training bonus",
+          "Upkeep"
+        ],
+        "groupBy": {
+          "property": "Category",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "All facilities",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "e7fd0b58e0154f8caea39fcafa21dc93",
+    "title": "Game Systems",
+    "index": "docs/project/records/game-systems/README.md",
+    "properties": {
+      "Area": {
+        "name": "Area",
+        "options": [
+          {
+            "color": "red",
+            "name": "Match"
+          },
+          {
+            "color": "green",
+            "name": "Club"
+          },
+          {
+            "color": "blue",
+            "name": "League"
+          },
+          {
+            "color": "gray",
+            "name": "Platform"
+          },
+          {
+            "color": "purple",
+            "name": "Presentation"
+          },
+          {
+            "color": "orange",
+            "name": "Commercial"
+          }
+        ],
+        "type": "select"
+      },
+      "Assets": {
+        "name": "Assets",
+        "type": "relation",
+        "related_records": "docs/project/records/assets/README.md"
+      },
+      "Code paths": {
+        "name": "Code paths",
+        "type": "text"
+      },
+      "Decisions": {
+        "name": "Decisions",
+        "type": "relation",
+        "related_records": "docs/project/records/decision-log/README.md"
+      },
+      "Experiments": {
+        "name": "Experiments",
+        "type": "relation",
+        "related_records": "docs/project/records/experiments/README.md"
+      },
+      "Facilities": {
+        "name": "Facilities",
+        "type": "relation",
+        "related_records": "docs/project/records/facilities/README.md"
+      },
+      "Feature flag": {
+        "name": "Feature flag",
+        "type": "text"
+      },
+      "Ideas": {
+        "name": "Ideas",
+        "type": "relation",
+        "related_records": "docs/project/records/ideas/README.md"
+      },
+      "Knobs": {
+        "name": "Knobs",
+        "type": "relation",
+        "related_records": "docs/project/records/tuning-knobs/README.md"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Random events": {
+        "name": "Random events",
+        "type": "relation",
+        "related_records": "docs/project/records/random-events/README.md"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Spec": {
+        "name": "Spec",
+        "type": "url"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "green",
+            "name": "Live"
+          },
+          {
+            "color": "yellow",
+            "name": "Experimental"
+          },
+          {
+            "color": "blue",
+            "name": "Planned"
+          },
+          {
+            "color": "gray",
+            "name": "Retired"
+          }
+        ],
+        "type": "select"
+      },
+      "Summary": {
+        "name": "Summary",
+        "type": "text"
+      },
+      "System": {
+        "name": "System",
+        "type": "title"
+      },
+      "Tactics & coach calls": {
+        "name": "Tactics & coach calls",
+        "type": "relation",
+        "related_records": "docs/project/records/tactics-coach-calls/README.md"
+      },
+      "Traits & archetypes": {
+        "name": "Traits & archetypes",
+        "type": "relation",
+        "related_records": "docs/project/records/traits-archetypes/README.md"
+      },
+      "Work items": {
+        "name": "Work items",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "e98a1bf905f04149928b2e6e47faf5ec",
+        "displayProperties": [
+          "System",
+          "Status",
+          "Summary",
+          "Last verified"
+        ],
+        "groupBy": {
+          "property": "Area",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "By area",
+        "type": "table",
+        "wrapCells": true
+      },
+      {
+        "source_id": "3926131bf84e4542abd93dbe9b6c068d",
+        "cardLayoutMode": "default",
+        "displayProperties": [
+          "System",
+          "Area",
+          "Summary"
+        ],
+        "fullWidthProperties": [],
+        "groupBy": {
+          "property": "Status",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "By status",
+        "type": "board"
+      },
+      {
+        "source_id": "4110870d4c44818bbfe6000cb825aa47",
+        "displayProperties": [
+          "System",
+          "Status",
+          "Area",
+          "Source",
+          "Last verified",
+          "Code paths",
+          "Feature flag",
+          "Spec"
+        ],
+        "name": "Maintenance details",
+        "type": "table",
+        "wrapCells": true
+      }
+    ]
+  },
+  {
+    "source_id": "dbd6a90b11d4490aa9ed3b79cd52e8de",
+    "title": "Ideas",
+    "index": "docs/project/records/ideas/README.md",
+    "properties": {
+      "Added": {
+        "name": "Added",
+        "type": "created_time"
+      },
+      "Idea": {
+        "name": "Idea",
+        "type": "title"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "blue",
+            "name": "New"
+          },
+          {
+            "color": "green",
+            "name": "Accepted"
+          },
+          {
+            "color": "yellow",
+            "name": "Parked"
+          },
+          {
+            "color": "gray",
+            "name": "Rejected"
+          }
+        ],
+        "type": "select"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "Work item": {
+        "name": "Work item",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "29b80626e3564b1c87e1f8b86015b0c6",
+        "cardLayoutMode": "default",
+        "displayProperties": [
+          "Idea"
+        ],
+        "fullWidthProperties": [],
+        "groupBy": {
+          "property": "Status",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "Board",
+        "type": "board"
+      },
+      {
+        "source_id": "5f5e238f7e7c43bfb8ef0241a29f5410",
+        "displayProperties": [
+          "Idea",
+          "Added",
+          "Status",
+          "Systems",
+          "Work item"
+        ],
+        "name": "All ideas",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Added"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "9a1600713d6f4115970a975b5ce09f22",
+    "title": "Milestones",
+    "index": "docs/project/records/milestones/README.md",
+    "properties": {
+      "Dates": {
+        "name": "Dates",
+        "type": "date"
+      },
+      "Goal": {
+        "name": "Goal",
+        "type": "text"
+      },
+      "Milestone": {
+        "name": "Milestone",
+        "type": "title"
+      },
+      "Outcome": {
+        "name": "Outcome",
+        "type": "text"
+      },
+      "Releases": {
+        "name": "Releases",
+        "type": "relation",
+        "related_records": "docs/project/records/releases/README.md"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Status": {
+        "name": "Status",
+        "options": [
+          {
+            "color": "gray",
+            "name": "Planned"
+          },
+          {
+            "color": "blue",
+            "name": "In progress"
+          },
+          {
+            "color": "green",
+            "name": "Done"
+          },
+          {
+            "color": "red",
+            "name": "Dropped"
+          }
+        ],
+        "type": "select"
+      },
+      "Work items": {
+        "name": "Work items",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "b9bc480f6f734246916fccfeb9955f27",
+        "displayProperties": [
+          "Milestone"
+        ],
+        "name": "Timeline",
+        "showTable": true,
+        "timelineBy": "Dates",
+        "type": "timeline"
+      },
+      {
+        "source_id": "42f1bfd7cca34958b595bbc4a42b74f5",
+        "displayProperties": [
+          "Milestone",
+          "Dates",
+          "Goal",
+          "Outcome",
+          "Releases",
+          "Source",
+          "Status",
+          "Work items"
+        ],
+        "name": "All milestones",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Dates"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "7ab788e3017e4f37b97d6337d863263d",
+    "title": "Playtest Sessions",
+    "index": "docs/project/records/playtest-sessions/README.md",
+    "properties": {
+      "Bugs": {
+        "name": "Bugs",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "Build": {
+        "name": "Build",
+        "type": "text"
+      },
+      "Continue playing?": {
+        "name": "Continue playing?",
+        "type": "text"
+      },
+      "Date": {
+        "name": "Date",
+        "type": "date"
+      },
+      "Device": {
+        "name": "Device",
+        "options": [
+          {
+            "color": "gray",
+            "name": "iPhone"
+          },
+          {
+            "color": "green",
+            "name": "Android"
+          },
+          {
+            "color": "blue",
+            "name": "iPad"
+          },
+          {
+            "color": "purple",
+            "name": "Desktop"
+          }
+        ],
+        "type": "select"
+      },
+      "Findings": {
+        "name": "Findings",
+        "type": "text"
+      },
+      "Friction": {
+        "name": "Friction",
+        "type": "text"
+      },
+      "Meaningful choices": {
+        "name": "Meaningful choices",
+        "type": "text"
+      },
+      "Player understanding": {
+        "name": "Player understanding",
+        "type": "text"
+      },
+      "Release": {
+        "name": "Release",
+        "type": "relation",
+        "related_records": "docs/project/records/releases/README.md"
+      },
+      "Session": {
+        "name": "Session",
+        "type": "title"
+      }
+    },
+    "views": [
+      {
+        "source_id": "d114049a7b7d468986d737a3ccd6a9ec",
+        "displayProperties": [
+          "Session",
+          "Bugs",
+          "Build",
+          "Continue playing?",
+          "Date",
+          "Device",
+          "Findings",
+          "Friction",
+          "Meaningful choices",
+          "Player understanding",
+          "Release"
+        ],
+        "name": "All sessions",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Date"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "6b06000529bd4564ba0cb52a6841b71d",
+    "title": "Product Documents",
+    "index": "docs/project/records/product-documents/README.md",
+    "properties": {
+      "Approved date": {
+        "name": "Approved date",
+        "type": "date"
+      },
+      "Canonical link": {
+        "name": "Canonical link",
+        "type": "url"
+      },
+      "Canonical location": {
+        "name": "Canonical location",
+        "options": [
+          {
+            "color": "blue",
+            "name": "former workspace"
+          },
+          {
+            "color": "purple",
+            "name": "Git"
+          }
+        ],
+        "type": "select"
+      },
+      "Document type": {
+        "name": "Document type",
+        "options": [
+          {
+            "color": "purple",
+            "name": "Roadmap"
+          },
+          {
+            "color": "blue",
+            "name": "Product spec"
+          },
+          {
+            "color": "orange",
+            "name": "Decision"
+          },
+          {
+            "color": "green",
+            "name": "Research"
+          },
+          {
+            "color": "gray",
+            "name": "Brief"
+          }
+        ],
+        "type": "select"
+      },
+      "Last reconciled": {
+        "name": "Last reconciled",
+        "type": "date"
+      },
+      "Project": {
+        "name": "Project",
+        "type": "relation",
+        "related_records": "docs/project/records/project-snapshot/nrl-sim.md"
+      },
+      "Related Work Items": {
+        "name": "Related Work Items",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "State": {
+        "name": "State",
+        "options": [
+          {
+            "color": "gray",
+            "name": "Draft"
+          },
+          {
+            "color": "yellow",
+            "name": "In review"
+          },
+          {
+            "color": "green",
+            "name": "Approved"
+          },
+          {
+            "color": "orange",
+            "name": "Superseded"
+          },
+          {
+            "color": "red",
+            "name": "Archived"
+          }
+        ],
+        "type": "select"
+      },
+      "Superseded by": {
+        "name": "Superseded by",
+        "type": "relation",
+        "related_records": "docs/project/records/product-documents/README.md"
+      },
+      "Supersedes": {
+        "name": "Supersedes",
+        "type": "relation",
+        "related_records": "docs/project/records/product-documents/README.md"
+      },
+      "Title": {
+        "name": "Title",
+        "type": "title"
+      },
+      "Version": {
+        "name": "Version",
+        "type": "text"
+      }
+    },
+    "views": [
+      {
+        "source_id": "a3ba745e1c0d4fe491f1ab5ca3a07449",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "docs/project/records/project-snapshot/nrl-sim.md"
+              }
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "displayProperties": [
+          "Title",
+          "Document type",
+          "State",
+          "Canonical location",
+          "Canonical link",
+          "Version",
+          "Last reconciled",
+          "Approved date",
+          "Project",
+          "Related Work Items",
+          "Superseded by",
+          "Supersedes"
+        ],
+        "groupBy": {
+          "property": "Document type",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "Specs & docs",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "b530cbf7103d4b15ad83ce09d57e174c",
+    "title": "Random Events",
+    "index": "docs/project/records/random-events/README.md",
+    "properties": {
+      "Effect": {
+        "name": "Effect",
+        "type": "text"
+      },
+      "Event": {
+        "name": "Event",
+        "type": "title"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Odds": {
+        "name": "Odds",
+        "type": "text"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "Trigger": {
+        "name": "Trigger",
+        "type": "text"
+      }
+    },
+    "views": [
+      {
+        "source_id": "655306521b414de29a4bb16bc18dd184",
+        "displayProperties": [
+          "Event",
+          "Effect",
+          "Last verified",
+          "Odds",
+          "Source",
+          "Systems",
+          "Trigger"
+        ],
+        "name": "All events",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "67f9183615ba499d8cf23e0dddd64d69",
+    "title": "Releases",
+    "index": "docs/project/records/releases/README.md",
+    "properties": {
+      "Commit": {
+        "name": "Commit",
+        "type": "text"
+      },
+      "Date": {
+        "name": "Date",
+        "type": "date"
+      },
+      "Milestone": {
+        "name": "Milestone",
+        "type": "relation",
+        "related_records": "docs/project/records/milestones/README.md"
+      },
+      "Notes": {
+        "name": "Notes",
+        "type": "text"
+      },
+      "Platform": {
+        "name": "Platform",
+        "options": [
+          {
+            "color": "purple",
+            "name": "GitHub Pages"
+          },
+          {
+            "color": "green",
+            "name": "Android APK"
+          }
+        ],
+        "type": "multi_select"
+      },
+      "Playtests": {
+        "name": "Playtests",
+        "type": "relation",
+        "related_records": "docs/project/records/playtest-sessions/README.md"
+      },
+      "Rollback": {
+        "name": "Rollback",
+        "type": "text"
+      },
+      "Save version": {
+        "name": "Save version",
+        "type": "number"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Version": {
+        "name": "Version",
+        "type": "title"
+      }
+    },
+    "views": [
+      {
+        "source_id": "d5db1b4a884141a6a71dd6aecd240980",
+        "displayProperties": [
+          "Version",
+          "Commit",
+          "Date",
+          "Milestone",
+          "Notes",
+          "Platform",
+          "Playtests",
+          "Rollback",
+          "Save version",
+          "Source"
+        ],
+        "name": "All releases",
+        "sorts": [
+          {
+            "direction": "descending",
+            "property": "Date"
+          }
+        ],
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "d1f4a93d75264b559f1f3bfd6e503b9e",
+    "title": "Tactics & Coach Calls",
+    "index": "docs/project/records/tactics-coach-calls/README.md",
+    "properties": {
+      "Counters": {
+        "name": "Counters",
+        "type": "text"
+      },
+      "Effect": {
+        "name": "Effect",
+        "type": "text"
+      },
+      "Kind": {
+        "name": "Kind",
+        "options": [
+          {
+            "color": "blue",
+            "name": "Tactic"
+          },
+          {
+            "color": "orange",
+            "name": "Coach call"
+          }
+        ],
+        "type": "select"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Name": {
+        "name": "Name",
+        "type": "title"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      },
+      "When available": {
+        "name": "When available",
+        "type": "text"
+      }
+    },
+    "views": [
+      {
+        "source_id": "45a57088c27e428eb57d90f4938531e7",
+        "displayProperties": [
+          "Name",
+          "Counters",
+          "Effect",
+          "Kind",
+          "Last verified",
+          "Source",
+          "Systems",
+          "When available"
+        ],
+        "groupBy": {
+          "property": "Kind",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "All",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "fb8c7959fdaa4ad3854327c2c7176184",
+    "title": "Traits & Archetypes",
+    "index": "docs/project/records/traits-archetypes/README.md",
+    "properties": {
+      "Effect": {
+        "name": "Effect",
+        "type": "text"
+      },
+      "How assigned": {
+        "name": "How assigned",
+        "type": "text"
+      },
+      "Kind": {
+        "name": "Kind",
+        "options": [
+          {
+            "color": "blue",
+            "name": "Trait"
+          },
+          {
+            "color": "purple",
+            "name": "Archetype"
+          }
+        ],
+        "type": "select"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Name": {
+        "name": "Name",
+        "type": "title"
+      },
+      "Positions": {
+        "name": "Positions",
+        "type": "text"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Systems": {
+        "name": "Systems",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "476621c79a394975b200ec8ea09761ef",
+        "displayProperties": [
+          "Name",
+          "Effect",
+          "How assigned",
+          "Kind",
+          "Last verified",
+          "Positions",
+          "Source",
+          "Systems"
+        ],
+        "groupBy": {
+          "property": "Kind",
+          "propertyType": "select",
+          "sort": {
+            "type": "manual"
+          }
+        },
+        "name": "All",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "ed3df0ff4e7d42149df2b737dbbbd527",
+    "title": "Tuning Knobs",
+    "index": "docs/project/records/tuning-knobs/README.md",
+    "properties": {
+      "Current value": {
+        "name": "Current value",
+        "type": "text"
+      },
+      "Default": {
+        "name": "Default",
+        "type": "text"
+      },
+      "Experiments": {
+        "name": "Experiments",
+        "type": "relation",
+        "related_records": "docs/project/records/experiments/README.md"
+      },
+      "File path": {
+        "name": "File path",
+        "type": "text"
+      },
+      "Knob": {
+        "name": "Knob",
+        "type": "title"
+      },
+      "Last verified": {
+        "name": "Last verified",
+        "type": "date"
+      },
+      "Range": {
+        "name": "Range",
+        "type": "text"
+      },
+      "Reason": {
+        "name": "Reason",
+        "type": "text"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "System": {
+        "name": "System",
+        "type": "relation",
+        "related_records": "docs/project/records/game-systems/README.md"
+      }
+    },
+    "views": [
+      {
+        "source_id": "35f109b1bc1d40be8e34cb2bc541fb70",
+        "displayProperties": [
+          "Knob",
+          "Current value",
+          "Default",
+          "Experiments",
+          "File path",
+          "Last verified",
+          "Range",
+          "Reason",
+          "Source",
+          "System"
+        ],
+        "name": "All knobs",
+        "type": "table"
+      }
+    ]
+  },
+  {
+    "source_id": "730db4ecb8b74e3080d1e50af64746f5",
+    "title": "Work Items",
+    "index": "docs/project/records/work-items/README.md",
+    "properties": {
+      "AC readiness": {
+        "name": "AC readiness",
+        "options": [
+          {
+            "color": "red",
+            "name": "Missing"
+          },
+          {
+            "color": "orange",
+            "name": "Invalid"
+          },
+          {
+            "color": "green",
+            "name": "Valid"
+          }
+        ],
+        "type": "select"
+      },
+      "Active Run": {
+        "name": "Active Run",
+        "type": "relation",
+        "related_records": "docs/project/records/delivery-runs/README.md"
+      },
+      "Active dispatch ID": {
+        "name": "Active dispatch ID",
+        "type": "text"
+      },
+      "Base branch": {
+        "name": "Base branch",
+        "type": "text"
+      },
+      "Base commit": {
+        "name": "Base commit",
+        "type": "text"
+      },
+      "Blocks": {
+        "name": "Blocks",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "Children": {
+        "name": "Children",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "Cost limit": {
+        "name": "Cost limit",
+        "type": "number"
+      },
+      "Delivery Runs": {
+        "name": "Delivery Runs",
+        "type": "relation",
+        "related_records": "docs/project/records/delivery-runs/README.md"
+      },
+      "Dependencies": {
+        "name": "Dependencies",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "Deployed version": {
+        "name": "Deployed version",
+        "type": "text"
+      },
+      "Due date": {
+        "name": "Due date",
+        "type": "date"
+      },
+      "Environment": {
+        "name": "Environment",
+        "options": [
+          {
+            "color": "gray",
+            "name": "Local"
+          },
+          {
+            "color": "blue",
+            "name": "Preview"
+          },
+          {
+            "color": "green",
+            "name": "Production"
+          }
+        ],
+        "type": "select"
+      },
+      "Executor": {
+        "name": "Executor",
+        "options": [
+          {
+            "color": "purple",
+            "name": "Auto"
+          },
+          {
+            "color": "blue",
+            "name": "Cursor"
+          },
+          {
+            "color": "orange",
+            "name": "Claude"
+          },
+          {
+            "color": "green",
+            "name": "GPT"
+          },
+          {
+            "color": "gray",
+            "name": "Manual"
+          }
+        ],
+        "type": "select"
+      },
+      "Milestone": {
+        "name": "Milestone",
+        "type": "relation",
+        "related_records": "docs/project/records/milestones/README.md"
+      },
+      "Owner": {
+        "name": "Owner",
+        "type": "person"
+      },
+      "Parent": {
+        "name": "Parent",
+        "type": "relation",
+        "related_records": "docs/project/records/work-items/README.md"
+      },
+      "Priority": {
+        "name": "Priority",
+        "options": [
+          {
+            "color": "red",
+            "name": "Critical"
+          },
+          {
+            "color": "orange",
+            "name": "High"
+          },
+          {
+            "color": "yellow",
+            "name": "Medium"
+          },
+          {
+            "color": "gray",
+            "name": "Low"
+          }
+        ],
+        "type": "select"
+      },
+      "Product Documents": {
+        "name": "Product Documents",
+        "type": "relation",
+        "related_records": "docs/project/records/product-documents/README.md"
+      },
+      "Production evidence": {
+        "name": "Production evidence",
+        "type": "url"
+      },
+      "Project": {
+        "name": "Project",
+        "type": "relation",
+        "related_records": "docs/project/records/project-snapshot/nrl-sim.md"
+      },
+      "Pull request": {
+        "name": "Pull request",
+        "type": "url"
+      },
+      "Ready authorized at": {
+        "name": "Ready authorized at",
+        "type": "date"
+      },
+      "Ready authorized by": {
+        "name": "Ready authorized by",
+        "type": "person"
+      },
+      "Retry limit": {
+        "name": "Retry limit",
+        "type": "number"
+      },
+      "Risk": {
+        "name": "Risk",
+        "options": [
+          {
+            "color": "green",
+            "name": "Low"
+          },
+          {
+            "color": "yellow",
+            "name": "Medium"
+          },
+          {
+            "color": "red",
+            "name": "High"
+          }
+        ],
+        "type": "select"
+      },
+      "Source": {
+        "name": "Source",
+        "type": "url"
+      },
+      "Status": {
+        "defaultOption": "Inbox",
+        "groups": {
+          "complete": [
+            {
+              "color": "green",
+              "name": "Done"
+            },
+            {
+              "color": "green",
+              "name": "Cancelled"
+            }
+          ],
+          "in_progress": [
+            {
+              "color": "blue",
+              "name": "In progress"
+            },
+            {
+              "color": "blue",
+              "name": "Verifying"
+            },
+            {
+              "color": "blue",
+              "name": "Deploying"
+            },
+            {
+              "color": "blue",
+              "name": "Blocked"
+            }
+          ],
+          "to_do": [
+            {
+              "color": "gray",
+              "name": "Inbox"
+            },
+            {
+              "color": "gray",
+              "name": "Draft"
+            },
+            {
+              "color": "gray",
+              "name": "Needs input"
+            },
+            {
+              "name": "Ready"
+            }
+          ]
+        },
+        "name": "Status",
+        "type": "status"
+      },
+      "Target milestone": {
+        "name": "Target milestone",
+        "type": "text"
+      },
+      "Technical plan": {
+        "name": "Technical plan",
+        "type": "url"
+      },
+      "Ticket ID": {
+        "name": "Ticket ID",
+        "type": "auto_increment_id"
+      },
+      "Ticket version": {
+        "name": "Ticket version",
+        "type": "text"
+      },
+      "Title": {
+        "name": "Title",
+        "type": "title"
+      },
+      "Type": {
+        "name": "Type",
+        "options": [
+          {
+            "color": "purple",
+            "name": "Epic"
+          },
+          {
+            "color": "blue",
+            "name": "Feature"
+          },
+          {
+            "color": "red",
+            "name": "Bug"
+          },
+          {
+            "color": "gray",
+            "name": "Chore"
+          },
+          {
+            "color": "green",
+            "name": "Research"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "views": [
+      {
+        "source_id": "4110870d4c4481468fa3000c2c61f3ba",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "docs/project/records/project-snapshot/nrl-sim.md"
+              }
+            },
+            {
+              "filters": [
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "Ready"
+                  }
+                },
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "In progress"
+                  }
+                },
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "Verifying"
+                  }
+                },
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "Deploying"
+                  }
+                }
+              ],
+              "operator": "or",
+              "type": "group"
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "displayProperties": [
+          "Title",
+          "Status",
+          "Priority",
+          "Milestone",
+          "Pull request"
+        ],
+        "name": "Current work",
+        "type": "table"
+      },
+      {
+        "source_id": "4110870d4c44816280e1000cb4d2ea7f",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "docs/project/records/project-snapshot/nrl-sim.md"
+              }
+            },
+            {
+              "filters": [
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "Needs input"
+                  }
+                },
+                {
+                  "operator": "status_is",
+                  "property": "Status",
+                  "propertyType": "status",
+                  "type": "property",
+                  "value": {
+                    "type": "is_option",
+                    "value": "Blocked"
+                  }
+                }
+              ],
+              "operator": "or",
+              "type": "group"
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "displayProperties": [
+          "Title",
+          "Status",
+          "Priority",
+          "Owner"
+        ],
+        "name": "Needs attention",
+        "type": "table"
+      },
+      {
+        "source_id": "4c5898d15cd34ce082e5e50dc2fbe308",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact"
+              }
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "cardLayoutMode": "default",
+        "displayProperties": [
+          "Title",
+          "Type",
+          "Priority",
+          "Milestone",
+          "Pull request"
+        ],
+        "fullWidthProperties": [],
+        "groupBy": {
+          "groupBy": "option",
+          "property": "Status",
+          "propertyType": "status",
+          "sort": {
+            "type": "ascending"
+          }
+        },
+        "name": "Board",
+        "type": "board"
+      },
+      {
+        "source_id": "452e9c59dd81486aaeef48b332d89883",
+        "advancedFilter": {
+          "filters": [
+            {
+              "operator": "relation_contains",
+              "property": "Project",
+              "propertyType": "relation",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "docs/project/records/project-snapshot/nrl-sim.md"
+              }
+            },
+            {
+              "operator": "enum_is",
+              "property": "Type",
+              "propertyType": "select",
+              "type": "property",
+              "value": {
+                "type": "exact",
+                "value": "Bug"
+              }
+            }
+          ],
+          "operator": "and",
+          "type": "group"
+        },
+        "displayProperties": [
+          "Title",
+          "Status",
+          "Priority",
+          "Owner",
+          "Pull request"
+        ],
+        "name": "Bugs",
+        "type": "table",
+        "wrapCells": true
+      }
+    ]
+  }
+]

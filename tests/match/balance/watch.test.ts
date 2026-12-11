@@ -90,7 +90,7 @@ describe('try origins', () => {
     const kick = ev(10, 'kick', 'home', 'grubber');
     expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'home', 'scramble')], view()); tryAt(w, 60, 'home', E); })).toEqual({ kick: 1 });
     expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'set-start', 'away')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
-    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'tackle', 'away')], view({ xs: 60 })); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
+    expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'tackle', 'away')], view({ xs: E - 20 })); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
     expect(origin((w) => { w.tick([kick], view()); w.tick([ev(40, 'error', 'home')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
     // The defender spilling the bomb leaves it a kick try for the chasers.
     expect(origin((w) => { w.tick([ev(10, 'kick', 'home', 'bomb')], view()); w.tick([ev(30, 'drop', 'away')], view()); tryAt(w, 50, 'home', E); })).toEqual({ kick: 1 });
@@ -123,7 +123,7 @@ describe('try origins', () => {
     expect(origin((w) => { tackled(w, 'away', E - 2); w.tick([ev(30, 'penalty', 'away')], view()); tryAt(w, 60, 'home', E); })).toEqual({ other: 1 });
   });
   it('measures a drive from the far try line on every field length, not from 100 m', () => {
-    // On 80m a play-the-ball 3 m out at the far end (x 77) is a drive; it was 'other' when the end was taken as 100.
+    // On 80m (or the 60m default) a play-the-ball 3 m out at the far end (x 77, or 57) is a drive; it was 'other' when the end was taken as 100.
     if (FIELD_LENGTH !== 100) {
       expect(origin((w) => { w.tick([ev(10, 'tackle', 'away')], view({ xs: FIELD_LENGTH - 3 })); tryAt(w, 60, 'home', FIELD_LENGTH + 1); })).toEqual({ drive: 1 });
     }

@@ -3,102 +3,140 @@ import { createNewGame, getState, type GameState, type Player, type Position } f
 import { SQUAD_CAP } from '../../src/config';
 import { signingFee } from '../../src/systems/freeagency';
 import { autoPick, LINEUP_SLOTS } from '../../src/systems/lineup';
-import { recruitAffordable, recruitShortlist } from '../../src/ui/recruitShortlist';
+import { fitBarText, recruitAffordable, recruitFit, recruitPools } from '../../src/ui/recruitShortlist';
 
 function player(id: string, position: Position, rating = 60, wage = 100): Player {
-  return { ...getState().squad[0]!, id, name: id, position, age: 25, wage, junior: false,
-    injuredWeeks: 0, suspendedWeeks: 0, traits: [],
+  return { ...getState().squad[0]!, id, name: `Joe ${id}`, position, age: 25, wage, junior: false,
+    injuredWeeks: 0, suspendedWeeks: 0, traits: [], ceilings: {},
     deal: { salary: 1_000, startSeason: 1, endSeason: 1 },
     stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating } };
 }
+/** A squad of one 50-rated man per starting slot, the agents discovered, and plenty in the bank. */
 function state(agents: Player[]): GameState {
   const squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, 50));
-  return { ...getState(), squad, lineup: autoPick(squad), freeAgents: agents, money: 1_000_000 };
+  return { ...getState(), squad, lineup: autoPick(squad), freeAgents: agents, money: 1_000_000,
+    playerPopulation: { ...getState().playerPopulation, shortlistIds: agents.map((p) => p.id) } };
 }
 beforeEach(() => { createNewGame('Test Club', 1); });
 
-describe('recruitShortlist', () => {
-  it('puts the best affordable hooker first when all hookers are missing', () => {
-    const s = state([player('h-low', 'hooker', 40), player('h-best', 'hooker', 55),
-      ...Array.from({ length: 5 }, (_, i) => player(`w${i}`, 'winger', 80 - i))]);
-    s.squad = s.squad.filter((p) => p.position !== 'hooker');
-    s.lineup = autoPick(s.squad);
-    expect(recruitShortlist(s).ids).toEqual(['h-best', 'h-low', 'w0', 'w1']);
+describe('recruitFit: the card fit line', () => {
+  it('starts: names the starter he beats by surname, with the gain and the short position', () => {
+    const s = state([]);
+    const fit = recruitFit(s, player('c', 'centre', 57));
+    expect(fit).toMatchObject({ kind: 'starts', gain: 7, slot: 'centre', his: 57, theirs: 50 });
+    expect(fit.over!.id).toBe('s3');
+    expect(fit.text).toBe('Starts: +7 on s3 at CE');
+    expect(fitBarText(fit)).toBe('Starts ahead of s3: 57 vs 50 at centre');
   });
-  it('counts injured and suspended cover as missing, and two winger slots need two players', () => {
-    const s = state([player('h', 'hooker', 40), ...Array.from({ length: 4 }, (_, i) => player(`w${i}`, 'winger', 80 - i))]);
-    for (const status of ['injuredWeeks', 'suspendedWeeks'] as const) {
-      s.squad.find((p) => p.position === 'hooker')![status] = 2;
-      expect(recruitShortlist(s).ids[0]).toBe('h');
-    }
-    s.squad = s.squad.filter((p) => p.position !== 'winger');
-    expect(recruitShortlist(s).ids[0]).toBe('w0');
+
+  it('starts: of two winger slots he is set against the weaker winger', () => {
+    const s = state([]);
+    s.squad.find((p) => p.id === 's1')!.stats = player('x', 'winger', 45).stats;
+    expect(recruitFit(s, player('w', 'winger', 48))).toMatchObject({ kind: 'starts', gain: 3, over: expect.objectContaining({ id: 's1' }) });
   });
-  it.each(['easy', 'normal', 'hard'] as const)('uses the signing fee itself on %s, and difficulty does not change it', (difficulty) => {
+
+  it('starts: a lock plays his best related slot, at its fit', () => {
+    const fit = recruitFit(state([]), player('l', 'lock', 70));
+    expect(fit.kind).toBe('starts');
+    expect(fit.his).toBe(Math.round(70 * 0.92));
+  });
+
+  it('a tie is no gain: he would not start', () => {
+    const s = state([]);
+    const fit = recruitFit(s, player('c', 'centre', 50));
+    expect(fit.gain).toBe(0);
+    expect(fit.kind).not.toBe('starts');
+  });
+
+  it('grows: 23 and under with a star to grow, and would not start', () => {
+    const young = { ...player('y', 'centre', 40), age: 19, ceilings: player('z', 'centre', 80).stats };
+    const fit = recruitFit(state([]), young);
+    expect(fit.kind).toBe('grows');
+    expect(fit.text).toMatch(/^Grows to ★+½? · depth now$/);
+    expect(fitBarText(fit)).toBe(fit.text);
+    // Starting beats growing.
+    expect(recruitFit(state([]), { ...young, stats: player('q', 'centre', 60).stats }).kind).toBe('starts');
+  });
+
+  it('depth: ranks ahead of someone at his position, counting the squad', () => {
+    const s = state([]);
+    s.squad.push(player('p2', 'prop', 48), player('p3', 'prop', 44), player('p4', 'prop', 40));
+    expect(recruitFit(s, player('n', 'prop', 42)).text).toBe('Depth: 4th prop');
+    // Rated the same as a squad man: the squad man stays ahead.
+    expect(recruitFit(s, player('n', 'prop', 44)).text).toBe('Depth: 4th prop');
+  });
+
+  it("wouldn't start: last at his position adds nothing there", () => {
+    const s = state([]);
+    const fit = recruitFit(s, player('w', 'winger', 30));
+    expect(fit.kind).toBe('bench');
+    expect(fit.text).toBe("Wouldn't start: 3rd winger");
+  });
+
+  it('a position nobody in the squad plays is depth, not nothing', () => {
+    expect(recruitFit(state([]), player('l', 'lock', 20)).text).toBe('Depth: 1st lock');
+  });
+});
+
+describe('recruitPools: Upgrades, Can sign and All', () => {
+  it('Upgrades are the affordable men who would start, biggest gain first; Can sign is everyone affordable', () => {
+    const s = state([player('c', 'centre', 57), player('h', 'hooker', 62), player('w', 'winger', 30),
+      player('dear', 'prop', 90, 100_000)]);
+    s.money = signingFee(s, s.freeAgents[1]!) + 1;
+    const pools = recruitPools(s);
+    expect(pools.upgrades.map((p) => p.id)).toEqual(['h', 'c']);
+    expect(pools.canSign.map((p) => p.id)).toEqual(['h', 'c', 'w']);
+    expect(pools.all.map((p) => p.id)).toEqual(['dear', 'h', 'c', 'w']);
+    expect(pools.pickId).toBe('h');
+    expect(pools.fits.get('w')!.kind).toBe('bench');
+  });
+
+  it('the Coach\'s pick is the biggest affordable gain, then the cheaper fee, then the lower id; none when nobody would start', () => {
+    const s = state([player('z', 'hooker', 60), player('b', 'hooker', 60), player('a', 'hooker', 60), player('old', 'hooker', 60)]);
+    s.freeAgents.find((p) => p.id === 'old')!.age = 33;
+    expect(signingFee(s, s.freeAgents[3]!)).toBeLessThan(signingFee(s, s.freeAgents[0]!));
+    expect(recruitPools(s).pickId).toBe('old');
+    s.freeAgents[3]!.age = 25;
+    expect(recruitPools(s).pickId).toBe('a');
+    expect(recruitPools({ ...s, freeAgents: [player('slow', 'hooker', 30)], playerPopulation: { ...s.playerPopulation, shortlistIds: ['slow'] } }).pickId).toBeNull();
+  });
+
+  it.each(['easy', 'normal', 'hard'] as const)('affordability is the signing fee itself on %s', (difficulty) => {
     const s = state(Array.from({ length: 5 }, (_, i) => player(`a${i}`, 'hooker', 60, 1000)));
     s.settings = { ...s.settings, difficulty };
     const p = s.freeAgents[0]!;
     s.money = signingFee(s, p);
     expect(recruitAffordable(s, p)).toBe(true);
-    expect(recruitShortlist(s).pickId).not.toBeNull();
+    expect(recruitPools(s).canSign.map((x) => x.id)).toContain(p.id);
     s.money -= 1;
     expect(recruitAffordable(s, p)).toBe(false);
-    expect(recruitShortlist(s).pickId).toBeNull();
+    expect(recruitPools(s).canSign.map((x) => x.id)).not.toContain(p.id);
   });
-  it('reserves at most one slot for the highest rated near-reach star; the rest are affordable', () => {
-    const s = state([player('star', 'hooker', 90, 10000), player('other', 'prop', 80, 10000),
-      ...Array.from({ length: 4 }, (_, i) => player(`cheap${i}`, 'hooker', 40, 100))]);
-    s.money = signingFee(s, s.freeAgents[0]!) / 1.4;
-    const result = recruitShortlist(s);
-    expect(result.ids).toHaveLength(4);
-    expect(result.reachId).toBe('star');
-    expect(result.ids.filter((id) => !recruitAffordable(s, s.freeAgents.find((p) => p.id === id)!))).toEqual(['star']);
-    s.money = signingFee(s, s.freeAgents[0]!) / 1.5;
-    expect(recruitShortlist(s).reachId).not.toBe('star');
-  });
-  it('chooses improvement over current starter, then cheaper fee, then lower id', () => {
-    const s = state([player('h', 'hooker', 60), player('w', 'winger', 80),
-      player('z', 'prop', 40), player('y', 'prop', 40), player('x', 'prop', 40)]);
-    s.squad.find((p) => p.position === 'hooker')!.stats = player('weak', 'hooker', 20).stats;
-    s.squad.filter((p) => p.position === 'winger').forEach((p) => { p.stats = player('strong', 'winger', 79).stats; });
-    expect(recruitShortlist(s).pickId).toBe('h');
-    s.freeAgents = [player('z', 'hooker', 60), player('b', 'hooker', 60), player('a', 'hooker', 60),
-      player('old', 'hooker', 60), player('filler', 'prop', 40)];
-    s.freeAgents.find((p) => p.id === 'old')!.age = 33;
-    expect(signingFee(s, s.freeAgents[3]!)).toBeLessThan(signingFee(s, s.freeAgents[0]!));
-    expect(recruitShortlist(s).pickId).toBe('old');
-    s.freeAgents[3]!.age = 25;
-    expect(recruitShortlist(s).pickId).toBe('a');
-  });
-  it('shows all agents below five, even unaffordable ones, with a pick if possible', () => {
-    const s = state([player('a', 'hooker', 60, 100000), player('b', 'prop', 50)]);
-    s.money = signingFee(s, s.freeAgents[1]!) + 800;
-    expect(recruitShortlist(s)).toEqual({ ids: ['a', 'b'], pickId: 'b', reachId: null });
-    expect(recruitShortlist({ ...s, freeAgents: [] })).toEqual({ ids: [], pickId: null, reachId: null });
-  });
-  it('returns no advice for a full squad or a bank too small for any fee', () => {
-    const s = state(Array.from({ length: 5 }, (_, i) => player(`a${i}`, 'hooker')));
+
+  it('a full squad or an empty bank can sign no one, and All still lists the pool', () => {
+    const s = state(Array.from({ length: 5 }, (_, i) => player(`a${i}`, 'hooker', 80)));
     s.squad = Array.from({ length: SQUAD_CAP }, (_, i) => player(`s${i}`, 'hooker'));
-    expect(recruitShortlist(s)).toEqual({ ids: [], pickId: null, reachId: null });
-    s.squad = [];
+    expect(recruitPools(s)).toMatchObject({ upgrades: [], canSign: [], pickId: null });
+    expect(recruitPools(s).all).toHaveLength(5);
+    s.squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, 50));
     s.money = 0;
-    expect(recruitShortlist(s)).toEqual({ ids: [], pickId: null, reachId: null });
+    expect(recruitPools(s)).toMatchObject({ upgrades: [], canSign: [], pickId: null });
   });
+
   it('is deterministic and never mutates the state or its arrays', () => {
     const s = getState();
     const before = structuredClone(s);
-    const first = recruitShortlist(s);
-    expect(recruitShortlist(s)).toEqual(first);
+    const first = recruitPools(s);
+    expect(recruitPools(s)).toEqual(first);
     expect(s).toEqual(before);
-    expect(first.ids).toHaveLength(4);
   });
 });
 
-it('advises only scouted people, while pinning the coach’s unsigned alumni and juniors', () => {
+it('lists only scouted people, while pinning the coach’s unsigned alumni and juniors', () => {
   const s = getState();
   const [scouted, junior, alumni] = s.freeAgents;
   s.playerPopulation.shortlistIds = [scouted!.id];
   s.freeAgents[1] = { ...junior!, junior: true };
   s.freeAgents[2] = { ...alumni!, departed: true };
-  expect(new Set(recruitShortlist(s).ids)).toEqual(new Set([scouted!.id, junior!.id, alumni!.id]));
+  expect(new Set(recruitPools(s).all.map((p) => p.id))).toEqual(new Set([scouted!.id, junior!.id, alumni!.id]));
 });

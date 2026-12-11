@@ -54,7 +54,7 @@ poses.
 | **Speed** | Top (sprint) speed, acceleration, chase, the burst after a break |
 | **Strength** | Winning contact both ways: busting, driving back, holding |
 | **Skill** | Execution: passing, catching, offloading, kicking accuracy, footwork |
-| **Footy IQ** | Decisions: when to pass or kick, running the right line, defensive positioning and intercept angles, cover defence |
+| **Footy IQ** | Decisions: when to pass or kick, running the right line, defensive positioning and intercept angles, cover defence; a low footy IQ (or tired) line defender can be caught ball-watching when the ball goes to his man (#1203, §5.2) |
 | **Stamina** | How fast fatigue sets in (§8); tired players lose speed and contest odds. With F2, also how long a player can sprint and how fast he gets his gas back (§8.2) |
 
 Derived (not stored): **Footwork** = (Speed + Skill) / 2 for steps; **Defence** =
@@ -273,6 +273,43 @@ for both sides, with preset weights, manual inputs, coach calls and set plays st
 their usual order. `lastTackle.scoreClock.on:0` keeps the previous final-tackle leans.
 Live-match recovery uses engine revision 18.
 
+**Chasing late (#651, the chasing half) — on (`chase.on` 1, engine revision 30).** A side behind in the second half with 90 s or
+less left is *chasing* (golden point is level, so nobody chases there). How hard is one
+level from 0 to 1 (`chaseLevel`, `chase.ts`): the scores it needs (the deficit over a
+converted try's 6, rounded up) × 30 s each, over the seconds left, at most 1, and up to half
+as much again from deep in its own half (nothing from halfway, all of it at its own line,
+measured against the real field's length). Two behind with 70 s to go is about 0.4; ten
+behind with 40 s is everything. While a side chases, scaled by the level:
+
+- **Chip and chase from anywhere.** Its halfback or five-eighth, with the ball before the
+  last tackle, chips over the line on one roll a catch (30% × level), deep in his own half
+  too. With a defender under it, he or the other half still comes up with it 40% of
+  the time (the set-play chip's regather).
+- **Throw it about.** More passes when engaged (+0.1), more offloads (+0.8 on the plan's
+  offload multiplier, so a Tight side offloads too) and more width (+0.25).
+- **No long kick on the last.** The run and pass weights × (1 + level); a kick is a bomb,
+  cross-field kick, grubber or chip (chip weight +0.6 × level), never the territory punt,
+  so no touch-finder or 40/20. No early territory kick on the second-last.
+- **Short kick-offs** after conceding (level × 100%), with the Short kick-off's own
+  regather odds.
+- **A tap, not a goal that can't win it.** A penalty goal that would still leave it
+  behind is a tap and go; one that levels or wins it is still taken. Its captain reads a
+  quick tap on a defence 2 m less far back × level.
+
+The first time a side goes into the chase the commentary says so and CHASING! pops over
+its halfback; again only if it stops chasing and starts again. The same read applies to
+both sides, the player's included, exactly as the first slice's last-tackle lean does: the
+player's coach calls, lab control inputs and set plays come first (an attack call in force
+means no chase chip and no plan lean; a kick-off call is taken as called; Take the two
+overrules the tap). New rolls (the chip, its regather, the short kick-off) are drawn only
+while a side chases, so a match in which nobody chases is the match as before;
+`chase.on:0` turns it all off. Protecting a lead late and level-late play are unchanged
+beyond the first slice and the field-goal rule: a later PR. Numbers: tuning reference §6.
+It is on: over 1000 seeds a row, lead changes, close finishes, last-minute deciders and the
+winner's biggest deficit held within luck, with more kicks, offloads and completed sets
+(run `20261210-045805-651-chasing-late-final`); the standard run lost no §7 mark
+(`20261210-050228-standard`). Tuning reference §6 has the numbers.
+
 | Kick | When the AI chooses it | Resolution |
 |---|---|---|
 | **Territory** (long) | Beyond 50 m (85%), or 40–50 m (20%) | Distance from Boot and wind. The kicker looks for space across from a fullback who has shaded to one side. The chase sets the line |
@@ -280,7 +317,7 @@ Live-match recovery uses engine revision 18.
 | **Cross-field** | 40–50 m (30%), 22–40 m (35%), inside 22 m (30%) | Peak 13 m, to the far winger, 2 m short of the line; winger vs winger under it |
 | **Grubber** | 22–40 m (20%), inside 22 m (50%) | From inside 16 m, skids about 3 m into the in-goal; from further out, about 8 m short of the line, aimed at a winger's lane pulled back toward the kicker. The wingers start their run on the second-last. A try or a repeat set sometimes; usually the defence gets it |
 | **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own |
-| **40/20** | Inside own 40, last tackle: 8% of kickers, +20% a level of Big Boot or Playmaker | *Implemented in BAK-207 2d:* lands 26 m out, 3 m in from touch and rolls on; out inside their 20 after a bounce → **40/20!**, a tap restart for the kicking side 10 m in from touch |
+| **40/20** | Inside own 40, last tackle: 8% of kickers, +20% a level of Big Boot or Playmaker | *Implemented in BAK-207 2d:* lands 26 m out, 3 m in from touch and rolls on; out inside their 20 after a bounce → **40/20!**, a tap restart for the kicking side 10 m in from touch. The 40, the 20 and the landing spot are marked lines, scaled with the field (`lineM`, 10 Dec 2026): on the 60 m default it is kicked from 36 m or more out, lands 15.6 m out and must go out inside 12 m |
 | **Touch-finder** | Territory kick from deep: own 20 60%, own half 50%, midfield 35%, attacking half 15% | *Implemented in BAK-207 2d:* aims to land 4 m in from the nearer touchline (± 5 m × Boot), rolls 9–13 m for the line; out on the full → the other side's play-the-ball level with the kick |
 | **Field goal** | Last 3 minutes, his side level or a point behind, inside 30 m, tackle 3 or later | *Implemented in BAK-207 2c:* a drop kick, odds by angle, distance, Skill and Boot; charge-down 8%; a miss is a 20 m restart |
 | **Conversion** | After every try | *Implemented in BAK-207 2c:* a Nines drop kick in line with the try, from where the posts look widest; GOAL! / MISSED! |
@@ -591,6 +628,33 @@ Two #322 options are built and measured but ship off: a Slide response to Expans
 grows only when the Slide line out-fits the backs, and a Compressed edge bust that reads the
 carrier's Speed over his tackler's (tuning §32, §34).
 
+### Ball-watching (#1203)
+
+When the ball goes to his man (an attacker catches an ordinary pass in open play;
+not a kick, an offload, a set play or a carry the coach is steering), the line
+defender marking him can be caught **ball-watching** (spec
+`docs/specs/1203-ball-watching.md`). His marker is the free line defender ahead of
+him nearest across the field, within 6 m: on his feet, not on his way back onside,
+not just beaten, not the fullback and not a marker still held at the ruck. Nobody
+in reach, nothing drawn; one man at a time. His **shortfall** is
+`clamp((iqSafe − footyIQ) / iqSpan + tired × tiredness, 0, 1)`: 0 at footy IQ 70 on
+fresh legs, 1 at footy IQ 30, and tired legs read like a duller head. His chance is
+`chance × shortfall²`, so a footy IQ 60 man has a sixteenth of a footy IQ 30 man's.
+One draw, from its own stream seeded from the match seed.
+
+While he is caught (up to 2 s from the catch, scaled by the shortfall) he comes up
+with the line but has drifted up to 4 m toward where the pass came from, off his
+man; the hole is where he stood at the catch. The line still counts him as on his
+man, so nobody is sent across in his place, and he makes no tackle (nor reads a lead
+runner) until the lapse ends. The carrier runs straight at the hole, at full pace, and backs
+himself (no pass or dummy at the line, no link pass in an open-side shift, no shift
+on the last) until he is level with the man. When he gets
+level within 4 m of the hole the man is caught out: BALL WATCHING!. The break itself
+goes through the ordinary carry, step and tackle contest; a lapse adds no bust
+chance of its own. It ends early if the carrier passes or loses the ball, or at a
+tackle or stoppage. On by default; `lapse.on: 0` turns it off, and with it off
+nothing is drawn and every match is as it was before it. Tuning: Ball-watching.
+
 ### 5.3 Who plays what
 Rivals' styles follow from the nine they field (N11, tuning reference §28): a half with Big
 Boot or Playmaker kicks and chases, quick backs go Expansive, a heavy pack grinds, a
@@ -638,6 +702,7 @@ for his first contact. Contact and grounding still use the live contest rules.
 | Try | existing banner (#82) | scorer's traits listed |
 | Wrestle (§8.1) | bar over the carrier: fight left, green → yellow → red, a pip per man on him | BROKE FREE! on a late bust |
 | Quick play-the-ball / legs gone | QUICK PTB! · COOKED! | slow rucks are commentary only |
+| Ball-watching (#1203) | BALL WATCHING! + the defender's surname, over him, when a carrier gets level with him at the hole he left | commentary names him; the start of the lapse is in the lab's event feed only |
 
 The commentary ticker gets a line for every pop-up, naming players. The lab shows an
 **event feed** and a **per-5-minute stats strip** (tackles, breaks, offloads, errors,
@@ -945,6 +1010,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | F | Fatigue and the wrestle — *shipped* | §8 |
 | F2 | Sprint and gas; legs as their ceiling — *shipped* (half-time shipped with BAK-207 2a, the bench with 2b) | §8.2 |
 | F2+ | Sprint follow-ups (kick chase, line speed on cruise, lab legs bar, stamina knobs) — *shipped* (N9.3) | §8.2, §11 |
+| N9.4 | Golden point: level at full time, 4 more minutes and the next score wins, in finals and knockouts and (since December 2026, #1202) every league round — *shipped*. A league round still level is a draw, a point each on the ladder; a final still level goes to the higher seed (or the saved tie draw) as before. Trials and exhibitions play none and can end level. On the cheap sim a level league round goes by a field goal to the side ahead before rounding (exactly equal stays a draw). Tuning §26, §24 | — |
 | #656 | Dummy-half darts against tired markers and a slower advance for a tired line. Tuning §10 | §8 |
 | N13.5 | A side's plan can change at half-time and after a try, by a rule the match opts into — *shipped* (off unless a side is named; N14 wires the rivals). Tuning §30 | §5 |
 | #649.1 | The weighted receiver: the pass goes to one of the near-best options by weight, not always the best — *awaiting lab sign-off*. Tuning §5 | §4.2 |
@@ -956,6 +1022,8 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
+| #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *on (`chase.on` 1, engine revision 30); runs `20261210-045805-651-chasing-late-final`, `20261210-050228-standard`*. Tuning §6 | §4.4 |
+| #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

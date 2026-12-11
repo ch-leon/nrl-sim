@@ -2,8 +2,7 @@
 
 A Labs test for [#846](https://github.com/ch-leon/nrl-sim/issues/846), 26 November 2026.
 It asks one question: is picking a card after every League match fun? It is off by
-default and cheap to remove. Design background: Notion page "NRL Sim — Cards,
-collections and branching careers", section 24, as cut down on 26 Nov 2026.
+default and cheap to remove. See section 24 of the [Cards design record](../project/records/product-documents/cards-collections-and-branching-careers.md) for the design as cut down on 26 Nov 2026.
 
 ## Turning it on
 

@@ -21,3 +21,8 @@ e2e-output/
 docs/screenshots/*
 !docs/screenshots/18/
 !docs/screenshots/broadcast-quiet/
+
+# Signing keys are never committed (#940): the Play upload key lives in repo secrets.
+*.jks
+*.keystore
+upload-key-credentials.txt

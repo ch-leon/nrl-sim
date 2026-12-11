@@ -160,7 +160,7 @@ export abstract class LivePositioning extends LiveScrums {
     }
     const cover = this.fullback(other(carrier.side));
     const available = (d: Player) => d !== cover && this.onField(d) && !this.locked(d) && d.subFor === null
-      && this.tick >= d.cooldownUntil && !committed.includes(d) && !markers.includes(d) && this.retreatLine(d) === null
+      && this.tick >= d.cooldownUntil && !this.lapsed(d) && !committed.includes(d) && !markers.includes(d) && this.retreatLine(d) === null
       && (d.body.pos.x - lead.body.pos.x) * this.dir >= 0 && dist(d.body.pos, carrier.body.pos) > LIVE.tackleReach;
     let defender: Player | undefined;
     if (shape.leadRead) {
@@ -433,13 +433,17 @@ export abstract class LivePositioning extends LiveScrums {
     }
     // A kick in the air: the kicker and his two nearest chase it; the receiving
     // side gets a second man under it beside the nominated catcher.
-    const kickUp = flight && flight.via === 'kick' && !looseAt && !this.kickoffUp ? flight : null;
+    const shortKickoff = this.kickoffUp && this.kickoffPlay?.call === 'kickoff-short' ? this.kickoffPlay : null;
+    const kickUp = flight && flight.via === 'kick' && !looseAt && (!this.kickoffUp || shortKickoff) ? flight : null;
     const kickChasers = new Set<Player>();
     // An attacking kick (bomb, grubber, chip, cross-field) is chased flat out; a territory kick at cruise (N9.3).
     const attackingKick = this.kickInAir !== null && this.kickInAir !== 'long';
-    const chaseSprint = attackingKick || LIVE.territoryChaseSprint > 0;
+    const chaseSprint = !!shortKickoff || attackingKick || LIVE.territoryChaseSprint > 0;
     let kickingSide: Side | null = null;
-    if (kickUp) {
+    if (kickUp && shortKickoff) {
+      kickingSide = shortKickoff.side;
+      for (const i of shortKickoff.chasers) kickChasers.add(this.players[i]!);
+    } else if (kickUp) {
       const kicker = this.players[this.lastKicker];
       kickingSide = kicker ? kicker.side : def;
       const chase = this.side(kickingSide).filter((p) => !this.locked(p)).sort((a, b) => dist(a.body.pos, kickUp.to) - dist(b.body.pos, kickUp.to));
@@ -514,13 +518,15 @@ export abstract class LivePositioning extends LiveScrums {
           p.wantsSprint = true;
         } else if (ph.kind === 'play') {
           const posts = this.chargingPosts(p) ? postsFor(this.dir, FIELD_LENGTH, MID_Y) : null;
-          p.target = posts ?? kickReturn?.target ?? this.centreCarryTarget(p)
+          // Ball-watching (#1203): his marker has switched off, so he runs at the hole until he is level with him.
+          const lapseRun = posts || kickReturn?.target ? null : this.lapseRun(p);
+          p.target = posts ?? kickReturn?.target ?? lapseRun ?? this.centreCarryTarget(p)
             ?? gapTarget(p.body.pos, this.dir, this.side(def)
               .filter((d) => !this.locked(d) && (!this.retreat?.tap || this.retreatLine(d) === null))
               .map((d) => d.body.pos));
           p.through = true;
           // Space ahead, just beaten a man, or through the line: go.
-          p.wantsSprint = posts !== null || this.tick < p.burstUntil || broken || this.laneClear(p);
+          p.wantsSprint = posts !== null || lapseRun !== null || this.tick < p.burstUntil || broken || this.laneClear(p);
         } else p.target = { ...p.body.pos };
       } else if (p === receiver) {
         const sweep = shape?.secondPass?.supportTo;
@@ -637,6 +643,7 @@ export abstract class LivePositioning extends LiveScrums {
     const leadRead = ph.kind === 'play' && carrier && shape
       ? this.readLead(shape, carrier, defenders, committed, markers, broken) : null;
     const corner = ph.kind === 'play' && carrier ? this.cornerCover(carrier, defenders) : null;
+    const watching = this.lapse && this.lapseHolds() ? this.lapse : null;
     for (const p of defenders) {
       const role = ROLES[p.slot]!;
       p.through = false;
@@ -655,7 +662,7 @@ export abstract class LivePositioning extends LiveScrums {
         // Follow the runner for a beat. He can still tackle if the carrier is within reach.
         p.target = dummy.target;
         p.wantsSprint = false;
-      } else if ((p === corner || committed.includes(p)) && target) {
+      } else if ((p === corner || committed.includes(p)) && target && !(watching && p === watching.defender)) {
         // Cut the angle: meet him where he's going, not where he is (in a wrestle, straight in to help).
         p.target = clampToGround(intercept(p.body.pos, p.body.maxSpeed, target.body.pos, target.body.vel), 0.5);
         p.through = true;
@@ -688,7 +695,12 @@ export abstract class LivePositioning extends LiveScrums {
         const expansive = this.tactics[atk].attack === 'expansive' ? slide : 0;
         const lane = clamp(role.lane + (anchor.y - MID_Y) * Math.min(1, (role.defPull ?? role.pull) * dplan.pull + expansive)
           + (MID_Y - role.lane) * compressed, 1.5, 66.5);
-        const y = lane + (this.mark.y - lane) * compression;
+        let y = lane + (this.mark.y - lane) * compression;
+        if (watching && p === watching.defender) {
+          // Ball-watching (#1203): he comes up with the line but has drifted toward where the pass came from, off his man.
+          const toBall = watching.towardY - y;
+          y += Math.sign(toBall) * Math.min(watching.shadeM, Math.abs(toBall));
+        }
         const depth = role.name === 'winger'
           ? (this.lastPlay ? LIVE.fullbackLastM : LIVE.fullbackDeepM) * coverDepth - LIVE.fullbackDeepM * rushDepth : 0;
         p.target = { x: clamp(this.lineX + this.dir * depth, -8, FIELD_LENGTH + 8), y };

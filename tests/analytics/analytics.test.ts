@@ -19,7 +19,7 @@ import type { CaptureResult } from 'posthog-js/dist/module.slim';
 const TOKEN = 'phc_TESTtoken0123456789abcdef';
 const PROD: AnalyticsEnv = { DEV: false, MODE: 'production', VITE_POSTHOG_KEY: TOKEN };
 const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false };
-const CONTEXT = { app_build: '2026-11-07 abc1234', platform: 'web' };
+const CONTEXT = { app_build: '2026-11-07 abc1234', platform: 'web', app_env: 'dev' };
 
 describe('when analytics may run (config.ts)', () => {
   it('runs only in a production build with a public project token, on PostHog EU', () => {
@@ -283,7 +283,7 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     track('career_started', { difficulty: 'hard', coachName: 'Leon' } as never);
     track('popup_clicked', { popup_id: 'Free text here' });
     expect(sent).toHaveLength(1);
-    expect(Object.keys(sent[0]!.props).sort()).toEqual(['app_build', 'difficulty', 'platform']);
+    expect(Object.keys(sent[0]!.props).sort()).toEqual(['app_build', 'app_env', 'difficulty', 'platform']);
   });
 });
 
@@ -330,7 +330,7 @@ describe('the career events (gameEvents.ts)', () => {
       ['match_finished', 'win'],
       ['season_finished', null],
     ]);
-    expect(sent[1]!.props).toEqual({ result: 'win', difficulty: 'hard', app_build: expect.any(String), platform: 'web' });
+    expect(sent[1]!.props).toEqual({ result: 'win', difficulty: 'hard', app_build: expect.any(String), platform: 'web', app_env: 'local' });
     __resetAnalytics();
   });
 

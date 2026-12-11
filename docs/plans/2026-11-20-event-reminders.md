@@ -44,7 +44,7 @@ priority. No reward, calendar or save-schema changes belong in this slice.
 4. Exercise production UI flows in WebKit at phone and Larger text sizes:
    home discovery, booking, review without advancing, intentional skip, dynamic
    status changes and missed-entry copy. Keep existing journey assertions.
-5. Update the hub and readable Notion guide. Independently review the final diff
+5. Update the hub and [readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md). Independently review the final diff
    with Claude Code, fix findings, run required CI and full QA, and verify the
    deployed build. Keep screenshots in artifacts, not Git.
 

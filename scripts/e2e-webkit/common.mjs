@@ -4,11 +4,12 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * This probe measures other screens, so every page closes the card as it opens.
+ * Probes using this helper close that card and take the default kick at restarts.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
+    document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
   }).observe(document, { childList: true, subtree: true });
 }
 
@@ -18,6 +19,14 @@ export function closeWeekSummary() {
  */
 export function buildListView() {
   if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
+}
+
+/**
+ * An init script: Recruit opens in List for a walk that signs from, or reads, the List rows
+ * (docs/specs/recruit-redesign.md made Cards the default). Only when the coach has not picked.
+ */
+export function recruitListView() {
+  if (!localStorage.getItem('nrlsim.recruitView')) localStorage.setItem('nrlsim.recruitView', 'list');
 }
 
 /**
@@ -215,6 +224,13 @@ export const NO_INSETS = { l: 0, t: 0, r: 0, b: 0 };
  * after the tap means it has not gone, so tap once more.
  */
 export async function skipFromPill(page) {
+  // The required restart choice covers the pill; its menu offers the same skip.
+  const restartMenu = page.getByRole('button', { name: 'Match menu', exact: true });
+  if (await restartMenu.isVisible()) {
+    await restartMenu.tap();
+    await page.locator('.nrl-mo-sheet [data-skip]').tap();
+    return;
+  }
   const skip = page.locator('.nrl-mo-controls [data-skip-pill]');
   const armed = page.locator('[data-skip-pill][data-armed]');
   await skip.tap();

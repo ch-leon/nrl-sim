@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, NO_INSETS, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -71,6 +71,7 @@ export async function runLargeTextTargets(browser) {
         viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
       });
       await ctx.addInitScript(closeWeekSummary);
+      await ctx.addInitScript(recruitListView); // signs from the Recruit List rows
       const page = await ctx.newPage();
       page.setDefaultTimeout(10000);
       page.on('pageerror', (e) => report.errors.push(`pageerror (${size}): ${e.message}`));
@@ -176,8 +177,27 @@ export async function runLargeTextTargets(browser) {
         await step(`header-${id}`, async (rec) => {
           await home();
           await openNav(page, id);
-          await page.waitForSelector(`.nrl-screen-region[data-screen-key="${id}"] .nrl-screen-head`);
+          // Recruit's header is its own two rows (filter and gauges; lists and tools) with no line.
+          const headSel = id === 'recruit' ? '.nrl-recruit-head' : '.nrl-screen-head';
+          await page.waitForSelector(`.nrl-screen-region[data-screen-key="${id}"] ${headSel}`);
           await page.waitForTimeout(250);
+          if (id === 'recruit') {
+            const r = await page.evaluate(() => {
+              const head = document.querySelector('.nrl-screen-region .nrl-recruit-head');
+              const hr = head.getBoundingClientRect();
+              const out = [];
+              if (head.scrollWidth > head.clientWidth + 1) out.push(`the header scrolls sideways (${head.scrollWidth} > ${head.clientWidth})`);
+              for (const b of head.querySelectorAll('button')) {
+                const r = b.getBoundingClientRect();
+                if (!r.width) continue;
+                if (r.right > hr.right + 1 || r.left < hr.left - 1) out.push(`"${b.textContent.trim().slice(0, 16)}" runs past the header`);
+              }
+              if (head.querySelector('.nrl-recruit-sub, .nrl-screen-sub')) out.push('a sub line is back');
+              return { out, note: `${head.querySelectorAll('.nrl-recruit-row').length} rows, ${Math.round(hr.height)}px` };
+            });
+            rec.notes.push(r.note);
+            return r.out;
+          }
           const r = await page.evaluate(() => {
             const head = document.querySelector('.nrl-screen-region .nrl-screen-head');
             const sub = head.querySelector('.nrl-screen-sub');

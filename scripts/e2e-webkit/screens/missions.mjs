@@ -239,6 +239,15 @@ function clearOfHeads(page, row) {
   }, row);
 }
 
+/**
+ * Wait for `row`'s sheet to finish rising (dom.ts nrl-sheet-up: 12px over 180ms). WebKit gives
+ * each getBoundingClientRect the sheet's place at that instant, not one place for the whole
+ * script, so two rects read a few milliseconds apart on a rising sheet disagree: the row and
+ * the one after it, read later and so higher, looked 1px into each other on a slow runner.
+ */
+const landed = (page, row) => page.evaluate((row) =>
+  Promise.all((document.querySelector(row)?.closest('.nrl-screen-region')?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))), row);
+
 /** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
 const toasts = (page, show) => page.evaluate((show) => {
   document.getElementById('e2e-no-toasts')?.remove();
@@ -519,6 +528,7 @@ export async function runMissions(browser) {
         await openNav(page, 'squad');
         await toasts(page, false);
         const row = `[data-mission-absence="${id}"]`;
+        await landed(page, row); // the rects below are compared with each other: none while the sheet moves
         const placed = await clearOfHeads(page, row);
         const tag = `${at} ${size} squad row (${where}${long ? ', long name' : ''})`;
         if (!placed.ok) rec.problems.push(`${tag}: ${placed.why}`);

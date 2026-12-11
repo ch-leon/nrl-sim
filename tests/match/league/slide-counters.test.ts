@@ -3,6 +3,7 @@ import { COUNTERS, slideCounter } from '../../../src/match/league/counters';
 import { highBall, grubberRace } from '../../../src/match/league/kickContest';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { LiveSim } from '../../../src/match/league/live';
+import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { type AttackPreset, type DefencePreset } from '../../../src/match/league/presets';
@@ -28,11 +29,14 @@ class SlideSim extends LiveSim {
   targets(lastPlay = false, tackles = 0) {
     this.lastPlay = lastPlay; this.tackles = tackles;
     this.phase = { kind: 'play' };
-    this.attacking = 'home'; this.dir = 1; this.lineX = 60;
+    // Staged on the 80m field; on another length everything moves with the far try line
+    // (on the 60m default the line is at 40), so the deep men have room behind it.
+    const d = FIELD_LENGTH - 80;
+    this.attacking = 'home'; this.dir = 1; this.lineX = 60 + d;
     this.ball = { kind: 'held', by: 5 };
-    this.players[5]!.body.pos = { x: 40, y: 15 };
-    for (const p of this.players.filter((p) => p.side === 'away')) p.body.pos.x = 80;
-    for (const slot of [4, 5]) this.players[9 + slot]!.body.pos = { x: 43, y: 15 };
+    this.players[5]!.body.pos = { x: 40 + d, y: 15 };
+    for (const p of this.players.filter((p) => p.side === 'away')) p.body.pos.x = 80 + d;
+    for (const slot of [4, 5]) this.players[9 + slot]!.body.pos = { x: 43 + d, y: 15 };
     this.assignTargets();
     return this.players.filter((p) => p.side === 'away').map((p) => ({ ...p.target }));
   }

@@ -11,6 +11,7 @@
 
 import type { Difficulty } from '../config';
 import { APP_PLATFORMS, type AppPlatform } from '../platform';
+import { APP_ENVS, type AppEnv } from './appEnv';
 
 /** The dock's five tabs, by what the player reads on them (nav.ts's ids map onto these). */
 export const DOCK_TABS = ['club', 'squad', 'league', 'build', 'office'] as const;
@@ -36,6 +37,8 @@ export type EventName = keyof EventProps;
 export interface EventContext {
   app_build: string;
   platform: AppPlatform;
+  /** Which deployment: prod, dev, pages, android-test, android-play or local (appEnv.ts). */
+  app_env: AppEnv;
 }
 
 type Check = (v: unknown) => boolean;
@@ -60,6 +63,7 @@ const SCHEMA: { [K in EventName]: { [P in keyof EventProps[K]]-?: Check } } = {
 const CONTEXT: { [P in keyof EventContext]-?: Check } = {
   app_build: (v) => typeof v === 'string' && /^[0-9a-z -]{1,32}$/.test(v),
   platform: oneOf(...APP_PLATFORMS),
+  app_env: oneOf(...APP_ENVS),
 };
 
 export const EVENT_NAMES = Object.keys(SCHEMA) as EventName[];

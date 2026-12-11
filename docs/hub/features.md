@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 What's in the game, with the PR that added each.
 
@@ -69,6 +69,44 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
+
+- **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**; privacy contact support@straightcooked.com) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
+  footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
+  and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are
+  squeezed up, 6m apart, and the 40/20 is back on (kick it from behind your 40, find touch
+  inside their 20). A ball that goes dead restarts on the 20. Developer settings ›
+  Experiments still offers 100m and 80m; a browser that picked 100m keeps it.
+- **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
+  the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
+  wide, the kick-off goes short, and they tap and run rather than take a two that won't
+  catch them. The commentary tells you when someone's chasing. Your side does it too,
+  unless you have a call on, which always wins.
+
+- **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
+  defender in the line can be caught watching the pass: he drifts in toward where it came
+  from, off his man; his mates still think he has his man, and he can't make a tackle
+  until he wakes up. The carrier runs straight at
+  the hole; get level with him there and BALL WATCHING! goes up over him and the commentator
+  names him. To watch a match without it, turn it off in the lab (`#lab?knobs=lapse.on:0`).
+  ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
+
+- **Golden point in every league round.** A league match level at full time now plays four
+  minutes of golden point, next score wins, as finals already did. Still level after that, it's
+  a draw and a point each. Rival-v-rival league results settle level scores the same way, so
+  draws are rare right across the ladder. Trials can still end level, and only finals carry
+  the FINAL tag.
+
+- **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
+  who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
+  beside it with their counts, under a two-row header with cap room and squad gauges. Every
+  card says where he fits ("Starts: +7 on Brady at CE", "Depth: 4th prop"), and the fee and
+  wage are labelled. Picking a card swaps the dock for a sign bar; signing stamps the card,
+  counts the cash down and flies it into the Squad tab, with Undo. Out-of-reach players in
+  All say how far off they are. The Shortlist is gone; List view keeps working.
+  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [spec](../specs/recruit-redesign.md))
 
 - **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
 
@@ -412,7 +450,7 @@ What's in the game, with the PR that added each.
 
 - **Stable challenge controls** ([PR #750](https://github.com/ch-leon/nrl-sim/pull/750)): entry, booking, coaching and result dialogs keep a bounded height so notifications cannot move Confirm or Back to club away from your aim. Long details scroll inside the card. [Verification](../status/2026-11-individual-challenges.md)
 
-- **Big Mick’s Break the Line.** Send one player to the Week 6 Showground contest and pick their move in each carry and tackle. The player misses that club fixture and returns before Week 7 with development. A title adds $8,000, a personal honour and permanent club access to the harder Week 14 Invitational. Its title pays $16,000. League shows booking windows, cover and earned and paid rewards. [Rules and Notion guide](../specs/individual-challenges.md) · [Original PR #745](https://github.com/ch-leon/nrl-sim/pull/745) · [Verification and release evidence](../status/2026-11-individual-challenges.md)
+- **Big Mick’s Break the Line.** Send one player to the Week 6 Showground contest and pick their move in each carry and tackle. The player misses that club fixture and returns before Week 7 with development. A title adds $8,000, a personal honour and permanent club access to the harder Week 14 Invitational. Its title pays $16,000. League shows booking windows, cover and earned and paid rewards. [Rules and guide](../specs/individual-challenges.md) · [Original PR #745](https://github.com/ch-leon/nrl-sim/pull/745) · [Verification and release evidence](../status/2026-11-individual-challenges.md)
 
 - **iPhone app, Phase 5 (club widgets):** a **Big Coach** widget for the iPhone's lock screen (rectangular and inline) and home screen (small and medium): your next match as the game words it, the best player you have injured and how many rounds until he is back, and the points you have banked to spend. It counts in game rounds and only changes when you play; the game writes it when the week advances, a match is played, points are spent or an injury changes. Tapping it opens the game. Needs the shared App Group (still to prove on a free-signed phone). Website and Android unchanged. [docs/ios-test-build.md](../ios-test-build.md#widgets) · [spec](../specs/ios.md)
 
@@ -596,7 +634,7 @@ What's in the game, with the PR that added each.
 
 - Labs is now Developer settings (still `?labs=1`). It can open the Office screens early on this browser only. It can also set up a separate playtest career with a Direct attack coach hired and Block play bought and picked, so you can call it in the first match. Return to my career puts your own career back exactly as it was. Reset all turns everything off ([issue](https://github.com/ch-leon/nrl-sim/issues/519)).
 
-- Anonymous analytics, ready for the PostHog EU token: once the title screen is done, a build given the token sends a handful of anonymous events (career started, match result and difficulty, season finished, dock tab views; push, pop-up and email sign-up events wait for those features). No cookies or browser storage, no person profiles, no names or save data; off in dev, tests, the match lab and Labs, and the game plays the same when PostHog is unreachable. The Pages build has no token yet, so it sends nothing ([PR](https://github.com/ch-leon/nrl-sim/pull/518)).
+- Anonymous analytics, ready for the PostHog EU token: once the title screen is done, a build given the token sends a handful of anonymous events (career started, match result and difficulty, season finished, dock tab views; push, pop-up and email sign-up events wait for those features). No cookies or browser storage, no person profiles, no names or save data; off in dev, tests, the match lab and Labs, and the game plays the same when PostHog is unreachable. The Pages build had no token at the time, so it sent nothing; since 11 Dec 2026 every build has the token and is tagged with its environment (see the first entry under Recently added) ([PR](https://github.com/ch-leon/nrl-sim/pull/518)).
 
 - Call a set play from the match: with the ball, the COACH tray shows the plays you took in (three at most) under the calls, each with its weakest man's footy IQ; a tapped play runs at the next play-the-ball and the tag over COACH says what came of it. Clubs with no playbook see today's tray ([PR](https://github.com/ch-leon/nrl-sim/pull/517)).
 

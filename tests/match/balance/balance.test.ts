@@ -339,16 +339,20 @@ describe('measuring and reporting', () => {
     // so each of them is still the match from before the shift. Seed 1, even 60, clear, one whole match.
     // Revision 26 adds handling advantage, forward releases and physical scrum restarts.
     // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
-    { attack: 'balanced' as const, expected: '0-1:144:fa49812130c79726', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
-    { attack: 'expansive' as const, expected: '0-0:141:e2addb361a3f34d5', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
+    // Chasing late (#651, engine revision 30) re-pinned balanced (0-1:144:fa49812130c79726 before it; expansive
+    // stayed). Ball-watching (#1203, revision 32) re-pins both (balanced 0-1:152:943e562e61686e45, expansive
+    // 0-0:141:e2addb361a3f34d5 before it). Every nested replay sets chase.on and lapse.on to 0, so each is still the match from before.
+    { attack: 'balanced' as const, expected: '0-6:151:12fd903031b27870', beforeScrums: '4-10:145:da79afca49c41633', beforeAdvantage: '4-10:146:b6c1457d86b5b895', clockOff: '13-10:155:57426901f7cbc31f', impactOff: '13-10:145:79abb32eab53a59a', standsOff: '13-10:145:79abb32eab53a59a' },
+    // Revision 33 changes the late short kick-off's chase. Expansive was 0-4:143:8b7e15d034df2eb7.
+    { attack: 'expansive' as const, expected: '0-4:142:9de4e93f75dc13f1', beforeScrums: '0-0:133:f6c0f4ed50ae2dbe', beforeAdvantage: '4-0:132:7601123495de3fb2', clockOff: '0-1:138:b982bd41ff05e4eb', impactOff: '0-1:138:b982bd41ff05e4eb', standsOff: '0-1:138:b982bd41ff05e4eb', beforeReturns: '0-6:147:52d52acd0272a5fe' },
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
-    const restoreScrums = applyTuning({ 'scrum.on': 0 });
+    const restoreScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try { expect((await replay()).pin).toBe(beforeScrums); }
     finally { restoreScrums(); }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(beforeAdvantage);
       } finally {
@@ -356,7 +360,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(clockOff);
       } finally {
@@ -364,7 +368,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(impactOff);
       } finally {
@@ -372,7 +376,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(standsOff);
       } finally {
@@ -380,7 +384,7 @@ describe('measuring and reporting', () => {
       }
     }
     if (beforeReturns) {
-      const restore = applyTuning({ 'scrum.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(beforeReturns);
       } finally {
@@ -427,8 +431,12 @@ describe('measuring and reporting', () => {
     // The open-side shift (engine revision 24) re-pins the default. The nested replays set shapes.openSide.on to 0
     // together with the older knobs. Both fixtures also replay with only the shift off.
     // Revision 28 makes the ordinary scrum exit pass whenever a receiver is available.
-    { name: 'plays-on', aiCoach: false, expected: '10-0:147:cd7669d498a55fbc', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
-    { name: 'plays-on-hard', aiCoach: true, expected: '4-4:171:9e120db867faa7b4', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
+    // Chasing late (#651, engine revision 30) re-pinned plays-on (10-0:147:cd7669d498a55fbc before it). Ball-watching
+    // (#1203, revision 32) re-pins both (plays-on 10-4:159:dddbbb09c8594a8f, plays-on-hard 4-4:171:9e120db867faa7b4
+    // before it). Every nested replay sets chase.on and lapse.on to 0.
+    { name: 'plays-on', aiCoach: false, expected: '4-0:158:d2d52f912af4aa91', beforeScrums: '0-0:148:6cb3adb47355ad51', shiftOff: '6-0:149:d9681f7bf5670fb2', beforeAdvantage: '0-0:141:fda5337fbb712425', clockOff: '0-6:138:45572dfeb7a225d1', impactOff: '0-6:133:bb5c0142e24364b4', standsOff: '0-6:133:bb5c0142e24364b4', beforeReturns: '4-10:155:79024e6ce6d03277' },
+    // Revision 33 changes the late short kick-off's chase. The Hard match was 8-0:164:ef22df585d1de571.
+    { name: 'plays-on-hard', aiCoach: true, expected: '8-0:169:9eb4484c04108e46', beforeScrums: '10-12:159:9237577aa9e1009f', shiftOff: '0-1:127:4657084cf21aa913', beforeAdvantage: '0-1:127:4657084cf21aa913', clockOff: '0-10:160:c9c6855002de5af6', impactOff: '0-10:160:c9c6855002de5af6', standsOff: '0-10:148:ee54e8d79a90e3cf' },
   ])('pins $name: an even Balanced / Slide match with set plays (seed 1)', async ({ aiCoach, expected, beforeScrums, shiftOff, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
     const replay = () => liveFingerprint(new LiveSim(home, sideSheet('A', { rating: 60 }), 1, aiCoach ? { aiCoach: ['home'] } : {}));
@@ -436,11 +444,11 @@ describe('measuring and reporting', () => {
     expect(parts.some((p) => p.includes(':set-play:home:'))).toBe(true);
     expect(parts.some((p) => p.includes(':coach-call:home:set-play:'))).toBe(aiCoach);
     expect(pin).toBe(expected);
-    const restoreScrums = applyTuning({ 'scrum.on': 0 });
+    const restoreScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try { expect((await replay()).pin).toBe(beforeScrums); }
     finally { restoreScrums(); }
     if (shiftOff) {
-      const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
       try {
         expect((await replay()).pin).toBe(shiftOff);
       } finally {
@@ -448,7 +456,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(beforeAdvantage);
       } finally {
@@ -456,7 +464,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(clockOff);
       } finally {
@@ -464,7 +472,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(impactOff);
       } finally {
@@ -472,7 +480,7 @@ describe('measuring and reporting', () => {
       }
     }
     {
-      const restore = applyTuning({ 'scrum.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(standsOff);
       } finally {
@@ -480,7 +488,7 @@ describe('measuring and reporting', () => {
       }
     }
     if (beforeReturns) {
-      const restore = applyTuning({ 'scrum.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+      const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
       try {
         expect((await replay()).pin).toBe(beforeReturns);
       } finally {
@@ -489,7 +497,7 @@ describe('measuring and reporting', () => {
     }
   });
   it('with punts into space off, plays-on-hard keeps the revision 9 pin', async () => {
-    const restore = applyTuning({ 'scrum.on': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
+    const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'lastTackle.scoreClock.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'shapes.openSide.on': 0, 'penalty.advantageTicks': 0 });
     try {
       const home = { ...sideSheet('H', { rating: 60 }), plays: ['block-play' as const, 'cut-out-winger' as const, 'kick-pass' as const] };
       const sim = new LiveSim(home, sideSheet('A', { rating: 60 }), 1, { aiCoach: ['home'] });
