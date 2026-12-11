@@ -17,6 +17,7 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
   const canvas = el('canvas', { attrs: { width: String(DRILL_SCENE_WIDTH), height: String(DRILL_SCENE_HEIGHT), 'aria-hidden': 'true' } });
   const context = canvas.getContext('2d');
   const stage = el('div', { class: 'nrl-drill-stage' }, canvas);
+  stage.style.setProperty('--nrl-drill-cast', String(players.length));
   const kit = kitFromColors(state.league.clubs.find(c => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
   const actors = players.map(({ playerId, name }): SceneActor => {
     const label = el('span', { text: name, attrs: { 'data-drill-actor': playerId } });
@@ -26,8 +27,8 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
 
     return ({ x, y }, facing, pose, elapsed, offsetY = 0) => {
       if (!context) return;
-      label.style.left = (100 * x / DRILL_SCENE_WIDTH) + '%';
-      label.style.top = (100 * (y + 3) / DRILL_SCENE_HEIGHT) + '%';
+      // Keep the names in the same left-to-right order as the players on the canvas.
+      label.style.order = String(Math.round(x));
       shadow(context, x, y, 14);
 
       const spec = PLAYER_ANIMS[pose];
@@ -62,7 +63,7 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
     class: 'nrl-drill-animation',
     attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-drill-animation': drillId },
   }, el('div', { class: 'nrl-drill-animation-head' }, el('h2', { text: title }), skip), stage);
-  openModal(dialog, {
+  const backdrop = openModal(dialog, {
     region: true,
     class: 'nrl-drill-animation-modal',
     onRemove: () => {
@@ -70,6 +71,7 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
       cancelAnimationFrame(frame);
     },
   });
+  backdrop.classList.add('nrl-drill-animation-backdrop');
   skip.focus();
   if (context) {
     context.imageSmoothingEnabled = false;
@@ -85,23 +87,21 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
 }
 
 export const DRILL_ANIMATION_CSS = `
-.nrl-dialog-region .nrl-drill-animation-modal { width: min(100%, 512px, 118svh); }
-.nrl-drill-animation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.nrl-dialog-region.nrl-drill-animation-backdrop { z-index: 102; top: 0; bottom: 0; padding: calc(12px + var(--nrl-safe-t)) calc(12px + var(--nrl-safe-r)) calc(12px + var(--nrl-safe-b)) calc(12px + var(--nrl-safe-l)); }
+.nrl-dialog-region .nrl-drill-animation-modal { width: min(100%, 512px); padding: 12px 16px; }
+.nrl-drill-animation { flex: 0 0 auto; }
+.nrl-drill-animation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; position: sticky; top: 0; z-index: 1; background: var(--nrl-navy); }
 .nrl-drill-animation-head h2 { margin: 0; font: 700 1.125rem var(--nrl-f-label); text-transform: uppercase; }
 .nrl-drill-animation-head .nrl-btn { flex: none; min-height: 44px; }
-.nrl-drill-stage { position: relative; border-radius: 8px; overflow: hidden; background: #608951; }
-.nrl-drill-stage canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.nrl-drill-stage { display: grid; grid-template-columns: repeat(var(--nrl-drill-cast), minmax(0, 1fr)); gap: 4px; border-radius: 8px; overflow: hidden; background: #608951; }
+.nrl-drill-stage canvas { grid-column: 1 / -1; order: -1; display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .nrl-drill-stage [data-drill-actor] {
-  position: absolute;
-  transform: translateX(-50%);
-  padding: 0 4px;
+  padding: 2px 4px;
   border-radius: 3px;
   background: #14241eee;
   color: #fff6d7;
-  max-width: 24%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 600 clamp(10px, 2.8svh, 13px)/1.25 var(--nrl-f-label);
+  overflow-wrap: anywhere;
+  text-align: center;
+  font: 600 0.875rem/1.25 var(--nrl-f-label);
 }
 `;
