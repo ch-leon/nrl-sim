@@ -672,9 +672,8 @@ async function play() {
     const id = await recruitCard.getAttribute('data-recruit-card');
     await press(recruitCard);
     await press(recruit.locator('.nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)'));
-    await page.waitForFunction(({ slot, id }) =>
-      JSON.parse(localStorage.getItem(slot) ?? 'null')?.squad.some(player => player.id === id), { slot: SLOT, id });
-    rec.notes.push(`signed ${(await save()).squad.find(player => player.id === id).name}`);
+    const name = await page.waitForFunction(id => window.__nrlState().squad.find(player => player.id === id)?.name, id);
+    rec.notes.push(`signed ${await name.jsonValue()}`);
   });
   await step('squad', async () => {
     await closeAny();
