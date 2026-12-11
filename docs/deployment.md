@@ -47,7 +47,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
-   The privacy page (`public/privacy.html`) still reads right, contact support@straightcooked.com.
+   Check `public/privacy.html` still reads right (contact: support@straightcooked.com).
    *Coming with the release-notes changelog (#1185):* before tagging, add this version's
    changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
    and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
