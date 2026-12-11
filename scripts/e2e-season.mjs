@@ -1224,19 +1224,25 @@ async function play() {
   // N14.5 (#287): the Staff screen, an Office tile (Staff & Board). Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
-    // Earlier advances can stop before league round 4, even at calendar week 8.
-    const staffOpen = () => page.evaluate(() => {
-      const screens = window.__nrlState().unlocks?.screens;
-      return screens === undefined || screens.includes('staff');
-    });
-    for (let i = 0; i < 24 && !(await staffOpen()); i++) {
+    // Play until Staff unlocks and the Welfare Manager's actual card is affordable.
+    const staffReady = async () => {
+      const open = await page.evaluate(() => {
+        const screens = window.__nrlState().unlocks?.screens;
+        return screens === undefined || screens.includes('staff');
+      });
+      if (!open) return false;
+      await navTo('staff');
+      const card = page.locator('[data-staff-card="welfare"]');
+      return !(await card.count()) || await card.isEnabled();
+    };
+    for (let i = 0; i < 24 && !(await staffReady()); i++) {
       await closeAny();
       await goHome();
       await answerCards(rec);
       await weekAsTapped(rec);
       await toastsGone();
     }
-    if (!(await staffOpen())) throw new Error('Staff remained locked after 24 played intervals');
+    if (!(await staffReady())) throw new Error('Staff remained locked or Welfare Manager unavailable after 24 played intervals');
     await navTo('staff');
     await wait(300);
     const card = page.locator('[data-staff-card="welfare"]');
