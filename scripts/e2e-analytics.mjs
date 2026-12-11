@@ -34,7 +34,7 @@ const DIST = join(process.env.E2E_OUT ?? 'e2e-output', 'dist-analytics');
 const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
 const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
-const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'app_build', 'platform']);
+const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'app_build', 'platform', 'app_env']);
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  ✗ ${m}`); };
 const ok = (m) => console.log(`  ✓ ${m}`);

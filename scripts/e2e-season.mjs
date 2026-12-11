@@ -660,15 +660,21 @@ async function play() {
     return '1 facility left once the Undo lapsed';
   }, { quietToasts: true });
 
-  // Recruit: sign the best affordable free agent.
-  // Recruit is Squad's third segment (Broadcast Quiet), not a tab.
-  await step('recruit', async () => { await navTo('recruit'); await page.waitForSelector('[data-screen-key="recruit"] .nrl-row'); });
+  const recruit = page.locator('[data-screen-key="recruit"]');
+  const recruitCard = recruit.locator('[data-recruit-card]:not([aria-disabled])').first();
+  await step('recruit', async () => {
+    await navTo('recruit');
+    await recruit.locator('[data-recruit-layout="cards"][aria-pressed="true"]').waitFor();
+    if (!await recruitCard.count()) await press(recruit.locator('[data-recruit-which="canSign"]'));
+    await recruitCard.waitFor();
+  });
   await step('signed', async (rec) => {
-    const btn = page.locator('.nrl-row .nrl-row-action:not([disabled])').first();
-    const name = await page.locator('.nrl-row:has(.nrl-row-action:not([disabled])) .nrl-row-name').first().textContent();
-    await press(btn);
-    await wait(300);
-    rec.notes.push(`signed ${name}`);
+    const id = await recruitCard.getAttribute('data-recruit-card');
+    await press(recruitCard);
+    await press(recruit.locator('.nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)'));
+    await page.waitForFunction(({ slot, id }) =>
+      JSON.parse(localStorage.getItem(slot) ?? 'null')?.squad.some(player => player.id === id), { slot: SLOT, id });
+    rec.notes.push(`signed ${(await save()).squad.find(player => player.id === id).name}`);
   });
   await step('squad', async () => {
     await closeAny();

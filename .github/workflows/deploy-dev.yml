@@ -37,6 +37,11 @@ jobs:
       # No BASE_PATH: the site is served from the root of its own address, so base is '/'.
       - name: Build (base '/', Developer settings available)
         run: npm run build
+        env:
+          # Anonymous analytics (#450), tagged app_env=dev so test traffic can be filtered
+          # out. A public token; empty when the secret does not exist (analytics then stays off).
+          VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          VITE_APP_ENV: dev
       - name: Deploy to Cloudflare Pages (nrl-sim-dev)
         uses: cloudflare/wrangler-action@v3
         with:
