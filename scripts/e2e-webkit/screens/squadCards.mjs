@@ -206,3 +206,71 @@ export async function runSquadCards(browser) {
   }
   return failures;
 }
+
+/** U2: the player drill-in belongs to Squad and must leave with its source screen. */
+export async function runSquadDialog(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'squad-dialog');
+  mkdirSync(out, { recursive: true });
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
+    hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
+  });
+  await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const failures = [];
+  const assertGone = async (cause, target, expectScreen = false) => {
+    await page.waitForTimeout(400);
+    const state = await page.evaluate(() => ({
+      modal: document.querySelector('.nrl-player-modal') !== null,
+      screen: document.querySelector('.nrl-screen-region')?.getAttribute('data-screen-key') ?? null,
+      focusControl: document.activeElement instanceof HTMLElement && document.activeElement.isConnected &&
+        document.activeElement.matches('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      focus: document.activeElement?.getAttribute('data-screen') ?? document.activeElement?.closest('[data-screen]')?.getAttribute('data-screen') ?? null,
+    }));
+    assert.equal(state.modal, false, `${cause}: player dialog remained open`);
+    if (expectScreen) assert.equal(state.screen, target, `${cause}: expected ${target} screen`);
+    else assert.equal(state.screen, null, `${cause}: Squad screen remained open`);
+    assert.equal(state.focusControl, true, `${cause}: focus was not returned to a connected control`);
+    return state;
+  };
+  const openPlayer = async () => {
+    await page.locator(dockSquad).tap();
+    await page.locator(view('cards')).tap();
+    const first = page.locator(`${squad} [data-squad-card]`).first();
+    await first.waitFor();
+    const id = await first.getAttribute('data-squad-card');
+    await first.tap();
+    await page.locator(`.nrl-player-modal [data-player-page="${id}"]`).waitFor();
+  };
+  try {
+    await startClub(page);
+    await openPlayer();
+    await page.locator('.nrl-nav [data-screen="club"]').tap();
+    await assertGone('Club tap', null);
+
+    await openPlayer();
+    await page.locator(dockSquad).tap();
+    await assertGone('Squad toggle', null);
+
+    await openPlayer();
+    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
+    await assertGone('different tab', 'fixtures', true);
+
+    await openPlayer();
+    await page.locator('.nrl-player-modal .nrl-back').tap();
+    await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
+    assert.equal(await page.locator(squad).count(), 1, 'Back closed Squad along with the player dialog');
+    assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.isConnected &&
+      document.activeElement.matches('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')),
+    true, 'Back did not restore focus to a connected control');
+    console.log('ok Squad player dialog follows its source screen and Back restores focus');
+  } catch (error) {
+    failures.push(error.message);
+    console.log(`FAIL Squad player dialog ownership — ${error.message}`);
+    await page.screenshot({ path: join(out, 'failure.png'), animations: 'disabled' }).catch(() => {});
+  } finally {
+    await context.close();
+  }
+  return failures.length;
+}

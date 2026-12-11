@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 What's in the game, with the PR that added each.
 
@@ -78,6 +78,8 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
+- **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
+
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
 - **One-week event registration.** Skills Camp opens in Week 4, Big Mick’s Break the Line in Week 5, Open Cup in Week 6 and Mick’s Invitational in Week 13. For the two contests, choose a squad card and tap Confirm. [Event rules](../specs/individual-challenges.md#event-discovery-and-reminders)

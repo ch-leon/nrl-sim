@@ -78,6 +78,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --scouts-only            (#994 SEND THE SCOUTS on Recruit: off, on, confirm, reload)
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
 //   npm run e2e:webkit -- --sponsors-only          (#1023 Office ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
+//   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
 //   E2E_URL=http://localhost:5173/ npm run e2e:webkit   (against a server you started)
@@ -102,7 +103,7 @@ import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
-import { runSquadCards } from './e2e-webkit/screens/squadCards.mjs';
+import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
 import { runDockTextSize } from './e2e-webkit/portrait/dockTextSize.mjs';
@@ -172,6 +173,7 @@ const SECTIONS = [
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
   ['runRecruitCards', (b) => runRecruitCards(b)],
   ['runSquadCards', (b) => runSquadCards(b)],
+  ['runSquadDialog', (b) => runSquadDialog(b)],
   ['runBuildCards', (b) => runBuildCards(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
   ['runDockTextSize', (b) => runDockTextSize(b)],
@@ -208,6 +210,7 @@ GROUPS.screens.push('runRogueliteOpening');
 GROUPS.screens.push('runCardTray', 'runCardPlayReview');
 GROUPS.screens.push('runLastMatchImpact', 'runCardMotion');
 GROUPS.screens.push('runSquadCards', 'runWeekStart');
+GROUPS.screens.push('runSquadDialog');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.
@@ -251,18 +254,21 @@ const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
+const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY)) {
+if (GROUP && (ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
 /** [name, run] pairs this invocation plays, in the full run's order. */
 const plan = ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
+  : SQUAD_DIALOG_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
   : CARDS_ONLY
   ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY

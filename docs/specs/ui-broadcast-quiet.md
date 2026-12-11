@@ -100,6 +100,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
   - **Middle**: stats rows (label · 6px bar · value · weekly gain in #6fd896).
   - **Right**: role toggles (GOAL-KICKER / CAPTAIN, ON in #f4d03f), primary RENEW · $38,000, and SELL in #f0a39b.
 - Each column scrolls on its own and keeps its place when the page is drawn again (a role switched, Sell armed, Rename; #614).
+- The drill-in belongs to the screen it opened from. Leaving that screen closes the player dialog only; ◂ Back closes the dialog first and restores focus to a connected control.
 
 ### 3g Recruit
 - **Header**: segmented control (RECRUIT selected) and the line "Free agents · window open 3 more weeks · cap room $190k".
