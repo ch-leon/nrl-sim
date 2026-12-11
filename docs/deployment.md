@@ -47,6 +47,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
+   The privacy contact in `public/privacy.html` is filled in (no `TODO` left in it).
    *Coming with the release-notes changelog (#1185):* before tagging, add this version's
    changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
    and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
@@ -176,8 +177,10 @@ stamped by the workflow through `VITE_APP_ENV`, plus `platform` (`web` or `andro
 
 Test traffic goes to the same PostHog project on purpose: one place to look, and it shows the
 analytics works before launch. Filter it out with `app_env` is one of `prod` and
-`android-play`. (Developer settings sessions on dev and github.io send nothing at all, and
-the automated test runs send nothing.) CI builds (`ci.yml`) have no key, so they send nothing.
+`android-play`. (A session with a Developer settings override switched on sends nothing, and the
+automated test runs send nothing.) Note that `android-play` is every build of the Play Store
+app, closed-testing testers included, until the app goes public: tell testers apart by
+`app_build` (the build date) or by date. CI builds (`ci.yml`) have no key, so they send nothing.
 
 To change the key, replace the secret; the next build of each workflow picks it up. PostHog is
 configured to count visitors with its stateless daily hash (project setting "cookieless
@@ -188,7 +191,12 @@ server hash mode"); if that setting is switched off, PostHog drops the game's ev
 `public/privacy.html` is the game's privacy page (#455), served at the root of every web
 address: https://play.straightcooked.com/privacy, https://nrl-sim-dev.pages.dev/privacy and
 https://ch-leon.github.io/nrl-sim/privacy.html. That is the address to give Google Play
-Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy).
+Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy, which
+exists once the first release tag is pushed; until then use https://nrl-sim-dev.pages.dev/privacy
+if a store form needs a working address). The page has one placeholder, the privacy contact
+email (search `TODO` in the file): fill it in before the first release tag or a store listing.
+The apps have no analytics opt-out switch yet (the page says so); the web build honours Do Not
+Track and Global Privacy Control.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update
 that page in the same PR, and the studio's own privacy page on straightcooked.com.
 
