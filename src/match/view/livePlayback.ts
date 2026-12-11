@@ -829,7 +829,14 @@ export class LivePlayback {
     void elsewhere({ home: this.opts.home, away: this.opts.away, opts: this.runOptions() })
       .then((result) => {
         if (this.awaitingSkip) this.finishFrom(result);
-      }, (err: unknown) => {
+      })
+      .catch((err: unknown) => {
+        // A clock or event observer can throw while displaying a valid worker
+        // result. Unlock the saved tick unless full time was already published.
+        if (this.finishEmitted) {
+          console.error('a full-time observer failed after Skip', err);
+          return;
+        }
         if (!this.awaitingSkip) return;
         console.error('could not skip the rest of the match', err);
         this.awaitingSkip = false;

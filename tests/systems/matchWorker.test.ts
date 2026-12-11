@@ -156,7 +156,10 @@ describe('worker fallback failures (W1)', () => {
     return [{ home: teamSheetFromRival(a!), away: teamSheetFromRival(b!), opts: { seed } }];
   };
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it.each([
     ['background', 'error'],

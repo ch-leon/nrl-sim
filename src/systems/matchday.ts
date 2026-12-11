@@ -26,7 +26,7 @@ import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
 import { runMatch } from '../match/league/match';
 import { rivalEdge } from '../match/league/spread';
-import { canUseWorker, MatchFallbackError, playMatchesInWorker } from './matchJobs';
+import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
 import { applyMatchStats, recordMatchAward } from './stats';
@@ -479,8 +479,9 @@ export function registerPlayerMatchSystem(): void {
     // headless, in the Worker; the week waits for it, so the page keeps painting.
     if (ctx.fastForward && ctx.hold && canUseWorker()) {
       const release = ctx.hold();
-      void playMatchesInWorker([{ home, away, opts: matchOpts }], PLAYER_WORKER_TIMEOUT_MS)
-        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? runMatch(home, away, matchOpts))()))
+      const job = { home, away, opts: matchOpts };
+      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS)
+        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? playMatchFallback(job))()))
         .catch((err: unknown) => {
           // An uncheckpointed developer calendar has its own forfeit rule when
           // committing a returned score fails. A failed simulation has no score.

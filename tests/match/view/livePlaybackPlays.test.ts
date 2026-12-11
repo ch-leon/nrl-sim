@@ -34,6 +34,30 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
 }
 
 describe('Skip while a worker is away', () => {
+  it('unlocks Save & exit if the overlay throws while showing a successful Skip', async () => {
+    const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
+    const result = runMatch(home, away, { seed: 5, weather: 'clear' });
+    const setClock = vi.fn();
+    const restore = vi.fn();
+    const pb = new LivePlayback(fakeScene(), {
+      home, away, seed: 5, weather: 'clear', calls: [], speed: 1, fixture: undefined,
+      overlay: { setClock } as unknown as LivePlaybackOptions['overlay'],
+      closeUpDone: () => {}, skipElsewhere: async () => result,
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      setClock.mockImplementationOnce(() => { throw new Error('overlay unavailable'); });
+      pb.skip(restore);
+      expect(pb.canPark()).toBe(false);
+      await vi.waitFor(() => expect(pb.canPark()).toBe(true));
+      expect(restore).toHaveBeenCalledOnce();
+      expect(pb.finished).toBe(false);
+    } finally {
+      log.mockRestore();
+      pb.destroy();
+    }
+  });
+
   it('ignores a successful result after the scene has been destroyed', async () => {
     const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
     const result = Promise.resolve(runMatch(home, away, { seed: 5, weather: 'clear' }));

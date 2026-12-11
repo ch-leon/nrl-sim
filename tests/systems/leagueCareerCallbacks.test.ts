@@ -567,7 +567,7 @@ describe('async result ownership across fresh careers', () => {
     expect(blocked).not.toHaveBeenCalled();
   });
 
-  it.each(['player', 'rivals'] as const)('a failed Classic %s simulation cannot silently advance the week', async owner => {
+  it.each(['player', 'rivals', 'short reply'] as const)('a failed Classic %s simulation cannot silently advance the week', async owner => {
     const bytes = installStorage();
     createLegacyGame('Failed match', 573);
     initLeague(getState());
@@ -578,7 +578,11 @@ describe('async result ownership across fresh careers', () => {
     vi.spyOn(jobs, 'canUseWorker').mockReturnValue(true);
     const play = vi.spyOn(jobs, 'playMatchesInWorker').mockRejectedValue(new jobs.MatchFallbackError(new Error('sim failed')));
     const fallback = vi.spyOn(rivalRound, 'playRivalJob');
-    if (owner === 'player') {
+    if (owner !== 'rivals') {
+      if (owner === 'short reply') {
+        play.mockResolvedValueOnce([]);
+        vi.spyOn(await import('../../src/match/league/match'), 'runMatch').mockImplementationOnce(() => { throw new Error('missing score'); });
+      }
       registerPlayerMatchSystem();
       withFastForward(advanceWeek, { holds: true });
     } else {

@@ -35,9 +35,10 @@ export class MatchFallbackError extends Error {
   }
 }
 
-function playFallback(jobs: readonly MatchJob[]): MatchResult[] {
+/** Includes the local attempt for a missing result in a short worker reply. */
+export function playMatchFallback(job: MatchJob): MatchResult {
   try {
-    return jobs.map(playMatchJob);
+    return playMatchJob(job);
   } catch (error) {
     throw new MatchFallbackError(error);
   }
@@ -84,7 +85,7 @@ function abandonWorker(name: MatchLane, s: Lane): void {
   for (const p of pending) clearTimeout(p.timer);
   for (const p of pending) {
     try {
-      p.resolve(playFallback(p.jobs));
+      p.resolve(p.jobs.map(playMatchFallback));
     } catch (error) {
       p.reject(error);
     }
@@ -215,7 +216,7 @@ export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number
       s = laneWorker(lane);
     } catch {
       // A throw here or in the post failure path rejects this promise directly.
-      resolve(playFallback(jobs));
+      resolve(jobs.map(playMatchFallback));
       return;
     }
     // A worker that never answers doesn't hold the week for good: give it up and play here.
@@ -228,7 +229,7 @@ export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number
       // Not cloneable (a DataCloneError): this request is played here; the worker carries on.
       s.queue.splice(s.queue.indexOf(pending), 1);
       clearTimeout(timer);
-      resolve(playFallback(jobs));
+      resolve(jobs.map(playMatchFallback));
     }
   });
 }
