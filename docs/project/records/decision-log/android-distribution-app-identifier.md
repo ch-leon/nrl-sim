@@ -8,6 +8,10 @@
 
 Use [au.com](http://au.com).supercooked.bigrugbycoach instead of placeholder au.supercooked.nrlsim.test.
 
+## Update, 1 December 2026 (#940)
+
+Leon set the Android id to `au.straightcooked.bigrugbycoach` for the Play Console closed test. It is wired into the Android build, and `android-aab.yml` builds the signed bundle. The iPhone id is separate.
+
 ## Consequences and open work
 
 The source marks build wiring as remaining work; app ID changes require reinstall. This does not settle the public game name.

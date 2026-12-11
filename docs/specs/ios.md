@@ -51,7 +51,7 @@ No game code changes for layout: the game already draws edge to edge and reads t
 Use a separate app id while on the free account,
 `au.com.supercooked.bigrugbycoach.dev`, and keep the real id
 (`au.com.supercooked.bigrugbycoach`, decided 4 Nov 2026 in `docs/hub/marketing.md`)
-for the paid account. Changing the id later makes a new app, so saves do not carry
+for the paid account. (Android's id is different: `au.straightcooked.bigrugbycoach`, #940.) Changing the id later makes a new app, so saves do not carry
 over, the same as the Android test build today.
 
 ### What Leon does by hand (Phase 1)

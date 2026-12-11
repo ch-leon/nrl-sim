@@ -11,7 +11,9 @@ are unchanged.
 
 > **Identity.** The app id is `au.straightcooked.bigrugbycoach` (see `capacitor.config.ts`;
 > it moved from the placeholder `au.supercooked.nrlsim.test` in #940, so an old test
-> install is a *different* app: install fresh, saves don't carry over). The name,
+> install is a *different* app: install fresh, saves don't carry over). The debug test APK
+> installs as `au.straightcooked.bigrugbycoach.test`, so it sits beside the Play build
+> instead of clashing with its signature. The name,
 > `NRL Sim (Test)`, is still a placeholder until Leon picks the final one.
 
 ## Build it
@@ -112,7 +114,8 @@ drag it into the Play Console release. The bundle is signed with the **upload ke
 
 - **Version.** versionName `0.1.0`. versionCode is the dispatch input `version_code`, else
   the workflow's run number, so it rises on every run (Play rejects a repeated one). The
-  first run is versionCode 1. Change versionName in the workflow's `ANDROID_VERSION_NAME`.
+  first run is versionCode 1. A "Re-run" of a run reuses its run number, so after uploading a
+  bundle, dispatch with a higher `version_code` instead of re-running it. Change versionName in the workflow's `ANDROID_VERSION_NAME`.
 - **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
   `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)

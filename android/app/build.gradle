@@ -68,6 +68,9 @@ android {
             }
         }
         debug {
+            // The sideloaded test APK installs next to a Play build (different id, and a
+            // different signing key would otherwise block installing one over the other).
+            applicationIdSuffix '.test'
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
