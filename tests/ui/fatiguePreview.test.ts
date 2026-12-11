@@ -107,23 +107,20 @@ it('leaves the Squad and Lineup without fatigue content in an ordinary career', 
 
 function cupCareer() {
   const base = career();
-  const state = startCardWeek(base, base.cardWeek);
-  const offer = previewOpenCupEntry(state);
-  if (!offer.ok) throw Error(offer.message);
-  const entered = chooseOpenCupEntry(state, { offerId: offer.preview.offerId, previewKey: offer.preview.previewKey, choice: 'enter' });
-  if (!entered.ok) throw Error(entered.message);
+  const trial = startCardWeek(base, base.cardWeek);
   const beforeDraw = migrateState(JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-6.json', import.meta.url), 'utf8')));
   if (!beforeDraw.ok) throw Error(beforeDraw.message);
-  const saved = beforeDraw.state;
-  expect(saved.week).toBe(offer.preview.deadline - 1);
-  const drawn = closeOpenCupRegistration({
-    ...saved, cardWeek: state.cardWeek!,
-    competitions: { ...saved.competitions!, openCupEntry: entered.state.competitions!.openCupEntry! },
-  });
+  const state = { ...beforeDraw.state, cardWeek: trial.cardWeek! };
+  const offer = previewOpenCupEntry(state);
+  if (!offer.ok) throw Error(offer.message);
+  expect(state.week).toBe(offer.preview.deadline - 1);
+  const entered = chooseOpenCupEntry(state, { offerId: offer.preview.offerId, previewKey: offer.preview.previewKey, choice: 'enter' });
+  if (!entered.ok) throw Error(entered.message);
+  const drawn = closeOpenCupRegistration(entered.state);
   const cup = drawn.competitions!.instances.find(isOpenCupInstance)!;
   const tie = cup.fixtures.find(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))!;
   expect(tie, 'the saved draw has a club tie').toBeDefined();
-  return { trial: state, cup: { ...drawn, week: tie.slot! } };
+  return { trial, cup: { ...drawn, week: tie.slot! } };
 }
 
 it('previews the chosen trial and drawn Cup starters before the match, with interchange conditional', () => {

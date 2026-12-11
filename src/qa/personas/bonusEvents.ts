@@ -68,10 +68,11 @@ export function createLeagueBonusPolicy(cohort: BonusEventCohort, restAbove: num
   let observation = fresh(cohort);
   return {
     async beforeInterval(): Promise<void> {
-      if (observation.cupEnteredWeek === null) {
-        const state = getState();
-        cup(state);
-        observation.cupEnteredWeek = state.week;
+      const before = getState();
+      const cupOffer = before.competitions?.openCupEntry?.current;
+      if (observation.cupEnteredWeek === null && cupOffer && before.week === cupOffer.deadline - 1) {
+        cup(before);
+        observation.cupEnteredWeek = before.week;
       }
       if (cohort !== 'cup-showground') return;
       const state = getState();

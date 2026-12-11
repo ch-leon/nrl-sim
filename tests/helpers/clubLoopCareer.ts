@@ -1,5 +1,4 @@
-// A League career for the club loop's tests (#963, #965): entered in the bottom
-// league with the Open Cup declined, and one League slot settled at a time.
+// A League career in the bottom division for the club loop's tests (#963, #965).
 import { expect } from 'vitest';
 import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
@@ -11,8 +10,7 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 
-/** A League career in the bottom league, with the Open Cup choice confirmed. */
-export async function leagueCareer(seed = 42, cupChoice: 'enter' | 'decline' = 'decline'): Promise<void> {
+export async function leagueCareer(seed = 42): Promise<void> {
   await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
   if (!started.ok) throw Error(started.message);
@@ -22,9 +20,15 @@ export async function leagueCareer(seed = 42, cupChoice: 'enter' | 'decline' = '
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
   registerAllSystems();
+}
+
+/** Play to registration week and enter before the draw. */
+export function enterOpenCup(): void {
+  const deadline = getState().competitions!.openCupEntry!.current.deadline;
+  while (getState().week < deadline - 1) playSlot();
   const offer = captureOpenCupEntryPreview();
   if (!offer.ok) throw Error(offer.message);
-  const chosen = confirmOpenCupChoice({ ...offer.preview, choice: cupChoice });
+  const chosen = confirmOpenCupChoice({ ...offer.preview, choice: 'enter' });
   if (!chosen.ok) throw Error(chosen.message);
 }
 

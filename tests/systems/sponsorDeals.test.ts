@@ -52,10 +52,14 @@ async function career(cardWeek = true, seed = 875): Promise<GameState> {
 }
 
 function enterCup(state: GameState): GameState {
-  const offered = previewOpenCupEntry(state);
+  install(state);
+  advanceWeeks(state.competitions!.openCupEntry!.current.deadline - 1 - state.week);
+  const registration = getState();
+  const offered = previewOpenCupEntry(registration);
   if (!offered.ok) throw new Error(offered.message);
-  const entered = chooseOpenCupEntry(state, { ...offered.preview, choice: 'enter' });
+  const entered = chooseOpenCupEntry(registration, { ...offered.preview, choice: 'enter' });
   if (!entered.ok) throw new Error(entered.message);
+  loadState(entered.state);
   return entered.state;
 }
 
@@ -66,7 +70,7 @@ function install(state: GameState): void {
 }
 
 function beforeCupTie(state: GameState): GameState {
-  install(enterCup(state));
+  enterCup(state);
   for (let n = 0; n < 13 && sponsorDealRefusal(getState(), 'cupNight'); n++) advanceWeeks(1);
   expect(sponsorDealRefusal(getState(), 'cupNight')).toBeNull();
   return getState();
@@ -221,7 +225,6 @@ describe('sponsor deals', () => {
   it('holds Cup night until the entered club has a scheduled tie and ends it unpaid on withdrawal', async () => {
     const entered = enterCup(await career());
     expect(sponsorDealRefusal(entered, 'cupNight')).toMatch(/tie to be scheduled/);
-    install(entered);
     const deadline = entered.competitions!.openCupEntry!.current.deadline;
     advanceWeeks(deadline - entered.week);
     expect(getState().competitions!.openCupEntry!.current.resolution).toBe('entered');

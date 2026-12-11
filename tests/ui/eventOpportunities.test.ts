@@ -15,13 +15,13 @@ function state(): GameState {
 const body = () => document.body as unknown as StubNode;
 beforeEach(() => { stubDocument(); loadState(state()); });
 afterEach(() => { closeModal(); vi.unstubAllGlobals(); });
-it('Review opens all named events without entering or advancing', () => {
+it('Review opens only the current offer without entering or advancing', () => {
   const original = JSON.stringify(getState()); const proceed = vi.fn();
   askBeforeAdvance(1, proceed);
   expect(body().querySelector('[data-event-reminder]')!.words()).toContain('Closes this week');
   body().querySelector('[data-review-events]')!.click();
   expect(body().querySelector('[data-events-list]')!.words()).toContain("Big Mick's Break the Line");
-  expect(body().querySelector('[data-events-list]')!.words()).toContain("Mick's Invitational");
+  expect(body().querySelectorAll('[data-opportunity]').map(row => row.getAttribute('data-opportunity'))).toEqual(['showground']);
   expect(proceed).not.toHaveBeenCalled();
   expect(JSON.stringify(getState())).toBe(original);
 });
@@ -47,7 +47,8 @@ it('refreshes the list on state changes and closes when the career is replaced',
   openEvents();
   expect(body().querySelector('[data-opportunity="showground"]')!.words()).toContain('Closes this week');
   setState({week:6});
-  expect(body().querySelector('[data-opportunity="showground"]')!.words()).toContain('next season');
+  expect(body().querySelector('[data-opportunity="showground"]')).toBeNull();
+  expect(body().querySelector('[data-opportunity="open-cup"]')!.words()).toContain('Closes this week');
   loadState(state());
   expect(dialogOpen()).toBe(false);
 });
@@ -56,7 +57,7 @@ it('carries the acknowledged keys into a multi-week run without repeating the re
   advanceUntilAsked({kind:'weeks',weeks:4}, run);
   body().querySelector('[data-skip-events]')!.click();
   expect(run).toHaveBeenCalledOnce();
-  expect([...(run.mock.calls[0] as unknown as [unknown, Set<string>])[1]]).toEqual(['1:player:showground','1:player:open-cup']);
+  expect([...(run.mock.calls[0] as unknown as [unknown, Set<string>])[1]]).toEqual(['1:player:showground']);
   await Promise.resolve();
   expect(dialogOpen()).toBe(false);
 });
@@ -73,12 +74,12 @@ it('returns focus to the actual contest opener even when a hidden home Events bu
   expect(eventsFocus).not.toHaveBeenCalled();
 });
 
-it('renders actual home opportunity names, including the Invitational, and hides on a nav screen', () => {
+it('shows current entry names on the club home and hides them on a nav screen', () => {
   const hud = createHud({onEvents:()=>{}});
   const events = body().querySelector('[data-home-events]')!;
-  expect(events.words()).toContain('Invitational');
+  expect(events.words()).not.toContain('Invitational');
   expect(events.words()).toContain('Big Mick');
-  const next = state(); next.competitions!.calendar!.slots.pop();
+  const next = state(); next.week = 6;
   setState(next);
   expect(events.words()).toContain('Open Cup');
   expect(events.words()).not.toContain('Big Mick');

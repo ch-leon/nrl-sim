@@ -8,10 +8,15 @@ import { openOpenCupEntry } from './screens/openCupEntry';
 import { missionEventRows, openMissionsScreen } from './screens/missions';
 import { openSquadScreen } from './screens/squad';
 
+function eventsOpener(): HTMLElement | null {
+  const events = document.querySelector<HTMLButtonElement>('[data-open-events]');
+  return events && !events.hidden ? events : document.querySelector('[data-hud="advance"]');
+}
+
 function openEvent(id: OpportunityId): void {
-  if (id === 'skills-camp') openSkillsCamp(() => document.querySelector('[data-open-events]'));
-  else if (id === 'open-cup') openOpenCupEntry(() => document.querySelector('[data-open-events]'));
-  else openIndividualChallenge(id, () => document.querySelector('[data-open-events]'));
+  if (id === 'skills-camp') openSkillsCamp(eventsOpener);
+  else if (id === 'open-cup') openOpenCupEntry(eventsOpener);
+  else openIndividualChallenge(id, eventsOpener);
 }
 
 /** A bounded list, reached directly from the club. The existing dialogs own entry. */
@@ -24,7 +29,7 @@ export function openEvents(): HTMLElement {
   const keydown = (e: KeyboardEvent): void => { if (e.key === 'Escape') closeModal(); };
   const modal = openModal(content, {class:'nrl-opportunities-modal', region:true, closeButton:true, onRemove:()=>{
     off?.(); document.removeEventListener('keydown', keydown);
-    document.querySelector<HTMLElement>('[data-open-events]')?.focus();
+    eventsOpener()?.focus();
   }});
   document.addEventListener('keydown', keydown);
   content.focus();
@@ -32,6 +37,7 @@ export function openEvents(): HTMLElement {
     if (stateInstallation() !== installation) { closeModal(); return; }
     const state = getState();
     const missions = missionEventRows(state);
+    const opportunities = eventOpportunities(state);
     const missionRow = (row: typeof missions[number]): HTMLElement => {
       const offerId = row.offerId;
       const action = button(offerId ? 'Open mission' : 'Missions', () => {
@@ -43,7 +49,7 @@ export function openEvents(): HTMLElement {
       return el('section', {class:'nrl-opportunity', attrs:{'data-mission-event':row.key}},
         el('h3', {text:row.name}), el('p', {text:row.detail}), action);
     };
-    list.replaceChildren(...missions.filter(row => row.offerId).map(missionRow), ...eventOpportunities(state).map(event => {
+    list.replaceChildren(...missions.filter(row => row.offerId).map(missionRow), ...opportunities.map(event => {
       const action = button(event.status === 'available' ? 'Entry details' : 'View details', () => openEvent(event.id));
       action.setAttribute('data-open-opportunity', event.id);
       action.setAttribute('aria-label', `${action.textContent}: ${event.name}`);
@@ -51,6 +57,7 @@ export function openEvents(): HTMLElement {
       return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
         el('h3', {text:event.name}), el('p', {text:event.detail}), action);
     }), ...missions.filter(row => !row.offerId).map(missionRow));
+    if (!list.children.length) list.append(el('p',{text:'No entries open or bookings underway.'}));
   };
   off = bus.on('state:changed', render);
   render();

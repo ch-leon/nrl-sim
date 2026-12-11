@@ -10,6 +10,7 @@ import { getState, loadState, newCardWeek, setState, type GameState } from '../.
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
 import { BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, type DecreeId } from '../../src/data/cards';
+import { CAMP_RULES } from '../../src/data/playerAssignments';
 import { PLAY_IDS, PLAYS_BY_ID } from '../../src/data/plays';
 import { runMatch } from '../../src/match/league/match';
 import { cardHandView, cardOfferView, plantCard, playCard, playChosenCard, playPickCard, startCardWeek, takeCard } from '../../src/systems/cardWeek';
@@ -61,24 +62,33 @@ async function startLeague(seed = 874, cardWeek = true, bookCamp = false) {
   if (!started.ok) throw new Error(started.message);
   let state = started.state;
   if (!cardWeek) state = { ...state, settings: { ...state.settings, spendPointsMyself: false } };
+  loadState(state);
+  registerFixturesSystem(); registerPlayerMatchSystem();
   if (bookCamp) {
+    advanceWeeks(CAMP_RULES.closesWeek - state.week);
+    state = getState();
     const camp = currentSkillsCamp(state)!;
     const booked = changeCampBooking(state, camp.id, camp.revision, {
       kind: 'book', participantId: state.lineup.starters[3]!, focus: 'balanced',
     });
     if (!booked.ok) throw new Error(booked.message);
-    state = booked.state;
+    loadState(booked.state);
   }
-  loadState(state);
-  registerFixturesSystem(); registerPlayerMatchSystem();
 }
 
 async function beforeLeagueMatch(seed = 874, cardWeek = true, bookCamp = false) {
   await startLeague(seed, cardWeek, bookCamp);
   const first = leagueSeasonView(getState())!.fixtures.find(f => f.stageKind === 'league'
     && [f.fixture.homeId, f.fixture.awayId].includes(getState().clubId))!;
-  advanceWeeks(first.slot! - 1);
+  advanceWeeks(first.slot! - getState().week);
   expect(leagueSeasonView(getState())?.next?.fixture.id).toBe(first.fixture.id);
+  return getState();
+}
+
+async function beforeCupRegistration() {
+  await startLeague();
+  const state = getState();
+  advanceWeeks(state.competitions!.openCupEntry!.current.deadline - 1 - state.week);
   return getState();
 }
 
@@ -310,7 +320,7 @@ describe('one-match boosters', () => {
   });
 
   it('uses the next Open Cup tie, boosts a bench entry and expires an unused boost', async () => {
-    const before = await beforeLeagueMatch();
+    const before = await beforeCupRegistration();
     const preview = previewOpenCupEntry(before);
     if (!preview.ok) throw new Error(preview.message);
     const entered = chooseOpenCupEntry(before, { ...preview.preview, choice: 'enter' });
@@ -448,7 +458,7 @@ describe('unused match boosters', () => {
   }, 45_000);
 
   it('spends the booster on an Open Cup withdrawal and leaves the next match unboosted', async () => {
-    const before = await beforeLeagueMatch();
+    const before = await beforeCupRegistration();
     const preview = previewOpenCupEntry(before);
     if (!preview.ok) throw new Error(preview.message);
     const entered = chooseOpenCupEntry(before, { ...preview.preview, choice: 'enter' });

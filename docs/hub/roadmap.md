@@ -69,7 +69,7 @@ live gameplay change; work still open below has not shipped.
   seasonal registration and cash/reputation/trophies in [PR #736](https://github.com/ch-leon/nrl-sim/pull/736)
   ([evidence and release gates](../status/2026-11-open-cup.md)).
   The first assignment, [Skills Camp](../specs/player-assignments.md), is implemented in
-  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book during Weeks 1–4, miss the Week 5 opener, return
+  [PR #742](https://github.com/ch-leon/nrl-sim/pull/742): book in Week 4, miss the Week 5 opener, return
   before Week 6 with development. [Delivery evidence](../status/2026-11-player-assignments.md).
   [Big Mick's Break the Line](../specs/individual-challenges.md) now has both Showground
   and Invitational editions implemented in [PR #745](https://github.com/ch-leon/nrl-sim/pull/745), with six coached carry/defend clashes, watched

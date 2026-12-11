@@ -4,14 +4,15 @@ import type { GameState } from '../core/state';
 import { derbyBranch } from '../data/mickDerby';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../data/individualChallengeRules';
 import { challengeFixture } from '../data/individualChallenges';
-import { CAMP_RULES, openingCampFixture, supportedCampCalendar } from '../data/playerAssignments';
+import { MISSIONS, type MissionId } from '../data/missions';
+import { supportedCampCalendar } from '../data/playerAssignments';
 import { currentSkillsCamp } from './playerAssignments';
 import { closedDerbyCamp, challengeQualified, currentIndividualChallenge } from './individualChallenges';
-import { MISSIONS, type MissionId } from '../data/missions';
 import { closingMissionOffers } from './missionOffers';
+import { openCupRegistrationOpen } from './openCupEntry';
 
 export type OpportunityId = ChallengeEditionId | 'skills-camp' | 'open-cup';
-export type OpportunityStatus = 'available' | 'upcoming' | 'locked' | 'registered' | 'declined' | 'completed' | 'missed' | 'closed';
+export type OpportunityStatus = 'available' | 'locked' | 'registered' | 'declined';
 export interface EventOpportunity {
   id: OpportunityId;
   key: string;
@@ -20,8 +21,8 @@ export interface EventOpportunity {
   detail: string;
   closesWeek: number;
 }
-const deadline = (week: number, closes: number): string => week === closes ? 'Closes this week' : `Enter by Week ${closes}`;
 
+/** Entry-week offers and bookings that can still be played or managed from the club. */
 export function eventOpportunities(state: GameState): EventOpportunity[] {
   const c = state.competitions;
   if (!c?.leagueCareer || c.leagueCareer.phase === 'initial-choice') return [];
@@ -32,65 +33,43 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
     rows.push({id, key: `${state.season}:${state.clubId}:${id}`, name, status, detail, closesWeek});
   };
   const camp = currentSkillsCamp(state);
-  if (camp || (supported && openingCampFixture(c, state.season, state.clubId))) {
-    const rules = camp?.rules ?? CAMP_RULES;
-    const status = camp?.status;
+  if (camp) {
+    const { rules, status } = camp;
     if (status === 'booked' || status === 'away') add('skills-camp', rules.title, 'registered', `${status === 'away' ? 'Away now' : `Registered · Away Week ${rules.departureWeek}`} · Back Week ${rules.returnWeek}`, rules.closesWeek);
-    else if (status === 'completed') add('skills-camp', rules.title, 'completed', 'Completed · Player returned', rules.closesWeek);
-    else if (status === 'cancelled') add('skills-camp', rules.title, 'closed', 'Cancelled · Returns next season', rules.closesWeek);
-    else if (active && status === 'available' && state.week <= rules.closesWeek) add('skills-camp', rules.title, 'available', `${deadline(state.week, rules.closesWeek)} · Away Week ${rules.departureWeek}`, rules.closesWeek);
-    else add('skills-camp', rules.title, 'missed', 'Booking closed · Opens next season', rules.closesWeek);
+    else if (status === 'available')
+      add('skills-camp', rules.title, 'available', `Closes this week · Away Week ${rules.departureWeek}`, rules.closesWeek);
   }
   const campClosed = closedDerbyCamp(state);
   for (const ed of Object.values(CHALLENGE_EDITIONS)) {
     const record = currentIndividualChallenge(state, ed.id);
-    if (!record && !supported) continue;
-    let status: OpportunityStatus;
-    let detail: string;
-    if (record && record.status !== 'cancelled') {
-      status = record.status === 'completed' || record.status === 'interrupted' ? 'completed' : 'registered';
-      detail = record.status === 'booked' ? `Registered · Away Week ${ed.eventWeek}`
-        : record.status === 'coaching' ? 'Contest in progress · Resume coaching'
-        : record.status === 'ready-for-interval' ? `Contest complete · Back Week ${ed.returnWeek}`
-        : record.status === 'interrupted' ? 'Interrupted · Player returned' : 'Completed · View report';
-    } else if (campClosed) {
-      status = 'closed'; detail = campClosed;
-    } else if (record?.status === 'cancelled' && (!active || state.week > ed.bookingEndWeek)) {
-      status = 'closed'; detail = 'Cancelled · Returns next season';
-    } else if (ed.requiresFirstTitle && !challengeQualified(state)) {
-      status = 'locked'; detail = derbyBranch(state) ? 'Finn earns his invitation by completing derby camp' : 'Win Break the Line to unlock entry';
-    } else if (!active || state.week > ed.bookingEndWeek) {
-      status = 'missed'; detail = 'Registration closed · Returns next season';
-    } else if (state.week < ed.bookingStartWeek) {
-      status = 'upcoming'; detail = `Opens Week ${ed.bookingStartWeek} · Enter by Week ${ed.bookingEndWeek}`;
-    } else if (challengeFixture(c, state.season, state.clubId, ed.id)?.fixture.status === 'scheduled') {
-      status = 'available'; detail = `${deadline(state.week, ed.bookingEndWeek)} · Away Week ${ed.eventWeek}`;
-    } else {
-      status = 'closed'; detail = 'No scheduled fixture for this event';
+    if (record?.status === 'booked' || record?.status === 'coaching' || record?.status === 'ready-for-interval') {
+      const detail = record.status === 'booked' ? `Registered · Away Week ${ed.eventWeek}`
+        : record.status === 'coaching' ? 'Contest in progress · Resume coaching' : `Contest complete · Back Week ${ed.returnWeek}`;
+      add(ed.id, ed.name, 'registered', detail, ed.bookingEndWeek);
+    } else if ((!record || record.status === 'cancelled') && active && supported && state.week === ed.bookingEndWeek
+      && challengeFixture(c, state.season, state.clubId, ed.id)?.fixture.status === 'scheduled') {
+      if (campClosed) add(ed.id, ed.name, 'locked', campClosed, ed.bookingEndWeek);
+      else if (ed.requiresFirstTitle && !challengeQualified(state))
+        add(ed.id, ed.name, 'locked', derbyBranch(state) ? 'Finn earns his invitation by completing derby camp' : 'Win Break the Line to unlock entry', ed.bookingEndWeek);
+      else add(ed.id, ed.name, 'available', `Closes this week · Away Week ${ed.eventWeek}`, ed.bookingEndWeek);
     }
-    add(ed.id, ed.name, status, detail, ed.bookingEndWeek);
   }
   const offer = c.openCupEntry?.current;
   if (offer?.season === state.season) {
-    let status: OpportunityStatus;
-    let detail: string;
+    const closesWeek = offer.deadline - 1;
+    const name = offer.definition.name;
     const cup = c.instances.find(i => i.id === offer.instanceId);
-    if (offer.withdrawal) {
-      status = 'closed'; detail = offer.withdrawal.fulfilled ? 'Withdrawn' : 'Withdrawal queued';
-    } else if (offer.choice === 'decline' || offer.resolution === 'declined') {
-      status = 'declined'; detail = 'Declined · Optional entry';
-    } else if (offer.choice === 'enter' || offer.resolution === 'legacy-cup') {
-      status = cup?.status === 'completed' ? 'completed' : 'registered';
-      detail = status === 'completed' ? 'Completed · View cup report' : 'Entered · View cup details';
-    } else if (active && offer.lifecycle === 'open' && state.week < offer.deadline) {
-      status = 'available'; detail = `${deadline(state.week, offer.deadline - 1)} · Free club entry`;
-    } else {
-      status = 'missed'; detail = 'Entry closed · New offer next season';
+    if (offer.withdrawal && !offer.withdrawal.fulfilled)
+      add('open-cup', name, 'registered', 'Withdrawal queued', closesWeek);
+    else if (!offer.withdrawal && offer.choice === 'enter' && cup?.status !== 'completed')
+      add('open-cup', name, 'registered', 'Entered · View cup details', closesWeek);
+    else if (openCupRegistrationOpen(state, offer)) {
+      if (offer.choice === 'decline') add('open-cup', name, 'declined', 'Declined · Optional entry', closesWeek);
+      else add('open-cup', name, 'available', 'Closes this week · Free club entry', closesWeek);
     }
-    add('open-cup', offer.definition.name, status, detail, offer.deadline - 1);
   }
   // Ready entries lead the home summary; otherwise show what can be managed next.
-  const priority = (e: EventOpportunity): number => e.status === 'available' ? 0 : e.status === 'registered' ? 1 : e.status === 'upcoming' ? 2 : 3;
+  const priority = (e: EventOpportunity): number => e.status === 'available' ? 0 : e.status === 'registered' ? 1 : 2;
   return rows.sort((a, b) => priority(a) - priority(b) || a.closesWeek - b.closesWeek);
 }
 

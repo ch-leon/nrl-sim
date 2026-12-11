@@ -30,7 +30,7 @@ records the revised delivery sequence.
 The 16 November amendment defined product intent. The league-selection portion
 subsequently shipped in #719, followed by the optional Open Cup in #736. The
 current implementation slice is [Skills Camp](player-assignments.md), #708:
-bookings in Weeks 1–4, away for Week 5 and returned before Week 6. Its approved
+bookings in Week 4, away for Week 5 and returned before Week 6. Its approved
 starting rules and [implementation plan](../plans/2026-11-19-player-assignments.md)
 retain the gates below. Other assignment families and special events remain later work.
 The audited baseline and structural configuration below remain historical evidence
@@ -292,8 +292,8 @@ season and frozen into its history and books before review. Save format 50 does
 not award cash for earlier closes. Neither this prize nor standard match income
 increases the salary cap. This does not change the Open Cup rules below.
 
-Each accepted League season offers free Open Cup registration through Week 6.
-Change enter/decline until registration closes before Week 7. Missing the deadline
+Each accepted League season offers free Open Cup registration in Week 6.
+Change enter/decline during that week. Missing the deadline
 means sitting out that year. The deterministic draw includes all 23 other regional
 clubs and adds the player only if entered. A 24-club field uses a 32-slot bracket
 with eight byes and no bye-v-bye tie; the 23-AI field has 22 actual ties. The saved

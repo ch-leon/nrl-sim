@@ -66,7 +66,9 @@ export interface ChallengeEdition {
   readonly id: ChallengeEditionId;
   readonly name: string;
   readonly honour: string;
+  /** The earliest booking date accepted in existing saves and edition snapshots. */
   readonly bookingStartWeek: number;
+  /** Registration now opens and closes in this week. */
   readonly bookingEndWeek: number;
   readonly eventWeek: number;
   readonly returnWeek: number;

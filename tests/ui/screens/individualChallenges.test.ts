@@ -51,23 +51,38 @@ it('gives all six calls distinct approach paths and poses using the committed id
 
 beforeEach(() => stubDocument());
 afterEach(() => { closeModal(); bindChallengeLane(null); beginNativeCheckpointBoot(false); __setStorage(null); vi.unstubAllGlobals(); });
-it('publishes both editions in League, the entrant details and the tie rule', () => {
+it('shows the Week 5 offer with player cards and saves the selection with one Confirm', async () => {
+  const bytes = new Map<string,string>();
+  __setStorage({getItem:key=>bytes.get(key) ?? null, setItem:(key,value)=>{bytes.set(key,value);}, removeItem:key=>{bytes.delete(key);}});
+  __unlockSaves();
+  setActiveSlot(1);
   const state = challengeCareer(5);
   loadState(state);
+  expect(buildIndividualChallengeCards({...state, week:4})).toEqual([]);
   const cards = buildIndividualChallengeCards(state) as unknown as StubNode[];
-  expect(cards.map(card => card.words()).join(' ')).toMatch(/Invitational/);
+  expect(cards.map(card => card.getAttribute('data-challenge-card'))).toEqual(['showground']);
   const page = openIndividualChallenge('showground') as unknown as StubNode;
-  expect(page.words()).toMatch(/bonus carry/i);
+  expect(page.words()).not.toMatch(/how to win|bonus carry/i);
   expect(page.words()).toMatch(/The Quiet Mouthguard.*one week shorter/);
-  const select = page.querySelector('[data-challenge-player]') as unknown as HTMLSelectElement;
-  select.value = state.squad.find(p=> !p.injuredWeeks && !p.suspendedWeeks)!.id;
-  select.onchange!(new Event('change'));
+  const picker = page.querySelectorAll('[data-challenge-player]');
+  const eligible = state.squad.filter(p=> !p.injuredWeeks && !p.suspendedWeeks);
+  expect(picker.map(card => card.getAttribute('data-challenge-player'))).toEqual(eligible.map(p => p.id));
+  expect(picker.every(card => card.classList.contains('nrl-pcard') && card.tagName === 'BUTTON')).toBe(true);
+  const confirm = page.querySelector('[data-challenge-confirm]')!;
+  expect(confirm.textContent).toBe('Confirm');
+  expect(confirm.disabled).toBe(true);
+  picker[1]!.click();
+  picker[0]!.click();
+  expect(picker[1]!.getAttribute('aria-pressed')).toBe('false');
+  expect(picker[0]!.getAttribute('aria-pressed')).toBe('true');
   for (const term of ['Strength','Speed','Stamina','Footy IQ']) expect(page.words()).toContain(term);
   expect(page.words()).not.toMatch(/auto.coach|title chance/i);
   expect(page.querySelector('[data-fatigue-event-preview]')).toBeNull();
-  closeModal();
-  const invitation = openIndividualChallenge('invitational') as unknown as StubNode;
-  expect(invitation.words()).toMatch(/White Boots.*30 supporters/);
+  expect(getState()).toBe(state);
+  expect(confirm.disabled).toBe(false);
+  confirm.click();
+  await vi.waitFor(() => expect(page.words()).toContain(`${eligible[0]!.name} is booked`));
+  expect(record()).toMatchObject({status:'booked', bookedWeek:5, participantId:eligible[0]!.id});
 });
 
 function challengeCareer(week: number): GameState {
@@ -102,18 +117,17 @@ it.each(['showground', 'invitational'] as const)('forecasts the returning League
   const state = challengeCareer(week);
   if (editionId === 'invitational') {
     state.competitions = { ...state.competitions!, individualChallenges: showgroundTitle() };
+    loadState(state);
+    const invitation = openIndividualChallenge(editionId) as unknown as StubNode;
+    expect(invitation.words()).toMatch(/White Boots.*30 supporters/);
+    closeModal();
   }
   const [player] = state.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks);
   const cardWeek = { ...newCardWeek(855), weeklyFatigue: { [player!.id]: 100 } };
   loadState({ ...state, cardWeek });
   const d = openIndividualChallenge(editionId) as unknown as StubNode;
-  const select = d.querySelector('[data-challenge-player]') as unknown as HTMLSelectElement;
-  expect(select).not.toBeNull();
-  select.value = player!.id;
-  select.onchange!(new Event('change'));
+  d.querySelector(`[data-challenge-player="${player!.id}"]`)!.click();
   expect(d.querySelector('[data-fatigue-event-preview]')?.words()).toMatch(/Fatigue \d+ → \d+ at the event\. Kicks off Round \d+ v .+ on \d+, at [\d.]+% energy/);
-  d.querySelector('[data-challenge-review]')!.click();
-  expect(d.querySelector('[data-fatigue-event-preview]')).not.toBeNull();
   expect(d.querySelector('[data-challenge-confirm]')?.getAttribute('aria-describedby')).toBe('nrl-booking-fatigue');
 });
 

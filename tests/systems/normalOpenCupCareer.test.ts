@@ -52,6 +52,7 @@ async function start(region: 'au' | 'uk', seed: number, choice: 'enter' | 'decli
   expect(result.state.pack).toBe(region);
   enterLeague(0);
   registerAllSystems();
+  until(offer().deadline - 1);
   const entered = confirmOpenCupChoice({ ...offer(), choice });
   if (!entered.ok) throw Error(entered.message);
 }
@@ -101,6 +102,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
   for (const season of [1, 2]) {
     if (season === 2) {
       expect(offer()).toMatchObject({ choice: 'unanswered', lifecycle: 'open', definition: template });
+      until(offer().deadline - 1);
       expect(confirmOpenCupChoice({ ...offer(), choice: 'enter' }).ok).toBe(true);
     }
     until(7);
@@ -181,6 +183,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
   expect(getState().competitions!.openCupEntry!.retained.map(o => o.instanceId)).toEqual(ids.slice(-1));
   // Season three returns to Local while retaining the Championship salary capacity.
   expect(getState().capAccount.tier).toBe('championship');
+  until(offer().deadline - 1);
   expect(confirmOpenCupChoice({ ...offer(), choice: 'enter' }).ok).toBe(true);
   until(19);
   play();
