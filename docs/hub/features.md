@@ -87,6 +87,10 @@ What's in the game, with the PR that added each.
   catch them. The commentary tells you when someone's chasing. Your side does it too,
   unless you have a call on, which always wins.
 
+- **More room for Squad cards.** Squad and Recruit now use the same player card sizing, with
+  compact cards on landscape phones. Player cards label the overall rating, and five-eighth is
+  abbreviated to `5/8`.
+
 - **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
   from, off his man; his mates still think he has his man, and he can't make a tackle
