@@ -224,8 +224,7 @@ export async function runLeagueSelection(browser) {
       assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
-      await page.locator(CONFIRM).tap();
-      await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      await confirmAnnualChoice(page, source, shot);
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
