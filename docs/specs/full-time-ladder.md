@@ -4,10 +4,10 @@ Status: built in PR #1196. The build reads "before" from the interval-start care
 
 **Before you start:** read `AGENTS.md`, `CLAUDE.md` and `docs/hub/`. Branch from the latest `main`.
 
-**Motion reference:** `docs/design/cards/67-motion-full-time-ladder.html`. Open it in a browser (844×390 landscape phone frame, loops every 7 s). Treat the timings and the order of events as the spec. The markup, class names and the line under the score are mock-up only.
+**Motion reference:** `docs/design/cards/67-motion-full-time-ladder.html`. Open it in a browser (844×390 landscape phone frame, loops every 7 s). Use the reference for timing and order within the ladder animation. The game gives the score a three-second lead-in before starting that sequence. The markup, class names and the line under the score are mock-up only.
 
 ### Why
-After a League match, the only sign that the ladder moved is a small chip on the full-time card. This change lets the player watch their club climb, or slip, the moment the round finishes, on the card they're already looking at. There's no new screen and no extra tap.
+After a League match, the only sign that the ladder moved is a small chip on the full-time card. This change lets the player watch their club climb, or slip, after reading the score, on the card they're already looking at. There's no new screen and no extra tap.
 
 ### Where it happens
 - On today's full-time card: `showFullTime` in `src/ui/screens/matchReport.ts`.
@@ -22,7 +22,7 @@ After a League match, the only sign that the ladder moved is a small chip on the
 - No save changes: it's all held in memory while the card is up.
 
 **2. Ladder panel**
-- When `week:advanced` arrives, a small ladder panel slides in beside the full-time card (300 ms, ease-out).
+- Give players three seconds to read the full-time score. Once that time has passed and `week:advanced` has settled the round, a small ladder panel slides in beside the full-time card (300 ms, ease-out). If Report is open when the ladder is due, start the reveal when the player returns to full time.
 - Landscape: the card and the panel sit side by side, and the card gives up width to make room. On a narrow or portrait screen where they don't fit, skip the panel and keep today's chip only.
 - **Heading:** "Ladder · after R8", which swaps to "Ladder · after R9" as the rows move.
 - **Rows:** a window of 6 rows around your club, covering both its old and new places. Columns: position, club (short name, the club's last word, as the report already uses), P, Pts, move tag. Your row is starred and highlighted as on the League tab.
@@ -54,7 +54,7 @@ After a League match, the only sign that the ladder moved is a small chip on the
 - Update `docs/hub/features.md` "Recently added" (`AGENTS.md`).
 
 ### Done when
-- [ ] After a regular-season League match in landscape, the ladder panel slides in beside the full-time card when the round finishes, and your row moves from its old place to its new one as in the reference file.
+- [ ] After a regular-season League match in landscape, the ladder panel slides in beside the full-time card after the three-second score lead-in and the round has finished, and your row moves from its old place to its new one as in the reference file.
 - [ ] Clubs that moved show ▲/▼ tags, and crossing the finals line glows the line and shows the in/out pill.
 - [ ] Holding your place shows no slide, and the "still 5th" chip still works.
 - [ ] Finals and cup matches show no panel, as today.

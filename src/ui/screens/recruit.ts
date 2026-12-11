@@ -278,9 +278,6 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit .nrl-grid-head { height: 14px; }
 }
 .nrl-recruit-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
-  justify-items: center; align-items: start; gap: 16px 8px; padding: 16px 6px 10px;
   overflow: visible; -webkit-mask-image: none; mask-image: none;
 }
 .nrl-recruit-card-grid .nrl-screen-empty { grid-column: 1 / -1; }
@@ -289,11 +286,6 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-card-grid .nrl-cardpart-promise { color: var(--nrl-cardpart-family); }
 /* Out of reach (All only, §4): the face dims under how far off he is. */
 .nrl-recruit-card-grid .nrl-cardpart[data-state="refused"] .nrl-cardpart-body { opacity: 0.55; }
-/* A landscape phone: the face at 0.78 so a row of them, the header and the dock share 390px (68-recruit-redesign.html). */
-@media (max-height: 480px) and (min-width: 540px) {
-  .nrl-recruit-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr)); gap: 12px 8px; padding: 12px 4px 8px; }
-  .nrl-recruit-card-grid > .nrl-cardpart { zoom: 0.78; }
-}
 /* What's left past Upgrades: a dashed tile (§2). */
 .nrl-recruit-more { display: flex; flex-direction: column; justify-content: center; gap: 6px; align-self: stretch; justify-self: stretch;
   min-height: 9rem; padding: 6px; border: 1.5px dashed var(--nrl-line-2); border-radius: 12px; box-sizing: border-box; }
@@ -1174,6 +1166,7 @@ export function openRecruitScreen(): void {
     const cards = layout === 'cards';
     screen.classList.toggle('nrl-recruit-cards', cards);
     list.classList.toggle('nrl-recruit-card-grid', cards);
+    list.classList.toggle('nrl-player-card-grid', cards);
     // On a short phone (or at Large text) the header scrolls away with the faces or rows,
     // so they always have room; List's column labels stay pinned at the top.
     if (cards) {

@@ -34,7 +34,10 @@ function squad(first = 65, depth = 55): Player[] {
 describe('positional fit (pure)', () => {
   it('the slots are the live sim’s roles, in order', () => {
     expect([...LINEUP_SLOTS]).toEqual(ROLES.map((r) => r.name));
-    for (const pos of POSITIONS) expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
+    expect(POSITION_SHORT['five-eighth']).toBe('5/8');
+    for (const pos of POSITIONS) {
+      if (pos !== 'five-eighth') expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
+    }
   });
   it('same ×1, related ×0.92, unrelated ×0.8, and symmetric', () => {
     expect(positionFit('prop', 'prop')).toBe(FIT.same);

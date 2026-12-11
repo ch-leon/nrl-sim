@@ -97,7 +97,7 @@ let page;
 let stepNo = 0;
 const save = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), SLOT);
 /** Tap (phone) or click (desktop) a locator. */
-const press = (loc) => (PHONE ? loc.tap() : loc.click());
+const press = (loc, options) => (PHONE ? loc.tap(options) : loc.click(options));
 const tap = async (selector) => {
   const el = page.locator(selector).first();
   await el.scrollIntoViewIfNeeded();
@@ -430,6 +430,8 @@ async function confirmNextLeague(rec) {
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await tap('[data-nrl-league-confirm]');
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
+  const letContractsLapse = page.locator('[data-contract-expiry-continue]');
+  if (await letContractsLapse.count()) await press(letContractsLapse);
   await page.waitForFunction(() => window.__nrlState?.().season > 1, null, { timeout: 60000 });
   await page.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) ?? 'null')?.season ?? 0) > 1, SLOT, { timeout: 60000 });
   await wait(800);
@@ -446,8 +448,11 @@ async function answerCards(rec) {
   // (News lists them on one row too, #345, and is the way in with a sheet up.)
   await closeAny();
   if (await page.locator('.nrl-screen-region').count()) await goHome();
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
-  if (await chip.count()) await press(chip.first());
+  // The Week Start payout and receipt hide the grounds' decision chip together.
+  // Let that sequence finish before trying to use the chip.
+  await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached', timeout: 20000 });
+  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review:visible');
+  if (await chip.count()) await press(chip.first(), { timeout: 25000 });
   else {
     await navTo('news');
     await tap('[data-decisions-open]');

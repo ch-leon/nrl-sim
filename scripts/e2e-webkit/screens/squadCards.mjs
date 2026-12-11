@@ -32,13 +32,14 @@ async function checkCards(page, inset) {
   }, squad);
   assert.deepEqual(await reachProblems(page, squad, controls), []);
   const geometry = await page.locator(squad).evaluate(sheet => {
+    const browser = sheet.querySelector('.nrl-squad-card-browser');
     const list = sheet.querySelector('.nrl-squad-card-list');
     const cards = [...list.querySelectorAll('[data-squad-card]')];
     const sheetBox = sheet.getBoundingClientRect();
     const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
     return {
       left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > innerWidth || list.scrollWidth > list.clientWidth,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth || browser.scrollWidth > browser.clientWidth,
       clipped: cards.filter(card => {
         const body = card.querySelector('.nrl-cardpart-body');
         const rect = card.getBoundingClientRect();
@@ -51,6 +52,20 @@ async function checkCards(page, inset) {
   });
   assert.ok(geometry.left >= inset && geometry.right >= inset && geometry.dockGap >= 0, JSON.stringify(geometry));
   assert.equal(geometry.horizontalOverflow, false);
+  // Check both ends of the roster, including cards initially below a wrapped header. Playwright's
+  // boxes are in page pixels: WebKit reports a zoomed card's client rect in its own unzoomed units.
+  const browserBox = await page.locator(`${squad} .nrl-squad-card-browser`).boundingBox();
+  const initialScroll = await page.locator(`${squad} .nrl-squad-card-browser`).evaluate(browser => browser.scrollTop);
+  const fits = [];
+  for (const card of [page.locator(`${squad} [data-squad-card]`).first(), page.locator(`${squad} [data-squad-card]`).last()]) {
+    await card.evaluate(element => element.scrollIntoView({ block: 'nearest' }));
+    const box = await card.boundingBox();
+    fits.push(box.y >= browserBox.y - 1 && box.y + box.height <= browserBox.y + browserBox.height + 1);
+  }
+  await page.locator(`${squad} .nrl-squad-card-browser`).evaluate((browser, top) => { browser.scrollTop = top; }, initialScroll);
+  assert.ok(fits.every(Boolean), 'first and last cards can each be brought fully into view');
+  const cardWidth = (await page.locator(`${squad} [data-squad-card]`).first().boundingBox()).width;
+  assert.ok(Math.abs(cardWidth - 148 * 0.78) < 1, `landscape cards use the compact player card width (${cardWidth}px)`);
   assert.deepEqual(geometry.clipped, []);
   assert.deepEqual(geometry.ids, geometry.players);
   const viewport = page.viewportSize();
