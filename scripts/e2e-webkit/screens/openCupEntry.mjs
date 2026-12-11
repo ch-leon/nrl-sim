@@ -446,6 +446,8 @@ export async function runOpenCupEntry(browser) {
       await page.locator(`[data-nrl-league-choice="${league}"]`).tap();
       await page.locator(CONFIRM).tap();
       await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      const letContractsLapse = page.locator('[data-contract-expiry-continue]');
+      if (await letContractsLapse.count()) await letContractsLapse.tap();
       assert(!await page.locator(DIALOG).count(), 'Annual choice forced a cup popup');
       await openCup(page);
       const annual = await state(page);
