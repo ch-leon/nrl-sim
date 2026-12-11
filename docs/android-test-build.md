@@ -29,8 +29,12 @@ are unchanged.
      always points at the newest build. This is the easiest one to send to a tester.
      Every push to `main` and every manual run replaces that asset.
 
-The build also runs on pull requests that touch the app, so a broken APK build is caught
-before merge. Those PR runs upload the artifact but do **not** touch the release.
+On pull requests it runs **only when the Android side changes**: `android/**`,
+`capacitor.config.ts`, or the two Android workflows (`android-apk.yml`, `android-aab.yml`).
+Those PR runs build the APK, check the (unsigned) Play release bundle builds, and upload the
+artifact, but do **not** touch the release. Pull requests that only change the game (`src/`,
+Vite config, `package.json`, scripts) skip the Android build to keep PRs quick; the push to
+`main` after merging still builds the APK, so anything that breaks it shows up there.
 
 ### Locally
 
@@ -108,15 +112,33 @@ Phaser (#400) it is 1631 → 2056 KiB (+26%) over five chunks.
 ## Play Store bundle (closed testing)
 
 `.github/workflows/android-aab.yml` builds the signed Android App Bundle for the Play
-Console (#940). It runs on every push to `main` and on manual dispatch, and uploads
-`big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run page: download it and
-drag it into the Play Console release. The bundle is signed with the **upload key**
+Console (#940). It does **not** run on every push to `main` any more, only when asked:
+
+- **By hand:** Actions → **“Android release bundle (Play)”** → **Run workflow** (on `main`,
+  optionally with a `version_code`) → **Run workflow**. This is the usual way to get a new
+  bundle for the closed test.
+- **A release tag:** pushing a `vX.Y.Z` tag (the same tags that deploy prod,
+  docs/deployment.md) builds a bundle from that tag's exact commit.
+
+Either way it uploads `big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run
+page: download it (a zip), unzip it, and drag the `.aab` into the Play Console release. The bundle is signed with the **upload key**
 (Play App Signing re-signs it for users).
 
-- **Version.** versionName `0.1.0`. versionCode is the dispatch input `version_code`, else
-  the workflow's run number, so it rises on every run (Play rejects a repeated one). The
-  first run is versionCode 1. A "Re-run" of a run reuses its run number, so after uploading a
-  bundle, dispatch with a higher `version_code` instead of re-running it. Change versionName in the workflow's `ANDROID_VERSION_NAME`.
+- **Version.** versionName is the tag without its `v` on a tag run (`v1.2.3` → `1.2.3`),
+  else `0.1.0`. versionCode is the dispatch input `version_code`, else the workflow's run
+  number, so it rises on every run, manual or tag (Play rejects a repeated one). The first
+  run was versionCode 1 and builds 1–3 came from pushes to `main` before this change, so the
+  next run is 4 or higher. A "Re-run" of a run reuses its run number, so after uploading a
+  bundle, dispatch with a higher `version_code` instead of re-running it. The non-tag
+  versionName is set in the workflow's "Set the version name" step, so a manual run after a
+  tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
+  suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
+- **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
+  `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
+  Android check. Before merging, check out the PR branch locally and follow [Locally](#locally)
+  to build the debug APK. Then run `./android/gradlew -p android bundleRelease` without
+  upload-key environment variables or Gradle signing properties configured to check the
+  unsigned bundle. These local checks do not publish either build.
 - **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
   `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)
