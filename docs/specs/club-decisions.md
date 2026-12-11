@@ -1,6 +1,6 @@
 # Club decisions
 
-**11 December 2026. Implemented.** Leon's whistle-card playtest prompted a pass through the deck for two defensible choices, accurate costs and outcomes that carry the setup into News. The review replaced the apparent wage rise with a cash bonus, gave training offers a development reward and tied fallout to the player, fixture or sponsor involved. These rules supersede the imported card descriptions for current play. [Original event records](../project/records/random-events/README.md)
+**11 December 2026. Implemented.** Leon's whistle-card playtest prompted a pass through the deck for two defensible choices, accurate costs and outcomes that carry the setup into News. The review replaced the apparent wage rise with a cash bonus, gave training offers a development reward and tied fallout to the player, fixture or sponsor involved. These rules supersede the imported card descriptions for current play. [Original event records](../project/records/random-events/README.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 ## When offers appear
 
