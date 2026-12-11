@@ -70,6 +70,7 @@ import { firstClubBackdrop } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
+import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
@@ -160,6 +161,7 @@ async function boot(): Promise<void> {
   const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
+  initMinorPremiershipCelebration();
   initFinanceLedger();
   initNewsInbox();
   warmMatchArt(); // the match ground painted in the art worker while the title is up (N10.5)
@@ -349,10 +351,11 @@ async function boot(): Promise<void> {
   const hud = createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,
-    onAdvanceUntil: (t) => {
+    // The older timing and soak probes can opt in during their own builds.
+    ...(import.meta.env.VITE_E2E_ADVANCE_PROBE === '1' && e2eHooksOn(location.search) ? { onAdvanceUntil: (t: import('./core/advanceRules').AdvanceTarget) => {
       commitUndo();
       advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
-    },
+    } } : {}),
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
     onBoard: () => nav.open('staff'), // the objective at risk (#368)

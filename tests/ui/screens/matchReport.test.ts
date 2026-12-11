@@ -269,9 +269,27 @@ describe('saved League match reports', () => {
     expect(report.headline?.kind).toBe('loss');
     expect(report.note).toContain('Gulls'); expect(report.note).toContain(decider.replace(/-/g, ' '));
     expect(report.regularLeagueMatch).toBe(false);
+    expect(report.finals).toMatchObject({ round: 'Grand Final', outcome: 'Grand Final runners-up', won: false });
     expect(report.note).not.toContain('Live Test FC through');
     const regular = leagueFixtureView(instance, instance.fixtures[0]!);
     expect(buildMatchReport(result, regular.bridge, names, null, [], regular).regularLeagueMatch).toBe(true);
+  });
+
+  it('sends a 25–0 Semi Final winner to the Grand Final and celebrates the declared title winner', () => {
+    const instance = competitions().instances[0]!;
+    const finalStage = instance.definition.stages.find(s => s.kind === 'knockout')!;
+    finalStage.rounds = 2;
+    const match = instance.fixtures[2]!;
+    const result = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    match.homeId = 'player'; match.awayId = 'rival-gulls';
+    match.result = { homeScore: 25, awayScore: 0, winnerId: 'player', decider: 'score' };
+    const report = () => {
+      const view = leagueFixtureView(instance, match);
+      return buildMatchReport(result, view.bridge, names, null, [], view);
+    };
+    expect(report().finals).toMatchObject({ round: 'Semi Final', outcome: 'Through to the Grand Final', endsSeason: false });
+    match.round = 2;
+    expect(report().finals).toMatchObject({ round: 'Grand Final', outcome: 'Premiership won!', endsSeason: true });
   });
 });
 
