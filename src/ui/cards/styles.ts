@@ -31,6 +31,16 @@ export function ensureCardPartStyles(): void {
 
 
 export const cardPartStyles = `
+.nrl-screen .nrl-player-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  justify-items: center; align-items: start; gap: 16px 8px; padding: 16px 6px 10px;
+}
+/* Fit a row of player cards above the dock on a landscape phone. */
+@media (max-height: 480px) and (min-width: 540px) {
+  .nrl-screen .nrl-player-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr)); gap: 12px 8px; padding: 12px 4px 8px; }
+  .nrl-player-card-grid > .nrl-cardpart { zoom: 0.78; }
+}
 .nrl-cardpart {
   --nrl-cardpart-frame: var(--nrl-line-2);
   --nrl-cardpart-band-fill: var(--nrl-cardpart-family);

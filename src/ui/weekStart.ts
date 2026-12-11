@@ -48,11 +48,17 @@ function totals(week: WeekStart) {
 }
 
 /** The receipt can be skipped without consuming the tap that opened it or the screen beneath it. */
-export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (week: WeekStart) => void {
+export function createWeekStart(
+  strip: ResourceStrip,
+  onFinished: () => void,
+  holdClubNotices: (hold: boolean) => void,
+): (week: WeekStart) => void {
   let stopPrevious: (() => void) | undefined;
 
   return week => {
     stopPrevious?.();
+    document.body.classList.add('nrl-week-start-focus');
+    holdClubNotices(true);
     const state = getState();
     const installation = stateInstallation();
     const { buildings, other, resources } = totals(week);
@@ -70,6 +76,9 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
     let untrackReceipt: (() => void) | undefined;
     let playing = !reduced;
     let closed = false;
+    const startWidth = innerWidth;
+    const startHeight = innerHeight;
+    const startLandscape = innerWidth > innerHeight;
 
     const later = (ms: number, action: () => void): void => { timers.push(setTimeout(action, ms)); };
     const animate = (node: HTMLElement, name: string, frames: Keyframe[], ms: number,
@@ -99,13 +108,21 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
       offState();
       document.removeEventListener('click', onTap, true);
       window.removeEventListener('resize', onResize);
+      document.body.classList.remove('nrl-week-start-focus');
+      holdClubNotices(false);
       if (stopPrevious === close) stopPrevious = undefined;
     };
     const onTap = (event: MouseEvent): void => {
       if (playing) showReceipt();
       else if (!receipt?.contains(event.target as Node)) close();
     };
-    const onResize = (): void => { if (playing) showReceipt(); };
+    const onResize = (): void => {
+      if (!playing) return;
+      // Ignore Safari toolbar changes; a larger resize moves the fixed flight targets.
+      const changedOrientation = (innerWidth > innerHeight) !== startLandscape;
+      const movedLayout = Math.abs(innerWidth - startWidth) >= 32 || Math.abs(innerHeight - startHeight) >= 80;
+      if (changedOrientation || movedLayout) showReceipt();
+    };
     const showReceipt = (): void => {
       if (chip) mount(chip);
       finish();
@@ -226,7 +243,7 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
       labelAt(value < 0 ? to : position, key === 'cash' ? signed(value) : `+${value}`, at);
       for (let index = 0; index < 3; index++) fly(key, value < 0 ? to : position, value < 0 ? position : to,
         at + timing.coinGap * index, index);
-      // The reference starts counting as the first icon reaches the slot, while the rest are still in flight.
+      // Follow the leading icon into the slot while the rest are still in flight.
       land(key, value, at + (value < 0 ? timing.launch : timing.countAt));
       return end;
     }
@@ -244,7 +261,9 @@ export function createWeekStart(strip: ResourceStrip, onFinished: () => void): (
     }
     if (week.net) {
       const id = facility('sponsorBoard');
-      lastLand = payout('cash', week.net, fromBuilding(id), timing.productionAt + timing.gap * buildings.length, id);
+      const hasResourceIncome = buildings.length > 0 || LOOP_CURRENCIES.some(key => other[key] > 0);
+      const cashAt = hasResourceIncome ? lastLand + timing.count + timing.cashGap : timing.productionAt;
+      lastLand = payout('cash', week.net, fromBuilding(id), cashAt, id);
     }
 
     const levelAt = Math.max(timing.levelAt, lastLand + timing.count);

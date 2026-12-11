@@ -59,6 +59,12 @@ function playSeason(winFinal: boolean): Events['match:finished'] {
   return lastResult;
 }
 
+/** Confirm the selected league, letting any expiring deals lapse at the rollover warning. */
+function confirmLeague() {
+  tap('Confirm league');
+  if (query('[data-contract-expiry]')) tap('Start season anyway');
+}
+
 afterEach(() => {
   closeModal();
   closeScreen();
@@ -118,7 +124,7 @@ describe('League title invitation', () => {
     expect(query(choice(championship!.id))?.words()).toContain('Unlocked');
 
     if (answer === 'Not yet') {
-      tap('Confirm league');
+      confirmLeague();
       playSeason(true);
       expect(getState().history[1]?.league?.titlePrize?.reason).toBe('repeat-title');
       expect(onChooseLeague).toHaveBeenCalledTimes(1);
@@ -146,7 +152,7 @@ describe('League title invitation', () => {
     playSeason(true);
     query(nextSeason)!.click();
     tap('Accept');
-    tap('Confirm league');
+    confirmLeague();
     expect(getState().competitions!.leagueCareer!.accepted!.leagueId).toBe(getState().competitions!.world!.divisions[1]!.id);
     playSeason(true);
     expect(query(nextSeason)?.textContent).toContain('Season 3');

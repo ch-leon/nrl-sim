@@ -149,6 +149,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
+        heading: 'Champions Series',
+        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to earn a banner in History.',
+      },
+      {
         heading: 'Advancing further',
         bullets: [
           'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',

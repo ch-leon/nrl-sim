@@ -13,6 +13,7 @@ import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { entryQuote } from './leagueEntryQuote';
 import { createOpenCupOffer } from './openCupEntry';
 import { annualLeagueEntry } from './leagueAnnualEntry';
+import { championsSeriesInvitation, scheduleChampionsSeries, type ChampionsSeriesInvitation } from './championsSeries';
 import { generateLeagueObjectives } from './board';
 import { activePack } from '../content';
 import { savedSupporterCount } from './supporters';
@@ -36,6 +37,7 @@ export interface LeagueEntryPreview extends LeagueEntrySelection {
   trialSlots: number[];
   strength: { min: number; mean: number; max: number; };
   quote: EntryQuote;
+  championsSeries?: ChampionsSeriesInvitation;
 }
 export interface LeagueEntryRefusal {
   ok: false;
@@ -80,7 +82,9 @@ export function previewLeagueEntry(state: GameState, leagueId: string): LeaguePr
     const requirement = c.world.divisions.find(d => d.rank === league.rank - 1);
     const quote = entryQuote(state, targetSeason, leagueId, fields, movements);
     const strengths = quote.opponents.map(o => o.strength);
+    const invitation = league.rank === 2 ? championsSeriesInvitation(state) : undefined;
     const preview: LeagueEntryPreview = {
+      ...(invitation ? { championsSeries: invitation } : {}),
       leagueId, previewKey: canonicalLeagueJson(['league-entry-v1', leagueId, state]), phase: progress.phase, eligible: !!access,
       sourceSeason: state.season, targetSeason, sourceCloseId: progress.close?.id ?? null, currentLeagueId: current.division.id,
       leagueName: league.name, rank: league.rank, requirement: requirement ? { leagueId: requirement.id, leagueName: requirement.name } : null,
@@ -118,9 +122,10 @@ export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelect
       ? { state: { ...source, competitions: { ...c, leagueCareer: { ...progress, phase: 'active' as const, accepted } } }, notices: [] }
       : annualLeagueEntry(source, fields, accepted);
     const opened = createOpenCupOffer({ ...entry.state, objectives: generateLeagueObjectives(entry.state, p.fieldIds) });
+    const scheduled = p.championsSeries ? scheduleChampionsSeries(opened, p.championsSeries) : opened;
     // The season starts here: the Supporters screen counts "up 180 this season" from now (#984).
-    const candidate = { ...opened, clubLoop: { ...opened.clubLoop,
-      supporters: { ...opened.clubLoop.supporters, seasonStart: savedSupporterCount(opened.reputation) } } };
+    const candidate = { ...scheduled, clubLoop: { ...scheduled.clubLoop,
+      supporters: { ...scheduled.clubLoop.supporters, seasonStart: savedSupporterCount(scheduled.reputation) } } };
     const problem = leagueCareerStateProblem(candidate);
     if (problem) return refusal(problem.reason, problem.message);
     return { ok: true, state: candidate, notices: entry.notices };

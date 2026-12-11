@@ -86,9 +86,10 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   const label = unknown
     ? `${view.type}, Not collected yet`
     : [view.type, tierWord, player?.cardName ?? view.title, priceText].filter(Boolean).join(', ');
+  const overall = player ? Math.round(player.overall) : undefined;
   const rating = player ? starsForOverall(player.overall) : undefined;
   const playerDescription = player && rating !== undefined
-    ? [player.cardName && view.title, starsLabel(rating), Math.round(player.overall),
+    ? [player.cardName && view.title, starsLabel(rating), `Overall rating ${overall}`,
         player.age === undefined ? undefined : `Age ${player.age}`].filter(Boolean).join(', ')
     : undefined;
   const description = unknown ? undefined : [reason, state === 'kept' && 'Kept', playerDescription, view.description]
@@ -147,7 +148,7 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   inner.append(body);
   if (!mini) {
     if (player && rating !== undefined) body.append(el('span', { class: 'nrl-cardpart-facts' },
-      starsEl(rating, { size: 10 }), el('span', { text: String(Math.round(player.overall)) }),
+      starsEl(rating, { size: 10 }), el('span', { text: `Overall ${overall}` }),
       ...(player.age === undefined ? [] : [el('span', { text: `Age ${player.age}` })])));
     for (const row of view.facts ?? []) body.append(el('span', { class: 'nrl-cardpart-facts' }, ...row.map(fact)));
     if (view.effect) body.append(el('span', { class: 'nrl-cardpart-effect', text: view.effect }));

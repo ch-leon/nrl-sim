@@ -1,0 +1,13 @@
+# One League world and fixed players
+
+## Clubs and starting squads
+
+New Game opens Club setup for the same 24 Australian clubs across three eight-club divisions. Club and ground names and kit colours remain editable. The town picker and proximity derbies were retired. Big Mick's authored challenge is separate. Previous saves keep their stored club and player identities. [One-world delivery](https://github.com/ch-leon/nrl-sim/pull/1156)
+
+The version-one opening catalogue has 816 profiles. It includes 215 Local, 184 Championship and 181 Premier profiles, plus the fixed Local captain, 21 rotating standouts, 108 opening-market profiles, 102 Academy opening profiles, three Silver City profiles and a later free agent. A profile carries the same name, age at entry, position, attributes, potential, traits and injury risk across careers. The draw keeps a few club regulars in place and varies the remaining squads and unsigned players. The player gets the same Local captain with a different legal squad around him. Authored Silver City and Playtest starts use pinned squads. [Opening stock and tolerances](../status/2026-12-opening-player-stock.md) · [Opening roster and Recruit comparison](../status/2026-12-opening-roster-comparison.md)
+
+## Intakes across seasons
+
+Annual juniors and market replacements, Send the Scouts and the Bush Bus use fixed profiles that fit the existing position, quality and eligibility rolls. Emergency scholarships and Card Week offers and replacements use separate pools with the same balance inputs. Each career records which fixed identities have entered it, so a released or retired player cannot be born again in that career. A fresh career starts its own record and can meet the same profiles at their original starting values. Players in a save then develop, age, move between clubs and retire through the normal systems. [Later intakes](../status/2026-12-later-recruit-intakes.md) · [Special recruits and the Season 10 replay](../status/2026-12-special-recruits.md)
+
+The [frozen AU recruitment baseline](../status/2026-12-au-league-baseline.md) covers default, Scout Office level 3, both facilities level 3 and mature reputation. Preserve draw gates, fee and affordability rules, facility and reputation effects, intake sizes and the rare five-star tail. Club and player names can carry the joke. Lopsided players still need to fit their assigned position and eligibility band. [Opening catalogue](https://github.com/ch-leon/nrl-sim/pull/1158) · [Opening draw](https://github.com/ch-leon/nrl-sim/pull/1159) · [Later intake](https://github.com/ch-leon/nrl-sim/pull/1162) · [Special recruits](https://github.com/ch-leon/nrl-sim/pull/1170) · [Permanent player looks](https://github.com/ch-leon/nrl-sim/pull/1183)

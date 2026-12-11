@@ -74,17 +74,23 @@ What's in the game, with the PR that added each.
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
 - **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**; privacy contact support@straightcooked.com) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
   footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
   and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are
   squeezed up, 6m apart, and the 40/20 is back on (kick it from behind your 40, find touch
   inside their 20). A ball that goes dead restarts on the 20. Developer settings ›
   Experiments still offers 100m and 80m; a browser that picked 100m keeps it.
+- **Find players with stat points.** The numbered Squad badge fits inside the tab and counts players who can spend points. Pitch, Cards and List mark each of those players, and **Stat points** shows them together. [Week-start spec](../specs/week-start.md#changes)
 - **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
   the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
   wide, the kick-off goes short, and they tap and run rather than take a two that won't
   catch them. The commentary tells you when someone's chasing. Your side does it too,
   unless you have a call on, which always wins.
+
+- **More room for Squad cards.** Squad and Recruit now use the same player card sizing, with
+  compact cards on landscape phones. Player cards label the overall rating, and five-eighth is
+  abbreviated to `5/8`.
 
 - **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
@@ -94,12 +100,14 @@ What's in the game, with the PR that added each.
   names him. To watch a match without it, turn it off in the lab (`#lab?knobs=lapse.on:0`).
   ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
 
+- **Contract expiry warning at season change.** Before you confirm a new league season, see who will leave when their deals end and how many players will stay under contract. Open Contracts to renew players and keep their development, or continue and let their deals lapse. [Playtest report](https://github.com/ch-leon/nrl-sim/issues/1217)
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so
   draws are rare right across the ladder. Trials can still end level, and only finals carry
   the FINAL tag.
 
+- **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
@@ -120,7 +128,9 @@ What's in the game, with the PR that added each.
   Protein, Electrolytes and Snags into the resource strip, net cash counts there,
   and level-ups fly to Squad. Level points are banked by default and the Squad tab
   shows how many are waiting. Card Week keeps its weekly summary and spends
-  points by training focus by default.
+  points by training focus by default. Week Start gives each payout more time,
+  counts cash after resources settle, and holds club notices and panels until
+  the receipt closes.
   ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
 
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
