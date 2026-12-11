@@ -277,6 +277,9 @@ function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: 
   const grid = el('div', { class: 'nrl-league-grid' }, formatPanel(preview), fieldPanel(preview, state, clubName));
   if (financials) grid.append(financePanel(financials, !preview.eligible));
   grid.append(rewardPanel(state, preview, unlock));
+  if (preview.championsSeries) grid.prepend(panel('Champions Series invitation', 'champions-series',
+    el('p', { text: `Confirm Premier to play ${preview.championsSeries.rivalName} in a preseason best-of-three.` }),
+    el('p', { text: 'Week 1 at home, Week 3 away, and Week 4 at home if needed. Trial payments still arrive in Weeks 1 and 4.' })));
   if (movements.length) grid.append(movementPanel(movements, clubName, leagueName));
   detail.append(grid);
 }
@@ -317,7 +320,7 @@ function formatPanel(preview: LeagueEntryPreview): HTMLElement {
     line(lineup.onField === 9 ? 'Nines' : 'Match format', `${lineup.onField} a side · ${matchRules.halfMinutes}-minute halves`),
     line('Field', `${fieldIds.length} clubs`),
     line('Calendar', weekRanges(slots.map(slot => slot.id))),
-    line('Trials', weekRanges(trialSlots)),
+    preview.championsSeries ? line('Champions Series', 'Weeks 1, 3 and 4 if needed') : line('Trials', weekRanges(trialSlots)),
     ...(format.kind === 'league' ? [line('Finals field', format.finalsSize ? `Top ${format.finalsSize} clubs` : 'No finals')] : []),
     ...definition.stages.map(stage => line(
       stage.kind === 'league' ? `${stage.rounds} regular rounds` : `${stage.name} · ${stage.rounds} ${stage.rounds === 1 ? 'round' : 'rounds'}`,

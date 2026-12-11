@@ -8,6 +8,8 @@
 
 The live build at [ch-leon.github.io/nrl-sim](https://ch-leon.github.io/nrl-sim/) was serving dd288b9 when this was synced. Earlier history (before 7 Nov) is in the [features list](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md) and the Roadmap's Recently completed notes.
 
+This imported changelog records the earlier deliveries. See [Features → Recently added](../../../hub/features.md#recently-added) and the [current League Career rules](../../../specs/one-league-world-and-fixed-players.md) for subsequent changes and recruitment evidence.
+
 ## Wednesday 9 December 2026
 
 - Docs: the release process is written up: the dev site gets every change, the prod site only a tagged release, how to check a deploy worked, and agents never tag a release unless Leon says that build is the one ([PR #1184](https://github.com/ch-leon/nrl-sim/pull/1184)).

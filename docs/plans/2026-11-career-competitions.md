@@ -1,5 +1,7 @@
 # Career progression, competitions and rewards
 
+The [approved 11 December decision](../specs/career-competitions.md#champions-series) supersedes this plan's post-finals Champions Series and cash proposal. The remaining text records the November plan.
+
 ## Current plan — reconciled 20 November 2026
 
 **Event discovery follow-up:** Leon missed the Showground entry window. Add a

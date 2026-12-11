@@ -3,6 +3,7 @@ import { SEASON_ROUNDS } from '../config';
 import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
+import { DEFERRED_TRIAL_PAY_WEEK, isChampionsSeries } from '../data/championsSeries';
 import { cardDefById } from '../data/cards';
 import { divisionForClub } from '../data/competitionDivisions';
 import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
@@ -109,6 +110,13 @@ export function fixtureMatchBase(state: GameState, fixture: Fixture, neutral: bo
   return neutral ? Math.min(host, FINANCE_TIERS[matchIncomeTier(state, fixture.awayId)].matchBase) : host;
 }
 
+/** Shared by the kickoff promise and the match-day income forecast. */
+export function fixtureIncomeKind(context: NonNullable<GameState['competitions']>['instances'][number] | undefined,
+  fixture: Fixture): MatchCashInput['kind'] {
+  if (isChampionsSeries(context)) return fixture.round === 3 ? 'unplayed' : 'trial';
+  return context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' : 'played';
+}
+
 /** Snapshot before play. Completed old fixtures without a promise gain no claim. */
 export function freezeMatchIncome(state: GameState, fixture: Fixture): GameState {
   const id = incomeIdentity(state, fixture);
@@ -117,7 +125,7 @@ export function freezeMatchIncome(state: GameState, fixture: Fixture): GameState
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   if (context && (!actual || actual.status !== 'scheduled')) return state;
   const neutral = actual?.neutral ?? false;
-  const kind = context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' as const : 'played' as const;
+  const kind = fixtureIncomeKind(context, fixture);
   // Club loop: the named sponsors paying are fixed here, like the Sponsor Board's level. One signed
   // later, or a board changed later, changes the next match, not this one.
   const sponsors = kind === 'played' && clubLoopOn(state) && (fixture.homeId === state.clubId || fixture.awayId === state.clubId)
@@ -136,7 +144,7 @@ export function freezeMatchIncome(state: GameState, fixture: Fixture): GameState
 }
 
 /** Reconcile only accepted results with a saved kickoff promise, without replaying sport. */
-export function reconcileMatchIncome(state: GameState): GameState {
+export function reconcileMatchIncome(state: GameState, settlingWeek?: number): GameState {
   let next = state;
   for (const record of state.matchIncome) {
     if (record.receipt || record.season !== state.season) continue;
@@ -152,6 +160,8 @@ export function reconcileMatchIncome(state: GameState): GameState {
     const cancelled = !!context && actual?.status === 'cancelled';
     if (!cancelled && (!result || (context && actual?.status !== 'completed'))) continue;
     const unplayed = cancelled || (context ? actual?.result?.decider === 'forfeit' : legacy?.unplayed === true);
+    // Game 2 is played on Week 3 but replaces the Week 4 trial payment.
+    if (!unplayed && isChampionsSeries(context) && fixture.round === 2 && settlingWeek !== DEFERRED_TRIAL_PAY_WEEK) continue;
     const winner = context ? actual?.result?.winnerId : result?.homeScore === result?.awayScore && fixture.round > SEASON_ROUNDS ? fixture.homeId : undefined;
     const quotes = incomeReceipt(record, result, winner, unplayed);
     const named = receiptSponsors(record, result, winner, unplayed, state.clubId);
@@ -200,9 +210,20 @@ export function freezeMatchEffects(state: GameState, fixture: Fixture): GameStat
 }
 
 /** Both ledgers and wallets are detached until the result owner commits them. */
-export function reconcileMatchEffects(state: GameState): GameState {
-  const ordinary = ordinaryEffects(state, () => reconcileMatchIncome(state));
+export function reconcileMatchEffects(state: GameState, settlingWeek?: number): GameState {
+  const ordinary = ordinaryEffects(state, () => reconcileMatchIncome(state, settlingWeek));
   return pruneCompetitionRewards(reconcileCompetitionRewards(ordinary));
+}
+
+/** Week settlement publishes this receipt instead of the match-result commit. */
+export function deferredTrialGrant(source: GameState, settled: GameState): number {
+  if (source.week !== DEFERRED_TRIAL_PAY_WEEK) return 0;
+  const series = settled.competitions?.instances.find(i => i.season === source.season && isChampionsSeries(i));
+  if (!series) return 0;
+  const prior = source.matchIncome.find(r => r.fixture.competitionId === series.id && r.fixture.round === 2);
+  if (!prior || prior.receipt) return 0;
+  const receipt = settled.matchIncome.find(r => r.id === prior.id)?.receipt;
+  return (prior.fixture.homeId === source.clubId ? receipt?.home.base : receipt?.away.base) ?? 0;
 }
 
 /** Include this patch whenever a result owner commits its returned state. */
@@ -212,7 +233,7 @@ export function matchIncomePatch(state: GameState): Pick<GameState, 'money' | 'f
 }
 
 /** Bounded, plain-data persistence validation; malformed receipts cannot mint cash. */
-export function validMatchIncome(value: unknown, state?: { season: number; league: GameState['league']; competitions?: GameState['competitions']; clubId?: string; cardWeek?: unknown }): boolean {
+export function validMatchIncome(value: unknown, state?: { season: number; week?: number; league: GameState['league']; competitions?: GameState['competitions']; clubId?: string; cardWeek?: unknown }): boolean {
   if (!Array.isArray(value)) return false;
   const ids = new Set<string>();
   const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -264,6 +285,11 @@ export function validMatchIncome(value: unknown, state?: { season: number; leagu
       const actual = instance?.fixtures.find(x => x.id === f.id && x.stageId === f.stageId && x.slot === f.slot
         && x.round === f.round && x.homeId === f.homeId && x.awayId === f.awayId);
       if (!actual || actual.neutral !== r.neutral) return false;
+      if (isChampionsSeries(instance)) {
+        if (r.kind !== (actual.round === 3 ? 'unplayed' : 'trial')) return false;
+        if (r.season === state.season && state.week !== undefined && actual.round === 2 && actual.status === 'completed'
+          && actual.result?.decider !== 'forfeit' && (state.week < DEFERRED_TRIAL_PAY_WEEK ? r.receipt !== undefined : state.week > DEFERRED_TRIAL_PAY_WEEK && r.receipt === undefined)) return false;
+      }
       if (r.receipt !== undefined) {
         if (actual.status !== 'completed' && actual.status !== 'cancelled') return false;
         const unplayed = actual.status === 'cancelled' || actual.result?.decider === 'forfeit';

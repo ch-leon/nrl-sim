@@ -13,6 +13,7 @@ import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
 import { academySeasonReview } from './academyClub';
 import { expireSponsorDeal } from './sponsorDeals';
+import { championsSeriesResult, isChampionsSeries } from '../data/championsSeries';
 import { grantClubGear } from './gear';
 
 /** Reputation a League title is worth (#833): the full premiership bonus in the
@@ -66,13 +67,15 @@ export function closeLeagueSeason(state: GameState): GameState {
   const titlePrize = award ? { ...award, prizeBefore: next.finance.find(f => f.season === state.season)?.prize ?? 0 } : undefined;
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
   if (outcome.premiership) next = grantClubGear(next, 'scrumCap');
+  const series = championsSeriesResult(c.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   const academy = academySeasonReview(next);
   const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next),
     ...(academy ? { academy } : {}) };
   const closed: GameState = {...next,
     ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
     history: next.history.map(h => h.season === state.season ? {...h, league: {
-    ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {})}, review} : h),
+    ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {}),
+    ...(series ? {championsSeries: series} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},
     calendar: {...calendar, status: 'awaiting-next-season', elapsedIntervals: close.endingInterval}}};

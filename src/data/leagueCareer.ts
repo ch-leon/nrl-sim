@@ -2,6 +2,7 @@ import { ACADEMY_CLUB_SAVE_VERSION } from '../core/saveVersions';
 import { ACADEMY_GOAL, academyJuniorLeaders } from './roguelite';
 // Durable League selection/close facts. Normal admission remains separately gated.
 import { completedCompetition, standingsOrder, type CompetitionCareerState, type CompetitionInstance, type CompetitionResult } from './competition';
+import { buildChampionsSeries, championsSeriesDrawSeed, championsSeriesResult, isChampionsSeries, type ChampionsSeriesResult } from './championsSeries';
 import { allocateLeagueFields } from './leagueAllocation';
 import type { LeagueFields } from './divisions';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
@@ -73,6 +74,7 @@ export interface LeagueHistoryFacts {
   minorPremierId?: string; championId?: string;
   /** Absence means no award was recorded, including titles closed before this rule. */
   titlePrize?: LeagueTitlePrizeReceipt;
+  championsSeries?: ChampionsSeriesResult;
   final?: { fixtureId: string; homeId: string; awayId: string; result: CompetitionResult };
   lastPlayerFinal?: {fixtureId: string; stageId: string; stageName: string; round: number; slot: number;
     homeId: string; awayId: string; result: CompetitionResult};
@@ -315,6 +317,51 @@ function prizeBookEvidence(state: GameState, fromSeason: number): { totals: Map<
   return { totals, books };
 }
 
+function validateChampionsSeries(state: GameState): string | null {
+  const c = state.competitions!;
+  const premierId = c.world!.divisions.find(d => d.rank === 2)?.id;
+  const definitionId = `${c.world!.profile.id}:${premierId}`;
+  const series = c.instances.filter(isChampionsSeries);
+  const bySeason = new Map(series.map(i => [i.season, i]));
+  if (bySeason.size !== series.length || (state.cardWeek && series.length)) return 'champions series seasons';
+  for (const attempt of series) {
+    const prior = state.history[attempt.season - 2]?.league;
+    const premier = c.instances.find(i => i.season === attempt.season && i.definition.id === definitionId);
+    const rival = attempt.entrantIds[1];
+    if (!premier || !rival || rival === state.clubId || !premier.entrantIds.includes(rival) || !premier.entrantIds.includes(state.clubId)
+      || prior?.leagueId !== premierId || prior?.championId !== state.clubId) return 'champions series qualification';
+    const expected = buildChampionsSeries(premier, state.clubId, rival,
+      championsSeriesDrawSeed(c.leagueCareer!.scheduleSeed, attempt.season));
+    if (attempt.id !== expected.id || attempt.stageId !== expected.stageId || !equal(attempt.definition, expected.definition)
+      || !equal(attempt.entrantIds, expected.entrantIds) || !equal(attempt.tieOrder, expected.tieOrder)
+      || !['scheduled', 'active', 'completed', 'withdrawn'].includes(attempt.status)
+      || !equal(attempt.fixtures.map(({status: _status, result: _result, ...fixture}) => fixture),
+        expected.fixtures.map(({status: _status, ...fixture}) => fixture))) return 'champions series draw';
+    if (attempt.season === state.season) {
+      const source = c.instances.find(i => i.id === prior.instanceId);
+      if (!source?.definition.standings) return 'champions series title source';
+      const regular = source.fixtures.filter(f => f.stageId === source.definition.stages[0]!.id);
+      const order = standingsOrder(source.entrantIds, regular, source.definition.standings, source.tieOrder);
+      const quoted = c.leagueCareer!.accepted!.quote.opponents;
+      const strongest = [...quoted].sort((a, b) => b.strength - a.strength || order.indexOf(a.clubId) - order.indexOf(b.clubId))[0];
+      if (strongest?.clubId !== rival) return 'champions series rival';
+    }
+  }
+  for (const row of state.history) {
+    const saved = row.league?.championsSeries;
+    const attempt = bySeason.get(row.season);
+    if (row.season >= state.season - 1 && !equal(saved, championsSeriesResult(attempt, state.clubId))) return 'champions series history source';
+    if (saved === undefined) continue;
+    const prior = state.history[row.season - 2]?.league;
+    if (!record(saved) || !keys(saved, ['rivalId', 'wins', 'losses'])
+      || row.league?.leagueId !== premierId || prior?.leagueId !== premierId || prior?.championId !== state.clubId
+      || saved.rivalId === state.clubId || !state.league.clubs.some(c => c.id === saved.rivalId)
+      || !integer(saved.wins, 0) || !integer(saved.losses, 0)
+      || Math.max(saved.wins, saved.losses) !== 2 || Math.min(saved.wins, saved.losses) > 1) return 'champions series history';
+  }
+  return null;
+}
+
 /** Cross-check retained sporting sources and the continuous accepted/closed interval chain. */
 export function validateLeagueHistory(state: GameState, format: number = state.version): string | null {
   const c = state.competitions; const p = c?.leagueCareer;
@@ -334,7 +381,7 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
     const h = row.league;
     if (!record(row) || !keys(row, ['season', 'ladderPosition', 'premiership', 'wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst', 'topScorer', 'review', 'league'])
       || row.season !== index + 1 || typeof row.premiership !== 'boolean' || !integer(row.ladderPosition)
-      || !record(h) || !keys(h, ['closeId', 'leagueId', 'instanceId', 'startInterval', 'endingInterval', 'slotCount', 'fieldSize', 'regularRounds', 'finalsSize', 'minorPremierId', 'championId', 'final', 'lastPlayerFinal', 'titlePrize'])
+      || !record(h) || !keys(h, ['closeId', 'leagueId', 'instanceId', 'startInterval', 'endingInterval', 'slotCount', 'fieldSize', 'regularRounds', 'finalsSize', 'minorPremierId', 'championId', 'final', 'lastPlayerFinal', 'titlePrize', 'championsSeries'])
       || h.closeId !== leagueCloseId(c.world.profile.id, row.season) || !c.world.divisions.some(d => d.id === h.leagueId)
       || h.instanceId !== `${c.world.profile.id}:${h.leagueId}:s${row.season}:i0`
       || h.startInterval !== endingInterval || !integer(h.slotCount) || h.endingInterval !== endingInterval + h.slotCount
@@ -411,8 +458,7 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       let close: LeagueCloseFacts;
       try {close = leagueCloseFacts(c.world, c.instances, row.season, h.startInterval);} catch {return 'league career history source';}
       const fact = close.leagues.find(l => l.instanceId === source.id)!;
-      const sporting = titlePrize === undefined ? h : { ...h };
-      if (titlePrize !== undefined) delete sporting.titlePrize;
+      const { titlePrize: _titlePrize, championsSeries: _series, ...sporting } = h;
       if (!source.entrantIds.includes(state.clubId) || !equal(sporting, leagueHistoryFacts(close, source, h.leagueId, state.clubId))
         || row.ladderPosition !== fact.standings.find(r => r.clubId === state.clubId)?.position) return 'league career history source facts';
       const fixtures = source.fixtures.filter(f => f.status === 'completed' && source.definition.stages.find(s => s.id === f.stageId)?.kind === 'league'
@@ -439,5 +485,5 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       sacked: state.sacked?.season === state.season, objectives: reviewed.map(o => ({text: o.text, met: o.status === 'met'}))} : undefined;
     if (reviewed.length !== state.objectives.length || !equal(review.board, board)) return 'league career frozen board';
   } else if (p.accepted && p.accepted.startInterval !== endingInterval) return 'league career history acceptance clock';
-  return null;
+  return validateChampionsSeries(state);
 }
