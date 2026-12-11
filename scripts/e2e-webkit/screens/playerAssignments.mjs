@@ -54,6 +54,12 @@ async function confirm(page) {
 }
 
 async function inspectControls(page) {
+  await page.locator(DIALOG).evaluate(dialog => {
+    const container = dialog.closest('.nrl-modal-backdrop') ?? dialog;
+    return Promise.all(container.getAnimations({subtree:true})
+      .filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity)
+      .map(animation => animation.finished.catch(() => {})));
+  });
   for (const control of await page.locator(`${DIALOG} button, ${DIALOG} select`).all()) {
     if (!await control.isVisible()) continue;
     await control.scrollIntoViewIfNeeded();
@@ -133,10 +139,10 @@ export async function runPlayerAssignments(browser) {
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
     await page.locator('.nrl-tutorial-skip').click();
     assert((await state(page)).week === 1 && !await page.locator(DIALOG).count(), 'Early opportunity advanced time or forced a popup');
-    await openCamp(page);
-    assert(await page.locator('[data-camp-player]').count(), 'Camp cannot be booked from the first week');
-    assert(/Week 4/i.test(await page.locator(DIALOG).innerText()), 'Fresh offer omitted its deadline');
-    await shot('early-offer');
+    assert(!await page.locator('[data-home-events]').isVisible(), 'Early registration appeared on the club home');
+    await openNav(page, 'fixtures');
+    assert(!await page.locator('[data-camp-card]').count(), 'Camp appeared in League before Week 4');
+    await shot('before-registration');
     report.evidence = 'public New Game and confirmed starting league, no controlled state';
   });
 
@@ -268,9 +274,8 @@ export async function runPlayerAssignments(browser) {
 
   await record('legacy-week-5-missed-window', [844, 390], async (page, report, shot) => {
     await install(page, source('uk', 5));
-    await openCamp(page);
-    assert(!await page.locator('[data-camp-review]').count(), 'An older Week 5 save can register after the deadline');
-    assert(/closed|missed|next season/i.test(await page.locator(DIALOG).innerText()), 'Missed-window explanation missing');
+    await openNav(page, 'fixtures');
+    assert(!await page.locator('[data-camp-card]').count(), 'An older Week 5 save showed an expired camp offer');
     assert(!camp(await state(page)), 'Migration invented a camp booking');
     await shot('missed-window');
     report.elapsedIntervals = (await state(page)).competitions.calendar.elapsedIntervals;

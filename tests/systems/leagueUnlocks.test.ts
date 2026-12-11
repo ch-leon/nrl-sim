@@ -9,13 +9,14 @@ import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/tim
 import type { CompetitionFixture } from '../../src/data/competition';
 import type { FacilityDefId } from '../../src/data/facility';
 import { registerAllSystems } from '../../src/qa/soak';
+import { REP_BASELINE } from '../../src/systems/league';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { isOpenCupInstance } from '../../src/systems/openCup';
 import { leagueUnlockProgress } from '../../src/systems/screenUnlocks';
 import { isFacilityOpen, isScreenOpen, screenLockReason, screensDue, unlockReason, unlocksDue } from '../../src/systems/unlocks';
+import { enterOpenCup } from '../helpers/clubLoopCareer';
 import { firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -30,15 +31,12 @@ async function start(): Promise<void> {
   if (!preview.ok) throw Error(preview.message);
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
-  const offer = captureOpenCupEntryPreview();
-  if (!offer.ok) throw Error(offer.message);
-  const cup = confirmOpenCupChoice({ ...offer.preview, choice: 'enter' });
-  if (!cup.ok) throw Error(cup.message);
 }
 
 /** One calendar week; the player's match, if any, is won 24-0. */
 function play(): void {
   const before = getState();
+  if (before.week === before.competitions!.openCupEntry!.current.deadline - 1) enterOpenCup();
   let match: Events['match:started'] | undefined;
   const off = bus.on('match:started', (m) => { match = m; });
   advanceWeek();
@@ -81,8 +79,7 @@ describe('League career season-one unlocks (#831)', () => {
     const dueAfter = (n: number) => rounds[n - 2]!.slot!;
     registerAllSystems();
 
-    // Each row by its league round. Reputation is held under 40 so the Grandstand
-    // can only open on the round rule.
+    // Leave room for in-week supporter gains so this run exercises the Grandstand's round rule.
     const rows: [string, () => boolean, number][] = [
       ['videoRoom', () => open('videoRoom') && open('physioCentre'), 2],
       ['staff', () => isScreenOpen(getState(), 'staff'), 4],
@@ -98,7 +95,7 @@ describe('League career season-one unlocks (#831)', () => {
       expect(getState().week).toBe(week);
       play();
       expect(getState().week).toBe(week + 1);
-      setState({ reputation: Math.min(getState().reputation, 39) });
+      setState({ reputation: Math.min(getState().reputation, REP_BASELINE) });
       const s = getState();
       const played = instances(s).flatMap((i) => i.fixtures).filter((f) => mine(s, f) && f.status === 'completed' && f.slot === week);
       if (played.some((f) => f.homeId === s.clubId && isTrial(s, f))) sawHomeTrial = true;

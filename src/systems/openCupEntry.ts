@@ -74,6 +74,11 @@ function changeOffer(state: GameState, current: OpenCupOffer): GameState {
   return checked(state, { ...c, openCupEntry: { ...c.openCupEntry!, current } });
 }
 
+export function openCupRegistrationOpen(state: GameState, offer: Pick<OpenCupOffer, 'season' | 'lifecycle' | 'deadline'>): boolean {
+  return !state.sacked && state.competitions?.leagueCareer?.phase === 'active'
+    && offer.season === state.season && offer.lifecycle === 'open' && state.week === offer.deadline - 1;
+}
+
 export function previewOpenCupEntry(state: GameState): OpenCupEntryPreviewResult {
   const c = state.competitions;
   const o = c?.openCupEntry?.current;
@@ -96,7 +101,7 @@ export function previewOpenCupEntry(state: GameState): OpenCupEntryPreviewResult
     preview: {
       ...terms,
       fee: 0,
-      canChoose: active && o.lifecycle === 'open' && state.week < o.deadline,
+      canChoose: openCupRegistrationOpen(state, o),
       canWithdraw,
       previewKey: canonicalLeagueJson(['open-cup-choice-v1', state])
     }
@@ -114,7 +119,7 @@ export function chooseOpenCupEntry(state: GameState, selection: OpenCupChoice): 
   const p = selectionPreview(state, selection);
   if (!p.ok) return p;
   if (!['enter', 'decline'].includes(selection.choice)) return refused('invalid', 'Unknown Open Cup choice.');
-  if (!p.preview.canChoose) return refused('unavailable', 'Registration is closed for this season.');
+  if (!p.preview.canChoose) return refused('unavailable', `Registration is only open in Week ${p.preview.deadline - 1}.`);
   const s = structuredClone(state),
     o = s.competitions!.openCupEntry!.current;
   if (o.choice === selection.choice) return { ok: true, state: s };

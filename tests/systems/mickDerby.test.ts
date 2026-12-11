@@ -5,6 +5,7 @@ import { __setStorage, __unlockSaves, importSave, deleteSlot, loadCareer, loadSl
 import { CLUB_LOOP_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
 import { getState, loadState, type GameState } from '../../src/core/state';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
+import { CHALLENGE_EDITIONS } from '../../src/data/individualChallengeRules';
 import { MICK_CARD, MICK_NAME, mickCardEarned } from '../../src/data/mickDerby';
 import { challengeEngines, challengeFixture, type IndividualChallengeRecord } from '../../src/data/individualChallenges';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
@@ -55,6 +56,8 @@ it('starts both clubs with identical offers and different legal derby cover', as
   const thin = await start('thin');
   const ready = await start('ready');
   expect(thin.roguelite!.opening.pack.map(c=>c.cardId)).toEqual(ready.roguelite!.opening.pack.map(c=>c.cardId));
+  loadState(thin);
+  registerAllSystems();
   for (const state of [thin,ready]) {
     const branch = state.roguelite!.mick!;
     const fixture = challengeFixture(state.competitions!,1,state.clubId,'showground')!.fixture;
@@ -69,13 +72,18 @@ it('starts both clubs with identical offers and different legal derby cover', as
     expect(state.squad.find(p => p.id === branch.participantId)).toMatchObject({name:MICK_NAME,age:18,position:'halfback'});
     expect(challengeCover(state,'showground',branch.participantId)).toMatchObject({role:'starter',reason:null,
       cover: {position: branch.preset === 'ready' ? 'halfback' : 'prop'}});
-    const kept = command(state,'showground',{kind:'keep'});
+    expect(changeChallenge(state,'showground',{kind:'keep'})).toMatchObject({ok:false,reason:'closed'});
+    expect(eventOpportunities(state).some(o=>o.id==='showground')).toBe(false);
+    loadState(state);
+    through(CHALLENGE_EDITIONS.showground.bookingEndWeek);
+    const registration = getState();
+    const kept = command(registration,'showground',{kind:'keep'});
     expect(importSave(JSON.stringify(kept))).toMatchObject({ok:true});
     expect(challengeEntryPreview(kept,'showground',branch.participantId).ok).toBe(false);
     expect(changeChallenge(kept,'showground',{kind:'keep'}).ok).toBe(false);
-    expect(kept.lineup).toEqual(state.lineup);
-    expect(challengeAdvanceProblem({...state,week:5})).toContain('derby');
-    expect(challengeAdvanceProblem({...kept,week:5})).toBeNull();
+    expect(kept.lineup).toEqual(registration.lineup);
+    expect(challengeAdvanceProblem(registration)).toContain('derby');
+    expect(challengeAdvanceProblem(kept)).toBeNull();
   }
   const prior = await start();
   expect(MIGRATIONS.find(m => m.to === MICK_DERBY_SAVE_VERSION)?.from).toBe(CLUB_LOOP_SAVE_VERSION);
@@ -118,6 +126,8 @@ it('books the same half, returns him once and runs his personal invitation throu
   registerAllSystems();
   const branch = startState.roguelite!.mick!;
   const book = {kind:'book' as const, participantId:branch.participantId};
+  expect(changeChallenge(getState(),'showground',book)).toMatchObject({ok:false,reason:'closed'});
+  through(CHALLENGE_EDITIONS.showground.bookingEndWeek);
   loadState(command(getState(),'showground',book));
   through(6);
   loadState(command(getState(),'showground',{kind:'start'}));
@@ -130,6 +140,9 @@ it('books the same half, returns him once and runs his personal invitation throu
   expect(camp.contest!.progress.result).toBe('lost');
   expect(camp.award!.xp.effectiveXp).toBeGreaterThan(0);
   expect(challengeQualified(getState())).toBe(true);
+  expect(eventOpportunities(getState()).some(o=>o.id==='invitational')).toBe(false);
+  expect(changeChallenge(getState(),'invitational',book)).toMatchObject({ok:false,reason:'closed'});
+  through(CHALLENGE_EDITIONS.invitational.bookingEndWeek);
   expect(changeChallenge(getState(),'invitational',{kind:'book',participantId:'somebody-else'}).ok).toBe(false);
   const bookedInvitation = command(getState(),'invitational',book);
   const cancelled = command(bookedInvitation,'invitational',{kind:'cancel'});

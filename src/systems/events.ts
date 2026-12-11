@@ -6,19 +6,23 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 //
 // Randomness comes from the deck's own seeded stream (state.eventDeck.rng), so
 // drawing cards never moves the main rngSeed and never reshuffles a match.
-// Money moves go through earnMoney so they reach the finance ledger; everything
-// else is announced in the news with the outcome line.
+// The store commits the outcome, cash and books together. News follows the commit.
 import { getState, setState, type ActiveModifier, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
 import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
-import { earnMoney } from '../data/club';
 import { overallRating } from '../data/player';
-import { TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
+import { SPONSORS } from '../data/sponsors';
+import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import {
   cardById, closedGatesFlag, EVENT_CARDS, type EventCardDef, type EventEffect, type SubjectRule,
 } from '../data/events';
 import { BOARD, EVENTS, ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON, WILDCARDS } from '../config';
 import { transferBetweenClubs } from './playerTransfers';
+import { bookPlayerMovement } from './playerCareer';
+import { stampMovement } from './economy';
+import { sponsorPerkOn } from './sponsors';
+import { applyAssignmentAward } from './assignmentTraining';
+import { levelPointSpendMode, spendsPointsMyself, traitMult } from './training';
 import { signingFee } from './freeagency';
 import { hasStaff, WELFARE_CARDS } from './staff';
 import { isFieldable, isSelectable } from './lineup';
@@ -70,14 +74,20 @@ const formatPct = (p: number): string => {
 const banPhrase = (weeks: number | readonly [number, number]): string =>
   (typeof weeks === 'number' ? `a ${weeks}-week ban` : `a ${weeks[0]}-${weeks[1]} week ban`);
 
+interface EffectDescription {
+  welfare?: boolean;
+  cashBadge?: boolean;
+  subject?: Player | undefined;
+}
+
 /** Short summary of what effects do, for choice buttons and news lines. */
-export function describeEffects(effects: readonly EventEffect[], opts?: { welfare?: boolean }): string {
+export function describeEffects(effects: readonly EventEffect[], opts?: EffectDescription): string {
   const parts = effectParts(effects, opts);
   return parts.length > 0 ? parts.join(' · ') : 'no effect';
 }
 
 /** A chance as one line: "25% risk: a 2-3 week ban, −$2,500, −60 supporters" (#346). */
-function chanceLine(e: Extract<EventEffect, { kind: 'chance' }>, opts?: { welfare?: boolean }): string {
+function chanceLine(e: Extract<EventEffect, { kind: 'chance' }>, opts?: EffectDescription): string {
   const p = effectiveChance(e.p, e.risk, opts?.welfare === true);
   const hit = effectParts(e.hit, opts);
   return `${formatPct(p)} ${e.risk ? 'risk' : 'chance'}: ${hit.length > 0 ? hit.join(', ') : 'no effect'}`;
@@ -90,13 +100,13 @@ function chanceLine(e: Extract<EventEffect, { kind: 'chance' }>, opts?: { welfar
  */
 export function describeChoice(
   effects: readonly EventEffect[],
-  opts?: { welfare?: boolean; cashBadge?: boolean },
+  opts?: EffectDescription,
 ): { sure: string; risks: string[]; cash?: number; cashRate?: { amount: number; rate: 'week' | 'win' } } {
   const certain = effects.filter((e) => e.kind !== 'chance');
   const sure = effectParts(certain.filter((e) => !opts?.cashBadge || e.kind !== 'money'), opts);
   const risks = effects.flatMap((e) => (e.kind === 'chance' ? [chanceLine(e, opts)] : []));
   const cash = opts?.cashBadge ? certain.flatMap((e) => e.kind === 'money' ? [e.amount] : []) : [];
-  // Keep the duration and trigger in the Sure line for payments that arrive later.
+  // Keep the duration and trigger in the choice text for payments that arrive later.
   const rates = opts?.cashBadge ? certain.flatMap((e) => {
     if (e.kind !== 'modifier' || e.trigger === 'loss') return [];
     const rate = e.trigger === 'weekly' ? 'week' as const : 'win' as const;
@@ -110,26 +120,45 @@ export function describeChoice(
   };
 }
 
-function effectParts(effects: readonly EventEffect[], opts?: { welfare?: boolean }): string[] {
+function effectParts(effects: readonly EventEffect[], opts?: EffectDescription): string[] {
   return effects.flatMap((e): string[] => {
     switch (e.kind) {
       case 'money': return [dollars(e.amount)];
       case 'reputation': return [supporterChangeText(e.amount)];
-      case 'squadMorale': return [`squad morale ${signed(e.amount)}`];
+      case 'squadMorale': return [`${e.exceptSubject ? 'rest of squad' : 'squad'} morale ${signed(e.amount)}`];
       case 'playerMorale': return [`morale ${signed(e.amount)}`];
       case 'playerWage': return [`wage ${signed(Math.round(e.pct * 100))}%`];
-      case 'playerTrait': return [`${TRAITS[e.trait].name} trait`];
+      case 'trainingXp': return [`${signed(e.amount)} base XP for fit players${e.group === 'under21' ? ' aged 21 or under' : ''}`];
+      case 'playerTrait': {
+        const name = TRAITS[e.trait].name;
+        const subject = opts?.subject;
+        if (!subject) return [`${name} trait`];
+        const before = traitLevel(subject.traits, e.trait);
+        if (before === 3) return [`${name} III`];
+        const next = (before + 1) as TraitLevel;
+        const level = before ? `${name} ${ROMAN[before]} → ${ROMAN[next]}` : `Gain ${name} I`;
+        if (e.trait !== 'workhorse') return [level];
+        const gained = { traits: withTrait(subject.traits, e.trait, next) };
+        const increase = Math.round(100 * (traitMult(gained) / traitMult(subject) - 1));
+        return [`${level} · +${increase}% XP`];
+      }
       case 'signSubject': return ['sign them for the fee'];
       case 'suspend': return [banPhrase(e.weeks)];
       case 'boardPatience': return [`board patience ${signed(e.amount)}`];
       case 'flag': return [];
-      case 'closeGates': return ['gates closed (no ticket income)'];
+      case 'sponsorFollowUp': return [];
+      case 'closeGates': return ['gates closed'];
       case 'chance': return [chanceLine(e, opts)];
       case 'modifier': {
         const what = describeEffects(e.effects, opts);
-        if (e.trigger === 'weekly') return [`${what} a week for ${e.weeks} weeks`];
-        if (e.weeks === 1) return [`${what} if you ${e.trigger === 'win' ? 'win' : 'lose'} next week`];
-        return [`${what} a ${e.trigger} for ${e.weeks} weeks`];
+        const payout = e.effects.length === 1 && e.effects[0]?.kind === 'money' ? e.effects[0].amount : 0;
+        if (e.trigger === 'weekly') {
+          const total = opts?.cashBadge && payout > 0 ? ` · ${fmtMoney(payout * e.weeks)} total` : '';
+          return [`${what} a week for ${e.weeks} weeks${total}`];
+        }
+        if (e.weeks === 1) return [`${what} if you ${e.trigger === 'win' ? 'win' : 'lose'} next match`];
+        const maximum = opts?.cashBadge && payout > 0 ? ` · up to ${fmtMoney(payout * e.weeks)}` : '';
+        return [`${what} a ${e.trigger} over ${e.weeks} fixture weeks${maximum}`];
       }
     }
   });
@@ -145,7 +174,7 @@ function fitSquad(state: GameState): Player[] {
 }
 
 /**
- * How likely a trip or a night out is to land on this player (#325). A hothead
+ * How likely a squad trip incident is to land on this player (#325). A hothead
  * and a low-morale player weigh more. A star is not singled out, and can still
  * be the one.
  */
@@ -179,7 +208,9 @@ export function subjectCandidates(state: GameState, rule: SubjectRule): Player[]
   const byId = (a: Player, b: Player): number => a.id.localeCompare(b.id);
   switch (rule) {
     case 'star': return [...fit].sort((a, b) => overallRating(b) - overallRating(a) || byId(a, b)).slice(0, 1);
-    case 'youngster': return fit.filter((p) => p.age <= 21).sort((a, b) => a.age - b.age || byId(a, b)).slice(0, 1);
+    case 'youngster':
+    case 'workhorseTrainee': return fit.filter(p => p.age <= 21 && (rule === 'youngster' || traitLevel(p.traits, 'workhorse') < 3))
+      .sort((a, b) => a.age - b.age || byId(a, b)).slice(0, 1);
     case 'veteran': return fit.filter((p) => p.age >= 30).sort((a, b) => b.age - a.age || byId(a, b)).slice(0, 1);
     case 'unhappy': return fit.filter((p) => p.morale < 45).sort((a, b) => a.morale - b.morale || byId(a, b)).slice(0, 1);
     case 'any': return fit;
@@ -210,11 +241,6 @@ export function rivalStars(state: GameState): { club: RivalClub; player: Player;
     }
   }
   return out;
-}
-
-/** The player club's fixture in `round`, if any. */
-function fixtureInRound(state: GameState, round: number) {
-  return state.league.fixtures.find((f) => f.round === round && (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID));
 }
 
 /** League career runs the deck. A structural prototype still only expires old cards. */
@@ -266,25 +292,70 @@ function clubFixtureThisWeek(state: GameState): ReturnType<typeof getCurrentFixt
   return open;
 }
 
-/** The club's next real fixture after this week. A rest week has none for match cards. */
-function nextMatchFixture(state: GameState): { homeId: string; awayId: string; slot: number } | null {
-  if (!leagueCareerEvents(state)) {
-    const next = fixtureInRound(state, state.week + 1);
-    return next ? { homeId: next.homeId, awayId: next.awayId, slot: next.round } : null;
-  }
-  const slots = state.competitions!.calendar!.slots;
-  if (slots[state.week - 1]?.kind === 'rest') return null;
+interface EventMatch { homeId: string; awayId: string; slot: number; id?: string }
+
+function scheduledClubMatches(state: GameState): EventMatch[] {
   const club = state.clubId;
-  let best: { homeId: string; awayId: string; slot: number } | null = null;
+  if (!leagueCareerEvents(state)) {
+    return state.league.fixtures.filter(f => f.round >= state.week && !f.result && !f.unplayed && (f.homeId === club || f.awayId === club))
+      .map(f => ({ homeId: f.homeId, awayId: f.awayId, slot: f.round }));
+  }
+  const matches: EventMatch[] = [];
   for (const instance of state.competitions!.instances) {
     if (instance.season !== state.season || (instance.status !== 'scheduled' && instance.status !== 'active')) continue;
     for (const fixture of instance.fixtures) {
-      if (fixture.status !== 'scheduled' || fixture.slot === undefined || fixture.slot <= state.week) continue;
+      if (fixture.status !== 'scheduled' || fixture.result || fixture.slot === undefined || fixture.slot < state.week) continue;
       if (fixture.homeId !== club && fixture.awayId !== club) continue;
-      if (!best || fixture.slot < best.slot) best = { homeId: fixture.homeId, awayId: fixture.awayId, slot: fixture.slot };
+      matches.push({ homeId: fixture.homeId, awayId: fixture.awayId, slot: fixture.slot, id: fixture.id });
     }
   }
-  return best;
+  return matches;
+}
+
+/** The club's next real fixture after the drawing tick. */
+function nextMatchFixture(state: GameState): EventMatch | undefined {
+  const structural = leagueCareerEvents(state);
+  if (structural && state.competitions!.calendar!.slots[state.week - 1]?.kind === 'rest') return;
+  return scheduledClubMatches(state).filter(f => structural ? f.slot > state.week : f.slot === state.week + 1)
+    .sort((a, b) => a.slot - b.slot)[0];
+}
+
+/** The exact storm fixture while it can still be played behind closed gates. */
+export function stormMatch(state: GameState, event: PendingEvent): EventMatch | undefined {
+  if (event.cardId !== 'matchDayStorm' || event.season !== state.season) return;
+  const slot = Number(event.vars?.matchSlot ?? event.week + 1);
+  const id = event.vars?.fixtureId;
+  return scheduledClubMatches(state).find(match => match.slot === slot && (id === undefined || match.id === id));
+}
+
+function eventSponsor(state: GameState, id?: string) {
+  if (!clubLoopOn(state)) return;
+  return state.clubLoop.sponsors.signed.find(sponsor => (id === undefined || sponsor === id) && sponsorPerkOn(state, sponsor));
+}
+
+/** Pending stories can expire early when the incident's sponsor or fixture goes away. */
+export function eventAvailable(state: GameState, event: PendingEvent): boolean {
+  const card = cardById(event.cardId);
+  if (!card) return false;
+  if (event.cardId === 'matchDayStorm') return !!stormMatch(state, event);
+  if (card.when?.offer === 'followUp') {
+    const { sponsorId, incident } = event.vars ?? {};
+    return event.season === state.season && elapsedInterval(state) <= event.expiresAt
+      && !!incident && !!sponsorId && !!eventSponsor(state, sponsorId);
+  }
+  return true;
+}
+
+export function eventTextVars(state: GameState, event: PendingEvent): Record<string, string> | undefined {
+  const vars = event.vars;
+  const match = stormMatch(state, event);
+  if (match) {
+    const rivalId = match.homeId === state.clubId ? match.awayId : match.homeId;
+    const opponent = state.league.clubs.find(club => club.id === rivalId)?.name ?? 'the opposition';
+    return { ...vars, fixture: `Week ${match.slot} v ${opponent}` };
+  }
+  const sponsor = vars?.sponsorId && eventSponsor(state, vars.sponsorId);
+  return sponsor ? { ...vars, sponsor: SPONSORS[sponsor].name } : vars;
 }
 
 /** Is `card` allowed this week? `now` is the absolute week of the tick drawing it.
@@ -296,11 +367,11 @@ export function isEligible(card: EventCardDef, state: GameState, now: number, op
   if (card.bookedAsOutreach && clubLoopOn(state)) return false;
   // Signed as a named sponsor in the club loop instead (#1024): never drawn there.
   if (card.signedAsSponsor && clubLoopOn(state)) return false;
+  if (card.when?.offer === 'followUp') return false;
   if ((card.when?.offer === 'rollover') !== (opts?.rollover === true)) return false;
   if ((deck.cooldowns[card.id] ?? 0) > now) return false;
   if (deck.pending.some((p) => p.cardId === card.id)) return false;
   const w = card.when;
-  if (w?.flag && !(deck.flags ?? []).includes(w.flag)) return false;
   const week = cardWeek(state);
   if (w?.weeks && (week < w.weeks[0] || week > w.weeks[1])) return false;
   if (w?.reputation && (state.reputation < w.reputation[0] || state.reputation > w.reputation[1])) return false;
@@ -371,15 +442,14 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
     ev.subjectId = who.id;
     ev.subjectName = who.name;
   }
-  const upcoming = leagueCareerEvents(state) && card.when?.nextMatch ? nextMatchFixture(state) : null;
-  if (upcoming) ev.vars = { ...(ev.vars ?? {}), matchSlot: String(upcoming.slot) };
+  const upcoming = card.when?.nextMatch ? nextMatchFixture(state) : undefined;
+  if (upcoming) ev.vars = { ...ev.vars, matchSlot: String(upcoming.slot), ...(upcoming.id ? { fixtureId: upcoming.id } : {}) };
   return ev;
 }
 
 // ── Effects ──────────────────────────────────────────────────────────────────
 
-/** Transfer cash is already booked atomically with ownership; ordinary event
- * money is deferred for the caller's earnMoney ledger boundary. */
+/** Transfer cash is already booked with ownership. Other money is deferred for the caller to book. */
 export interface Applied {
   state: GameState;
   money: { amount: number; reason: string; booked?: boolean }[];
@@ -396,7 +466,8 @@ export interface Applied {
 
 interface EffectCtx {
   cardId: string;
-  match?: { season: number; round: number };
+  eventId?: string;
+  match?: { season: number; round: number; id?: string };
   reason: string; // ledger reason for money
   subjectId?: string | undefined;
   subjectName?: string | undefined;
@@ -415,6 +486,37 @@ const textCtx = (ctx: EffectCtx, subjectName?: string): { subjectName?: string |
   clubName: ctx.clubName ?? '',
   ...(ctx.vars ? { vars: ctx.vars } : {}),
 });
+
+function trainingAttendees(state: GameState, group: 'squad' | 'under21'): Player[] {
+  return fitSquad(state).filter(player => group === 'squad' || player.age <= 21);
+}
+
+/** Conditions can change between the draw and an answer. Check before any effects or rolls. */
+export function eventChoiceProblem(state: GameState, event: PendingEvent, effects: readonly EventEffect[]): string | undefined {
+  if (effects.some(effect => effect.kind === 'signSubject')) {
+    if (event.fee === undefined) return 'The offer has no quoted transfer fee.';
+    const candidate = signRivalPlayer(state, event.rivalId, event.subjectId, event.fee);
+    if (typeof candidate === 'string') return candidate;
+  }
+  const cost = effects.reduce((total, effect) => effect.kind === 'money' ? total + Math.max(0, -effect.amount) : total, 0);
+  if (cost > 0 && state.money < cost) return `The club needs ${fmtMoney(cost)} available.`;
+  const player = state.squad.find(p => p.id === event.subjectId);
+  const upgrades = effects.filter(effect => effect.kind === 'playerTrait');
+  if (upgrades.length) {
+    if (!player || !isSelectable(player, reservedIds(state))) return 'The player is unavailable for the session.';
+    const capped = upgrades.find(effect => traitLevel(player.traits, effect.trait) === 3);
+    if (capped) return `${player.name} already has ${TRAITS[capped.trait].name} III.`;
+  }
+  if (cost > 0 && cardById(event.cardId)?.subject && (!player || awayPlayerIds(state).has(player.id))) {
+    return 'The player is unavailable.';
+  }
+  const emptySession = effects.some(effect => effect.kind === 'trainingXp' && trainingAttendees(state, effect.group).length === 0);
+  if (emptySession && cost > 0) return 'Nobody is available for the session.';
+  const standDown = effects.some(effect => effect.kind === 'suspend' || (effect.kind === 'chance'
+    && effect.pick !== 'incident' && effect.hit.some(hit => hit.kind === 'suspend')));
+  if (standDown && (!player || reservedIds(state).has(player.id))) return 'The player is unavailable.';
+  return undefined;
+}
 
 /**
  * Apply effects to state (pure). Effects on a subject who has left the squad do
@@ -439,10 +541,17 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
       case 'money': money.push({ amount: e.amount, reason: ctx.reason }); break;
       case 'reputation': s = { ...s, reputation: clampRep(s.reputation + e.amount) }; break;
       case 'squadMorale':
-        s = { ...s, squad: s.squad.map((p) => ({ ...p, morale: clampMorale(p.morale + e.amount) })) };
+        s = { ...s, squad: s.squad.map(p => e.exceptSubject && p.id === ctx.subjectId
+          ? p : { ...p, morale: clampMorale(p.morale + e.amount) }) };
         break;
       case 'playerMorale': updateSubject((p) => ({ ...p, morale: clampMorale(p.morale + e.amount) })); break;
       case 'playerWage': updateSubject((p) => ({ ...p, wage: Math.round(p.wage * (1 + e.pct)) })); break;
+      case 'trainingXp': {
+        const attendees = new Set(trainingAttendees(s, e.group).map(p => p.id));
+        const options = { clubFocus: s.training.focus, mode: levelPointSpendMode(spendsPointsMyself(s)) };
+        s = { ...s, squad: s.squad.map(p => attendees.has(p.id) ? applyAssignmentAward(p, e.amount, options).player : p) };
+        break;
+      }
       case 'playerTrait':
         updateSubject((p) => ({
           ...p, traits: withTrait(p.traits, e.trait, Math.min(3, traitLevel(p.traits, e.trait) + 1) as TraitLevel),
@@ -476,13 +585,24 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
       case 'boardPatience': s = { ...s, boardPatience: clampPatience(s.boardPatience + e.amount) }; break;
       case 'closeGates': {
         const match = ctx.match ?? { season: s.season, round: s.week + 1 };
-        const flag = closedGatesFlag(match.season, match.round);
+        const flag = closedGatesFlag(match.season, match.round, match.id);
         if (!s.eventDeck.flags.includes(flag)) s = { ...s, eventDeck: { ...s.eventDeck, flags: [...s.eventDeck.flags, flag] } };
         break;
       }
       case 'flag': {
         const flags = s.eventDeck.flags ?? [];
         if (!flags.includes(e.id)) s = { ...s, eventDeck: { ...s.eventDeck, flags: [...flags, e.id] } };
+        break;
+      }
+      case 'sponsorFollowUp': {
+        const sponsorId = eventSponsor(s);
+        if (!ctx.eventId || !sponsorId) break;
+        const id = `${ctx.eventId}-${e.cardId}`;
+        if (s.eventDeck.pending.some(event => event.id === id)) break;
+        const event: PendingEvent = { id, cardId: e.cardId, season: s.season, week: s.week, expiresAt: ctx.now + 1,
+          vars: { sponsorId, incident: fillText(e.incident, textCtx(ctx)) } };
+        s = { ...s, eventDeck: { ...s.eventDeck, pending: [...s.eventDeck.pending, event] } };
+        news.push({ text: `${SPONSORS[sponsorId].name} wants a word. Open Decisions to answer.`, kind: 'info' });
         break;
       }
       case 'chance': {
@@ -509,7 +629,8 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         const costs = effectParts(e.hit.filter((h) => h.kind !== 'suspend'), { welfare: false });
         const also = costs.length > 0 ? ` Also: ${costs.join(', ')}.` : '';
         if (inner.banned) {
-          news.push({ text: `${story}${story ? ' ' : ''}Out ${inner.banned.weeks} weeks.${also}`.trim(), kind: 'danger' });
+          const { weeks } = inner.banned;
+          news.push({ text: `${story}${story ? ' ' : ''}Out ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${also}`.trim(), kind: 'danger' });
         } else if (e.hit.some((h) => h.kind === 'suspend')) {
           news.push({ text: `${subjectName ?? 'A player'} was in the news, but the charge didn't stick.${also}`, kind: 'info' });
         } else if (story || also) {
@@ -533,7 +654,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
 }
 
 /**
- * Move a rival's player into the squad on a new contract (pure). Returns the new
+ * Move a rival's player into the squad with his existing contract (pure). Returns the new
  * state, or why it fell through: the player has gone, the squad is full, or the
  * club can't pay the fee.
  */
@@ -560,17 +681,24 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   };
   // A card dropped from the deck since the save was made just disappears.
   if (!card) return { state: without, money: [], news: [] };
+  if (!eventAvailable(state, ev)) {
+    const failed = ev.cardId === 'matchDayStorm' ? 'The match is past the point for a refund.' : 'The sponsor story has passed.';
+    return { state: without, money: [], news: auto ? [] : [{ text: failed, kind: 'info' }], failed };
+  }
   const choice = card.choices[index];
   if (!choice) return null;
+  const failed = eventChoiceProblem(state, ev, choice.effects);
+  if (failed) return { state: auto ? without : state, money: [], news: [{ text: failed, kind: 'info' }], failed };
   const rng = makeRng(without.eventDeck.rng);
-  const slot = Number(ev.vars?.matchSlot);
-  const round = Number.isInteger(slot) && slot > 0 ? slot : ev.week + 1;
+  const match = stormMatch(state, ev);
+  const vars = eventTextVars(state, ev);
   const applied = applyEffects(without, choice.effects, {
-    cardId: card.id, match: { season: ev.season, round }, reason: `event: ${card.title}`, subjectId: ev.subjectId, subjectName: ev.subjectName,
-    rivalId: ev.rivalId, fee: ev.fee, now, clubName: state.clubName, vars: ev.vars,
+    cardId: card.id, eventId: ev.id, ...(match ? { match: { season: ev.season, round: match.slot, ...(match.id ? { id: match.id } : {}) } } : {}),
+    reason: `event: ${card.title}`, subjectId: ev.subjectId, subjectName: ev.subjectName,
+    rivalId: ev.rivalId, fee: ev.fee, now, clubName: state.clubName, vars,
   }, rng);
   applied.state = { ...applied.state, eventDeck: { ...applied.state.eventDeck, rng: rng.state() } };
-  const ctx = { subjectName: ev.subjectName, clubName: state.clubName, vars: ev.vars };
+  const ctx = { subjectName: ev.subjectName, clubName: state.clubName, vars };
   if (applied.failed) {
     applied.news.push({ text: `${card.title}: no deal, ${applied.failed}.`, kind: 'info' });
     return applied;
@@ -675,7 +803,7 @@ export function eventsTick(state: GameState): EventsTick {
   const news = [...mods.news];
 
   for (const ev of [...s.eventDeck.pending]) {
-    if (ev.expiresAt > now) continue;
+    if (ev.expiresAt > now && eventAvailable(s, ev)) continue;
     const card = cardById(ev.cardId);
     const r = resolveEvent(s, ev.id, card?.defaultChoice ?? 0, now, true);
     if (!r) continue;
@@ -702,17 +830,18 @@ export function eventsTick(state: GameState): EventsTick {
 
 // ── Store glue ───────────────────────────────────────────────────────────────
 
-/** Write an Applied result to the store: state first, then money (ledger) and news. */
+/** Commit the decision, cash and season books before notifying listeners. */
 function commit(a: Applied): void {
+  const movements = a.money.map(m => ({ ...m, stamp: stampMovement(a.state, m.reason) }));
+  const state = movements.reduce((s, m) => m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp), a.state);
   setState({
-    squad: a.state.squad, reputation: a.state.reputation, boardPatience: a.state.boardPatience,
-    eventDeck: a.state.eventDeck, league: a.state.league, money: a.state.money, finance: a.state.finance,
-    capAccount: a.state.capAccount, lineup: a.state.lineup,
+    squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
+    eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
+    capAccount: state.capAccount, lineup: state.lineup,
   });
-  for (const m of a.money) {
-    if (m.booked) bus.emit('money:changed', { delta: m.amount, reason: m.reason, balance: getState().money, booked: true, stamp: { season: a.state.season, week: a.state.week } });
-    else earnMoney(m.amount, m.reason);
-  }
+  for (const { amount, reason, stamp } of movements) bus.emit('money:changed', {
+    delta: amount, reason, balance: state.money, booked: true, stamp: { season: stamp.season, week: stamp.week },
+  });
   for (const n of a.news) bus.emit('ui:notify', n);
 }
 
@@ -726,7 +855,7 @@ export function chooseEvent(eventId: string, index: number): boolean {
   const r = resolveEvent(s, eventId, index, elapsedInterval(s));
   if (!r) return false;
   commit(r);
-  return true;
+  return !r.failed;
 }
 
 /**
@@ -759,14 +888,15 @@ export function applySeasonEvents(state: GameState): GameState {
   return { ...state, eventDeck: { ...state.eventDeck, pending, cooldowns } };
 }
 
-/** Take the default on a season-end card whose answer window has closed. */
+/** Take defaults due before a match, including that fixture's storm and the season-end trip. */
 export function resolveDueRollovers(state: GameState, now: number): Applied {
   let s = state;
   const money: Applied['money'] = [];
   const news: Applied['news'] = [];
   for (const ev of [...s.eventDeck.pending]) {
     const card = cardById(ev.cardId);
-    if (card?.when?.offer !== 'rollover' || ev.expiresAt > now) continue;
+    const stormDue = stormMatch(s, ev)?.slot === s.week;
+    if (!card || !(stormDue || (card.when?.offer === 'rollover' && ev.expiresAt <= now))) continue;
     const r = resolveEvent(s, ev.id, card.defaultChoice, now, true);
     if (!r) continue;
     s = r.state;
@@ -797,6 +927,12 @@ export function plantPending(cardId: string): boolean {
     week: s.week,
     expiresAt: now + (card.when?.offer === 'rollover' ? 0 : EVENTS.ANSWER_WEEKS),
   };
+  if (card.id === 'matchDayStorm') {
+    const match = scheduledClubMatches(s).sort((a, b) => a.slot - b.slot)[0];
+    if (!match) return false;
+    ev.vars = { matchSlot: String(match.slot), ...(match.id ? { fixtureId: match.id } : {}) };
+  }
+  if (card.when?.offer === 'followUp') return false;
   if (card.subject === 'rivalStar') {
     const pick = rivalStars(s)[0];
     if (!pick) return false;
@@ -820,7 +956,7 @@ export function plantPending(cardId: string): boolean {
   return true;
 }
 
-/** Install the weekly events hook, the pre-match trip default, and the season offer. */
+/** Install the weekly events hook, pre-match defaults, and the season offer. */
 export function registerEventsSystem(): void {
   registerTickHook('events-rollover', TICK_ORDER.match - 5, () => {
     const s = getState();

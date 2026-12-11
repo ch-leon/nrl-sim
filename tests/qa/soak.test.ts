@@ -17,7 +17,7 @@ import { advanceWeek, weekHeld, withFastForward } from '../../src/core/time';
 import { applyTuning } from '../../src/match/league/tuning';
 import { weeklyProduction } from '../../src/data/facility';
 import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
-import { TABLE_CLUBS } from '../../src/qa/sponsorSeasonTable';
+import { TABLE_CLUBS, TABLE_WEEKS } from '../../src/qa/sponsorSeasonTable';
 import { SIGN_SPACES } from '../../src/data/sponsors';
 import { missionSeasonMarkdown, missionSeasonRow, type MissionSeasonRow, type MissionSeasonStats } from '../../src/qa/personas/missions';
 import type { SoakOptions } from '../../src/qa/soak';
@@ -585,7 +585,10 @@ describe('sponsors in the League soak (#1025)', () => {
         difficulty: 'normal', pack: 'au', careerMode: 'league', buildings: club.facilities.map(f => ({ ...f })) });
       // A refused sit-down or outreach day, or a save that fails its round trip, is a problem.
       expect(r.problems, club.name).toEqual([]);
-      expect(r.seasons.map(s => s.status), club.name).toEqual(['complete', 'complete', 'complete']);
+      // A board dismissal at the third season review still leaves three full seasons of sponsor activity.
+      expect(r.intervals, club.name).toBe(3 * TABLE_WEEKS);
+      expect(r.seasons, club.name).toHaveLength(3);
+      expect(['complete', 'sacked'], club.name).toContain(r.seasons[2]!.status);
       const spaces = SIGN_SPACES[club.facilities.find(f => f.defId === 'sponsorBoard')!.level]!;
       let before = 0;
       for (const s of r.seasons) {

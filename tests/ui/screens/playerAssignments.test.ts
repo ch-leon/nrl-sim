@@ -111,14 +111,10 @@ it('hides camp focus in manual mode and explains the automatic fallback', () => 
 });
 
 
-it('shows the missed booking window when loading a legacy Week 5 save', () => {
+it('does not show an offer when loading a legacy Week 5 save without a booking', () => {
   install(readFileSync(new URL('../../fixtures/saves/v33-assignments/v33-au-week-5.json', import.meta.url), 'utf8'));
   const league = openFixturesScreen() as unknown as StubNode;
-  expect(league.querySelector('[data-camp-card]')?.textContent).toContain('Booking closed');
-  league.querySelector('[data-camp-details]')!.click();
-  const dialog = document.querySelector('[data-camp-dialog]') as unknown as StubNode;
-  expect(dialog.querySelector('[data-camp-review]')).toBeNull();
-  expect(dialog.textContent).toContain('next season');
+  expect(league.querySelector('[data-camp-card]')).toBeNull();
   expect(getState().competitions?.assignments ?? []).toEqual([]);
 });
 

@@ -8,6 +8,7 @@ export type CardCurrencyAmount = { kind: 'currency'; currency: ClubCurrency; amo
 
 type CardPricePart =
   | { kind: 'free' }
+  | { kind: 'noUpfront' }
   | { kind: 'cash'; amount: number; was?: number; rate?: 'week' | 'win' | 'once' }
   | { kind: 'pays' | 'gain' | 'short'; amount: number }
   | CardCurrencyAmount;
@@ -21,6 +22,7 @@ function priceParts(price: CardPrice): readonly CardPricePart[] {
 
 function priceText(part: CardPricePart, long: boolean): string {
   if (part.kind === 'free') return 'Free';
+  if (part.kind === 'noUpfront') return 'No upfront cost';
   if (part.kind === 'currency') return `${part.amount} ${CURRENCY_LABEL[part.currency]}`;
   if (part.kind === 'cash' && part.amount === 0 && !part.was && !part.rate) return 'Free';
 
@@ -49,7 +51,7 @@ export function priceBadge(price: CardPrice, form: 'short' | 'long' = 'short'): 
   return el('span', { class: 'nrl-cardpart-prices', attrs: { 'data-price-form': form } },
     ...priceParts(price).map(part => {
       const text = priceText(part, long);
-      const tone = text === 'Free' ? 'free' : part.kind === 'gain' ? 'pays' : part.kind;
+      const tone = text === 'Free' || part.kind === 'noUpfront' ? 'free' : part.kind === 'gain' ? 'pays' : part.kind;
       const badge = el('span', { class: 'nrl-cardpart-price', attrs: { 'data-price-tone': tone } });
       if (part.kind === 'currency') {
         badge.append(currencyAmount(part.currency, part.amount, { was: part.was ?? null }));

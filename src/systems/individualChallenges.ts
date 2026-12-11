@@ -100,7 +100,7 @@ export function challengeEntryPreview(state: GameState, editionId: ChallengeEdit
   if (branch && participantId !== branch.participantId) return refuseChallenge('ineligible', 'This invitation belongs to ' + MICK_NAME + '.');
   if (branch && edition.requiresFirstTitle && !challengeQualified(state)) return refuseChallenge('locked','Complete the derby camp to earn this invitation.');
   if (edition.requiresFirstTitle && !challengeQualified(state)) return refuseChallenge('locked','Win Break the Line to unlock this invitation.');
-  if (state.week < edition.bookingStartWeek || state.week > edition.bookingEndWeek) return refuseChallenge('closed','Registration is closed for this contest.');
+  if (state.week !== edition.bookingEndWeek) return refuseChallenge('closed',`Registration is only open in Week ${edition.bookingEndWeek}.`);
   const existing = currentIndividualChallenge(state,editionId);
   if (existing && existing.status!=='cancelled') return refuseChallenge('booked','This edition already has an entry.');
   const projection = challengeCover(state,editionId,participantId);
@@ -121,9 +121,8 @@ function replace(state: GameState, record: IndividualChallengeRecord): GameState
 /** Inspect a deliberate command without sampling the seeded contest. */
 export function challengeActionProblem(state: GameState, editionId: ChallengeEditionId, action: ChallengeAction): ChallengeRefusal | null {
   if (action.kind === 'keep') {
-    const ed = CHALLENGE_EDITIONS.showground;
-    return editionId === 'showground' && derbyBranch(state)?.decision === 'pending' && eventContext(state,editionId)
-      && state.week >= ed.bookingStartWeek && state.week <= ed.bookingEndWeek ? null : refuseChallenge('closed','The derby camp decision is closed.');
+    return editionId === 'showground' && derbyDeadline(state) && eventContext(state,editionId)
+      ? null : refuseChallenge('closed','The derby camp decision is closed.');
   }
   if (action.kind === 'book') {
     const p = challengeEntryPreview(state,editionId,action.participantId);

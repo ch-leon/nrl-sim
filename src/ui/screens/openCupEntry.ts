@@ -7,7 +7,7 @@ import {
   captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal,
   type OpenCupEntryConfirmationResult,
 } from '../../systems/openCupEntryCommit';
-import type { OpenCupEntryPreview } from '../../systems/openCupEntry';
+import { openCupRegistrationOpen, type OpenCupEntryPreview } from '../../systems/openCupEntry';
 import { button, closeModal, el, openModal } from '../dom';
 import { signedSupporters, supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
@@ -46,14 +46,16 @@ function cupStatus(state: GameState, offer: Offer, cup: CompetitionInstance | un
 export function buildOpenCupCard(state: GameState, findOpener: () => HTMLElement | null): HTMLElement | null {
   const offer = state.competitions?.openCupEntry?.current;
   if (!offer || state.competitions?.leagueCareer?.phase === 'initial-choice') return null;
+  const registrationOpen = openCupRegistrationOpen(state, offer);
+  if (!registrationOpen && offer.choice !== 'enter' && offer.lifecycle !== 'drawn' && offer.resolution !== 'legacy-cup') return null;
   ensureCupStyles();
   const open = button('Cup details', () => openOpenCupEntry(findOpener));
   open.setAttribute('data-open-cup-details', '');
   open.setAttribute('aria-haspopup', 'dialog');
   return el('section', { class: 'nrl-cup-card', attrs: { 'data-open-cup-card': '', 'aria-label': offer.definition.name } },
     el('div', {}, el('h3', { text: offer.definition.name }),
-      el('p', { text: offer.lifecycle === 'open'
-        ? `${choiceLabel[offer.choice]} · Free through Week ${offer.deadline - 1}`
+      el('p', { text: registrationOpen
+        ? `${choiceLabel[offer.choice]} · Free entry in Week ${offer.deadline - 1}`
         : cupStatus(state, offer, cupInstance(state, offer)) })),
     open);
 }
@@ -61,7 +63,7 @@ export function buildOpenCupCard(state: GameState, findOpener: () => HTMLElement
 function statusDetail(state: GameState, offer: OpenCupEntryPreview, cup: CompetitionInstance | undefined): string {
   if (offer.resolution === 'legacy-window-missed') return `The entry window had already closed when this save was updated. ${NEXT_OFFER}`;
   if (offer.resolution === 'legacy-cup') return `This season keeps the Open Cup already in the save. ${NEXT_OFFER}`;
-  if (offer.lifecycle === 'open') return `You can enter, decline or change your choice through Week ${offer.deadline - 1}. The draw is made before play in Week ${offer.deadline}.`;
+  if (offer.lifecycle === 'open') return `You can enter, decline or change your choice in Week ${offer.deadline - 1}. The draw is made before play in Week ${offer.deadline}.`;
   if (offer.withdrawal?.fulfilled) return `Your Week ${offer.withdrawal.fulfilled.slot} tie was forfeited. You keep any prizes already won. ${NEXT_OFFER}`;
   if (offer.withdrawal) {
     const next = cup?.fixtures.find(f => f.status === 'scheduled' && (f.homeId === state.clubId || f.awayId === state.clubId));
@@ -90,7 +92,7 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
   const gear = gearPrizeText(state, 'nogginBucket', 'Win a played tie');
   return el('section', { class: 'nrl-cup-panel', attrs: { 'data-open-cup-terms': '' } },
     el('h3', { text: 'Entry and prizes' }),
-    el('p', { text: `Free entry through Week ${offer.deadline - 1}. The whole club enters under the same Nines rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
+    el('p', { text: `Free entry in Week ${offer.deadline - 1}. The whole club enters under the same Nines rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
     el('p', { text: `Up to five cup dates, with no league clashes: ${dates}. Elimination frees up all later cup dates for your club.` }),
     el('p', { text: 'Extra cash for a played win uses the host’s league match base (M). The neutral final uses the lower of the two clubs’ league match bases.' }),
     el('ul', { class: 'nrl-cup-prize-table' }, ...cash.map(policy =>

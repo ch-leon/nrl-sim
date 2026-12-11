@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   absWeek, applyEffects, applySeasonEvents, describeChoice, describeEffects, drawEvent, effectiveChance,
-  eventsTick, incidentWeight, isEligible, outcomeTail, resolveDueRollovers, resolveEvent,
+  eventsTick, eventAvailable, eventTextVars, incidentWeight, isEligible, outcomeTail, resolveDueRollovers, resolveEvent,
 } from '../../src/systems/events';
 import { cardById, EVENT_CARDS } from '../../src/data/events';
 import { initLeague } from '../../src/systems/fixtures';
@@ -10,7 +10,7 @@ import { createNewGame, getState, resetForNewSeason, setState, type GameState, t
 import { bus } from '../../src/core/events';
 import { clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { makeRng, type Rng } from '../../src/utils/rng';
-import { EVENTS, WILDCARDS } from '../../src/config';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { reviewSuspension } from '../../src/systems/suspension';
 import { autoPick, isFieldable, resolveLineup } from '../../src/systems/lineup';
 import { rivalMatchSheet } from '../../src/systems/matchday';
@@ -63,26 +63,26 @@ const week2 = (s: GameState): GameState => ({ ...s, season: 2, week: 1 });
 
 describe('wildcard odds', () => {
   it('shows the incident chance, and half of it once a Welfare Manager is hired', () => {
-    expect(effectiveChance(WILDCARDS.INCIDENT_CHANCE, true, false)).toBe(0.25);
-    expect(effectiveChance(WILDCARDS.INCIDENT_CHANCE, true, true)).toBe(0.125);
+    expect(effectiveChance(0.25, true, false)).toBe(0.25);
+    expect(effectiveChance(0.25, true, true)).toBe(0.125);
     expect(effectiveChance(0.25, false, true)).toBe(0.25);
     const bali = cardById('baliTrip')!.choices[0]!.effects;
-    expect(describeEffects(bali)).toContain('25%');
-    expect(describeEffects(bali, { welfare: true })).toContain('12.5%');
-    expect(describeEffects(bali, { welfare: true })).toContain('2-3 week ban');
+    expect(describeEffects(bali)).toContain('20%');
+    expect(describeEffects(bali, { welfare: true })).toContain('10%');
+    expect(describeEffects(bali, { welfare: true })).toContain('1-week ban');
   });
 
   it('keeps the trip\'s sure effect apart from its risk (#346)', () => {
     const bali = cardById('baliTrip')!.choices[0]!.effects;
     expect(describeChoice(bali)).toEqual({
-      sure: 'squad morale +6',
-      risks: ['25% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1'],
+      sure: 'squad morale +8',
+      risks: ['20% risk: a 1-week ban, −$2,500, −60 supporters'],
     });
-    expect(describeChoice(bali, { welfare: true }).risks).toEqual(['12.5% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1']);
+    expect(describeChoice(bali, { welfare: true }).risks).toEqual(['10% risk: a 1-week ban, −$2,500, −60 supporters']);
     // A choice with no risk is one line, as before.
-    expect(describeChoice(cardById('baliTrip')!.choices[1]!.effects)).toEqual({ sure: 'squad morale -8', risks: [] });
+    expect(describeChoice(cardById('baliTrip')!.choices[1]!.effects)).toEqual({ sure: 'squad morale +3', risks: [] });
     // describeEffects keeps the risk's costs together, never as separate certain costs.
-    expect(describeEffects(bali)).toBe('squad morale +6 · 25% risk: a 2-3 week ban, −$2,500, −60 supporters, board patience -1');
+    expect(describeEffects(bali)).toBe('squad morale +8 · 20% risk: a 1-week ban, −$2,500, −60 supporters');
   });
 
   it('after the roll, the outcome says only what happened (#346)', () => {
@@ -96,43 +96,40 @@ describe('wildcard odds', () => {
     const runs = Array.from({ length: 40 }, (_, i) => play(i + 1));
     const calm = runs.find((r) => r.rolls?.[0] === false)!;
     const wild = runs.find((r) => r.rolls?.[0] === true && r.banned)!;
-    expect(calm.news[0]!.text).toBe('The boys are off to Bali. The group chat\'s switched to airport photos. No incident: squad morale +6.');
+    expect(calm.news[0]!.text).toContain('No incident: squad morale +8.');
     expect(calm.news.some((n) => n.text.includes('$2,500') || n.text.includes('ban'))).toBe(false);
     expect(calm.money).toEqual([]);
-    expect(wild.news[0]!.text).toBe('The boys are off to Bali. The group chat\'s switched to airport photos. (squad morale +6)');
+    expect(wild.news[0]!.text).toContain('(squad morale +8)');
     const incident = wild.news.find((n) => n.kind === 'danger')!;
-    expect(incident.text).toContain(`Out ${wild.banned!.weeks} weeks. Also: −$2,500, −60 supporters, board patience -1.`);
+    expect(incident.text).toContain('Out 1 week. Also: −$2,500, −60 supporters.');
     expect(wild.money).toEqual([{ amount: -2_500, reason: 'event: Bali with the boys' }]);
   });
 
   it('outcomeTail: sure effects in brackets, a missed risk as "No incident"', () => {
     const night = cardById('nightOut')!.choices[1]!.effects;
-    expect(outcomeTail(night, [false])).toBe(' No incident: morale +10.');
-    expect(outcomeTail(night, [true])).toBe(' (morale +10)');
+    expect(outcomeTail(night, [false])).toBe(' No incident: squad morale +6 · +60 supporters.');
+    expect(outcomeTail(night, [true])).toBe(' (squad morale +6 · +60 supporters)');
     expect(outcomeTail([{ kind: 'money', amount: -2_000 }])).toBe(' (−$2,000)');
     expect(outcomeTail([])).toBe('');
   });
 
-  it('a roll of 0.2 hits without Welfare and misses with them; 0.1 hits either way', () => {
+  it('a roll of 0.15 hits without Welfare, and a roll of 0.08 hits either way', () => {
     const s = week2(fresh());
     const effects = cardById('baliTrip')!.choices[0]!.effects;
     const ctx = { cardId: 'baliTrip', reason: 'event: Trip to Bali', now: absWeek(2, 1), clubName: s.clubName };
     const banned = (state: GameState, rolls: number[]): number =>
       applyEffects(state, effects, ctx, scripted(rolls)).state.squad.filter((p) => (p.suspendedWeeks ?? 0) > 0).length;
 
-    // Chance roll, then (on a hit) the player weight, the ban length, and the story line.
-    expect(banned(s, [0.2, 0, 0, 0])).toBe(1);
-    expect(banned(withWelfare(s), [0.2])).toBe(0);
-    expect(banned(s, [0.1, 0, 0, 0])).toBe(1);
-    expect(banned(withWelfare(s), [0.1, 0, 0, 0])).toBe(1);
-    expect(banned(s, [0.1, 0, 0.99, 0])).toBe(1);
-    const long = applyEffects(s, effects, ctx, scripted([0.1, 0, 0.99, 0]));
-    expect(long.state.squad.find((p) => (p.suspendedWeeks ?? 0) > 0)!.suspendedWeeks).toBe(3);
-    const short = applyEffects(s, effects, ctx, scripted([0.1, 0, 0, 0]));
-    expect(short.state.squad.find((p) => (p.suspendedWeeks ?? 0) > 0)!.suspendedWeeks).toBe(2);
+    // Chance roll, then the weighted player and the story line.
+    expect(banned(s, [0.15, 0, 0])).toBe(1);
+    expect(banned(withWelfare(s), [0.15])).toBe(0);
+    expect(banned(s, [0.08, 0, 0])).toBe(1);
+    expect(banned(withWelfare(s), [0.08, 0, 0])).toBe(1);
+    const hit = applyEffects(s, effects, ctx, scripted([0.08, 0, 0]));
+    expect(hit.banned?.weeks).toBe(1);
   });
 
-  it('letting them go lands on about a quarter of trips, and half of that with Welfare', () => {
+  it('letting them go lands on about one in five trips, and half of that with Welfare', () => {
     const base = week2(fresh(3));
     const run = (welfare: boolean, seed: number): { id?: string; weeks?: number } => {
       const s: GameState = {
@@ -151,13 +148,13 @@ describe('wildcard odds', () => {
     const cared = Array.from({ length: seeds }, (_, i) => run(true, i + 1));
     const plainHits = plain.filter((h) => h.weeks);
     const caredHits = cared.filter((h) => h.weeks);
-    expect(plainHits.length / seeds).toBeGreaterThan(0.21);
-    expect(plainHits.length / seeds).toBeLessThan(0.29);
-    expect(caredHits.length / seeds).toBeGreaterThan(0.09);
-    expect(caredHits.length / seeds).toBeLessThan(0.16);
+    expect(plainHits.length / seeds).toBeGreaterThan(0.17);
+    expect(plainHits.length / seeds).toBeLessThan(0.23);
+    expect(caredHits.length / seeds).toBeGreaterThan(0.07);
+    expect(caredHits.length / seeds).toBeLessThan(0.13);
     expect(caredHits.length / plainHits.length).toBeGreaterThan(0.35);
     expect(caredHits.length / plainHits.length).toBeLessThan(0.65);
-    for (const h of [...plainHits, ...caredHits]) expect(h.weeks === 2 || h.weeks === 3).toBe(true);
+    for (const h of [...plainHits, ...caredHits]) expect(h.weeks).toBe(1);
 
     const a = run(false, 42);
     const b = run(false, 42);
@@ -194,32 +191,6 @@ describe('wildcard odds', () => {
   });
 });
 
-describe('the jet-ski photo (#409)', () => {
-  it('a crash after "Leave it" bans the man in the photo and names him, never a hothead elsewhere', () => {
-    const s = fresh();
-    const [subject, other] = s.squad.filter((p) => p.injuredWeeks <= 0 && !p.junior);
-    // A hothead on low morale: the incident pick would land on him about nine times in ten.
-    const squad = s.squad.map((p) => (p.id === other!.id ? { ...p, morale: 20, traits: [{ id: 'hothead' as const, level: 3 as const }] } : p));
-    let hits = 0;
-    for (let seed = 0; seed < 200; seed++) {
-      const state: GameState = {
-        ...s, squad,
-        eventDeck: {
-          ...s.eventDeck, rng: seed,
-          pending: [{ id: 'ski', cardId: 'jetSki', season: 1, week: 1, expiresAt: 1 + EVENTS.ANSWER_WEEKS, subjectId: subject!.id, subjectName: subject!.name }],
-        },
-      };
-      const r = resolveEvent(state, 'ski', 1, 1)!;
-      const banned = r.state.squad.filter((p) => (p.suspendedWeeks ?? 0) > 0);
-      if (!banned.length) continue;
-      hits++;
-      expect(banned.map((p) => p.id)).toEqual([subject!.id]);
-      expect(r.news.find((n) => n.text.includes('jet ski'))?.text).toContain(subject!.name);
-    }
-    expect(hits).toBeGreaterThan(20);
-  });
-});
-
 describe('ban carry-over', () => {
   it('offers the trip once at the new season, and again the season after', () => {
     const s = fresh();
@@ -248,10 +219,10 @@ describe('ban carry-over', () => {
         { ...offered, eventDeck: { ...offered.eventDeck, rng: seed } },
         ev.id, 0, absWeek(2, 1),
       )!;
-      if (trial.state.squad.some((p) => (p.suspendedWeeks ?? 0) >= 2)) hit = trial.state;
+      if (trial.state.squad.some((p) => (p.suspendedWeeks ?? 0) > 0)) hit = trial.state;
     }
     expect(hit).not.toBeNull();
-    const who = hit!.squad.find((p) => (p.suspendedWeeks ?? 0) >= 2)!;
+    const who = hit!.squad.find((p) => (p.suspendedWeeks ?? 0) > 0)!;
     const weeks = who.suspendedWeeks!;
     const lineup = {
       ...hit!.lineup,
@@ -293,13 +264,13 @@ describe('ban carry-over', () => {
     expect(isFieldable(next.squad[0]!)).toBe(false);
   });
 
-  it('leaving the trip unanswered takes the ban, and the squad morale drops', () => {
+  it('leaving the trip unanswered puts on the local send-off', () => {
     const s = week2(fresh());
     const offered = applySeasonEvents(s);
     const due = resolveDueRollovers(offered, absWeek(2, 1));
     expect(due.state.eventDeck.pending.some((p) => p.cardId === 'baliTrip')).toBe(false);
     expect(due.state.squad.every((p) => (p.suspendedWeeks ?? 0) === 0)).toBe(true);
-    expect(due.state.squad[0]!.morale).toBe(clampMorale(s.squad[0]!.morale - 8));
+    expect(due.state.squad[0]!.morale).toBe(clampMorale(s.squad[0]!.morale + 3));
     expect(due.news[0]!.text).toContain('No answer');
   });
 
@@ -316,29 +287,14 @@ describe('ban carry-over', () => {
 });
 
 describe('chains and the weekly draw', () => {
-  it('never draws the trip mid-season, and only follows a night out or a Bali incident', () => {
-    const s = fresh();
+  it('never draws the trip or sponsor follow-ups from weekly flags, including older saves', () => {
+    const base = fresh();
+    const s = { ...base, eventDeck: { ...base.eventDeck, flags: ['nightOut', 'baliIncident'] } };
     for (let i = 0; i < 400; i++) {
-      const ev = drawEvent({ ...s, eventDeck: { ...s.eventDeck, lastDrawn: 0 } }, 10 + i, makeRng(i));
-      if (ev) expect(ev.cardId).not.toBe('baliTrip');
+      const ev = drawEvent(s, 10 + i, makeRng(i));
+      expect(['baliTrip', 'nightClip', 'baliHangover', 'sponsorJitters']).not.toContain(ev?.cardId);
     }
-    const star = s.squad.find((p) => p.injuredWeeks <= 0 && !p.junior)!;
-    const pending = {
-      ...s,
-      eventDeck: {
-        ...s.eventDeck,
-        pending: [{ id: 'night', cardId: 'nightOut', season: 1, week: 1, expiresAt: 1 + EVENTS.ANSWER_WEEKS, subjectId: star.id, subjectName: star.name }],
-      },
-    };
-    expect(resolveEvent(pending, 'night', 0, 1)!.state.eventDeck.flags).not.toContain('nightOut');
-    const out = resolveEvent(pending, 'night', 1, 1)!;
-    expect(out.state.eventDeck.flags).toContain('nightOut');
-    expect(isEligible(cardById('nightClip')!, s, 2)).toBe(false);
-    expect(isEligible(cardById('nightClip')!, out.state, 2)).toBe(true);
-    expect(isEligible(cardById('baliHangover')!, s, 2)).toBe(false);
-    const flagged = { ...s, week: 2, eventDeck: { ...s.eventDeck, flags: ['baliIncident'] } };
-    expect(isEligible(cardById('baliHangover')!, flagged, absWeek(1, 2))).toBe(true);
-    expect(isEligible(cardById('baliHangover')!, { ...flagged, week: 9 }, absWeek(1, 9))).toBe(false);
+    expect(cardById('nightClip')).toBeUndefined();
   });
 
   it('the weekly cap ignores a trip that is still waiting', () => {
@@ -431,34 +387,105 @@ describe('wildcard polish', () => {
     ...s,
     eventDeck: {
       ...s.eventDeck, lastDrawn: absWeek(s.season, s.week),
-      pending: [{ id: 'polish', cardId, season: s.season, week: s.week, expiresAt: absWeek(s.season, s.week + 1), subjectId: s.squad[0]!.id }],
+      pending: [{ id: 'polish', cardId, season: s.season, week: s.week, expiresAt: absWeek(s.season, s.week + 1),
+        subjectId: s.squad[0]!.id, subjectName: s.squad[0]!.name }],
     },
   });
 
-  it('staying home, explicitly or by expiry, never enables The clip', () => {
-    const s = pending(fresh(), 'nightOut');
-    const home = resolveEvent(s, 'polish', 0, 1)!;
+  it('keeps the offside replay private by default, and always pays the public upside', () => {
+    const base = fresh();
+    const player = base.squad[0]!;
+    const s = pending(base, 'captainFuming');
+    const ev = s.eventDeck.pending[0]!;
     const due = eventsTick({ ...s, week: 2 });
-    for (const r of [home, due]) {
-      expect(r.state.eventDeck.flags).not.toContain('nightOut');
-      expect(isEligible(cardById('nightClip')!, r.state, 2)).toBe(false);
+    expect(due.state.reputation).toBe(s.reputation);
+    expect(due.state.squad[0]!.morale).toBe(clampMorale(player.morale + 10));
+    expect(due.state.squad.slice(1)).toEqual(s.squad.slice(1));
+    expect(due.state.squad[0]!.suspendedWeeks).toBe(player.suspendedWeeks);
+    expect(due.news[0]!.text).toContain('No answer');
+
+    // The same pending card can produce a clean clip (seed 0) or a league charge (seed 7).
+    const film = (rng: number) => resolveEvent({ ...s, eventDeck: { ...s.eventDeck, rng } }, ev.id, 1, 1)!;
+    const clean = film(0);
+    const charge = film(7);
+    for (const result of [clean, charge]) {
+      expect(result.state.reputation).toBe(s.reputation + 3);
+      expect(result.state.squad.map(p => p.morale)).toEqual(s.squad.map(p => clampMorale(p.morale + 7)));
     }
-    // Going out counts even if it was a quiet night with no suspension.
-    for (let seed = 1; seed <= 20; seed++) {
-      const out = resolveEvent({ ...s, eventDeck: { ...s.eventDeck, rng: seed } }, 'polish', 1, 1)!;
-      expect(out.state.eventDeck.flags).toContain('nightOut');
-    }
+    expect(clean.banned).toBeUndefined();
+    expect(clean.news.some(n => n.text.includes('asked to borrow the bin'))).toBe(true);
+    expect(charge.banned).toEqual({ name: player.name, weeks: 1 });
+    expect(charge.state.squad.filter(p => p.suspendedWeeks).map(p => p.id)).toEqual([player.id]);
+    expect(charge.news.find(n => n.kind === 'danger')?.text).toContain('Out 1 week.');
   });
 
-  it('an unanswered sponsor follow-up rides it out without spending $3k', () => {
-    const s = pending(fresh(), 'baliHangover');
-    const due = eventsTick({ ...s, week: 2 });
-    expect(due.money).toEqual([]);
-    expect(due.state.eventDeck.pending.some((ev) => ev.id === 'polish')).toBe(false);
-    expect(due.news.some((n) => n.text.includes('No answer') && n.text.includes('let the footage run its course'))).toBe(true);
-    expect(due.state.reputation).toBe(Math.max(1, s.reputation - 2));
-    expect(due.state.boardPatience).toBe(s.boardPatience - 1);
-    expect(resolveEvent(s, 'polish', 0, 1)!.money[0]!.amount).toBe(-3_000);
+  it('trades the jet-ski subject’s morale for supporters when the club reposts the photo', () => {
+    const s = pending(fresh(), 'jetSki');
+    const player = s.squad[0]!;
+    const keep = resolveEvent(s, 'polish', 0, 1)!;
+    expect(keep.state.squad[0]!.morale).toBe(clampMorale(player.morale + 6));
+    expect(keep.state.reputation).toBe(s.reputation + 1);
+    const share = resolveEvent(s, 'polish', 1, 1)!;
+    expect(share.state.squad[0]!.morale).toBe(clampMorale(player.morale - 4));
+    expect(share.state.squad.slice(1)).toEqual(s.squad.slice(1));
+    expect(share.state.reputation).toBe(s.reputation + 3);
+    expect(share.banned).toBeUndefined();
+    expect(share.state.eventDeck.rng).toBe(s.eventDeck.rng);
+  });
+
+  it('the karaoke news names the same player throughout and the clip can only play once', () => {
+    const s = pending(fresh(), 'nightOut');
+    const player = s.squad[0]!;
+    const home = resolveEvent(s, 'polish', 0, 1)!;
+    expect(home.news[0]!.text).toContain('strapping-tape roll');
+    const film = (rng: number) => resolveEvent({ ...s, eventDeck: { ...s.eventDeck, rng } }, 'polish', 1, 1)!;
+    const clean = film(0);
+    expect(clean.news.some(n => n.text.includes('borrowed hat'))).toBe(true);
+    expect(clean.banned).toBeUndefined();
+    const risk = film(7);
+    expect(risk.banned).toEqual({ name: player.name, weeks: 1 });
+    expect(risk.state.squad.filter(p => p.suspendedWeeks).map(p => p.id)).toEqual([player.id]);
+    expect(risk.news.find(n => n.kind === 'danger')?.text).toContain(player.name);
+    expect(risk.state.eventDeck.pending).toEqual([]);
+    expect(risk.state.eventDeck.flags).not.toContain('nightOut');
+    expect(resolveEvent(risk.state, 'polish', 1, 1)).toBeNull();
+  });
+
+  it('queues one short sponsor decision for a real incident and checks the named partner at acceptance', async () => {
+    const base = await prepareLeagueCareer({ clubName: 'Test FC', seed: 7 });
+    const unsponsored = pending(base, 'radioGaffe');
+    expect(resolveEvent(unsponsored, 'polish', 1, 1)!.state.eventDeck.pending).toEqual([]);
+
+    const sponsored: GameState = {
+      ...base,
+      facilities: [...base.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
+      clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed: ['dazzasUtes'] } },
+    };
+    const source = pending(sponsored, 'radioGaffe');
+    const answered = resolveEvent(source, 'polish', 1, 1)!.state;
+    const [call] = answered.eventDeck.pending;
+    expect(call).toMatchObject({ cardId: 'sponsorJitters', expiresAt: 2, vars: { sponsorId: 'dazzasUtes', incident: 'the breakfast-radio apology' } });
+    expect(eventTextVars(answered, call!)?.sponsor).toBe("Dazza's Discount Utes");
+    expect(resolveEvent(answered, 'polish', 1, 1)).toBeNull();
+    expect(isEligible(cardById('sponsorJitters')!, answered, 2)).toBe(false);
+    const expired = { ...answered, week: 3, competitions: { ...answered.competitions!,
+      calendar: { ...answered.competitions!.calendar!, elapsedIntervals: 2 } } };
+    expect(eventAvailable(expired, call!)).toBe(false);
+    expect(resolveEvent(expired, call!.id, 1, 3)).toMatchObject({ state: { eventDeck: { pending: [] } }, money: [] });
+    const missing = { ...answered, clubLoop: { ...answered.clubLoop, sponsors: base.clubLoop.sponsors } };
+    expect(eventAvailable(missing, call!)).toBe(false);
+    expect(resolveEvent(missing, call!.id, 1, 1)!.money).toEqual([]);
+
+    const rolled = pending({ ...sponsored, eventDeck: { ...sponsored.eventDeck, rng: 7 } }, 'baliTrip');
+    const incident = resolveEvent(rolled, 'polish', 0, 1)!;
+    const [follow] = incident.state.eventDeck.pending;
+    expect(follow).toMatchObject({ cardId: 'baliHangover', expiresAt: 2, vars: { sponsorId: 'dazzasUtes' } });
+    expect(follow!.vars!.incident).toContain(incident.banned!.name);
+    expect(eventAvailable({ ...incident.state, season: 2 }, follow!)).toBe(false);
+    const reply = resolveEvent(incident.state, follow!.id, 1, 2, true)!;
+    expect(reply.money).toEqual([]);
+    expect(reply.state.eventDeck.pending).toEqual([]);
+    expect(reply.news[0]!.text).toContain("Dazza's Discount Utes");
   });
 
   it('refunds close only the storm fixture, including after saving and loading', () => {
@@ -467,8 +494,10 @@ describe('wildcard polish', () => {
     const base = { ...s, league: { ...s.league, fixtures: [fx, { ...fx, round: 3 }] } };
     const open = resolveEvent(base, 'polish', 0, 1)!.state;
     expect(homeGate(open, fx).receipts).toBeGreaterThan(0);
+    expect(open.reputation).toBe(base.reputation + 1);
     const refund = resolveEvent(base, 'polish', 1, 1)!;
     expect(refund.money.map((m) => m.amount)).toEqual([-4_000]);
+    expect(refund.state.reputation).toBe(base.reputation + 3);
     // The crowd closes for this match; FIN v1 fixed venue income is not another ticket-sale calculation.
     const late = resolveEvent({ ...base, week: 2 }, 'polish', 1, 2)!.state;
     const saved = new Map<string, string>();

@@ -952,9 +952,10 @@ npm run soak -- --personas min-maxer --career-mode league --difficulties normal 
 npm run soak -- --personas min-maxer --career-mode league --difficulties normal --seasons 3 --seeds 2 --buildings canteen:3,grandstand:3,sponsorBoard:3,physioCentre:3
 ```
 
-These are single careers, measured on 3 December 2026 with #1024's deck, and they
-move when anything reshuffles a career. `tests/qa/soak.test.ts` ("sponsors in the
-League soak") replays seed 7919 and checks the ranges, not these figures.
+These are single careers, measured on 3 December 2026 with #1024's deck. The
+current regression replays seed 7919 for 75 weeks and checks the number of
+sponsors, sign-space limits and signing order. A dismissal at the final board
+review still leaves three full seasons of sponsor activity. [Regression test](../../tests/qa/soak.test.ts)
 
 | Club | Seed | Sponsors held after season 1 / 2 / 3 | Signed (season, week) | Supporters after season 1 / 2 / 3 | Snags banked after season 1 / 2 / 3 |
 | --- | ---: | --- | --- | --- | --- |
