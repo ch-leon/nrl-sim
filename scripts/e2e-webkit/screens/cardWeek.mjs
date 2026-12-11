@@ -91,12 +91,7 @@ async function checkFatigueScreens(page, out) {
     const id = state.lineup.starters[0];
     const player = state.squad.find(p => p.id === id);
     state.cardWeek.weeklyFatigue[id] = 81;
-    const byDate = state.competitions.instances.filter(i => i.definition.format.kind === 'league')
-      .flatMap(i => i.fixtures).filter(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))
-      .sort((a, b) => a.slot - b.slot);
-    const afterCamp = byDate[1];
-    const opponent = state.league.clubs.find(c => c.id !== state.clubId && [afterCamp.homeId, afterCamp.awayId].includes(c.id));
-    return { id, name: player.name, size: state.squad.length, fixture: `Round ${afterCamp.round} v ${opponent.name}` };
+    return { id, name: player.name, size: state.squad.length };
   });
 
   await openNav(page, 'squad');
@@ -125,6 +120,23 @@ async function checkFatigueScreens(page, out) {
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-fatigue.png') });
 
   await page.evaluate(id => { delete window.__nrlState().cardWeek.weeklyFatigue[id]; }, expected.id);
+  log('ok weekly fatigue meters and trial forecast at iPhone widths');
+}
+
+async function checkCampFatigueScreens(page, out) {
+  const expected = await page.evaluate(() => {
+    const state = window.__nrlState();
+    if (state.week !== 4) throw new Error('Camp forecast needs its Week 4 registration window');
+    const id = state.lineup.starters.find(id => state.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks));
+    const player = state.squad.find(p => p.id === id);
+    delete state.cardWeek.weeklyFatigue[id];
+    const byDate = state.competitions.instances.filter(i => i.definition.format.kind === 'league')
+      .flatMap(i => i.fixtures).filter(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))
+      .sort((a, b) => a.slot - b.slot);
+    const afterCamp = byDate[1];
+    const opponent = state.league.clubs.find(c => c.id !== state.clubId && [afterCamp.homeId, afterCamp.awayId].includes(c.id));
+    return { id, name: player.name, size: state.squad.length, fixture: `Round ${afterCamp.round} v ${opponent.name}` };
+  });
   await openNav(page, 'club');
   await page.locator('[data-open-events]').tap();
   await page.locator('[data-open-opportunity="skills-camp"]').tap();
@@ -144,7 +156,7 @@ async function checkFatigueScreens(page, out) {
   await page.locator('[data-camp-dialog]').getByRole('button', { name: 'Close', exact: true }).tap();
   await page.locator('[data-camp-dialog]').waitFor({ state: 'detached' });
   await page.setViewportSize({ width: 667, height: 375 });
-  log('ok weekly fatigue meters, trial and camp forecast at iPhone widths');
+  log('ok Week 4 camp fatigue forecast at iPhone widths');
 }
 
 async function checkStaffSupplyPick(page, out, playerId) {
@@ -443,11 +455,17 @@ async function checkSponsorDeal(page, out) {
     state.settings.weekSummary = true;
   });
   const summary = page.locator('[data-week-summary]');
+  let checkedCamp = false;
   for (let step = 0; step < 8; step++) {
+    if (await page.evaluate(() => window.__nrlState().week) === 4) {
+      await checkCampFatigueScreens(page, out);
+      checkedCamp = true;
+    }
     await playPhoneWeek(page);
     await summary.waitFor();
     const left = await page.evaluate(() => window.__nrlState().cardWeek.sponsorDeal?.matchesLeft);
     if (left === 3) {
+      assert.ok(checkedCamp, 'The real weekly flow visited camp registration in Week 4');
       const line = summary.locator('[data-summary-sponsor]');
       assert.match(await line.textContent(), /1 of 4 matches with 2 young starters, 3 matches left/);
       await line.scrollIntoViewIfNeeded();
