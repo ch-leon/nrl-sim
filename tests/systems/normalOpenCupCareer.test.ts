@@ -174,10 +174,11 @@ it('wins two normal Australian cups across a league change and preserves both ho
   expect(new Set(ids).size).toBe(2);
   expect(gearNotices).toEqual([
     'Mick put The Noggin Bucket in the kit bag. A match injury to the wearer is one week shorter, never less than one.',
+    'Mick put Gold Laces in the kit bag. +1 Snag a week while the wearer is fit and at the club.',
     "Mick put Old Bluey's Scrum Cap in the kit bag. The wearer does not retire this off-season, until he is 38.",
   ]);
   expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source, o.season])).toEqual([
-    ['nogginBucket', 'openCupTie', 1], ['scrumCap', 'leagueTitle', 1],
+    ['nogginBucket', 'openCupTie', 1], ['goldLaces', 'minorPremiership', 1], ['scrumCap', 'leagueTitle', 1],
   ]);
   expect(competitionHonours(getState(), getState().clubId)).toHaveLength(2);
   expect(getState().competitions!.openCupEntry!.retained.map(o => o.instanceId)).toEqual(ids.slice(-1));

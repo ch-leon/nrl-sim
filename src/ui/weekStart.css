@@ -134,6 +134,8 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
 .nrl-week-receipt p { margin: 0; }
 .nrl-week-receipt p + p { margin-top: 4px; }
 .nrl-week-title { color: var(--nrl-muted); font: 700 .75rem var(--nrl-f-label); text-transform: uppercase; }
+.nrl-week-receipt[data-finals-payout] { border: 1px solid #e6a945; background: #241e18; }
+.nrl-week-receipt[data-finals-payout] .nrl-week-title { color: #ffe1a0; }
 .nrl-week-net > strong { font: 700 1rem var(--nrl-f-num); }
 .nrl-week-net > [data-net="gain"] { color: var(--nrl-pos); }
 .nrl-week-net > [data-net="loss"] { color: var(--nrl-neg); }

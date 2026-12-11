@@ -35,7 +35,8 @@ export const SUPPORTERS_TITLE = 'Supporters';
 export function weeklySnagsText(income: WeeklyClubIncome): string {
   const parts = [`${income.buildings.snags} from buildings`, `${income.supporterSnags} from the supporters (1 for every ${SUPPORTERS_PER_SNAG})`,
     ...(income.sponsors.snags > 0 ? [`${income.sponsors.snags} from the sponsors`] : []),
-    ...(income.scarfSnags > 0 ? [`${income.scarfSnags} from Nan's Scarf`] : [])];
+    ...(income.scarfSnags > 0 ? [`${income.scarfSnags} from Nan's Scarf`] : []),
+    ...(income.goldLacesSnags ? [`${income.goldLacesSnags} from Gold Laces`] : [])];
   return `Each week: ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}, ${income.total.snags} in all.`;
 }
 
