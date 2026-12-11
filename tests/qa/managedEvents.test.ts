@@ -5,7 +5,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { MANAGED, managedEventChoice, runSoak } from '../../src/qa/soak';
 import { SQUAD_CAP } from '../../src/config';
 import { EVENT_CARDS, type EventEffect } from '../../src/data/events';
-import { signRivalPlayer } from '../../src/systems/events';
+import { eventAvailable, signRivalPlayer } from '../../src/systems/events';
 
 describe('managed events use the same budgets as other optional commitments', () => {
   const play = (cardId: string, wage: number) => {
@@ -31,17 +31,18 @@ describe('managed events use the same budgets as other optional commitments', ()
     return { state: getState(), subject };
   };
 
-  it.each([{ wage: 4000, spend: 0 }, { wage: 100, spend: -10_000 }])(
+  it.each([{ wage: 4000, spend: 0 }, { wage: 100, spend: -7_000 }])(
     'a paid camp requires supportable cash flow ($wage wages)', ({ wage, spend }) => {
       const { state } = play('preseasonCamp', wage);
       expect(state.finance.find(f => f.season === 1)!.events).toBe(spend);
     },
   );
 
-  it.each([{ wage: 4000, expected: 4000 }, { wage: 100, expected: 115 }])(
-    'a pay rise requires supportable recurring wages ($wage wages)', ({ wage, expected }) => {
+  it.each([{ wage: 4000, spend: 0 }, { wage: 100, spend: -3_000 }])(
+    'the star bonus is a one-off cost ($wage wages)', ({ wage, spend }) => {
       const { state, subject } = play('starPayRise', wage);
-      expect(state.squad.find(p => p.id === subject.id)!.wage).toBe(expected);
+      expect(state.squad.find(p => p.id === subject.id)!.wage).toBe(wage);
+      expect(state.finance.find(f => f.season === 1)!.events).toBe(spend);
     },
   );
 
@@ -109,6 +110,7 @@ describe('managed events use the same budgets as other optional commitments', ()
       const event: PendingEvent = { id: card.id, cardId: card.id, season: 1, week: 1, expiresAt: 3,
         subjectId: card.subject === 'rivalStar' ? rival.squad![0]!.id : s.squad[0]!.id,
         rivalId: rival.id, fee: 1000 };
+      if (!eventAvailable(s, event)) continue;
       const choice = managedEventChoice(s, event);
       expect(choice, card.id).toBeDefined();
       expect(card.choices[choice!]!.effects.some(e =>
@@ -118,7 +120,7 @@ describe('managed events use the same budgets as other optional commitments', ()
 
   it('the deck cannot introduce unknown effect kinds or unprojected recurring financing costs silently', () => {
     const handled = new Set(['money', 'playerWage', 'signSubject', 'reputation', 'squadMorale', 'playerMorale',
-      'playerTrait', 'suspend', 'boardPatience', 'flag', 'closeGates', 'chance', 'modifier']);
+      'playerTrait', 'trainingXp', 'suspend', 'boardPatience', 'flag', 'sponsorFollowUp', 'closeGates', 'chance', 'modifier']);
     const inspect = (effects: readonly EventEffect[], cardId: string, recurring = false): void => {
       for (const effect of effects) {
         expect(handled.has(effect.kind), `${cardId}: ${effect.kind}`).toBe(true);

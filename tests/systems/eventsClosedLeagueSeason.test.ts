@@ -129,7 +129,7 @@ describe('the deck at the League choice (#837)', () => {
     // At the choice the card is shown as waiting and cannot be answered.
     const view = decisionViews(getState()).find(v => v.id === trip(seeded).id)!;
     expect(view.waiting).toBe(true);
-    expect(deadlineText(view)).toBe(`Confirm next season's league, then answer before you advance, or it's "Call the trip off".`);
+    expect(deadlineText(view)).toBe(`Confirm next season's league, then answer before you advance, or it's "Have a club send-off".`);
     expect(decisionChipItems(getState()).find(i => i.title === view.title)?.note).toBe('after the league choice');
     expect(chooseEvent(trip(seeded).id, 0)).toBe(false);
     expect(getState()).toBe(seeded);
@@ -150,7 +150,7 @@ describe('the deck at the League choice (#837)', () => {
     expect(after.eventDeck.flags).toContain('baliIncident');
     expect(after.eventDeck.pending.some(p => p.cardId === 'baliTrip')).toBe(false);
     expect(after.money).toBe(before.money - 2_500);
-    expect(after.boardPatience).toBe(before.boardPatience - 1);
+    expect(after.boardPatience).toBe(before.boardPatience);
     expect(after.reputation).toBe(before.reputation - 2);
     expect(after.finance.find(f => f.season === 2)!.events).toBe(books - 2_500);
     expect(closedReview(after).board).toEqual(review.board);
@@ -163,14 +163,14 @@ describe('the deck at the League choice (#837)', () => {
     expect(loaded).toMatchObject({ status: 'ok', outcome: 'valid', repairs: [] });
     expect(loaded.status === 'ok' && loaded.state).toEqual(after);
 
-    // The hangover can follow in the new year.
-    expect(isEligible(cardById('baliHangover')!, after, elapsedInterval(after))).toBe(true);
+    expect(after.eventDeck.pending.some(p => p.cardId === 'baliHangover')).toBe(false);
+    expect(isEligible(cardById('baliHangover')!, after, elapsedInterval(after))).toBe(false);
   }, 60000);
 
-  it('takes defaults that fell due at the choice on the first advance of the new season', async () => {
+  it('takes the local send-off and lapses an old untied sponsor story on the first advance', async () => {
     const { bytes, closed } = await closedSeason();
     const now = elapsedInterval(closed);
-    // A card already due at the close, whose default costs board patience and reputation.
+    // A pending follow-up from an older build has no sponsor or incident attached.
     setState({ eventDeck: { ...closed.eventDeck, pending: [...closed.eventDeck.pending,
       { id: 'hangover-due', cardId: 'baliHangover', season: closed.season, week: closed.week, expiresAt: now }] } });
     const waiting = getState();
@@ -192,10 +192,9 @@ describe('the deck at the League choice (#837)', () => {
     const played = getState();
     expect(played.week).toBe(2);
     expect(played.eventDeck.pending.some(p => p.id === 'hangover-due' || p.cardId === 'baliTrip')).toBe(false);
-    // Call the trip off and Let it blow over are the defaults; the board's patience drops in the new season.
-    expect(notices.some(t => t.includes('The trip\'s off.'))).toBe(true);
-    expect(notices.some(t => t.includes('The club let the footage run its course.'))).toBe(true);
-    expect(played.boardPatience).toBe(started.boardPatience - 1);
+    expect(notices.some(t => t.includes('The boys stayed local'))).toBe(true);
+    expect(notices.some(t => t.includes('let the footage run its course'))).toBe(false);
+    expect(played.boardPatience).toBe(started.boardPatience);
     expect(closedReview(played).board).toEqual(review.board);
     expect(closedReview(played).money).toEqual(review.money);
     expect(valid(played)).toBeNull();
@@ -206,9 +205,9 @@ describe('the deck at the League choice (#837)', () => {
   it('repairs a save stuck by a trip incident answered at the choice, and nothing else', async () => {
     const { bytes, closed } = await closedSeason();
     loadState(withIncident(closed));
-    // The pre-fix answer, as chooseEvent committed it: state, then money through the books.
+    // The legacy trip charged one patience point against the already frozen review.
     const r = resolveEvent(getState(), trip(getState()).id, 0, elapsedInterval(getState()))!;
-    setState({ squad: r.state.squad, reputation: r.state.reputation, boardPatience: r.state.boardPatience, eventDeck: r.state.eventDeck });
+    setState({ squad: r.state.squad, reputation: r.state.reputation, boardPatience: closed.boardPatience - 1, eventDeck: r.state.eventDeck });
     for (const m of r.money) earnMoney(m.amount, m.reason);
     const stuck = getState();
     expect(stuck.boardPatience).toBe(closed.boardPatience - 1);

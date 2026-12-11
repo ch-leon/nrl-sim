@@ -109,7 +109,7 @@ describe('the season-end trip card', () => {
   it('keeps its card ids and flag id (saves store them)', () => {
     const trip = cardById('baliTrip')!;
     expect(trip).toBeDefined();
-    expect(cardById('baliHangover')?.when?.flag).toBe('baliIncident');
+    expect(cardById('baliHangover')?.when?.offer).toBe('followUp');
     const chance = trip.choices[0]!.effects.find((e) => e.kind === 'chance');
     expect(chance && chance.kind === 'chance' && chance.hit).toContainEqual({ kind: 'flag', id: 'baliIncident' });
   });
@@ -117,11 +117,11 @@ describe('the season-end trip card', () => {
   it("reads today's text from the pack", () => {
     const trip = cardById('baliTrip')!;
     expect(trip.title).toBe('Bali with the boys');
-    expect(trip.text).toBe('Season\'s done. The boys want Bali. The group chat\'s all jet skis.');
-    expect(trip.choices[0]!.outcome).toBe('The boys are off to Bali. The group chat\'s switched to airport photos.');
+    expect(trip.text).toBe(AU_PACK.events.trip.text);
+    expect(trip.choices[0]!.outcome).toBe(AU_PACK.events.trip.outcome);
     const chance = trip.choices[0]!.effects.find((e) => e.kind === 'chance');
     expect(chance?.kind === 'chance' && chance.hitNews).toEqual(AU_PACK.events.trip.hitNews);
-    expect(chance?.kind === 'chance' && chance.missNews).toBe('The boys made it home. The Bali photos stayed in the group chat and off the back page.');
+    expect(chance?.kind === 'chance' && chance.missNews).toBe(AU_PACK.events.trip.missNews);
     expect(AU_PACK.events.trip.destination).toBe('Bali');
   });
 

@@ -4,8 +4,12 @@ import {
   advanceAsk, advancesLeft, decisionViews, deadlineText, keepAdvancingLabel, longAdvanceQuestion, pendingDecisionCount,
   CONFIRM_SPAN, decisionCard,
 } from '../../src/ui/decisions';
-import { createNewGame, getState, setState } from '../../src/core/state';
+import { createNewGame, getState, loadState, setState } from '../../src/core/state';
 import { absWeek, plantPending } from '../../src/systems/events';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { initLeague } from '../../src/systems/fixtures';
+import { contractActionView } from '../../src/systems/cap';
+import { fmtMoney } from '../../src/utils/money';
 import { EVENTS } from '../../src/config';
 import { StubNode } from './stubDom';
 import { coachDocument } from './coachDom';
@@ -32,11 +36,12 @@ describe('decisionViews (#345, #346)', () => {
     expect(v!.title).toBeTruthy();
     expect(v!.advancesLeft).toBe(1); // a season-end card is due on the advance it is offered
     const go = v!.choices.find((c) => c.label === 'Give them the trip')!;
-    expect(go.sure).toBe('squad morale +6');
+    expect(go.sure).toBe('squad morale +8');
     expect(go.risks).toHaveLength(1);
-    expect(go.risks[0]).toMatch(/^\d+(\.\d+)?% risk: a 2-3 week ban, −\$2,500, −60 supporters, board patience -1$/);
-    const ban = v!.choices.find((c) => c.label === 'Call the trip off')!;
-    expect(ban).toMatchObject({ sure: 'squad morale -8', risks: [] });
+    expect(go.risks[0]).toBe('20% risk: a 1-week ban, −$2,500, −60 supporters');
+    expect(go.price).toEqual({ kind: 'noUpfront' });
+    const local = v!.choices.find((c) => c.label === 'Have a club send-off')!;
+    expect(local).toMatchObject({ sure: 'squad morale +3', risks: [] });
     expect(v!.choices.filter((c) => c.isDefault)).toHaveLength(1);
     expect(v!.defaultLabel).toBe(v!.choices.find((c) => c.isDefault)!.label);
   });
@@ -46,7 +51,19 @@ describe('decisionViews (#345, #346)', () => {
     const s = getState();
     setState({ eventDeck: { ...s.eventDeck, pending: [...s.eventDeck.pending, { ...s.eventDeck.pending[0]!, id: 'x', cardId: 'gone' }] } });
     expect(decisionViews(getState()).map((v) => v.id)).toEqual(['fanDay-show']);
-    expect(pendingDecisionCount(getState())).toBe(2);
+    expect(pendingDecisionCount(getState())).toBe(1);
+  });
+
+  it('names the storm match and marks kickoff as the deadline', () => {
+    initLeague(getState());
+    const s = getState();
+    const visitor = s.league.clubs.find(club => club.id !== s.clubId)!;
+    setState({ league: { ...s.league, fixtures: [{ round: s.week, homeId: s.clubId, awayId: visitor.id }] } });
+    expect(plantPending('matchDayStorm')).toBe(true);
+    const storm = decisionViews(getState())[0]!;
+    expect(storm.text).toContain(`Week ${s.week} v ${visitor.name}`);
+    expect(deadlineText(storm)).toContain('Answer before kickoff');
+    expect(advanceAsk(getState(), 1)?.rows[0]?.due).toBe(true);
   });
 
   it('puts cash, income and rates on badges and keeps the term in the sure line', () => {
@@ -62,14 +79,27 @@ describe('decisionViews (#345, #346)', () => {
     ]);
     expect(merch!.choices).toMatchObject([
       { price: { kind: 'gain', amount: 7000 } },
-      { sure: '+$900 a week for 12 weeks', price: { kind: 'cash', amount: 900, rate: 'week' } },
+      { sure: '+$900 a week for 12 weeks · $10,800 total', price: { kind: 'cash', amount: 900, rate: 'week' } },
     ]);
+  });
+
+  it('quotes the incoming agreement and lineup fit for a rival signing', async () => {
+    const state = await prepareLeagueCareer({ clubName: 'Test Club', seed: 7 });
+    loadState({ ...state, money: 300_000 });
+    expect(plantPending('rivalUnsettled')).toBe(true);
+    const pending = getState().eventDeck.pending[0]!;
+    const player = state.league.clubs.find(club => club.id === pending.rivalId)!.squad!.find(p => p.id === pending.subjectId)!;
+    const deal = contractActionView(getState(), player).deal!;
+    const bring = decisionViews(getState())[0]!.choices[0]!;
+    expect(bring.price).toEqual({ kind: 'cash', amount: -pending.fee! });
+    expect(bring.sure).toContain(`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`);
+    expect(bring.sure).toMatch(/Starts:|Depth:|Grows to|Wouldn't start:/);
   });
 });
 
 describe('deadlineText', () => {
   it('says the next advance takes the default, or how many weeks are left', () => {
-    expect(deadlineText({ advancesLeft: 1, defaultLabel: 'Call the trip off' })).toBe('Answer before you advance, or it\'s "Call the trip off".');
+    expect(deadlineText({ advancesLeft: 1, defaultLabel: 'Have a club send-off' })).toBe('Answer before you advance, or it\'s "Have a club send-off".');
     expect(deadlineText({ advancesLeft: 2, defaultLabel: 'Decline' })).toBe('2 weeks to answer, or it\'s "Decline".');
   });
 });
@@ -133,16 +163,23 @@ it('every event card shows Mick’s portrait and comment', async () => {
   const { decisionCard } = await import('../../src/ui/decisions');
   const { EVENT_CARDS } = await import('../../src/data/events');
   const { EVENT_COMMENTS, COACH_NAME } = await import('../../src/ui/coachVoice');
+  const state = await prepareLeagueCareer({ clubName: 'Test Club', seed: 7 });
+  loadState({ ...state, facilities: [...state.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
+    clubLoop: { ...state.clubLoop, sponsors: { ...state.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
   coachDocument();
   Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
   try {
-    for (const { id: cardId } of EVENT_CARDS) {
+    for (const { id: cardId, when } of EVENT_CARDS) {
       const comment = EVENT_COMMENTS[cardId];
       expect(comment, cardId).toBeTruthy();
       const { eventDeck, season, week } = getState();
-      setState({ eventDeck: { ...eventDeck, pending: [
-        { id: cardId, cardId, season, week, expiresAt: absWeek(season, week) + 1 },
-      ] } });
+      if (cardId === 'matchDayStorm') {
+        setState({ eventDeck: { ...eventDeck, pending: [] } });
+        expect(plantPending(cardId)).toBe(true);
+      } else {
+        setState({ eventDeck: { ...eventDeck, pending: [{ id: cardId, cardId, season, week, expiresAt: absWeek(season, week) + 1,
+          ...(when?.offer === 'followUp' ? { vars: { sponsorId: 'dazzasUtes', incident: 'the press conference' } } : {}) }] } });
+      }
       const view = decisionViews(getState())[0]!;
       const card = decisionCard(view, () => {}) as unknown as import('./stubDom').StubNode;
       const blocks = card.querySelectorAll('[data-coach-line]');
@@ -166,9 +203,9 @@ it('renders choice buttons with their price, default and Welfare Manager risk', 
     const [go, cancel] = card.querySelectorAll('[data-event-choice]');
     expect(go!.tagName).toBe('BUTTON');
     expect(go!.getAttribute('data-family')).toBe('Special');
-    expect(go!.querySelector('[data-tone="positive"]')?.textContent).toBe('Sure: squad morale +6');
-    expect(go!.querySelector('[data-tone="caution"]')?.textContent).toContain('12.5% risk: a 2-3 week ban, −$2,500');
-    expect(go!.querySelector('[data-price-tone="free"]')?.textContent).toBe('Free');
+    expect(go!.querySelector('[data-tone="positive"]')?.textContent).toBe('Sure: squad morale +8');
+    expect(go!.querySelector('[data-tone="caution"]')?.textContent).toContain('10% risk: a 1-week ban, −$2,500');
+    expect(go!.querySelector('[data-price-tone="free"]')?.textContent).toBe('No upfront cost');
     expect(cancel!.querySelector('.nrl-cardpart-band-word')?.textContent).toBe('Default');
     go!.click();
     expect(choose).toHaveBeenCalledTimes(1);

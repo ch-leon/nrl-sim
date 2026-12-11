@@ -407,7 +407,7 @@ export interface PendingEvent {
   rivalId?: string;
   /** Signing fee quoted when the card was drawn (rival-player cards). */
   fee?: number;
-  /** Extra text placeholders frozen at draw time, e.g. { rival, ovr, position }. */
+  /** Saved story details, such as rival terms, a fixture ID or a sponsor incident. */
   vars?: Record<string, string>;
 }
 
@@ -430,7 +430,7 @@ export interface EventDeckState {
   cooldowns: Record<string, number>; // cardId → absolute week it may be drawn again
   lastDrawn: number; // absolute week of the latest card (0 = never)
   modifiers: ActiveModifier[];
-  /** Set by choices, so a follow-up card can be drawn later (#324). */
+  /** Date-bound ground closures and legacy incident markers. */
   flags: string[];
 }
 

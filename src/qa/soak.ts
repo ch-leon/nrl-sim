@@ -28,7 +28,7 @@ import { registerAgingSystem } from '../systems/aging';
 import { registerYouthSystem } from '../systems/youth';
 import { registerStatsSystem } from '../systems/stats';
 import { registerBoardSystem } from '../systems/board';
-import { chooseEvent, registerEventsSystem, signRivalPlayer } from '../systems/events';
+import { chooseEvent, eventAvailable, eventChoiceProblem, registerEventsSystem, signRivalPlayer } from '../systems/events';
 import { registerCardWeekSystem } from '../systems/cardWeek';
 import { registerRivalsSystem, RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
@@ -543,7 +543,9 @@ function weeklyNet(s: GameState): number {
 /** Keep the first-choice policy, but budget visible guaranteed costs like other commitments. No rolls or future-income credit. */
 export function managedEventChoice(state: GameState, event: PendingEvent): number | undefined {
   const card = cardById(event.cardId);
-  const index = card?.choices.findIndex(choice => {
+  if (!card || !eventAvailable(state, event)) return;
+  const index = card.choices.findIndex(choice => {
+    if (eventChoiceProblem(state, event, choice.effects)) return false;
     let candidate = state;
     let cashCost = 0, wageRise = 0;
     let signs = false;
@@ -570,7 +572,7 @@ export function managedEventChoice(state: GameState, event: PendingEvent): numbe
     if (signs && candidate.money < MANAGED.STAR_RESERVE) return false;
     return true;
   });
-  return index === undefined || index < 0 ? undefined : index;
+  return index < 0 ? undefined : index;
 }
 
 /** Seats for a sold-out crowd (#169): a Grandstand, then its upgrades, while the money allows. */

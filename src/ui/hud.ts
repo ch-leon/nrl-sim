@@ -24,6 +24,7 @@ import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
 import { eventOpportunities } from '../systems/eventOpportunities';
+import { eventAvailable } from '../systems/events';
 import { offerLastWeek, openMissionOffers } from '../systems/missionOffers';
 import { MISSIONS } from '../data/missions';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
@@ -559,7 +560,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     advanceSub.hidden = on;
     // #350 H1: a decision waiting shows on the button that would take its default.
     advanceLabel.querySelector('.nrl-hud-alert')?.remove();
-    const waiting = on ? 0 : s.eventDeck.pending.length + Number(!!challenge);
+    const waiting = on ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length + Number(!!challenge);
     if (waiting > 0) {
       advanceLabel.append(el('span', {
         class: 'nrl-hud-alert', text: String(waiting), attrs: { 'aria-label': decisionsBadgeLabel(waiting), 'data-hud': 'decisions' },

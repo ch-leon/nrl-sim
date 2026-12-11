@@ -83,7 +83,7 @@ export async function runDecisionsTraits(browser) {
       const choice = page.locator('[data-event-choice]');
       assert.equal(await choice.count(), 2);
       await checkCards(choice, true);
-      assert.equal(await choice.first().getAttribute('aria-label'), 'Choice, Book flights ($2k), -$2,000');
+      assert.equal(await choice.first().getAttribute('aria-label'), 'Choice, Book the flights, -$2,000');
       if (capture) await page.screenshot({ path: join(out, `decisions-${capture}.png`) });
       await page.getByRole('button', { name: 'Later', exact: true }).tap();
       assert.equal(await page.evaluate(() => window.__nrlState().eventDeck.pending.length), 1);

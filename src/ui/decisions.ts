@@ -19,10 +19,12 @@ import { getState, type GameState, type PendingEvent } from '../core/state';
 import type { AdvanceRun } from '../core/advance';
 import { remainingTarget, targetSpan, type AdvanceTarget } from '../core/advanceRules';
 import { cardById } from '../data/events';
-import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, fillText } from '../systems/events';
+import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, eventAvailable, eventChoiceProblem, eventTextVars, fillText, stormMatch } from '../systems/events';
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
-import { NEW_CONTRACT_WEEKS } from '../systems/freeagency';
+import { contractActionView } from '../systems/cap';
+import { fmtMoney } from '../utils/money';
+import { recruitFit } from './recruitShortlist';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { cardFace, ensureCardPartStyles, type CardFact, type CardPrice } from './cards';
 import { confirmDialog } from './parts';
@@ -47,6 +49,8 @@ export interface DecisionChoiceView {
   risks: string[];
   price: CardPrice;
   isDefault: boolean;
+  conditional?: boolean;
+  problem?: string;
 }
 
 export interface DecisionView {
@@ -57,6 +61,8 @@ export interface DecisionView {
   stamp: string;
   /** Advances until the default is taken: 1 means the next one takes it. */
   advancesLeft: number;
+  /** Kickoff comes before the card's usual deadline. */
+  kickoffDeadline?: true;
   defaultLabel: string;
   /** A closed League season: the card waits until next season's league is confirmed (#837). */
   waiting?: boolean;
@@ -83,28 +89,44 @@ export function decisionViews(state: GameState): DecisionView[] {
   const waiting = deckWaitsForLeagueChoice(state);
   for (const ev of state.eventDeck.pending) {
     const card = cardById(ev.cardId);
-    if (!card) continue;
-    const ctx = { subjectName: ev.subjectName, clubName: state.clubName, vars: ev.vars };
+    if (!card || !eventAvailable(state, ev)) continue;
+    const ctx = { subjectName: ev.subjectName, clubName: state.clubName, vars: eventTextVars(state, ev) };
+    const rival = state.league.clubs.find(club => club.id === ev.rivalId)?.squad?.find(player => player.id === ev.subjectId);
+    const subject = state.squad.find(player => player.id === ev.subjectId);
+    const deal = rival && contractActionView(state, rival).deal;
+    const fit = rival ? recruitFit(state, rival).text : undefined;
+    const contract = deal ? [fit, `${fmtMoney(deal.salary)}/season through S${deal.endSeason}`,
+      deal.renewal && `Renewal ${fmtMoney(deal.renewal.salary)}/season S${deal.renewal.startSeason}–${deal.renewal.endSeason}`]
+      .filter(Boolean).join(' · ') : undefined;
+    const match = stormMatch(state, ev);
+    const untilKickoff = match ? match.slot - state.week + 1 : Infinity;
+    const untilExpiry = advancesLeft(ev, state);
     out.push({
       id: ev.id,
       title: card.title,
       text: fillText(card.text, ctx),
       stamp: `S${ev.season} · Week ${ev.week}`,
-      advancesLeft: advancesLeft(ev, state),
+      advancesLeft: Math.min(untilExpiry, untilKickoff),
+      ...(untilKickoff <= untilExpiry ? { kickoffDeadline: true } : {}),
       defaultLabel: card.choices[card.defaultChoice]?.label ?? '',
       ...(waiting ? { waiting } : {}),
       choices: card.choices.map((c, index) => {
-        const fee = c.effects.some((e) => e.kind === 'signSubject') ? ev.fee : undefined;
-        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true });
+        const signs = c.effects.some(e => e.kind === 'signSubject');
+        const fee = signs ? ev.fee : undefined;
+        const { sure, risks, cash, cashRate } = describeChoice(c.effects, { welfare, cashBadge: true, subject });
+        const cashRisk = c.effects.some(e => e.kind === 'chance' && e.hit.some(hit => hit.kind === 'money' && hit.amount < 0));
         const amount = fee === undefined ? cash : -fee;
         const price: CardPrice = amount !== undefined && amount !== 0
           ? { kind: amount > 0 ? 'gain' : 'cash', amount }
           : cashRate
             ? { kind: 'cash', ...cashRate }
-            : { kind: 'free' };
+            : { kind: cashRisk ? 'noUpfront' : 'free' };
+        const problem = eventChoiceProblem(state, ev, c.effects);
+        const conditional = c.effects.length > 0 && c.effects.every(e => e.kind === 'modifier' && e.trigger !== 'weekly');
         return {
-          index, label: c.label, sure: fee === undefined ? sure : `${NEW_CONTRACT_WEEKS}-week deal`,
+          index, label: c.label, sure: signs ? contract ?? 'Transfer the existing deal' : sure,
           risks, price, isDefault: index === card.defaultChoice,
+          ...(conditional ? { conditional } : {}), ...(problem ? { problem } : {}),
         };
       }),
     });
@@ -128,7 +150,8 @@ export function decisionChipItems(state: GameState): { title: string; note: stri
 
 /** Number of cards waiting for a choice (the News and Advance Week badges). */
 export function pendingDecisionCount(state: GameState): number {
-  return state.eventDeck.pending.length + Number(!weekHeld() && (derbyDecisionDue(state) || !!dueIndividualChallenge(state)) && !!challengeAdvanceProblem(state));
+  return state.eventDeck.pending.filter(event => eventAvailable(state, event)).length
+    + Number(!weekHeld() && (derbyDecisionDue(state) || !!dueIndividualChallenge(state)) && !!challengeAdvanceProblem(state));
 }
 
 /** A contest never supplies a default coaching decision to an advance. */
@@ -141,9 +164,9 @@ function openRequiredChallenge(): HTMLElement | null {
 }
 
 /** The card's deadline, in advances rather than calendar weeks. */
-export function deadlineText(v: Pick<DecisionView, 'advancesLeft' | 'defaultLabel' | 'waiting'>): string {
+export function deadlineText(v: Pick<DecisionView, 'advancesLeft' | 'defaultLabel' | 'kickoffDeadline' | 'waiting'>): string {
   if (v.waiting) return `Confirm next season's league, then answer before you advance, or it's "${v.defaultLabel}".`;
-  const when = v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
+  const when = v.kickoffDeadline ? 'Answer before kickoff' : v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
   return `${when}, or it's "${v.defaultLabel}".`;
 }
 
@@ -207,8 +230,9 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   const choices = el('div', { class: 'nrl-event-choices' });
   for (const c of view.choices) {
     const facts: CardFact[][] = [];
-    if (c.sure || c.risks.length === 0) facts.push([{
-      kind: 'pill', text: c.sure ? `Sure: ${c.sure}` : 'Sure', tone: c.risks.length ? 'positive' : 'plain',
+    const effect = c.sure && (c.conditional ? c.sure : c.sure === 'no effect' ? 'No change' : `Sure: ${c.sure}`);
+    if (effect) facts.push([{
+      kind: 'pill', text: effect, tone: c.risks.length ? 'positive' : 'plain',
     }]);
     for (const risk of c.risks) facts.push([{ kind: 'pill', text: risk, tone: 'caution' }]);
     const b = cardFace({
@@ -217,13 +241,14 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
         ? 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2'
         : 'M12 3v18M6 6h12M6 6l-4 8h8L6 6M18 6l-4 8h8l-4-8M8 21h8',
       ...(c.isDefault ? { bandWord: 'Default' } : {}),
+      ...(c.problem ? { availability: { kind: 'refused', reason: c.problem } } : {}),
       description: [
         c.isDefault ? 'Default' : '',
-        c.sure ? `Sure: ${c.sure}` : '',
+        effect,
         ...c.risks,
         view.waiting ? deadlineText(view) : '',
       ].filter(Boolean).join('. '),
-    }, { onSelect: () => { if (!view.waiting) onChoose(view.id, c.index); } });
+    }, { onSelect: () => { if (!view.waiting && !c.problem) onChoose(view.id, c.index); } });
     b.classList.add('nrl-event-choice');
     b.setAttribute('data-event-choice', String(c.index));
     b.removeAttribute('aria-pressed');

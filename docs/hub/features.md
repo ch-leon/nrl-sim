@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 What's in the game, with the PR that added each.
 
@@ -46,6 +46,7 @@ What's in the game, with the PR that added each.
 ## Events
 
 - Events deck ([PR](https://github.com/ch-leon/nrl-sim/pull/117)); wildcards, Bali trip ([PR](https://github.com/ch-leon/nrl-sim/pull/332))
+- The club decision deck has 27 cards. The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
 
 ## UI and accessibility
 
@@ -69,6 +70,12 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
+  the player who went out a News payoff. Camps and mentoring award training XP. The star
+  asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid
+  choices recheck cash and availability. Storm refunds close by kickoff, and sponsor calls
+  name the partner and the incident. [Club decisions spec](../specs/club-decisions.md)
 
 - **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**, with the contact email still to fill in) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the

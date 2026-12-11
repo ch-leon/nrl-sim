@@ -14,7 +14,7 @@ import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION, WILDCARDS } from '../../config';
+import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
@@ -316,10 +316,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         bullets: [
-          'A card waits 2 weeks for your answer. At most two wait at once. A season-end card, like the trip away, is due before the next match.',
+          'Most cards give you two weeks to answer. A storm decision closes at kickoff, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
           'Play Week never takes a default without asking: with a card waiting it lists what is pending, and you answer now or take the defaults and go.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
-          `A risky choice says its odds. The sharp ones are a ${Math.round(WILDCARDS.INCIDENT_CHANCE * 100)}% chance of a ${WILDCARDS.BAN_WEEKS[0]}-${WILDCARDS.BAN_WEEKS[1]} week ban, and a Welfare Manager halves that. The ban shows on the squad as BAN, and the lineup leaves him out. After the grand final the squad asks for a trip to ${activePack().events.trip.destination}.`,
+          `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
           'A new card stops a multi-week advance and opens; once it is answered, Keep advancing carries on to the same end.',
         ],
       },

@@ -2,7 +2,7 @@
 
 [Project library](../../README.md)
 
-Status and edit dates below are the values returned at import.
+The current choices, defaults and deadlines are recorded in the [club decisions spec](../../../specs/club-decisions.md). The records below preserve the cards and source dates from the import.
 
 | Record | Source status | Source updated (UTC) |
 | --- | --- | --- |

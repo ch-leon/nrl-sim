@@ -9,6 +9,7 @@ import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/tim
 import type { CompetitionFixture } from '../../src/data/competition';
 import type { FacilityDefId } from '../../src/data/facility';
 import { registerAllSystems } from '../../src/qa/soak';
+import { REP_BASELINE } from '../../src/systems/league';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -81,8 +82,7 @@ describe('League career season-one unlocks (#831)', () => {
     const dueAfter = (n: number) => rounds[n - 2]!.slot!;
     registerAllSystems();
 
-    // Each row by its league round. Reputation is held under 40 so the Grandstand
-    // can only open on the round rule.
+    // Leave room for in-week supporter gains so this run exercises the Grandstand's round rule.
     const rows: [string, () => boolean, number][] = [
       ['videoRoom', () => open('videoRoom') && open('physioCentre'), 2],
       ['staff', () => isScreenOpen(getState(), 'staff'), 4],
@@ -98,7 +98,7 @@ describe('League career season-one unlocks (#831)', () => {
       expect(getState().week).toBe(week);
       play();
       expect(getState().week).toBe(week + 1);
-      setState({ reputation: Math.min(getState().reputation, 39) });
+      setState({ reputation: Math.min(getState().reputation, REP_BASELINE) });
       const s = getState();
       const played = instances(s).flatMap((i) => i.fixtures).filter((f) => mine(s, f) && f.status === 'completed' && f.slot === week);
       if (played.some((f) => f.homeId === s.clubId && isTrial(s, f))) sawHomeTrial = true;

@@ -1,6 +1,6 @@
 // Stage 3b's News deck (#1024, docs/specs/club-loop-stage-3b-sponsors.md, News cards):
 // the car yard, the food truck and the pizza shorts are signed as named sponsors in a
-// club loop career, so they are never drawn there. The other 23 cards draw as before, a
+// club loop career, so they are never drawn there. Other eligible cards still draw, a
 // card already waiting is answered as written, a payment already running finishes its
 // weeks, and Card Week careers draw all three.
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -21,14 +21,14 @@ beforeEach(() => setCareerNamespace(null));
 
 const SIGNED = ['billboardSponsor', 'shortsSponsor', 'foodTruck'];
 const BOOKED = ['fanDay', 'councilClinics'];
-/** The 23 cards a club loop career still draws from. */
+/** The cards still offered in a club loop career. */
 const OTHERS = EVENT_CARDS.filter(c => !SIGNED.includes(c.id) && !BOOKED.includes(c.id));
 type Card = typeof EVENT_CARDS[number];
 const unmarked = (c: Card): Card => { const { signedAsSponsor: _s, ...rest } = c; return rest; };
 
 /**
  * A club loop career set up so every weekly card can turn up at week `now`: cash for
- * every card, a building for the storm to hit, both follow-up flags set, and one player
+ * every card, a building for the storm to hit, and one player
  * unhappy enough to complain.
  */
 async function career(seed: number): Promise<{ s: GameState; now: number }> {
@@ -60,11 +60,11 @@ describe('the club loop deck after sponsors', () => {
     }
     // The definitions and ids stay.
     expect(SIGNED.map(id => cardById(id)!.title)).toEqual(['Car yard on the hill', 'Pizza on the shorts', 'A feed by the gate']);
-    expect(EVENT_CARDS.length).toBe(28);
-    expect(OTHERS.length).toBe(23);
+    expect(EVENT_CARDS.length).toBe(27);
+    expect(OTHERS.length).toBe(22);
   });
 
-  it.each([41, 42, 43, 44, 45])('on seed %i never draws the three, and still draws the other 23', async (seed) => {
+  it.each([41, 42, 43, 44, 45])('on seed %i still draws every ordinary eligible card except named sponsors and outreach', async (seed) => {
     const { s, now } = await career(seed);
     expect(clubLoopOn(s)).toBe(true);
     const card = { ...s, cardWeek: newCardWeek(seed) };
@@ -76,14 +76,14 @@ describe('the club loop deck after sponsors', () => {
     for (const id of SIGNED) expect(isEligible(unmarked(cardById(id)!), s, now)).toBe(isEligible(cardById(id)!, card, now));
     const drawn = tally(s, now, 4000, seed);
     for (const id of [...SIGNED, ...BOOKED]) expect(drawn.has(id)).toBe(false);
-    // Every other weekly card turns up; the season-end trip is offered by the season hook instead.
-    const weekly = OTHERS.filter(c => c.when?.offer !== 'rollover');
+    const weekly = OTHERS.filter(c => !c.when?.offer);
     expect(weekly.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
+    expect(OTHERS.filter(c => c.when?.offer === 'followUp').every(c => !drawn.has(c.id))).toBe(true);
     for (const c of OTHERS.filter(o => o.when?.offer === 'rollover')) {
       expect(isEligible(c, s, now, { rollover: true })).toBe(isEligible(c, card, now, { rollover: true }));
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
-    expect(weekly.length + OTHERS.filter(o => o.when?.offer === 'rollover').length).toBe(23);
+    expect(weekly).toHaveLength(19);
   });
 
   it('a Card Week career draws all three at the same rate as before', async () => {
@@ -139,6 +139,7 @@ describe('a sponsor card already waiting', () => {
     expect(plain.state.eventDeck.modifiers).toEqual([]);
     expect(plain.state.eventDeck.pending).toEqual([]);
     expect(plain.state.money).toBe(waiting.money);
+    expect(plain.state.reputation).toBe(waiting.reputation + 2);
     setState(waiting);
   });
 
@@ -148,7 +149,7 @@ describe('a sponsor card already waiting', () => {
     expect(yard.money).toEqual([{ amount: 5_000, reason: 'event: Car yard on the hill' }]);
     const view = resolveEvent(withPending(s, 'billboardSponsor'), 'billboardSponsor-x', 1, now)!;
     expect(view.money).toEqual([]);
-    expect(view.state.reputation).toBe(s.reputation + 1);
+    expect(view.state.reputation).toBe(s.reputation + 3);
     const truck = resolveEvent(withPending(s, 'foodTruck'), 'foodTruck-x', 0, now)!;
     expect(truck.state.eventDeck.modifiers).toEqual([expect.objectContaining({
       cardId: 'foodTruck', label: 'Food truck rent', trigger: 'weekly', weeksLeft: 8, effects: [{ kind: 'money', amount: 250 }] })]);
