@@ -13,7 +13,7 @@ import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
-import { TRAINING_FOCI, focusLabel, setTrainingFocus } from '../../systems/training';
+import { TRAINING_FOCI, focusLabel, playersWithSpendablePoints, setTrainingFocus } from '../../systems/training';
 import {
   ensureScreenStyles, fitChips, openRecruitScreen, popMenu, posShort, tableRow, traitChips, whoCell, type PopItem,
 } from './recruit';
@@ -86,6 +86,22 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
     );
   }
   return seg.el;
+}
+
+export function squadPointsButton(view: SquadView): HTMLButtonElement {
+  return button('', () => openSquadRoster(view === 'pitch' ? 'cards' : view, true),
+    { class: 'nrl-btn-outline nrl-squad-points-filter' });
+}
+
+export function showSquadPoints(btn: HTMLButtonElement, players: number): void {
+  btn.hidden = players === 0;
+  btn.textContent = `Stat points (${players})`;
+  btn.setAttribute('aria-label', `Show ${players} player${players === 1 ? '' : 's'} with stat points to spend`);
+}
+
+export function squadPointBadge(points: number): HTMLElement {
+  const title = `${points} stat point${points === 1 ? '' : 's'} to spend`;
+  return el('span', { class: 'nrl-squad-banked', text: `+${points}`, attrs: { title, 'aria-hidden': 'true' } });
 }
 
 /**
@@ -282,7 +298,7 @@ export function openSquadScreen(view = squadViewPref.read()): void {
 function squadPlayerCard(
   state: GameState, p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
-  contract: string | undefined, gear: ReturnType<typeof wornGear>,
+  contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
 ): HTMLElement {
   const availability = availabilityNote(p);
   const chip = availability ?? (trip ? tripShort(trip) : contract);
@@ -302,7 +318,8 @@ function squadPlayerCard(
   }, { onSelect: () => openPlayerPage(p, { kind: 'squad' }) });
   card.setAttribute('data-squad-card', p.id);
   card.removeAttribute('aria-pressed');
-  card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, 'Open player page'].filter(Boolean).join('. '));
+  card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, pointBadge?.title, 'Open player page'].filter(Boolean).join('. '));
+  if (pointBadge) card.querySelector('.nrl-cardpart-art')?.append(pointBadge);
   if (absence) {
     card.setAttribute(trip ? tripAttr(trip) : 'data-camp-absence', p.id);
     card.title = absence;
@@ -322,7 +339,7 @@ function squadPlayerCard(
  * group by position, rating, fitness or age. A row opens the player's page, where the
  * deals live (#336). Re-renders on 'state:changed'.
  */
-function openSquadRoster(view: 'cards' | 'list'): void {
+function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const cards = view === 'cards';
   ensureScreenStyles();
   ensurePartsStyles();
@@ -330,7 +347,11 @@ function openSquadRoster(view: 'cards' | 'list'): void {
 
   const list = el('div', { class: `nrl-grid-body ${cards ? 'nrl-squad-card-list' : 'nrl-squad-list'}` });
   if (!cards) hintScroll(list); // four whole rows of twenty looked like the squad (#610)
-  const sub = el('div', { class: 'nrl-screen-sub' });
+  const points = pointsOnly
+    ? button('All players', () => openSquadRoster(view), { class: 'nrl-btn-outline nrl-squad-points-filter' })
+    : squadPointsButton(view);
+  const summary = el('span', { class: 'nrl-squad-summary-copy' });
+  const sub = el('div', { class: 'nrl-screen-sub nrl-squad-summary' }, points, summary);
 
   const sort = popMenu<SortKey>({
     label: () => `Sort: ${SORTS.find((s) => s.id === sortKey)!.label}`,
@@ -346,18 +367,27 @@ function openSquadRoster(view: 'cards' | 'list'): void {
   const render = (): void => {
     list.replaceChildren();
     const s = getState();
-    // Fit and out as the game counts them (injured or banned is out); no new "knock" rule (§3.10).
-    const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
-    const out = s.squad.length - fit;
-    const wageBill = s.squad.reduce((sum, p) => sum + p.wage, 0);
-    sub.replaceChildren(`${s.squad.length} players · `,
-      el('span', { class: 'nrl-pos', text: `${fit} fit` }),
-      ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
-      ` · wages ${fmtMoney(wageBill)}/wk`);
-    sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · wages ${fmtMoney(wageBill)}/wk`;
+    const eligible = playersWithSpendablePoints(s);
+    const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
+    if (pointsOnly) {
+      summary.textContent = `${eligible.length} with stat points to spend`;
+      sub.title = summary.textContent;
+    } else {
+      showSquadPoints(points, eligible.length);
+      const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
+      const out = s.squad.length - fit;
+      const wageBill = s.squad.reduce((sum, p) => sum + p.wage, 0);
+      summary.replaceChildren(`${s.squad.length} players · `,
+        el('span', { class: 'nrl-pos', text: `${fit} fit` }),
+        ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
+        ` · wages ${fmtMoney(wageBill)}/wk`);
+      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · wages ${fmtMoney(wageBill)}/wk`;
+    }
 
-    if (s.squad.length === 0) {
-      list.appendChild(el('div', { class: 'nrl-screen-empty', text: 'Your squad is empty.' }));
+    const players = pointsOnly ? eligible : s.squad;
+    if (players.length === 0) {
+      list.appendChild(el('div', { class: 'nrl-screen-empty', text: pointsOnly ? 'No players have stat points to spend.' : 'Your squad is empty.' }));
+      fitted = list.clientWidth;
       return;
     }
     const numbers = squadNumbers(s);
@@ -367,7 +397,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
     const kit = kitFromColors(s.league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
     // The dock's red dot leads here (#369): the same dot on each of those names.
     const ending = new Set(contractsEndingSoon(s).map((p) => p.id));
-    const sorted = sortSquad(s.squad.map((p) => contractActionView(s, p)), sortKey);
+    const sorted = sortSquad(players.map((p) => contractActionView(s, p)), sortKey);
     for (const { group, label } of LIST_GROUPS) {
       const men = sorted.filter((p) => POSITION_GROUPS[p.position] === group);
       if (!men.length) continue;
@@ -388,8 +418,10 @@ function openSquadRoster(view: 'cards' | 'list'): void {
         const gear = wornGear(s, p.id);
         const contract = ending.has(p.id) ? `contract ${endsInTag(p)}` : undefined;
         const portrait = portraitDataUrl(p, kit);
+        const banked = pointsByPlayer.get(p.id);
+        const pointBadge = banked ? squadPointBadge(banked) : null;
         if (cards) {
-          grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear));
+          grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge));
           continue;
         }
         const pct = fitnessPct(p);
@@ -403,6 +435,7 @@ function openSquadRoster(view: 'cards' | 'list'): void {
         const injured = p.injuredWeeks > 0;
         const who = whoCell(p.name, trip ? tripLine(trip, { camp: 'label', short: true }) : availabilityNote(p), traitChips(p), contract);
         if (gear) who.prepend(gearIcon(gear.item.id, { label: true }));
+        if (pointBadge) who.prepend(pointBadge);
         // Away on a mission: his name on its own line, the short mission line and his chips under it (#999).
         if (trip && tripKind(trip) === 'mission') who.setAttribute('data-trip-mission', '');
         const row = tableRow(p, [
@@ -416,8 +449,8 @@ function openSquadRoster(view: 'cards' | 'list'): void {
             el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
         ], () => openPlayerPage(p, { kind: 'squad' }));
-        if (absence || gear) {
-          const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null].filter(Boolean).join(', ');
+        if (absence || gear || pointBadge) {
+          const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
           row.setAttribute('aria-label', `${label}. Open player page.`);
         }
         if (absence) {
@@ -469,6 +502,12 @@ function ensureSquadStyles(): void {
 
 export const SQUAD_CSS = `
 .nrl-sq .nrl-squad-view > .nrl-btn { min-width: 44px; gap: .25em; }
+.nrl-sq .nrl-squad-summary:has(> .nrl-squad-points-filter:not([hidden])) { display: flex; align-items: center; gap: 8px; }
+.nrl-sq .nrl-squad-summary > .nrl-squad-points-filter { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; color: var(--nrl-accent); }
+.nrl-sq .nrl-squad-points-filter[hidden] { display: none; }
+.nrl-squad-summary-copy { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nrl-squad-banked { flex: 0 0 auto; padding: 1px 4px; border-radius: 4px; background: var(--nrl-accent); color: var(--nrl-on-accent); font: 700 .75rem/1.2 var(--nrl-f-num); white-space: nowrap; }
+.nrl-squad-card-grid .nrl-cardpart-art > .nrl-squad-banked { position: absolute; inset-block-start: 4px; inset-inline-end: 5px; }
 .nrl-squad-cards .nrl-screen-head { flex-wrap: wrap; gap: 4px 8px; }
 .nrl-squad-cards .nrl-screen-head > .nrl-screen-titles { display: contents; }
 .nrl-squad-cards .nrl-screen-head > .nrl-screen-tools { margin-inline-start: auto; max-width: 100%; gap: 4px 8px; }
