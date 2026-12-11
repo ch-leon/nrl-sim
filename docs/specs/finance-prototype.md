@@ -227,6 +227,11 @@ future commitments on every deal; cash-rich AI cannot exceed its published cap.
 charges ordinary free-agent signings plus any voluntary release payout. AI has
 no hidden facility income. Real funded inter-club moves remain #572.
 
+Before confirming a new League season, the coach sees the players whose deals
+will lapse and the count who would remain under contract. **Review contracts**
+opens the existing renewal screen while the completed season is still intact.
+The coach can instead confirm the rollover and let those deals lapse.
+
 ### Relegation and minimum squads
 
 Relegation is not permission to break a signed contract. Preserve pre-movement

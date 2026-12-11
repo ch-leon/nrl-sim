@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState, type GameState } from '../../../src/core/state';
 import { previewLeagueEntry, type LeagueEntryPreview } from '../../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../../src/systems/leagueEntryCommit';
-import { closeModal } from '../../../src/ui/dom';
+import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { competitions, progress } from '../../data/leagueCareerFixtures';
 import { stubDocument, type StubNode } from '../stubDom';
@@ -80,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   closeModal();
+  closeScreen();
   vi.unstubAllGlobals();
 });
 
@@ -171,6 +172,8 @@ describe('League selection dialog', () => {
   });
 
   it('shows the permanent annual unlock and AI movement and asks again after a stale preview', () => {
+    state = { ...state, squad: state.squad.map(p => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: 2 } })) };
+    loadState(state);
     local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
     championship = {
       ...championship, phase: 'next-season-choice', targetSeason: 2, eligible: true, fieldIds: ['player', 'rival-b'],
@@ -234,6 +237,46 @@ describe('League selection dialog', () => {
     part(dialog, 'confirm').click();
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     expect(onConfirmed).toHaveBeenCalledWith(state);
+  });
+
+  it('pauses a two-player rollover for contract review and recounts the remaining expiring deals', () => {
+    local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
+    const career = state.competitions!;
+    state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
+      squad: state.squad.slice(0, 13).map((p, i) => ({ ...p, xp: 123, deal: {
+        salary: 1_000, startSeason: 1, endSeason: i === 0 ? 2 : 1,
+        ...(i === 1 ? { renewal: { salary: 1_000, startSeason: 2, endSeason: 2 } } : {}),
+      } })) };
+    loadState(state);
+    const [signed, queued, expiring] = state.squad;
+    const body = document.body as unknown as StubNode;
+    part(open(), 'confirm').click();
+
+    const warning = body.querySelector('[data-contract-expiry]')!;
+    expect(warning.getAttribute('aria-label')).toBe('11 of 13 players will leave');
+    expect(warning.words()).toContain(expiring!.name);
+    expect(warning.words()).not.toContain(signed!.name);
+    expect(warning.words()).not.toContain(queued!.name);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(getState()).toBe(state);
+
+    warning.querySelector('[data-contract-expiry-review]')!.click();
+    body.querySelector(`[data-contract-renew="${expiring!.id}"]`)!.click();
+    expect(getState().squad.find(p => p.id === expiring!.id)).toMatchObject({
+      stats: expiring!.stats, xp: expiring!.xp, deal: { startSeason: 2, endSeason: 2 },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue({ ok: true, state: { ...getState(), season: 2 } });
+    part(open(), 'confirm').click();
+    const updated = body.querySelector('[data-contract-expiry]')!;
+    expect(updated.getAttribute('aria-label')).toBe('10 of 13 players will leave');
+    expect(updated.words()).not.toContain(expiring!.name);
+    const continueAnyway = updated.querySelector('[data-contract-expiry-continue]')!;
+    continueAnyway.click();
+    continueAnyway.click();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith({ leagueId: local.leagueId, previewKey: local.previewKey });
   });
 
   it('keeps a financial refusal reachable while another league preview is available', () => {

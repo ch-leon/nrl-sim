@@ -430,6 +430,8 @@ async function confirmNextLeague(rec) {
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
   await tap('[data-nrl-league-confirm]');
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
+  const letContractsLapse = page.locator('[data-contract-expiry-continue]');
+  if (await letContractsLapse.count()) await press(letContractsLapse);
   await page.waitForFunction(() => window.__nrlState?.().season > 1, null, { timeout: 60000 });
   await page.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) ?? 'null')?.season ?? 0) > 1, SLOT, { timeout: 60000 });
   await wait(800);

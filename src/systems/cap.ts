@@ -280,6 +280,16 @@ export function migrateObservedProtection(players: readonly Player[], account: C
   return withProtection(account, terms);
 }
 
+function renewalForSeason(deal: SignedDeal, season: number): SignedTerm | undefined {
+  const next = deal.renewal;
+  return next && next.startSeason <= season && next.endSeason >= season ? next : undefined;
+}
+
+/** Current squad members whose deals will lapse at this rollover. */
+export function expiringPlayers(squad: readonly Player[], season: number): Player[] {
+  return squad.filter(({ deal }) => deal && deal.endSeason < season && !renewalForSeason(deal, season));
+}
+
 /** Unsigned players whose deals ended before `season`. Salaries are not paid out of cash. */
 export function expireEndedDeals(
   squad: readonly Player[],
@@ -293,8 +303,8 @@ export function expireEndedDeals(
   for (const player of squad) {
     const deal = player.deal;
     if (deal && deal.endSeason < season) {
-      const next = deal.renewal;
-      if (next && next.startSeason <= season && next.endSeason >= season) {
+      const next = renewalForSeason(deal, season);
+      if (next) {
         const seasons = next.endSeason - season + 1;
         const { emergencyDealEndSeason: _end, emergencyForPlayerId: _vacancy, ...ordinary } = player;
         keep.push({
