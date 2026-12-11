@@ -25,6 +25,7 @@ import { whenNoMatch } from '../updatePrompt';
 import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
+import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
@@ -163,6 +164,13 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
       const name = getState().competitions?.world?.divisions.find(d => d.id === a.leagueId)?.name ?? a.leagueId;
       season.append(line('Permanent access', `${name} unlocked by the finals title. Choose whether to stay or enter an earned league.`));
     }
+    const series = entry.league.championsSeries;
+    if (series) {
+      const rival = getState().league.clubs.find(c => c.id === series.rivalId)?.name ?? series.rivalId;
+      season.append(line('Champions Series', `${series.wins === 2 ? 'Won' : 'Lost'} ${series.wins}–${series.losses} against ${rival}`));
+    }
+    const invitation = entry.season === getState().season ? championsSeriesInvitation(getState()) : undefined;
+    if (invitation) season.append(line('Champions Series invitation', `Stay in Premier to take on ${invitation.rivalName} next preseason.`));
     const prize = entry.league.titlePrize;
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));

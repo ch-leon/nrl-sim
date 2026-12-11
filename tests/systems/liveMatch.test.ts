@@ -9,7 +9,8 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // rest of the week at 'match:finished'. With no calls it equals runMatch on
 // that seed. A killed app resumes the same match with its calls. Fast-forward
 // still plays headless, and a whole season plays end to end.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { exportSave, __setStorage, save } from '../../src/core/save';
 import { bus, type LiveMatchData } from '../../src/core/events';
 import { getState, newCardWeek, setState, type Fixture } from '../../src/core/state';
@@ -233,6 +234,8 @@ describe('live match (beta): the match on screen is the match', () => {
     { play: 'cut-out-winger', seed: 2 },
     { play: 'offload', seed: 1 },
   ] as const)('reproduces a named $play carry on watch, skip and reload from a Card Week kickoff', ({ play, seed }) => {
+    // Ball-watching (engine revision 32) changes these seeds' matches; the test is about each named carry they contain, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     fakeStorage();
     newGame(seed);
     const state = getState();

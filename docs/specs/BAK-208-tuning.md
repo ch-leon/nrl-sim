@@ -30,7 +30,8 @@ result. Keep it in step with the code: when a constant changes, change the row.
 |---|---|---|---|
 | `TICK_MS` | `src/match/core/engine.ts` | 50 (20 Hz) | Sim step. Everything below in "ticks" is multiples of this. |
 | `RUN_SPEEDS` | `engine.ts` | ¼ ½ 1 2 4 | Lab playback speeds. |
-| `FIELD_LENGTH` / `FIELD_WIDTH` / `IN_GOAL` | `src/match/core/field.ts` | 100 / 68 / 10 m | Pitch. Engine field points (0..100) map onto it. |
+| `FIELD_LENGTH` / `FIELD_WIDTH` / `IN_GOAL` | `src/match/core/field.ts` | 60 (the default since 10 Dec 2026; 80 or 100 in Experiments) / 68 / 10 m | Pitch. Engine field points (0..100) map onto it. |
+| `lineM(n)` | `field.ts` | n × `FIELD_LENGTH` / 100 m | The marked lines (Leon, 10 Dec 2026): every field is marked as 100 "line metres", so line n sits n × `FIELD_LENGTH` / 100 m from its try line. The 10, 20, 30, 40 and 50 are 6 m apart on 60 m, 8 m on 80 m, 10 m on 100 m. The pitch art, the 40/20 and the 20 m restart use it; physical distances (the 10 m back, kicks, runs, `zoneOf`'s zones) don't. Not a knob. |
 | `SET_TACKLES` / `ON_FIELD` | `src/config.ts` | 5 / 9 | Nines: five-tackle sets, nine a side. |
 
 ## 2. Bodies and movement
@@ -161,6 +162,14 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `lastTackle.lateS` / `lastTackle.trailRun` / `lastTackle.leadKick` | `lastTackle.ts` | 60 s / ×2 / ×2 | In the match's last 60 s (or golden point) a side behind doubles its run and pass weights, a side in front its kick weight. 1 / 1 neutralises these baseline weights. |
 | `lastTackle.scoreClock.on` / `.chaseMargin` / `.chaseM` / `.chaseKeep` | `lastTackle.ts` | 1 / 6 points / 40 m / ×3 | #651 first slice. In the same late window on the final tackle, multiply run and pass weights again when behind by at most this margin and within this range. `on` at 0 restores the preceding last-tackle weights. |
 | `lastTackle.scoreClock.leadMargin` / `.territoryM` / `.protectKick` / `.longWeight` | `lastTackle.ts`, `live/play.ts` | 2 points / 30 m / ×1.5 / +3 | With the score-and-clock slice on, a late lead up to this margin and at least this far out favours a kick. The long kick gets an additional weight before preset bias, on the existing kick-type roll. |
+| Chasing late on (`chase.on`) | `chase.ts`; `chaseOf` in `live/base.ts` | **1 (on)**; 0 = off | #651, the chasing half. On since engine revision 30. Confirm run `20261210-045805-651-chasing-late-final` (1000 seeds a row, against `chase.on` 0): lead changes, within 6 a minute out, decided in the last minute and the winner's biggest deficit all within luck (even 60 v 60 0.24/77%/17%/0.7 → 0.23/76%/17%/0.8; 70 v 50 0.24/70%/12%/0.7 → 0.25/70%/13%/0.7, home win 61% → 62%; player v rival 0.23/78%/16%/0.7 → 0.23/77%/15%/0.7); kicks +0.7–0.9*, offloads +0.2–0.3*, completion +1.1–2.0*, try-kick share +1.5–2.6 points; tries and points flat or up. Standard run `20261210-050228-standard`: no §7 mark lost (completion ↓ → ✓ in four rows). Earlier sweeps: `20261210-040959-651-chasing-late`, `-041926-…-2`, `-043341-…-3`. When on, a side behind in the second half (not golden point) with `chase.windowS` or less left is chasing, at a level 0–1 (below). 0: nobody chases, no new roll, every seed as revision 29 played it. The same level reads for both sides, the player's included; a coach call or a lab control input in force comes first (spec §4.4). |
+| `chase.windowS` / `chase.scorePts` / `chase.scoreS` / `chase.deepLean` | `chase.ts` | 90 s / 6 points / 30 s / 0.5 | The level: scores needed (deficit ÷ `scorePts`, rounded up) × `scoreS` ÷ seconds left, at most 1, × (1 + `deepLean` × how far into its own half the ball is: nothing from halfway on, all of it at its own line, as a share of the real field's half, so the same on 60, 80 and 100 m). 2 behind with 70 s left ≈ 0.43 at halfway (0.54 20 m out from its own line on 80 m); 10 behind with 40 s = 1; after the siren 1. Raise `scoreS` to chase harder for the same deficit; `windowS` sets when it can start. |
+| `chase.chip` / `chase.chipRegather` | `chase.ts`; `chaseChip` in `live/play.ts` | 0.3 / 0.4 | A chasing halfback or five-eighth with the ball before the last tackle chips and chases on one roll a catch, `chip` × the level, from anywhere on the field (the chip's usual 10–13 m target). With a defender under it, he or the other half still takes it `chipRegather` of the time (the set play's `plays.chipRegather` path); otherwise the usual kick resolution. A coach's attack call, a lab input or a set play in force means no roll. |
+| `chase.pass` / `chase.offload` / `chase.width` | `chase.ts`; `atkPlan` in `live/base.ts` | +0.1 / +0.8 / +0.25 (× the level) | Added to the plan's engaged pass chance, offload multiplier and width bias while the side with the ball chases (a Tight side's offload 0 becomes 0.8 × level). No new roll: the existing pass, receiver and contest rolls. Not added under a coach's play call. |
+| `chase.lastKeep` / `chase.lastChip` | `chase.ts`; `callLastPlay` in `live/play.ts` | ×(1 + 1 × level) / +0.6 × level | On the last tackle a chasing side multiplies its run and pass weights (after the late lean above), and a kick is never the long one (its weight 0, so no touch-finder or 40/20 either): a bomb, cross-field, grubber, or the chip with `lastChip` added to its weight. The second-last's early territory kick is not taken while chasing. Same rolls. |
+| `chase.shortKickoff` | `chase.ts`; `stepRestart` in `live/kicks.ts` | 1 (× the level) | A chasing side kicking off (after conceding) goes short this often, one roll only while chasing; the Short kick-off's own regather (`kickoff.short`) decides it. The coach's Short or Long call comes first. Not after the siren or in golden point. |
+| `chase.quickTapM` | `chase.ts`; `readQuickTap` in `live/restarts.ts` | 2 m (× the level) | A chasing captain reads the defence as short when it is this much less far back (still at least `quickTap.minShortM`). |
+| Tap over a goal that can't win it | `penalties.ts` (`choosePenalty`, `chasing`) | `penalty.goalPoints` | A chasing side that would still be behind after the two points taps and goes instead of taking the shot. A goal that levels or wins it is still taken; the coach's Take the two still overrules. |
 | `lastTackle.bootPerKicking` / `lastTackle.bigBoot` | `lastTackle.ts` | 0.02 a point over 60 / 0.3 a level | The kicker's boot: × (1 + 0.02·(kicking − 60) + 0.3·Big Boot) on the kick weight (Big Boot I 1, II 1.6, III 2.2). |
 | `lastTackle.pacePerSpeed` | `lastTackle.ts` | 0.03 a point | The edge's pace: × (1 + 0.03·(his centre and wingers' mean Speed − theirs)) on the run and pass weights. |
 | `lastTackle.minMult` | `lastTackle.ts` | 0.25 | No boot, pace or late lean goes below this. |
@@ -188,7 +197,7 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `live.grubberChaseLeadM` | `live/knobs.ts` | 3 m | How far in front of the ball the chase may lead before the kick is aimed. 4 m (25 Oct, first cut) did the same. |
 | Kick-off target | `tactics.ts` / `kickoff.ts` | the receivers' 15–8 m line by the kicker's Skill (#397; was their 24 m line, about 26 m from halfway, peak 16), ±12 m across | Not chased for a regather. The old kick-off is `kickoff.deepDefault` 0 (`kickoff.today`). |
 | `kickoff.deepDefault` / `kickoff.deep` (#397) | `kickoff.ts` | 1 (on) · receivers' 15 m line at Skill ≤ 30 to 8 m at ≥ 90, peak 18 | The deeper default kick-off: 35–42 m from halfway (a real one goes 35–45 m), the kicker's Skill picking the depth, the same one draw across. On since 28 Oct; it re-pinned the match fingerprints. Before → after (`balance/plans/kickoff-depth.md`; runs `20261028-123504-kickoff-depth`, `20261028-124128-kickoff-depth-confirm`, `20261028-135316-kickoff-depth-gap`), even 60 v 60 over 1,000 matches: **points 25.5 → 28.6, tries 5.0 → 5.5** (+0.5 a match, beyond luck, inside 4–7), completion 69.5% → 69.7% (unchanged, the band's low edge as before), possession 50% → 50%. Every preset row gains 0.6–0.8 tries; the 45–55% preset wins hold or move in (Rush 48.5% → 51.7%, Compressed 48.5% → 54.0%, Grind 47.8% → 49.0%, All-out 39.3% → 46.0% on seeds 10001+); 70 v 50 76% → 73% (400 matches; ~70% target). |
-| `kickoff.short` (#397) | `kickoff.ts` | 12 m past halfway, peak 20 · regather 25% + 0.5%/pt (best of the 3 nearest chasers' Speed − the catcher's Skill), 15–40% | The Short kick-off call. One draw, only when called. A regather is the kicking side's ball near halfway; a miss is theirs about 12 m from halfway. Measured: 25% over 1,000 even kicks (`kickoff.test.ts`). |
+| `kickoff.short` (#397) | `kickoff.ts` | 12 m past halfway, peak 20 · contested regather 25% + 0.5%/pt (quickest chaser in reach's Speed − the catcher's Handling), 15–40% | The three nearest available chasers run to the landing spot. The contest uses one draw. A side there alone gets first chance to catch the ball, and it bounces if nobody can reach it. The regather rate is about 25% over 1,000 even opening kicks (`kickoff.test.ts`). |
 | `kickoff.long` (#397) | `kickoff.ts` | receivers' 5 m line at Skill ≤ 30 to the try line at ≥ 90, peak 20 · dead on the full 10% (3 m past the dead-ball line) · paid off inside 10 m | The Long kick-off call. One draw, only when called. Dead on the full is a penalty to the receivers at halfway (no sin bin). |
 
 Tests: `tests/match/league/kicks.test.ts`, `tests/match/league/longKick.test.ts` (landing lanes,
@@ -634,7 +643,10 @@ level with where it went out, 10 m in from touch and at least 10 m off a try lin
 **On the full**: the same, level with where it was kicked. **40/20**: a kick from inside the
 kicker's own 40 that bounces out inside the other side's 20 — a tap for the kicking side
 instead. **Dead** (over the dead-ball line or into touch-in-goal) off the attack, or a kick
-grounded by the defender in his own in-goal: a tap on the defence's 20 m line. Dead off the
+grounded by the defender in his own in-goal: a tap on the defence's 20 m line. The 40, the 20
+and the 20 m restart are the marked lines (`lineM`, §1: Leon, 10 Dec 2026), so they squeeze
+up with the field: on the 60 m default the 40 is 24 m and the 20 is 12 m from the try line,
+and the 40/20 is on at every length (it was off on 60 m, where the unscaled zones met). Dead off the
 defence, or a defender held in his own in-goal: a goal-line drop-out (kicked from the middle
 of his try line, 38 ± 6 m). A set piece is a stoppage: the clock stops and the coaches can
 interchange (§14). All of it is `src/match/league/touch.ts`, played out in `live/restarts.ts`.
@@ -644,8 +656,8 @@ interchange (§14). All of it is `src/match/league/touch.ts`, played out in `liv
 | `touch.findTouch.own20` / `.ownHalf` / `.midfield` / `.attackingHalf` / `.redZone` | `src/match/league/touch.ts` | 0.6 / 0.5 / 0.35 / 0.15 / 0 | How often a territory kick goes for touch, by the kicker's zone (else to the fullback as before). |
 | `touch.touchInsideM` / `touch.touchScatterM` | `touch.ts` | 4 / 5 m | A touch-finder aims to land 4 m in, ± 5 m (× Big Boot accuracy): past the line is out on the full (about one in ten). |
 | `touch.touchRollM` | `touch.ts` | 9 m | A touch-finder rolls on 9–13 m after it lands (other kicks 4–8 m). |
-| `touch.fortyTwenty` / `touch.fortyTwentyTrait` | `touch.ts` | 0.08 / 0.2 | On the last inside his own 40, the 40/20 attempt rate, plus this per level of Big Boot or Playmaker. |
-| `touch.fortyTwentyLandM` / `touch.fortyTwentyInsideM` | `touch.ts` | 26 / 3 m | Where a 40/20 attempt lands: 26 m from the line, 3 m in from touch. |
+| `touch.fortyTwenty` / `touch.fortyTwentyTrait` | `touch.ts` | 0.08 / 0.2 | On the last behind his own marked 40 (`lineM(40)` from his line), the 40/20 attempt rate, plus this per level of Big Boot or Playmaker. On the 60m default (10 Dec 2026, 1000 seeds) about 0.08–0.09 come off a match, against 0.17–0.20 on 80m. A sweep (runs `20261210-070141-field60-fortytwenty-sweep` and `-sweep-2`, 500 seeds) puts 0.48 at 0.12–0.16 and 0.64 at 0.15–0.19, with no starred change to tries or points; left at 0.08 because the knob is not field-relative and moving it reshuffles the 100m-pinned tests. |
+| `touch.fortyTwentyLandM` / `touch.fortyTwentyInsideM` | `touch.ts` | 26 line metres / 3 m | Where a 40/20 attempt lands: `lineM(26)` from the line (6 line metres past their 20: 26 m on 100 m, 20.8 m on 80 m, 15.6 m on 60 m), 3 m in from touch (physical). It then rolls on `touch.touchRollM` (physical). |
 | `touch.grubberLongM` | `touch.ts` | 6 m | A grubber runs on up to this far past its spot; past the dead-ball line it is dead. Was 9; with a spot 3 m into the in-goal, 6 keeps a close-in grubber short of the dead-ball line. |
 | `touch.grubberInfield` | `touch.ts` | 0.4 | Share of the grubber's aim pulled back from the chasing winger toward the kicker (0 = on the winger). |
 | `touch.grubberMissM` | `touch.ts` | 14 m | Scatter either side of that lane. |
@@ -993,8 +1005,8 @@ fingerprints unchanged). The AI coach doesn't make them.
 | `calls.gang.stepAgainst` | `calls.ts` | +0.2 | …and with a man more in the tackle the edges are thin: a carrier one-on-one steps his man this much more often (the defence plan's `stepAgainst`, as Rush). |
 | `calls.gang.tackles` | `calls.ts` | 2 | Gang tackle lasts this many tackles. |
 | `calls.grubberInsideM` | `calls.ts` | 25 m | Grubber is on with the ball this close to their line (from tackle 4, `calls.lastFrom`); the last-tackle kick is a grubber. |
-| `calls.fortyTwentyFromM` | `calls.ts` | 60 m | 40/20 is on with the ball at least this far from their line (behind his own 40), from tackle 4. |
-| `calls.fortyTwenty.reachM` / `.scatter` | `calls.ts` | 35 m / 0.6 | The called 40/20 lands `touch.fortyTwentyLandM` (26 m) from their line, but no further from the kicker than this (× Big Boot distance × the wind); scattered this much × his accuracy (the sim's own 40/20 attempt: 0.6). It is offered only in reach: the ball no further from their line than 20 + `touch.touchRollM` (the shortest roll on) + this, 64 m for a kicker with no Big Boot in no wind. A kick the last carry took out of reach is said as a kick for touch. |
+| `calls.fortyTwentyFromM` | `calls.ts` | `FIELD_LENGTH` − `lineM(40)`: 36 m on 60 m (48 on 80, 60 on 100) | 40/20 is on with the ball at least this far from their line (behind his own marked 40), from tackle 4. |
+| `calls.fortyTwenty.reachM` / `.scatter` | `calls.ts` | 35 m / 0.6 | The called 40/20 lands `lineM(touch.fortyTwentyLandM)` (15.6 m on 60 m, 26 m on 100 m) from their line, but no further from the kicker than this (× Big Boot distance × the wind); scattered this much × his accuracy (the sim's own 40/20 attempt: 0.6). It is offered only in reach: the ball no further from their line than their marked 20 (`lineM(20)`) + `touch.touchRollM` (the shortest roll on) + this, 56 m on 60 m (64 m on 100 m) for a kicker with no Big Boot in no wind; on 60 m only the last 4 m in front of his own line are out of reach. A kick the last carry took out of reach is said as a kick for touch. |
 | `calls.penaltyShotMin` | `calls.ts` | 0.35 | Take the two / Tap and go are offered on a penalty won when the shot at goal from the mark is at least this likely ("too far out"). |
 | `calls.paid.gangM` | `calls.ts` | 10 m | Gang tackle paid off when its two tackles give up less than this (or the defence wins the ball). Display only. |
 | `CALLS.unlocks` | `calls.ts` | +Offload, Gang tackle · +Grubber, Take the two, Tap and go · +40/20 | #396's calls by Coach's Office level (1, 2, 3), in the full list in the row above. Not a number, so not a harness knob. |
@@ -1143,6 +1155,14 @@ scored about 18 a side, gave home 2 points, and the stronger side won nearly eve
 Re-measured after N9.3's kick chase (`20261020-014111-rival-scores`): 30.6 a match and a margin
 of 10.5 (were 30.2 and 10.6), so `CHEAP` stays.
 
+**Golden point (N9.4).** In a league round (a `league` stage, or legacy rounds 1 to
+`SEASON_ROUNDS`) a level cheap score goes to the side whose score was higher before rounding
+(after the half-length scale), by a field goal (`rules.fieldGoalPoints`, 1), so rival rounds
+draw about as rarely as the live sim's golden point leaves them. No extra dice: the same two
+draws in the same order, and a non-level score is unchanged. Exactly equal scores before
+rounding stay a draw. Trials can still end level, and finals and knockouts keep their scores
+and their tie rule (`cheapSimScore`'s `goldenPoint` flag, off by default).
+
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `CHEAP.base` | `src/systems/fixtures.ts` | 0.5 | A side's score before the dice. |
@@ -1217,17 +1237,22 @@ there more often. Tries move by +0.4 at most (inside luck).
 - **Cruise can come down further now.** 0.88 cost 1.1 tries a match at F2 (5.0 → 3.9); with
   the line following cruise it costs 0.3–1.1 (5.7 → 5.3 between even sides). Kept at 0.94.
 
-## 26. Golden point in drawn finals (N9.4)
+## 26. Golden point in drawn league rounds and finals (N9.4)
 
-A final (rounds past `SEASON_ROUNDS`) level at full time on the live sim goes to **golden
-point**: a short break with no legs back and no swaps, ends swapped, a kick-off by the side that
+A league round or a final level at full time on the live sim goes to **golden
+point** (finals only until December 2026; league rounds added because about one league match in
+seven ended level): a short break with no legs back and no swaps, ends swapped, a kick-off by the side that
 kicked off the match, and the next score wins it. A try ends it on the spot (no conversion); so
 does a penalty goal or a field goal. Field goals are on from the first second (the usual last-
 140-seconds rule is off) and a penalty shot reads golden point's own clock. Still level when golden
-point is up, it stays a draw and the higher seed goes through, as before. `runMatch` / `LiveSim`
-take `goldenPoint`; matchday sets it for the player's finals, the rival jobs for live rival
-finals. The cheap sim (fast-forward, or rival matches off the match engine) keeps the
-higher-seed rule. Who kicks off after a try is unchanged (Leon's call).
+point is up, it stays a draw: a league round is a draw on the ladder (a point each), and in a final
+the higher seed (or the saved tie draw) goes through, as before. A pre-season trial plays no golden
+point and can end level. `runMatch` / `LiveSim` take `goldenPoint`; matchday sets it for the
+player's league rounds and finals, the rival jobs for live rival league rounds and finals. The
+match screen's FINAL tag and finals commentary follow a separate `knockout` flag, not
+`goldenPoint`. The cheap sim (fast-forward, or rival matches off the match engine) keeps the
+higher-seed rule in finals; in a league round it settles a level score by golden point too (§24).
+Who kicks off after a try is unchanged (Leon's call).
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
@@ -1907,8 +1932,9 @@ as configured. This correction is held for Leon’s play-test before merge.
 `npm run build:match-preview -- <output-directory>` builds three separate bundles
 and a comparison page. Build flag `NRL_MATCH_PREVIEW_LENGTH=100|80|60` selects the
 physical length and 2.5-minute clock halves before modules/Workers initialise.
-Omitting it uses the normal application: 2:30 halves and an 80m default (Leon,
-7 Dec 2026: 80m is the default; it was 100m), with field choices under Experiments. Unsupported values fail the diagnostic build.
+Omitting it uses the normal application: 2:30 halves and a 60m default (Leon,
+10 Dec 2026: 60m is the default, with the marked lines scaled; it was 80m from 7 Dec and
+100m before), with field choices under Experiments. Unsupported values fail the diagnostic build.
 These fixed-field artifacts are for diagnostics; publish a normal build for
 the runtime selector.
 
@@ -1918,7 +1944,7 @@ the runtime selector.
 | Half length | 2.5 clock minutes | Viewing target is 2–2.5 actual minutes at ×1 per half; measured separately. |
 | Field projection | 0.24 longitudinal tiles/metre, width 18 tiles | Keep players/metre sizes and 10m markings consistent; normal legacy in-goal art stays unchanged. |
 | Kick-off receiving anchor | min(28m, halfway −10m −6m) from own line | Keep the existing 6m nudge and role depths, with every receiver at least 10m on its side of halfway; the 100m formation is unchanged. |
-| 40/20 availability | On only when field length >60m | Disable in the 60m prototype where own-40 and opposing-20 meet. Called and automatic kicks agree. Ordinary kicks remain unchanged. |
+| 40/20 availability | On at every length (10 Dec 2026) | Was off in the 60m prototype, where the unscaled own-40 and opposing-20 met. The marked lines now scale with the field (`lineM`), so on 60m the 40 is 24m and the 20 is 12m from the try line. Called and automatic kicks agree. Ordinary kicks remain unchanged. |
 | Neutral fixture | Rating 60 in every stat, seed 1, four reserves, no traits | Identical starting teams in each bundle; balanced attack/slide defence and standard rotation. |
 
 The preview lab uses career smart pace and key-moment caps at the selected ×1,
@@ -1939,6 +1965,8 @@ cache generation are disabled for the three separate preview bundles.
 Normal AU/UK Nines matches now use two 2.5-minute clock halves, on a 100m field
 unless changed in Experiments. **Leon, 7 Dec 2026: 80m is the default** field
 (`DEFAULT_FIELD_LENGTH`, `src/labs/fieldLength.ts`); 100m and 60m are the
+Experiments choices. **Leon, 10 Dec 2026: 60m is the default**, for more scoring, with
+the marked lines scaled to it (`lineM`, §1) so the 40/20 is on; 100m and 80m are the
 Experiments choices. No knob in this reference changed with it. This supersedes the earlier separate-build-only
 proposal. [PR #678](https://github.com/ch-leon/nrl-sim/pull/678) remains draft.
 [Implementation contract](513-short-halves-field-experiment.md) records the
@@ -1947,13 +1975,14 @@ user’s request and the separate career-balance pass required before merge.
 | Setting | Current value | Meaning |
 |---|---|---|
 | `rules.halfMinutes` | 2.5 | Normal clock default, including workers and the Guide. |
-| Experiments field length | 80m default (7 Dec 2026; was 100m); 100m/60m optional | Under browser-local Labs settings, never a career rule. Apply saves/readbacks/reloads between matches; live, parked, resumable and advancing states refuse changes. |
+| Experiments field length | 60m default (10 Dec 2026; 80m from 7 Dec, 100m before); 100m/80m optional | Under browser-local Labs settings, never a career rule. Apply saves/readbacks/reloads between matches; live, parked, resumable and advancing states refuse changes. |
 | Worker field | Validated suffix on existing match/art worker names | Freezes the same field for skip, background, replay and stadium painting before imports initialise. |
 | Match identity | Revision4, includes physical field length | A different field or historical engine cannot silently replay old inputs. |
 | Cheap-score calibration | Reference seven-minute half; multiply raw score by `rules.halfMinutes / 7` before rounding | Preserve the same two draws and strength inputs while keeping rival fast-sim totals on the shorter clock’s scale. At100m this is duration scaling, not an added field multiplier. |
 
 The existing fatigue, gas, coach-call, sin-bin and golden-point windows are not
-retuned by the field selector. At 60m the 40/20 call is disabled; ordinary kick
+retuned by the field selector. The marked lines, the 40/20 and the 20 m restart scale with
+the field (`lineM`, 10 Dec 2026; before that the 40/20 was off at 60m); ordinary kick
 distances stay in metres. Legacy `build:match-preview` bundles remain fixed-field
 diagnostic artifacts; the hosted candidate is the normal single application,
 with no compile-time field override.
@@ -2101,3 +2130,83 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 |---|---:|---|
 | `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
 | `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |
+
+## Ball-watching (#1203)
+
+A low footy IQ or tired line defender can be caught watching the ball when it goes
+to his man (BAK-208 §5.2, spec `docs/specs/1203-ball-watching.md`). The knobs are
+in `src/match/league/lapse.ts`; the sim's side is `rollLapse` / `lapseRun` /
+`watchLapse` in `src/match/league/live/base.ts` (rolled at the catch in
+`live/kicks.ts`). Tests: `tests/match/league/lapse.test.ts`.
+
+When an attacker catches an ordinary pass in open play (not a kick, an offload, a
+set play or a manually steered carry), his marker is the free line defender ahead
+of him nearest across the field, within `markM`: on the field, not locked, not on
+cooldown, not still retreating, not the fullback, not a marker still held at the
+ruck. No marker, or a chance of 0, draws nothing; a new lapse can only start when
+none holds. His shortfall is
+`clamp((iqSafe − footyIQ) / iqSpan + tired × tiredness, 0, 1)` and his chance
+`min(1, chance × shortfall ^ curve)`; one draw, `roll < chance`. While it holds (the
+scaled `ticks` from the catch) he comes up with the line as normal, but shaded toward
+where the pass came from (the passer's y at the catch) by the scaled `shadeM`,
+never past it. The hole is where he stood at the catch. The line still counts him as
+on his man, so nobody is sent across in his place: he stays in `committed()` and
+takes one of its slots, but takes the drifted line target, not the intercept. He makes
+no tackle until the lapse ends: `stepPlay` drops him from the tacklers (the step, the
+contact and the contest's count), and he is left out of a lead read and a hold-up on
+the line. The carrier's
+target is the hole (`LOOKAHEAD_M` ahead, at the hole's y), sprinting, and he skips
+the engaged pass/dummy decision, until he is level with the man; then the usual
+carry chain resumes. It ends early when the carrier passes or loses the ball, at a
+tackle or any stoppage, or when the man is locked or goes off. A carrier who gets
+level with him within `channelM` of the hole catches him out (`lapse` event, detail
+`caught`: BALL WATCHING!).
+
+**On by default** (recovery engine revision 32). `lapse.on: 0` makes no draw and
+changes nothing: with it off, the event stream matches the previous engine (revision
+31), and `lapse.on:0` in the lab address plays the match without it. **Its own dice:** the draw comes from a second stream seeded
+from the match seed (`LAPSE_SEED_MIX`), never the match's main stream, so a match
+in which nobody lapses is the same match, tick for tick, as with it off.
+
+The rating spread (§19) moves each side's stats toward the match average before
+kick-off, so a footy IQ 30 side against a 60 side plays at about 42 (shortfall 0.7).
+
+**Measured** (runs `20261210-090901-ball-watching`, 200 matches a row, and
+`20261210-091918-ball-watching-confirm`, 1200 a row, on the `balance-log` branch; two
+2.5-minute halves on the 60 m field with chasing late on; `*` = beyond luck). Off
+against `lapse.chance` 0.35:
+
+| Matchup | Line breaks | Tries | Points | Lapses | BALL WATCHING! |
+|---|---:|---:|---:|---:|---:|
+| footy IQ 30 v footy IQ 30 | 7.1 → 8.2* | 3.5 → 4.5* | 18.6 → 23.7* | 23.6 | 11.8 |
+| average v footy IQ 30 line (plays at about 42) | 6.8 → 6.9 | 3.4 → 3.5 | 18.0 → 18.5 | 10.4 | 4.4 |
+| even 60 v 60 | 6.2 → 6.3 | 3.0 → 3.1 | 16.2 → 16.4 | 1.8 | 0.4 |
+| average v footy IQ 80 line | 5.9 → 5.9 | 2.7 → 2.7 | 14.3 → 14.3 | 0.0 | 0 |
+| Normal: player v rival | 3.5 → 3.5 | 2.6 → 2.5 | 14.3 → 13.5 | 4.1 | 1.2 |
+
+Over 1200 matches a row the 70 side beats the 50 side 62.9% off and 64.7% on, and
+even sides and the Normal player's win rate stay inside luck. The Hard player's win
+rate goes 46.7% to 43.9%: inside luck, but it was 2 to 3 points lower in each of
+three runs, so it is worth watching. 0.5 adds a third more lapses for 0.2 more
+tries in the 30 v 30 row; 0.2 gives it 4.2 tries. The full tables, the 80 m runs
+and the three earlier builds that did not work are in
+`docs/specs/1203-ball-watching.md`.
+
+| Knob | Default | Meaning |
+|---|---:|---|
+| `lapse.on` | 1 | 0 turns the mechanic off: no draw and no change (the previous engine, revision 31). `lapse.on:0` in the lab address plays the match without it. |
+| `lapse.chance` | 0.35 | Chance at full shortfall when the ball goes to his man. The main strength knob. |
+| `lapse.iqSafe` | 70 | Footy IQ at or above which a fresh defender never lapses. |
+| `lapse.iqSpan` | 40 | Footy IQ points below `iqSafe` for full shortfall (so 30 is full). |
+| `lapse.curve` | 2 | Power on the shortfall for the chance. Higher spares average IQ more (footy IQ 60 has 1/16 of footy IQ 30's chance at 2). |
+| `lapse.tired` | 0.25 | Shortfall added on spent legs (a spent man reads like one 10 footy IQ lower). |
+| `lapse.ticks` | 40 (2 s) | How long a full-shortfall man is caught, from the catch. |
+| `lapse.sizeFloor` | 0.5 | Share of the full time and drift at the smallest shortfall. |
+| `lapse.shadeM` | 4 m | How far a full-shortfall man drifts toward where the pass came from (never past it). |
+| `lapse.channelM` | 4 m | Half-width of the hole (where he stood at the catch), for "caught". |
+| `lapse.markM` | 6 m | How far across the field from the catcher his marker may stand. |
+
+The balance report shows `lapses` (starts), `lapsesCaught`, `lapseBreaks` (the
+attack's line break in the same play after a caught lapse, before the next
+tackle, kick or stoppage) and `lapseTries` (a try in that play) once any row has a
+lapse. They have no §7 band.

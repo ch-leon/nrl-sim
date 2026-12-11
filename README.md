@@ -7,6 +7,9 @@ every pixel of art generated in code.
 **Play it:** https://ch-leon.github.io/nrl-sim/ (deployed from `main`; installable
 as an app from the browser's share / install menu)
 
+**Project docs:** Start at the [project hub](docs/hub/README.md) for the roadmap,
+current features, decisions and project library.
+
 ## Develop
 
 ```bash
@@ -23,7 +26,7 @@ or set `CHROMIUM_PATH`); it never downloads a browser.
 
 CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
 GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; prod
-(https://nrl-sim.pages.dev) only updates for a release tag. How to cut, check and roll back
+(https://play.straightcooked.com) only updates for a release tag. How to cut, check and roll back
 a release: [docs/deployment.md](docs/deployment.md). Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 

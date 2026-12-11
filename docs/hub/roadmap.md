@@ -142,11 +142,11 @@ live gameplay change; work still open below has not shipped.
   - Waiting on Leon's setup:
     - Firebase Hosting on our own domain ([issue #448](https://github.com/ch-leon/nrl-sim/issues/448))
     - push ([issue #449](https://github.com/ch-leon/nrl-sim/issues/449))
-    - PostHog analytics ([issue #450](https://github.com/ch-leon/nrl-sim/issues/450))
+    - ~~PostHog analytics~~ done 11 Dec 2026: project and token set up, every build tagged by environment ([issue #450](https://github.com/ch-leon/nrl-sim/issues/450))
     - remote flags and A/B tests ([issue #452](https://github.com/ch-leon/nrl-sim/issues/452))
     - EmailOctopus sign-up ([issue #453](https://github.com/ch-leon/nrl-sim/issues/453))
     - Android tester build via App Distribution ([issue #454](https://github.com/ch-leon/nrl-sim/issues/454))
-    - privacy policy and the children's privacy code check ([issue #455](https://github.com/ch-leon/nrl-sim/issues/455))
+    - privacy policy and the children's privacy code check ([issue #455](https://github.com/ch-leon/nrl-sim/issues/455)): the policy page is drafted (`public/privacy.html`, 11 Dec 2026) and has its contact, support@straightcooked.com, and waits for Leon's review; the legal check is still open
   - The repo goes private at launch, once hosting and the tester build have moved.
     Until then the live build stays on GitHub Pages.
 
@@ -259,13 +259,12 @@ club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
 League title cash, invitations and the named title rewards are implemented. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821) · [Named rewards](https://github.com/ch-leon/nrl-sim/issues/954)
 The older implementation and filing context below is retained for traceability:
-The [Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
-is filed in NRL Sim HQ → Specs & Decisions, linked to NRL Sim and **In review**.
+The [career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md)
+records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup; Sponsor Shield and Rising Stars follow, then a later
-Champions Series. The further-event catalogue stays open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [#823](https://github.com/ch-leon/nrl-sim/issues/823) owns the career completion screen and score. Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),
@@ -282,6 +281,4 @@ More hands-on match controls in Labs. Open: which controls, and in what order.
 
 The offline hometown picker and proximity derbies shipped in November and were
 retired in [#1148](https://github.com/ch-leon/nrl-sim/issues/1148).
-New clubs now join the same Australian competition. Familiar player profiles
-and career-specific rosters follow in [#1149](https://github.com/ch-leon/nrl-sim/issues/1149)
-and [#1150](https://github.com/ch-leon/nrl-sim/issues/1150).
+New clubs join the same Australian competition. The fixed opening catalogue and roster draw, later juniors and free agents, emergency scholarships and Card Week recruits are documented with their balance evidence in [One League world and fixed players](../specs/one-league-world-and-fixed-players.md).

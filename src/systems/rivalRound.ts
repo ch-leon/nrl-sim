@@ -9,7 +9,7 @@ import { currentRound } from '../core/season';
 import type { GameState, RivalClub } from '../core/state';
 import type { MatchResult, TeamSheet, WeatherKind } from '../sim/events';
 import type { Rng } from '../utils/rng';
-import { DEFAULT_PLAYER_COLORS, ON_FIELD, SEASON_ROUNDS } from '../config';
+import { DEFAULT_PLAYER_COLORS, ON_FIELD } from '../config';
 import { SCRUM_PLAY_IDS } from '../data/plays';
 import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from './matchJobs';
 import { aiCoachSides } from '../match/league/calls';
@@ -20,7 +20,7 @@ import { awayPlayerIds } from './playerAssignments';
 import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
-import { calendarFixtureContext, calendarKnockout, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
+import { calendarFixtureContext, calendarGoldenPoint, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /** One rival fixture to play: the sheets, the seed and the day's weather. */
 export interface RivalJob {
@@ -36,7 +36,7 @@ export interface RivalJob {
   aiCoach: ('home' | 'away')[];
   /** Sides whose plan changes at the breaks (N13.5): both, in a rival-v-rival game (N14.1). */
   breakRuleSides: ('home' | 'away')[];
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint: boolean;
 }
 
@@ -96,7 +96,8 @@ export function rivalJobs(state: GameState, rng: Rng, playerId: string): RivalJo
       // Both sides change plan at the breaks. Hard gives both an AI coach; Normal and Easy do not (N14.1).
       aiCoach: aiCoachSides(['home', 'away'], state.settings.difficulty === 'hard'),
       breakRuleSides: ['home', 'away'],
-      goldenPoint: structural ? calendarKnockout(state, f) : round > SEASON_ROUNDS,
+      // Golden point in every league round and final; a trial can still end level.
+      goldenPoint: structural ? calendarGoldenPoint(state, f) : round > 0,
     });
   }
   return jobs;

@@ -1,15 +1,16 @@
 import { controlAim, controlKickBand, controlReceiver } from '../controls';
 import { SET_TACKLES } from '../../../config';
 import { TICK_S } from '../../core/engine';
-import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, inGoal } from '../../core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, inGoal, lineM } from '../../core/field';
 import { speedOf } from '../../core/body';
 import { add, clamp, dist, dot, norm, sub, type Vec } from '../../core/vec';
 import type { DummyPassSnap } from '../../core/snapshot';
 import { angleFrom, stepChance, type Situation } from '../contest';
-import { PLAYERS, ROLES } from '../roles';
+import { FIVE_EIGHTH, KICKER, PLAYERS, ROLES } from '../roles';
 import { CLOSE_ATTACK_KICK_M, LONG_KICK, MAX_LAT_M, RUN_CLOSE_M, RUN_IT_CHANCE, RUN_IT_ZONE_M, WING_BOMB, bombTarget, chipTarget, chooseKick, crossFieldTarget, grubberTarget, kickTarget, longKickTarget, pickReceiver, pickReceiverWeighted, type KickChoice } from '../tactics';
 import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
+import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
 import { traitBoost } from '../../../data/traits';
 import { tiredness } from '../fatigue';
@@ -18,7 +19,7 @@ import { GOALS } from '../goals';
 import { PENALTY } from '../penalties';
 import { CALLS } from '../calls';
 import { bombPeak } from '../kickContest';
-import { FORTY_TWENTY_ENABLED, TOUCH, inOwnInGoal } from '../touch';
+import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_FROM_M, FORTY_TWENTY_INTO_M, TOUCH, inOwnInGoal } from '../touch';
 import { BIN } from '../sinbin';
 import { PLAYS, livePlay } from '../plays';
 import { WEATHER, puntCarry } from '../weather';
@@ -80,7 +81,8 @@ export abstract class LivePlay extends LiveKicks {
     }
     this.overLineAt = -1;
     const defenders = this.side(other(this.attacking));
-    const committed = this.committed(h, defenders);
+    // Ball-watching (#1203): the line counts him on his man, but he makes no tackle; everything below reads the real tacklers.
+    const committed = this.realTacklers(this.committed(h, defenders));
     const nearest = committed[0];
     const nearD = nearest ? dist(nearest.body.pos, h.body.pos) : Infinity;
 
@@ -156,20 +158,25 @@ export abstract class LivePlay extends LiveKicks {
     }
     // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then.
     const forLast = called === 'grubber' || called === 'forty-twenty';
-    const early = this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const kickEarly = called === 'kick-early' && !this.lastPlay;
+    // Chasing late (#651): a half with the ball before the last may chip and chase, from anywhere.
+    const chip = own && !this.lastPlay && !kickEarly && !called && !intent && !this.scripted && this.chaseChip(h, toLine);
+    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const alternate = this.phase.kind === 'play' ? this.phase.secondKicker : undefined;
     const tookLastPass = this.lastPlay && alternate?.side === h.side && alternate.slot === h.slot
       && alternate.who === h.key && alternate.catchTick === h.catchTick && this.onField(h) && h.subFor === null;
-    if (own && (this.lastPlay || early || kickEarly) && (isKicker || tookLastPass)) {
+    if (own && (this.lastPlay || early || kickEarly || chip) && (isKicker || tookLastPass || chip)) {
       // Grubber or 40/20 (#396) sets the last-tackle kick even when it comes after his own choice, till the kick is struck.
       if (this.lastPlay && forLast) this.kickCall = called === 'grubber' ? 'grubber' : 'long';
+      else if (chip) this.kickCall = 'chip';
       else if (this.kickCall === null) {
         if (kickEarly) this.kickCall = toLine <= LIVE.earlyKickM ? (this.rng.next() < 0.6 ? 'grubber' : 'chip') : 'long';
         else if (this.lastPlay && called === 'run-it') this.kickCall = 'run';
         else if (this.lastPlay && called === 'bomb') this.kickCall = 'bomb';
         else this.kickCall = this.lastPlay ? this.callLastPlay(toLine, plan, h) : this.callEarlyKick(toLine, plan, h);
       }
+      // Ball-watching (#1203): his marker caught out, he takes the hole himself rather than shift it.
+      if (this.kickCall === 'pass' && this.lapseRun(h)) this.kickCall = 'run';
       // Shift it wide (#650): to the widest man in reach once he can pass; from there it is played on.
       if (this.kickCall === 'pass') {
         const to = this.tick - h.catchTick >= LIVE.passCooldown ? this.shiftReceiver(h, plan) : null;
@@ -182,6 +189,8 @@ export abstract class LivePlay extends LiveKicks {
       } else if (this.kickCall !== 'run' && (this.tick - h.catchTick >= LIVE.kickRunTicks || nearD < LIVE.engageM)) {
         this.pendingKick = this.planKick(h, this.kickCall, undefined, true);
         this.lock(h, 'kick', LIVE.kickLockTicks);
+        // A chasing side's chip (#651): he and the other half go after it.
+        if (this.kickCall === 'chip' && this.chaseOf(h.side, toLine) > 0) this.chaseChipChase(h);
         return;
       }
     }
@@ -193,7 +202,8 @@ export abstract class LivePlay extends LiveKicks {
       const held = this.tick - h.catchTick;
       const next = this.wideReceiver(h, shape);
       const crowded = nearD <= wide.pressureM || (next && this.receiverSpace(next, defenders) <= LIVE.pressureM);
-      if (crowded || h.decided || held > wide.waitTicks) this.phase.shape = null;
+      // Ball-watching (#1203): a link whose marker is caught out backs himself at the hole, as when crowded the shift is off.
+      if (crowded || h.decided || held > wide.waitTicks || this.lapseRun(h)) this.phase.shape = null;
       else if (held >= wide.handsTicks && next) {
         shape.openSide.receiving++;
         h.decided = true;
@@ -205,7 +215,7 @@ export abstract class LivePlay extends LiveKicks {
     // Engaged: decide once — shift it to a better option out the back, or
     // take the line on. Re-deciding every tick would pass out of every contact.
     // A Playmaker passes more and can find a man beyond the normal width.
-    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown) {
+    if (own && nearD < LIVE.engageM && !h.decided && this.tick - h.catchTick >= LIVE.passCooldown && !this.lapseRun(h)) {
       h.decided = true;
       const maker = traitBoost(h.traits, 'playmaker');
       const reach = MAX_LAT_M + (maker > 0 ? LIVE.cutOutPerLevelM * maker : 0) + (plan.width > 0 ? 3 : 0);
@@ -372,6 +382,8 @@ export abstract class LivePlay extends LiveKicks {
       if (this.rng.next() >= chance + pressure * GOAL_LINE_STAND.earlyKick) return 'run';
       return this.rng.next() < 0.6 ? 'grubber' : 'chip';
     }
+    // Chasing late (#651): no kicking it away for territory.
+    if (this.chaseOf(h.side, toLine) > 0) return 'run';
     const chance = on ? earlyKickChance(plan.earlyTerritory, this.lastTackleRead(h, toLine), false) : plan.earlyTerritory;
     if (chance <= 0 || this.rng.next() >= chance) return 'run';
     return (plan.kickBias.bomb ?? 1) > 1 && this.rng.next() < 0.4 ? 'bomb' : 'long';
@@ -386,9 +398,12 @@ export abstract class LivePlay extends LiveKicks {
    */
   private callLastPlay(toLine: number, plan: AttackPlan, h: Player): 'run' | 'pass' | KickChoice {
     let longBonus = 0;
+    // Chasing late (#651): keep the ball more, and a kick is never the long one.
+    const chase = this.chaseOf(h.side, toLine);
     if (LAST_TACKLE.on > 0) {
       const read = this.lastTackleRead(h, toLine);
-      const play = chooseLastPlay(lastTackleWeights(read), this.rng.next());
+      const w = lastTackleWeights(read);
+      const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
       if (play !== 'kick') return play;
       if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
     } else {
@@ -400,7 +415,51 @@ export abstract class LivePlay extends LiveKicks {
     const closeBombWeight = WING_BOMB.on > 0 && toLine <= CLOSE_ATTACK_KICK_M
       && this.wingBombTarget(h, 0.5, bombPeak(traitBoost(h.traits, 'bigBoot')))
       ? WING_BOMB.closeWeight + pressure * GOAL_LINE_STAND.cornerBombWeight : 0;
+    if (chase > 0) return chooseKick(toLine, this.rng.next(), { ...plan.kickBias, long: 0 }, closeBombWeight, 0, CHASE.lastChip * chase);
     return chooseKick(toLine, this.rng.next(), plan.kickBias, closeBombWeight, longBonus);
+  }
+
+  /**
+   * A chasing half's chip and chase (#651): one roll the first time he has
+   * the ball on this catch, `chase.chip` × the level; the same answer after.
+   * Only the halfback and five-eighth, and only while his side chases.
+   */
+  private chaseChip(h: Player, toLine: number): boolean {
+    if (h.slot !== KICKER && h.slot !== FIVE_EIGHTH) return false;
+    const i = this.indexOf(h);
+    const done = this.chaseRoll;
+    if (done && done.idx === i && done.catchTick === h.catchTick) return done.chip;
+    const chase = this.chaseOf(h.side, toLine);
+    if (chase <= 0) return false;
+    const chip = this.rng.next() < CHASE.chip * chase;
+    this.chaseRoll = { idx: i, catchTick: h.catchTick, chip };
+    return chip;
+  }
+
+  /** The chip is in the air for his side (#651): a defender under it, he or the other half may still take it (`chase.chipRegather`). */
+  private chaseChipChase(h: Player): void {
+    const mate = this.at(h.side, h.slot === KICKER ? FIVE_EIGHTH : KICKER);
+    this.playKick = { side: h.side, edge: CHASE.chipRegather, chasers: [this.indexOf(h), ...(this.onField(mate) ? [this.indexOf(mate)] : [])] };
+  }
+
+  /**
+   * Chasing late (#651): the moment a side goes into the chase it is said, in
+   * play or at a restart (not over a try or a goal), over its halfback. Said
+   * again only after it has stopped chasing (levelled, or in front).
+   */
+  protected watchChase(): void {
+    if (CHASE.on <= 0) return;
+    const k = this.phase.kind;
+    if (k !== 'play' && k !== 'tackle' && k !== 'ruck' && k !== 'restart' && k !== 'set-piece' && k !== 'scrum') return;
+    for (const side of ['home', 'away'] as const) {
+      const now = this.chaseOf(side, FIELD_LENGTH / 2) > 0;
+      if (now && !this.chasing[side]) {
+        const behind = this.points[other(side)] - this.points[side];
+        this.emit('chase', `${this.names[side]} are ${behind} behind and chasing it`, this.kicker(side));
+        this.events[this.events.length - 1]!.detail = String(behind);
+      }
+      this.chasing[side] = now;
+    }
   }
 
   /** What the kicker reads for the last-tackle call (#650): the zone, the style, the score and the clock, his boot, the edge's pace. */
@@ -534,19 +593,19 @@ export abstract class LivePlay extends LiveKicks {
           const to = kickTarget(h.body.pos, this.dir, fb.body.pos, this.rng.next(), boot);
           return { ...punt, to: controlAim(to, aim, kickTarget(h.body.pos, this.dir, fb.body.pos, 0, boot), kickTarget(h.body.pos, this.dir, fb.body.pos, 1, boot)), receiver: this.indexOf(fb), peak: 12, ...trait };
         }
-        // Territory (2d): from his own 40 on the last he may go for the 40/20; from deep, often for touch.
+        // Territory (2d): from behind his own marked 40 on the last he may go for the 40/20; from deep, often for touch.
         const toLine = this.toLine(h);
         const lever = traitBoost(h.traits, 'bigBoot') + traitBoost(h.traits, 'playmaker');
         // The coach's 40/20 call (#396) goes for it without the roll, as far as calls.fortyTwenty.reachM goes. It is only
         // offered in reach (fortyTwentyReach); if the last carry took him out of it, it falls short and is said as the
         // kick for touch it is (in reach: the shortest roll on, touchRollM, gets it inside their 20).
         if (this.lastPlay && this.callState[this.attacking].attack === 'forty-twenty') {
-          const land = Math.max(TOUCH.fortyTwentyLandM, toLine - CALLS.fortyTwenty.reachM * boot.dist);
-          const aim = land - TOUCH.touchRollM <= 20 ? '40-20' : 'touch';
+          const land = Math.max(lineM(TOUCH.fortyTwentyLandM), toLine - CALLS.fortyTwenty.reachM * boot.dist);
+          const aim = land - TOUCH.touchRollM <= lineM(FORTY_TWENTY_INTO_M) ? '40-20' : 'touch';
           return { ...punt, to: this.touchTarget(h, land, TOUCH.fortyTwentyInsideM, boot.acc * CALLS.fortyTwenty.scatter), receiver: this.indexOf(fb), peak: 11, aim, ...trait };
         }
-        if (FORTY_TWENTY_ENABLED && this.lastPlay && toLine >= FIELD_LENGTH - 40 && this.rng.next() < TOUCH.fortyTwenty + TOUCH.fortyTwentyTrait * lever) {
-          return { ...punt, to: this.touchTarget(h, TOUCH.fortyTwentyLandM, TOUCH.fortyTwentyInsideM, boot.acc * 0.6), receiver: this.indexOf(fb), peak: 11, aim: '40-20', ...trait };
+        if (FORTY_TWENTY_ENABLED && this.lastPlay && toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M) && this.rng.next() < TOUCH.fortyTwenty + TOUCH.fortyTwentyTrait * lever) {
+          return { ...punt, to: this.touchTarget(h, lineM(TOUCH.fortyTwentyLandM), TOUCH.fortyTwentyInsideM, boot.acc * 0.6), receiver: this.indexOf(fb), peak: 11, aim: '40-20', ...trait };
         }
         if (this.rng.next() < TOUCH.findTouch[zoneOf(toLine)]) {
           const land = Math.max(toLine - 32 * boot.dist, 12);

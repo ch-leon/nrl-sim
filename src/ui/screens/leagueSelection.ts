@@ -5,9 +5,11 @@ import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer'
 import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntry, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
 import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
+import { expiringPlayers } from '../../systems/cap';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
+import { reviewContractExpiry } from '../contractExpiry';
 import { button, closeModal, el, hintScroll, openModal } from '../dom';
 import { LEAGUE_TITLE_REWARDS, leagueTitleRewards, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
@@ -25,6 +27,10 @@ const STYLE_ID = 'nrl-league-selection-style';
 
 /** One preview dialog for the first entry and every annual entry. */
 export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLElement {
+  return showLeagueSelection(options);
+}
+
+function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: string, openingMessage = ''): HTMLElement {
   ensureStyles();
   const opener = document.activeElement;
   const title = el('h2', { attrs: { id: TITLE_ID } });
@@ -40,7 +46,6 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
   } }, el('header', { class: 'nrl-league-head' }, title, dismiss), choices, detail, footer);
 
   let snapshot = getState();
-  let selectedId: string | undefined;
   let selected: LeagueEntryPreview | undefined;
   let results = new Map<string, LeaguePreviewResult>();
   let previews: LeagueEntryPreview[] = [];
@@ -50,24 +55,33 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
 
   const confirm = button('Confirm league', () => {
     if (!content.isConnected || !selected?.eligible || confirming) return;
-    const { leagueId, previewKey } = selected;
-    confirming = true;
-    const result = confirmLeagueEntry({ leagueId, previewKey });
-    confirming = false;
-    if (result.ok) {
-      if (content.isConnected) closeModal();
-      options.onConfirmed?.(result.state);
+    const { leagueId, previewKey, phase, targetSeason } = selected;
+    const commit = (): void => {
+      confirming = true;
+      const result = confirmLeagueEntry({ leagueId, previewKey });
+      confirming = false;
+      if (result.ok) {
+        if (content.isConnected) closeModal();
+        options.onConfirmed?.(result.state);
+        return;
+      }
+      const message = result.reason === 'stale' ? `${result.message} Review the updated preview and confirm again.` : result.message;
+      if (!content.isConnected) {
+        showLeagueSelection(options, leagueId, message);
+      } else if (result.reason === 'stale' || result.reason === 'unavailable' || result.reason === 'locked') {
+        refresh(message);
+        if (!confirm.isConnected) dismiss.focus();
+      } else {
+        status.textContent = message;
+      }
+    };
+    const leaving = phase === 'next-season-choice' ? expiringPlayers(snapshot.squad, targetSeason) : [];
+    if (leaving.length) {
+      reviewContractExpiry(snapshot, leaving, commit,
+        () => showLeagueSelection(options, leagueId, 'The career changed. Review the updated preview and confirm again.'));
       return;
     }
-    if (result.reason === 'stale') {
-      refresh(`${result.message} Review the updated preview and confirm again.`);
-      if (!confirm.isConnected) dismiss.focus();
-    } else if (result.reason === 'unavailable' || result.reason === 'locked') {
-      refresh(result.message);
-      if (!confirm.isConnected) dismiss.focus();
-    } else {
-      status.textContent = result.message;
-    }
+    commit();
   }, { class: 'nrl-btn-primary' });
   confirm.setAttribute('data-nrl-league-confirm', '');
   confirm.setAttribute('aria-describedby', STATUS_ID);
@@ -180,12 +194,12 @@ export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLE
     }
   });
 
-  refresh();
+  refresh(openingMessage);
   const target = previews.find(p => p.leagueId === options.invitationLeagueId && p.eligible
     && p.phase === 'next-season-choice' && p.evidence?.season === snapshot.season);
   const current = previews.find(p => p.leagueId === target?.currentLeagueId);
   const prize = snapshot.history.find(h => h.season === snapshot.season)?.league?.titlePrize;
-  if (target && current && prize) {
+  if (!openingMessage && target && current && prize) {
     inviting = true;
     content.setAttribute('data-nrl-league-invitation', '');
     title.textContent = `The ${target.leagueName} would like you to join us next season`;
@@ -263,6 +277,9 @@ function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: 
   const grid = el('div', { class: 'nrl-league-grid' }, formatPanel(preview), fieldPanel(preview, state, clubName));
   if (financials) grid.append(financePanel(financials, !preview.eligible));
   grid.append(rewardPanel(state, preview, unlock));
+  if (preview.championsSeries) grid.prepend(panel('Champions Series invitation', 'champions-series',
+    el('p', { text: `Confirm Premier to play ${preview.championsSeries.rivalName} in a preseason best-of-three.` }),
+    el('p', { text: 'Week 1 at home, Week 3 away, and Week 4 at home if needed. Trial payments still arrive in Weeks 1 and 4.' })));
   if (movements.length) grid.append(movementPanel(movements, clubName, leagueName));
   detail.append(grid);
 }
@@ -303,7 +320,7 @@ function formatPanel(preview: LeagueEntryPreview): HTMLElement {
     line(lineup.onField === 9 ? 'Nines' : 'Match format', `${lineup.onField} a side · ${matchRules.halfMinutes}-minute halves`),
     line('Field', `${fieldIds.length} clubs`),
     line('Calendar', weekRanges(slots.map(slot => slot.id))),
-    line('Trials', weekRanges(trialSlots)),
+    preview.championsSeries ? line('Champions Series', 'Weeks 1, 3 and 4 if needed') : line('Trials', weekRanges(trialSlots)),
     ...(format.kind === 'league' ? [line('Finals field', format.finalsSize ? `Top ${format.finalsSize} clubs` : 'No finals')] : []),
     ...definition.stages.map(stage => line(
       stage.kind === 'league' ? `${stage.rounds} regular rounds` : `${stage.name} · ${stage.rounds} ${stage.rounds === 1 ? 'round' : 'rounds'}`,

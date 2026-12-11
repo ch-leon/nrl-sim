@@ -25,7 +25,7 @@ No new injury rolls, sponsor mechanics, gear or cap changes are included.
 
 The [complete product contract](../specs/individual-challenges.md),
 [engine and measured tuning](../specs/individual-challenge-engine.md) and
-[readable Notion companion](https://app.notion.com/p/41d0870d4c44813888c3c05c3b8ad833)
+[readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md)
 contain the exact controls, opponent profiles, dates, rewards and recovery rules.
 
 ## Checkpoint and migration evidence
@@ -125,7 +125,7 @@ retry/saving states. The middle remains scrollable and absorbs spacing changes;
 the header and footer stay anchored. Browser checks assert the original aimed
 point still hits the intended control after reserve changes before completing
 the real booking, result and return commands. Release receipts belong in the
-follow-up PR and the readable Notion guide.
+follow-up PR and the [readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md).
 
 ## Reproduce
 

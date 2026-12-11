@@ -5,7 +5,7 @@ Version 1 structural contract, 11 November 2026; product reconciliation added
 [#569](https://github.com/ch-leon/nrl-sim/issues/569), under
 [#323](https://github.com/ch-leon/nrl-sim/issues/323). Product intent and the open
 event catalogue live in the
-[Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0).
+[career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md).
 This file owns the implementation boundaries and prototype configuration. The
 selectable League career shipped on 18 November through [PR #719](https://github.com/ch-leon/nrl-sim/pull/719).
 See the [league release evidence](../status/2026-11-league-selection.md). The normal
@@ -97,7 +97,8 @@ second career store, remote service dependency or generic application framework.
 | #574 | Frozen season review, league unlock/selection and integrated rollover (issue scope reconciled 17 November) | #571/#572/#573 plus #557/#558/#545. No second ageing/board cycle. |
 | #576/#577 | Reward ledger, earned-cap entitlement | #559 for fixture cash; #557/#560 for the shared annual cap. |
 | #578 | Competition/history views | Its recorded sporting/finance dependencies; follow existing UI conventions and supplied mockups. |
-| #579/#580/#581 | Shield, youth festival, later title series | Their recorded prerequisites; do not enable incomplete event rules. |
+| #579/#580 | Shield and youth festival | Separate proposals with their own prerequisites. |
+| #581 | Champions Series | Premier title and Premier re-entry with Card Week off. |
 | #582 | Foundation release proof | Progression #547, finance #562 and the foundation implementation. |
 
 Structural work may proceed while financial tuning is pending. Money, contract
@@ -243,12 +244,11 @@ exact allocation, cap and persistence invariants.
 
 | Slots | Role | Fixtures per participating club |
 | --- | --- | --- |
-| 1, 4 | Trials; later replaced by a selected preseason event | 2 initially |
-| 2, 3 | Preparation/rest; available to the later youth group stage | 0 initially |
+| 1, 4 | Trials, or Champions Series Game 1 and conditional Game 3 for its entrants | Normal trial field or Series draw |
+| 2, 3 | Preparation/rest, with Champions Series Game 2 in Week 3 | Series entrants only in Week 3 |
 | 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 22, 23 | League rounds 1–14 | 14 |
 | 7, 10, 13, 16, 19 | Open Cup opening round through final | 0–5 |
 | 24, 25 | Division semi-finals, grand final | 0–2 |
-| 26–28 | Later Champions Series only | 0–3; stop on two wins |
 
 The normal Open Cup implementation uses these saved cup windows for both player
 and AI participation. Declining or missing registration leaves the player free
@@ -324,6 +324,14 @@ The [entry plan](../plans/2026-11-18-open-cup-entry.md),
 [evidence record](../status/2026-11-open-cup.md) track implementation and release.
 Future rebalancing must preserve supported saved prize-table versions.
 
+### Champions Series
+
+Approved 11 December 2026 in [#581](https://github.com/ch-leon/nrl-sim/issues/581). A Premier finals title in a League career with Card Week off earns an invitation for the next preseason. Name the strongest other club in the title-season Premier field using its saved squad rating at entry preview. Use the finished regular ladder to break a rating tie. Confirming Premier in the annual chooser accepts the invitation and freezes that matchup before ageing or transfers. Stepping down declines it and keeps permanent Premier access. A later Premier title earns another try.
+
+After the normal rollover, play Game 1 at home in Week 1, Game 2 away in Week 3 and Game 3 at home in Week 4 if the series is level. Week 2 is free and Week 4 is free after a sweep. All other Premier clubs retain two trials and the other divisions retain their draws. The regular season opens in Week 5 and the year closes at Week 25. Use bounded golden point and the saved seeded draw order if still level.
+
+Played Games 1 and 2 earn the normal trial payment for both clubs, in Weeks 1 and 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award. [#823](https://github.com/ch-leon/nrl-sim/issues/823) owns completion, scoring and Keep Playing.
+
 The first cut retains existing Nines lineup/injury rules. Reject ineligible
 rosters before match construction; do not use the cheap rival generator to
 manufacture missing actual players. The later Rising Stars event registers 13 fit
@@ -336,7 +344,7 @@ exceptions and free withdrawal are explicit. An all-youth squad is legal.
 | Open Cup | Initial test policy: played wins 1M / 1M / 2M / 3M / 5M; +1 reputation per win, +2 more and the registered-squad honour for a played-final title | Normal entry, atomic #576 settlement and receipt-backed presentation implemented in PR #736; release gates in the evidence record. No cap entitlement or special XP reward. |
 | Sponsor Shield | First title +5% annual base-cap capacity; repeated titles cash/honours | #557/#560/#577; next-season activation, unique club-career reward key. Proposed earned limit 10%; no automatic second 5%. |
 | Rising Stars | Academy-labelled cash, scout report on a real unsigned prospect | #539/#544/#545 and #580; no gifted superstar or raised ceiling. |
-| Champions Series | Published played-game cash, title/finalist cash and honour | #581 later; no award for unplayed third game or a missing opponent. |
+| Champions Series | Winner banner in History | [#581](https://github.com/ch-leon/nrl-sim/issues/581) uses the two existing ordinary trial payments. |
 
 Ordinary fixture income and extra prize income are different award kinds.
 Neutral gate allocation and the division basis of M use the saved FIN-04 promise;
@@ -376,7 +384,7 @@ replays cannot repeat annual effects. Existing entitlement ownership is preserve
 but no new prize entitlement is enabled. AI allocations use the saved policy above.
 Classic and isolated unmarked developer careers retain their separate paths. Every later hook reads a documented completed-season or
 new-season view; do not rely on whichever state a previous hook happened to
-overwrite. The optional title series must finish or terminate before this runs.
+overwrite. The Champions Series is drawn after the normal rollover when the coach accepts the Premier invitation.
 
 Keep player IDs and history across club moves. A cancelled/failed sale changes
 nothing; an actual sale needs a recorded buyer, fee, available funds and cap

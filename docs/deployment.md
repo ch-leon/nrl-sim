@@ -1,7 +1,7 @@
 # Deployment: dev and prod
 
-**Where it stands (9 Dec 2026):** dev is live. No release tag has been pushed yet, so prod
-(https://nrl-sim.pages.dev) is still empty. The first release, `v1.0.0`, is cut when Leon
+**Where it stands (11 Dec 2026):** dev is live. No release tag has been pushed yet, so prod
+(https://play.straightcooked.com, also https://nrl-sim.pages.dev) is still empty. The first release, `v1.0.0`, is cut when Leon
 says a build is locked in; until then nobody tags.
 
 The web game has two Cloudflare Pages sites, both fed from GitHub Actions by Direct Upload
@@ -9,7 +9,7 @@ The web game has two Cloudflare Pages sites, both fed from GitHub Actions by Dir
 
 | | Dev | Prod |
 |---|---|---|
-| Address | https://nrl-sim-dev.pages.dev | https://nrl-sim.pages.dev |
+| Address | https://nrl-sim-dev.pages.dev | https://play.straightcooked.com (also https://nrl-sim.pages.dev) |
 | Cloudflare Pages project | `nrl-sim-dev` | `nrl-sim` |
 | Updates when | every push to `main` (every merged PR) | a release tag `vX.Y.Z` is pushed, or Leon runs it by hand |
 | Workflow | `.github/workflows/deploy-dev.yml` | `.github/workflows/deploy-prod.yml` |
@@ -18,14 +18,22 @@ The web game has two Cloudflare Pages sites, both fed from GitHub Actions by Dir
 
 Both are built with base `/` (each site is served from the root of its own address).
 
-The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of them:
+The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle):
 
 - `pages.yml` publishes `main` to https://ch-leon.github.io/nrl-sim/ (base `/nrl-sim/`),
   the original play-test address, on every push to `main` or a manual run.
-- `android-apk.yml` builds the sideloadable Android test APK, "NRL Sim (Test)"
-  (`au.supercooked.nrlsim.test`), debug-signed, and attaches it to the
+- `android-apk.yml` builds the sideloadable Android test APK, "Big Coach (Test)"
+  (`au.straightcooked.bigrugbycoach.test`), debug-signed, and attaches it to the
   `android-test-latest` pre-release on every push to `main` or a manual run
-  (docs/android-test-build.md).
+  (docs/android-test-build.md). On pull requests it runs only when the Android side
+  changes (`android/**`, `capacitor.config.ts`, `android-apk.yml`, `android-aab.yml`), and
+  then also checks the unsigned Play bundle builds; game-only PRs skip it.
+- `android-aab.yml` builds the Play Store App Bundle (`au.straightcooked.bigrugbycoach`),
+  signed with the upload key from the repo secrets `ANDROID_UPLOAD_*`, and uploads it as
+  the `nrl-sim-play-aab` artifact for the Play Console closed test (#940,
+  docs/android-test-build.md). It runs only when asked: by hand (Actions → "Android release
+  bundle (Play)" → Run workflow) or on a `vX.Y.Z` release tag, which builds the tagged
+  commit with versionName set from the tag. It no longer runs on every push to `main`.
 
 ## What a prod build switches off
 
@@ -43,6 +51,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
+   Check `public/privacy.html` still reads right (contact: support@straightcooked.com).
    Add this version's [changelog entry](#release-notes) on `main` before tagging. Match
    the tag to the web, Android and iOS marketing versions and review the exported store text.
 2. Tag it and push the tag:
@@ -64,7 +73,8 @@ Version numbers: `v1.0.0` for the first launch; bump the last number for fixes (
 the middle one for new features (`v1.1.0`). Tags must be plain `vX.Y.Z`: a suffixed tag
 such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates on dev).
 
-Tagging the web release does not build or publish the store apps; those are their own
+Tagging also builds the signed Play bundle (`android-aab.yml`, versionName from the tag) as a
+run artifact; uploading it to Play is still done by hand, and the iPhone app is its own
 process (docs/android-test-build.md, docs/ios-test-build.md).
 
 ## Release notes
@@ -112,6 +122,8 @@ Prod, after pushing a tag:
   the tag as its message and the tag's commit.
 - https://nrl-sim.pages.dev loads the new build (an installed copy shows the update bar
   first), and five taps on the title logo do nothing: Developer settings are off.
+- Actions > **Android release bundle (Play)** has a green run for the tag, with the
+  `nrl-sim-play-aab` artifact to upload to Play if this release goes to the store too.
 - Update the **Where it stands** line at the top of this page with the new version.
 
 ## Rolling back
@@ -149,19 +161,85 @@ loads it into a free slot.
   on that account) and `CLOUDFLARE_ACCOUNT_ID`. If the token is ever revoked or expires,
   make a new one with the same single permission and replace the secret
   (`gh secret set CLOUDFLARE_API_TOKEN --repo ch-leon/nrl-sim`).
-- No custom domain yet. When there is one, add it to the `nrl-sim` project in Cloudflare
-  (Custom domains); the workflows don't change. Note that a new address starts with empty
-  saves, as above.
+- `POSTHOG_PROJECT_TOKEN`: the PostHog public project token (`phc_…`), see Analytics below.
+  It is public by design (it ships inside the game), so it is not a risk, but it lives in the
+  repo secrets so a new project is one command: `gh secret set POSTHOG_PROJECT_TOKEN --repo ch-leon/nrl-sim`.
+
+## Custom domain: play.straightcooked.com
+
+Prod's own address is https://play.straightcooked.com (11 Dec 2026). It is a custom domain on
+the `nrl-sim` Pages project, with a proxied DNS record `play` (CNAME to `nrl-sim.pages.dev`) in
+the `straightcooked.com` zone, which is in the same Cloudflare account. Nothing else in that
+zone was touched: the studio's marketing site on `straightcooked.com` and `www` is a separate
+site. The workflows don't change (they deploy to the project, and Cloudflare serves the project
+on both addresses). `nrl-sim.pages.dev` keeps working.
+
+- The game needs base `/` there, and prod is built with it already (no `BASE_PATH`), so there
+  is nothing to configure. The web manifest and service worker use relative paths and the
+  game has no canonical URL tag, so no code or file mentions the address, except the privacy
+  link the Android app opens (`src/ui/privacyLink.ts`).
+- Dev stays on `nrl-sim-dev.pages.dev` and github.io on its own address.
+- A new address starts with empty saves (see above). Prod has no players yet, so nothing is lost.
+- Prod is empty until the first release tag, so the address shows nothing until then.
+
+## Analytics (PostHog EU, anonymous)
+
+The game sends a short list of anonymous events (src/analytics/events.ts) to PostHog's EU
+cloud: project "Big Coach - Rugby League" (id 339394, EU, cookieless counting on, IPs
+discarded). The behaviour is in `src/analytics/` (#450): cookieless, no accounts or person
+profiles, no free text or names, off for Do Not Track and Global Privacy Control, and off
+on the match lab, Developer settings sessions, automated browsers and without a key. Without
+`VITE_POSTHOG_KEY` (a build with no secret, a fork's PR, local work) analytics is simply off
+and nothing breaks.
+
+Which builds send, and how they are tagged. Every event carries `app_env` (src/analytics/appEnv.ts),
+stamped by the workflow through `VITE_APP_ENV`, plus `platform` (`web` or `android`) and
+`app_build`:
+
+| Build | Workflow | `app_env` | Real players? |
+|---|---|---|---|
+| Prod web, https://play.straightcooked.com | `deploy-prod.yml` | `prod` | yes |
+| Play Store app (the signed bundle) | `android-aab.yml` | `android-play` | yes |
+| Dev web, https://nrl-sim-dev.pages.dev | `deploy-dev.yml` | `dev` | no, testers |
+| github.io play-test | `pages.yml` | `pages` | no, testers |
+| Sideloaded test APK | `android-apk.yml` | `android-test` | no, testers |
+| Anything built by hand | none | `local` | no |
+
+Test traffic goes to the same PostHog project on purpose: one place to look, and it shows the
+analytics works before launch. Filter it out with `app_env` is one of `prod` and
+`android-play`. (A session with a Developer settings override switched on sends nothing, and the
+automated test runs send nothing.) Note that `android-play` is every build of the Play Store
+app, closed-testing testers included, until the app goes public: tell testers apart by
+`app_build` (the build date) or by date. CI builds (`ci.yml`) have no key, so they send nothing.
+
+To change the key, replace the secret; the next build of each workflow picks it up. PostHog is
+configured to count visitors with its stateless daily hash (project setting "cookieless
+server hash mode"); if that setting is switched off, PostHog drops the game's events.
+
+## Privacy policy
+
+`public/privacy.html` is the game's privacy page (#455), served at the root of every web
+address: https://play.straightcooked.com/privacy, https://nrl-sim-dev.pages.dev/privacy and
+https://ch-leon.github.io/nrl-sim/privacy.html. That is the address to give Google Play
+Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy, which
+exists once the first release tag is pushed; until then use https://nrl-sim-dev.pages.dev/privacy
+if a store form needs a working address). The privacy contact is support@straightcooked.com, a
+Cloudflare Email Routing address on the straightcooked.com zone that forwards to Leon's own inbox
+(the destination is set in Cloudflare only and never written in the repo).
+The apps have no analytics opt-out switch yet (the page says so); the web build honours Do Not
+Track and Global Privacy Control.
+If the analytics changes (a new event, a new service, push, sign-up, paid features), update
+that page in the same PR, and the studio's own privacy page on straightcooked.com.
 
 ## Store apps for launch (not started)
 
 Prod covers the web game only. Real Android and iOS apps need, first:
 
-- the final app name and app id, settled for both platforms. The test builds stay as they
-  are until then: Android is "NRL Sim (Test)" (`au.supercooked.nrlsim.test`), iOS is
-  "Big Coach" (`au.com.supercooked.bigrugbycoach.dev`), and docs/ios-test-build.md already
-  proposes `au.com.supercooked.bigrugbycoach` as the real iOS id;
-- an Android release signing key, kept as repo secrets (the test APK uses the debug key);
+- the final app name and app id. Android is settled: "Big Coach"
+  (`au.straightcooked.bigrugbycoach`, #940; the debug test APK is "Big Coach (Test)").
+  iOS is still "Big Coach" (`au.com.supercooked.bigrugbycoach.dev`) on the free team, and
+  docs/ios-test-build.md proposes `au.com.supercooked.bigrugbycoach` as the real iOS id;
+- the Android upload key is done (#940): repo secrets `ANDROID_UPLOAD_*`, used by `android-aab.yml` (the test APK still uses the debug key);
 - a paid Apple Developer account (the iOS test build uses a free team, docs/ios-test-build.md);
 - a Google Play developer account on a non-personal Google account, ideally under Leon's ABN.
 

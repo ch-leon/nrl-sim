@@ -115,6 +115,7 @@ export abstract class LivePenalties extends LiveRestarts {
       siren: this.siren,
       margin: this.points[award] - this.points[offender],
       captain: this.captain[award],
+      ...(this.chaseOf(award, this.toLineFor(award, mark)) > 0 ? { chasing: true } : {}),
     });
     if (this.siren && choice !== 'goal') {
       this.endHalf();

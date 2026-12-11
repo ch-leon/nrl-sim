@@ -35,8 +35,8 @@ describe('applying the field experiment', () => {
     d.reload = () => { order.push('reload'); expect(fieldLengthPreference()).toBe(length); };
     expect(applyFieldLength(length, d)).toEqual({ ok: true });
     expect(order).toEqual(['save', 'persist', 'reload']);
-    // The 80m default is left out of storage; 100m and 60m are stored.
-    expect(JSON.parse(stored.get(LABS_KEY)!).fieldLength ?? 80).toBe(length);
+    // The 60m default is left out of storage; 100m and 80m are stored.
+    expect(JSON.parse(stored.get(LABS_KEY)!).fieldLength ?? 60).toBe(length);
   });
 
   it.each(['held', 'parked', 'resumable', 'advancing', 'matchScene'] as const)('rechecks %s at Apply time before any mutation', (busy) => {
@@ -47,17 +47,17 @@ describe('applying the field experiment', () => {
     expect(d.save).not.toHaveBeenCalled();
     expect(d.persist).not.toHaveBeenCalled();
     expect(d.reload).not.toHaveBeenCalled();
-    expect(fieldLengthPreference()).toBe(80);
+    expect(fieldLengthPreference()).toBe(60);
   });
 
   it('keeps the current field when the latest career progress cannot save', () => {
     const d = deps();
     d.save = () => false;
     d.persist = vi.fn(setFieldLengthPreference);
-    expect(applyFieldLength(60, d)).toMatchObject({ ok: false, why: expect.stringMatching(/didn't save/) });
+    expect(applyFieldLength(80, d)).toMatchObject({ ok: false, why: expect.stringMatching(/didn't save/) });
     expect(d.persist).not.toHaveBeenCalled();
     expect(d.reload).not.toHaveBeenCalled();
-    expect(fieldLengthPreference()).toBe(80);
+    expect(fieldLengthPreference()).toBe(60);
   });
 
   it.each(['throws', 'ignores'] as const)('reports a storage write that %s without reloading or changing the choice', (failure) => {
@@ -65,7 +65,7 @@ describe('applying the field experiment', () => {
     localStorage.setItem = () => { if (failure === 'throws') throw new Error('quota'); };
     expect(applyFieldLength(100, d)).toMatchObject({ ok: false, why: expect.stringMatching(/couldn't be saved/) });
     expect(d.reload).not.toHaveBeenCalled();
-    expect(fieldLengthPreference()).toBe(80);
+    expect(fieldLengthPreference()).toBe(60);
   });
 
   it('the actual Apply action persists the field preference from the title', () => {
@@ -99,7 +99,7 @@ describe('applying the field experiment', () => {
     const before = stored.get(slotKey(1));
     const write = vi.spyOn(localStorage, 'setItem');
     vi.stubGlobal('location', { search: '', reload: vi.fn() });
-    expect(applyFieldLength(60)).toEqual({ ok: true });
+    expect(applyFieldLength(80)).toEqual({ ok: true });
     expect(stored.get(slotKey(1))).toBe(before);
     expect(write.mock.calls.filter(([key]) => key === slotKey(1))).toEqual([]);
     write.mockRestore();
@@ -110,7 +110,7 @@ describe('applying the field experiment', () => {
     vi.stubGlobal('location', { search: '', reload });
     setMatchSceneProbe(() => true);
     expect(applyFieldLength(100)).toMatchObject({ ok: false, why: expect.stringMatching(/Finish the match/) });
-    expect(fieldLengthPreference()).toBe(80);
+    expect(fieldLengthPreference()).toBe(60);
     expect(stored.has(LABS_KEY)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ const resetDeps = (activeLength = 100, inTest = false): FieldResetDeps => ({
   ...deps(), activeLength, inTest, reset: vi.fn((): SwitchResult => ({ ok: true })),
 });
 describe('Reset all with a non-default frozen field', () => {
-  it.each([100, 60] as const)('saves progress and verifies the default before resetting and reloading from %sm', activeLength => {
+  it.each([100, 80] as const)('saves progress and verifies the default before resetting and reloading from %sm', activeLength => {
     setFieldLengthPreference(activeLength);
     const d = resetDeps(activeLength);
     const order: string[] = [];
@@ -136,8 +136,8 @@ describe('Reset all with a non-default frozen field', () => {
     d.reset = () => { order.push('reset'); return { ok: true }; };
     d.reload = () => { order.push('reload'); };
     expect(resetFieldSelection(d)).toEqual({ ok: true });
-    expect(order).toEqual(['save', 'persist-80', 'reset', 'reload']);
-    expect(fieldLengthPreference()).toBe(80);
+    expect(order).toEqual(['save', 'persist-60', 'reset', 'reload']);
+    expect(fieldLengthPreference()).toBe(60);
   });
 
   it.each(['held', 'parked', 'resumable', 'advancing', 'matchScene'] as const)('refuses during %s without clearing any switches', busy => {
@@ -167,14 +167,14 @@ describe('Reset all with a non-default frozen field', () => {
     expect(d.reload).not.toHaveBeenCalled();
   });
 
-  it.each([100, 60] as const)('restores the previous %sm choice when the career reset refuses', activeLength => {
+  it.each([100, 80] as const)('restores the previous %sm choice when the career reset refuses', activeLength => {
     setFieldLengthPreference(activeLength);
     const d = resetDeps(activeLength);
     const writes: number[] = [];
     d.persist = length => { writes.push(length); return setFieldLengthPreference(length); };
     d.reset = () => ({ ok: false, why: 'A match is waiting to resume.' });
     expect(resetFieldSelection(d)).toEqual({ ok: false, why: 'A match is waiting to resume.' });
-    expect(writes).toEqual([80, activeLength]);
+    expect(writes).toEqual([60, activeLength]);
     expect(fieldLengthPreference()).toBe(activeLength);
     expect(JSON.parse(stored.get(LABS_KEY)!).fieldLength).toBe(activeLength);
     expect(d.reload).not.toHaveBeenCalled();
@@ -186,26 +186,26 @@ describe('Reset all with a non-default frozen field', () => {
     const writes: number[] = [];
     d.persist = length => {
       writes.push(length);
-      return length === 80 ? setFieldLengthPreference(length) : false;
+      return length === 60 ? setFieldLengthPreference(length) : false;
     };
     d.reset = () => ({ ok: false, why: 'A match is waiting to resume.' });
     const result = resetFieldSelection(d);
-    expect(result).toMatchObject({ ok: false, why: expect.stringMatching(/saved field choice may have changed to 80m/i) });
+    expect(result).toMatchObject({ ok: false, why: expect.stringMatching(/saved field choice may have changed to 60m/i) });
     if (!result.ok) expect(result.why).toMatch(/reapply.*before reloading/i);
-    expect(writes).toEqual([80, 100]);
-    expect(fieldLengthPreference()).toBe(80);
+    expect(writes).toEqual([60, 100]);
+    expect(fieldLengthPreference()).toBe(60);
     expect(d.reload).not.toHaveBeenCalled();
   });
 
   it('uses the playtest reset’s existing reload once', () => {
-    const d = resetDeps(60, true);
+    const d = resetDeps(80, true);
     expect(resetFieldSelection(d)).toEqual({ ok: true });
     expect(d.reset).toHaveBeenCalledOnce();
     expect(d.reload).not.toHaveBeenCalled();
   });
 
-  it('leaves the ordinary reset on the 80m default intact', () => {
-    const d = resetDeps(80);
+  it('leaves the ordinary reset on the 60m default intact', () => {
+    const d = resetDeps(60);
     expect(resetFieldSelection(d)).toEqual({ ok: true });
     expect(d.save).not.toHaveBeenCalled();
     expect(d.reset).toHaveBeenCalledOnce();

@@ -70,6 +70,12 @@ out for the default, so a value saved before the change with no `fieldLength`
 (the old 100m default) now reads as 80m; a stored 80 reads as the default and a
 stored 60 stays. Choosing 100m stores `fieldLength: 100`. Reset all returns to 80m.
 
+Leon, 10 Dec 2026: 60m is the default field (it was 80m), with the marked lines
+scaled to it so the 40/20 is on. A value with no `fieldLength` (never chose, or
+chose 80m while it was the default, which stored nothing) now reads as 60m; a
+stored 100 or 80 stays, and a stored 60 reads as the default. Choosing 80m now stores
+`fieldLength: 80`. Reset all returns to 60m.
+
 ## The page
 
 | Part | What it does | When it applies |
@@ -129,7 +135,7 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
 ## Marker contract (analytics and anything else that must leave testing out)
 
 - Analytics stays off when `?labs=1` is in the URL, or when a developer
-  override, experiment, non-default field (100m or 60m) or playtest career is actually on
+  override, experiment, non-default field (100m or 80m) or playtest career is actually on
   (`labsBlocksAnalytics` in `src/labs/flags.ts`, read by `src/analytics/index.ts`,
   reason `labs`). A playtest career counts even after the page is hidden.
   Seeing Developer settings because the build switch is on does not turn

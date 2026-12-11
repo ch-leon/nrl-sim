@@ -30,10 +30,12 @@ import { KICKOFF } from './kickoff';
 import { KICK_CONTEST } from './kickContest';
 import { KICK_RETURN } from './live/kickReturn';
 import { LAST_TACKLE, SECOND_KICKER } from './lastTackle';
+import { CHASE } from './chase';
 import { LONG_KICK, WING_BOMB } from './tactics';
 import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
+import { LAPSE } from './lapse';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';
 import { DIFFICULTIES, DIFFICULTY } from '../../config';
@@ -76,6 +78,7 @@ export const KNOBS = {
   heldUp: HELD_UP,
   goalLineStand: GOAL_LINE_STAND,
   cornerCover: CORNER_COVER,
+  lapse: LAPSE,
   traits: TRAIT_PTS,
   edge: EDGE_COST,
   presets: PRESET_TABLES,
@@ -94,6 +97,7 @@ export const KNOBS = {
   kickReturn: KICK_RETURN,
   lastTackle: LAST_TACKLE,
   secondKicker: SECOND_KICKER,
+  chase: CHASE,
   longKick: LONG_KICK,
   wingBomb: WING_BOMB,
   breaks: BREAKS,

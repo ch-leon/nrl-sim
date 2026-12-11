@@ -15,7 +15,8 @@ describe('release changelog', () => {
     const lock = JSON.parse(readRepo('package-lock.json'));
     expect(lock.version).toBe(APP_VERSION);
     expect(lock.packages[''].version).toBe(APP_VERSION);
-    const android = [...readRepo('android/app/build.gradle').matchAll(/^\s*versionName\s+"([^"]+)"/gm)].map((m) => m[1]);
+    // Play builds take the tag from CI (ANDROID_VERSION_NAME); the gradle fallback is what a local or test-APK build shows.
+    const android = [...readRepo('android/app/build.gradle').matchAll(/ANDROID_VERSION_NAME'\)\s*\?:\s*'([^']+)'/g)].map((m) => m[1]);
     const ios = [...readRepo('ios/App/App.xcodeproj/project.pbxproj').matchAll(/^\s*MARKETING_VERSION = ([^;]+);/gm)].map((m) => m[1]);
     expect([...new Set(android)]).toEqual([APP_VERSION]);
     expect([...new Set(ios)]).toEqual([APP_VERSION]);

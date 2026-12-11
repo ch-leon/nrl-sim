@@ -90,7 +90,8 @@ describe('interchanges in the live sim', () => {
     }
     return { events, lateLegs: sum / n };
   }
-  const seeds = [1, 2, 3];
+  // Thirty seeds: three (the old list) were lucky. Over 30 the rotating side ends about 0.07 above the same side without a bench, with ball-watching off or on (engine revision 32), so the line is 0.05, not 0.08.
+  const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
   const on: Game[] = [];
   const off: Game[] = [];
   beforeAll(() => {
@@ -103,7 +104,7 @@ describe('interchanges in the live sim', () => {
 
   it('a side that rotates finishes on better legs than the same side without a bench', () => {
     const mean = (gs: Game[]): number => gs.reduce((a, g) => a + g.lateLegs, 0) / gs.length;
-    expect(mean(on)).toBeGreaterThan(mean(off) + 0.08);
+    expect(mean(on)).toBeGreaterThan(mean(off) + 0.05);
     // Without a rotation the coach only takes off a man hurt in a big hit (2f).
     for (const g of off) expect(g.events.some((x) => x.e.kind === 'interchange' && x.e.side === 'home' && !x.e.text.includes('the injured'))).toBe(false);
   });

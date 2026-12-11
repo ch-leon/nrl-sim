@@ -1,5 +1,7 @@
 # Career progression, competitions and rewards
 
+The [approved 11 December decision](../specs/career-competitions.md#champions-series) supersedes this plan's post-finals Champions Series and cash proposal. The remaining text records the November plan.
+
 ## Current plan — reconciled 20 November 2026
 
 **Event discovery follow-up:** Leon missed the Showground entry window. Add a
@@ -9,7 +11,7 @@ Camp, Open Cup and both Big Mick editions. Existing dates and rewards stay intac
 missed windows show their next season rather than reopening. See
 [#751](https://github.com/ch-leon/nrl-sim/issues/751) and the
 [implementation plan](2026-11-20-event-reminders.md). Release/checker evidence
-belongs in the delivery PR and the readable Notion guide.
+belongs in the delivery PR and the [rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md).
 
 Leon approved a broader, playful career: **choose an eligible league each season,
 win to unlock harder leagues, and send players to optional cups, events and
@@ -20,8 +22,8 @@ include watching and coaching. Gear is a later expansion.
 The [v0.2 product design](../specs/career-opportunities.md) specifies the agreed
 experience, working catalogue, operational rules, implementation gates and
 acceptance criteria. The existing
-[Notion specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
-remains the canonical product record. The
+[career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md)
+records the product intent and original implementation scope. The
 [technical contract](../specs/career-competitions.md) records how this changes the
 earlier structural prototype; [delivery evidence](../status/2026-11-career.md)
 distinguishes that prototype from shipped features and the work still required.
@@ -42,7 +44,7 @@ testing. [Big Mick's Break the Line](../specs/individual-challenges.md) is now i
 as the next release candidate: three carry/defend duels, saved coaching choices and
 animation, Week 6 Showground and Week 14 Invitational, real club cover, personal
 honours and cash/XP on return. [Verification](../status/2026-11-individual-challenges.md)
-and the [readable Notion rules](https://app.notion.com/p/41d0870d4c44813888c3c05c3b8ad833)
+and the [readable rules guide](../project/records/product-documents/big-micks-break-the-line-rules-coaching-and-rewards.md)
 track mechanics and delivery. Other assignment families, formats and gear remain separate slices.
 
 ### Changes that govern future implementation
@@ -133,9 +135,8 @@ the local browser proof and required CI/QA gates; the PR records final release r
 ## Historical specification and delivery context — 10–11 November
 
 This file preserves the original 10 November concept. It was developed into the
-canonical [Notion implementation specification](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0)
-on 11 November 2026, filed under NRL Sim HQ → Specs & Decisions with the NRL Sim
-project relation. The spec is **In review**; its numerical defaults are proposals.
+[implementation specification](../project/records/product-documents/career-progression-competitions-and-rewards.md)
+on 11 November 2026. The spec is **In review**; its numerical defaults are proposals.
 
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) now links 14 scoped
 delivery issues, with [#569](https://github.com/ch-leon/nrl-sim/issues/569) as the
@@ -143,9 +144,9 @@ starting contract/calibration task. The first outcome is a league-and-cup career
 Sponsor Shield and Rising Stars follow, with a Champions Series later and an open
 expansion catalogue. No game implementation is claimed by this planning update.
 
-The subsequent [finance direction](https://app.notion.com/p/4140870d4c448148b6b5c6a940d1cae6)
+The subsequent [finance direction](../project/records/product-documents/simplified-finances-and-salary-cap-progression.md)
 uses **annual cap commitments, with no salary cash deductions**. The approved
-[player progression direction](https://app.notion.com/p/4130870d4c4481b4887feaad70fe35d8)
+[player progression direction](../project/records/product-documents/player-progression-stars-potential-and-xp.md)
 supports new careers and older-save restart/export handling. These supersede the
 weekly-salary examples and migration recommendation in the historical text below.
 Use the v0.2 design above and current finance/progression contracts when executing;

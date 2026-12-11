@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, toFieldPt } from '../../src/match/core/field';
+import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, lineM, toFieldPt } from '../../src/match/core/field';
 import { MATCH_PREVIEW } from '../../src/match/preview';
 import { previewSheet } from '../../src/match/lab/previewSheets';
 import { NINES } from '../../src/match/league/rules';
@@ -28,7 +28,7 @@ describe('compiled field rules (run once per preview build)', () => {
   });
   it('shares the physical field, clock, markings and restart geometry', () => {
     if (process.env.NRL_MATCH_PREVIEW_LENGTH) expect(MATCH_PREVIEW?.fieldLength).toBe(Number(process.env.NRL_MATCH_PREVIEW_LENGTH));
-    expect(FIELD_LENGTH).toBe(MATCH_PREVIEW?.fieldLength ?? 80);
+    expect(FIELD_LENGTH).toBe(MATCH_PREVIEW?.fieldLength ?? 60);
     expect(NINES.halfMinutes).toBe(2.5);
     expect(FIELD_WIDTH).toBe(68);
     expect(PLAY_LONG).toBeCloseTo(FIELD_LENGTH * 0.24);
@@ -41,14 +41,16 @@ describe('compiled field rules (run once per preview build)', () => {
     for (const dir of [1, -1] as const) {
       const short = kickoffLanding('kickoff-short', dir, 0.5, 60).to;
       expect(Math.abs(short.x - MID_X)).toBe(12);
-      expect(twentySpot(dir, 34).x).toBe(dir === 1 ? 20 : FIELD_LENGTH - 20);
+      // The 20 m restart is on the marked 20 (lineM): 12 m out on 60m, 16 m on 80m, 20 m on 100m.
+      expect(twentySpot(dir, 34).x).toBe(dir === 1 ? lineM(20) : FIELD_LENGTH - lineM(20));
       const bonus = bonusZone(dir);
       expect(bonus.x1 - bonus.x0).toBe(IN_GOAL);
     }
     expect(exitPoint({ x: FIELD_LENGTH - 5, y: 34 }, { x: FIELD_LENGTH + IN_GOAL + 1, y: 34 })?.how).toBe('dead');
     expect(exitPoint({ x: MID_X, y: 34 }, { x: MID_X, y: 70 })?.how).toBe('touch');
-    expect(CALLS.fortyTwentyFromM).toBe(FIELD_LENGTH - 40);
-    expect(isFortyTwenty(FIELD_LENGTH - 40, 15)).toBe(FIELD_LENGTH > 60);
+    // The 40/20's lines scale with the field, so it is on at every length (it was off on 60m).
+    expect(CALLS.fortyTwentyFromM).toBe(FIELD_LENGTH - lineM(40));
+    expect(isFortyTwenty(FIELD_LENGTH - lineM(40), lineM(15))).toBe(true);
   });
 
   it('keeps receiving targets ten metres on their side of halfway in either direction', () => {

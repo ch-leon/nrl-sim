@@ -1,0 +1,146 @@
+name: Android release bundle (Play)
+
+# Builds the signed Android App Bundle (.aab) for the Play Console closed test (#940):
+# the same Vite build as the test APK (npm run build:android: native config, no service
+# worker, obfuscated bundle), wrapped by Capacitor, then `bundleRelease` signed with the
+# upload key from the repo secrets. Play App Signing re-signs it for distribution.
+#
+# - It runs only when asked: by hand (Actions > Android release bundle (Play) > Run
+#   workflow, on main) or when a release tag (v1.0.0, v1.2.3, ...; the same tags that
+#   deploy prod in deploy-prod.yml; a suffixed tag like v1.1.0-rc.1 fails) is pushed, building that tag's exact commit. It no
+#   longer runs on every push to main. It uploads the bundle as the `nrl-sim-play-aab`
+#   artifact: download it from the run page and drag it into the Play Console release.
+# - versionName is the tag without its leading "v" on a tag run (v1.2.3 -> 1.2.3), else
+#   0.1.0. versionCode is the dispatch input when one is given, else this
+#   workflow's run number (always >= 1, and higher on every later run, as Play requires).
+#   The first run of this workflow is versionCode 1. Play rejects a repeated versionCode,
+#   so to re-upload after a rejected or discarded build, dispatch with a higher number
+#   (a "Re-run" of a run reuses its number, so do not re-run an uploaded build).
+# - Pull requests are not built here (they would also use up run numbers); the PR check
+#   builds an unsigned bundle in android-apk.yml. With no secrets (a fork, another CI)
+#   this workflow still builds, but the bundle is unsigned and the signing check fails.
+#
+# Secrets (names only): ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
+# ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD. Optional: POSTHOG_PROJECT_TOKEN
+# (a public `phc_` project token) turns analytics on for the build; without it analytics
+# stays off (src/analytics/config.ts).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode for this bundle (blank = the run number). Must be higher than any already uploaded to Play.'
+        required: false
+        type: string
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
+      # Empty when the secret does not exist: the game then builds with analytics off.
+      VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+      # app_env=android-play: the Play Store build, real players (src/analytics/appEnv.ts).
+      VITE_APP_ENV: android-play
+    steps:
+      # On a tag push github.ref is the tag, so this checks out the tagged commit.
+      - uses: actions/checkout@v4
+      - name: Set the version name (the tag on a tag run, else 0.1.0)
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            # Plain vX.Y.Z only, the same rule as deploy-prod.yml: a suffixed tag such as
+            # v1.1.0-rc.1 builds no bundle.
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::'$TAG' is not a release tag like v1.0.0; only plain vX.Y.Z tags build a Play bundle"
+              exit 1
+            fi
+            name="${TAG#v}"
+          else
+            name=0.1.0
+          fi
+          echo "versionName: $name"
+          echo "ANDROID_VERSION_NAME=$name" >> "$GITHUB_ENV"
+      - name: Check the version code
+        run: |
+          if ! [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error::version_code must be a whole number from 1 up (Play's limit is 2100000000)."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # Same SDK setup as android-apk.yml (see the note there on packages: '').
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install the SDK packages the build needs
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Build the web app for the bundle (native config, no SW, obfuscated)
+        run: npm run build:android
+      - name: Decode the upload keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          HAS_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+          HAS_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' }}
+        run: |
+          # Names only: say which secrets are missing, never their values.
+          [ -n "$KEYSTORE_B64" ] || echo "::warning::Secret ANDROID_UPLOAD_KEYSTORE_BASE64 is missing or empty."
+          [ "$HAS_STORE_PASSWORD" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEYSTORE_PASSWORD is missing or empty."
+          [ "$HAS_KEY_ALIAS" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEY_ALIAS is missing or empty."
+          [ "$HAS_KEY_PASSWORD" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEY_PASSWORD is missing or empty."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No upload keystore secret: building an UNSIGNED bundle (the signing check will fail)."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$keystore"
+          chmod 600 "$keystore"
+          echo "ANDROID_UPLOAD_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
+      - name: Sync Capacitor and build the release bundle
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          npx cap sync android
+          ./android/gradlew -p android bundleRelease
+      - name: Name the bundle
+        run: cp android/app/build/outputs/bundle/release/app-release.aab big-coach-play.aab
+      # The bundle must carry a real signature (not a debug cert) and a signer to compare.
+      - name: Check the bundle is signed
+        run: |
+          out=$(jarsigner -verify big-coach-play.aab 2>&1) || true
+          printf '%s\n' "$out" | sed -n 1,3p
+          printf '%s\n' "$out" | grep -q 'jar verified' || { echo "::error::The bundle is not signed."; exit 1; }
+          cert=$(keytool -printcert -jarfile big-coach-play.aab)
+          echo "$cert" | grep -E 'Owner|SHA256'
+          if echo "$cert" | grep -q 'Android Debug'; then echo "::error::The bundle is signed with a debug key."; exit 1; fi
+      - name: Remove the decoded keystore
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
+      - name: Upload the bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nrl-sim-play-aab
+          path: big-coach-play.aab
+          if-no-files-found: error

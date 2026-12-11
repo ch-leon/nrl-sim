@@ -13,7 +13,7 @@
 
 Where an issue and this file disagree, the issue wins. Every number is a starting value to playtest.
 
-Parent: Notion page *NRL Sim — Cards, collections and branching careers*. Section 24 is the design background; section 25 mirrors the decisions and issue list in this file. Where this file and section 24 disagree, this file holds the newer decision. Section 23 (opening pack and album) is unchanged and out of scope here. What is in the game today is described in `docs/specs/846-card-week.md`.
+The [Cards design record](../project/records/product-documents/cards-collections-and-branching-careers.md) contains the original product direction. Section 24 is the design background; section 25 mirrors the decisions and issue list in this file. Where this file and section 24 disagree, this file holds the newer decision. Section 23 (opening pack and album) is unchanged and out of scope here. What is in the game today is described in `docs/specs/846-card-week.md`.
 
 Each spec has the same parts: what the player experiences, the rules, what exists in the game today, done when, and open questions. Labels used throughout:
 

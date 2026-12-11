@@ -1,6 +1,7 @@
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { STAT_MAX } from '../../src/config';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
@@ -357,6 +358,8 @@ describe('one-match boosters', () => {
   }, 30_000);
 
   it('names and uses a League final when it is the next match', async () => {
+    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
+    onTestFinished(applyTuning({ 'lapse.on': 0 }));
     const state = await beforeLeagueMatch(573);
     setState({ squad: state.squad.map(p => ({ ...p, injuryRisk: 1, stats: {
       speed: 80, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90,
@@ -512,6 +515,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { version: _version, clubLoop: _clubLoop, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
+  // Engine revision 33 changes rival short-kick outcomes in the career; these two player-match hashes stay unchanged.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();

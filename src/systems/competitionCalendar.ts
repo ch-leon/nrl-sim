@@ -176,6 +176,13 @@ export function calendarKnockout(state: GameState, fixture: Fixture): boolean {
   return kind === 'knockout' || kind === 'series';
 }
 
+/** Golden point if level at full time (N9.4): every league round and every knockout. A trial can still end level. */
+export function calendarGoldenPoint(state: GameState, fixture: Fixture): boolean {
+  const context = calendarFixtureContext(state, fixture);
+  const kind = context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind;
+  return kind === 'league' || kind === 'knockout' || kind === 'series';
+}
+
 function resolvedResult(instance: CompetitionInstance, fixture: CompetitionFixture, score: { homeScore: number; awayScore: number }, forfeit: boolean): CompetitionResult {
   const kind = instance.definition.stages.find(s => s.id === fixture.stageId)!.kind;
   if (score.homeScore !== score.awayScore) return { ...score, winnerId: score.homeScore > score.awayScore ? fixture.homeId : fixture.awayId, decider: forfeit ? 'forfeit' : 'score' };
@@ -438,7 +445,7 @@ export function settleStructuralCalendar(state: GameState, week: number): GameSt
     }
   }
   if (week >= next.competitions!.calendar!.slots.length && !structuralSeasonResolved(next)) next = withdrawUnresolved(next);
-  return expireImpossibleSponsorDeal(reconcileMatchEffects(next));
+  return expireImpossibleSponsorDeal(reconcileMatchEffects(next, week));
 }
 
 /** Missing actual rival players produce a walkover, never a generated substitute sheet. */

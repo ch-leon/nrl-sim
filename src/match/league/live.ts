@@ -97,7 +97,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play);
+      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play, c.restartLane);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {
@@ -107,6 +107,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
     if (this.phase.kind === 'restart' && this.phase.from === undefined) this.takeNewPlans();
     // The AI coaches (N9.6) read the play at each play-the-ball.
     if (this.aiCoach.length > 0 && this.phase.kind === 'ruck') for (const s of this.aiCoach) this.aiCall(s);
+    // A side going into the chase late (#651) is said, once each time.
+    this.watchChase();
     let recovery: { at: Vec; collector: Player } | undefined;
     if (this.phase.kind === 'half-time') this.stepHalfTime(this.phase);
     else if (this.phase.kind !== 'conversion' && this.phase.kind !== 'scrum') {
@@ -178,6 +180,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       || h?.slot !== tap.player.slot || h.side !== tap.player.side || h.key !== tap.player.who || h.catchTick !== tap.tick || this.locked(h))) {
       this.quickTapPicture = null;
     }
+    this.watchLapse(h);
     this.watchLineBreak(h);
     this.stepAdvantage(h);
     this.stepErrorAdvantage();

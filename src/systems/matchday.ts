@@ -9,6 +9,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
+import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
@@ -35,7 +36,7 @@ import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { autoPick, describeFills, resolveLineup } from './lineup';
-import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
+import { calendarFixtureContext, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
  * Who changes plan at the breaks. The rival always. The player's side too when
@@ -66,6 +67,10 @@ interface ParkedMatch {
   restartExplained: boolean;
 }
 let parked: ParkedMatch | null = null;
+
+function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch): void {
+  bus.emit('match:started', { fixture, home, away, live, weekStartLadder: release.weekStartLadder });
+}
 
 /**
  * True while this week's live match is still on: the club's Advance Week resumes it.
@@ -126,7 +131,7 @@ export function resumePlayerMatch(): boolean {
       else delete live.playbackSpeed;
     }
   }
-  bus.emit('match:started', { fixture: parked.fixture, home: parked.home, away: parked.away, live });
+  emitMatchStarted(parked);
   return true;
 }
 
@@ -248,11 +253,13 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
+  const squad = applyMatchStats(before.squad, sim.events, PLAYER_ID, playedIds, before.season, participantIds);
+  const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(withAcademy, {
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
-    squad: applyMatchXp(applyMatchStats(getState().squad, sim.events, PLAYER_ID, playedIds, getState().season, participantIds),
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus, spendsPointsMyself(getState())),
+    squad: seriesDecider ? squad : applyMatchXp(squad,
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before)),
   });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);
@@ -279,7 +286,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const [us, them] = playerHome
     ? [sim.homeScore, sim.awayScore]
     : [sim.awayScore, sim.homeScore];
-  // A final level at full time goes to golden point (N9.4); still level after it, it is decided on
+  // A match level at full time goes to golden point (N9.4); a final still level after it is decided on
   // seeding (home = higher seed advances), so say
   // which way it went rather than leaving the player guessing.
   const savedResult = before.competitions?.leagueCareer ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result : undefined;
@@ -287,8 +294,11 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const goldenPoint = sim.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
   const decidedWinner = structural ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result!.winnerId : undefined;
   const seedingNote = us === them && knockout
-    ? (savedResult ? ` — ${savedResult.winnerId === PLAYER_ID ? 'through' : 'out'} on ${savedResult.decider.replace(/-/g, ' ')}` : structural ? (decidedWinner === PLAYER_ID ? ' — through on the published tie draw' : ' — out on the published tie draw') : playerHome ? ' — through on seeding' : ' — out on seeding')
-    : goldenPoint ? ' in golden point' : '';
+    ? (savedResult && isChampionsSeries(context?.instance) ? ' on the published tie draw'
+      : savedResult ? ` — ${savedResult.winnerId === PLAYER_ID ? 'through' : 'out'} on ${savedResult.decider.replace(/-/g, ' ')}` : structural ? (decidedWinner === PLAYER_ID ? ' — through on the published tie draw' : ' — out on the published tie draw') : playerHome ? ' — through on seeding' : ' — out on seeding')
+    : goldenPoint ? ' in golden point'
+    // A league round still level after golden point (its whistle is the second half-time) stands as a draw.
+    : us === them && sim.events.filter((e) => e.kind === 'half-time').length > 1 ? ' after golden point' : '';
   return (): void => {
     bus.emit('ui:notify', {
       text: `${before.competitions?.leagueCareer ? fixtureNoticeLabel(before, fixture) : context ? `${context.instance.definition.name}, ${context.fixture.round}` : roundLabel(fixture.round)}: ${verdict} ${us}–${them}${seedingNote}`,
@@ -360,6 +370,8 @@ export function registerPlayerMatchSystem(): void {
     // An Assistant Coach adds the player's side, and only on a fast-forward.
     // Hard's rival also has an AI coach (Assumed: the break rule alone won 50.2%,
     // not the 8 points N12.2 used). Normal and Easy stay off. The global knob stays 0.
+    const structural = hasStructuralCalendar(state);
+    const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
@@ -368,8 +380,8 @@ export function registerPlayerMatchSystem(): void {
       aiCoach: aiCoachSides([rivalSide], state.settings.difficulty === 'hard'),
       aiRival: { side: rivalSide, difficulty: state.settings.difficulty },
       breakRuleSides: breakRuleSidesFor(state, rivalSide, !!ctx.fastForward),
-      // A drawn final goes to golden point (N9.4).
-      ...((hasStructuralCalendar(state) ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round)) ? { goldenPoint: true } : {}),
+      // A drawn league round or final goes to golden point (N9.4); a trial can still end level.
+      ...((structural ? calendarGoldenPoint(state, fixture) : fixture.round > 0) ? { goldenPoint: true } : {}),
     };
     // A live match the app was closed in the middle of (#73): this is the same match.
     const prior = readLiveMatch();
@@ -424,6 +436,7 @@ export function registerPlayerMatchSystem(): void {
         injuryRate: matchOpts.injuryRate,
         ...(matchOpts.difficultyEdge ? { difficultyEdge: matchOpts.difficultyEdge } : {}),
         ...(matchOpts.goldenPoint ? { goldenPoint: true } : {}),
+        ...(knockout ? { knockout: true } : {}),
         calls: record.calls,
         plans: record.plans ?? [],
         ...(record.controls?.length ? { controls: record.controls } : {}),
@@ -459,7 +472,7 @@ export function registerPlayerMatchSystem(): void {
       writeLiveMatch(record);
       // Replacing the sidecar is safe only after construction and the hold above.
       if (stale) explainRestart();
-      bus.emit('match:started', { fixture, home, away, live });
+      emitMatchStarted(parked);
       return;
     }
     // Fast-forward in a browser, inside the async advance (N10.3): the same match,

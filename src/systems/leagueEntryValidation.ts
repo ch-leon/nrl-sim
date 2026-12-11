@@ -5,6 +5,7 @@ import { careerActionClock } from '../core/season';
 import { validateCurrent, validateInput } from '../core/saveValidation';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { competitionFixtureId } from '../data/competition';
+import { isChampionsSeries } from '../data/championsSeries';
 import { DIVISION_TIERS } from '../data/financeRules';
 import { savedTrialDefinitions } from '../data/leagueSchedule';
 import { MARKET_SHORTLIST_SIZE } from './playerCareer';
@@ -34,6 +35,7 @@ function runtimeProblem(state: GameState): string | null {
   const trialId = divisionTrialDefinitionId(c.world!.profile.id);
   for (const i of c.instances.filter(i => i.season === state.season)) {
     const d = i.definition;
+    if (isChampionsSeries(i)) continue; // The saved Series is checked with its source title in League history validation.
     if (d.format.kind !== 'league' && d.id !== trialId) {
       if (!isOpenCupInstance(i)) return 'This competition format is unsupported in a League career.';
       if (initial && i.entrantIds.includes(state.clubId)) return 'Opening League entry cannot register the club for another competition.';

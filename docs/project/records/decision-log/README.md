@@ -1,0 +1,31 @@
+# Decision Log
+
+[Project library](../../README.md)
+
+For a new standalone decision, add a Markdown record here with its date, status, context, decision, rationale, evidence and superseded records. Add a row to this index and update the affected spec in the same PR.
+
+## Decisions added in the repo
+
+- **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
+
+Status and edit dates below are the values returned at import.
+
+| Record | Source status | Source updated (UTC) |
+| --- | --- | --- |
+| [Android distribution app identifier](android-distribution-app-identifier.md) | Active | 2026-11-07 |
+| [Anonymous cookieless analytics and presentation-only flags](anonymous-cookieless-analytics-and-presentation-only-flags.md) | Active | 2026-11-07 |
+| [Club loop build order: drills, then supporters, then missions and sponsors, then gear](club-loop-build-order-drills-then-supporters-then-missions-and-sponsors-then-gear.md) | Active | 2026-12-01 |
+| [Club loop Stage 1: approved rules for drills, production and the XP bonus](club-loop-stage-1-approved-rules-for-drills-production-and-the-xp-bonus.md) | Active | 2026-12-02 |
+| [Club loop: currencies buy drills, not stats, and match XP stays](club-loop-currencies-buy-drills-not-stats-and-match-xp-stays.md) | Active | 2026-12-01 |
+| [Club loop: three currencies, made by buildings and spent between matches](club-loop-three-currencies-made-by-buildings-and-spent-between-matches.md) | Active | 2026-12-01 |
+| [Gear (boots, headgear) is unparked as Stage 4 of the club loop](gear-boots-headgear-is-unparked-as-stage-4-of-the-club-loop.md) | Active | 2026-12-01 |
+| [Launch hosting and tester delivery use Firebase](launch-hosting-and-tester-delivery-use-firebase.md) | Active | 2026-11-07 |
+| [Manual stat-point spending, with a 'spend by focus' button](manual-stat-point-spending-with-a-spend-by-focus-button.md) | Active | 2026-11-10 |
+| [Offloads lean on Strength; Offload King is the specialist trait](offloads-lean-on-strength-offload-king-is-the-specialist-trait.md) | Active | 2026-11-11 |
+| [Players have visible potential: a ceiling on each shown stat](players-have-visible-potential-a-ceiling-on-each-shown-stat.md) | Active | 2026-11-11 |
+| [Progression rework supports new careers only (save format 24, no migration)](progression-rework-supports-new-careers-only-save-format-24-no-migration.md) | Active | 2026-11-11 |
+| [Scout fog: rival and free-agent potential shows as a range](scout-fog-rival-and-free-agent-potential-shows-as-a-range.md) | Active | 2026-11-10 |
+| [Shared opt-in email list for SuperCOOKED](shared-opt-in-email-list-for-supercooked.md) | Active | 2026-11-07 |
+| [Six player stats, four shown per position group](six-player-stats-four-shown-per-position-group.md) | Active | 2026-11-11 |
+| [Stats grow only through XP; facilities change the rate, not the ceiling](stats-grow-only-through-xp-facilities-change-the-rate-not-the-ceiling.md) | Active | 2026-11-11 |
+| [Supporters become the visible face of reputation](supporters-become-the-visible-face-of-reputation.md) | Active | 2026-12-01 |

@@ -2,8 +2,8 @@
 
 For [#556](https://github.com/ch-leon/nrl-sim/issues/556), part of
 [#555](https://github.com/ch-leon/nrl-sim/issues/555). Product intent:
-[finance](https://app.notion.com/p/4140870d4c448148b6b5c6a940d1cae6) and
-[career competitions](https://app.notion.com/p/4150870d4c44810c880ae3395086e9d0).
+[finance](../project/records/product-documents/simplified-finances-and-salary-cap-progression.md) and
+[career competitions](../project/records/product-documents/career-progression-competitions-and-rewards.md).
 
 Leon accepted the model for **initial testing on 11 November 2026**. These are
 starting rules and adjustable coefficients, not measured balance or launch
@@ -136,10 +136,12 @@ and settled receipts keep their frozen amounts.
 
 | Actual fixture | Base per club | Venue extra | Performance | Facility extras |
 | --- | --- | --- | --- | --- |
-| League, cup, final or series | 1M | Host 0.5M; away zero | Winner 0.1M; draw 0.05M each | As below |
+| League, cup or final | 1M | Host 0.5M; away zero | Winner 0.1M; draw 0.05M each | As below |
 | Neutral played tie | 1M | 0.25M each, an equal share of the 0.5M pool | Same result bonus | Sponsor only |
 | Trial | 0.25M | Zero | Zero | Zero |
 | Bye, cancellation, unplayed walkover, idle slot | Zero | Zero | Zero | Zero |
+
+The [Champions Series](career-competitions.md#champions-series) preserves the Premier trial amount ($4,500 per club) for each of played Games 1 and 2. The first pays in Week 1 and the second in Week 4, the original trial weeks. Its decider, forfeits and cancellations pay zero. Its title has no prize cash, sponsorship, cap or reputation payment.
 
 A golden-point game counts as one played fixture. A seeded decider preserves
 the actual drawn score; use its saved sporting winner for a knockout win bonus.
@@ -225,6 +227,11 @@ future commitments on every deal; cash-rich AI cannot exceed its published cap.
 charges ordinary free-agent signings plus any voluntary release payout. AI has
 no hidden facility income. Real funded inter-club moves remain #572.
 
+Before confirming a new League season, the coach sees the players whose deals
+will lapse and the count who would remain under contract. **Review contracts**
+opens the existing renewal screen while the completed season is still intact.
+The coach can instead confirm the rollover and let those deals lapse.
+
 ### Relegation and minimum squads
 
 Relegation is not permission to break a signed contract. Preserve pre-movement
@@ -278,8 +285,7 @@ League play: freeze sporting outcomes and review, pause for deliberate league
 choice, then validate and persist one detached annual candidate with age/retirement,
 intake, contract transitions, goals and saved next-season schedules. Preserve the
 existing entitlement owners without enabling unimplemented prizes. Failed or stale
-confirmation leaves the completed career intact. No contract can expire
-before a pending Champions Series ends. Salaries never tick down as cash costs.
+confirmation leaves the completed career intact. The Champions Series begins after rollover and contract transitions. Salaries never tick down as cash costs.
 
 Hold financial mutations during an unresolved interval/advance transaction or
 revalidate against its canonical state boundary. Atomic sign/release/sale/upgrade

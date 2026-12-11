@@ -124,7 +124,7 @@ describe('ordinary attacking structures (#649)', () => {
   });
   it('keeps the shapes-off main event fingerprint exactly', async () => {
     // Keep later kicking, return, goal-line and dummy mechanics off for this shapes-off fingerprint.
-    restore.push(applyTuning({'scrum.on':0,'shapes.on':0,'longKick.on':0,'wingBomb.on':0,'secondKicker.on':0,'kickReturn.on':0,'goalLineStand.on':0,'bench.impact.on':0,'live.dummyChance':0}));
+    restore.push(applyTuning({'chase.on':0,'lapse.on':0,'scrum.on':0,'shapes.on':0,'longKick.on':0,'wingBomb.on':0,'secondKicker.on':0,'kickReturn.on':0,'goalLineStand.on':0,'bench.impact.on':0,'live.dummyChance':0}));
     const sim = new LiveSim(sideSheet('H',{rating:60}),sideSheet('A',{rating:60}),1), parts:string[]=[];
     while(!sim.finished) { sim.step(); for(const e of sim.tickEvents) parts.push(`${e.tick}:${e.kind}:${e.side??''}:${e.detail??''}`); }
     const spec='node:crypto',{createHash}=await import(spec);
@@ -135,7 +135,7 @@ describe('ordinary attacking structures (#649)', () => {
     { rules: 'historical restarts', seed: 1, firstShape: 140, catchTick: 181 },
   ])('preserves the original three structures with back-door off, without reads changing play ($rules)', ({ rules, seed, firstShape, catchTick }) => {
     restore.push(applyTuning({'shapes.backDoor.on':0}));
-    if (rules === 'historical restarts') restore.push(applyTuning({ 'scrum.on': 0 }));
+    if (rules === 'historical restarts') restore.push(applyTuning({ 'lapse.on': 0, 'scrum.on': 0 }));
     class Probe extends LiveSim { packet() { return this.players.map(p=>({slot:p.slot,side:p.side,who:p.key,x:p.body.pos.x,y:p.body.pos.y,target:p.target,free:!this.locked(p)})); } }
     const home=labSheet(DEFAULT_HOME),away=labSheet(DEFAULT_AWAY),sim=new Probe(home,away,seed),control=new LiveSim(home,away,seed);
     const choices=new Map<number,NonNullable<ReturnType<typeof sim.snapshot>['attackShape']>>();

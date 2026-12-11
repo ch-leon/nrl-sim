@@ -6,6 +6,7 @@ import { CLUB_PAGES, guidePageForCareer, sponsorBullet } from '../../src/ui/guid
 import { NINES_FACTS, NINES_PAGE } from '../../src/ui/guide/nines';
 import { NINES } from '../../src/match/league/rules';
 import { BIN } from '../../src/match/league/sinbin';
+import { DEFAULT_FIELD_LENGTH } from '../../src/labs/fieldLength';
 import { GOALS } from '../../src/match/league/goals';
 import { PENALTY } from '../../src/match/league/penalties';
 import { BENCH } from '../../src/match/league/bench';
@@ -137,6 +138,7 @@ describe('How Nines works stays true to the live sim', () => {
     expect(NINES_FACTS.goldenPointMinutes).toBe(NINES.goldenPointMinutes);
     expect(NINES_FACTS.postGapM).toBe(2 * GOALS.halfPosts);
     expect(NINES_FACTS.inGoalM).toBe(IN_GOAL);
+    expect(NINES_FACTS.fieldM).toBe(DEFAULT_FIELD_LENGTH);
   });
 
   it('puts the numbers in the text', () => {

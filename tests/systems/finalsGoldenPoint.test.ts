@@ -1,6 +1,8 @@
 // tests/systems/finalsGoldenPoint.test.ts — matchday's side of golden point (N9.4;
-// checker note on #221): the player's final is played with golden point, a regular
-// round without it, and a final won in golden point says so in the result toast.
+// checker note on #221): the player's league rounds and finals are played with golden
+// point, a pre-season trial without it; only a final is flagged as a knockout; a final
+// won in golden point says so in the result toast, and a league round still level after
+// it is a draw on the ladder.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { bus, type LiveMatchData } from '../../src/core/events';
 import { createNewGame, getState, setState, type Fixture } from '../../src/core/state';
@@ -33,10 +35,45 @@ function kickOff(): { fixture: Fixture; live: LiveMatchData } {
 describe('golden point at matchday (N9.4)', () => {
   beforeEach(() => newGame());
 
-  it('a regular round is played without golden point', () => {
-    const { live } = kickOff();
+  it('a pre-season trial is played without golden point, and can end level', () => {
+    const { fixture, live } = kickOff();
+    expect(fixture.round).toBeLessThanOrEqual(0);
     expect(live.goldenPoint).toBeUndefined();
+    expect(live.knockout).toBeUndefined();
     resumeWeek();
+  });
+
+  it('a regular round is played with golden point, not as a final', () => {
+    setState({ preseason: 0 });
+    const { fixture, live } = kickOff();
+    expect(fixture.round).toBe(1);
+    expect(live.goldenPoint).toBe(true);
+    expect(live.knockout).toBeUndefined();
+    resumeWeek();
+  });
+
+  it('a regular round still level after golden point is a draw: a ladder point each', () => {
+    setState({ preseason: 0 });
+    const { fixture } = kickOff();
+    const toasts: string[] = [];
+    bus.on('ui:notify', (n) => void toasts.push(n.text));
+    // Two half-time whistles: the second is the break before golden point; nobody scored in it.
+    const result: MatchResult = {
+      homeScore: 12,
+      awayScore: 12,
+      events: [{ t: 7, kind: 'half-time', teamId: PLAYER_ID }, { t: 14, kind: 'half-time', teamId: PLAYER_ID }, { t: 18, kind: 'full-time', teamId: PLAYER_ID }],
+      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+      weather: 'clear',
+      momentumTimeline: [],
+      injuries: [],
+    };
+    bus.emit('match:finished', { fixture, result });
+    const row = (id: string) => getState().league.ladder.find((r) => r.clubId === id)!;
+    for (const id of [fixture.homeId, fixture.awayId]) {
+      expect(row(id)).toMatchObject({ played: 1, wins: 0, draws: 1, losses: 0, points: 1, pointsFor: 12, pointsAgainst: 12 });
+    }
+    expect(getState().league.fixtures.find((f) => f.round === 1 && f.homeId === fixture.homeId)!.result).toEqual({ homeScore: 12, awayScore: 12 });
+    expect(toasts.some((t) => /DRAW 12–12 after golden point/.test(t))).toBe(true);
   });
 
   it('the player’s final is played with golden point, and a win in it says so', () => {
@@ -47,6 +84,7 @@ describe('golden point at matchday (N9.4)', () => {
     const { fixture, live } = kickOff();
     expect(fixture.round).toBe(SEASON_ROUNDS + 1);
     expect(live.goldenPoint).toBe(true);
+    expect(live.knockout).toBe(true);
     // Full time: won in golden point.
     const toasts: string[] = [];
     bus.on('ui:notify', (n) => void toasts.push(n.text));

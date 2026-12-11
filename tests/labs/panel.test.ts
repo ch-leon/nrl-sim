@@ -29,17 +29,19 @@ it('offers one playtest action at a time, with the reason it must wait', () => {
   expect(playtestModel(true, 'Finish the match first, then come back here.')).toMatchObject({ action: 'return', label: 'Return to my career', wait: 'Finish the match first, then come back here.' });
 });
 
-it('offers the default 80m field and the two other lengths with explicit reload wording', () => {
+it('offers the default 60m field and the two other lengths with explicit reload wording', () => {
   expect(fieldSelectionModel()).toMatchObject({
-    selected: 80, label: 'Field length', applyLabel: 'Apply', wait: null,
-    options: [{ value: 100, label: '100m' }, { value: 80, label: '80m (default)' }, { value: 60, label: '60m' }],
+    selected: 60, label: 'Field length', applyLabel: 'Apply', wait: null,
+    options: [{ value: 100, label: '100m' }, { value: 80, label: '80m' }, { value: 60, label: '60m (default)' }],
   });
   expect(fieldSelectionModel().note).toMatch(/browser only/);
   expect(fieldSelectionModel().smallPrint).toMatch(/reloads between matches/);
 });
-it('shows the 60m rule limit and the current reason applying must wait', () => {
+it('says the lines scale on every length (no 40/20 limit any more) and the current reason applying must wait', () => {
   const wait = 'A match is waiting to resume. Play it out first.';
-  expect(fieldSelectionModel(60, wait)).toMatchObject({ selected: 60, wait });
-  expect(fieldSelectionModel(60).smallPrint).toMatch(/40\/20 is off/);
-  expect(fieldSelectionModel(80).smallPrint).not.toMatch(/40\/20 is off/);
+  expect(fieldSelectionModel(80, wait)).toMatchObject({ selected: 80, wait });
+  for (const length of [100, 80, 60] as const) {
+    expect(fieldSelectionModel(length).smallPrint).not.toMatch(/40\/20 is off/);
+    expect(fieldSelectionModel(length).smallPrint).toMatch(/marked lines \(and the 40\/20\) scale with the field/);
+  }
 });

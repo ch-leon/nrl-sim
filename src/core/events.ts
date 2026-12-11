@@ -3,7 +3,7 @@
 
 import { type ControlInput } from '../match/league/controls';
 import type {
-  GameState, MissionOffer, PlacedFacility, Player, Fixture,
+  GameState, MissionOffer, PlacedFacility, Player, Fixture, LadderRow,
 } from './state';
 
 // MatchResult / MatchEvent are the canonical match-sim contract types, exported
@@ -49,8 +49,10 @@ export interface LiveMatchData {
   breakRuleSides?: ('home' | 'away')[];
   /** Rival-only difficulty context; serialisable for workers and replays (#469). */
   aiRival?: { side: 'home' | 'away'; difficulty: import('../config').Difficulty };
-  /** A final (N9.4): golden point if level at full time. */
+  /** A league round or a final (N9.4): golden point if level at full time. */
   goldenPoint?: boolean;
+  /** A final or other knockout: the FINAL tag and finals commentary. Not implied by golden point. */
+  knockout?: boolean;
   /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
 }
@@ -73,7 +75,7 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
-  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData };
+  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
   'match:call-paid': { call: string };

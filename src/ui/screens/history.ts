@@ -11,6 +11,7 @@ import { el, button, openScreen, closeScreen, screenHead, segmented, backButton 
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
 import { FINALS_ROUNDS } from '../../systems/fixtures';
+import { CHAMPIONS_SERIES_NAME, championsSeriesResult, isChampionsSeries } from '../../data/championsSeries';
 import { competitionHonours } from '../../systems/competitionRewards';
 import { LEAGUE_TITLE_REWARDS, leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { roundLabel } from '../../systems/matchday';
@@ -281,8 +282,18 @@ function buildRecords(state: GameState): HTMLElement {
 function buildTrophies(state: GameState): HTMLElement {
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
   const { trophySeason } = leagueTitleRewards(state);
-  if (!honours.length && trophySeason === undefined) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  const seriesTitles = state.history.flatMap(h => h.league?.championsSeries?.wins === 2
+    ? [{ season: h.season, result: h.league.championsSeries }] : []);
+  const current = championsSeriesResult(state.competitions?.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
+  if (current?.wins === 2 && !seriesTitles.some(s => s.season === state.season)) seriesTitles.push({ season: state.season, result: current });
+  if (!honours.length && trophySeason === undefined && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
   return el('div', { class: 'nrl-history-trophies' },
+    ...seriesTitles.reverse().map(({ season, result }) => {
+      const rival = state.league.clubs.find(c => c.id === result.rivalId)?.name ?? result.rivalId;
+      return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },
+        el('h2', { text: `${CHAMPIONS_SERIES_NAME} winners` }),
+        el('p', { text: `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}` }));
+    }),
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
       el('h2', { text: LEAGUE_TITLE_REWARDS[2].name }),
       el('p', { text: `Season ${trophySeason} · Premier League champions` }),

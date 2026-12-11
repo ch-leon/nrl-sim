@@ -35,6 +35,8 @@ it('starts Squad in Cards and remembers only choices made on the switch', () => 
   openSquadScreen();
   expect(view('cards').attrs['aria-pressed']).toBe('true');
   expect(screen().querySelectorAll('[data-squad-card]')).toHaveLength(getState().squad.length);
+  const fiveEighth = getState().squad.find(p => p.position === 'five-eighth')!;
+  expect(screen().querySelector(`[data-squad-card="${fiveEighth.id}"]`)?.querySelector('.nrl-cardpart-position')?.textContent).toBe('5/8');
   expect(values.has(SQUAD_VIEW_KEY)).toBe(false);
 
   view('list').click();

@@ -8,10 +8,11 @@ import type { InterchangeExit, Side, SimEvent } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import type { Situation } from '../contest';
 import { FULLBACK, HOOKER, KICKER, PLAYERS, ROLES } from '../roles';
-import type { Candidate, KickChoice } from '../tactics';
+import { LOOKAHEAD_M, type Candidate, type KickChoice } from '../tactics';
 import { DEFAULT_TACTICS, attackPlan, defencePlan, zoneOf, type AttackPlan, type DefencePlan, type DefencePreset, type TeamTactics } from '../presets';
 import { defaultBreakRule, type BreakRule, type PlanChange } from '../breaks';
-import { FATIGUE, drainRate } from '../fatigue';
+import { FATIGUE, drainRate, tiredness } from '../fatigue';
+import { LAPSE, LAPSE_SEED_MIX, lapseChance, lapseShortfall, lapseSize } from '../lapse';
 import { refillSeconds, tankSeconds } from '../gas';
 import type { WrestleState } from '../wrestle';
 import { fullMatch, type MatchLength } from '../rules';
@@ -20,7 +21,7 @@ import type { CaptainRead, PenaltyChoice } from '../penalties';
 import type { TapOrigin } from '../touch';
 import { edgeSheets, spreadSheets } from '../spread';
 import { CallJudge, callDefence, withAttackCall, withDefenceCall, type CallInput, type CallVerdict, type CoachCall } from '../calls';
-import type { KickoffCall } from '../kickoff';
+import type { KickoffCall, RestartLane } from '../kickoff';
 import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, type WindDirection } from '../weather';
 import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
@@ -29,6 +30,8 @@ import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
 import { GOAL_LINE_STAND, STAND_SETS, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
+import { CHASE, chaseLevel } from '../chase';
+import { TICK_S } from '../../core/engine';
 import { LIVE } from './knobs';
 import { other, STAND_INS, captainOf, benchOf, statsOf, type Player, type BenchMan, type Phase, type PendingKick, type LiveOptions, type PlanInput, type ScriptedPlay } from './types';
 
@@ -36,6 +39,24 @@ export abstract class LiveBase {
   tick = 0;
   finished = false;
   protected readonly rng: Rng;
+  /**
+   * Ball-watching's own dice (#1203), from the match seed: a match in which nobody
+   * lapses is the same match, tick for tick, as with `lapse.on` at 0. `lapseDraws`
+   * counts its draws (a test reads it: off must draw nothing).
+   */
+  protected readonly lapseRng: Rng;
+  protected lapseDraws = 0;
+  /**
+   * The line defender caught ball-watching (#1203), null when nobody is: the man
+   * marking `carrier` when he caught the ball at `catchTick`. Until `until` he is
+   * late to react and drifts toward `towardY` (where the pass came from) by
+   * `shadeM`; the hole is `holeY`, where he stood at the catch. `caught`: the
+   * carrier has got level with him at the hole.
+   */
+  protected lapse: {
+    defender: Player; key: string; side: Side; carrier: Player; catchTick: number;
+    until: number; towardY: number; holeY: number; shadeM: number; caught: boolean;
+  } | null = null;
   protected visualExits: InterchangeExit[] = [];
   protected readonly players: Player[];
   /** Each side's men on the field, kept once (side() is called many times a tick) and rebuilt when a man goes to or comes back from the sin bin (#71). */
@@ -85,6 +106,10 @@ export abstract class LiveBase {
   protected kickoffUp = false;
   /** The kicker's call for this last tackle (rolled once): run it, shift it wide (#650), or which kick. */
   protected kickCall: 'run' | 'pass' | KickChoice | null = null;
+  /** A chasing half's chip-and-chase roll (#651): for this man on this catch, and what it said. */
+  protected chaseRoll: { idx: number; catchTick: number; chip: boolean } | null = null;
+  /** Whether each side was chasing when last looked at (#651), so going into the chase is said once. */
+  protected readonly chasing: Record<Side, boolean> = { home: false, away: false };
   /** The kicker's field-goal call for this set (rolled once, only when one is on). */
   protected fgCall: boolean | null = null;
   /** A field goal about to leave the boot, and one in the air (with how it will end). */
@@ -203,8 +228,11 @@ export abstract class LiveBase {
   /** Which calls paid off (spec §3's last column). */
   protected readonly judge = new CallJudge();
   /** The kicking side's kick-off call (#397), made in the restart break and taken by the kick; then what the kick will do, settled where it comes down. */
-  protected kickoffCall: { side: Side; call: KickoffCall } | null = null;
-  protected kickoffPlay: { side: Side; call: KickoffCall; outcome: 'regather' | 'taken' | 'dead' } | null = null;
+  protected kickoffCall: { side: Side; call: KickoffCall; lane?: RestartLane } | null = null;
+  protected kickoffPlay:
+    | { side: Side; fromX: number; call: 'kickoff-short'; chasers: number[]; roll: number }
+    | { side: Side; fromX: number; call: 'kickoff-long'; dead: boolean }
+    | null = null;
   /**
    * Every call judged so far, paid or not, with its ground (#366): the match screen
    * reads the new ones after each tick for the result tag by the chips. A view-side
@@ -281,7 +309,7 @@ export abstract class LiveBase {
   protected ends: 1 | -1 = 1;
   /** The side that received the opening kick-off kicks off the second half: a coin toss (Phase 3; always home before, and home then won a third of even matches). */
   protected readonly firstReceiver: Side;
-  /** A final: golden point if level at full time (N9.4); `golden` once it is being played. */
+  /** A league round or a final: golden point if level at full time (N9.4); `golden` once it is being played. */
   protected readonly goldenPoint: boolean;
   protected golden = false;
 
@@ -333,6 +361,7 @@ export abstract class LiveBase {
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
     [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);
     this.rng = makeRng(seed);
+    this.lapseRng = makeRng((seed ^ LAPSE_SEED_MIX) >>> 0);
     this.firstReceiver = this.rng.next() < 0.5 ? 'home' : 'away';
     this.callList = opts.calls ?? [];
     this.controlList = opts.controls ?? [];
@@ -527,6 +556,93 @@ export abstract class LiveBase {
     return r.line;
   }
 
+  /**
+   * Ball-watching (#1203), as an attacker catches an ordinary pass in open play
+   * (not a kick, an offload, a set play or a carry the coach is steering): his
+   * marker, the free line defender ahead of him nearest across the field within
+   * `markM`, may be caught watching the ball. One draw on the lapse's own stream;
+   * none when nobody marks him or the man cannot lapse, and one lapse at a time.
+   */
+  protected rollLapse(r: Player, fromY: number): void {
+    if (LAPSE.on <= 0) return;
+    if (this.lapse && this.lapseHolds()) return;
+    this.lapse = null;
+    if (this.phase.kind !== 'play' || r.side !== this.attacking || this.scripted || this.tucked === this.indexOf(r)
+      || this.offloadReceiver !== null || this.pendingControl[r.side] || this.locked(r) || !this.onField(r) || r.subFor !== null) return;
+    const def = other(r.side);
+    const fullback = this.fullback(def);
+    const heldMarkers = this.tick < this.ruckPlayedAt + LIVE.markerReleaseTicks * this.defPlan().markerHold;
+    let d: Player | null = null;
+    let across = LAPSE.markM;
+    for (const p of this.side(def)) {
+      if (p === fullback || this.locked(p) || p.subFor !== null || this.tick < p.cooldownUntil || this.retreatLine(p) !== null
+        || (heldMarkers && this.markers.includes(this.indexOf(p)))) continue;
+      const dy = Math.abs(p.body.pos.y - r.body.pos.y);
+      if ((p.body.pos.x - r.body.pos.x) * this.dir <= 0 || dy > across) continue;
+      d = p;
+      across = dy;
+    }
+    if (!d) return;
+    const shortfall = lapseShortfall(d.stats.footyIQ, tiredness(d.energy));
+    const chance = lapseChance(shortfall);
+    if (chance <= 0) return;
+    this.lapseDraws++;
+    if (this.lapseRng.next() >= chance) return;
+    const size = lapseSize(shortfall);
+    this.lapse = { defender: d, key: d.key, side: def, carrier: r, catchTick: r.catchTick, until: this.tick + size.ticks,
+      towardY: fromY, holeY: d.body.pos.y, shadeM: size.shadeM, caught: false };
+    this.emit('lapse', `${d.name} is ball-watching`, d);
+    this.events[this.events.length - 1]!.detail = 'start';
+  }
+
+  /** He is the man ball-watching and the lapse holds: the line still counts him on his man, but he makes no tackle. */
+  protected lapsed(d: Player): boolean {
+    return this.lapse !== null && this.lapse.defender === d && this.lapseHolds();
+  }
+
+  /** The men who can actually make the tackle: `committed` without the man ball-watching (the same array when nobody is). */
+  protected realTacklers(committed: Player[]): Player[] {
+    const l = this.lapse;
+    return l && committed.includes(l.defender) && this.lapseHolds() ? committed.filter((d) => d !== l.defender) : committed;
+  }
+
+  /** The lapse still holds: inside its time, in open play, the same carrier still with the ball, and his marker still in the line. */
+  protected lapseHolds(): boolean {
+    const l = this.lapse;
+    if (!l) return false;
+    const d = l.defender, c = l.carrier;
+    return this.tick < l.until && this.phase.kind === 'play' && this.attacking !== l.side
+      && this.holder() === c && c.catchTick === l.catchTick
+      && d.key === l.key && this.onField(d) && d.subFor === null && !this.locked(d);
+  }
+
+  /** The carrier's line at the hole while he is still short of the man ball-watching (null otherwise). */
+  protected lapseRun(p: Player): Vec | null {
+    const l = this.lapse;
+    if (!l || p !== l.carrier || this.pendingControl[p.side] || !this.lapseHolds() || (l.defender.body.pos.x - p.body.pos.x) * this.dir <= 0) return null;
+    return clampToGround({ x: p.body.pos.x + this.dir * LOOKAHEAD_M, y: l.holeY }, 1);
+  }
+
+  /**
+   * Each tick while a man is ball-watching: end it when it no longer holds, and
+   * catch him out the first time the carrier gets level with him at the hole.
+   */
+  protected watchLapse(h: Player | null): void {
+    const l = this.lapse;
+    if (!l) return;
+    if (!this.lapseHolds()) {
+      this.lapse = null;
+      return;
+    }
+    const d = l.defender;
+    if (l.caught || !h || h.side === l.side) return;
+    if ((h.body.pos.x - d.body.pos.x) * this.dir < 0 || Math.abs(h.body.pos.y - l.holeY) > LAPSE.channelM) return;
+    l.caught = true;
+    this.emit('lapse', `${h.name} runs into the gap ${d.name} left, ball-watching`, d);
+    this.events[this.events.length - 1]!.detail = 'caught';
+    this.tagDuel(h, d);
+  }
+
   /** Observe every movement tick, including ticks between targeting decisions. */
   protected observeRetreat(): void {
     if (!this.retreat) return;
@@ -571,9 +687,26 @@ export abstract class LiveBase {
   }
   /** The attacking side's plan for the zone the carrier is in. */
   protected atkPlan(h: Player): AttackPlan {
-    const plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(this.toLine(h)), this.tightFit[this.attacking], ROLES[h.slot]!.name), this.playCall());
+    const call = this.playCall();
+    const toLine = this.toLine(h);
+    let plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(toLine), this.tightFit[this.attacking], ROLES[h.slot]!.name), call);
+    // Chasing late (#651): more passes, offloads and width. A coach's play call is his to make.
+    const chase = call ? 0 : this.chaseOf(this.attacking, toLine);
+    if (chase > 0) plan = { ...plan, pass: plan.pass + CHASE.pass * chase, offload: plan.offload + CHASE.offload * chase, width: plan.width + CHASE.width * chase };
     // A set play that broke down (#326): its caller tucks it and takes the tackle — no step, no offload.
     return this.tucked >= 0 && this.tucked === this.indexOf(h) ? { ...plan, step: 0, offload: 0 } : plan;
+  }
+  /** How hard `side` is chasing the game (#651, chase.ts) with the ball `toLine` metres out: 0 when it isn't. */
+  protected chaseOf(side: Side, toLine: number): number {
+    if (CHASE.on <= 0) return 0;
+    return chaseLevel({
+      margin: this.points[side] - this.points[other(side)],
+      finalHalf: this.half >= this.length.halves,
+      golden: this.golden,
+      leftS: this.length.halfMinutes * 60 - this.clockTicks * TICK_S,
+      toLine,
+      fieldM: FIELD_LENGTH,
+    });
   }
   /** How the defending side's line is set. */
   protected defPlan(): DefencePlan {

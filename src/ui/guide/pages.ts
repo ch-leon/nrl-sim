@@ -149,6 +149,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
+        heading: 'Champions Series',
+        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to earn a banner in History.',
+      },
+      {
         heading: 'Advancing further',
         bullets: [
           'The ▾ beside Play Week runs ×4 weeks, to the finals or to the season’s end.',
@@ -336,7 +340,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: 'League career is the only mode. A new club starts in Local, in Australia or the UK: eight clubs, and a finals title unlocks the next league. Classic mode has been retired: an old Classic save is no longer loadable, and its slot shows as empty. It is overwritten when you start a League career in that slot.',
       },
       {
-        text: `${LOCAL.name}: ${LOCAL.entrants.length} clubs play ${LOCAL.regularRounds} rounds, home and away: 2 points for a win, 1 for a draw, points difference splits ties. The Ladder tab shows every club’s form (the last five), and a club’s name opens its squad. The Fixtures tab previews your next match.`,
+        text: `${LOCAL.name}: ${LOCAL.entrants.length} clubs play ${LOCAL.regularRounds} rounds, home and away: 2 points for a win, 1 for a draw, points difference splits ties. A match level at full time goes to ${NINES.goldenPointMinutes} minutes of golden point, and the next score wins; still level after that, it’s a draw. The Ladder tab shows every club’s form (the last five), and a club’s name opens its squad. The Fixtures tab previews your next match.`,
       },
       {
         heading: 'Finals',
@@ -544,14 +548,14 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
       'The match base follows the home club’s division, or the lower division at a neutral venue. Your salary-cap capacity stays with your club when you switch leagues.'] } : section) };
   if (page.id === 'ladder') return { ...page, sections: [
     { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
-    { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied knockout plays ${rules.goldenPointMinutes} minutes of golden point; if still tied, ${tie}.` },
+    { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied league match plays ${rules.goldenPointMinutes} minutes of golden point, next score wins; if still tied, it’s a draw. A tied knockout plays the same golden point; if still tied, ${tie}.` },
     { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
     { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
     page.sections[page.sections.length - 1]!,
   ] };
   if (page.id === 'nines') return { ...page, sections: page.sections.map((section, index) => index === 0
-    ? { text: `This competition’s saved rules: ${definition.lineup.onField} a side, ${definition.lineup.benchSize} on the bench, two halves of ${rules.halfMinutes} minutes. The clock stops after a try until the restart; after the siren, play continues until the ball is dead. At half-time players recover ${Math.round(rules.halfTimeLegsBack * 100)}% of lost legs. A drawn knockout plays ${rules.goldenPointMinutes} minutes of golden point; if still tied, ${tie}.` }
+    ? { text: `This competition’s saved rules: ${definition.lineup.onField} a side, ${definition.lineup.benchSize} on the bench, two halves of ${rules.halfMinutes} minutes. The clock stops after a try until the restart; after the siren, play continues until the ball is dead. At half-time players recover ${Math.round(rules.halfTimeLegsBack * 100)}% of lost legs. A league match or knockout level at full time plays ${rules.goldenPointMinutes} minutes of golden point: the next score wins. Still level, a league match is a draw and in a knockout ${tie}.` }
     : section.heading === 'Sets and scoring' ? { ...section, bullets: [section.bullets![0]!,
       `A try is ${rules.tryPoints} points, or ${rules.bonusTryPoints} in the bonus zone. Conversions are ${rules.conversionPoints}-point drop kicks, taken by your named goal-kicker when on the field, otherwise your best-kicking half. Field goals score ${rules.fieldGoalPoints}.`] }
     : section.heading === 'The bonus zone' ? { ...section, text: `The marked in-goal area between the posts is the bonus zone: a try grounded there is worth ${rules.bonusTryPoints} points.` } : section) };
