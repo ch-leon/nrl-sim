@@ -3,11 +3,11 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   absWeek, applyEffects, applySeasonEvents, chooseEvent, describeEffects, drawEvent, eventsTick, fillText, isEligible,
-  plantPending, registerEventsSystem, resolveEvent, rivalStars, subjectCandidates, tickModifiers, weekResult,
+  plantPending, registerEventsSystem, resolveDueRollovers, resolveEvent, rivalStars, subjectCandidates, tickModifiers, weekResult,
 } from '../../src/systems/events';
 import { EVENT_CARDS, cardById, closedGatesFlag, type EventCardDef, type EventEffect } from '../../src/data/events';
 import { initLeague, registerFixturesSystem, PLAYER_ID } from '../../src/systems/fixtures';
-import { createNewGame as startCareer, getState, loadState, setState, type GameState, type PendingEvent } from '../../src/core/state';
+import { createNewGame as startCareer, getState, loadState, setState, type GameState, type PendingEvent, type Player } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, clearHeldWeek, registerTickHook, weekHeld, withFastForward } from '../../src/core/time';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -21,7 +21,9 @@ import { makeRng } from '../../src/utils/rng';
 import { EVENTS, WEEKS_PER_SEASON } from '../../src/config';
 import { marketWage, overallRating } from '../../src/data/player';
 import { signingFee } from '../../src/systems/freeagency';
+import { traitLevel, withTrait } from '../../src/data/traits';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { registerFinanceSystem } from '../../src/systems/economy';
 import { elapsedInterval } from '../../src/core/season';
 import { CAMP_RULES, type CampRecord } from '../../src/data/playerAssignments';
 import { selectPack } from '../../src/content';
@@ -87,9 +89,9 @@ describe('text', () => {
     expect(fillText('{player} at {club}', { subjectName: 'Jo Bloggs', clubName: 'Crushers' })).toBe('Jo Bloggs at Crushers');
     expect(describeEffects([{ kind: 'money', amount: -5000 }, { kind: 'squadMorale', amount: 6 }])).toBe('−$5,000 · squad morale +6');
     expect(describeEffects([{ kind: 'modifier', label: 'x', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 3000 }] }]))
-      .toBe('+$3,000 a win for 4 weeks');
+      .toBe('+$3,000 a win over 4 fixture weeks');
     expect(describeEffects([{ kind: 'modifier', label: 'x', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] }]))
-      .toBe('+120 supporters if you win next week');
+      .toBe('+120 supporters if you win next match');
     expect(describeEffects([])).toBe('no effect');
   });
 });
@@ -109,7 +111,7 @@ describe('eligibility', () => {
     const s = fresh();
     expect(isEligible(card('preseasonCamp'), { ...s, week: 2 }, 2)).toBe(true);
     expect(isEligible(card('preseasonCamp'), { ...s, week: 5 }, 5)).toBe(false);
-    expect(isEligible(card('preseasonCamp'), { ...s, week: 2, money: 9_000 }, 2)).toBe(false);
+    expect(isEligible(card('preseasonCamp'), { ...s, week: 2, money: 500 }, 2)).toBe(true);
     expect(isEligible(card('merchDeal'), { ...s, reputation: 29 }, 1)).toBe(false);
     expect(isEligible(card('merchDeal'), { ...s, reputation: 30 }, 1)).toBe(true);
     expect(isEligible(card('stormDamage'), { ...s, facilities: [] }, 1)).toBe(false);
@@ -177,21 +179,23 @@ describe('resolveEvent', () => {
     const s = withPending(fresh(), { cardId: 'fanDay', id: 'fd' });
     const r = resolveEvent(s, 'fd', 0, 1)!;
     expect(r.money).toEqual([{ amount: -5_000, reason: 'event: Put the snags on' }]);
-    expect(r.state.reputation).toBe(s.reputation + 1);
+    expect(r.state.reputation).toBe(s.reputation + 4);
     expect(r.state.squad[0]!.morale).toBe(Math.min(100, s.squad[0]!.morale + 6));
     expect(r.state.eventDeck.pending).toEqual([]);
-    expect(r.news[0]!.text).toContain('The boys stayed to sign jumpers');
+    expect(r.news[0]!.text).toContain('Fan day was a hit');
     expect(resolveEvent(r.state, 'fd', 0, 1)).toBeNull();
     expect(resolveEvent(s, 'fd', 5, 1)).toBeNull();
   });
 
-  it('player effects hit only the subject: wage, morale and traits', () => {
+  it('books a cash bonus for the star and applies morale and traits only to the subject', () => {
     const s0 = fresh();
     const who = s0.squad[2]!;
     const s = withPending(s0, { cardId: 'starPayRise', id: 'pr', subjectId: who.id, subjectName: who.name });
     const r = resolveEvent(s, 'pr', 0, 1)!;
     const after = r.state.squad.find((p) => p.id === who.id)!;
-    expect(after.wage).toBe(Math.round(who.wage * 1.15));
+    expect(r.money).toEqual([{ amount: -3_000, reason: 'event: The star wants a bonus' }]);
+    expect(after.wage).toBe(who.wage);
+    expect(after.deal).toEqual(who.deal);
     expect(after.morale).toBe(Math.min(100, who.morale + 15));
     expect(r.state.squad.filter((p) => p.id !== who.id)).toEqual(s.squad.filter((p) => p.id !== who.id));
     expect(r.news[0]!.text).toContain(who.name);
@@ -202,6 +206,46 @@ describe('resolveEvent', () => {
     const lvl = t.state.squad.find((p) => p.id === who.id)!.traits.find((tr) => tr.id === 'workhorse')!.level;
     const before = who.traits.find((tr) => tr.id === 'workhorse')?.level ?? 0;
     expect(lvl).toBe(Math.min(3, before + 2));
+  });
+
+  it('checks cash and subject availability when accepting a paid choice, while keeping the cheaper answer open', () => {
+    const base = fresh();
+    const who = base.squad[0]!;
+    const held = withPending({ ...base, money: 500 }, { cardId: 'homesick', subjectId: who.id, subjectName: who.name });
+    const rejected = resolveEvent(held, 'homesick-x', 0, 1)!;
+    expect(rejected.state).toBe(held);
+    expect(rejected.money).toEqual([]);
+    expect(rejected.failed).toContain('$2,000');
+    const leaving = { ...held, money: 10_000, squad: held.squad.filter(p => p.id !== who.id) };
+    expect(resolveEvent(leaving, 'homesick-x', 0, 1)!.failed).toContain('unavailable');
+    expect(resolveEvent(held, 'homesick-x', 1, 1)!.state.squad[0]!.morale).toBe(Math.min(100, who.morale + 6));
+  });
+
+  it('passes over maxed-out Workhorse players and refuses a stale capped offer without taking payment', () => {
+    const base = fresh();
+    const [young, other, ...rest] = base.squad;
+    const capped = { ...young!, age: 18, traits: withTrait(young!.traits, 'workhorse', 3) };
+    const available = { ...other!, age: 21, traits: [] };
+    const squad = [capped, available, ...rest.map(p => ({ ...p, age: 25 }))];
+    const state = { ...base, squad };
+    expect(subjectCandidates(state, 'workhorseTrainee').map(p => p.id)).toEqual([available.id]);
+    const offer = (subject: Player) => withPending(state, { cardId: 'specialistCoach', subjectId: subject.id, subjectName: subject.name });
+    const stale = offer(capped);
+    expect(resolveEvent(stale, 'specialistCoach-x', 0, 1)).toMatchObject({ state: stale, money: [], failed: expect.stringContaining('Workhorse III') });
+    const training = resolveEvent(offer(available), 'specialistCoach-x', 0, 1)!;
+    expect(training.money[0]!.amount).toBe(-8_000);
+    expect(traitLevel(training.state.squad[1]!.traits, 'workhorse')).toBe(1);
+  });
+
+  it('gives the mentor’s fit youngsters real training XP', () => {
+    const base = fresh();
+    const [veteran, youngster, hurt, ...rest] = base.squad;
+    const squad = [{ ...veteran!, age: 32, xp: 0 }, { ...youngster!, age: 20, traits: [], xp: 0, injuredWeeks: 0 },
+      { ...hurt!, age: 20, xp: 0, injuredWeeks: 2 }, ...rest];
+    const state = withPending({ ...base, squad }, { cardId: 'veteranMentor', subjectId: veteran!.id });
+    const trained = resolveEvent(state, 'veteranMentor-x', 0, 1)!;
+    expect(trained.money[0]!.amount).toBe(-3_000);
+    expect(trained.state.squad.slice(0, 3).map(p => p.xp)).toEqual([0, 30, 0]);
   });
 
   it('a subject who has left the squad is skipped without error', () => {
@@ -222,6 +266,7 @@ describe('resolveEvent', () => {
     const s0 = fresh();
     const who = s0.squad[0]!;
     for (const c of EVENT_CARDS) {
+      if (c.when?.offer === 'followUp') continue; // tested with a real sponsor and incident
       c.choices.forEach((ch, i) => {
         const s = withPending(s0, { cardId: c.id, id: 'e', subjectId: who.id, subjectName: who.name });
         const r = resolveEvent(s, 'e', i, 1)!;
@@ -281,8 +326,8 @@ describe('eventsTick', () => {
     const s = withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now });
     const r = eventsTick(s);
     expect(r.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(false);
-    expect(r.money).toEqual([]); // Fan day's default is "Skip the sizzle"
-    expect(r.news.some((n) => n.text.startsWith('No answer, so: Fan day is off'))).toBe(true);
+    expect(r.money).toEqual([]);
+    expect(r.news.some((n) => n.text.startsWith('No answer, so: The boys signed every jumper'))).toBe(true);
     const early = eventsTick(withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now + 1 }));
     expect(early.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(true);
   });
@@ -296,18 +341,22 @@ describe('eventsTick', () => {
 });
 
 describe('chooseEvent (store glue)', () => {
-  it('routes money through the ledger event and posts the outcome', () => {
+  it('settles cash, books and the answer together and posts the outcome', () => {
     const s = withPending(fresh(), { cardId: 'billboardSponsor', id: 'bb' });
     setState({ eventDeck: s.eventDeck });
     const money: { delta: number; reason: string }[] = [];
     const news: string[] = [];
+    const observed: { money: number; recorded: number; pending: number }[] = [];
+    registerFinanceSystem();
+    bus.on('state:changed', state => observed.push({ money: state.money, recorded: state.finance[0]?.events ?? 0, pending: state.eventDeck.pending.length }));
     bus.on('money:changed', ({ delta, reason }) => money.push({ delta, reason }));
     bus.on('ui:notify', ({ text }) => news.push(text));
     const before = getState().money;
     expect(chooseEvent('bb', 0)).toBe(true);
     expect(getState().money).toBe(before + 5_000);
     expect(money).toEqual([{ delta: 5_000, reason: 'event: Car yard on the hill' }]);
-    expect(news[0]).toContain('billboard');
+    expect(observed).toEqual([{ money: before + 5_000, recorded: 5_000, pending: 0 }]);
+    expect(news[0]).toContain('every used ute');
     expect(chooseEvent('bb', 0)).toBe(false);
     expect(getState().money).toBe(before + 5_000);
   });
@@ -506,7 +555,7 @@ describe('plantPending (the e2e card hook, #424)', () => {
     setState({ squad: getState().squad.map((p) => (p.id === sad.id ? { ...p, morale: 20 } : p)) });
     expect(plantPending('unhappyTalk')).toBe(true);
     expect(planted('unhappyTalk')).toMatchObject({ subjectId: sad.id, subjectName: sad.name });
-    expect(outcome('unhappyTalk', 0)).toBe(`${sad.name} got it off his chest. The rest of the boys had a fair wait.`);
+    expect(outcome('unhappyTalk', 0)).toContain(`${sad.name} finally got it off his chest.`);
   });
 
   it('a card with no subject still plants', () => {
@@ -587,11 +636,11 @@ describe('League career (#820)', () => {
     expect(isEligible(card('tvFeature'), atWeek(s, 5), 5)).toBe(true);
     expect(isEligible(card('tvFeature'), atWeek(s, 24), 24)).toBe(false);
     const flagged = { ...atWeek(s, 8), eventDeck: { ...s.eventDeck, flags: ['baliIncident'] } };
-    expect(isEligible(card('baliHangover'), flagged, 8)).toBe(true);
+    expect(isEligible(card('baliHangover'), flagged, 8)).toBe(false);
     expect(isEligible(card('baliHangover'), { ...flagged, week: 9 }, 9)).toBe(false);
   });
 
-  it('applies a choice, including board patience, and refuses a player who is away or already assigned', async () => {
+  it('answers a sponsor follow-up and keeps away or assigned players out of card effects', async () => {
     const s = await leagueYear();
     loadState(s);
     setState({ eventDeck: withPending(getState(), { cardId: 'billboardSponsor', id: 'bb' }).eventDeck });
@@ -602,11 +651,12 @@ describe('League career (#820)', () => {
 
     loadState(s);
     setState({
-      boardPatience: 5,
-      eventDeck: withPending(getState(), { cardId: 'baliHangover', id: 'hang' }).eventDeck,
+      facilities: [...s.facilities, { id: 'board', defId: 'sponsorBoard', level: 1, x: 1, y: 1 }],
+      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } },
+      eventDeck: withPending(getState(), { cardId: 'baliHangover', id: 'hang', vars: { sponsorId: 'dazzasUtes', incident: 'the missed flight home' } }).eventDeck,
     });
     expect(chooseEvent('hang', 1)).toBe(true);
-    expect(getState().boardPatience).toBe(4);
+    expect(getState().reputation).toBe(s.reputation + 1);
 
     const star = subjectCandidates(s, 'star')[0]!;
     const youngster = subjectCandidates(s, 'youngster')[0]!;
@@ -685,7 +735,7 @@ describe('League career (#820)', () => {
       ? letThem.state
       : { ...letThem.state, eventDeck: { ...letThem.state.eventDeck, flags: [...letThem.state.eventDeck.flags, 'baliIncident'] } };
     const early = { ...flagged, season: 2, week: 2, competitions: { ...flagged.competitions!, calendar: { ...flagged.competitions!.calendar!, season: 2, status: 'active' as const, elapsedIntervals: 26 } } };
-    expect(isEligible(card('baliHangover'), early, elapsedInterval(early))).toBe(true);
+    expect(isEligible(card('baliHangover'), early, elapsedInterval(early))).toBe(false);
   });
 
   it('draws about one card every 3.5 weeks, closes the gates on the real next fixture, and reloads the same', async () => {
@@ -722,8 +772,18 @@ describe('League career (#820)', () => {
     expect(storm?.cardId).toBe('matchDayStorm');
     const slot = Number(storm!.vars?.matchSlot);
     expect(slot).toBeGreaterThan(base.week);
-    const resolved = resolveEvent({ ...base, eventDeck: { ...base.eventDeck, pending: [storm!] } }, storm!.id, 1, elapsedInterval(base))!;
-    expect(resolved.state.eventDeck.flags).toContain(closedGatesFlag(base.season, slot));
+    const pending = { ...base, eventDeck: { ...base.eventDeck, pending: [storm!] } };
+    const resolved = resolveEvent(pending, storm!.id, 1, elapsedInterval(base))!;
+    expect(resolved.state.eventDeck.flags).toContain(closedGatesFlag(base.season, slot, storm!.vars?.fixtureId));
+    const kickoff = atWeek(pending, slot);
+    const due = resolveDueRollovers(kickoff, elapsedInterval(kickoff));
+    expect(due.state.eventDeck.pending).toEqual([]);
+    expect(due.money).toEqual([]);
+    expect(due.news[0]!.text).toContain('No answer');
+    const after = atWeek(pending, slot + 1);
+    const late = resolveEvent(after, storm!.id, 1, elapsedInterval(after))!;
+    expect(late.money).toEqual([]);
+    expect(late.state.eventDeck.flags).toEqual(base.eventDeck.flags);
 
     const saved = JSON.parse(JSON.stringify(base)) as GameState;
     expect(eventsTick(saved).state.eventDeck).toEqual(eventsTick(JSON.parse(JSON.stringify(saved)) as GameState).state.eventDeck);

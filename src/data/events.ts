@@ -9,26 +9,24 @@
 // player fills {player} with him. Money is in dollars; morale and reputation
 // in points.
 import type { TraitId } from './traits';
-import { WILDCARDS } from '../config';
 import { activePack, onPackChange } from '../content';
 import type { CardText } from '../content/pack';
 import type { OutreachDayId } from './outreach';
 import type { SponsorId } from './sponsors';
 
-/** The season-end trip's text is the content pack's (#361); its id and flag stay here. */
-
-
 /** Where a ban came from. #328's Club Lawyer will tell these apart. */
 export type BanSource = 'event' | 'trip' | 'judiciary';
+export type SponsorFollowUpId = 'sponsorJitters' | 'baliHangover';
 
 /** A certain effect. "The player" is the card's subject, or the player a chance picked. */
 export type ImmediateEffect =
   | { kind: 'money'; amount: number }
   | { kind: 'reputation'; amount: number }
-  | { kind: 'squadMorale'; amount: number }
+  | { kind: 'squadMorale'; amount: number; exceptSubject?: true }
   | { kind: 'playerMorale'; amount: number }
-  /** Pay rise (or cut) as a fraction of the current weekly wage, e.g. 0.15. */
+  /** Legacy saved modifiers may still change the weekly wage estimate. */
   | { kind: 'playerWage'; pct: number }
+  | { kind: 'trainingXp'; amount: number; group: 'squad' | 'under21' }
   /** Adds the trait at level I, or raises it one level (never above III). */
   | { kind: 'playerTrait'; trait: TraitId }
   /** Sign the card's rival-player subject for the fee quoted on the card (#74). */
@@ -37,13 +35,14 @@ export type ImmediateEffect =
   | { kind: 'suspend'; weeks: number | readonly [number, number]; source: BanSource }
   /** The board's patience, clamped to 0..MAX. A season review still does the sacking. */
   | { kind: 'boardPatience'; amount: number }
-  /** Remember this choice so a later card can require it. */
+  /** Keep an incident marker for older saved careers. */
   | { kind: 'flag'; id: string }
-  /** No crowd or ticket income at the fixture this card was drawn for. */
+  | { kind: 'sponsorFollowUp'; cardId: SponsorFollowUpId; incident: string }
+  /** No crowd at the fixture this card was drawn for. */
   | { kind: 'closeGates' };
 
 /** What a temporary modifier may fire. A ban is not one of these. */
-export type ModifierEffect = Exclude<ImmediateEffect, { kind: 'suspend' } | { kind: 'boardPatience' } | { kind: 'flag' } | { kind: 'closeGates' }>;
+export type ModifierEffect = Exclude<ImmediateEffect, { kind: 'suspend' | 'boardPatience' | 'flag' | 'closeGates' | 'sponsorFollowUp' }>;
 
 /** A roll on the events deck's own rng. `risk` is halved while a Welfare Manager is hired. */
 export interface ChanceEffect {
@@ -83,6 +82,7 @@ export interface EventChoice {
 export type SubjectRule =
   | 'star'       // the best fit player by overall
   | 'youngster'  // the youngest fit player aged 21 or under
+  | 'workhorseTrainee' // the youngest fit player aged 21 or under who can improve Workhorse
   | 'veteran'    // the oldest fit player aged 30 or over
   | 'unhappy'    // the lowest-morale fit player, if under 45
   | 'any'        // any fit player (seeded pick)
@@ -102,13 +102,12 @@ export interface EventConditions {
   minFacilities?: number;
   /** The club must have a match next week (and, if set, at home / away). */
   nextMatch?: 'any' | 'home' | 'away';
-  /** Drawn only after a choice set this flag. */
-  flag?: string;
   /**
    * 'rollover' cards are offered by the season hook, once, and never by the
    * weekly draw. Unanswered, the default is taken before that week's match.
+   * 'followUp' cards are offered by the choice that caused the incident.
    */
-  offer?: 'rollover';
+  offer?: 'rollover' | 'followUp';
 }
 
 export interface EventCardDef {
@@ -147,19 +146,19 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: 'The local car yard has $5,000 for {club} if we give it a billboard on the hill. Reckons it\'ll get a better view than the paying members.',
     weight: 10, cooldown: 20, signedAsSponsor: 'dazzasUtes',
     choices: [
-      { label: 'Take the $5k', effects: [{ kind: 'money', amount: 5_000 }], outcome: 'The car yard billboard is up. The cheque cleared before the paint dried.' },
-      { label: 'Keep the view', effects: [{ kind: 'reputation', amount: 1 }], outcome: 'The hill\'s still for watching footy. The regulars can still see both corners.' },
+      { label: 'Take the $5k', effects: [{ kind: 'money', amount: 5_000 }, { kind: 'reputation', amount: -1 }], outcome: 'The cheque cleared. The regulars can now see every used ute and one corner of the pitch.' },
+      { label: 'Keep the view', effects: [{ kind: 'reputation', amount: 3 }], outcome: 'The hill kept its view. The regulars brought a banner thanking the club for putting up nothing.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'starPayRise',
-    title: 'The star wants a raise',
-    text: '{player} wants a 15% pay rise. By the look on his face, he\'s already had the meeting in his head.',
+    title: 'The star wants a bonus',
+    text: '{player} wants a $3,000 bonus for carrying the side. He\'s brought a highlights reel to the meeting. It has credits.',
     weight: 8, cooldown: 30, subject: 'star',
     choices: [
-      { label: 'Give him the 15%', effects: [{ kind: 'playerWage', pct: 0.15 }, { kind: 'playerMorale', amount: 15 }], outcome: '{player} got his raise. First smile we\'ve seen all week.' },
-      { label: 'Hold firm', effects: [{ kind: 'playerMorale', amount: -20 }], outcome: '{player} didn\'t get his raise. Everybody in the sheds knows about it.' },
+      { label: 'Pay the bonus', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'playerMorale', amount: 15 }], outcome: '{player} got his bonus. For once he left before the credits.' },
+      { label: 'Hold firm', effects: [{ kind: 'playerMorale', amount: -7 }], outcome: '{player} left with his reel and the same deal. We heard the soundtrack through the wall.' },
     ],
     defaultChoice: 1,
   },
@@ -172,8 +171,8 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
       {
         label: 'Let the crew in',
         effects: [
-          { kind: 'modifier', label: 'TV feature: win next week', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] },
-          { kind: 'modifier', label: 'TV feature: lose next week', trigger: 'loss', weeks: 1, effects: [{ kind: 'reputation', amount: -1 }] },
+          { kind: 'modifier', label: 'The try replay got a second run on the bulletin', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] },
+          { kind: 'modifier', label: 'Our warm-up did a lot of work in the highlights', trigger: 'loss', weeks: 1, effects: [{ kind: 'reputation', amount: -1 }] },
         ],
         outcome: 'The cameras are in. Even the tape jobs are getting close-ups.',
       },
@@ -184,22 +183,22 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'fanDay',
     title: 'Put the snags on',
-    text: 'The supporters want an open training day and a sausage sizzle. It\'ll cost $5,000 to put on.',
+    text: 'The supporters want an open training day. A proper sizzle costs $5,000. The boys can sign jumpers at the gate for free.',
     weight: 8, cooldown: 16, when: { minMoney: 5_000 }, bookedAsOutreach: 'sausageSizzle',
     choices: [
-      { label: 'Fire it up ($5k)', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'squadMorale', amount: 6 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys stayed to sign jumpers. Even the forwards got a turn on the tongs.' },
-      { label: 'Skip the sizzle', effects: [], outcome: 'Fan day is off. The barbecue can stay under its cover.' },
+      { label: 'Fire up the barbecue', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'squadMorale', amount: 6 }, { kind: 'reputation', amount: 4 }], outcome: 'Fan day was a hit. The forwards went through the onions before we opened the gates.' },
+      { label: 'Sign jumpers at the gate', effects: [{ kind: 'squadMorale', amount: 2 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys signed every jumper in the queue. The last one was a rival strip. Nobody wanted to be first.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'charityGala',
     title: 'A night for the hospital',
-    text: 'The children\'s hospital wants {player} to say a few words at its gala. Clean shirt, short speech.',
+    text: 'The children\'s hospital wants {player} to speak at its gala. It clashes with the last team run. A signed jumper would go down well too.',
     weight: 6, cooldown: 20, subject: 'any',
     choices: [
-      { label: 'Send him along', effects: [{ kind: 'playerMorale', amount: 5 }, { kind: 'reputation', amount: 2 }], outcome: '{player} had the whole room with him at the hospital gala.' },
-      { label: 'Stick to training', effects: [], outcome: '{player} stayed back for training. The fancy shirt stayed on the hanger.' },
+      { label: 'Send him along', effects: [{ kind: 'playerMorale', amount: 5 }, { kind: 'reputation', amount: 3 }], outcome: '{player} had the whole room with him. The MC flashed the two-minute sign and he asked for golden point.' },
+      { label: 'Send a signed jumper', effects: [{ kind: 'squadMorale', amount: 4 }, { kind: 'reputation', amount: 1 }], outcome: 'The whole squad signed a jumper before the team run. The hospital asked what the forwards had written. So did the forwards.' },
     ],
     defaultChoice: 1,
   },
@@ -209,63 +208,63 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{player} misses home and he\'s barely sleeping. $2,000 gets his family here for a week.',
     weight: 6, cooldown: 20, subject: 'youngster',
     choices: [
-      { label: 'Book flights ($2k)', effects: [{ kind: 'money', amount: -2_000 }, { kind: 'playerMorale', amount: 15 }], outcome: 'A week with the family and {player} came back to the sheds grinning.' },
-      { label: 'Let him settle', effects: [{ kind: 'playerMorale', amount: -10 }], outcome: '{player} is still missing home. It\'s been a long week.' },
+      { label: 'Book the flights', effects: [{ kind: 'money', amount: -2_000 }, { kind: 'playerMorale', amount: 15 }], outcome: '{player} came back smiling. His mum sent leftovers for him and, by the look of it, the entire bench.' },
+      { label: 'Set up a regular call', effects: [{ kind: 'playerMorale', amount: 6 }], outcome: '{player} called home after training. His family wanted the whole match report, including the bits the coach left out.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'veteranMentor',
     title: 'The old head offers a hand',
-    text: '{player} wants to put on extra sessions for the young fellas. It\'ll cost the club $3,000.',
+    text: '{player} can run extra sessions for the young fellas for $3,000, or give the whole side a team talk on the paddock.',
     weight: 5, cooldown: 24, subject: 'veteran', when: { minMoney: 3_000 },
     choices: [
-      { label: 'Back the sessions ($3k)', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'squadMorale', amount: 3 }, { kind: 'playerMorale', amount: 5 }], outcome: '{player} ran the extras. The young fellas listened and the whole squad got a lift.' },
-      { label: 'Pass on the extras', effects: [{ kind: 'playerMorale', amount: -5 }], outcome: '{player} had the sessions lined up. He\'s flat they won\'t go ahead.' },
+      { label: 'Back the extras', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'trainingXp', group: 'under21', amount: 20 }, { kind: 'playerMorale', amount: 5 }], outcome: '{player} ran out of magnets halfway through the session. The young fellas can now run a block play using meat-tray tickets.' },
+      { label: 'Give him the team talk', effects: [{ kind: 'squadMorale', amount: 4 }], outcome: '{player} told his old finals story. This time he gave it a new ending. The boys were listening.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'preseasonCamp',
     title: 'Pre-season by the beach',
-    text: 'A beach place wants ten grand to take the boys away for a camp. Call it training if it makes the board happier.',
-    weight: 8, cooldown: 27, when: { weeks: [1, 4], minMoney: 10_000 },
+    text: 'A beach place wants $7,000 for a proper block of training. Or run a shorter camp on our paddock and save the bus fare.',
+    weight: 8, cooldown: 27, when: { weeks: [1, 4] },
     choices: [
-      { label: 'Book camp ($10k)', effects: [{ kind: 'money', amount: -10_000 }, { kind: 'squadMorale', amount: 8 }], outcome: 'The boys came back closer. The bus home was loud enough to prove it.' },
-      { label: 'Stay on our paddock', effects: [], outcome: 'Pre-season stays at home. Same hill sprints, less sand in the socks.' },
+      { label: 'Book the beach camp', effects: [{ kind: 'money', amount: -7_000 }, { kind: 'trainingXp', group: 'squad', amount: 20 }, { kind: 'squadMorale', amount: 6 }], outcome: 'The boys ran the dunes all week. The stairs back to the bus were the first thing to beat the forwards.' },
+      { label: 'Train on our paddock', effects: [{ kind: 'trainingXp', group: 'squad', amount: 8 }, { kind: 'squadMorale', amount: 3 }], outcome: 'Same old hill sprints. The coach put a beach towel on the fence to make it official.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'radioGaffe',
     title: 'A spray before breakfast',
-    text: '{player} gave the refs a serve on breakfast radio. It sounded even worse when they played it back.',
+    text: '{player} called in to give the traffic report and gave the refs a serve. The station wants an apology before the next bulletin.',
     weight: 6, cooldown: 20, subject: 'any',
     choices: [
-      { label: 'Dock him $600', effects: [{ kind: 'money', amount: 600 }, { kind: 'playerMorale', amount: -10 }, { kind: 'reputation', amount: 1 }], outcome: '{player} is $600 lighter after his turn on breakfast radio.' },
-      { label: 'Stand by him', effects: [{ kind: 'playerMorale', amount: 8 }, { kind: 'reputation', amount: -3 }], outcome: 'The club backed {player}. The back page had its own view.' },
+      { label: 'Player reads the apology', effects: [{ kind: 'playerMorale', amount: -4 }, { kind: 'reputation', amount: 1 }], outcome: '{player} read the apology straight. There was a long pause where he\'d crossed out “having said that”.' },
+      { label: 'Coach takes the mic', effects: [{ kind: 'playerMorale', amount: 8 }, { kind: 'reputation', amount: -1 }, { kind: 'sponsorFollowUp', cardId: 'sponsorJitters', incident: 'the breakfast-radio apology' }], outcome: 'The coach took the heat. The station finally got to the traffic, which had cleared while we were on air.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'merchDeal',
     title: 'Jumpers for sale',
-    text: 'A merch mob wants the rights to the {club} jumper. They\'ll pay $7,000 up front or $900 a week for 12 weeks.',
+    text: 'A merch mob wants the {club} jumper. Take $7,000 now or $900 a week for 12 weeks. The eighth payment puts the royalties ahead.',
     weight: 6, cooldown: 40, when: { reputation: [30, 100] },
     choices: [
-      { label: 'Bank $7k now', effects: [{ kind: 'money', amount: 7_000 }], outcome: 'The jumper deal put $7,000 straight in the tin.' },
-      { label: 'Take $900 a week', effects: [{ kind: 'modifier', label: 'Merch royalties', trigger: 'weekly', weeks: 12, effects: [{ kind: 'money', amount: 900 }] }], outcome: 'The jumper deal is in. That\'s $900 a week for 12 weeks.' },
+      { label: 'Bank $7k now', effects: [{ kind: 'money', amount: 7_000 }], outcome: 'The $7,000 landed before the first jumper. A front-rower has already asked about an extra size.' },
+      { label: 'Take $900 a week', effects: [{ kind: 'modifier', label: 'Merch royalties', trigger: 'weekly', weeks: 12, effects: [{ kind: 'money', amount: 900 }] }], outcome: 'The club took the royalties. The merch mob sold out of medium at the first two names on the team sheet.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'stormDamage',
     title: 'The storm got in',
-    text: 'Last night\'s storm tore through the ground. A proper fix is $6,000.',
+    text: 'The kit shed roof went in the storm. There\'s a dry patch under the light fitting. A proper roof is $6,000.',
     weight: 5, cooldown: 30, when: { minFacilities: 1 },
     choices: [
-      { label: 'Fix it properly ($6k)', effects: [{ kind: 'money', amount: -6_000 }], outcome: 'The ground\'s fixed. The gear can come out from under the tarp.' },
-      { label: 'Make do with a patch', effects: [{ kind: 'squadMorale', amount: -5 }, { kind: 'reputation', amount: -1 }], outcome: 'The patch is holding. The boys are already sick of training around it.' },
+      { label: 'Put a roof on it', effects: [{ kind: 'money', amount: -6_000 }, { kind: 'squadMorale', amount: 5 }, { kind: 'reputation', amount: 2 }], outcome: 'The gear came out dry for the open session. The boys finally stopped warming up with one foot in a bucket.' },
+      { label: 'Throw a tarp over it', effects: [{ kind: 'squadMorale', amount: -3 }], outcome: 'The tarp held. It\'s now the only part of the kit shed with its own guy ropes and a team talk.' },
     ],
     defaultChoice: 1,
   },
@@ -275,8 +274,8 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: 'Council\'s offering $3,000 for the boys to run junior clinics. It\'s on their day off.',
     weight: 6, cooldown: 24, bookedAsOutreach: 'chaosHour',
     choices: [
-      { label: 'Coach the kids (+$3k)', effects: [{ kind: 'money', amount: 3_000 }, { kind: 'squadMorale', amount: -2 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys ran the council clinics. The juniors wanted another game. The boys wanted a sit-down.' },
-      { label: 'Keep the day off', effects: [], outcome: 'The boys kept their day off. The boots can dry out for once.' },
+      { label: 'Coach the kids', effects: [{ kind: 'money', amount: 3_000 }, { kind: 'squadMorale', amount: -3 }, { kind: 'reputation', amount: 1 }], outcome: 'The juniors wanted another game. The boys wanted a sit-down. One of the juniors asked if they could sub the boys off.' },
+      { label: 'Keep the day off', effects: [{ kind: 'squadMorale', amount: 4 }], outcome: 'The boys got a day off. One of them rang to ask if he needed to be in early for it.' },
     ],
     defaultChoice: 1,
   },
@@ -284,9 +283,9 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     id: 'specialistCoach',
     title: 'A week with the fitness guru',
     text: 'A big-name conditioning coach is in town. He\'ll give {player} a week of one-on-one work for $8,000.',
-    weight: 4, cooldown: 40, subject: 'youngster', when: { minMoney: 8_000 },
+    weight: 4, cooldown: 40, subject: 'workhorseTrainee', when: { minMoney: 8_000 },
     choices: [
-      { label: 'Book the coach ($8k)', effects: [{ kind: 'money', amount: -8_000 }, { kind: 'playerTrait', trait: 'workhorse' }], outcome: '{player} came back a workhorse. He\'s asking for another lap.' },
+      { label: 'Book the coach', effects: [{ kind: 'money', amount: -8_000 }, { kind: 'playerTrait', trait: 'workhorse' }], outcome: 'The guru packed up. {player} was still jogging while he read the invoice.' },
       { label: 'Save the cash', effects: [], outcome: 'The club passed on the fitness guru. The regular whistle will do.' },
     ],
     defaultChoice: 1,
@@ -294,22 +293,22 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'shortsSponsor',
     title: 'Pizza on the shorts',
-    text: 'A pizza chain wants its logo on the shorts. For the next 4 weeks, every win puts $2,000 in the tin.',
+    text: 'A pizza chain wants its logo on the shorts. Win any of the next four matches and it pays $2,000 a win. The members reckon plain shorts are the last bit of the strip they recognise.',
     weight: 7, cooldown: 20, when: { weeks: [1, 20] }, signedAsSponsor: 'dummyHalfPizza',
     choices: [
-      { label: 'Wear the logo', effects: [{ kind: 'modifier', label: 'Pizza win bonus', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 2_000 }] }], outcome: 'The pizza logo\'s on the shorts. That\'s $2,000 a win for 4 weeks.' },
-      { label: 'Keep the shorts plain', effects: [], outcome: 'The shorts are staying plain. The boys can still order pizza.' },
+      { label: 'Wear the logo', effects: [{ kind: 'modifier', label: 'Pizza win bonus', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 2_000 }] }], outcome: 'The pizza logo\'s on the shorts. The props have started calling left and right Supreme and Hawaiian.' },
+      { label: 'Keep the shorts plain', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The members cheered when the old shorts came out. They still booed the first knock-on.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'unhappyTalk',
     title: 'A word in the sheds',
-    text: '{player} has had a gutful and wants a word with the coach.',
+    text: '{player} is still waiting in the sheds after training. He wants a proper chat. The seniors are already setting up for the team run.',
     weight: 7, cooldown: 12, subject: 'unhappy',
     choices: [
-      { label: 'Hear him out', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -1 }], outcome: '{player} got it off his chest. The rest of the boys had a fair wait.' },
-      { label: 'Let it sit', effects: [{ kind: 'playerMorale', amount: -8 }], outcome: '{player} is still waiting for that chat. He\'s noticed.' },
+      { label: 'Hear him out yourself', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -3, exceptSubject: true }], outcome: '{player} finally got it off his chest. By the time we got out, the rest of the boys had packed up the cones twice.' },
+      { label: 'Ask a senior to check in', effects: [{ kind: 'playerMorale', amount: 5 }], outcome: 'A senior sat down with {player}. Turns out they\'d been stewing over the same thing.' },
     ],
     defaultChoice: 1,
   },
@@ -320,7 +319,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     weight: 6, cooldown: 30, when: { nextMatch: 'home' }, signedAsSponsor: 'wanderingDimSim',
     choices: [
       { label: 'Give it a spot', effects: [{ kind: 'modifier', label: 'Food truck rent', trigger: 'weekly', weeks: 8, effects: [{ kind: 'money', amount: 250 }] }], outcome: 'Match day has a food truck. That\'s $250 a week for 8 weeks.' },
-      { label: 'Back the canteen', effects: [{ kind: 'squadMorale', amount: 1 }], outcome: 'The club canteen kept the match-day trade. The crew behind the counter are chuffed.' },
+      { label: 'Back the canteen', effects: [{ kind: 'squadMorale', amount: 2 }, { kind: 'reputation', amount: 2 }], outcome: 'The club canteen kept the trade. They put up a new menu. Same gear, bigger chalk.' },
     ],
     defaultChoice: 0,
   },
@@ -338,61 +337,46 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'nightOut',
     title: 'Karaoke before kickoff',
-    text: '{player} wants a night out before the game. The group chat\'s already picked a karaoke bar.',
+    text: '{player} booked the boys an early karaoke slot. He\'s promised to be out by curfew. The bar has just offered him another song.',
     weight: 5, cooldown: 18, subject: 'star', when: { nextMatch: 'any' },
     choices: [
-      { label: 'Tell him to stay in', effects: [{ kind: 'playerMorale', amount: -8 }], outcome: '{player} stayed in. He\'s filthy, and the group chat knows it.' },
+      { label: 'Sing in the sheds', effects: [{ kind: 'playerMorale', amount: 8 }, { kind: 'squadMorale', amount: 2, exceptSubject: true }], outcome: '{player} sang into a strapping-tape roll. The boys held up a phone torch when he got to the chorus.' },
       {
-        label: 'Give him the night',
+        label: 'Keep the early booking',
         effects: [
-          { kind: 'playerMorale', amount: 10 },
-          { kind: 'flag', id: 'nightOut' },
+          { kind: 'squadMorale', amount: 6 },
+          { kind: 'reputation', amount: 2 },
           {
-            kind: 'chance', p: WILDCARDS.INCIDENT_CHANCE, risk: true, pick: 'incident',
-            hit: [
-              { kind: 'suspend', weeks: WILDCARDS.BAN_WEEKS, source: 'event' },
-              { kind: 'reputation', amount: -2 },
-            ],
-            hitNews: ['{player} closed the bar with a ballad and somebody else\'s hat. The clip\'s everywhere. The club has stood him down.'],
-            missNews: '{player} got home at a decent hour. Even the group chat went quiet.',
+            kind: 'chance', p: 0.15, risk: true,
+            hit: [{ kind: 'suspend', weeks: 1, source: 'event' }],
+            hitNews: ['{player} stayed for the encore and missed curfew. His excuse was “the key change took longer than expected.”'],
+            missNews: '{player} made curfew. The borrowed hat stayed on for the whole song and got most of the applause.',
           },
         ],
-        outcome: '{player} is out for the night. The group\'s got a song list ready.',
+        outcome: 'The boys did one song each. The local paper ran a photo of their biggest prop singing into the wrong end of the mic.',
       },
     ],
     defaultChoice: 0,
   },
   {
-    id: 'nightClip',
-    title: 'Someone sent the clip',
-    text: 'There\'s {player} on video in a borrowed hat, trying to find the high notes in a ballad. Nobody got hurt. The comments are brutal.',
-    weight: 7, cooldown: 40, subject: 'any', when: { flag: 'nightOut' },
-    choices: [
-      { label: 'Dock him $800', effects: [{ kind: 'money', amount: 800 }, { kind: 'playerMorale', amount: -8 }, { kind: 'reputation', amount: 1 }], outcome: 'The karaoke clip cost {player} $800 in fines.' },
-      { label: 'Have a laugh', effects: [{ kind: 'playerMorale', amount: 5 }, { kind: 'reputation', amount: -2 }], outcome: 'The sheds had a laugh about the clip. The comments are still going.' },
-    ],
-    defaultChoice: 0,
-  },
-  {
     id: 'pressSpray',
-    title: 'A spray from across town',
-    text: 'The coach across town got on breakfast radio. Reckons we\'re soft and our captain couldn\'t run a sausage sizzle.',
+    title: 'A fight over the tongs',
+    text: 'The coach across town told breakfast radio our captain couldn\'t run a sausage sizzle. The canteen crew wants to know if he takes onions.',
     weight: 4, cooldown: 16,
     choices: [
-      { label: 'Leave it alone', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The club stayed quiet. By Thursday even breakfast radio had moved on.' },
+      { label: 'Send him a snag', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The captain dropped a snag off at the station. The host ate the evidence before the traffic.' },
       {
-        label: 'Give it back',
+        label: 'Go on the radio',
         effects: [
-          { kind: 'squadMorale', amount: 5 },
-          { kind: 'reputation', amount: -1 },
+          { kind: 'squadMorale', amount: 7 },
           {
             kind: 'chance', p: 0.2, risk: true,
-            hit: [{ kind: 'boardPatience', amount: -1 }, { kind: 'reputation', amount: -1 }],
-            hitNews: ['The reply made the back page. The board would like us off it next week.'],
-            missNews: 'The reply got a laugh on air. That was the end of it.',
+            hit: [{ kind: 'boardPatience', amount: -1 }],
+            hitNews: ['The other coach rang back. By the third ad break the board was trying to get both of them off the air.'],
+            missNews: 'The host asked who turns the sausages. “The side that can finish a set,” said the captain.',
           },
         ],
-        outcome: 'The club gave it back on breakfast radio. The boys loved it.',
+        outcome: 'The captain offered the other coach a trial on the tongs. The sheds are still laughing.',
       },
     ],
     defaultChoice: 0,
@@ -400,92 +384,76 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'sponsorJitters',
     title: 'The sponsor\'s on the phone',
-    text: 'The jersey sponsor\'s read the headline. They want a sit-down before anyone brings up next year.',
-    weight: 4, cooldown: 20,
+    text: '{sponsor} heard about {incident}. The owner wants a call and a good reason to visit the ground this weekend.',
+    weight: 4, cooldown: 20, when: { offer: 'followUp' },
     choices: [
-      { label: 'Leave them waiting', effects: [{ kind: 'reputation', amount: -3 }, { kind: 'squadMorale', amount: -2 }], outcome: 'The sponsor\'s still waiting. The boys can feel it in the sheds.' },
-      { label: 'Lunch on us ($2k)', effects: [{ kind: 'money', amount: -2_000 }, { kind: 'reputation', amount: 1 }], outcome: 'Lunch with the sponsor came to $2,000. At least we\'re talking again.' },
+      { label: 'Ring them back', effects: [{ kind: 'reputation', amount: 1 }], outcome: '{sponsor} took the call. Mick made his whole apology without giving out the traffic.' },
+      { label: 'Host the juniors', effects: [{ kind: 'money', amount: -2_000 }, { kind: 'reputation', amount: 3 }], outcome: '{sponsor} brought the juniors down. One of the kids asked if the radio bloke could come on at fullback.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'matchDayStorm',
     title: 'Bring your gumboots',
-    text: 'The storm\'s parked over the ground. We can still open the gates. Finding the car park is another matter.',
+    text: '{fixture}. The pitch has passed inspection. The car park has ducks in it. Chip in for refunds to play behind closed gates.',
     weight: 5, cooldown: 20, when: { nextMatch: 'any' },
     choices: [
-      { label: 'Open the gates', effects: [{ kind: 'squadMorale', amount: -3 }, { kind: 'reputation', amount: 1 }], outcome: 'Kickoff\'s on and the diehards have waded in.' },
-      { label: 'Refund fans ($4,000)', effects: [{ kind: 'closeGates' }, { kind: 'money', amount: -4_000 }, { kind: 'squadMorale', amount: 2 }, { kind: 'reputation', amount: 1 }], outcome: 'The members got $4,000 back. The only thing in the stands was the weather.' },
+      { label: 'Open the gates', effects: [{ kind: 'squadMorale', amount: -3 }, { kind: 'reputation', amount: 1 }], outcome: 'The diehards waded in. They stayed for the whole game and asked for a boat ramp on the way out.' },
+      { label: 'Chip in for refunds', effects: [{ kind: 'closeGates' }, { kind: 'money', amount: -4_000 }, { kind: 'squadMorale', amount: 2 }, { kind: 'reputation', amount: 3 }], outcome: 'The club put $4,000 towards refunds. The treasurer asked if the ducks counted as walk-ups.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'captainFuming',
-    title: 'Filthy about the whistle',
-    text: '{player} is still filthy about last week\'s whistle. He wants to get it off his chest at training, right where the cameras are.',
+    title: 'The bin was offside',
+    text: '{player} has recreated last week\'s offside call with two cones and a wheelie bin. The local paper wants to film it.',
     weight: 5, cooldown: 18, subject: 'star', when: { nextMatch: 'any' },
     choices: [
-      { label: 'Talk in the sheds', effects: [{ kind: 'playerMorale', amount: 6 }], outcome: '{player} got it off his chest in the sheds. Then he got stuck into training.' },
+      { label: 'Keep it in the sheds', effects: [{ kind: 'playerMorale', amount: 10 }], outcome: '{player} made his case in the sheds. The bin copped ten minutes by the door. He finally got on with training.' },
       {
-        label: 'Let him sound off',
+        label: 'Film the replay',
         effects: [
-          { kind: 'playerMorale', amount: 4 },
-          { kind: 'squadMorale', amount: 3 },
+          { kind: 'squadMorale', amount: 7 },
+          { kind: 'reputation', amount: 3 },
           {
-            kind: 'chance', p: WILDCARDS.INCIDENT_CHANCE, risk: true,
-            hit: [{ kind: 'suspend', weeks: WILDCARDS.BAN_WEEKS, source: 'event' }, { kind: 'reputation', amount: -1 }],
-            hitNews: ['{player} took his spray out on a sponsor\'s sign after training. The club has stood him down.'],
-            missNews: '{player} worked it out on the tackling bags. They copped the lot.',
+            kind: 'chance', p: 0.15, risk: true,
+            hit: [{ kind: 'suspend', weeks: 1, source: 'event' }],
+            hitNews: ['{player} went off script and called the ref a cheat. The league panel only needed the audio.'],
+            missNews: 'The ref shared the replay and asked to borrow the bin for Saturday.',
           },
         ],
-        outcome: '{player} gave his spray at training. The boys were listening.',
+        outcome: 'The paper ran the replay. Half the town has an opinion on the bin now.',
       },
     ],
     defaultChoice: 0,
   },
   {
     id: 'jetSki',
-    title: 'Club cap, jet ski',
-    text: '{player} put up a photo from his day off. Jet ski, club cap backwards. The comments have clocked the club colours.',
+    title: 'The club cap went boating',
+    text: '{player} posted a jet-ski photo in his club cap. The media volunteer wants it on the club feed. It was meant for his mates.',
     weight: 4, cooldown: 22, subject: 'any',
     choices: [
-      { label: 'Take the photo down', effects: [{ kind: 'playerMorale', amount: -4 }, { kind: 'reputation', amount: 1 }], outcome: 'A word in the sheds and the jet-ski photo came down.' },
-      {
-        label: 'Keep the photo up',
-        effects: [
-          { kind: 'playerMorale', amount: 4 },
-          // No incident pick: the crash is the man in the photo's, not a hothead's (#409).
-          {
-            kind: 'chance', p: WILDCARDS.INCIDENT_CHANCE, risk: true,
-            hit: [
-              { kind: 'suspend', weeks: WILDCARDS.BAN_WEEKS, source: 'event' },
-              { kind: 'reputation', amount: -2 },
-              { kind: 'boardPatience', amount: -1 },
-            ],
-            hitNews: ['{player} came off the jet ski on his next day off. The video\'s doing the rounds. The club has stood him down.'],
-            missNews: 'By Monday the comments had found something else to carry on about.',
-          },
-        ],
-        outcome: 'The photo stayed up. It\'s a hit in the sheds.',
-      },
+      { label: 'Keep it personal', effects: [{ kind: 'playerMorale', amount: 6 }, { kind: 'reputation', amount: 1 }], outcome: 'The photo stayed on {player}\'s page. The mates who liked it now want to know where he got the cap.' },
+      { label: 'Share it on the club feed', effects: [{ kind: 'reputation', amount: 3 }, { kind: 'playerMorale', amount: -4 }], outcome: 'The club posted the shot. Half the comments want to know if the jet ski can play fullback. {player} has stopped tagging us.' },
     ],
     defaultChoice: 0,
   },
   {
     id: 'missedCurfew',
     title: 'Curfew went missing',
-    text: '{player} missed curfew and was last seen giving a ballad a hiding at karaoke. He made training. Just.',
+    text: '{player} missed curfew. He says he stayed back to stack chairs at the club raffle. The raffle was Tuesday.',
     weight: 5, cooldown: 16, subject: 'youngster',
     choices: [
-      { label: 'Talk it through', effects: [{ kind: 'playerMorale', amount: 6 }], outcome: '{player} looked relieved after a quiet word in the sheds.' },
+      { label: 'Talk it through', effects: [{ kind: 'playerMorale', amount: 8 }], outcome: 'After a quiet word, {player} turned up first for training. He brought a folding chair.' },
       {
         label: 'Stand him down',
         effects: [
           { kind: 'suspend', weeks: 1, source: 'event' },
-          { kind: 'playerMorale', amount: -8 },
-          { kind: 'reputation', amount: 1 },
+          { kind: 'playerMorale', amount: -5 },
+          { kind: 'squadMorale', amount: 5, exceptSubject: true },
+          { kind: 'reputation', amount: 2 },
         ],
-        outcome: '{player} will sit out a week for missing curfew.',
+        outcome: '{player} will sit out a week. The seniors put a folding chair next to the trainer so he\'s got somewhere to start.',
       },
     ],
     defaultChoice: 0,
@@ -496,7 +464,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{player} got the club crest on his shoulder. It\'s upside down. Someone\'s already flipped the photo in the group chat.',
     weight: 4, cooldown: 24, subject: 'any',
     choices: [
-      { label: 'Keep the ink', effects: [{ kind: 'playerMorale', amount: -3 }, { kind: 'squadMorale', amount: 4 }], outcome: 'The crest stayed upside down. The boys kept asking him to do a handstand.' },
+      { label: 'Keep the ink', effects: [{ kind: 'playerMorale', amount: -3 }, { kind: 'squadMorale', amount: 4, exceptSubject: true }], outcome: 'The crest stayed upside down. The boys kept asking him to do a handstand.' },
       { label: 'Fix the ink ($1,200)', effects: [{ kind: 'money', amount: -1_200 }, { kind: 'playerMorale', amount: 8 }], outcome: '$1,200 and the crest is the right way up. {player} can take his jumper off again.' },
     ],
     defaultChoice: 0,
@@ -510,15 +478,16 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
       {
         label: 'Give them the trip',
         effects: [
-          { kind: 'squadMorale', amount: 6 },
+          { kind: 'squadMorale', amount: 8 },
           {
-            kind: 'chance', p: WILDCARDS.INCIDENT_CHANCE, risk: true, pick: 'incident',
+            kind: 'chance', p: 0.2, risk: true, pick: 'incident',
             hit: [
-              { kind: 'suspend', weeks: WILDCARDS.BAN_WEEKS, source: 'trip' },
+              { kind: 'suspend', weeks: 1, source: 'trip' },
               { kind: 'money', amount: -2_500 },
               { kind: 'reputation', amount: -2 },
-              { kind: 'boardPatience', amount: -1 },
+              // The old closed-season repair still recognises this incident flag.
               { kind: 'flag', id: 'baliIncident' },
+              { kind: 'sponsorFollowUp', cardId: 'baliHangover', incident: 'the clip of {player} missing the ride home' },
             ],
             hitNews: TRIP.hitNews,
             missNews: TRIP.missNews,
@@ -526,18 +495,18 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
         ],
         outcome: TRIP.outcome,
       },
-      { label: 'Call the trip off', effects: [{ kind: 'squadMorale', amount: -8 }], outcome: 'The trip\'s off. The senior boys are filthy.' },
+      { label: 'Have a club send-off', effects: [{ kind: 'squadMorale', amount: 3 }], outcome: 'The boys stayed local and brought their own feed. The night ran long because the captain brought the season highlights on a USB.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'baliHangover',
     title: 'The sponsor got the video',
-    text: 'The trip footage made it to a sponsor. They\'d like a season with less of us on their phone.',
-    weight: 8, cooldown: 40, when: { flag: 'baliIncident', weeks: [1, 8] },
+    text: '{sponsor} saw {incident}. They\'d like the next clip to show a ball and nine blokes who know where they\'re meant to be.',
+    weight: 8, cooldown: 40, when: { offer: 'followUp' },
     choices: [
-      { label: 'Shout lunch ($3,000)', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'reputation', amount: 1 }], outcome: 'The $3,000 lunch went down well. The sponsor will see how the season starts.' },
-      { label: 'Let it blow over', effects: [{ kind: 'reputation', amount: -2 }, { kind: 'boardPatience', amount: -1 }], outcome: 'The club let the footage run its course. The sponsor took note. So did the board.' },
+      { label: 'Put on an open session', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'reputation', amount: 3 }, { kind: 'squadMorale', amount: 2 }], outcome: '{sponsor} came down to watch. This time the boys made it back onside before anyone started filming.' },
+      { label: 'Front up in person', effects: [{ kind: 'reputation', amount: 1 }], outcome: 'Mick took the captain to {sponsor}. They made him hand over the receipt for the whole trip. It unfolded all the way to the door.' },
     ],
     defaultChoice: 1,
   },
@@ -561,5 +530,6 @@ export function cardById(id: string): EventCardDef | undefined {
   return EVENT_CARDS.find((c) => c.id === id);
 }
 
-/** Match-specific marker in the existing deck flags; safe across saves and season rollovers. */
-export const closedGatesFlag = (season: number, round: number): string => `gatesClosed:s${season}w${round}`;
+/** Structural fixtures share the legacy date prefix and add their identity. */
+export const closedGatesFlag = (season: number, round: number, fixtureId?: string): string =>
+  `gatesClosed:s${season}w${round}${fixtureId ? `:${fixtureId}` : ''}`;

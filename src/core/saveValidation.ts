@@ -150,10 +150,15 @@ export function isImmediateEffect(v: unknown): v is ImmediateEffect {
   switch (v.kind) {
     case 'money':
     case 'reputation':
-    case 'squadMorale':
     case 'playerMorale':
     case 'boardPatience':
       return finite(v.amount);
+    case 'squadMorale':
+      return finite(v.amount) && (v.exceptSubject === undefined || v.exceptSubject === true);
+    case 'trainingXp':
+      return integer(v.amount, 0) && oneOf(v.group, ['squad', 'under21']);
+    case 'sponsorFollowUp':
+      return oneOf(v.cardId, ['sponsorJitters', 'baliHangover']) && text(v.incident);
     case 'playerWage':
       return range(v.pct, -1); // a full wage cut is valid; a negative resulting wage is not
     case 'playerTrait':

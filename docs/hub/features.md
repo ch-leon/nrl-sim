@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 What's in the game, with the PR that added each.
 
@@ -46,6 +46,7 @@ What's in the game, with the PR that added each.
 ## Events
 
 - Events deck ([PR](https://github.com/ch-leon/nrl-sim/pull/117)); wildcards, Bali trip ([PR](https://github.com/ch-leon/nrl-sim/pull/332))
+- The club decision deck has 27 cards. The current rules cover choice effects, deadlines and saved follow-ups. [Club decisions spec](../specs/club-decisions.md)
 
 ## UI and accessibility
 
@@ -69,6 +70,12 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
+  the player who went out a News payoff. Camps and mentoring award training XP. The star
+  asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid
+  choices recheck cash and availability. Storm refunds close by kickoff, and sponsor calls
+  name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)

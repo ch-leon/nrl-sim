@@ -124,16 +124,9 @@ export const EVENTS = {
   ANSWER_WEEKS: 2,    // weeks to answer before the default choice is taken
 } as const;
 
-/**
- * Wildcard cards and the end-of-season trip (#324, #325). A risky choice uses
- * INCIDENT_CHANCE; a Welfare Manager multiplies it by WELFARE_CHANCE. A bad
- * outcome's ban is BAN_WEEKS, served from the next match and not shortened by
- * the medical staff. In-match prompts are not in this cut.
- */
+/** The Welfare Manager multiplier for an event card's listed incident chance. */
 export const WILDCARDS = {
-  INCIDENT_CHANCE: 0.25,
   WELFARE_CHANCE: 0.5,
-  BAN_WEEKS: [2, 3] as const,
 } as const;
 
 /**

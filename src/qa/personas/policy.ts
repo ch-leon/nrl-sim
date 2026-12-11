@@ -10,7 +10,7 @@ import { spendMoney } from '../../data/club';
 import { homeGate } from '../../systems/economy';
 import { PLAY_LIST, PLAYS_BY_ID, type Play } from '../../data/plays';
 import { hasTrait } from '../../data/traits';
-import { chooseEvent } from '../../systems/events';
+import { chooseEvent, eventAvailable, eventChoiceProblem } from '../../systems/events';
 import { setTrainingFocus, spendByFocus, TRAINING_FOCI, weakestStat } from '../../systems/training';
 import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency';
 import { renewEarly } from '../../systems/contracts';
@@ -53,8 +53,10 @@ export function effectValue(e: EventEffect): number {
     case 'playerWage': return -e.pct * 20_000;
     case 'boardPatience': return e.amount * 1000;
     case 'suspend': return -1000 * (typeof e.weeks === 'number' ? e.weeks : (e.weeks[0] + e.weeks[1]) / 2);
-    case 'closeGates': return -10_000;
+    case 'closeGates':
+    case 'sponsorFollowUp': return 0;
     case 'playerTrait': return 1500;
+    case 'trainingXp': return e.amount * (e.group === 'squad' ? 125 : 60);
     case 'signSubject': return 2_000;
     case 'flag': return 0;
     default: return 0;
@@ -185,15 +187,17 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     log = emptyWeekLog();
     callThisWeek = false;
     for (const ev of [...getState().eventDeck.pending]) {
+      const state = getState();
       const card = cardById(ev.cardId);
-      if (!card) continue;
+      if (!card || !eventAvailable(state, ev)) continue;
+      const available = card.choices.map((c, i) => ({ c, i })).filter(({ c }) => !eventChoiceProblem(state, ev, c.effects));
+      if (available.length === 0) continue;
       const mistake = slip();
       if (mistake && config.events !== 'random') continue; // newcomer mistakes are inaction
-      const choice = config.events === 'random' ? rng.int(0, card.choices.length - 1)
-        : config.events === 'first' ? 0 : card.choices.map((c, i) => ({ i, value: c.effects.reduce((n, e) => n + effectValue(e), 0) }))
+      const choice = config.events === 'random' ? rng.pick(available).i
+        : config.events === 'first' ? available[0]!.i : available.map(({ c, i }) => ({ i, value: c.effects.reduce((n, e) => n + effectValue(e), 0) }))
           .sort((a, b) => b.value - a.value || a.i - b.i)[0]!.i;
-      chooseEvent(ev.id, choice);
-      log.events.push(`${card.id}: ${card.choices[choice]?.label ?? choice}`);
+      if (chooseEvent(ev.id, choice)) log.events.push(`${card.id}: ${card.choices[choice]!.label}`);
     }
     if (!slip() || config.training === 'random') {
       const best = [...getState().squad].sort(byRating).slice(0, ON_FIELD);
