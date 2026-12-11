@@ -1,7 +1,7 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
 import type { MatchEvent, TeamSheet } from '../sim/events';
 import { clubLoopOn, slotAfter } from './clubLoop';
 import { REP_MAX } from './league';
@@ -70,11 +70,19 @@ export function wornGear(state: GearReadState, playerId: string): WornGearView |
  * a camp, contest or mission). Unworn, it pays nothing. Read as the week pays.
  */
 export function scarfSnags(state: GearReadState & ClubRoster): number {
-  const playerId = clubLoopOn(state) ? state.clubLoop.gear.worn.nansScarf?.playerId : undefined;
+  return weeklyGearSnags(state, 'nansScarf', NANS_SCARF_SNAGS);
+}
+
+export function goldLacesSnags(state: GearReadState & ClubRoster): number {
+  return weeklyGearSnags(state, 'goldLaces', GOLD_LACES_SNAGS);
+}
+
+function weeklyGearSnags(state: GearReadState & ClubRoster, id: GearId, amount: number): number {
+  const playerId = clubLoopOn(state) ? state.clubLoop.gear.worn[id]?.playerId : undefined;
   const gear = playerId ? wornGear(state, playerId) : null;
-  if (!playerId || !gear?.wornIn || gear.item.id !== 'nansScarf') return 0;
+  if (!playerId || !gear?.wornIn || gear.item.id !== id) return 0;
   const wearer = state.squad.find(p => p.id === playerId);
-  return !wearer || wearer.injuredWeeks > 0 || awayPlayerIds(state).has(playerId) ? 0 : NANS_SCARF_SNAGS;
+  return !wearer || wearer.injuredWeeks > 0 || awayPlayerIds(state).has(playerId) ? 0 : amount;
 }
 
 /** The names from the played sheet, checked before this slot wears anything in. */

@@ -145,6 +145,10 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       const clubs = start.league.clubs.map(c => c.id);
       const initialPeople = new Map(people(start).map(p => [p.player.id, p]));
       const slotCount = start.competitions!.calendar!.slots.length;
+      const ownLeague = start.competitions!.instances.find(i => i.season === year
+        && i.definition.format.kind === 'league' && i.entrantIds.includes(start.clubId));
+      const regularSlots = ownLeague?.definition.stages.find(s => s.kind === 'league')?.slotIds ?? [];
+      const lastRegular = regularSlots[regularSlots.length - 1];
       // Exercise one genuine signed renewal when available, leaving other deals to expire naturally.
       let renewed = 0;
       for (const player of start.squad.filter(p => p.deal?.endSeason === year && !p.deal.renewal)) {
@@ -154,6 +158,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
       for (let interval = 0; interval < slotCount; interval++) {
         stage = `season ${year}, interval ${interval + 1}`;
         if (control && year === 1 && interval === slotCount - 1) roundTrip('season-1-before-final');
+        if (control && year === 1 && interval + 1 === lastRegular) roundTrip('season-1-last-regular-round');
         options.recruitment?.beforeInterval(getState());
         const before = getState();
         const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;

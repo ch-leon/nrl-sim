@@ -66,7 +66,7 @@ const ICON_SVG: Record<Resource, string> = {
   snags: pixelIcon(ICON_GRID.snags, ICON_FILL.snags),
 };
 
-// The eight items use the same pixel grid as the currencies. The locked shelf
+// The items use the same pixel grid as the currencies. The locked shelf
 // keeps only the outline pixels, so each item still has its own silhouette.
 const GEAR_ART: Record<GearId, { grid: string[]; body: string; light: string }> = {
   nogginBucket: { body: '#e47b2e', light: '#ffcb70', grid: [
@@ -100,6 +100,10 @@ const GEAR_ART: Record<GearId, { grid: string[]; body: string; light: string }> 
   nansScarf: { body: '#ad68c3', light: '#ffac88', grid: [
     '...oooo.', '..ohbbho', '..o.ohbo', '...ohbo.', '..ohbo..',
     '.ohbhoo.', '.obohbo.', 'oo.ohbo.', '...obbo.', '...o.o..',
+  ] },
+  goldLaces: { body: '#e6a945', light: '#fff0a8', grid: [
+    '........', '.oo..oo.', 'ohboohbo', 'obohhobo', '.oohhoo.',
+    '..obbo..', '.ob..bo.', 'oho..oho', 'oo....oo', '........',
   ] },
 };
 const GEAR_SVG = Object.fromEntries(GEAR_IDS.map(id => {

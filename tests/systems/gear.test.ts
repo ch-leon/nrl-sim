@@ -7,7 +7,7 @@ import { GEAR, GEAR_IDS, GEAR_SOURCE_TEXT, GEAR_SOURCES, gearDef, WHITE_BOOTS_PA
 import { grantGear } from '../../src/systems/gear';
 
 describe('the first set', () => {
-  it('is the eight items the spec names, each from its own source', () => {
+  it('lists every item with its own source', () => {
     expect(GEAR.map(g => [g.name, g.kind, g.source])).toEqual([
       ['The Noggin Bucket', 'headgear', 'openCupTie'],
       ['The Quiet Mouthguard', 'odd', 'breakTheLine'],
@@ -17,6 +17,7 @@ describe('the first set', () => {
       ['Sports Store Specials', 'boots', 'sportsStoreSponsor'],
       ['Industrial Strapping Tape', 'odd', 'physioClinicSponsor'],
       ["Nan's Scarf", 'odd', 'showAndTell'],
+      ['Gold Laces', 'boots', 'minorPremiership'],
     ]);
     expect(GEAR.map(g => g.id)).toEqual([...GEAR_IDS]);
     expect(GEAR.map(g => g.source)).toEqual([...GEAR_SOURCES]);

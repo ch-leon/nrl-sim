@@ -111,6 +111,16 @@ export function leagueTitleEvidence(instance: CompetitionInstance, leagueId: str
     finalFixtureId: final.id, homeId: final.homeId, awayId: final.awayId, result: {...final.result}} : undefined;
 }
 
+/** The ladder honour is decided only when the regular draw is complete. */
+export function completedRegularFixtures(instance: CompetitionInstance) {
+  const stage = instance.definition.stages.find(s => s.kind === 'league');
+  if (!stage || instance.definition.format.kind !== 'league') return undefined;
+  const fixtures = instance.fixtures.filter(f => f.stageId === stage.id);
+  if (fixtures.length !== instance.entrantIds.length / 2 * stage.rounds
+    || fixtures.some(f => f.status !== 'completed' || !f.result)) return undefined;
+  return fixtures;
+}
+
 /** Freeze factual regular standings separately from the finals champion. */
 export function leagueCloseFacts(world: CompetitionWorldMetadata, instances: readonly CompetitionInstance[], season: number,
   startInterval?: number): LeagueCloseFacts {
@@ -122,7 +132,7 @@ export function leagueCloseFacts(world: CompetitionWorldMetadata, instances: rea
     const ranked = standingsOrder(instance.entrantIds, regular, instance.definition.standings!, instance.tieOrder);
     const final = completedLeagueFinal(instance);
     return { leagueId: d.id, instanceId: instance.id, standings: ranked.map((clubId, index) => ({ clubId, position: index + 1 })),
-      ...(regular.length === instance.entrantIds.length / 2 * instance.definition.stages.find(s => s.kind === 'league')!.rounds ? {minorPremierId: ranked[0]!} : {}), ...(final ? { championId: instance.winnerId!, finalFixtureId: final.id } : {}) };
+      ...(completedRegularFixtures(instance) ? {minorPremierId: ranked[0]!} : {}), ...(final ? { championId: instance.winnerId!, finalFixtureId: final.id } : {}) };
   });
   const slotCount = instances.find(i => i.id === leagues[0]!.instanceId)!.definition.slotCount;
   const start = startInterval ?? (season - 1) * slotCount;

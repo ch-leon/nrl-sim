@@ -9,7 +9,7 @@ import { SPONSORS } from './sponsors';
 
 export const GEAR_IDS = [
   'nogginBucket', 'quietMouthguard', 'whiteBoots', 'moonBoot',
-  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf',
+  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf', 'goldLaces',
 ] as const;
 export type GearId = typeof GEAR_IDS[number];
 
@@ -21,7 +21,7 @@ export type GearKind = 'headgear' | 'boots' | 'odd';
  *  Studs & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
 export const GEAR_SOURCES = [
   'openCupTie', 'breakTheLine', 'micksInvitational', 'longInjury',
-  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell',
+  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership',
 ] as const;
 export type GearSource = typeof GEAR_SOURCES[number];
 
@@ -35,6 +35,7 @@ export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
   sportsStoreSponsor: `Sign ${SPONSORS.studsAndDuds.name}`,
   physioClinicSponsor: `Sign ${SPONSORS.crackinBacks.name}`,
   showAndTell: 'The Show and Tell mission comes back',
+  minorPremiership: 'Finish first on the regular-season League ladder',
 };
 
 export interface GearDef {
@@ -51,10 +52,11 @@ export interface GearDef {
 export const WHITE_BOOTS_PAYS_A_SEASON = 2;
 /** Nan's Scarf's Snags a week while the wearer is fit and at the club (#1013). */
 export const NANS_SCARF_SNAGS = 2;
+export const GOLD_LACES_SNAGS = 1;
 /** The boot deal as a share of the league's match base. */
 export const BOOT_DEAL_RATE = 0.025;
 
-/** The first set: three boots, two headgear and three odd things. A club owns one of each at most. */
+/** A club owns one of each item at most. */
 export const GEAR: readonly GearDef[] = [
   { id: 'nogginBucket', name: 'The Noggin Bucket', kind: 'headgear', source: 'openCupTie',
     effect: 'A match injury to the wearer is one week shorter, never less than one.' },
@@ -72,6 +74,8 @@ export const GEAR: readonly GearDef[] = [
     effect: 'An injured wearer heals one extra week each week.' },
   { id: 'nansScarf', name: "Nan's Scarf", kind: 'odd', source: 'showAndTell',
     effect: '+2 Snags a week while the wearer is fit and at the club. Nan runs the raffle.' },
+  { id: 'goldLaces', name: 'Gold Laces', kind: 'boots', source: 'minorPremiership',
+    effect: '+1 Snag a week while the wearer is fit and at the club.' },
 ];
 
 export function gearDef(id: GearId): GearDef {
