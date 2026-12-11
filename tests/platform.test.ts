@@ -43,8 +43,8 @@ describe('the build this test runs in', () => {
 describe('analytics context', () => {
   it('accepts ios as a platform alongside web and android, and nothing else', () => {
     for (const platform of ['web', 'android', 'ios']) {
-      expect(sanitize('season_finished', { app_build: '2026-11-18 abc1234', platform })).toEqual({ app_build: '2026-11-18 abc1234', platform });
+      expect(sanitize('season_finished', { app_build: '2026-11-18 abc1234', platform, app_env: 'dev' })).toEqual({ app_build: '2026-11-18 abc1234', platform, app_env: 'dev' });
     }
-    expect(sanitize('season_finished', { app_build: '2026-11-18 abc1234', platform: 'steam' })).toBeNull();
+    expect(sanitize('season_finished', { app_build: '2026-11-18 abc1234', platform: 'steam', app_env: 'dev' })).toBeNull();
   });
 });
