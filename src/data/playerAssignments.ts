@@ -10,6 +10,7 @@ export const CAMP_RULES = {
   definitionId: 'skills-camp',
   version: 1,
   title: 'Skills Camp',
+  // Retained in saved camp rules and used to validate earlier bookings.
   opensWeek: 1,
   closesWeek: 4,
   departureWeek: 5,
@@ -237,7 +238,7 @@ export function validateAssignments(value: unknown, c: CompetitionCareerState, c
       !fields(b, ['participantId', 'participantName', 'bookedWeek', 'focus']) ||
       !text(b.participantId) ||
       !text(b.participantName) ||
-      !integer(b.bookedWeek, 1, Math.min(4, week ?? 4)) ||
+      !integer(b.bookedWeek, CAMP_RULES.opensWeek, Math.min(CAMP_RULES.closesWeek, week ?? CAMP_RULES.closesWeek)) ||
       (b.focus !== null && !focus(b.focus))
     )
       return 'assignment booking';

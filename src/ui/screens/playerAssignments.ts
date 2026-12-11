@@ -4,7 +4,7 @@ import { CAMP_RULES, openingCampFixture, supportedCampCalendar, type CampRecord 
 import { PROGRESSION } from '../../config';
 import { shownStats } from '../../data/player';
 import { applyCampAward, campTrainingFoci } from '../../systems/assignmentTraining';
-import { currentSkillsCamp, projectCampDeparture } from '../../systems/playerAssignments';
+import { currentSkillsCamp, projectCampDeparture, skillsCampRegistrationOpen } from '../../systems/playerAssignments';
 import { captureCampAction, confirmCampAction } from '../../systems/playerAssignmentCommit';
 import { isSelectable, POSITION_SHORT, resolveLineup } from '../../systems/lineup';
 import { spendsPointsMyself, focusLabel, levelPointSpendMode } from '../../systems/training';
@@ -47,9 +47,7 @@ function summary(camp: CampRecord, state: GameState): string {
   const name = state.squad.find(p => p.id === camp.booking?.participantId)?.name ?? savedName;
   switch (camp.status) {
     case 'available':
-      return week <= camp.rules.closesWeek
-        ? `One free place · Book by Week ${camp.rules.closesWeek}`
-        : 'Booking closed';
+      return `One free place · Week ${camp.rules.closesWeek} only`;
     case 'booked':
       return `${name} · ${week === camp.rules.departureWeek ? 'Departs this week' : `Away Week ${camp.rules.departureWeek}`} · Back Week ${camp.rules.returnWeek}`;
     case 'away':
@@ -64,8 +62,7 @@ function summary(camp: CampRecord, state: GameState): string {
 export function buildSkillsCampCard(state: GameState, findOpener: () => HTMLElement | null): HTMLElement | null {
   const camp = currentSkillsCamp(state);
   const history = reports(state, camp);
-  const missed = !camp && missedWindow(state);
-  if (!camp && !missed && !history.length) return null;
+  if (!camp && !history.length) return null;
   ensureCampStyles();
   const showReport = camp ? camp.status === 'completed' || camp.status === 'cancelled' : history.length > 0;
   const open = button(showReport ? 'Camp report' : 'Camp details', () => openSkillsCamp(findOpener));
@@ -73,7 +70,7 @@ export function buildSkillsCampCard(state: GameState, findOpener: () => HTMLElem
   open.setAttribute('aria-haspopup', 'dialog');
   return el('section', { class: 'nrl-camp-card', attrs: { 'data-camp-card': '', 'aria-label': 'Skills Camp' } },
     el('div', {}, el('h3', { text: 'Skills Camp' }),
-      el('p', { text: camp ? summary(camp, state) : missed ? 'Booking closed · Opens next season' : 'Past camp reports' })), open);
+      el('p', { text: camp ? summary(camp, state) : 'Past camp reports' })), open);
 }
 
 function number(value: number): string {
@@ -225,7 +222,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
 
   function drawOffer(state: GameState, camp: CampRecord): void {
     const { rules, booking } = camp;
-    const open = camp.status === 'available' && state.week <= rules.closesWeek;
+    const open = camp.status === 'available' && skillsCampRegistrationOpen(state);
     detail.append(el('div', { class: 'nrl-camp-panel' },
       el('h3', { text: summary(camp, state) }),
       el('p', { text: !open && !booking ? 'The next offer opens next season.' : missingFixture(state, camp) }),

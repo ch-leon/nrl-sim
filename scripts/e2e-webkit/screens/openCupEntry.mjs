@@ -62,6 +62,8 @@ async function startCareer(page) {
   assert(!await page.locator(DIALOG).count(), 'League acceptance forced a cup popup');
   const active = await state(page);
   assert(offer(active).choice === 'unanswered' && !cup(active), 'League acceptance did not open a fresh unanswered offer');
+  await openNav(page, 'fixtures');
+  assert(!await page.locator(CARD).count(), 'An entry card appeared before registration week');
 }
 
 async function openCup(page) {
@@ -89,7 +91,7 @@ async function inspectOffer(page) {
   const dialog = page.locator(DIALOG);
   assert(!await page.locator(BRACKET).count(), 'Open offer revealed an opponent or bye');
   const text = await dialog.innerText();
-  assert(/Free entry through Week 6/.test(text) && /Week 7.*Week 10.*Week 13.*Week 16.*Week 19/.test(text), 'Missing fee, deadline or cup dates');
+  assert(/Free entry in Week 6/.test(text) && /Week 7.*Week 10.*Week 13.*Week 16.*Week 19/.test(text), 'Missing fee, deadline or cup dates');
   assert(/1 × M[\s\S]+1 × M[\s\S]+2 × M[\s\S]+3 × M[\s\S]+5 × M/.test(text), 'Cash prize formula incomplete');
   assert(/\+30 supporters/.test(text) && /\+60 more/.test(text) && !/reputation/i.test(text) && /including reserves/.test(text) && /Byes and forfeits earn no prize/.test(text), 'Prize or squad terms incomplete');
   const buttons = [`${DIALOG} .nrl-cup-head button`, action('enter'), action('decline')];
@@ -375,6 +377,7 @@ export async function runOpenCupEntry(browser) {
     record('au-entry-and-title', async (page, report, shot) => {
       report.evidence = 'public New Game, registration and rollover; controlled player match scores';
       await startCareer(page);
+      await advanceTo(page, 6);
       openAu = await saved(page);
       const startingAccess = (await state(page)).competitions.leagueCareer.access;
       await inspectKeyboard(page);
@@ -391,7 +394,6 @@ export async function runOpenCupEntry(browser) {
       assert(offer(await state(page)).choice === 'decline', 'Changed choice was lost on reload');
       await page.locator(action('enter')).tap();
       await closeCup(page);
-      await advanceTo(page, 6);
       await openCup(page);
       assert(!await page.locator(BRACKET).count(), 'The draw appeared inside Week 6');
       await closeCup(page);
@@ -449,6 +451,7 @@ export async function runOpenCupEntry(browser) {
       const letContractsLapse = page.locator('[data-contract-expiry-continue]');
       if (await letContractsLapse.count()) await letContractsLapse.tap();
       assert(!await page.locator(DIALOG).count(), 'Annual choice forced a cup popup');
+      await advanceTo(page, 6);
       await openCup(page);
       const annual = await state(page);
       assert(annual.season === 2 && offer(annual).choice === 'unanswered' && offer(annual).offerId !== offer(won).offerId, 'New season carried over last year’s entry');
@@ -458,6 +461,7 @@ export async function runOpenCupEntry(browser) {
     record('au-decline', async (page, report, shot) => {
       report.evidence = 'public New Game and decline; controlled player league scores, AI cup simulated';
       await startCareer(page);
+      await advanceTo(page, 6);
       unansweredAu = await saved(page);
       await openCup(page);
       await page.locator(action('decline')).tap();
@@ -521,10 +525,8 @@ export async function runOpenCupEntry(browser) {
     record('migrated-late-save', async (page, report, shot) => {
       report.evidence = 'separate migrated Week 7 fixture';
       await installSave(page, readFileSync('tests/fixtures/saves/league-career/v32-au-week-7.json', 'utf8'));
-      await openCup(page);
-      assert(offer(await state(page)).resolution === 'legacy-window-missed' && !await page.locator(action('enter')).count(), 'Late migration reopened registration');
-      assert((await page.locator(DIALOG).innerText()).includes('window had already closed'), 'Migration did not explain why entry is unavailable');
-      assert(!await page.locator('[data-open-cup-terms]').count(), 'Late migration advertised a cup that was never drawn');
+      await openNav(page, 'fixtures');
+      assert(offer(await state(page)).resolution === 'legacy-window-missed' && !await page.locator(CARD).count(), 'Late migration resurfaced an old registration');
       await shot('late');
     }),
     record('phone-text-and-portrait', async (page, report, shot) => {

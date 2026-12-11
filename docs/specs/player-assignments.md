@@ -26,7 +26,7 @@ this slice. Classic careers keep their existing behaviour.
 
 | Rule | Approved starting behaviour |
 | --- | --- |
-| Availability | One annual offer in an active normal AU/UK League career. Entries in Weeks 1–4. A missed camp returns next season. |
+| Availability | One annual offer in an active normal AU/UK League career. Entries in Week 4. A missed camp returns next season. |
 | Participants | One real, fit, unbanned squad member; no other reservation may overlap. All positions can attend. |
 | Commitment | Away for Week 5, including its league fixture; back before Week 6 selection. This is an in-game interval, never a real-world timer. |
 | Selection | Choose a supported training focus. Only the player's existing shown stats can receive points; do not offer hidden kicking development to a non-half. |

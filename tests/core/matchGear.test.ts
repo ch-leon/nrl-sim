@@ -19,7 +19,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueFixtureView } from '../../src/systems/leagueSeasonView';
 import { resumePlayerMatch } from '../../src/systems/matchday';
 import { initMatchReport, readMatchReportIncome } from '../../src/ui/screens/matchReport';
-import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
 
@@ -245,9 +245,10 @@ describe('gear payouts in the League interval', () => {
   });
 
   it('pays neither item in an exhibition or an Open Cup tie', async () => {
-    await leagueCareer(43, 'enter');
+    await leagueCareer(43);
     playSlot(); // The second trial can have already worn-in gear.
     for (const kind of ['exhibition', 'knockout'] as const) {
+      if (kind === 'knockout') enterOpenCup();
       toFixture(kind);
       const [boot, white] = starters();
       equip('sportsStoreSpecials', boot!.id);

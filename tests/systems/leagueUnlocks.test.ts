@@ -12,10 +12,10 @@ import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { isOpenCupInstance } from '../../src/systems/openCup';
 import { leagueUnlockProgress } from '../../src/systems/screenUnlocks';
 import { isFacilityOpen, isScreenOpen, screenLockReason, screensDue, unlockReason, unlocksDue } from '../../src/systems/unlocks';
+import { enterOpenCup } from '../helpers/clubLoopCareer';
 import { firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -30,15 +30,12 @@ async function start(): Promise<void> {
   if (!preview.ok) throw Error(preview.message);
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
-  const offer = captureOpenCupEntryPreview();
-  if (!offer.ok) throw Error(offer.message);
-  const cup = confirmOpenCupChoice({ ...offer.preview, choice: 'enter' });
-  if (!cup.ok) throw Error(cup.message);
 }
 
 /** One calendar week; the player's match, if any, is won 24-0. */
 function play(): void {
   const before = getState();
+  if (before.week === before.competitions!.openCupEntry!.current.deadline - 1) enterOpenCup();
   let match: Events['match:started'] | undefined;
   const off = bus.on('match:started', (m) => { match = m; });
   advanceWeek();

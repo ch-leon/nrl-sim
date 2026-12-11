@@ -17,7 +17,7 @@ it('runs the same lawful Open Cup and Showground gates in both matched arms', as
     expect(r.bonusEvents).toBe('cup-showground');
     const season = r.seasons[0]!;
     const bonus = season.bonusEvents!;
-    expect(bonus).toMatchObject({cupEnteredWeek:1, openCupTiesPlayed:1, showground:{outcome:'completed',bookingWeek:5}});
+    expect(bonus).toMatchObject({cupEnteredWeek:6, openCupTiesPlayed:1, showground:{outcome:'completed',bookingWeek:5}});
     expect(season.fixtures.filter(m=>m.kind==='cup').map(m=>m.week)).toEqual([7]);
     const eventMatch = season.fixtures.find(f=>f.week===CHALLENGE_EDITIONS.showground.eventWeek)!;
     const awayId = bonus.showground.booked?.playerId;
@@ -38,7 +38,7 @@ it('keeps Cup-only separate from the unchanged camp-only baseline', async () => 
   expect(cup.problems).toEqual([]);
   expect(baseline.problems).toEqual([]);
   expect(cup.seasons[0]?.bonusEvents).toMatchObject({
-    cupEnteredWeek:1,openCupTiesPlayed:1,showground:{outcome:'not-in-cohort'},
+    cupEnteredWeek:6,openCupTiesPlayed:1,showground:{outcome:'not-in-cohort'},
   });
   expect(baseline.seasons[0]?.bonusEvents).toBeUndefined();
   expect(baseline.seasons[0]?.fixtures.some(f=>f.kind==='cup')).toBe(false);

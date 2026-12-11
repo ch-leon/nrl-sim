@@ -35,7 +35,9 @@ async function open(page, edition = 'showground') {
   // (a tap on League then waits out the 30s). Use it as it is.
   if (await page.locator('[data-challenge-start]').waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
   await openNav(page, 'fixtures');
-  await page.locator(`[data-challenge-open="${edition}"]`).click();
+  const opener = page.locator(`[data-challenge-open="${edition}"]`);
+  await opener.evaluate(el => el.scrollIntoView({block:'center'}));
+  await opener.click();
   await page.locator(DIALOG).waitFor();
 }
 async function stableToastAim(page, selector, label) {
@@ -74,13 +76,12 @@ async function confirm(page, checkToastReserve = false) {
   await page.waitForFunction(() => !document.querySelector('[data-challenge-confirm]'));
 }
 async function book(page, id, checkToastReserve = false) {
-  await page.locator('[data-challenge-player]').selectOption(id);
-  await page.locator('[data-challenge-review]').click();
+  await page.locator(`[data-challenge-player="${id}"]`).click();
   await confirm(page, checkToastReserve);
 }
 async function controls(page) {
-  for (const control of await page.locator(`${DIALOG} button, ${DIALOG} select`).all()) {
-    if (!await control.isVisible()) continue;
+  for (const control of await page.locator(`${DIALOG} button`).all()) {
+    if (!await control.isVisible() || await control.isDisabled()) continue;
     await control.scrollIntoViewIfNeeded();
     const issue = await control.evaluate(el => {
       const r = el.getBoundingClientRect();
@@ -236,8 +237,9 @@ export async function runIndividualChallenges(browser) {
     assert(id, 'No fit recorded starter');
     await install(page, s);
     await open(page);
-    await page.locator('[data-challenge-player]').selectOption(id);
+    await page.locator(`[data-challenge-player="${id}"]`).click();
     await controls(page);
+    await page.locator('.duel-body').evaluate(body => { body.scrollTop = 0; });
     await shot('entry');
     await book(page, id); await leave(page); await advance(page); await startDue(page, true, shot);
     await page.locator('[data-challenge-help]').click();
@@ -378,8 +380,15 @@ export async function runIndividualChallenges(browser) {
     assert(record(await state(page)).contest.progress.result === 'won', 'Qualification fixture did not win');
     await leave(page); await advance(page);
     while ((await state(page)).week < 8) await advance(page);
-    // Begin before the Invitational opens in Week 9. A genuine earned title
+    // Begin before the Invitational opens in Week 13. A genuine earned title
     // qualifies this club; no fixture, honour or contest result is manufactured.
+    const reminder = page.locator('[data-event-reminder]');
+    async function reviewInvitationalReminder() {
+      if (/Invitational/.test(await reminder.innerText())) return true;
+      // Missions can lapse before Week 13. Keep running past those reminders.
+      await page.locator('[data-skip-events]').click();
+      return false;
+    }
     let reminded = false;
     for (let attempt = 0; attempt < 12 && !reminded; attempt++) {
       const beforeRun = await state(page);
@@ -387,7 +396,7 @@ export async function runIndividualChallenges(browser) {
       await openNav(page, 'club');
       await page.locator('.nrl-hud-menu-toggle').click();
       await page.locator('.nrl-hud-menu-item').filter({ hasText: 'To season end' }).click();
-      for (let step = 0; step < 4; step++) {
+      for (let step = 0; step < 8; step++) {
         const stage = await page.waitForFunction(n => {
           if (document.querySelector('[data-event-reminder]')) return 'event';
           if (document.querySelector('[data-confirm-advance]')) return 'confirm';
@@ -395,19 +404,25 @@ export async function runIndividualChallenges(browser) {
           if (window.__nrlState().competitions.calendar.elapsedIntervals > n) return 'started';
           return false;
         }, beforeRun.competitions.calendar.elapsedIntervals, { timeout: 120000 }).then(h => h.jsonValue());
-        if (stage === 'event') { reminded = true; break; }
+        if (stage === 'event') {
+          reminded = await reviewInvitationalReminder();
+          if (reminded) break;
+          continue;
+        }
         if (stage === 'started') break;
         await page.locator(stage === 'confirm' ? '[data-confirm-advance]' : '[data-ask-proceed]').click();
       }
       if (!reminded) {
         await page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 120000 });
-        reminded = await page.locator('[data-event-reminder]').count() > 0;
+        while (!reminded && await reminder.count()) {
+          reminded = await reviewInvitationalReminder();
+          if (!reminded) await page.waitForFunction(() => !document.querySelector('.nrl-dock[data-advancing]'), null, { timeout: 120000 });
+        }
       }
       assert((await state(page)).week <= 13, 'Long advance silently skipped later-opening entry');
       if (!reminded) await page.keyboard.press('Escape'); // close an unrelated new decision; next run asks before defaulting it
     }
     assert(reminded, 'Long advances never surfaced the newly open Invitational');
-    assert(/Invitational/.test(await page.locator('[data-event-reminder]').innerText()), 'Late-opening warning named the wrong event');
     const held = (await state(page)).competitions.calendar.elapsedIntervals;
     await shot('later-opening-reminder');
     await page.locator('[data-review-events]').click();
@@ -415,7 +430,8 @@ export async function runIndividualChallenges(browser) {
     await page.locator(DIALOG).waitFor();
     assert((await state(page)).competitions.calendar.elapsedIntervals === held, 'Review resumed the cancelled long advance');
     report.laterOpeningReminderWeek = (await state(page)).week;
-    await page.locator('[data-challenge-player]').waitFor();
+    assert(report.laterOpeningReminderWeek === 13, 'The Invitational warning appeared outside Week 13');
+    await page.locator('[data-challenge-player]').first().waitFor();
     const now = await state(page);
     const entrant = now.squad.find(q => !q.injuredWeeks && !q.suspendedWeeks);
     await book(page, entrant.id); await shot('invitation'); await leave(page);
@@ -436,6 +452,9 @@ export async function runIndividualChallenges(browser) {
       const half = initial.squad.find(player => player.id === branch.participantId);
       assert(branch.preset === preset && half?.name === 'Finn Marlow', 'Preset did not start the named half');
       assert(initial.lineup.starters.includes(half.id), 'The named half must start in both scenarios');
+      await openNav(page, 'fixtures');
+      assert(!await page.locator('[data-challenge-open="showground"]').count(), 'Derby offer appeared before Week 5');
+      while ((await state(page)).week < 5) await advance(page);
       await open(page);
       const offer = await page.locator(DIALOG).innerText();
       assert(offer.includes(half.name) && /Invitational/i.test(offer), 'Offer omitted the participant or invitation');
@@ -469,7 +488,6 @@ export async function runIndividualChallenges(browser) {
 
         return;
       }
-      await page.locator('[data-challenge-review]').click();
       await confirm(page);
       await reload(page);
       const booked = await state(page);
@@ -494,12 +512,11 @@ export async function runIndividualChallenges(browser) {
       const camp = record(await state(page));
       assert(camp.award && camp.participantId === half.id, 'Camp did not settle for the named player');
       await leave(page);
-      while ((await state(page)).week < 9) await advance(page);
+      while ((await state(page)).week < 13) await advance(page);
       await open(page, 'invitational');
       const invitation = await page.locator(DIALOG).textContent();
       assert(invitation.includes(half.name) && /four points across your three regular carries to unlock Finn’s card for future careers/i.test(invitation), 'Invitation omitted the player or target');
       await shot('target');
-      await page.locator('[data-challenge-review]').click();
       await confirm(page);
       await leave(page);
       while ((await state(page)).week < 14) await advance(page);

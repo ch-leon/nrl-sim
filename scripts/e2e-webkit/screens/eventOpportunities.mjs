@@ -132,9 +132,12 @@ async function openShowground(page) {
   await page.locator('[data-challenge-dialog]').waitFor();
 }
 async function book(page, id) {
-  await page.locator('[data-challenge-player]').selectOption(id);
-  await page.locator('[data-challenge-review]').click();
-  await page.locator('[data-challenge-confirm]').click();
+  const card = page.locator(`[data-challenge-player="${id}"]`);
+  await card.click();
+  assert(await card.getAttribute('aria-pressed') === 'true', 'Selected player card was not marked');
+  const confirm = page.locator('[data-challenge-confirm]');
+  assert(await confirm.textContent() === 'Confirm', 'Selection did not lead straight to Confirm');
+  await confirm.click();
   await page.locator('[data-challenge-cancel]').waitFor();
 }
 async function leave(page) {
@@ -182,6 +185,7 @@ export async function runEventOpportunities(browser) {
         const before = await state(page);
         const originalHome = await page.locator('[data-home-events]').innerText();
         assert(/Mick|Showground/i.test(originalHome), 'Closing Big Mick opportunity is missing on the main screen');
+        assert(!/Camp|Open Cup|Invitational/i.test(originalHome), 'Another registration appeared outside its window');
         await controls(page, '[data-home-events], [data-hud="advance"], [data-hud="board"], .nrl-decisions-review');
         await shot('home');
         if (larger) await crowdedHome(page, shot);
@@ -203,10 +207,9 @@ export async function runEventOpportunities(browser) {
           await page.locator('[data-skip-events]').click();
           await finishAdvance(page, before);
           await openEvents(page);
-          const missed = await page.locator('[data-opportunity="showground"]').innerText();
-          assert(/next season/i.test(missed), `Missed deadline has no next-season guidance: ${missed}`);
-          await shot('missed');
-          report.missed = missed;
+          assert(!await page.locator('[data-opportunity="showground"]').count(), 'Missed registration still showed on the club home');
+          assert(await page.locator('[data-opportunity="open-cup"]').isVisible(), 'Open Cup did not appear in Week 6');
+          await shot('next-offer');
         } else {
           await placementHidesEvents(page, shot);
           const after = JSON.parse(readFileSync('tests/fixtures/saves/v34-challenges/v34-au-week-6.json', 'utf8'));
@@ -223,7 +226,7 @@ export async function runEventOpportunities(browser) {
           await openShowground(page);
           await page.locator('[data-challenge-cancel]').click();
           await page.locator('[data-challenge-confirm]').click();
-          await page.locator('[data-challenge-player]').waitFor();
+          await page.locator('[data-challenge-player]').first().waitFor();
           await leave(page);
           assert(record(await state(page))?.status === 'cancelled', 'Cancellation failed');
           assert(await page.locator('[data-home-events]').innerText() === originalHome, 'Home did not restore the closing opportunity after cancellation');
@@ -238,9 +241,12 @@ export async function runEventOpportunities(browser) {
           await page.waitForFunction(() => window.__nrlState().competitions.individualChallenges.some(r =>
             r.season === window.__nrlState().season && r.editionId === 'showground' && r.status === 'cancelled'));
           await leave(page); await openEvents(page);
-          const cancelled = await page.locator('[data-opportunity="showground"]').innerText();
-          assert(/cancelled/i.test(cancelled) && /next season/i.test(cancelled), 'Withdrawn entry was presented as a missed registration');
-          await shot('withdrawn-next-season');
+          assert(!await page.locator('[data-opportunity="showground"]').count(), 'Withdrawal still showed an active entry');
+          await page.keyboard.press('Escape');
+          await openNav(page, 'fixtures');
+          const cancelled = page.locator('[data-challenge-card="showground"]');
+          assert(/cancelled/i.test(await cancelled.innerText()), 'The withdrawal report disappeared from League');
+          await shot('withdrawn-report');
         }
         assert(!report.errors.length, report.errors.join('; '));
         report.ok = true;

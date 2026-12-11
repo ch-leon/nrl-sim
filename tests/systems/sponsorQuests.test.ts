@@ -19,7 +19,6 @@ import { payClubLoopSlot } from '../../src/systems/clubLoop';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
-import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outreachCommit';
 import { isLeagueMatch, ownLeague } from '../../src/systems/sponsorFixture';
 import {
@@ -28,7 +27,7 @@ import {
 import { sponsorUnlocked } from '../../src/systems/sponsors';
 import { isOpenCupInstance } from '../../src/systems/openCup';
 import { demolishWithUndo } from '../../src/systems/undo';
-import { finishMatch, playSlot } from '../helpers/clubLoopCareer';
+import { enterOpenCup, finishMatch, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -36,8 +35,8 @@ beforeEach(() => setCareerNamespace(null));
 
 const SYDNEY = { town: 'Sydney', country: 'AU', lat: -33.8688, lon: 151.2093 };
 
-/** A club loop career in the bottom league, with the Open Cup entered or declined. */
-async function career(cup: 'enter' | 'decline' = 'decline', seed = 42): Promise<GameState> {
+/** A club loop career opening in the bottom league. */
+async function career(seed = 42): Promise<GameState> {
   await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Quest FC', seed });
   if (!started.ok) throw Error(started.message);
@@ -47,10 +46,6 @@ async function career(cup: 'enter' | 'decline' = 'decline', seed = 42): Promise<
   const entered = confirmLeagueEntry(preview.preview);
   if (!entered.ok) throw Error(entered.message);
   registerAllSystems();
-  const offer = captureOpenCupEntryPreview();
-  if (!offer.ok) throw Error(offer.message);
-  const chosen = confirmOpenCupChoice({ ...offer.preview, choice: cup });
-  if (!chosen.ok) throw Error(chosen.message);
   return getState();
 }
 
@@ -99,7 +94,8 @@ describe('win three league or finals matches', () => {
   });
 
   it('counts nothing for a trial or a Cup tie regardless of opponent', async () => {
-    await career('enter');
+    await career();
+    enterOpenCup();
     // The Open Cup's ties are drawn during the season.
     const drawn = (i: CompetitionInstance) => isOpenCupInstance(i) && i.fixtures.length > 0;
     for (let n = 0; n < 12 && !getState().competitions!.instances.some(drawn); n++) playSlot();
