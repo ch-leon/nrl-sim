@@ -1870,6 +1870,15 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 .nrl-decisions-note { margin: 0 0 12px; color: var(--nrl-text-2); }
 .nrl-decisions-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .nrl-decisions-actions .nrl-btn { flex: 1 1 12rem; }
+.nrl-contract-expiry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(85dvh - 28px); /* The modal's height minus its vertical padding. */
+}
+.nrl-contract-expiry > :is(h2, p, ul, .nrl-decisions-actions) { margin: 0; }
+.nrl-contract-expiry > ul { min-height: 0; max-height: 10rem; overflow-y: auto; }
+.nrl-contract-expiry > .nrl-decisions-actions .nrl-btn { flex: 1 1 9rem; }
 /* The ask is the confirm dialog (01) with a list: Archivo title, then the outline way on and the primary side by side. */
 .nrl-ask h2 { font-size: 1.25rem; }
 .nrl-ask .nrl-decisions-actions { flex-wrap: nowrap; margin-top: 12px; }

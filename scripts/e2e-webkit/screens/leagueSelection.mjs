@@ -34,6 +34,23 @@ async function skipIntro(page) {
   await page.locator('[data-expansion-work]').tap({ timeout: 1500 }).catch(() => {});
   await page.locator('.nrl-tutorial-skip').tap({ timeout: 1500 }).catch(() => {});
 }
+async function confirmAnnualChoice(page, source, shot) {
+  await page.locator(CONFIRM).tap();
+  await page.locator(CHOOSER).waitFor({ state: 'detached' });
+  const season = source.season + 1;
+  const due = source.squad.filter(({ deal }) => deal && deal.endSeason < season
+    && !(deal.renewal && deal.renewal.startSeason <= season && deal.renewal.endSeason >= season));
+  if (!due.length) return;
+  const warning = page.locator('[data-contract-expiry]');
+  assert(await warning.getAttribute('aria-label') === `${due.length} of ${source.squad.length} players will leave`, 'Expiry warning has the wrong squad count');
+  const names = await warning.getByRole('listitem').allTextContents();
+  assert(due.every(p => names.includes(p.name)), 'Expiry warning omits departing players');
+  assert(JSON.stringify(await state(page)) === JSON.stringify(source), 'Expiry warning already committed the rollover');
+  const actions = ['[data-contract-expiry-review]', '[data-contract-expiry-continue]'];
+  assert(!(await reachProblems(page, '[data-contract-expiry]', actions)).length, 'Expiry warning has unreachable actions');
+  await shot('contract-expiry');
+  await warning.locator(actions[1]).tap();
+}
 async function inspectChoice(page, shot) {
   const source = await state(page);
   const divisions = source.competitions.world.divisions;
@@ -207,8 +224,7 @@ export async function runLeagueSelection(browser) {
       assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
       assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
       await shot('premier-series-invitation');
-      await page.locator(CONFIRM).tap();
-      await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      await confirmAnnualChoice(page, source, shot);
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
@@ -349,7 +365,7 @@ export async function runLeagueSelection(browser) {
       await page.locator(`[data-nrl-league-choice="${leagueId}"]`).tap();
       assert(await page.locator(CONFIRM).getAttribute('aria-disabled') === 'false', 'Current league is not confirmable');
       await shot('review-cta-choice');
-      await page.locator(CONFIRM).tap(); await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      await confirmAnnualChoice(page, closed, shot);
       const entered = await state(page), receipt = progress(entered).accepted;
       assert(entered.season === source.season + 1 && entered.week === 1 && entered.history.length === 1
         && entered.money === closed.money && receipt.leagueId === leagueId
@@ -427,7 +443,7 @@ export async function runLeagueSelection(browser) {
           });
           assert(await page.locator(CONFIRM).getAttribute('aria-disabled') === 'false', 'Eligible annual choice is disabled');
           await shot('annual-preview');
-          await page.locator(CONFIRM).tap(); await page.locator(CHOOSER).waitFor({ state: 'detached' });
+          await confirmAnnualChoice(page, reopened, shot);
           const entered = await state(page);
           const receipt = progress(entered).accepted;
           assert(entered.season === season + 1 && receipt.leagueId === target.id && entered.money === source.money,

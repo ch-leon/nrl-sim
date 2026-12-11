@@ -94,6 +94,10 @@ What's in the game, with the PR that added each.
   catch them. The commentary tells you when someone's chasing. Your side does it too,
   unless you have a call on, which always wins.
 
+- **More room for Squad cards.** Squad and Recruit now use the same player card sizing, with
+  compact cards on landscape phones. Player cards label the overall rating, and five-eighth is
+  abbreviated to `5/8`.
+
 - **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
   from, off his man; his mates still think he has his man, and he can't make a tackle
@@ -102,12 +106,14 @@ What's in the game, with the PR that added each.
   names him. To watch a match without it, turn it off in the lab (`#lab?knobs=lapse.on:0`).
   ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
 
+- **Contract expiry warning at season change.** Before you confirm a new league season, see who will leave when their deals end and how many players will stay under contract. Open Contracts to renew players and keep their development, or continue and let their deals lapse. [Playtest report](https://github.com/ch-leon/nrl-sim/issues/1217)
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so
   draws are rare right across the ladder. Trials can still end level, and only finals carry
   the FINAL tag.
 
+- **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
@@ -128,7 +134,9 @@ What's in the game, with the PR that added each.
   Protein, Electrolytes and Snags into the resource strip, net cash counts there,
   and level-ups fly to Squad. Level points are banked by default and the Squad tab
   shows how many are waiting. Card Week keeps its weekly summary and spends
-  points by training focus by default.
+  points by training focus by default. Week Start gives each payout more time,
+  counts cash after resources settle, and holds club notices and panels until
+  the receipt closes.
   ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
 
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)

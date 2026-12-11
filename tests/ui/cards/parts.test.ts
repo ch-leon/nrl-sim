@@ -91,9 +91,10 @@ describe('shared card faces', () => {
       expect(node.querySelector('.nrl-cardpart-title')?.textContent).toBe('Kade Moana');
       expect(node.querySelector('.nrl-cardpart-portrait')?.getAttribute('src')).toBe('portrait.png');
       expect(node.getAttribute('aria-label')).toBe('Player, Gold, Centre off the market, $24,500 and 8 Protein');
-      expect(node.getAttribute('aria-description')).toContain('Kade Moana, 5 stars, 82, Age 23');
+      expect(node.getAttribute('aria-description')).toContain('Kade Moana, 5 stars, Overall rating 82, Age 23');
       expect(node.hasAttribute('data-five-star')).toBe(true);
     }
+    expect(stub(cardFace(view)).querySelector('.nrl-cardpart-facts')?.textContent).toContain('Overall 82');
     expect(stub(cardFace(club)).getAttribute('aria-label')).toBe('Staff, Welfare Manager');
   });
 
