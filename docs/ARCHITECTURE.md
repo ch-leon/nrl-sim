@@ -608,7 +608,8 @@ CI (`.github/workflows/`):
 |---|---|---|
 | `check` | every PR, `main` | verdict over `check (typecheck, build)` (tsc, build, bundle size) and `check (unit qa / edge race / 1/3 / 2/3 / 3/3)` (vitest, sharded) |
 | `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
-| `apk` | PRs touching the app or native project, `main` | Android test APK (`android-apk.yml`); publishes the release only from `main` or a manual run |
+| `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
+| `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
 | QA `qa`, `perf` | nightly and on demand (`qa.yml`) | soak and playthroughs; the phone perf budget (`scripts/perf-budget.json`) |
 
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
