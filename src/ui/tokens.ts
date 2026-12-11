@@ -50,8 +50,9 @@ export const CARD_MOTION = {
   easeOut: 'ease-out',
   takeCurve: 'cubic-bezier(.2,.8,.2,1)',
   overshoot: 'cubic-bezier(.2,.8,.25,1.45)',
-  // Full-time ladder reference, measured from the moment the panel starts.
+  // Score lead-in followed by the reference timings from panel entrance.
   fullTimeLadder: {
+    scoreLead: 3000,
     panel: 300, liftAt: 490, lift: 120, slide: 500, shuffleLag: 100,
     numbersAt: 770, glowAt: 840, glow: 500, tagsAt: 1260,
     finalsPillAt: 1400, chipAt: 1750, pop: 200,

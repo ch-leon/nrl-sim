@@ -101,6 +101,7 @@ What's in the game, with the PR that added each.
   draws are rare right across the ladder. Trials can still end level, and only finals carry
   the FINAL tag.
 
+- **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
