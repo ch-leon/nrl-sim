@@ -55,7 +55,9 @@ export async function runLeagueCareerQA(options: LeagueQAOptions): Promise<Leagu
 export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number; titleRewards?: boolean }): Promise<LeagueQAResult> {
   const seasons = options.seasons ?? 4;
   const targetRanks = options.titleRewards ? [1, 2, 2] : [0, 1, 0, 1];
-  return exerciseLeagueCareer({ ...options, seasons }, { targetRanks, winSeasons: options.seasons ?? 3 });
+  return exerciseLeagueCareer({ ...options, seasons }, {
+    targetRanks, winSeasons: options.seasons ?? 3, ...(options.titleRewards ? { splitSeriesSeason: 5 } : {}),
+  });
 }
 
 function controlledSportingInterval(win: boolean): void {
@@ -72,7 +74,7 @@ function controlledSportingInterval(win: boolean): void {
   } });
 }
 
-async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { targetRanks: number[]; winSeasons: number }): Promise<LeagueQAResult> {
+async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { targetRanks: number[]; winSeasons: number; splitSeriesSeason?: number }): Promise<LeagueQAResult> {
   const result: LeagueQAResult = { pack: options.pack, seed: options.seed, difficulty: 'normal', evidence: control ? 'controlled-sporting-results' : 'actual-production-seasons',
     namespace: null, initialUnsigned: 0, initialLeagueId: '', intervals: 0, matches: 0, roundTrips: 0,
     finalSeason: 0, seasons: [], problems: [] };
@@ -156,22 +158,28 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         const before = getState();
         const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;
         assert(before.competitions!.leagueCareer!.phase === 'active', 'season closed before its saved final interval');
+        const series = before.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
+        const testingSeriesWeek = control && series && (interval === 2 || interval === 3);
+        const splitSeries = !!series && control?.splitSeriesSeason === year;
         const grants: Events['money:changed'][] = [];
-        const offGrant = control && (interval === 2 || interval === 3) ? bus.on('money:changed', movement => {
+        const offGrant = testingSeriesWeek ? bus.on('money:changed', movement => {
           if (movement.reason === 'grant') grants.push(movement);
         }) : undefined;
         try {
-          if (control) controlledSportingInterval(year <= control.winSeasons);
+          if (control) controlledSportingInterval(year <= control.winSeasons && !(splitSeries && interval === 2));
           else advanceWeekAsTapped();
         } finally { offGrant?.(); }
         result.intervals++;
         const state = getState(); check(state);
-        const series = state.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
-        if (control && series && (interval === 2 || interval === 3)) {
-          const paid = state.matchIncome.filter(r => r.fixture.competitionId === series.id && r.receipt)
+        if (testingSeriesWeek) {
+          const attempt = state.competitions!.instances.find(i => i.id === series.id)!;
+          const paid = state.matchIncome.filter(r => r.fixture.competitionId === attempt.id && r.receipt)
             .map(r => r.receipt!.home.total);
-          assert(same(paid, interval === 2 ? [4500] : [4500, 4500]), 'Series receipts missed their trial weeks');
-          assert(series.status === 'completed' && series.fixtures[2]?.status === 'cancelled', 'a controlled sweep left a decider');
+          const expected = interval === 2 ? [4500] : splitSeries ? [4500, 4500, 0] : [4500, 4500];
+          assert(same(paid, expected), 'Series receipts missed their trial weeks');
+          const decider = splitSeries ? (interval === 2 ? 'scheduled' : 'completed') : 'cancelled';
+          assert(attempt.fixtures[2]?.status === decider, 'the decider status did not match the first two results');
+          assert(attempt.status === (decider === 'scheduled' ? 'active' : 'completed'), 'the Series ended with the wrong number of games');
           const trialEntries = grants.filter(grant => grant.delta === 4500 && grant.stamp?.season === year);
           assert(same(trialEntries.map(grant => grant.stamp?.week), interval === 2 ? [] : [4]),
             'the Finance movement for Game 2 must appear once in Week 4');

@@ -66,9 +66,13 @@ export function leagueSeasonView(state: LeagueReadState) {
   if (!membership) return null;
   const { division, instance } = membership;
   const calendar = competitions.calendar;
-  const instances = competitions.instances.filter(i => i.season === instance.season &&
-    (i.id === instance.id || (i.definition.format.kind !== 'exhibition' || i.status !== 'withdrawn') && i.entrantIds.includes(clubId) &&
-      ['scheduled', 'active', 'completed', 'withdrawn'].includes(i.status)));
+  const seasonInstances = competitions.instances.filter(i => i.season === instance.season && i.entrantIds.includes(clubId));
+  const series = seasonInstances.find(isChampionsSeries);
+  const instances = seasonInstances.filter(i => {
+    const replacedTrial = series && i.definition.format.kind === 'exhibition' && i.status === 'withdrawn'
+      && i.entrantIds.every(id => series.entrantIds.includes(id));
+    return i.id === instance.id || (!replacedTrial && ['scheduled', 'active', 'completed', 'withdrawn'].includes(i.status));
+  });
   const fixtures = instances.flatMap(i => i.fixtures.map(f => leagueFixtureView(i, f)))
     .sort((a, b) => {
       if (a.slot === b.slot) return a.fixture.id.localeCompare(b.fixture.id);
@@ -86,7 +90,6 @@ export function leagueSeasonView(state: LeagueReadState) {
   const currentLabel = currentFixtures.find(f => leagueFixtureActivity(f)
     && (f.fixture.homeId === clubId || f.fixture.awayId === clubId))?.stageLabel
     ?? (currentSlot?.kind === 'rest' ? 'Rest week' : currentSlot?.kind === 'preseason' ? 'Pre-season' : 'No club fixture');
-  const series = instances.find(isChampionsSeries);
   const seriesResult = championsSeriesResult(series, clubId);
   const finalsSize = instance.definition.format.kind === 'league' ? instance.definition.format.finalsSize : 0;
   const harder = competitions.world.divisions.find(d => d.rank === division.rank + 1);

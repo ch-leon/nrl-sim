@@ -110,7 +110,6 @@ export function fixtureMatchBase(state: GameState, fixture: Fixture, neutral: bo
   return neutral ? Math.min(host, FINANCE_TIERS[matchIncomeTier(state, fixture.awayId)].matchBase) : host;
 }
 
-/** Snapshot before play. Completed old fixtures without a promise gain no claim. */
 /** Shared by the kickoff promise and the match-day income forecast. */
 export function fixtureIncomeKind(context: NonNullable<GameState['competitions']>['instances'][number] | undefined,
   fixture: Fixture): MatchCashInput['kind'] {
@@ -118,6 +117,7 @@ export function fixtureIncomeKind(context: NonNullable<GameState['competitions']
   return context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' : 'played';
 }
 
+/** Snapshot before play. Completed old fixtures without a promise gain no claim. */
 export function freezeMatchIncome(state: GameState, fixture: Fixture): GameState {
   const id = incomeIdentity(state, fixture);
   if (fixture.result || state.matchIncome.some(r => r.id === id)) return state;
