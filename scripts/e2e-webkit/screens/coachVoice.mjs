@@ -40,7 +40,9 @@ export async function runCoachVoice(browser) {
     const playWeek = async () => {
       await home();
       if (await advanceOnce(page) !== 'match') return;
-      await page.locator('.nrl-mo-controls [data-pause]').tap();
+      const restartMenu = page.getByRole('button', { name: 'Match menu', exact: true });
+      if (await restartMenu.isVisible()) await restartMenu.tap();
+      else await page.locator('.nrl-mo-controls [data-pause]').tap();
       await page.locator('.nrl-mo-sheet [data-skip]').tap();
       await leaveFullTimeForClub(page);
       await page.locator('.nrl-hud-actions > [data-hud="advance"]').waitFor({ state: 'visible' });
