@@ -349,7 +349,7 @@ it('retains the report when a camper retires and an older season’s draw is pru
     if (!selected.ok) throw Error(selected.message);
     const result = confirmLeagueEntry(selected.preview);
     if (!result.ok) throw Error(result.message);
-    expect(currentSkillsCamp(getState())).toMatchObject({ season: season + 1, status: 'available', revision: 0 });
+    expect(currentSkillsCamp(getState())).toBeNull();
     expect(getState().competitions!.assignments).toEqual([report]);
     expect(migrateState(getState()).ok).toBe(true);
   }

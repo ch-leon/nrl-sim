@@ -195,11 +195,15 @@ describe('the screen lists', () => {
     expect(select('roundabout').disabled).toBe(true);
   });
 
-  it('the camp and the two contests as rows that open their existing screens', () => {
-    install();
+  it.each([
+    ['skills-camp', '../v33-assignments/v33-au-week-4.json'],
+    ['showground', '../v34-challenges/v34-au-week-5.json'],
+    ['invitational', '../v34-challenges/v34-au-week-13.json'],
+  ])('%s opens its existing screen during its registration week', (id, path) => {
+    expect(installImportedSave(fixture(path), 1).ok).toBe(true);
+    reload();
     const view = missionsView(getState());
-    expect(view.events.map(e => e.id).sort()).toEqual(['invitational', 'showground', 'skills-camp'].filter(id => view.events.some(e => e.id === id)).sort());
-    expect(view.events.length).toBeGreaterThan(0);
+    expect(view.events.map(e => e.id)).toEqual([id]);
     open();
     for (const e of view.events) {
       const row = q(`[data-missions-event="${e.id}"]`)!;

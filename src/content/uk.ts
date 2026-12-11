@@ -28,13 +28,12 @@ export const UK_PACK: ContentPack = {
   events: {
     trip: {
       destination: 'the coast', title: 'Weekend with the lads',
-      text: 'Season\'s done. The lads want a weekend at the coast. The group chat\'s already picked sides for beach footy.',
-      outcome: 'The lads are off to the coast. Someone\'s packed a ball and forgotten their coat.',
+      text: 'Season\'s done. The lads want a weekend at the coast. Someone\'s ordered matching tour hoodies in July. He says he\'s checked the forecast.',
+      outcome: 'The lads are off to the coast. The rugby ball took the last dry seat on the coach.',
       hitNews: [
-        '{player} missed the coach home. The seaside pub video got back before he did. The club has stood him down.',
-        '{player} came back with the crest upside down on his shoulder. The sponsor\'s already seen the bar tab. The club has stood him down.',
+        '{player} missed the coach home. He put a private minibus on the club tab and sent a video of himself riding up front.',
       ],
-      missNews: 'Everyone made the coach home. The weekend stayed off the back page.',
+      missNews: 'Everyone made the coach home. The hoodie bloke was the only one who made any money on the trip.',
     },
     cardText: {},
   },

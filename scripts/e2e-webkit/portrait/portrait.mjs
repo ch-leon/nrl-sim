@@ -176,10 +176,11 @@ export async function runPortrait(browser) {
             if (b.scrollHeight > b.clientHeight + 1) out.push(`choice ${b.dataset.eventChoice} clips its text`);
             return out;
           });
-          // #346: "Let them go" says what is sure and, on its own line, what is risked.
+          // The trip gives a squad boost and lists the possible incident separately.
           const go = document.querySelector('[data-event-choice="0"]');
-          if (!/^Sure: squad morale \+6/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="positive"]')?.textContent ?? '')) out.push('Let them go has no "Sure:" line');
-          if (!/% risk: a 2-3 week ban/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="caution"]')?.textContent ?? '')) out.push('Let them go has no risk line');
+          if (!/^Sure: squad morale \+8/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="positive"]')?.textContent ?? '')) out.push('The trip has no squad boost');
+          if (!/20% risk: a 1-week ban/.test(go?.querySelector('.nrl-cardpart-pill[data-tone="caution"]')?.textContent ?? '')) out.push('The trip has no incident risk');
+          if (go?.querySelector('[data-price-tone="free"]')?.textContent !== 'No upfront cost') out.push('The trip does not disclose the upfront price');
           return out;
         }));
         problems.push(...found.map((p) => `${w}×${h}: ${p}`));

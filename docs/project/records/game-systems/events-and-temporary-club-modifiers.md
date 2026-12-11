@@ -4,6 +4,8 @@
 
 > Project record imported on 10 December 2026. See the project hub for current scope and the relevant spec for current rules.
 
+The current spec records the December 2026 changes to event choices, cash settlement, fixture deadlines and saved follow-ups. [Club decisions](../../../specs/club-decisions.md)
+
 ## Purpose and current behaviour
 
 Purpose: add management decisions and incidents to the weekly career loop. The system filters cards by eligibility and cooldown, draws from a seeded event RNG stream, resolves selected or expired choices, applies typed effects and tracks modifiers with start/end weeks. Welfare staff can alter selected risks and card weights. Dependencies include event-card definitions, players/rivals, staff, club finance/reputation, the tick and season lifecycle, and UI decision surfaces. Caveats: event card text/effects are data-driven and pack-specific text can differ; unanswered events may resolve automatically after their configured deadline.

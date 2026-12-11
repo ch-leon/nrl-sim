@@ -442,7 +442,7 @@ async function confirmNextLeague(rec) {
   return true;
 }
 
-/** Answer every waiting event card (first choice, or the second for odd cards so both get exercised). */
+/** Alternate choices when available, falling back to an enabled answer on each card. */
 async function answerCards(rec) {
   const s = await save();
   const pending = s?.eventDeck?.pending ?? [];
@@ -464,8 +464,13 @@ async function answerCards(rec) {
   let n = 0;
   while (await page.locator('.nrl-event-card').count()) {
     const title = await page.locator('.nrl-event-title').first().textContent();
-    const choice = n % 2;
-    await press(page.locator(`.nrl-event-card >> nth=0 >> [data-event-choice="${choice}"]`));
+    const card = page.locator('.nrl-event-card').first();
+    const preferred = card.locator(`[data-event-choice="${n % 2}"]`);
+    const enabled = card.locator('[data-event-choice]:not([aria-disabled="true"]):not([disabled])');
+    if (!(await enabled.count())) throw new Error(`no available answer for "${title}"`);
+    const answer = await preferred.isEnabled() ? preferred : enabled.first();
+    const choice = Number(await answer.getAttribute('data-event-choice'));
+    await press(answer);
     rec?.notes.push(`answered "${title}" with choice ${choice}`);
     n++;
     await wait(150);

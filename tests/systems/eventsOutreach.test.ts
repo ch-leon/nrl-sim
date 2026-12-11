@@ -32,7 +32,7 @@ describe('the club loop deck', () => {
     expect(EVENT_CARDS.filter(c => c.bookedAsOutreach).map(c => [c.id, c.bookedAsOutreach])).toEqual([['fanDay', 'sausageSizzle'], ['councilClinics', 'chaosHour']]);
     expect(cardById('charityGala')!.bookedAsOutreach).toBeUndefined();
     expect(cardById('tvFeature')!.bookedAsOutreach).toBeUndefined();
-    expect(EVENT_CARDS.length).toBe(28);
+    expect(EVENT_CARDS.length).toBe(27);
   });
 
   it.each([41, 42, 43])('on seed %i never draws them, and every other card is as eligible as outside the loop', async (seed) => {
@@ -76,11 +76,11 @@ describe('a card already waiting', () => {
     expect(installed.state.eventDeck.pending.map(p => p.cardId)).toEqual(['fanDay']);
     const fired = resolveEvent(installed.state, 'fanDay-x', 0, now)!;
     expect(fired.money).toEqual([{ amount: -5_000, reason: 'event: Put the snags on' }]);
-    expect(fired.state.reputation).toBe(waiting.reputation + 1);
+    expect(fired.state.reputation).toBe(waiting.reputation + 4);
     expect(fired.state.eventDeck.pending).toEqual([]);
     const skipped = resolveEvent(installed.state, 'fanDay-x', 1, now)!;
     expect(skipped.money).toEqual([]);
-    expect(skipped.state.reputation).toBe(waiting.reputation);
+    expect(skipped.state.reputation).toBe(waiting.reputation + 1);
     expect(skipped.state.eventDeck.pending).toEqual([]);
     setState(waiting);
   });

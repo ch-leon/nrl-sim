@@ -29,13 +29,14 @@ presentation may be skipped. Preserve existing match presentation and saves.
 Follow-up requested 20 November after Leon missed Showground registration:
 [#751](https://github.com/ch-leon/nrl-sim/issues/751),
 [implementation plan](../plans/2026-11-20-event-reminders.md).
-The main club grounds expose an Events summary and list with direct access to
-the existing booking dialogs. League retains its event cards. The list shows
-open, booked, played, locked and missed opportunities; a missed entry explains
-when it returns. Deadlines come from the current career records and rules.
+The 10 December play-test follow-up limits new offers on the club home and
+League to the week before each event.
+The club home also links to active bookings. League keeps saved bookings,
+contest and camp reports, and the drawn Open Cup bracket. In the two contest
+dialogs, pick a squad player card and select Confirm to book.
 
-Showground closes after Week 5, Invitational after Week 13; the shared reminder
-also covers Skills Camp after Week 4 and Open Cup before Week 7. An advance
+Showground registration is in Week 5 and Invitational registration is in Week 13.
+The shared reminder also covers Skills Camp in Week 4 and Open Cup in Week 6. An advance
 that would close an unentered opportunity offers review or explicit continuation
 without entering. Fast-forward also checks opportunities that open during its
 run. Intentional continuation is scoped to that run, not a permanent dismissal.
@@ -47,7 +48,7 @@ extension, reward change or save migration is part of this follow-up.
 | Term | First edition | Mick's Invitational |
 | --- | --- | --- |
 | Eligibility | Active AU/UK League career, all positions, fit/unbanned real owned player and legal cover | Same, plus a permanently earned first-edition title |
-| Registration | Weeks 1–5 inclusive | Weeks 9–13 inclusive |
+| Registration | Week 5 | Week 13 |
 | Away | Week 6; back before Week 7 | Week 14; back before Week 15 |
 | Price/frequency | Free, one completed entry per club per season | Free, one completed entry per club per season |
 | Development | 60 base XP for completion, another 60 for a title | 80 base XP for completion, another 80 for a title |
@@ -94,7 +95,7 @@ marker but being held, or 2 for a clean breakthrough. Sum the player's three car
 scores against the rivals' three carry scores. Higher total wins.
 
 A tie has exactly one bonus player carry against Mick: a clean breakthrough wins;
-otherwise the host retains the title. Publish this rule before entry. Maximum
+otherwise the host retains the title. The coaching screen explains scoring. Maximum
 seven clashes, no unbounded sudden death. The bonus uses remaining energy.
 The score strip indicates when the title is secured early. Remaining clashes
 count toward personal best scoring margin (player points minus crew points) for

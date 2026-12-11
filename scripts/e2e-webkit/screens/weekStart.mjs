@@ -81,8 +81,13 @@ export async function runWeekStart(browser) {
         p.xp = 99.9; // A level is due even if this player was injured in the trial.
         state.settings.weekSummary = true;
         delete state.settings.spendPointsMyself;
+        // Event offers show only in their entry week, so park an unanswered card to give the
+        // grounds a Club update panel to clear. It is not due for weeks, so the advance ignores it.
+        state.eventDeck.pending.push({ id: 'week-start-panel', cardId: 'fanDay', season: state.season, week: state.week, expiresAt: 10000 });
         return p.id;
       });
+      await openNav(page, 'squad');
+      await openNav(page, 'club');
 
       const notices = page.locator('.nrl-toast-lane');
       const updates = page.locator('.nrl-hub-chips');

@@ -494,8 +494,12 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     }
 
     stage = 'candidate selection and shared fork';
+    // Scout the actual registration week, then restore the earlier camp decision.
+    const beforeCamp = camp ? saved() : null;
+    if (beforeCamp) playThrough(rules.bookingEndWeek);
     const campPlayer = camp ? selectEntrant(edition, role) : undefined;
-    if (campPlayer) {
+    if (beforeCamp && campPlayer) {
+      install(beforeCamp);
       const review = captureCampAction({ kind: 'book', participantId: campPlayer.id, focus: mode === 'manual' ? null : 'balanced' });
       requireThat(review.ok, !review.ok ? review.message : 'could not preview Skills Camp');
       const booked = confirmCampAction(review.selection);
@@ -516,13 +520,14 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
 
     stage = 'event entry and club lead-in';
     requireThat(same(install(fork.bytes), fork.state) && saved() === fork.bytes, 'paired careers did not start from identical saved bytes');
+    const eventLead = playThrough(rules.bookingEndWeek);
     await challengeCommand(edition, { kind: 'book', participantId: id });
     if (camp) {
       const reservations = clubReservations(getState()).filter(r => r.playerId === id);
       requireThat(same(reservations.map(r => [r.week, r.away]), [[5, false], [6, false]]),
         'the same player did not hold both legal reservations');
     }
-    const eventLead = playThrough(rules.eventWeek);
+    eventLead.push(...playThrough(rules.eventWeek));
     requireThat(eventLead.length === stayLead.length
       && eventLead.every((run, i) => sameLeadIn(withoutEntry(run.end, edition), stayLead[i]!.end, id)),
     'booking changed the club clock or results before contest departure');
@@ -614,6 +619,7 @@ export async function runMickDerbyPair(preset: MickPreset) {
       requireThat(installed.ok, !installed.ok ? installed.message : 'preset failed to reopen');
       loadState(installed.state);
       registerAllSystems();
+      playThrough(CHALLENGE_EDITIONS.showground.bookingEndWeek);
       const decision = captureChallengeAction('showground', send ? { kind: 'book', participantId: id } : { kind: 'keep' });
       requireThat(decision.ok, !decision.ok ? decision.message : 'offer unavailable');
       const committed = await confirmChallengeAction(decision.selection);

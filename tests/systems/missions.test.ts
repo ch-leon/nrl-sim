@@ -3,16 +3,11 @@
 // reservations that cover a run of weeks. Offers arrive in #996, so each test
 // supplies its own in `clubLoop.missions.offers`.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { preparePack } from '../../src/content';
 import { createNewGame, getState, setState, type GameState, type MissionOut } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { overallRating } from '../../src/data/player';
 import { MISSIONS, type MissionId } from '../../src/data/missions';
-import { registerAllSystems } from '../../src/qa/soak';
 import { changeChallenge } from '../../src/systems/individualChallenges';
-import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
 import { DIFFICULTIES } from '../../src/config';
 import { poolTarget } from '../../src/systems/freeagency';
@@ -20,10 +15,9 @@ import {
   applyMission, callMissionHome, clubMatchesIn, firstGradeIds, missionCandidates, missionOptions, missionReturnNotices, missionReturnText,
   previewCallHome, previewMission, settleMissions, type MissionPreview,
 } from '../../src/systems/missions';
-import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
 import { awayPlayerIds, clubReservations } from '../../src/systems/playerAvailability';
-import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -33,19 +27,8 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 /** A League career in the bottom league that entered the Open Cup. Seed 1 plays a first-round tie in Week 7. */
 async function cupCareer(seed = 1): Promise<void> {
-  await preparePack('au');
-  const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
-  if (!started.ok) throw Error(started.message);
-  const s = getState();
-  const preview = previewLeagueEntry(s, s.competitions!.world!.divisions[0]!.id);
-  if (!preview.ok) throw Error(preview.message);
-  const entered = confirmLeagueEntry(preview.preview);
-  if (!entered.ok) throw Error(entered.message);
-  registerAllSystems();
-  const offer = captureOpenCupEntryPreview();
-  if (!offer.ok) throw Error(offer.message);
-  const cup = confirmOpenCupChoice({ ...offer.preview, choice: 'enter' });
-  if (!cup.ok) throw Error(cup.message);
+  await leagueCareer(seed);
+  enterOpenCup();
 }
 
 function until(week: number): GameState {

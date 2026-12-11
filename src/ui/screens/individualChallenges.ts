@@ -9,8 +9,11 @@ import { downloadSave, getActiveSlot, saveIfChanged } from '../../core/save';
 import { getState, setState, stateInstallation, type GameState } from '../../core/state';
 import { careerNamespace } from '../../core/storage/local';
 import { CHALLENGE_CALL_NAMES as names, CHALLENGE_EDITIONS, DUEL_CALL_NAMES, DUEL_CHALLENGE_RULE_VERSION,
-  REGULAR_CHALLENGE_CLASHES, type ChallengeClash, type ChallengeEdition, type ChallengeEditionId, type ChallengeRole } from '../../data/individualChallengeRules';
+  REGULAR_CHALLENGE_CLASHES, type ChallengeClash, type ChallengeEditionId, type ChallengeRole } from '../../data/individualChallengeRules';
 import { challengeEngines, challengeFixture, contestCheckpoint, type ChallengeContest } from '../../data/individualChallenges';
+import { playerStars } from '../../data/player';
+import { eventOpportunities } from '../../systems/eventOpportunities';
+import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { challengeCalls } from '../../systems/individualChallengeEngine';
 import { acknowledgeChallengeOutcome, captureChallengeAction, challengeAdvanceProblem, challengeOutcomeVisible, confirmChallengeAction, type ChallengeSelection } from '../../systems/individualChallengeCommit';
 import { CHALLENGE_GEAR, closedDerbyCamp, challengeCover, challengeEntryPreview, challengeQualified, currentIndividualChallenge, type ChallengeAction, type ChallengeResult } from '../../systems/individualChallenges';
@@ -18,18 +21,17 @@ import { isSelectable, POSITION_SHORT } from '../../systems/lineup';
 import { ROTATE_ON_CLASS } from '../orientation';
 import { mountChallengeLane, type ChallengeLane, type LaneControls } from '../challengeLane';
 import { button, closeModal, closeScreen, el, openModal } from '../dom';
+import { gearPrizeText } from '../gearCopy';
+import { fitnessTone, playerCard } from '../parts';
 import { markHintSeen } from '../tutorial';
+import { fatigueBookingNote } from '../weeklyFatigue';
 import { abilities, decided, duelVerdict, outcomeName, paragraph, playGuide, report } from './individualChallengeCopy';
+import { fitnessPct } from './player';
 import './individualChallenges.css';
 
 const editions = Object.values(CHALLENGE_EDITIONS);
 const crewKit = kitFromColors(['#b83e36','#fff2be'],'showground-crew');
-import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
-import { fatigueBookingNote } from '../weeklyFatigue';
-import { gearPrizeText } from '../gearCopy';
-import { fmtMoney } from '../../utils/money';
 
-const inWindow = (week: number, edition: ChallengeEdition) => week >= edition.bookingStartWeek && week <= edition.bookingEndWeek;
 const rivalClub = (s: GameState, id: string) => s.league.clubs.find(c => c.id === id)?.name ?? id;
 const usesDuelRules = (contest: ChallengeContest) => contest.engineVersion === DUEL_CHALLENGE_RULE_VERSION;
 const guideKey = (contest: ChallengeContest) => `big-mick-guide-${contest.engineVersion}`;
@@ -44,14 +46,23 @@ function control(label: string, key: string, fn: () => void, primary = false): H
   return node;
 }
 
+function pastContests(state: GameState, editionId: ChallengeEditionId) {
+  return (state.competitions?.individualChallenges ?? []).filter(r => r.clubId === state.clubId && r.editionId === editionId
+    && r.season < state.season && (r.status === 'completed' || r.status === 'interrupted' || r.status === 'cancelled'));
+}
+
 export function buildIndividualChallengeCards(state: GameState): HTMLElement[] {
   if (!state.competitions?.leagueCareer || state.competitions.leagueCareer.phase === 'initial-choice') return [];
-  return editions.map(edition => {
+  const opportunities = eventOpportunities(state);
+  const branch = derbyBranch(state);
+  return editions.flatMap(edition => {
     const record = currentIndividualChallenge(state,edition.id);
-    const locked = edition.requiresFirstTitle && !challengeQualified(state);
+    const offer = opportunities.find(event => event.id === edition.id);
+    const closed = edition.id === 'showground' ? closedDerbyCamp(state) : null;
+    if (!record && !offer && !closed && !pastContests(state,edition.id).length) return [];
     const visible = challengeOutcomeVisible(state, edition.id);
-    let detail = locked ? 'Invitation locked · Win Break the Line' : `Register Weeks ${edition.bookingStartWeek}–${edition.bookingEndWeek} · Away Week ${edition.eventWeek}`;
-    let label = locked ? 'Invitation details' : 'Event details';
+    let detail = offer?.detail ?? closed ?? 'Past contests';
+    let label = offer?.status === 'locked' ? 'Invitation details' : offer ? 'Event details' : 'Contest report';
     if (record?.status === 'booked') {
       detail = `${record.participantName} · Away Week ${edition.eventWeek} · Back Week ${edition.returnWeek}`;
       label = state.week === edition.eventWeek ? 'Contest decision' : 'View booking';
@@ -67,25 +78,17 @@ export function buildIndividualChallengeCards(state: GameState): HTMLElement[] {
     } else if (record?.status === 'interrupted') {
       detail = 'Contest interrupted · Player returned without an award';
       label = 'Contest report';
-    } else if (!locked && state.week > edition.bookingEndWeek) detail = 'Registration closed · Returns next season';
-    if (derbyBranch(state)) {
-      if (locked) detail = 'Personal invitation · Complete derby camp with Finn';
-      const closed = closedDerbyCamp(state);
-      if (closed) detail = closed;
-      if (edition.id === 'showground' && derbyBranch(state)?.decision === 'pending') label = 'Mick’s derby offer';
+    } else if (record?.status === 'cancelled' && !offer) {
+      detail = closed ?? 'Entry cancelled';
     }
-    const opener = control(label,'open',()=>openIndividualChallenge(edition.id));
+    if (edition.id === 'showground' && branch?.decision === 'pending' && offer?.status === 'available') label = 'Mick’s derby offer';
+    const opener = control(label,'open',()=>openIndividualChallenge(edition.id,
+      () => document.querySelector(`[data-challenge-open="${edition.id}"]`)));
     opener.setAttribute('data-challenge-open',edition.id);
     opener.setAttribute('aria-haspopup','dialog');
     return el('section',{class:'duel-card',attrs:{'data-challenge-card':edition.id}},
       el('div',{},el('h3',{text:edition.name}),paragraph(detail)),opener);
   });
-}
-
-function guide(edition: ChallengeEdition): HTMLElement {
-  return el('details',{},el('summary',{text:'How to win · moves, scoring and rewards'}),
-    ...playGuide(true),
-    paragraph(`Free entry once per season. Earn ${edition.completionXp} base XP for finishing and another ${edition.winnerXp} base XP, ${fmtMoney(edition.winnerCash)} and the personal ${edition.honour} honour for winning. Event XP replaces weekly training and uses your settings, age and XP traits on return.`));
 }
 
 function matchupStrip(turn: string, tally: HTMLElement, runner: HTMLElement, tackler: HTMLElement): HTMLElement {
@@ -109,7 +112,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
   let activeGuide: string | null = null;
   let guideOpenedByButton = false;
   const title = el('h2',{text:edition.name,attrs:{id:'duel-title'}});
-  const leave = control('Back to club','leave',()=>{closeModal();closeScreen();});
+  const leave = control('Back to club','leave',()=>{closeScreen();closeModal();});
   const help = control('', 'help', () => {
     const contest = currentIndividualChallenge(getState(), editionId)?.contest;
     if (contest) showGuide(contest, true);
@@ -135,7 +138,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     lane?.close(); lane=null; disposeState?.();
     document.removeEventListener('keydown', dialogKeys, true);
     const opener = findOpener?.() ?? (originalOpener?.isConnected && originalOpener !== document.body
-      ? originalOpener : document.querySelector<HTMLElement>(`[data-challenge-open="${editionId}"]`));
+      ? originalOpener : document.querySelector<HTMLElement>('[data-hud="advance"]'));
     if (opener?.isConnected && 'focus' in opener) (opener as HTMLElement).focus();
   }});
   const stillHere = () => modal.isConnected && slot === getActiveSlot() && namespace === careerNamespace();
@@ -248,7 +251,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       return;
     }
     if (watching && record?.contest) { renderWatch(s,record.contest,watching); return; }
-    if (review && review.action.kind!=='book') {
+    if (review) {
       const text = review.action.kind === 'interrupt' ? 'Return this player to the club now? The interrupted contest grants no award.'
         : `Withdraw ${record?.participantName} before departure? Your player stays available for the club fixture. ${branch && editionId === 'showground' ? 'This closes Mick’s derby offer.' : ''}`;
       body.append(paragraph(text)); confirmation(); return;
@@ -257,7 +260,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     if (record?.status==='booked') {
       const cover=challengeCover(s,editionId,record.participantId);
       body.append(el('h3',{text:`${record.participantName} is booked`}),paragraph(`Misses Week ${edition.eventWeek} against ${rivalClub(s,record.opponentId)}. Back before Week ${edition.returnWeek}.`),
-        paragraph(cover.reason ? `Starting will cancel this entry. ${cover.reason}` : (cover.cover ? `${cover.cover.name} covers the ${cover.role} place.` : 'The starting side and bench have cover.')),guide(edition));
+        paragraph(cover.reason ? `Starting will cancel this entry. ${cover.reason}` : (cover.cover ? `${cover.cover.name} covers the ${cover.role} place.` : 'The starting side and bench have cover.')));
       const fatigue = bookingFatigue(s, record.participantId);
       if (fatigue) body.append(fatigue);
       if (s.week===edition.eventWeek) actions.append(control('Withdraw','withdraw',()=>inspect({kind:'withdraw'})),control('Start contest','start',()=>run({kind:'start'}),true));
@@ -267,7 +270,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       if (advanceProblem) body.append(el('p',{class:'duel-status',text:advanceProblem,attrs:{role:'status'}}));
       body.append(report(record,record.contest?.edition ?? edition,challengeQualified(s),!!branch));
       if (branch && record.status === 'completed') {
-        if (editionId === 'showground') body.append(paragraph(`${MICK_NAME} earned his personal Invitational invitation by attending. Register in weeks ${CHALLENGE_EDITIONS.invitational.bookingStartWeek}–${CHALLENGE_EDITIONS.invitational.bookingEndWeek}.`));
+        if (editionId === 'showground') body.append(paragraph(`${MICK_NAME} earned a personal invitation. Register in Week ${CHALLENGE_EDITIONS.invitational.bookingEndWeek}.`));
         else if (mickCardEarned(branch,[record])) body.append(paragraph(
           (record.contest!.progress.result === 'won' ? 'Invitational title won.' : 'Carry target reached.')
           + (openingLibrary().includes(MICK_CARD) ? ' Finn Marlow is in your permanent library.' : ' Card earned. Reopen the career to retry saving it to the library.')));
@@ -277,72 +280,102 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
         .map(r=>r.contest!.progress.playerScore-r.contest!.progress.crewScore);
       if (margins.length) body.append(paragraph(`${record.participantName}’s best settled margin in this edition: ${Math.max(...margins)}.`));
     } else {
-      if (record?.status==='cancelled') body.append(report(record,edition,challengeQualified(s)));
-      renderOffer(s);
+      const offer = eventOpportunities(s).find(event => event.id === editionId);
+      const closed = editionId === 'showground' ? closedDerbyCamp(s) : null;
+      if (offer?.status === 'available') renderOffer(s);
+      else if (record?.status === 'cancelled') body.append(report(record,edition,challengeQualified(s)));
+      else if (closed) body.append(paragraph(closed));
+      else if (offer?.status === 'locked') body.append(paragraph(offer.detail));
     }
-    const previous=(s.competitions?.individualChallenges ?? []).filter(r=>r.clubId===s.clubId && r.editionId===editionId && r.season<s.season && (r.status==='completed' || r.status==='interrupted' || r.status==='cancelled')).sort((a,b)=>b.season-a.season);
+    const previous=pastContests(s,editionId).sort((a,b)=>b.season-a.season);
     if (previous.length) body.append(el('details',{},el('summary',{text:'Past contests'}),...previous.map(r=>report(r,r.contest?.edition ?? edition,challengeQualified(s)))));
+    if (!body.children.length) body.append(paragraph('Registration is closed.'));
   }
   function confirmation(): void {
-    const confirm = control(review?.action.kind==='book' ? 'Confirm booking' : 'Confirm','confirm',()=>{ if(review) void submit(review); },true);
-    const previewId = body.querySelector('[data-fatigue-event-preview]')?.getAttribute('id');
-    if (previewId) confirm.setAttribute('aria-describedby', previewId);
-    actions.append(control('Back','back',()=>{review=null;render();body.focus();}), confirm);
+    actions.append(control('Back','back',()=>{review=null;render();body.focus();}),
+      control('Confirm','confirm',()=>{ if(review) void submit(review); },true));
   }
   function bookingFatigue(s: GameState, id: string): HTMLElement | undefined {
     return fatigueBookingNote(previewWeeklyFatigue(s, { week: edition.eventWeek, playerId: id }, weekHeld()), id);
   }
   function renderOffer(s: GameState): void {
     const branch = derbyBranch(s);
-    if (branch) {
-      playerId = branch.participantId;
-      const closed = closedDerbyCamp(s);
-      if (closed) {
-        body.append(paragraph(closed));
+    const derbyOffer = branch && editionId === 'showground';
+    if (derbyOffer) {
+      const fixture = s.competitions && challengeFixture(s.competitions,s.season,s.clubId,editionId)?.fixture;
+      const projection = challengeCover(s,editionId,branch.participantId);
+      const cover = projection.cover;
+      const opponent = fixture && rivalClub(s,fixture.homeId === s.clubId ? fixture.awayId : fixture.homeId);
+      body.append(el('h3',{text:'Big Mick’s derby offer'}),
+        el('strong',{text:`Round ${fixture?.round ?? '–'} derby · Week ${edition.eventWeek} vs ${opponent ?? 'your local rival'}`}),
+        paragraph(projection.reason ?? (cover
+          ? `${MICK_NAME} misses the derby. ${cover.name} (${POSITION_SHORT[cover.position]}) covers ${projection.starterPosition ?? 'the bench'}${projection.starterPosition && cover.position !== projection.starterPosition ? ' out of position' : ''}.`
+          : `${MICK_NAME} misses the derby. The selected side already has cover.`)),
+        paragraph(`Camp earns ${edition.completionXp} base XP and a personal invitation even in a loss.`),paragraph(MICK_TARGET));
+      actions.append(control('Keep him for the derby','keep',()=>run({kind:'keep'})));
+    }
+    const gear = gearPrizeText(s, CHALLENGE_GEAR[editionId], 'Win the contest');
+    body.append(paragraph(`Free entry · Away Week ${edition.eventWeek} · Back Week ${edition.returnWeek}`),
+      ...(gear ? [el('p',{class:'duel-gear-prize',text:gear})] : []),
+      el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
+        el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))));
+    const eligible = s.squad.filter(p => branch ? p.id === branch.participantId : isSelectable(p));
+    if (!eligible.length) {
+      body.append(paragraph(branch ? `${MICK_NAME} is unavailable.` : 'No fit, unbanned squad players available.'));
+      return;
+    }
+    if (branch) playerId = branch.participantId;
+    else if (!eligible.some(p => p.id === playerId)) playerId = '';
+    const label = branch ? 'Entrant' : 'Choose your entrant';
+    const kit = kitFromColors(s.league.clubs.find(c => c.id === s.clubId)?.colors ?? DEFAULT_PLAYER_COLORS, s.clubId);
+    const summary = el('div',{class:'duel-entry-summary',attrs:{'data-challenge-preview':'','aria-live':'polite'}});
+    const confirm = control(derbyOffer ? 'Send Finn to camp' : 'Confirm','confirm',()=>run({kind:'book',participantId:playerId}),true);
+    const cards = eligible.map(p => {
+      const pct = fitnessPct(p);
+      const unavailable = p.injuredWeeks > 0 ? 'Injured' : (p.suspendedWeeks ?? 0) > 0 ? 'Suspended' : null;
+      const card = playerCard({
+        portrait: portraitDataUrl(p,kit), name: p.name, stars: playerStars(p), position: POSITION_SHORT[p.position],
+        fitness: {tone:unavailable ? 'alert' : fitnessTone(pct),word:unavailable ?? `Fit ${pct}%`},
+        onClick: () => {
+          if (!owns() || busy) return;
+          playerId = p.id;
+          status = '';
+          body.querySelector('[data-challenge-status]')?.remove();
+          showSelection();
+          (confirm.disabled ? card : confirm).focus({preventScroll:true});
+        },
+      });
+      card.setAttribute('data-challenge-player',p.id);
+      return card;
+    });
+    function showSelection(): void {
+      cards.forEach(card => card.setAttribute('aria-pressed', String(card.getAttribute('data-challenge-player') === playerId)));
+      confirm.disabled = true;
+      confirm.removeAttribute('aria-describedby');
+      summary.replaceChildren();
+      if (!playerId) return;
+      const preview = challengeEntryPreview(s,editionId,playerId);
+      if (!preview.ok) {
+        summary.append(el('p',{class:'duel-status',text:preview.message}));
         return;
       }
-      if (editionId === 'showground') {
-        const fixture = s.competitions && challengeFixture(s.competitions,s.season,s.clubId,editionId)?.fixture;
-        const projection = challengeCover(s,editionId,playerId);
-        const cover = projection.cover;
-        const opponent = fixture && rivalClub(s,fixture.homeId === s.clubId ? fixture.awayId : fixture.homeId);
-        body.append(el('h3',{text:'Big Mick’s derby offer'}),
-          el('strong',{text:`Round ${fixture?.round ?? '–'} derby · Week ${edition.eventWeek} vs ${opponent ?? 'your local rival'}`}),
-          paragraph(projection.reason ?? (cover
-            ? `${MICK_NAME} misses the derby. ${cover.name} (${POSITION_SHORT[cover.position]}) covers ${projection.starterPosition ?? 'the bench'}${projection.starterPosition && cover.position !== projection.starterPosition ? ' out of position' : ''}.`
-            : `${MICK_NAME} misses the derby. The selected side already has cover.`)),
-          paragraph(`Camp earns ${edition.completionXp} base XP and a personal invitation even in a loss.`),paragraph(MICK_TARGET));
-        if (inWindow(s.week,edition) && branch.decision === 'pending' && !review)
-          actions.append(control('Keep him for the derby','keep',()=>run({kind:'keep'})));
+      const cover = preview.cover ? `${preview.cover.name} (${POSITION_SHORT[preview.cover.position]}) covers` : 'Matchday squad covered';
+      summary.append(
+        el('strong',{text:preview.actor.name}),
+        abilities(preview.actor, true),
+        el('small',{text:`Misses ${rivalClub(s,preview.opponentId)} · ${cover}`}));
+      const fatigue = bookingFatigue(s, playerId);
+      if (fatigue) {
+        summary.append(fatigue);
+        const noteId = fatigue.getAttribute('id');
+        if (noteId) confirm.setAttribute('aria-describedby', noteId);
       }
+      confirm.disabled = false;
     }
-    const locked=edition.requiresFirstTitle && !challengeQualified(s);
-    const gear = gearPrizeText(s, CHALLENGE_GEAR[editionId], 'Win the contest');
-    body.append(el('h3',{text:locked ? 'Invitation locked' : 'One player against Mick’s crew'}),
-      paragraph(locked ? (branch ? 'Finn earns this invitation by completing derby camp.' : 'Win Break the Line to earn permanent club entry. Any eligible club player can then enter.') : 'Six clashes. Carry and defend against Gaz, Danny and Big Mick. Strong carriers and tacklers suit this physical contest.'),
-      paragraph(`Free registration Weeks ${edition.bookingStartWeek}–${edition.bookingEndWeek}. Away Week ${edition.eventWeek}, back before Week ${edition.returnWeek}. ${branch && editionId === 'showground' ? 'Withdrawing closes this camp offer and the personal invitation.' : 'Cancel before departure and rebook while registration is open.'}`),
-      ...(gear ? [paragraph(gear)] : []),
-      el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
-        el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))),guide(edition));
-    if (locked || !inWindow(s.week,edition) || s.competitions?.leagueCareer?.phase!=='active') return;
-    if (!review && !branch) {
-      const select=el('select',{attrs:{'data-challenge-player':''}},el('option',{text:'Choose a squad player',attrs:{value:''}}),
-        ...s.squad.filter(p=>isSelectable(p)).map(p=>el('option',{text:`${p.name} · ${POSITION_SHORT[p.position]}`,attrs:{value:p.id}})));
-      select.value=playerId;
-      select.onchange=()=>{if(!owns())return;playerId=select.value;status='';render();focus('[data-challenge-player]');};
-      body.append(el('label',{class:'duel-picker'},el('strong',{text:'Choose your entrant'}),select));
-    }
-    if (!playerId) return;
-    const preview=challengeEntryPreview(s,editionId,playerId);
-    if (!preview.ok) { body.append(paragraph(preview.message)); return; }
-    body.append(el('section',{class:'duel-preview',attrs:{'data-challenge-preview':''}},
-      el('h3',{text:preview.actor.name}),abilities(preview.actor, true),
-      paragraph(`Misses Week ${edition.eventWeek} against ${rivalClub(s,preview.opponentId)}. ${preview.cover ? preview.cover.name + ' (' + POSITION_SHORT[preview.cover.position] + ') covers the ' + preview.role + ' place.' : 'Reserve · usual matchday places remain covered.'}`),
-      paragraph(`Completion ${edition.completionXp} base XP · Title adds ${edition.winnerXp} base XP and ${fmtMoney(edition.winnerCash)} for your club. Replaces the interval’s training.`)));
-    const fatigue = bookingFatigue(s, playerId);
-    if (fatigue) body.append(fatigue);
-    if (review) confirmation();
-    else actions.append(control(branch && editionId === 'showground' ? 'Send Finn to camp' : 'Review booking','review',()=>inspect({kind:'book',participantId:playerId}),true));
+    body.append(el('h3',{text:label,attrs:{id:'duel-entrant-label'}}),
+      el('div',{class:'duel-player-grid',attrs:{role:'group','aria-labelledby':'duel-entrant-label'}},...cards));
+    actions.append(summary,confirm);
+    showSelection();
   }
   function startLane(s: GameState, contest: ChallengeContest, header: HTMLElement,
     action: Pick<ChallengeLane, 'opponentId' | 'role' | 'defence' | 'clash' | 'onOutcome'>, result?: HTMLElement): void {
@@ -434,7 +467,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     // WebKit may skip ordinary buttons in native Tab order. Drive both directions
     // through the open dialog, including when a redraw removed the focused node.
     const scope = activeGuide === null ? content : helpLayer;
-    const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled),select,summary,[tabindex="0"]'))
+    const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled),summary,[tabindex="0"]'))
       .filter(node => node.getClientRects().length > 0 && !node.closest('[hidden]'));
     if (!controls.length) return;
     const index = controls.indexOf(document.activeElement as HTMLElement);

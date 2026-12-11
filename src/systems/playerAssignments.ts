@@ -21,18 +21,17 @@ export type CampRefusal = { ok: false; reason: string; message: string };
 export type CampResult = { ok: true; state: GameState } | CampRefusal;
 const refuse = (reason: string, message: string): CampRefusal => ({ ok: false, reason, message });
 
+export function skillsCampRegistrationOpen(state: GameState): boolean {
+  return !state.sacked && state.competitions?.leagueCareer?.phase === 'active' && state.week === CAMP_RULES.closesWeek;
+}
+
 export function currentSkillsCamp(state: GameState): CampRecord | null {
   const c = state.competitions;
   const saved = c?.assignments?.find((r) => r.season === state.season && r.clubId === state.clubId);
-  if (saved) return saved;
+  const registrationOpen = skillsCampRegistrationOpen(state);
+  if (saved && (saved.status !== 'available' || registrationOpen)) return saved;
   const pack = state.pack ?? 'au';
-  if (
-    state.week < CAMP_RULES.opensWeek ||
-    state.week > CAMP_RULES.closesWeek ||
-    c?.leagueCareer?.phase !== 'active' ||
-    !supportedCampCalendar(c, pack)
-  )
-    return null;
+  if (!c || !registrationOpen || !supportedCampCalendar(c, pack)) return null;
   const opening = openingCampFixture(c, state.season, state.clubId);
   if (opening?.fixture.status !== 'scheduled') return null;
   const { league, fixture } = opening;
@@ -158,8 +157,8 @@ export function changeCampBooking(state: GameState, offerId: string, revision: n
       )
     };
   }
-  if (r.status !== 'available' || state.week > CAMP_RULES.closesWeek)
-    return refuse('closed', 'Bookings are open in Weeks 1–4.');
+  if (r.status !== 'available' || !skillsCampRegistrationOpen(state))
+    return refuse('closed', `Booking is only open in Week ${CAMP_RULES.closesWeek}.`);
   const projection = projectCampDeparture(state, action);
   if (projection.reason) return refuse('ineligible', projection.reason);
   const player = state.squad.find((p) => p.id === action.participantId)!;

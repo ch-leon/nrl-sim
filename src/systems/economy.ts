@@ -155,7 +155,9 @@ export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
   const occasion = final ? ECON.FINALS_MULT : bigMatch ? ECON.BIG_MATCH_MULT : 1;
   const demand = Math.round(base * form * occasion);
   const capacity = groundCapacity(state);
-  const closed = state.eventDeck.flags.includes(closedGatesFlag(state.season, view ? slot : fixture.round));
+  const gateWeek = fixture.slot ?? (view ? slot : fixture.round);
+  const closed = state.eventDeck.flags.includes(closedGatesFlag(state.season, gateWeek))
+    || (fixture.id !== undefined && state.eventDeck.flags.includes(closedGatesFlag(state.season, gateWeek, fixture.id)));
   const attendance = closed ? 0 : Math.min(capacity, demand);
   // Crowd presentation is independent of the fixed venue payment. Never multiply
   // attendance by ticket prices or apply a hidden difficulty modifier to cash.

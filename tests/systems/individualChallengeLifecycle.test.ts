@@ -15,7 +15,7 @@ import { fileForKey, type NativeFiles } from '../../src/core/storage/nativeMirro
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
 import { addFacility, spendMoney } from '../../src/data/club';
-import { CHALLENGE_RATINGS, LEGACY_CHALLENGE_RULE_VERSION, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
+import { CHALLENGE_EDITIONS, CHALLENGE_RATINGS, LEGACY_CHALLENGE_RULE_VERSION, type ChallengeActor, type ChallengeEditionId } from '../../src/data/individualChallengeRules';
 import { advanceChallengeProgress, initialChallengeProgress, resolveSeededChallengeAction } from '../../src/systems/individualChallengeEngine';
 import { validateIndividualChallenges } from '../../src/systems/individualChallengeEvidence';
 import { createChallengePolicy } from '../../src/systems/individualChallengePolicy';
@@ -539,6 +539,8 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
   registerFixturesSystem();
   // This is a controlled career to exercise repeat rewards and history, not a balance sample.
   async function playTitle(edition:ChallengeEditionId,exclude?:string) {
+    const {bookingEndWeek,eventWeek} = CHALLENGE_EDITIONS[edition];
+    withFastForward(()=>advanceWeeks(bookingEndWeek-getState().week));
     const state = getState();
     const athlete = state.squad.find(p=>p.id!==exclude && !p.injuredWeeks && !p.suspendedWeeks)!;
     const ratings = Object.fromEntries(CHALLENGE_RATINGS.map(k=>[k,100]));
@@ -550,7 +552,7 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
       if (!result.ok) throw Error(result.message);
     }
     await commit({kind:'book',participantId:athlete.id});
-    withFastForward(()=>advanceWeeks(edition==='showground' ? 6-getState().week : 14-getState().week));
+    withFastForward(()=>advanceWeeks(eventWeek-getState().week));
     await commit({kind:'start'});
     await commit({kind:'finish'});
     const before = getState();
@@ -582,7 +584,6 @@ it('pays repeat annual titles once and accepts a different Invitational entrant 
   if (!sold.ok) throw Error(sold.message);
   expect(getState().squad.some(p=>p.id===first.participantId)).toBe(false);
   expect(challengeHonours(getState(),first.participantId)).toEqual([first]);
-  withFastForward(()=>advanceWeeks(9-getState().week));
   const invite = await playTitle('invitational',first.participantId);
   expect(invite.participantId).not.toBe(first.participantId);
   withFastForward(()=>advanceWeeks(26-getState().week));
@@ -631,8 +632,15 @@ it('reproduces a confirmed finish with manual or one-at-a-time auto coaching acr
 describe('Mick’s one-off derby camp', () => {
   it('forfeits the invitation after withdrawal, and refuses a stale preview after a new injury', async () => {
     storage();
-    const state = await startMickTestCareer('thin');
-    install(state);
+    install(await startMickTestCareer('thin'));
+    registerAllSystems();
+    expect(captureChallengeAction('showground',{kind:'keep'})).toMatchObject({ok:false,reason:'closed'});
+    while (getState().week < CHALLENGE_EDITIONS.showground.bookingEndWeek) {
+      const before = getState().week;
+      advanceWeekAsTapped();
+      expect(getState().week).toBe(before+1);
+    }
+    const state = getState();
     const id = state.roguelite!.mick!.participantId;
     const preview = captureChallengeAction('showground',{kind:'book',participantId:id});
     if (!preview.ok) throw Error(preview.message);

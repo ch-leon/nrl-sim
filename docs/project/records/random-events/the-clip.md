@@ -4,6 +4,8 @@
 
 > Project record imported on 10 December 2026. See the project hub for current scope and the relevant spec for current rules.
 
+The separate `nightClip` card was retired in the December 2026 deck pass. The borrowed hat and curfew outcome belong to the original karaoke choice in News. [Current club decisions](../../../specs/club-decisions.md#current-deck)
+
 ## Card
 
 A phone video from the other night is doing the rounds: \{player\} murdering a karaoke ballad in a borrowed hat. The comments are brutal, and nobody was hurt.
