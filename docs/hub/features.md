@@ -80,6 +80,7 @@ What's in the game, with the PR that added each.
   squeezed up, 6m apart, and the 40/20 is back on (kick it from behind your 40, find touch
   inside their 20). A ball that goes dead restarts on the 20. Developer settings ›
   Experiments still offers 100m and 80m; a browser that picked 100m keeps it.
+- **Find players with stat points.** The numbered Squad badge fits inside the tab and counts players who can spend points. Pitch, Cards and List mark each of those players, and **Stat points** shows them together. [Week-start spec](../specs/week-start.md#changes)
 - **Chasing late.** A side behind in the last 90 seconds now throws the kitchen sink at it:
   the halves chip and chase from anywhere, the forwards look for the offload, the ball goes
   wide, the kick-off goes short, and they tap and run rather than take a two that won't
