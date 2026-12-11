@@ -90,6 +90,11 @@ Colours, type, radii and spacing are SuperCOOKED's (`src/ui/tokens.ts`). New:
 | Hint | Inter 10px, muted | "Good if …", the When line, an unlock. |
 | Foot | promise word + price badge | Promise word in the family colour, Oswald 9.5px caps. |
 
+**Player card update (11 Dec 2026, requested by Leon).** Squad and Recruit share
+the same card and portrait sizes, scaled to 78% on landscape phones. On short
+screens the Squad header scrolls with the cards. The facts spell out the rating
+as `Overall 40`, and the position badge uses `5/8` for five-eighth.
+
 **Promise words** say what the action does: Sign, Build, Hire, Buy, Book day,
 Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season, Any week,
 On one player, Playbook; and the owned states Hired, Built, Signed, Taken · n,
