@@ -35,6 +35,31 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
 
 const PLAYS: PlayId[] = ['second-man', 'block-play', 'cut-out-winger'];
 
+it('waits at an opening restart and preserves the queued choice on resume', () => {
+  const calls: CallInput[] = [];
+  const opts = {
+    home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }),
+    seed: 1, weather: 'clear' as const, speed: 8 as const,
+    fixture: undefined, overlay: null, closeUpDone: () => {},
+    restartSide: 'home' as const, calls,
+  };
+  const pb = new LivePlayback(fakeScene(), opts);
+  expect(pb.restartKickPrompt).toBe('kickoff');
+  pb.update(2_000);
+  expect(pb.tick).toBe(0);
+  expect(pb.chooseRestartKick('kickoff-short', 'right')).toBe(true);
+  expect(pb.chooseRestartKick('kickoff-long', 'middle')).toBe(false);
+  expect(calls).toEqual([{ tick: 1, side: 'home', call: 'kickoff-short', restartLane: 'right' }]);
+  const resumed = new LivePlayback(fakeScene(), opts);
+  expect(resumed.restartKickPrompt).toBeNull();
+  resumed.update(2_000);
+  pb.update(2_000);
+  expect(resumed.controlPicture).toEqual(pb.controlPicture);
+  expect(pb.tick).toBeGreaterThan(0);
+  resumed.destroy();
+  pb.destroy();
+});
+
 function playback(plays: PlayId[] | null, verdicts: CallVerdict[]) {
   const home = { ...sideSheet('H', { rating: 60 }), ...(plays ? { plays } : {}) };
   return new LivePlayback(fakeScene(), {

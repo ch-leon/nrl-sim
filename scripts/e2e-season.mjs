@@ -498,6 +498,7 @@ async function play() {
   // opens, so it never sits over the grounds or the update bar in the other steps.
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
+      document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
       if (sessionStorage.getItem('nrlE2eCloseSummary') !== '1') return;
       document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     }).observe(document, { childList: true, subtree: true });
