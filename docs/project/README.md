@@ -6,7 +6,7 @@ explain how the project got here.
 
 | Topic | Where to read |
 | --- | --- |
-| Product design | [Product documents](records/product-documents/README.md) and [implementation specs](../specs/), including the career, finance and progression designs and decisions about Cards. |
+| Product design | [Product documents](records/product-documents/README.md) and [implementation specs](../specs/), including [one League world and fixed players](../specs/one-league-world-and-fixed-players.md), [Champions Series](../specs/career-competitions.md#champions-series), finance, progression and decisions about Cards. |
 | Decisions | [Decision log](records/decision-log/README.md). Follow the dated decision and its evidence to the current spec. |
 | Game systems and content | [Game systems](records/game-systems/README.md), [facilities](records/facilities/README.md), [traits and archetypes](records/traits-archetypes/README.md), [clubs](records/clubs/README.md), [random events](records/random-events/README.md) and [tactics and coach calls](records/tactics-coach-calls/README.md). |
 | Art, audio and assets | [Design and art records](records/workspace-pages/art-audio.md), [asset catalogue](records/assets/README.md) and [design prototypes](../design/). |

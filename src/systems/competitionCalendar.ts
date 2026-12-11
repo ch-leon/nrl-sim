@@ -445,7 +445,7 @@ export function settleStructuralCalendar(state: GameState, week: number): GameSt
     }
   }
   if (week >= next.competitions!.calendar!.slots.length && !structuralSeasonResolved(next)) next = withdrawUnresolved(next);
-  return expireImpossibleSponsorDeal(reconcileMatchEffects(next));
+  return expireImpossibleSponsorDeal(reconcileMatchEffects(next, week));
 }
 
 /** Missing actual rival players produce a walkover, never a generated substitute sheet. */

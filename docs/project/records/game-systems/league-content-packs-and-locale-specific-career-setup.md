@@ -2,7 +2,7 @@
 
 [Project library](../../README.md) · [Game Systems](README.md)
 
-> Project record imported on 10 December 2026. See the project hub for current scope and the relevant spec for current rules.
+> Project record imported on 10 December 2026. See [One League world and fixed players](../../../specs/one-league-world-and-fixed-players.md) for current New Game rules. The earlier locale and proximity setup below is historical.
 
 ## Purpose and current behaviour
 

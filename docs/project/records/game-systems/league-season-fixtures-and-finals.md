@@ -2,7 +2,7 @@
 
 [Project library](../../README.md) · [Game Systems](README.md)
 
-> Project record imported on 10 December 2026. See the project hub for current scope and the relevant spec for current rules.
+> Project record imported on 10 December 2026. See the [current League calendar and Champions Series rules](../../../specs/career-competitions.md#champions-series).
 
 ## Purpose and current behaviour
 
