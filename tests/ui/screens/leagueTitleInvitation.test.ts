@@ -12,6 +12,7 @@ import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { stubDocument, type StubNode } from '../stubDom';
 
 const invitation = '[data-nrl-league-invitation]';
+const nextSeason = '[data-review-choose-league]';
 const choice = (id: string) => `[data-nrl-league-choice="${id}"]`;
 const query = (selector: string) => (document.body as unknown as StubNode).querySelector(selector);
 const tap = (label: string) => (document.body as unknown as StubNode).all()
@@ -77,6 +78,10 @@ describe('League title invitation', () => {
     const seasonEnded = vi.fn<(event: Events['season:ended']) => void>();
     bus.on('season:ended', seasonEnded);
     const lastResult = playSeason(true);
+    expect(onChooseLeague).not.toHaveBeenCalled();
+    expect(query(invitation)).toBeNull();
+    expect(query(nextSeason)?.textContent).toContain('Season 2');
+    query(nextSeason)!.click();
     expect(onChooseLeague).toHaveBeenCalledTimes(1);
     expect(onChooseLeague).toHaveBeenCalledWith(championship!.id);
     const dialog = query('[data-nrl-league-selection]');
@@ -130,7 +135,7 @@ describe('League title invitation', () => {
     expect(entry.league!.lastPlayerFinal?.fixtureId).toBe(entry.league!.final?.fixtureId);
     expect(query(invitation)).toBeNull();
     expect(onChooseLeague).not.toHaveBeenCalled();
-    query('[data-review-choose-league]')!.click();
+    query(nextSeason)!.click();
     query(choice(championship.id))!.click();
     expect(query(choice(championship.id))?.getAttribute('data-eligibility')).toBe('locked');
     expect(query('[data-nrl-league-selection-status]')?.words()).toContain('Win the Local League finals title');
@@ -139,10 +144,13 @@ describe('League title invitation', () => {
   it('offers Premier after the first Championship title', async () => {
     await startCareer();
     playSeason(true);
+    query(nextSeason)!.click();
     tap('Accept');
     tap('Confirm league');
     expect(getState().competitions!.leagueCareer!.accepted!.leagueId).toBe(getState().competitions!.world!.divisions[1]!.id);
     playSeason(true);
+    expect(query(nextSeason)?.textContent).toContain('Season 3');
+    query(nextSeason)!.click();
     expect(query(invitation)?.words()).toMatch(/Premier League would like you to join us next season.*\$80,000 prize/);
   }, 30000);
 });
