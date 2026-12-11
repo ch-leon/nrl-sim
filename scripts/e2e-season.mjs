@@ -1224,6 +1224,18 @@ async function play() {
   // N14.5 (#287): the Staff screen, an Office tile (Staff & Board). Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
+    // Decisions can stop the earlier advance batches before Staff opens at league round 4.
+    const staffOpen = () => page.evaluate(() => {
+      const screens = window.__nrlState().unlocks?.screens;
+      return !screens || screens.includes('staff');
+    });
+    for (let i = 0; i < 12 && !(await staffOpen()); i++) {
+      await closeAny();
+      await goHome();
+      await answerCards(rec);
+      await weekAsTapped(rec);
+    }
+    if (!(await staffOpen())) throw new Error('Staff did not unlock after 12 ordinary intervals');
     await navTo('staff');
     await wait(300);
     const card = page.locator('[data-staff-card="welfare"]');
