@@ -4,6 +4,10 @@
 
 For a new standalone decision, add a Markdown record here with its date, status, context, decision, rationale, evidence and superseded records. Add a row to this index and update the affected spec in the same PR.
 
+## Decisions added in the repo
+
+- **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
+
 Status and edit dates below are the values returned at import.
 
 | Record | Source status | Source updated (UTC) |

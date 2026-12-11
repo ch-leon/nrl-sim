@@ -42,3 +42,23 @@ it('creates normal annual UI saves for earned access, staying, moving down and r
   expect(snapshots.get('season-4-accepted')!.capAccount.tier).toBe('championship');
   expect(snapshots.get('season-5-accepted')!.competitions!.leagueCareer!.accepted!.leagueId).toBe('au-championship');
 }, 180_000);
+
+
+// The match hooks, week settlement, receipt validation and save loader are real.
+// Controlled scores exercise both branches of the best-of-three.
+it('settles and reloads both a sweep and a 2–1 Champions Series on the standard calendar', async () => {
+  const snapshots = new Map<string, GameState>();
+  const result = await generateLeagueCareerUIFixtures({
+    pack: 'au', seed: 573, seasons: 5, titleRewards: true, snapshot: (name, state) => { snapshots.set(name, state); },
+  });
+  expect(result.problems).toEqual([]);
+  expect(result.intervals).toBe(125);
+  const beforeDecider = snapshots.get('season-5-series-week-3')!;
+  const afterDecider = snapshots.get('season-5-series-week-4')!;
+  expect(beforeDecider.week).toBe(4);
+  expect(afterDecider.week).toBe(5);
+  const accepted = snapshots.get('season-6-accepted')!;
+  expect(accepted.history[3]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 0 });
+  expect(accepted.history[4]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 1 });
+  expect(accepted.competitions?.instances.every(i => i.season >= 5)).toBe(true);
+}, 180_000);

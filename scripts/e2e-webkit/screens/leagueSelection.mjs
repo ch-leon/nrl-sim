@@ -186,7 +186,49 @@ export async function runLeagueSelection(browser) {
       { timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
     const rewardsOut = join(out, 'title-reward-fixtures');
     await promisify(execFile)('npx', ['vite-node', 'scripts/qa-league-career.ts', '--controlled-only',
-      '--title-rewards', '--pack', 'au', '--seasons', '3', '--out', rewardsOut], { timeout: 180000 });
+      '--title-rewards', '--pack', 'au', '--seasons', '4', '--out', rewardsOut], { timeout: 180000 });
+    await record('au-champions-series-invitation', { width: 844, height: 390 }, async (page, report, shot) => {
+      report.evidence = 'controlled-sporting-results';
+      const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-3-closed.json'), 'utf8'));
+      source.settings.tutorialDone = true;
+      await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw); }, [SAVE, JSON.stringify(source)]);
+      await page.goto(BASE);
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+      await skipIntro(page);
+      if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
+      const premier = source.competitions.world.divisions.find(d => d.rank === 2);
+      await page.locator(`[data-nrl-league-choice="${premier.id}"]`).tap();
+      const invitation = page.locator('[data-nrl-league-champions-series]');
+      const accepted = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-accepted.json'), 'utf8'));
+      const rivalId = accepted.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series').entrantIds[1];
+      const rivalName = source.league.clubs.find(c => c.id === rivalId).name;
+      assert((await invitation.innerText()).includes(rivalName), 'Premier preview omitted the strongest rival');
+      assert((await invitation.innerText()).includes('Week 3 away'), 'Premier preview omitted the away game');
+      assert(!(await reachProblems(page, CHOOSER, [CONFIRM])).length, 'Series confirmation is unreachable');
+      await shot('premier-series-invitation');
+      await page.locator(CONFIRM).tap();
+      await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      const played = await state(page);
+      const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
+      assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
+    });
+    await record('au-champions-series-banner', { width: 844, height: 390 }, async (page, report, shot) => {
+      report.evidence = 'controlled-sporting-results';
+      const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-series-week-4.json'), 'utf8'));
+      source.settings.tutorialDone = true;
+      await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw); }, [SAVE, JSON.stringify(source)]);
+      await page.goto(BASE);
+      await page.locator('[data-nrl-continue-1]').tap();
+      await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
+      await skipIntro(page);
+      await openNav(page, 'history');
+      await page.getByRole('button', { name: 'Trophies', exact: true }).tap();
+      const banner = page.locator('[data-champions-series-banner="4"]');
+      await banner.waitFor();
+      assert(await banner.count() === 1 && (await banner.innerText()).includes('Won 2–0'), 'The Series banner omitted the saved sweep');
+      await shot('champions-series-banner');
+    });
     await record('au-title-rewards', { width: 844, height: 390 }, async (page, report, shot) => {
       report.evidence = 'controlled-sporting-results';
       const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-accepted.json'), 'utf8'));
@@ -226,7 +268,7 @@ export async function runLeagueSelection(browser) {
       const before = await state(page);
       const fixture = before.competitions.instances.filter(i => i.season === before.season).flatMap(i => i.fixtures)
         .find(f => f.slot === before.week && f.status === 'scheduled' && (f.homeId === before.clubId || f.awayId === before.clubId));
-      assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home trial in the accepted season');
+      assert(fixture?.homeId === before.clubId && !fixture.neutral, 'Expected a home preseason match in the accepted season');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
       const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();

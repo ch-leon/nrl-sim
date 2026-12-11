@@ -177,6 +177,14 @@ export function spendPointBlock(player: Player, stat: keyof PlayerStats): 'not-s
   return null;
 }
 
+/** Squad players who can put at least one banked point into a stat now. */
+export function playersWithSpendablePoints(state: GameState): Player[] {
+  if (awaitingCampReplay(state)) return [];
+  const away = awayPlayerIds(state);
+  return state.squad.filter((p) => !p.departed && !p.junior && !away.has(p.id)
+    && shownStats(p.position).some((stat) => spendPointBlock(p, stat) === null));
+}
+
 /** One banked point into `stat`, up to its ceiling (the same step spendByFocus takes); unchanged when spendPointBlock says no. Pure. */
 export function spendPoint(player: Player, stat: keyof PlayerStats): Player {
   if (spendPointBlock(player, stat)) return player;

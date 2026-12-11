@@ -1,4 +1,5 @@
 import type { CompetitionInstance } from './competition';
+import { CHAMPIONS_SERIES_WEEKS, isChampionsSeries } from './championsSeries';
 
 export interface CompetitionCalendarSlot {
   id: number;
@@ -33,7 +34,8 @@ export function validateCompetitionCalendar(v: unknown, instances: readonly Comp
     for (const fixture of instance.fixtures) {
       if (fixture.slot === undefined || fixture.status === 'cancelled') continue;
       const slot = v.slots[fixture.slot - 1] as CompetitionCalendarSlot | undefined;
-      if (!slot || slot.kind === 'rest') return 'competition fixture on rest slot';
+      if (!slot || (slot.kind === 'rest' && !(isChampionsSeries(instance) && fixture.slot === CHAMPIONS_SERIES_WEEKS[1])))
+        return 'competition fixture on rest slot';
       if (week !== undefined && v.status === 'active' && fixture.status === 'scheduled' && fixture.slot < week) return 'competition fixture in past slot';
       if (week !== undefined && (v.status === 'active' || sourceYearChoice) && fixture.status === 'completed' && fixture.slot > week) return 'competition result in future slot';
     }

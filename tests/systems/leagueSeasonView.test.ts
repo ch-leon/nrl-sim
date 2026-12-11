@@ -104,7 +104,7 @@ describe('saved League season view', () => {
     first.tieOrder = [...first.entrantIds];
     last.entrantIds = last.entrantIds.map(id => id === other ? 'player' : id);
     last.tieOrder = [...last.entrantIds];
-    expect(leagueSeasonView(s)!.goal).toContain('no harder league remains');
+    expect(leagueSeasonView(s)!.goal).toContain('Champions Series invitation');
   });
 
 });

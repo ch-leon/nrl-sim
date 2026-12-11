@@ -433,13 +433,17 @@ export abstract class LivePositioning extends LiveScrums {
     }
     // A kick in the air: the kicker and his two nearest chase it; the receiving
     // side gets a second man under it beside the nominated catcher.
-    const kickUp = flight && flight.via === 'kick' && !looseAt && !this.kickoffUp ? flight : null;
+    const shortKickoff = this.kickoffUp && this.kickoffPlay?.call === 'kickoff-short' ? this.kickoffPlay : null;
+    const kickUp = flight && flight.via === 'kick' && !looseAt && (!this.kickoffUp || shortKickoff) ? flight : null;
     const kickChasers = new Set<Player>();
     // An attacking kick (bomb, grubber, chip, cross-field) is chased flat out; a territory kick at cruise (N9.3).
     const attackingKick = this.kickInAir !== null && this.kickInAir !== 'long';
-    const chaseSprint = attackingKick || LIVE.territoryChaseSprint > 0;
+    const chaseSprint = !!shortKickoff || attackingKick || LIVE.territoryChaseSprint > 0;
     let kickingSide: Side | null = null;
-    if (kickUp) {
+    if (kickUp && shortKickoff) {
+      kickingSide = shortKickoff.side;
+      for (const i of shortKickoff.chasers) kickChasers.add(this.players[i]!);
+    } else if (kickUp) {
       const kicker = this.players[this.lastKicker];
       kickingSide = kicker ? kicker.side : def;
       const chase = this.side(kickingSide).filter((p) => !this.locked(p)).sort((a, b) => dist(a.body.pos, kickUp.to) - dist(b.body.pos, kickUp.to));
