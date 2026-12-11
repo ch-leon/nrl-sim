@@ -13,8 +13,9 @@ are unchanged.
 > it moved from the placeholder `au.supercooked.nrlsim.test` in #940, so an old test
 > install is a *different* app: install fresh, saves don't carry over). The debug test APK
 > installs as `au.straightcooked.bigrugbycoach.test`, so it sits beside the Play build
-> instead of clashing with its signature. The name,
-> `NRL Sim (Test)`, is still a placeholder until Leon picks the final one.
+> instead of clashing with its signature. The app is called **Big Coach** on the home
+> screen (Leon, 11 Dec 2026); the debug test APK shows **Big Coach (Test)**
+> (`android/app/src/debug/res/values/strings.xml`) so the two are easy to tell apart.
 
 ## Build it
 
