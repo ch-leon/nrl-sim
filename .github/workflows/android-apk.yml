@@ -29,6 +29,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/android-apk.yml'
+      - '.github/workflows/android-aab.yml'
 
 # The release job writes a release and its asset; the PR build needs no write.
 permissions:
@@ -69,6 +70,11 @@ jobs:
         run: |
           npx cap sync android
           ./android/gradlew -p android assembleDebug
+      # #940: on a pull request, also prove the Play release bundle builds. It is unsigned
+      # here (no secrets in this job's env); android-aab.yml signs the real one on main.
+      - name: Check the release bundle builds (pull requests)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: ./android/gradlew -p android bundleRelease
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk nrl-sim-test.apk
       - name: Upload the APK artifact
