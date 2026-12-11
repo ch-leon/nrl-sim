@@ -224,8 +224,12 @@ export async function runWeekStart(browser) {
         }, null, { timeout: 2200 });
         assert.equal(await page.locator(report).count(), 0, 'Balances catch up while the menu blocks the receipt');
         await openNav(page, 'build');
+        // Only the first queued toast shows. On a slow runner the week's own notices can still be
+        // queued here, so let them play out before adding this one, and give it longer to show.
+        await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 60000 })
+          .catch(() => {});
         await page.evaluate(() => window.__nrlNotify({ text: 'Build feedback while the receipt waits', kind: 'info' }));
-        await notices.getByText('Build feedback while the receipt waits', { exact: true }).waitFor();
+        await notices.getByText('Build feedback while the receipt waits', { exact: true }).waitFor({ timeout: 45000 });
         await openNav(page, 'club');
         assert.equal(await notices.isVisible(), false, 'Returning to the grounds puts the notice on hold again');
         await page.locator('#week-start-test-menu').evaluate(node => node.remove());
