@@ -13,7 +13,9 @@ import type { AdvanceTarget } from '../core/advanceRules';
 import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
-import { leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
+import { leagueFinalsRound, leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
+import { clubMinorPremiership } from '../systems/minorPremiership';
+import { completedRegularFixtures } from '../data/leagueCareer';
 import { RISK_WORD, ladderStanding, worstObjective, type ObjectiveRisk } from '../systems/board';
 import { BOARD, ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
@@ -36,7 +38,7 @@ export interface HudOpts {
   onChooseLeague?: () => void;
   /** Called when the "Advance Week" button is clicked. Absent => button disabled. */
   onAdvanceWeek?: () => void;
-  /** Called from the "Advance Week" menu (#44). Absent => menu disabled. */
+  /** Browser timing and soak probes only. Ordinary play advances one week at a time. */
   onAdvanceUntil?: (target: AdvanceTarget) => unknown;
   /** Called from the next-match chip (#350 H1). Absent => the chip is a plain readout. */
   onNextMatch?: () => void;
@@ -222,11 +224,31 @@ export function playWeekSub(s: Pick<GameState, 'league' | 'week'> & Partial<Pick
   const dated = view?.fixtures.find(row => row.fixture.id === f.id);
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
   const date = dated && dated.slot !== s.week ? `${view!.currentLabel} · Week ${dated.slot}: ` : '';
-  return opp ? `${date}v ${placeName(opp.name)} · ${venue}` : '';
+  const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
+  return opp ? `${date}${final ? `${final.name} · ` : ''}v ${placeName(opp.name)} · ${venue}` : '';
 }
 
 /** The PLAY WEEK button's label: the week, a parked match to resume, or the run's progress. */
 export const PLAY_WEEK_LABEL = 'Play week ▸';
+
+export function clubFinalsStatus(state: GameState) {
+  const view = leagueSeasonView(state);
+  if (!view || view.choiceRequired) return;
+  const regular = completedRegularFixtures(view.instance);
+  if (!regular || regular.some(f => (f.slot ?? Infinity) >= state.week)) return;
+  const minor = clubMinorPremiership(state);
+  const title = minor ? 'Minor premiers' : 'Finals';
+  if (!view.finalsSize) return minor ? { title, detail: 'First on the ladder' } : undefined;
+  const position = view.ladder.findIndex(r => r.clubId === state.clubId) + 1;
+  if (position > view.finalsSize) return { title, detail: `Finished ${ordinal(position)} · Missed finals` };
+  const ties = view.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'knockout'
+    && (f.fixture.homeId === state.clubId || f.fixture.awayId === state.clubId));
+  const loss = ties.find(f => (f.slot ?? Infinity) < state.week && f.status === 'completed' && f.winnerId && f.winnerId !== state.clubId);
+  if (loss) return { title, detail: `Eliminated in the ${leagueFinalsRound(loss.instance, loss.fixture)?.name ?? loss.stageLabel}` };
+  const next = ties.find(f => f.status === 'scheduled' && (f.slot ?? 0) >= state.week);
+  const round = next && leagueFinalsRound(next.instance, next.fixture);
+  return { title, detail: next && round ? `${round.name} · ${next.dateLabel}` : 'Qualified for finals' };
+}
 
 /** The decisions chip's count line: "2 DECISIONS". */
 export function decisionsChipCount(n: number): string {
@@ -393,8 +415,9 @@ export function createHud(opts: HudOpts = {}): Hud {
   }, { class: 'nrl-hud-stop' });
   stopBtn.hidden = true;
 
-  const actions = el('div', { class: 'nrl-dock-play-group nrl-hud-actions' }, advanceBtn, menuToggle, stopBtn);
-  parts.play.replaceChildren(actions, menu);
+  const actions = el('div', { class: 'nrl-dock-play-group nrl-hud-actions' }, advanceBtn,
+    ...(opts.onAdvanceUntil ? [menuToggle, stopBtn] : []));
+  parts.play.replaceChildren(actions, ...(opts.onAdvanceUntil ? [menu] : []));
   const root = parts.dock;
 
   // 3a, SuperCOOKED 20: the decisions card, top-left of the grounds: the count in an orange disc,
@@ -422,8 +445,10 @@ export function createHud(opts: HudOpts = {}): Hud {
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     missionDeadlines, eventsNames, eventsDetail);
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
-  const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, chip, academy, events, boardEl);
-  if (opts.onDecisions || opts.onBoard || opts.onEvents) mount(chips);
+  const finalsCard = button('', () => opts.onNextMatch?.(), { class: 'nrl-home-events' });
+  finalsCard.setAttribute('data-home-finals', '');
+  const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, finalsCard, chip, academy, events, boardEl);
+  if (opts.onDecisions || opts.onBoard || opts.onEvents || opts.onNextMatch) mount(chips);
 
   let lastMoney: number | null = null;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -495,6 +520,10 @@ export function createHud(opts: HudOpts = {}): Hud {
   /** The chips show on the bare grounds only: a sheet over them hides them (3a: one place to look). */
   function renderChip(s: GameState): void {
     const showEvents = opts.onEvents && !advanceInProgress() && !activeScreen();
+    const finals = opts.onNextMatch && !advanceInProgress() && !activeScreen() ? clubFinalsStatus(s) : undefined;
+    finalsCard.hidden = !finals;
+    if (finals) finalsCard.replaceChildren(el('span', { class: 'nrl-home-events-title', text: finals.title }),
+      el('span', { class: 'nrl-home-events-names', text: finals.detail }));
     const opportunities = showEvents ? eventOpportunities(s) : [];
     const missions = showEvents ? openMissionOffers(s) : [];
     events.hidden = opportunities.length === 0 && missions.length === 0;
@@ -542,7 +571,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden;
+    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && !finals;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);

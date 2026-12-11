@@ -155,7 +155,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Advancing further',
         bullets: [
-          'The ▾ beside Play Week runs ×4 weeks, to the finals or to the season’s end.',
+          'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',
           `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in News, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
         ],
       },
@@ -238,7 +238,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Staff',
         bullets: [
           'Hire staff on Staff & Board in Office. You pay a one-off appointment fee, and they stay until you let them go.',
-          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront): changes your plan at the break when you fast-forward a match, the same way a rival’s does. A match you watch, and Skip, stay on the plan you set.`,
+          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront). Your match stays on the plan you set when you watch or Skip.`,
           `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
           `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
         ],
@@ -549,7 +549,8 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   if (page.id === 'ladder') return { ...page, sections: [
     { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
     { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied league match plays ${rules.goldenPointMinutes} minutes of golden point, next score wins; if still tied, it’s a draw. A tied knockout plays the same golden point; if still tied, ${tie}.` },
-    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A minor premiership is a separate honour. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
+    { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
+    { heading: 'Minor premiership', text: 'Finish first on the regular-season ladder to earn the Minor Premiership Shield in History. With Card Week off, the first one also unlocks Gold Laces in your Kit Bag.' },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
     { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
     page.sections[page.sections.length - 1]!,

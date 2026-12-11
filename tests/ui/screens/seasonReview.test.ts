@@ -241,9 +241,9 @@ it('isolates right-to-left player names from counts and ages in the season revie
 it('routes only the exact live League close to next-league choice, rechecking on click', () => {
   stubDocument();
   const s = createNewGame('Review choice', 574);
-  const entry = { season: 1, ladderPosition: 1, premiership: false, league: {
+  const entry = { season: 1, ladderPosition: 1, premiership: true, wins: 14, league: {
     closeId: 'close:1', leagueId: 'local', instanceId: 'local:1', startInterval: 0, endingInterval: 25,
-    slotCount: 25, fieldSize: 8, regularRounds: 14, finalsSize: 4,
+    slotCount: 25, fieldSize: 8, regularRounds: 14, finalsSize: 4, minorPremierId: s.clubId,
   } };
   s.competitions = { schemaVersion: 1, instances: [], leagueCareer: {
     version: 1, scheduleSeed: 574, initialFields: {}, clubId: s.clubId, access: [], phase: 'next-season-choice',
@@ -253,9 +253,15 @@ it('routes only the exact live League close to next-league choice, rechecking on
   const choose = vi.fn(() => document.createElement('div'));
   try {
     const off = initSeasonEndFeedback({ onChooseLeague: choose });
-    bus.emit('season:ended', { season: 1, ladderPosition: 1, premiership: false });
-    const action = (document.body as unknown as StubNode).querySelector('[data-review-choose-league]');
-    expect(action).not.toBeNull(); action!.click(); expect(choose).toHaveBeenCalledTimes(1);
+    bus.emit('season:ended', { season: 1, ladderPosition: 1, premiership: true, unlockedLeagueId: 'championship' });
+    const body = document.body as unknown as StubNode;
+    const action = body.querySelector('[data-review-choose-league]');
+    expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Premiership won!');
+    expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Minor premiers');
+    expect(body.words()).toContain('W14');
+    expect(action?.textContent).toContain('Season 2');
+    expect(choose).not.toHaveBeenCalled();
+    action!.click(); expect(choose.mock.calls).toEqual([['championship']]);
     const review = openSeasonReview(entry, { onChooseLeague: choose }) as unknown as StubNode;
     const replacedAction = review.querySelector('[data-review-choose-league]')!;
     loadState(structuredClone(s));

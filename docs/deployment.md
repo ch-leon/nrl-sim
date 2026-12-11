@@ -52,9 +52,8 @@ The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
    Check `public/privacy.html` still reads right (contact: support@straightcooked.com).
-   *Coming with the release-notes changelog (#1185):* before tagging, add this version's
-   changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
-   and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
+   Add this version's [changelog entry](#release-notes) on `main` before tagging. Match
+   the tag to the web, Android and iOS marketing versions and review the exported store text.
 2. Tag it and push the tag:
 
    ```bash
@@ -77,6 +76,30 @@ such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates 
 Tagging also builds the signed Play bundle (`android-aab.yml`, versionName from the tag) as a
 run artifact; uploading it to Play is still done by hand, and the iPhone app is its own
 process (docs/android-test-build.md, docs/ios-test-build.md).
+
+## Release notes
+
+Write release notes once in [`src/content/changelog.json`](../src/content/changelog.json).
+Entries are newest first. Each has a plain `version` (no `v` prefix), a release `date`
+(`YYYY-MM-DD`), and `bullets` with three or four short lines written for players. Optional
+`details` provide more context for the in-game history. The seeded `1.0.0` date is
+provisional; confirm it and the feature wording before tagging the first release.
+
+Keep `package.json`, the root package versions in `package-lock.json`, Android's
+`versionName` and iOS's `MARKETING_VERSION` aligned with the newest entry. Build numbers
+are tracked separately. The release tests check these versions and the entry format.
+
+```bash
+npm run --silent release-notes -- 1.0.0 --store play
+npm run --silent release-notes -- 1.0.0 --store app-store
+```
+
+Each command prints paste-ready plain text and fails for an unknown version or text over
+the relevant character limit (500 for Google Play, 4,000 for the App Store). Omit
+`--store` to preview both. The optional in-game details do not go in the store text.
+
+The What's New card (#1186) will use the same source. GitHub release notes are still
+generated from merged PRs; this change does not touch the release workflow.
 
 ## Checking a deploy worked
 
@@ -222,13 +245,8 @@ Prod covers the web game only. Real Android and iOS apps need, first:
 
 ## Follow-ups
 
-- One release-notes changelog (#1185, approved 9 Dec 2026): a changelog file with one entry
-  per `vX.Y.Z`, a script that prints Play and App Store notes from it, a test that keeps it
-  in step with the app version, and the "add the changelog entry before tagging" step
-  above. It also keeps `package.json` `version`, the Android `versionName` and the iOS
-  marketing version in step with the tag, and the "What's new" card (#1186) reads from it.
-  Using the entry as the GitHub Release body is optional and touches `.github`, so it needs
-  Leon's OK. When it lands, describe the file's format here.
+- The GitHub Release body can use the shared changelog later. This is optional, requires
+  Leon's approval, and would touch the release workflow.
 
 - GitHub warns that `actions/checkout@v4`, `actions/setup-node@v4` and
   `cloudflare/wrangler-action@v3` run on a Node version GitHub is retiring. Bumping them to

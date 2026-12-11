@@ -35,6 +35,7 @@ import { infoPill, type Tone } from './parts';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
 import { isTutorialActive } from './tutorial';
+import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';
 
 // ── Snapshot and view-model (pure) ─────────────────────────────────────────────
 
@@ -276,6 +277,7 @@ export const fmtSigned = (n: number): string => `${n > 0 ? '+' : ''}${fmtMoney(n
 
 export interface WeekStart {
   title: string;
+  finals?: boolean;
   net: number;
   payments: readonly ClubLoopPayment[];
   levelUps: WeekSnapshot['squad'];
@@ -464,8 +466,14 @@ export function initWeekSummary(opts: {
     }
     const summary = weekSummary(before, after);
     if (clubLoop) {
+      const view = leagueSeasonView(s);
+      const tie = view?.fixtures.find(f => f.status === 'completed' && f.slot === before.week
+        && f.instance.season === before.season && f.instance.id === view.instance.id
+        && f.stageKind === 'knockout' && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
+      const finals = tie && leagueFinalsRound(tie.instance, tie.fixture);
       try {
-        opts.onClubWeek?.({ title: `Week ${after.week}`, net: summary.net, payments, levelUps: weekLevelUps(before, after) });
+        opts.onClubWeek?.({ title: finals ? `${finals.name} payout` : `Week ${after.week}`,
+          ...(finals ? { finals: true } : {}), net: summary.net, payments, levelUps: weekLevelUps(before, after) });
       } finally {
         clearPayments();
         before = after;

@@ -8,7 +8,7 @@ import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
 import { settleSponsorQuestSlot } from './sponsorQuests';
 import { sponsorWeekly, type SponsorPerkState } from './sponsors';
-import { scarfSnags } from './gear';
+import { goldLacesSnags, scarfSnags } from './gear';
 import { fmtSupporters, supporterCount } from './supporters';
 import type { Events } from '../core/events';
 
@@ -52,6 +52,7 @@ export interface WeeklyClubIncome {
   sponsors: Record<ClubCurrency, number>;
   /** Nan's Scarf's Snags (Stage 4, #1013), while a worn-in wearer is fit and at the club. */
   scarfSnags: number;
+  goldLacesSnags?: number;
   total: Record<ClubCurrency, number>;
 }
 
@@ -69,12 +70,14 @@ export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputati
   const sponsors = sponsorWeekly(state);
   // The scarf needs a whole career to read its wearer; a bare buildings-and-supporters read has none.
   const { squad, clubLoop, competitions, season, clubId, week, cardWeek } = state;
-  const scarf = squad && clubLoop?.gear && competitions && season !== undefined && clubId !== undefined
-    ? scarfSnags({ squad, clubLoop, competitions, season, clubId, ...(week === undefined ? {} : { week }), ...(cardWeek ? { cardWeek } : {}) }) : 0;
-  return { buildings, supporterSnags: fromSupporters, sponsors, scarfSnags: scarf, total: {
+  const career = squad && clubLoop?.gear && competitions && season !== undefined && clubId !== undefined
+    ? { squad, clubLoop, competitions, season, clubId, ...(week === undefined ? {} : { week }), ...(cardWeek ? { cardWeek } : {}) } : null;
+  const scarf = career ? scarfSnags(career) : 0;
+  const laces = career ? goldLacesSnags(career) : 0;
+  return { buildings, supporterSnags: fromSupporters, sponsors, scarfSnags: scarf, ...(laces ? { goldLacesSnags: laces } : {}), total: {
     electrolytes: buildings.electrolytes + sponsors.electrolytes,
     smarts: buildings.smarts + sponsors.smarts,
-    snags: buildings.snags + fromSupporters + sponsors.snags + scarf,
+    snags: buildings.snags + fromSupporters + sponsors.snags + scarf + laces,
   } };
 }
 

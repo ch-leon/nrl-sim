@@ -3,6 +3,8 @@ import { buildNewGameState, type GameState, type SeasonRecord } from '../../src/
 import { leagueTitleRewards, titleRewardsEarnedIn } from '../../src/systems/leagueTitleRewards';
 import { premierTrophyAtMatch } from '../../src/art/match/ground';
 import { competitions, progress } from '../data/leagueCareerFixtures';
+import { settleMinorPremiership } from '../../src/systems/minorPremiership';
+import { goldLacesSnags } from '../../src/systems/gear';
 
 function career(): GameState {
   const state = buildNewGameState('The Bin Chickens', 954);
@@ -64,4 +66,35 @@ describe('League title rewards', () => {
     instance.season = 5;
     expect(premierTrophyAtMatch(state, home)).toBe(false);
   });
+});
+
+it('earns Gold Laces at the settled ladder finish, independently of the finals title', () => {
+  const after = career();
+  const instance = after.competitions!.instances.find(i => i.entrantIds.includes(after.clubId))!;
+  const rival = instance.entrantIds.find(id => id !== after.clubId)!;
+  for (const f of instance.fixtures) {
+    f.status = 'completed';
+    f.result = { homeScore: f.homeId === after.clubId ? 25 : 0,
+      awayScore: f.awayId === after.clubId ? 25 : 0, winnerId: after.clubId, decider: 'score' };
+  }
+  const before = structuredClone(after);
+  before.competitions!.instances.find(i => i.id === instance.id)!.fixtures[1]!.status = 'scheduled';
+  expect(settleMinorPremiership(before, before)).toEqual({ state: before });
+  const won = settleMinorPremiership(before, after);
+  expect(won.celebration).toMatchObject({ unlockedLaces: true, leader: { wins: 2 } });
+  expect(won.state.clubLoop.gear.owned).toMatchObject([{ gearId: 'goldLaces', source: 'minorPremiership', season: 6 }]);
+  expect(settleMinorPremiership(won.state, won.state)).toEqual({ state: won.state, celebration: undefined });
+
+  const wearer = won.state.squad.find(p => !p.junior)!;
+  won.state.clubLoop.gear.worn.goldLaces = { playerId: wearer.id, season: 6, elapsedIntervals: 26 };
+  won.state.clubLoop.lastPaidSlot = { season: 6, elapsedIntervals: 27 };
+  expect(goldLacesSnags(won.state)).toBe(1);
+  wearer.injuredWeeks = 1;
+  expect(goldLacesSnags(won.state)).toBe(0);
+
+  for (const f of instance.fixtures) f.result = {
+    homeScore: f.homeId === rival ? 25 : 0, awayScore: f.awayId === rival ? 25 : 0,
+    winnerId: rival, decider: 'score',
+  };
+  expect(settleMinorPremiership(before, after)).toEqual({ state: after });
 });

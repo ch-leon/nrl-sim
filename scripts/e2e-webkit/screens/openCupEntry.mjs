@@ -198,6 +198,8 @@ async function advanceOne(page, { controlled = true, onResult } = {}) {
     await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
   }
   await page.waitForFunction(n => window.__nrlState().competitions.calendar.elapsedIntervals === n + 1, elapsed);
+  const celebration = page.locator('[data-minor-premiership]');
+  if (await celebration.count()) await celebration.getByRole('button', { name: 'Back to club' }).tap();
 }
 
 async function advanceTo(page, week) {
@@ -437,11 +439,9 @@ export async function runOpenCupEntry(browser) {
       await inspectTrophy(page, shot);
       while ((await state(page)).competitions.leagueCareer.phase === 'active') await advanceOne(page);
       const invitation = page.locator('[data-nrl-league-invitation]');
-      const review = page.locator('[data-review-choose-league]');
-      await invitation.or(review).first().waitFor();
-      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
-      else await review.tap();
+      await page.locator('[data-review-choose-league]').tap();
       await page.locator(CHOOSER).waitFor();
+      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
       const league = (await state(page)).competitions.leagueCareer.accepted.leagueId;
       await page.locator(`[data-nrl-league-choice="${league}"]`).tap();
       await page.locator(CONFIRM).tap();
