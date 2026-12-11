@@ -130,7 +130,12 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
   run was versionCode 1 and builds 1–3 came from pushes to `main` before this change, so the
   next run is 4 or higher. A "Re-run" of a run reuses its run number, so after uploading a
   bundle, dispatch with a higher `version_code` instead of re-running it. The non-tag
-  versionName is set in the workflow's "Set the version name" step.
+  versionName is set in the workflow's "Set the version name" step, so a manual run after a
+  tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
+  suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
+- **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
+  `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
+  Android check. For those, run **Android test APK** by hand on the PR branch before merging.
 - **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
   `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)

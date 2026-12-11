@@ -74,7 +74,8 @@ Version numbers: `v1.0.0` for the first launch; bump the last number for fixes (
 the middle one for new features (`v1.1.0`). Tags must be plain `vX.Y.Z`: a suffixed tag
 such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates on dev).
 
-Tagging the web release does not build or publish the store apps; those are their own
+Tagging also builds the signed Play bundle (`android-aab.yml`, versionName from the tag) as a
+run artifact; uploading it to Play is still done by hand, and the iPhone app is its own
 process (docs/android-test-build.md, docs/ios-test-build.md).
 
 ## Checking a deploy worked
@@ -98,6 +99,8 @@ Prod, after pushing a tag:
   the tag as its message and the tag's commit.
 - https://nrl-sim.pages.dev loads the new build (an installed copy shows the update bar
   first), and five taps on the title logo do nothing: Developer settings are off.
+- Actions > **Android release bundle (Play)** has a green run for the tag, with the
+  `nrl-sim-play-aab` artifact to upload to Play if this release goes to the store too.
 - Update the **Where it stands** line at the top of this page with the new version.
 
 ## Rolling back
