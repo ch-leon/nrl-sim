@@ -25,7 +25,7 @@ import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones, w
 import { longInjuryIn, missionOfferNotices, settleMissionOffers } from '../systems/missionOffers';
 import { missionIncomeReason, missionReturnNotices, settleMissions } from '../systems/missions';
 import { gearRewardNotices, payWhiteBoots } from '../systems/gear';
-import { hasExecutableCupRewards, commitMatchState, payBootDeal } from '../systems/matchIncome';
+import { hasExecutableCupRewards, commitMatchState, deferredTrialGrant, payBootDeal } from '../systems/matchIncome';
 import { fmtMoney } from '../utils/money';
 import { sponsorUnlockNotices } from '../systems/sponsors';
 import { DEV_TEST_PREFIX } from './storageKeys';
@@ -461,6 +461,7 @@ const INVALID_SETTLED_INTERVAL = 'The settled interval is invalid. Reload the sa
 
 function finishLeagueInterval(interval: LeagueInterval, settled: GameState): void {
   const week = interval.source.week;
+  const trialGrant = deferredTrialGrant(interval.source, settled);
   const competitions = settled.competitions!;
   const calendar = competitions.calendar!;
   const final = week >= calendar.slots.length;
@@ -532,6 +533,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
         sources: { supporterSnags, sponsors, scarfSnags },
         total,
       }, current);
+    }
+    if (trialGrant && current()) {
+      bus.emit('money:changed', { reason: 'grant', delta: trialGrant, balance: getState().money,
+        booked: true, stamp: { season: settled.season, week } });
     }
     if (gear?.bootDeal && boot.amount && current()) {
       bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,

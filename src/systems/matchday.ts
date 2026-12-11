@@ -9,6 +9,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
+import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
@@ -252,11 +253,13 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
+  const squad = applyMatchStats(before.squad, sim.events, PLAYER_ID, playedIds, before.season, participantIds);
+  const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(withAcademy, {
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
-    squad: applyMatchXp(applyMatchStats(getState().squad, sim.events, PLAYER_ID, playedIds, getState().season, participantIds),
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(getState()), getState().training.focus, spendsPointsMyself(getState())),
+    squad: seriesDecider ? squad : applyMatchXp(squad,
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before)),
   });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);
@@ -291,7 +294,8 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const goldenPoint = sim.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
   const decidedWinner = structural ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result!.winnerId : undefined;
   const seedingNote = us === them && knockout
-    ? (savedResult ? ` — ${savedResult.winnerId === PLAYER_ID ? 'through' : 'out'} on ${savedResult.decider.replace(/-/g, ' ')}` : structural ? (decidedWinner === PLAYER_ID ? ' — through on the published tie draw' : ' — out on the published tie draw') : playerHome ? ' — through on seeding' : ' — out on seeding')
+    ? (savedResult && isChampionsSeries(context?.instance) ? ' on the published tie draw'
+      : savedResult ? ` — ${savedResult.winnerId === PLAYER_ID ? 'through' : 'out'} on ${savedResult.decider.replace(/-/g, ' ')}` : structural ? (decidedWinner === PLAYER_ID ? ' — through on the published tie draw' : ' — out on the published tie draw') : playerHome ? ' — through on seeding' : ' — out on seeding')
     : goldenPoint ? ' in golden point'
     // A league round still level after golden point (its whistle is the second half-time) stands as a draw.
     : us === them && sim.events.filter((e) => e.kind === 'half-time').length > 1 ? ' after golden point' : '';

@@ -277,6 +277,15 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
   render();
   const currentText = view.choiceRequired ? 'League selection required' : `Week ${state.week} · ${view.currentLabel}`;
   const next = view.choiceRequired ? null : nextOpponentCard(state);
+  const series = view.series;
+  if (series && series.status !== 'withdrawn') {
+    const rival = series.entrantIds.find(id => id !== view.clubId)!;
+    const wins = series.fixtures.filter(f => f.result?.winnerId === view.clubId).length;
+    const losses = series.fixtures.filter(f => f.result?.winnerId === rival).length;
+    const outcome = view.seriesResult ? (wins === 2 ? ' · Won' : ' · Lost') : '';
+    col.append(el('p', { class: 'nrl-league-foot', attrs: { 'data-champions-series-score': '' },
+      text: `Champions Series v ${names[rival] ?? rival} · ${wins}–${losses}${outcome}` }));
+  }
   col.append(...(next ? [next] : []), el('div', { class: 'nrl-fixtures-head' }, label, toggle),
     el('p', { class: 'nrl-league-foot', text: currentText }), list);
   return { el: col, ...scroll };
