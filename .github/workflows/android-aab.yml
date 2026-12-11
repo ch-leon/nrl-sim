@@ -7,7 +7,7 @@ name: Android release bundle (Play)
 #
 # - It runs only when asked: by hand (Actions > Android release bundle (Play) > Run
 #   workflow, on main) or when a release tag (v1.0.0, v1.2.3, ...; the same tags that
-#   deploy prod in deploy-prod.yml) is pushed, building that tag's exact commit. It no
+#   deploy prod in deploy-prod.yml; a suffixed tag like v1.1.0-rc.1 fails) is pushed, building that tag's exact commit. It no
 #   longer runs on every push to main. It uploads the bundle as the `nrl-sim-play-aab`
 #   artifact: download it from the run page and drag it into the Play Console release.
 # - versionName is the tag without its leading "v" on a tag run (v1.2.3 -> 1.2.3), else
@@ -60,7 +60,17 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
         run: |
-          if [ "$REF_TYPE" = tag ]; then name="${TAG#v}"; else name=0.1.0; fi
+          if [ "$REF_TYPE" = tag ]; then
+            # Plain vX.Y.Z only, the same rule as deploy-prod.yml: a suffixed tag such as
+            # v1.1.0-rc.1 builds no bundle.
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::'$TAG' is not a release tag like v1.0.0; only plain vX.Y.Z tags build a Play bundle"
+              exit 1
+            fi
+            name="${TAG#v}"
+          else
+            name=0.1.0
+          fi
           echo "versionName: $name"
           echo "ANDROID_VERSION_NAME=$name" >> "$GITHUB_ENV"
       - name: Check the version code
