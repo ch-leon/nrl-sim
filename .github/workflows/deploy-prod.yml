@@ -68,6 +68,10 @@ jobs:
         env:
           VITE_DEV_SETTINGS: '0'
           VITE_RELEASE: '1'
+          # Anonymous analytics (#450), tagged app_env=prod: real players. A public token;
+          # empty when the secret does not exist (analytics then stays off).
+          VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          VITE_APP_ENV: prod
       - name: Deploy to Cloudflare Pages (nrl-sim)
         uses: cloudflare/wrangler-action@v3
         with:

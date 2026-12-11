@@ -66,6 +66,11 @@ jobs:
       - run: npm ci
       - name: Build the web app for the APK (native config, no SW, obfuscated)
         run: npm run build:android
+        env:
+          # Anonymous analytics (#450), tagged app_env=android-test. Not on a pull request,
+          # whose build is only checked, never installed. Empty when the secret does not exist.
+          VITE_POSTHOG_KEY: ${{ github.event_name != 'pull_request' && secrets.POSTHOG_PROJECT_TOKEN || '' }}
+          VITE_APP_ENV: android-test
       - name: Sync Capacitor and assemble the debug APK
         run: |
           npx cap sync android

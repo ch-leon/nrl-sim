@@ -48,6 +48,8 @@ jobs:
       ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
       # Empty when the secret does not exist: the game then builds with analytics off.
       VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+      # app_env=android-play: the Play Store build, real players (src/analytics/appEnv.ts).
+      VITE_APP_ENV: android-play
     steps:
       - uses: actions/checkout@v4
       - name: Check the version code

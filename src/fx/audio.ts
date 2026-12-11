@@ -29,6 +29,7 @@ import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
 import { canInstall, promptInstall } from './pwa';
+import { privacyLink } from '../ui/privacyLink';
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -1109,7 +1110,7 @@ export function initAudioUi(): () => void {
         label('Your save', 'nrl-settings-save-label'),
         el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn),
         importRow,
-        installRow, openAllRow),
+        installRow, openAllRow, privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1204,7 +1205,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(retiredSaves);
+  content.append(retiredSaves, privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
@@ -1262,6 +1263,8 @@ function ensureAudioStyles(): void {
 .nrl-settings-head { gap: 12px; min-width: 0; }
 .nrl-settings-head h2 { flex: 0 0 auto; margin: 0; }
 /* The not-affiliated line (#398) sits under the right column. */
+.nrl-settings-privacy { margin: 8px 0 0; font-size: 0.75rem; }
+.nrl-settings-privacy a { color: var(--nrl-muted); text-decoration: underline; display: inline-block; padding: 8px 0; }
 .nrl-settings-disclaimer { margin: 6px 0 0 calc(50% + 12px); font-size: 0.6875rem; line-height: 1.25; color: var(--nrl-muted); }
 /* Import save and the names file side by side; asking, Export / Import names / Cancel share a row. */
 .nrl-settings-import > .nrl-btn { flex-basis: 0; padding: 0 6px; white-space: normal; line-height: 1.05; }

@@ -8,7 +8,7 @@ import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
 
 const PROD: AnalyticsEnv = { DEV: false, MODE: 'production', VITE_POSTHOG_KEY: 'phc_TESTtoken0123456789abcdef' };
 const PAGE: AnalyticsPage = { hash: '', search: '', labs: false, automated: false };
-const CONTEXT = { app_build: '2026-11-10 abc1234', platform: 'android' };
+const CONTEXT = { app_build: '2026-11-10 abc1234', platform: 'android', app_env: 'android-play' };
 const error = (line = 10): Error => {
   const e = new TypeError('Coach Leon, Cavehole Crushers, player Deakin, me@example.com, phc_private');
   e.stack = `TypeError: ${e.message}\n    at privateName (https://game.test/nrl-sim/assets/index-AbCd1234.js?email=me@example.com#token:123:${line})\nprivateName@https://game.test/assets/boot-AbCd1234.js?save=blob#private:20:30\n    at https://game.test/coach/Leon.js:2:3`;
@@ -43,7 +43,7 @@ describe('JavaScript error tracking (#548)', () => {
     expect(load).not.toHaveBeenCalled();
     await start(load);
     expect(capture).toHaveBeenCalledTimes(2);
-    expect(capture.mock.calls[0][1]).toEqual({ app_build: expect.any(String), platform: 'web', exception_source: 'error' });
+    expect(capture.mock.calls[0][1]).toEqual({ app_build: expect.any(String), platform: 'web', app_env: 'local', exception_source: 'error' });
     expect(capture.mock.calls[1][1].exception_source).toBe('unhandledrejection');
     expect(capture.mock.calls[0][0]).toEqual({ type: 'TypeError', frames: [
       { filename: 'app:///assets/index.js', lineno: 123, colno: 10 },
