@@ -75,7 +75,9 @@ async function startServer() {
   const dist = join(OUT, 'dist');
   log('building…');
   await new Promise((res, rej) => {
-    const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
+    const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], {
+      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1' },
+    });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
   server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
@@ -417,7 +419,6 @@ async function confirmNextLeague(rec) {
   const choose = page.locator('[data-review-choose-league]');
   if (await invitation.count()) {
     closePresentation = 'title invitation';
-    await press(invitation.getByRole('button', { name: 'Not yet' }));
   } else if (await choose.count()) {
     const finish = (await page.locator('[data-season-review] .nrl-review-finish').first().textContent().catch(() => null))?.trim() ?? '';
     closePresentation = `season review (${finish})`;
@@ -428,6 +429,8 @@ async function confirmNextLeague(rec) {
     await tap('.nrl-dock [data-hud="advance"]');
   }
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
+  // A title invitation can open after the season review's choice button.
+  if (await invitation.count()) await press(invitation.getByRole('button', { name: 'Not yet' }));
   await tap('[data-nrl-league-confirm]');
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   const letContractsLapse = page.locator('[data-contract-expiry-continue]');
@@ -1226,6 +1229,25 @@ async function play() {
   // N14.5 (#287): the Staff screen, an Office tile (Staff & Board). Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
+    // Play until Staff unlocks and the Welfare Manager's actual card is affordable.
+    const staffReady = async () => {
+      const open = await page.evaluate(() => {
+        const screens = window.__nrlState().unlocks?.screens;
+        return screens === undefined || screens.includes('staff');
+      });
+      if (!open) return false;
+      await navTo('staff');
+      const card = page.locator('[data-staff-card="welfare"]');
+      return !(await card.count()) || await card.isEnabled();
+    };
+    for (let i = 0; i < 24 && !(await staffReady()); i++) {
+      await closeAny();
+      await goHome();
+      await answerCards(rec);
+      await weekAsTapped(rec);
+      await toastsGone();
+    }
+    if (!(await staffReady())) throw new Error('Staff remained locked or Welfare Manager unavailable after 24 played intervals');
     await navTo('staff');
     await wait(300);
     const card = page.locator('[data-staff-card="welfare"]');

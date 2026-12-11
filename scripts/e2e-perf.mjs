@@ -86,7 +86,9 @@ async function startServer() {
   if (EXTERNAL) return;
   log('building…');
   await new Promise((res, rej) => {
-    const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' });
+    const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], {
+      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1' },
+    });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
   server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });

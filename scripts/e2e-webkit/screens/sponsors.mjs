@@ -193,7 +193,7 @@ async function checkGear(page, rec, shot) {
   const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
   const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
   // The menu counts the whole bag, including a Moon Boot if the club already gave one.
-  if (count !== `Kit bag ${owned} of 8`) rec.problems.push(`the Kit bag count reads "${count}"`);
+  if (count !== `Kit bag ${owned} of 9`) rec.problems.push(`the Kit bag count reads "${count}"`);
   await squadMenu(page, '[data-squad-kit-bag]');
   await page.locator('[data-kit-bag]').waitFor();
   for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {

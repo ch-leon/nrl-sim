@@ -236,7 +236,10 @@ describe('the end of the season', () => {
     expect(supporterCount(closed.reputation)).toBeGreaterThanOrEqual(1500);
     expect(supporterCount(closed.reputation)).toBeLessThan(1800);
     expect(closed.clubLoop).toEqual({ electrolytes: 1 + 6, smarts: 0, snags: 4 + 20 + 20, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a,
-      gear: { ...stage3a.gear, owned: [{ gearId: 'scrumCap', source: 'leagueTitle', season: 1, elapsedIntervals: 4 }] },
+      gear: { ...stage3a.gear, owned: [
+        { gearId: 'goldLaces', source: 'minorPremiership', season: 1, elapsedIntervals: 4 },
+        { gearId: 'scrumCap', source: 'leagueTitle', season: 1, elapsedIntervals: 4 },
+      ] },
       supporters: { ...stage3a.supporters, reached: ['regulars', 'standingRoom'] } });
     expect(closed.competitions!.calendar!.elapsedIntervals).toBe(5);
     expect(validateInput(closed as never, closed.version)).toBeNull();

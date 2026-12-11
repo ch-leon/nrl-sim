@@ -146,7 +146,8 @@ export function createWeekStart(
           if (player) openPlayerPage(player, { kind: 'squad' }, { spend: true });
         },
       }) : names.length ? el('p', { text: label }) : undefined;
-      receipt = mount(el('div', { class: 'nrl-week-receipt', attrs: { 'data-week-start': '' }, onClick: close }, message, ...(action ? [action] : [])));
+      receipt = mount(el('div', { class: 'nrl-week-receipt',
+        attrs: { 'data-week-start': '', ...(week.finals ? { 'data-finals-payout': '' } : {}) }, onClick: close }, message, ...(action ? [action] : [])));
       untrackReceipt = trackChromeInset(receipt, '--nrl-week-receipt-h');
       if (supportsMotion) {
         animateCardUi(receipt, 'week-receipt', [{ opacity: 0, transform: 'translate(-50%, 12px)' },

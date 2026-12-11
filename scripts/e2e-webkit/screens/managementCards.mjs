@@ -116,7 +116,7 @@ export async function runManagementCards(browser) {
       const tape = page.locator('[data-kit-item="strappingTape"]');
       const locked = page.locator('[data-kit-item="quietMouthguard"]');
       const give = page.locator(kit).getByRole('button', { name: 'Give to a player' });
-      assert.equal(await page.locator('[data-kit-item]').count(), 8);
+      assert.equal(await page.locator('[data-kit-item="goldLaces"]').getAttribute('data-state'), 'locked');
       assert.equal(await tape.getAttribute('data-family'), 'Squad');
       assert.equal(await locked.getAttribute('data-state'), 'locked');
       await locked.tap({ force: true });

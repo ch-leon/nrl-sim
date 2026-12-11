@@ -7,11 +7,12 @@ const BAG = '[data-kit-bag]';
 const DIALOG = '.nrl-kit-dialog';
 const ITEM = '[data-kit-item="nogginBucket"]';
 const BADGE = '[data-worn-gear="nogginBucket"]';
+const CATALOGUE_SIZE = 9;
 
 async function openBag(page) {
   await openNav(page, 'squad');
   await page.locator('[data-squad-more]').tap();
-  assert.match(await page.locator('[data-squad-kit-bag]').textContent(), /Kit bag 1 of 8/);
+  assert.equal((await page.locator('[data-squad-kit-bag]').textContent()).trim(), `Kit bag 1 of ${CATALOGUE_SIZE}`);
   await squadMenu(page, '[data-squad-kit-bag]');
   await page.locator(BAG).waitFor();
 }
@@ -34,13 +35,13 @@ async function checkGear(page, shot, size) {
 
   await openBag(page);
   const tiles = bag.locator('[data-kit-item]');
-  assert.equal(await tiles.count(), 8);
-  assert.equal(await tiles.locator('.nrl-cardpart-art svg').count(), 8);
-  // Every source hands its item over now: the two sponsors (#1014) and Show and Tell's scarf (#1013).
+  assert.equal(await tiles.count(), CATALOGUE_SIZE);
+  assert.equal(await tiles.locator('.nrl-cardpart-art svg').count(), CATALOGUE_SIZE);
   assert.equal(await tiles.locator('[data-kit-source]', { hasText: 'Not yet' }).count(), 0);
   assert.equal((await bag.locator('[data-kit-item="nansScarf"] [data-kit-source]').textContent()).trim(), 'The Show and Tell mission comes back');
   assert.equal((await bag.locator('[data-kit-item="sportsStoreSpecials"] [data-kit-source]').textContent()).trim(), 'Sign Studs & Duds Sports');
   assert.equal((await bag.locator('[data-kit-item="strappingTape"] [data-kit-source]').textContent()).trim(), "Sign Crackin' Backs Physio");
+  assert.equal((await bag.locator('[data-kit-item="goldLaces"] [data-kit-source]').textContent()).trim(), 'Finish first on the regular-season League ladder');
   const clipped = await tiles.evaluateAll(items => items.flatMap(tile => {
     const effect = tile.querySelector('[data-kit-effect]');
     const source = tile.querySelector('[data-kit-source]');

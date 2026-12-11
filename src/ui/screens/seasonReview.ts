@@ -27,6 +27,7 @@ import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistorySc
 import { signedSupporters, supportersText } from '../../systems/supporters';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
+import { gearDef } from '../../data/gear';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ export function fmtMovers(movers: NonNullable<SeasonReview['movers']>): string {
  */
 export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
   registerSeasonReview();
-  let lastInvitation: string | undefined;
+  let lastReview: string | undefined;
   return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => {
     // The event carries enough for the toast on its own (a listener must not throw).
     let state: GameState | null = null;
@@ -73,20 +74,16 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
     // The sacked screen is up and says its piece; the review waits in History.
     if (state?.sacked?.season === season) return;
     const installation = stateInstallation();
-    const invitation = unlockedLeagueId && opts.onChooseLeague && entry.league?.closeId
-      ? `${installation}:${entry.league.closeId}` : undefined;
-    if (invitation && invitation === lastInvitation) return;
-    if (invitation) lastInvitation = invitation;
+    const reviewKey = `${installation}:${entry.league?.closeId ?? season}`;
+    if (reviewKey === lastReview) return;
+    lastReview = reviewKey;
     whenNoMatch(() => {
       if (stateInstallation() !== installation) return;
       const current = getState();
       if (current.sacked) return;
       const progress = current.competitions?.leagueCareer;
-      if (invitation && progress?.phase === 'next-season-choice' && progress.close?.id === entry.league?.closeId) {
-        opts.onChooseLeague!(unlockedLeagueId);
-      } else {
-        openSeasonReview(entry, opts);
-      }
+      if (entry.league && (progress?.phase !== 'next-season-choice' || progress.close?.id !== entry.league.closeId)) return;
+      openSeasonReview(entry, { ...opts, ...(unlockedLeagueId ? { invitationLeagueId: unlockedLeagueId } : {}) });
     });
   });
 }
@@ -109,7 +106,11 @@ export function moneyLineBad(closing: number | undefined): boolean {
  * row: "◂ HISTORY" and the title when opened from History (`back`); at the
  * rollover, the title with HISTORY and the one primary, CARRY ON, which closes it.
  */
-export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void; onChooseLeague?: () => HTMLElement } = {}): HTMLElement {
+export function openSeasonReview(entry: SeasonRecord, opts: {
+  back?: () => void;
+  onChooseLeague?: (invitationLeagueId?: string) => HTMLElement;
+  invitationLeagueId?: string;
+} = {}): HTMLElement {
   ensureHistoryStyles();
   const r = entry.review ?? {};
   const body = el('div', { class: 'nrl-review-body' });
@@ -130,35 +131,38 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
       && progress?.phase === 'next-season-choice' && state.season === entry.season
       && progress.close?.season === entry.season && progress.close.id === entry.league.closeId;
   };
-  const done = canChoose() ? button('Choose next league ▸', () => {
+  const done = canChoose() ? button(`Season ${entry.season + 1} ▸`, () => {
     if (!canChoose()) return;
-    closeScreen(); opts.onChooseLeague!();
-  }, { class: 'nrl-btn-primary nrl-review-done' }) : button('Carry on ▸', () => closeScreen(), { class: 'nrl-btn-primary nrl-review-done' });
+    closeScreen(); opts.onChooseLeague!(opts.invitationLeagueId);
+  }, { class: 'nrl-btn-primary nrl-review-done' }) : button(`Season ${entry.season + 1} ▸`, () => closeScreen(), { class: 'nrl-btn-primary nrl-review-done' });
   if (canChoose()) done.setAttribute('data-review-choose-league', '');
 
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
-  const ended = entry.premiership ? `Premiers · ladder ${pos}` : fmtFinalsOutcome(entry);
+  const minor = entry.league ? entry.league.minorPremierId === getState().clubId : entry.ladderPosition === 1;
+  const ended = entry.premiership ? 'Premiership won!' : fmtFinalsOutcome(entry);
   const what = el('div', { class: 'nrl-review-what' },
     el('span', { class: 'nrl-review-kicker', text: `Season ${entry.season} review` }),
-    el('span', { class: 'nrl-review-finish', text: ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : `Finished ${pos}` }));
-  if (entry.season === 1) what.append(el('span', { class: 'nrl-review-note', text: EXPANSION_COPY.review, attrs: { 'data-expansion-review': '' } }));
+    el('span', { class: 'nrl-review-finish', text: ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : `Finished ${pos}`,
+      attrs: entry.premiership ? { 'data-season-honour': 'premiership' } : {} }),
+    el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
+      attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }));
   const head = el('div', { class: `nrl-review-head${entry.premiership ? ' nrl-review-premiers' : ''}` },
-    el('span', { class: 'nrl-review-big', text: entry.premiership ? 'Premiers' : entry.ladderPosition > 0 ? pos : '–' }),
     what,
     el('div', { class: 'nrl-review-tools' }, history, ...(opts.back ? [] : [done])));
   // Two columns on a landscape phone: how the club did, then the club around it.
   const season = el('div', { class: 'nrl-review-col' });
   const club = el('div', { class: 'nrl-review-col' });
   const record = fmtRecord(entry);
-  if (record) season.append(line('Record', entry.league ? `${record} (${entry.league.regularRounds} regular rounds · ${entry.league.fieldSize} clubs · ${entry.league.finalsSize ? `Top ${entry.league.finalsSize} finals` : 'no finals'} · ${entry.league.slotCount} weeks)` : `${record} (${SEASON_ROUNDS} rounds${entry.ladderPosition > 0 && entry.ladderPosition <= 8 ? `, finals over ${FINALS_WEEKS} weeks` : ''})`));
+  if (record) season.append(line('Season record', record));
+  if (entry.league) season.append(line('Format', `${entry.league.regularRounds} regular rounds · ${entry.league.fieldSize} clubs · ${entry.league.finalsSize ? `Top ${entry.league.finalsSize} finals` : 'No finals'} · ${entry.league.slotCount} weeks`));
+  else if (record) season.append(line('Format', `${SEASON_ROUNDS} rounds${entry.ladderPosition > 0 && entry.ladderPosition <= 8 ? ` · ${FINALS_WEEKS} finals weeks` : ''}`));
   if (entry.league) {
     if (entry.league.final) {
       const final = entry.league.final;
       const name = (id: string): string => getState().league.clubs.find(c => c.id === id)?.name ?? id;
-      season.append(line('Final', `${name(final.homeId)} ${final.result.homeScore}–${final.result.awayScore} ${name(final.awayId)} · ${name(final.result.winnerId!)} won by ${final.result.decider.replace(/-/g, ' ')}`));
+      season.append(line('Grand Final', `${name(final.homeId)} ${final.result.homeScore}–${final.result.awayScore} ${name(final.awayId)} · ${name(final.result.winnerId!)} won${final.result.decider === 'score' ? '' : ` by ${final.result.decider.replace(/-/g, ' ')}`}`));
     }
-    if (entry.league.minorPremierId === 'player') season.append(line('Honours', 'Minor premiers'));
     const access = getState().competitions?.leagueCareer?.access.filter(a => a.earnedFrom?.season === entry.season && a.earnedFrom.instanceId === entry.league!.instanceId) ?? [];
     for (const a of access) {
       const name = getState().competitions?.world?.divisions.find(d => d.id === a.leagueId)?.name ?? a.leagueId;
@@ -179,6 +183,10 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
     const row = line('Title reward', `${reward.name}. ${reward.earned}`);
     row.setAttribute('data-nrl-title-reward-earned', '');
     club.append(row);
+  }
+  if (getState().clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
+    const laces = gearDef('goldLaces');
+    club.append(line('Minor premiership reward', `${laces.name} unlocked in the Kit Bag. ${laces.effect}`));
   }
   if (r.academy) {
     const academy = r.academy;
@@ -231,6 +239,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: { back?: () => void;
   }
   if (r.juniors) club.append(line('Academy', `${r.juniors} prospect${r.juniors === 1 ? '' : 's'} in the free-agent pool`));
   if (r.movers && r.movers.length > 0) club.append(line('Rivals', fmtMovers(r.movers)));
+  if (entry.season === 1) season.append(el('p', { class: 'nrl-review-note', text: EXPANSION_COPY.review, attrs: { 'data-expansion-review': '' } }));
   body.append(el('div', { class: 'nrl-review-lines' }, season, ...(club.childElementCount > 0 ? [club] : [])));
 
   const sheet = el('div', { class: 'nrl-screen nrl-season-review', attrs: { 'data-season-review': String(entry.season) } }, head, body);
