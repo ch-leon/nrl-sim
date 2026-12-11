@@ -164,7 +164,7 @@ What's in the game, with the PR that added each.
 
 - **Developer settings hidden for testers.** Settings no longer lists Developer settings by default. Tap the **BIG COACH** logo on the title's save slots five times within about 2 seconds: a toast says "Developer settings unlocked" and the entry stays in Settings on that device until **Hide developer settings** on the page. Hiding or showing changes no setting; `?labs=1` and a playtest career still show it, and `VITE_DEV_SETTINGS=0` still hides it. [Finding it](../specs/developer-settings.md#finding-it)
 
-- **Training Drill animations.** Tap **Run drill** to watch the players you picked do any of the seven drills in club kit. Each scene takes about two seconds, with **Skip** and instant results under reduced motion. [PR #1145](https://github.com/ch-leon/nrl-sim/pull/1145)
+- **Training Drill animations.** Tap **Run drill** to watch the players you picked do any of the seven drills in club kit. Each scene takes about two seconds, with **Skip** and instant results under reduced motion. On short landscape phones the scene gets its own backdrop above the dock and any waiting notice, and the player names show in full in a wrapping row that follows the Normal, Large and Larger text setting. [PR #1145](https://github.com/ch-leon/nrl-sim/pull/1145)
 
 - **Familiar players keep arriving.** Annual Academy prospects, unsigned market top-ups, Send the Scouts and the Bush Bus draw from fixed profiles in Australian League careers. Facilities and reputation still control the quality of each intake. [Later recruitment evidence](../status/2026-12-later-recruit-intakes.md)
 
