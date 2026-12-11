@@ -11,7 +11,8 @@ name: Android release bundle (Play)
 # - versionName is 0.1.0. versionCode is the dispatch input when one is given, else this
 #   workflow's run number (always >= 1, and higher on every later run, as Play requires).
 #   The first run of this workflow is versionCode 1. Play rejects a repeated versionCode,
-#   so to re-upload after a rejected or discarded build, dispatch with a higher number.
+#   so to re-upload after a rejected or discarded build, dispatch with a higher number
+#   (a "Re-run" of a run reuses its number, so do not re-run an uploaded build).
 # - Pull requests are not built here (they would also use up run numbers); the PR check
 #   builds an unsigned bundle in android-apk.yml. With no secrets (a fork, another CI)
 #   this workflow still builds, but the bundle is unsigned and the signing check fails.
@@ -49,6 +50,12 @@ jobs:
       VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the version code
+        run: |
+          if ! [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error::version_code must be a whole number from 1 up (Play's limit is 2100000000)."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,9 +76,17 @@ jobs:
       - name: Decode the upload keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          HAS_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+          HAS_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' }}
         run: |
+          # Names only: say which secrets are missing, never their values.
+          [ -n "$KEYSTORE_B64" ] || echo "::warning::Secret ANDROID_UPLOAD_KEYSTORE_BASE64 is missing or empty."
+          [ "$HAS_STORE_PASSWORD" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEYSTORE_PASSWORD is missing or empty."
+          [ "$HAS_KEY_ALIAS" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEY_ALIAS is missing or empty."
+          [ "$HAS_KEY_PASSWORD" = true ] || echo "::warning::Secret ANDROID_UPLOAD_KEY_PASSWORD is missing or empty."
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "No upload keystore secret: building an UNSIGNED bundle."
+            echo "No upload keystore secret: building an UNSIGNED bundle (the signing check will fail)."
             exit 0
           fi
           keystore="$RUNNER_TEMP/upload-keystore.jks"
@@ -92,8 +107,8 @@ jobs:
       - name: Check the bundle is signed
         run: |
           out=$(jarsigner -verify big-coach-play.aab 2>&1) || true
-          echo "$out" | head -3
-          echo "$out" | grep -q 'jar verified' || { echo "::error::The bundle is not signed."; exit 1; }
+          printf '%s\n' "$out" | sed -n 1,3p
+          printf '%s\n' "$out" | grep -q 'jar verified' || { echo "::error::The bundle is not signed."; exit 1; }
           cert=$(keytool -printcert -jarfile big-coach-play.aab)
           echo "$cert" | grep -E 'Owner|SHA256'
           if echo "$cert" | grep -q 'Android Debug'; then echo "::error::The bundle is signed with a debug key."; exit 1; fi
