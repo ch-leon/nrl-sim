@@ -493,6 +493,7 @@ async function play() {
   // opens, so it never sits over the grounds or the update bar in the other steps.
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
+      document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
       if (sessionStorage.getItem('nrlE2eCloseSummary') !== '1') return;
       document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     }).observe(document, { childList: true, subtree: true });
@@ -658,15 +659,28 @@ async function play() {
     return '1 facility left once the Undo lapsed';
   }, { quietToasts: true });
 
-  // Recruit: sign the best affordable free agent.
-  // Recruit is Squad's third segment (Broadcast Quiet), not a tab.
-  await step('recruit', async () => { await navTo('recruit'); await page.waitForSelector('[data-screen-key="recruit"] .nrl-row'); });
+  // Recruit opens in Cards / Upgrades; Can sign covers careers without an upgrade.
+  const recruit = '[data-screen-key="recruit"]';
+  const signableCard = page.locator(`${recruit} [data-recruit-card]:not([aria-disabled])`).first();
+  const signBar = page.locator(`${recruit} .nrl-recruit-signbar`);
+  await step('recruit', async () => {
+    await navTo('recruit');
+    const cards = page.locator(`${recruit} [data-recruit-layout="cards"][aria-pressed="true"]`);
+    await cards.waitFor();
+    if (!(await signableCard.count())) await tap(`${recruit} [data-recruit-which="canSign"]`);
+    await signableCard.waitFor();
+  });
   await step('signed', async (rec) => {
-    const btn = page.locator('.nrl-row .nrl-row-action:not([disabled])').first();
-    const name = await page.locator('.nrl-row:has(.nrl-row-action:not([disabled])) .nrl-row-name').first().textContent();
-    await press(btn);
-    await wait(300);
-    rec.notes.push(`signed ${name}`);
+    const id = await signableCard.getAttribute('data-recruit-card');
+    if (!id) throw new Error('the recruit card has no player ID');
+    await press(signableCard);
+    await signBar.waitFor();
+    await signBar.locator('[data-signbar-fee]').waitFor();
+    await signBar.locator('[data-signbar-wage]').waitFor();
+    const name = (await signBar.locator('.nrl-recruit-signbar-name').textContent())?.split(' · ')[0];
+    await press(signBar.locator('.nrl-recruit-sign'));
+    await page.waitForFunction((id) => window.__nrlState().squad.some((p) => p.id === id), id);
+    rec.notes.push(`signed ${name ?? id}`);
   });
   await step('squad', async () => {
     await closeAny();

@@ -97,7 +97,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play);
+      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play, c.restartLane);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {

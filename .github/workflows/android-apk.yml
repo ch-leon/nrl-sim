@@ -6,8 +6,11 @@ name: Android test APK
 # - On a push to main and on manual dispatch it builds the APK, uploads it as the
 #   `nrl-sim-test-apk` artifact, and replaces the asset on the `android-test-latest`
 #   GitHub Release so testers always have one stable download link.
-# - On a pull request that touches the app or the native project it builds and uploads
-#   the APK (so the build stays green) but does NOT publish a release.
+# - On a pull request it runs ONLY when the Android side itself changes (the native
+#   android/ project, capacitor.config.ts, or this file / android-aab.yml): it builds and
+#   uploads the APK and checks the unsigned release bundle builds, but does NOT publish a
+#   release. Pull requests that only change the game (src/, Vite, package files) skip it;
+#   the push to main after merging still builds the APK, so a break there shows up on main.
 #
 # This is separate from the web/PWA build: the GitHub Pages deploy (pages.yml) and CI
 # (ci.yml) are untouched. The web app build here runs with NRL_NATIVE=1 (base '/', no
@@ -21,13 +24,6 @@ on:
     paths:
       - 'android/**'
       - 'capacitor.config.ts'
-      - 'src/**'
-      - 'scripts/obfuscate-dist.mjs'
-      - 'scripts/gen-icons.mjs'
-      - 'vite.config.ts'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/android-aab.yml'
 
@@ -76,7 +72,8 @@ jobs:
           npx cap sync android
           ./android/gradlew -p android assembleDebug
       # #940: on a pull request, also prove the Play release bundle builds. It is unsigned
-      # here (no secrets in this job's env); android-aab.yml signs the real one on main.
+      # here (no secrets in this job's env); android-aab.yml signs the real one on demand or
+      # for a release tag.
       - name: Check the release bundle builds (pull requests)
         if: ${{ github.event_name == 'pull_request' }}
         run: ./android/gradlew -p android bundleRelease

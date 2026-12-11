@@ -4,11 +4,12 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * This probe measures other screens, so every page closes the card as it opens.
+ * Probes using this helper close that card and take the default kick at restarts.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
+    document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
   }).observe(document, { childList: true, subtree: true });
 }
 
@@ -223,6 +224,13 @@ export const NO_INSETS = { l: 0, t: 0, r: 0, b: 0 };
  * after the tap means it has not gone, so tap once more.
  */
 export async function skipFromPill(page) {
+  // The required restart choice covers the pill; its menu offers the same skip.
+  const restartMenu = page.getByRole('button', { name: 'Match menu', exact: true });
+  if (await restartMenu.isVisible()) {
+    await restartMenu.tap();
+    await page.locator('.nrl-mo-sheet [data-skip]').tap();
+    return;
+  }
   const skip = page.locator('.nrl-mo-controls [data-skip-pill]');
   const armed = page.locator('[data-skip-pill][data-armed]');
   await skip.tap();
