@@ -552,6 +552,9 @@ async function run() {
         await page.locator('.nrl-dock [data-hud="advance"]').tap();
       }
       await confirmStartingLeague(page);
+      // Deals that end this season now get a warning first (#1218): let them lapse.
+      const letContractsLapse = page.locator('[data-contract-expiry-continue]');
+      if (await letContractsLapse.waitFor({ timeout: 3000 }).then(() => true, () => false)) await letContractsLapse.tap();
       await page.waitForFunction(() => window.__nrlState()?.season === 2);
     });
   }
