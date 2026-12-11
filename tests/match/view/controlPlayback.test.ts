@@ -19,7 +19,7 @@ it('set skips retain every event, stop at the last or a change of ball, and resu
   const pb = Object.create(LivePlayback.prototype) as LivePlayback;
   Object.assign(pb, {
     runner, opts: { controlsSide: side }, holds: 0, finishEmitted: false, awaitingSkip: false,
-    replay: null, keyMoments: new KeyMoments(), view: { draw: vi.fn() },
+    replay: null, replayGate: 'off', keyMoments: new KeyMoments(), view: { draw: vi.fn() },
     scene: { fieldToWorld: (x: number, y: number) => ({ x, y }), cameras: { main: { centerOn: vi.fn() } } },
     showClock: vi.fn(), persistProgress: vi.fn(), finish: vi.fn(),
   });

@@ -45,6 +45,8 @@ export interface CallInput {
   call: CoachCall | 'scrum-delegate';
   /** The play, for a `set-play` call (#326). */
   play?: PlayId;
+  /** Which lane to aim a restart kick into. */
+  restartLane?: import('./kickoff').RestartLane;
 }
 
 /** The call knobs (tuning reference §20). Overridable by name in balance experiments (tuning.ts). */
@@ -430,7 +432,7 @@ export class CallJudge {
     return this.settle((w) => (w.side === side && callIsBench(w.call) ? false : null), () => 'lapsed', undefined, 'nobody tired');
   }
 
-  /** `side`'s kick-off call (#397) came down `metres` from halfway: paid or not, and how ('regather', 'kick', 'dead-on-full'; 'lapsed' when the half ended first). */
+  /** `side`'s restart call came down `metres` from the restart line: paid or not, and how. */
   kickoff(side: Side, paid: boolean, how: CallHow, metres: number): CallVerdict[] {
     return this.settle((w) => (w.side === side && callIsKickoff(w.call) ? paid : null), () => how, metres);
   }
