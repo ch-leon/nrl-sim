@@ -4,6 +4,7 @@ import {
 
 export const CHAMPIONS_SERIES_NAME = 'Champions Series';
 export const CHAMPIONS_SERIES_WEEKS = [1, 3, 4] as const;
+export const DEFERRED_TRIAL_PAY_WEEK = CHAMPIONS_SERIES_WEEKS[2];
 
 export const championsSeriesDefinitionId = (profileId: string): string => `${profileId}:champions-series`;
 export const isChampionsSeries = (instance: CompetitionInstance | undefined): boolean =>

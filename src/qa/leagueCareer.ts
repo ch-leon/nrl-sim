@@ -156,8 +156,14 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         const before = getState();
         const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;
         assert(before.competitions!.leagueCareer!.phase === 'active', 'season closed before its saved final interval');
-        if (control) controlledSportingInterval(year <= control.winSeasons);
-        else advanceWeekAsTapped();
+        const grants: Events['money:changed'][] = [];
+        const offGrant = control && (interval === 2 || interval === 3) ? bus.on('money:changed', movement => {
+          if (movement.reason === 'grant') grants.push(movement);
+        }) : undefined;
+        try {
+          if (control) controlledSportingInterval(year <= control.winSeasons);
+          else advanceWeekAsTapped();
+        } finally { offGrant?.(); }
         result.intervals++;
         const state = getState(); check(state);
         const series = state.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
@@ -166,6 +172,9 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
             .map(r => r.receipt!.home.total);
           assert(same(paid, interval === 2 ? [4500] : [4500, 4500]), 'Series receipts missed their trial weeks');
           assert(series.status === 'completed' && series.fixtures[2]?.status === 'cancelled', 'a controlled sweep left a decider');
+          const trialEntries = grants.filter(grant => grant.delta === 4500 && grant.stamp?.season === year);
+          assert(same(trialEntries.map(grant => grant.stamp?.week), interval === 2 ? [] : [4]),
+            'the Finance movement for Game 2 must appear once in Week 4');
           roundTrip(`season-${year}-series-week-${interval + 1}`);
         }
         assert(state.competitions!.calendar!.elapsedIntervals === before.competitions!.calendar!.elapsedIntervals + 1, 'interval clock did not advance exactly once');
