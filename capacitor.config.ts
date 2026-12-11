@@ -10,7 +10,7 @@
 // (au.com.supercooked.bigrugbycoach.dev while on the free Apple ID) and its name
 // (Big Coach) are set in the Xcode project, ios/App/App.xcodeproj and ios/App/App/Info.plist.
 //
-// The app id and name below are PLACEHOLDERS for the Android test build only. Leon hasn't
+// The app NAME below is a PLACEHOLDER for the Android test build (the id is final, #940). Leon hasn't
 // picked the final name; changing appId later makes a different app on the phone
 // (a fresh install, so a tester's saves don't carry over). After changing either,
 // run `npx cap sync android` and update android/app/build.gradle (applicationId) and
@@ -19,7 +19,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'au.supercooked.nrlsim.test', // DECISION (Leon): placeholder app id for the test APK
+  appId: 'au.straightcooked.bigrugbycoach', // DECISION (Leon): the Play Store id (#940)
   appName: 'NRL Sim (Test)', // DECISION (Leon): placeholder app name for the test APK
   webDir: 'dist',
   // The WebView's colour until the first paint: ink (BRAND.colors.app, SuperCOOKED §2), not

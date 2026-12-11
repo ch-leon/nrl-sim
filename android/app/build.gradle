@@ -1,19 +1,54 @@
 apply plugin: 'com.android.application'
 
+// #940: Play Store release wiring.
+//
+// Version. The first Play upload is versionName 0.1.0 / versionCode 1. Every later upload
+// needs a higher versionCode: CI passes it in (-PversionCode=N, or the ANDROID_VERSION_CODE
+// env var; .github/workflows/android-aab.yml uses its dispatch input or its run number),
+// and a missing or invalid value falls back to 1, so a plain local build still works.
+def releaseProp = { String name, String envName ->
+    def v = project.findProperty(name) ?: System.getenv(envName)
+    return v == null ? null : v.toString().trim()
+}
+def requestedVersionCode = releaseProp('versionCode', 'ANDROID_VERSION_CODE') ?: '1'
+ext.releaseVersionCode = Math.max(1, requestedVersionCode.isInteger() ? requestedVersionCode.toInteger() : 1)
+ext.releaseVersionName = releaseProp('versionName', 'ANDROID_VERSION_NAME') ?: '0.1.0'
+
+// Upload-key signing. All four come from gradle properties or env vars (CI maps the repo
+// secrets onto the env vars; the keystore is decoded to a temp file first). When any is
+// missing the release build is simply left unsigned: builds without the secrets (a local
+// build, another CI) keep working, and the debug APK flow never uses this config.
+def uploadKeystoreFile = releaseProp('uploadKeystoreFile', 'ANDROID_UPLOAD_KEYSTORE_FILE')
+def uploadKeystorePassword = releaseProp('uploadKeystorePassword', 'ANDROID_UPLOAD_KEYSTORE_PASSWORD')
+def uploadKeyAlias = releaseProp('uploadKeyAlias', 'ANDROID_UPLOAD_KEY_ALIAS')
+def uploadKeyPassword = releaseProp('uploadKeyPassword', 'ANDROID_UPLOAD_KEY_PASSWORD')
+def uploadSigningReady = uploadKeystoreFile && uploadKeystorePassword && uploadKeyAlias && uploadKeyPassword &&
+        file(uploadKeystoreFile).isFile()
+
 android {
-    namespace = "au.supercooked.nrlsim.test"
+    namespace = "au.straightcooked.bigrugbycoach"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "au.supercooked.nrlsim.test"
+        applicationId "au.straightcooked.bigrugbycoach"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode releaseVersionCode
+        versionName releaseVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (uploadSigningReady) {
+            upload {
+                storeFile file(uploadKeystoreFile)
+                storePassword uploadKeystorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
         }
     }
     buildTypes {
@@ -28,6 +63,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (uploadSigningReady) {
+                signingConfig signingConfigs.upload
+            }
         }
         debug {
             minifyEnabled true
