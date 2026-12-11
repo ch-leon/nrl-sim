@@ -135,7 +135,10 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
   suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
 - **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
   `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
-  Android check. For those, run **Android test APK** by hand on the PR branch before merging.
+  Android check. Before merging, check out the PR branch locally and follow [Locally](#locally)
+  to build the debug APK. Then run `./android/gradlew -p android bundleRelease` without
+  upload-key environment variables or Gradle signing properties configured to check the
+  unsigned bundle. These local checks do not publish either build.
 - **Secrets** (repo secrets, names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`,
   `ANDROID_UPLOAD_KEY_PASSWORD`. Optional `POSTHOG_PROJECT_TOKEN` (a public `phc_` token)
