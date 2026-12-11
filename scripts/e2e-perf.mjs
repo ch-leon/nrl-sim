@@ -547,16 +547,19 @@ async function run() {
     await timed('Choose league → season 2', async () => {
       const invitation = page.locator('[data-nrl-league-invitation]');
       const review = page.locator('[data-review-choose-league]');
-      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
-      else if (await review.count()) await review.tap();
-      else {
+      if (await review.count()) await review.tap();
+      else if (!(await invitation.count())) {
         await clearDialogs();
         await page.locator('.nrl-dock [data-hud="advance"]').tap();
       }
+      await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
+      if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
       await confirmStartingLeague(page);
       // Deals that end this season now get a warning first (#1218): let them lapse.
       const letContractsLapse = page.locator('[data-contract-expiry-continue]');
-      if (await letContractsLapse.waitFor({ timeout: 3000 }).then(() => true, () => false)) await letContractsLapse.tap();
+      await page.waitForFunction(() => window.__nrlState()?.season === 2
+        || document.querySelector('[data-contract-expiry-continue]'));
+      if (await letContractsLapse.count()) await letContractsLapse.tap();
       await page.waitForFunction(() => window.__nrlState()?.season === 2);
     });
   }
