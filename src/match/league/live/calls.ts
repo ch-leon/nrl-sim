@@ -15,6 +15,7 @@ import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_INTO_M, TOUCH } from '../touch';
 import { lineM } from '../../core/field';
 import type { PlayId } from '../../../data/plays';
 import { WEATHER, puntCarry } from '../weather';
+import type { RestartLane } from '../kickoff';
 import { LIVE } from './knobs';
 import { other, type Player } from './types';
 import { LiveBase } from './base';
@@ -60,6 +61,13 @@ export abstract class LiveCalls extends LiveBase {
     return this.phase.kind;
   }
 
+  /** A restart the player can still choose, before the kicker begins his run-up. */
+  restartKickOf(side: Side): 'kickoff' | 'drop-out' | null {
+    const ph = this.phase;
+    if (this.finished || ph.kind !== 'restart' || ph.kicking !== side || this.pendingKick || this.kickoffCall) return null;
+    return ph.from === 'goal-line' ? 'drop-out' : 'kickoff';
+  }
+
   /** Labs: match controls (Leon, 30 Oct). Read-only presentation cues. */
   get controlDirection(): 1 | -1 { return this.dir; }
   get controlEngagement(): string | null {
@@ -70,10 +78,14 @@ export abstract class LiveCalls extends LiveBase {
   }
 
   /** Why a side can't make this call now, or null when it can. A set play (#326) names the play. */
-  callRefusal(side: Side, call: CoachCall, play?: PlayId): string | null {
+  callRefusal(side: Side, call: CoachCall, play?: PlayId, lane?: RestartLane): string | null {
     if (call === 'set-play') return this.setPlayRefusal(side, play);
     const k = this.phase.kind;
-    if (!this.finished && (call === 'kickoff-short' || call === 'kickoff-long')) return this.kickoffRefusal(side);
+    if (!this.finished && (call === 'kickoff-short' || call === 'kickoff-long')) {
+      if (lane === undefined) return this.kickoffRefusal(side);
+      if (call === 'kickoff-short' && lane === 'middle') return 'choose a side';
+      return this.restartKickOf(side) ? null : 'at your restart';
+    }
     // Take the two / Tap and go (#396): only on a penalty his side has won and not yet taken, with the shot on.
     if (callIsPenalty(call)) {
       const pen = this.penaltyOpen();
@@ -222,8 +234,8 @@ export abstract class LiveCalls extends LiveBase {
   }
 
   /** The coach makes a call: in force from now for its scope (a play or the set). Returns why not, or null when it is made. */
-  call(side: Side, call: CoachCall, play?: PlayId): string | null {
-    const why = this.callRefusal(side, call, play);
+  call(side: Side, call: CoachCall, play?: PlayId, lane?: RestartLane): string | null {
+    const why = this.callRefusal(side, call, play, lane);
     if (why) return why;
     if (side === this.attacking) this.cancelRuckDecision();
     if (call === 'set-play') {
@@ -245,8 +257,8 @@ export abstract class LiveCalls extends LiveBase {
     }
     if (call === 'kickoff-short' || call === 'kickoff-long') {
       // Neither of the set's calls: the kick takes it (stepRestart).
-      this.kickoffCall = { side, call };
-      this.emit('coach-call', `${this.names[side]} coach calls: ${CALL_LABEL[call].toLowerCase()}`, this.kicker(side));
+      this.kickoffCall = { side, call, ...(lane ? { lane } : {}) };
+      this.emit('coach-call', `${this.names[side]} coach calls: ${CALL_LABEL[call].toLowerCase()}${lane ? ` ${lane}` : ''}`, this.kicker(side));
       this.events[this.events.length - 1]!.detail = call;
       this.judge.make(side, call, this.attacking, this.dirOf(this.attacking), this.ballPos().x);
       return null;
