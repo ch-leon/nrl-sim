@@ -106,7 +106,7 @@ jobs:
     # Cold WebKit dependency installs have taken 13–24 minutes (the Ubuntu mirror at ~110 kB/s)
     # before layout/playthrough checks begin; the package cache below takes that out on a warm
     # run, and 45 leaves a cold one room to finish. No per-check timeouts are relaxed.
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.group == 'screens' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
