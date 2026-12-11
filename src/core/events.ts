@@ -64,6 +64,7 @@ export interface Events {
   'week:advanced': { week: number; season: number };
   'week:blocked': { week: number; season: number; reason: string };
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
+  'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;
   'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
   /** A facility taken off the grounds by an Undo (#370); `undo` is always true today. */
@@ -177,7 +178,7 @@ export class EventEmitter {
   }
 
   /** A committed League interval must reach every observer, including its waiting advance. */
-  emitSettled<K extends 'state:changed' | 'season:ended' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
+  emitSettled<K extends 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

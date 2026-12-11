@@ -13,6 +13,7 @@ import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fm
 import { FINALS_ROUNDS } from '../../systems/fixtures';
 import { competitionHonours } from '../../systems/competitionRewards';
 import { LEAGUE_TITLE_REWARDS, leagueTitleRewards } from '../../systems/leagueTitleRewards';
+import { clubMinorPremiership } from '../../systems/minorPremiership';
 import { roundLabel } from '../../systems/matchday';
 import { ordinal } from '../../utils/ordinal';
 
@@ -281,12 +282,18 @@ function buildRecords(state: GameState): HTMLElement {
 function buildTrophies(state: GameState): HTMLElement {
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
   const { trophySeason } = leagueTitleRewards(state);
-  if (!honours.length && trophySeason === undefined) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  const minorSeasons = new Set(state.history.filter(entry => entry.league?.minorPremierId === state.clubId).map(entry => entry.season));
+  if (clubMinorPremiership(state)) minorSeasons.add(state.season);
+  if (!honours.length && trophySeason === undefined && !minorSeasons.size) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
   return el('div', { class: 'nrl-history-trophies' },
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
       el('h2', { text: LEAGUE_TITLE_REWARDS[2].name }),
       el('p', { text: `Season ${trophySeason} · Premier League champions` }),
     )]),
+    ...[...minorSeasons].sort((a, b) => b - a).map(season =>
+      el('article', { class: 'nrl-history-trophy', attrs: { 'data-minor-premiership-shield': String(season) } },
+        el('h2', { text: 'Minor Premiership Shield' }),
+        el('p', { text: `Season ${season} · First on the regular-season ladder` }))),
     ...honours.map(honour =>
     el('article', { class: 'nrl-history-trophy', attrs: { 'data-competition-honour': honour.id } },
       el('h2', { text: honour.title }),
@@ -484,13 +491,15 @@ export const HISTORY_CSS = `
 .nrl-books-closing td:first-child { color: var(--nrl-text); font-family: var(--nrl-f-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 
 /* The season review (N7, #190; SuperCOOKED 61): the finish banner, then the season in labelled lines, two columns. */
+.nrl-season-review { --nrl-toast-lift: 0px; }
 .nrl-review-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-review-head { display: flex; align-items: center; gap: 16px; flex: 0 0 auto; padding: 10px 14px; margin-bottom: 8px; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); }
 .nrl-review-head.nrl-review-premiers { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
-.nrl-review-big { font-family: var(--nrl-f-display); font-size: 2.75rem; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-pos); }
 .nrl-review-what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nrl-review-kicker { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--nrl-muted); }
-.nrl-review-finish { font-family: var(--nrl-f-label); font-size: 1.125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.2; overflow-wrap: anywhere; }
+.nrl-review-finish { font-family: var(--nrl-f-label); font-size: 1.35rem; font-weight: 700; line-height: 1.14; overflow-wrap: anywhere; }
+.nrl-review-place { font-size: .82rem; color: var(--nrl-text-2); }
+.nrl-review-head [data-season-honour] { color: #ffe1a0; }
 .nrl-review-note { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-review-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 .nrl-review-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 24px; align-items: start; }
@@ -504,9 +513,11 @@ export const HISTORY_CSS = `
 .nrl-review-bad, .nrl-review-line.nrl-review-bad > span:last-child { color: var(--nrl-neg); }
 @media (max-height: 500px) {
   .nrl-review-head { padding: 6px 12px; gap: 12px; margin-bottom: 4px; }
-  .nrl-review-big { font-size: 2rem; }
 }
 @media (max-width: 700px) {
   .nrl-review-head { flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  .nrl-review-head .nrl-review-finish { font-size: 1.15rem; }
 }
 `;

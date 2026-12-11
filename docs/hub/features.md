@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
+
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
   footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
   and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are

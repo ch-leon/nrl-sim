@@ -22,11 +22,11 @@ import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/spo
 import { CURRENCY_LABEL } from '../../systems/drills';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
-import { PLAYER_ID } from '../../systems/fixtures';
+import { FINALS_ROUNDS, PLAYER_ID, isFinalsRound, knockoutWinner } from '../../systems/fixtures';
 import { gateReceipts } from '../../systems/economy';
 import { roundLabel } from '../../systems/matchday';
 import { recordMatchAward, playerOfTheMatch, type PlayerOfMatch } from '../../systems/stats';
-import { leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueSeasonView';
+import { leagueFinalsRound, leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueSeasonView';
 import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/competitionCalendar';
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
@@ -45,6 +45,7 @@ import { shortName, summaryLines } from '../../match/view/commentary';
 import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/league/presets';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
+import { revealSeasonMoment } from '../seasonCelebration';
 
 export { shortName };
 
@@ -76,6 +77,7 @@ export interface ReportRow {
 export interface MatchReport {
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
+  finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
   title: string;
   payments?: MatchReportIncome;
   /** "Round 3", "Grand Final": the full-time card's head. */
@@ -174,7 +176,7 @@ function regularLeagueResult(saved: LeagueFixtureView): boolean {
 /** The report for a finished match. `names` maps club ids to display names. */
 export function buildMatchReport(
   result: MatchResult,
-  fixture: { round: number; homeId: string; awayId: string },
+  fixture: Pick<Fixture, 'round' | 'homeId' | 'awayId' | 'competitionId'>,
   names: Record<string, string>,
   potm: PlayerOfMatch | null,
   reasons: readonly LossReason[] = [],
@@ -206,18 +208,31 @@ export function buildMatchReport(
     ...(result.calls ? [pair('Calls paid off', `${result.calls.paid[0]}/${result.calls.made[0]}`, `${result.calls.paid[1]}/${result.calls.made[1]}`)] : []),
   ];
   const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
-  const final = fixture.round > SEASON_ROUNDS;
-  const legacyNote = golden ? 'Won in golden point' : result.homeScore === result.awayScore ? (final ? `Drawn — ${home.name} through on seeding` : 'Drawn') : '';
+  const classicFinal = !fixture.competitionId && isFinalsRound(fixture.round);
+  const seedVerdict = fixture.round === FINALS_ROUNDS.GF ? 'won' : 'through';
+  const legacyNote = golden ? 'Won in golden point' : result.homeScore === result.awayScore
+    ? classicFinal ? `Drawn — ${home.name} ${seedVerdict} on seeding` : 'Drawn' : '';
   const note = saved ? saved.status === 'cancelled' ? 'Cancelled'
     : saved.status !== 'completed' ? 'Result pending'
     : saved.decider && !['score', 'draw'].includes(saved.decider)
       ? `${names[saved.winnerId ?? ''] ?? saved.winnerId} won by ${saved.decider.replace(/-/g, ' ')}`
       : golden ? 'Won in golden point' : home.score === away.score ? 'Drawn' : '' : legacyNote;
   let headline = resultHeadline(home, away);
+  const winner = official?.winnerId ?? (classicFinal ? knockoutWinner({ ...fixture, result }) : undefined);
   if (saved && saved.status !== 'completed') headline = null;
-  else if (saved?.winnerId && home.score === away.score && (home.id === PLAYER_ID || away.id === PLAYER_ID)) {
-    headline = { text: saved.winnerId === PLAYER_ID ? 'WIN' : 'LOSS', kind: saved.winnerId === PLAYER_ID ? 'win' : 'loss' };
+  else if (winner && headline?.kind === 'draw') {
+    headline = { text: winner === PLAYER_ID ? 'WIN' : 'LOSS', kind: winner === PLAYER_ID ? 'win' : 'loss' };
   }
+  const bracket = saved ? leagueFinalsRound(saved.instance, saved.fixture) : classicFinal
+    ? { name: roundLabel(fixture.round), next: fixture.round < FINALS_ROUNDS.GF ? roundLabel(fixture.round + 1) : undefined } : undefined;
+  const won = winner === PLAYER_ID;
+  const finals = bracket && headline && winner ? {
+    round: bracket.name, won,
+    outcome: won
+      ? bracket.next ? `Through to the ${bracket.next}` : 'Premiership won!'
+      : bracket.next ? 'Eliminated from finals' : 'Grand Final runners-up',
+    endsSeason: !bracket.next && (!saved || saved.slot === saved.instance.definition.slotCount),
+  } : undefined;
   const label = saved ? `${saved.dateLabel} · ${saved.stageLabel}` : roundLabel(fixture.round);
   const potmShort = potm ? (potm.teamId === home.id ? home.short : potm.teamId === away.id ? away.short : names[potm.teamId] ?? potm.teamId) : '';
   return {
@@ -225,6 +240,7 @@ export function buildMatchReport(
     round: label,
     ...(payments ? { payments } : {}),
     ...(saved ? { regularLeagueMatch: regularLeagueResult(saved) } : {}),
+    ...(finals ? { finals } : {}),
     headline,
     home,
     away,
@@ -465,7 +481,8 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const theirs = mine === r.home ? r.away : r.home;
   const first = mine ?? r.home;
   const second = mine ? theirs : r.away;
-  const head = el('div', { class: 'nrl-ft-head' }, el('span', { class: 'nrl-ft-title', text: `Full time · ${r.round}` }), ...(r.headline ? [resultTag(r.headline)] : []));
+  const fullTimeLabel = r.finals ? (fixture.slot ? `Full time · Week ${fixture.slot}` : 'Full time') : `Full time · ${r.round}`;
+  const head = el('div', { class: 'nrl-ft-head' }, el('span', { class: 'nrl-ft-title', text: fullTimeLabel }), ...(r.headline ? [resultTag(r.headline)] : []));
   const pts = el('span', { class: 'nrl-ft-pts', attrs: { 'aria-label': `${first.score} to ${second.score}` } });
   countUpScore(pts, first.score, second.score);
   // 43: your club (★) on the left, the score between, theirs on the right.
@@ -520,7 +537,8 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
         el('span', { class: 'nrl-ft-potm-line', text: r.potm.line })));
   }
 
-  const exitLabel = (): string => mine && preferredCardOffer(getState()) ? 'Pick cards ▸' : 'Back to club ▸';
+  const exitLabel = (): string => r.finals?.endsSeason ? 'Season review ▸'
+    : mine && preferredCardOffer(getState()) ? 'Pick cards ▸' : 'Back to club ▸';
   const openImpact = (): void => {
     openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {
       openMatchReport(r, opts, readIncome, {
@@ -530,7 +548,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     });
   };
   const leaveFullTime = (): void => {
-    if (mine && preferredCardOffer(getState())) backToClubThen(openImpact);
+    if (!r.finals?.endsSeason && mine && preferredCardOffer(getState())) backToClubThen(openImpact);
     else backToClub();
   };
   const navigation = { label: exitLabel, run: leaveFullTime };
@@ -554,9 +572,12 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     ? bus.on('state:changed', () => { back.textContent = exitLabel(); })
     : undefined;
   back.setAttribute('data-back-to-club', '');
-  const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
+  const finals = r.finals ? finalsReceipt(r.finals) : undefined;
+  const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
+    ...(!finals && line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
+  if (finals) revealSeasonMoment(finals);
 
   // The rest of the round is played after the whistle. Wait until it settles
   // to compare both sets of standings, even if Report was opened in the meantime.
@@ -590,6 +611,12 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
 
 /** "The numbers" shows these first (SuperCOOKED 44, §7 #4: the five the match records); All stats ▸ the rest. */
 export const REPORT_FIRST_STATS: readonly string[] = ['Possession', 'Line breaks', 'Tackles', 'Errors', 'Big hits'];
+
+function finalsReceipt(finals: NonNullable<MatchReport['finals']>): HTMLElement {
+  return el('section', { class: 'nrl-season-moment', attrs: { 'data-finals-result': '', ...(finals.won ? { 'data-won': '' } : {}) } },
+    ...(finals.won ? [el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '', 'aria-hidden': 'true' } })] : []),
+    el('p', { class: 'nrl-season-moment-kicker', text: finals.round }), el('h2', { text: finals.outcome }));
+}
 
 /** The report's rows in two: the five first, in that order, and the rest in the report's order. Pure. */
 export function splitReportRows(rows: readonly ReportRow[]): { first: ReportRow[]; rest: ReportRow[] } {
@@ -680,6 +707,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     { class: 'nrl-rp-scroll' },
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
+    ...(r.finals ? [finalsReceipt(r.finals)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),

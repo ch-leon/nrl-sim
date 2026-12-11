@@ -27,6 +27,19 @@ export interface LeagueFixtureView {
   decider?: NonNullable<CompetitionFixture['result']>['decider'];
 }
 
+/** Only division knockout matches count towards the League premiership. */
+export function leagueFinalsRound(instance: CompetitionInstance, fixture: CompetitionFixture) {
+  if (instance.definition.format.kind !== 'league' || !instance.definition.format.finalsSize) return undefined;
+  const stages = instance.definition.stages.filter(stage => stage.kind === 'knockout');
+  const index = stages.findIndex(stage => stage.id === fixture.stageId);
+  const stage = stages[index];
+  if (!stage) return undefined;
+  const roundsLeft = stages.slice(index).reduce((sum, next) => sum + next.rounds, 0) - fixture.round;
+  const names = ['Grand Final', 'Semi Final', 'Quarter Final'];
+  return { name: names[roundsLeft] ?? `Finals round ${fixture.round}`,
+    next: roundsLeft > 0 ? names[roundsLeft - 1] ?? `Finals round ${fixture.round + 1}` : undefined };
+}
+
 /** Scheduled or played sporting activity; pending/cancelled rows are only records. */
 export function leagueFixtureActivity(f: LeagueFixtureView): boolean {
   return ['scheduled', 'completed'].includes(f.status)

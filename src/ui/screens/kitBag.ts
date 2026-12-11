@@ -19,6 +19,7 @@ const GEAR_ART: Record<GearId, string> = {
   sportsStoreSpecials: BOOT_ART,
   strappingTape: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   nansScarf: 'M7 4h10v6l-3 2v8h-4v-8l-3-2z',
+  goldLaces: 'M12 11C8 3 3 5 4 8c1 3 4 3 8 3s7 0 8-3c1-3-4-5-8 3zm0 0L7 20m5-9 5 9',
 };
 
 interface KitBagOptions {

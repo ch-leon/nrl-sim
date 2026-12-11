@@ -93,3 +93,11 @@ The week summary modal is a wall of text that players dismiss. This change shows
 - [ ] A player who levels up leaves his point unspent, the Squad tab shows the count, and spending it on the player page clears the badge.
 - [ ] Reduced motion shows the end state with fades only.
 - [ ] The repo's checks pass as `AGENTS.md` describes, and the PR includes a short screen recording of a week advancing at 844×390.
+
+## Finals and the season handoff
+
+Decision dated 10 December 2026. Each scheduled club fixture opens a match from Play Week. Skip becomes available inside the match. This replaces the club's multi-week menu so the coach sees which match is being settled.
+
+After the last regular round settles, first place gets a celebration and a Minor Premiership Shield in History. Standard League awards Gold Laces once per career, in the same save as the ladder result. When worn in by a fit player at the club, they earn one Snag each week. Card Week earns the Shield.
+
+Full time names the finals round and says whether the club advances, is eliminated or wins the premiership. The grounds payout names that final and keeps the weekly payout motion. A first-place finish and a premiership are both shown when earned, alongside season stats. The Season 2 button opens next year's league choice, including any earned invitation. [Weekly payout reference](https://github.com/ch-leon/nrl-sim/pull/1190)
