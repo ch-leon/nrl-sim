@@ -11,6 +11,7 @@ import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
+import { bus } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { callResultText, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
 import type { PlayId } from '../../../src/data/plays';
@@ -34,25 +35,43 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
 }
 
 describe('Skip while a worker is away', () => {
-  it('unlocks Save & exit if the overlay throws while showing a successful Skip', async () => {
+  it.each(['event', 'clock'])('publishes a successful Skip once despite a throwing %s observer', async failure => {
     const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
     const result = runMatch(home, away, { seed: 5, weather: 'clear' });
-    const setClock = vi.fn();
-    const restore = vi.fn();
+    const fixture = { round: 1, homeId: 'H', awayId: 'A' };
+    const setClock = vi.fn(), restore = vi.fn(), finished = vi.fn();
+    const before = vi.fn(), after = vi.fn();
+    const skipElsewhere = vi.fn(async () => result);
     const pb = new LivePlayback(fakeScene(), {
-      home, away, seed: 5, weather: 'clear', calls: [], speed: 1, fixture: undefined,
+      home, away, seed: 5, weather: 'clear', calls: [], speed: 1, fixture,
       overlay: { setClock } as unknown as LivePlaybackOptions['overlay'],
-      closeUpDone: () => {}, skipElsewhere: async () => result,
+      closeUpDone: () => {}, skipElsewhere,
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const off = [
+      bus.on('match:event', before),
+      bus.on('match:event', () => {
+        if (failure === 'event' && before.mock.calls.length === 2) throw new Error('listener unavailable');
+      }),
+      bus.on('match:event', after),
+      bus.on('match:finished', finished),
+    ];
     try {
-      setClock.mockImplementationOnce(() => { throw new Error('overlay unavailable'); });
+      if (failure === 'clock') setClock.mockImplementationOnce(() => { throw new Error('overlay unavailable'); });
       pb.skip(restore);
       expect(pb.canPark()).toBe(false);
-      await vi.waitFor(() => expect(pb.canPark()).toBe(true));
-      expect(restore).toHaveBeenCalledOnce();
-      expect(pb.finished).toBe(false);
+      await vi.waitFor(() => expect(log).toHaveBeenCalled());
+      // A second tap must not replay the score, even if a display callback threw.
+      pb.skip(restore);
+      await Promise.resolve();
+      expect(skipElsewhere).toHaveBeenCalledOnce();
+      expect(restore).not.toHaveBeenCalled();
+      expect(pb.finished).toBe(true);
+      expect(finished).toHaveBeenCalledOnce();
+      expect(finished).toHaveBeenCalledWith({ fixture, result });
+      for (const observer of [before, after]) expect(observer.mock.calls.map(([ev]) => ev)).toEqual(result.events);
     } finally {
+      for (const remove of off) remove();
       log.mockRestore();
       pb.destroy();
     }

@@ -831,8 +831,8 @@ export class LivePlayback {
         if (this.awaitingSkip) this.finishFrom(result);
       })
       .catch((err: unknown) => {
-        // A clock or event observer can throw while displaying a valid worker
-        // result. Unlock the saved tick unless full time was already published.
+        // Only a failed computation can resume at the saved tick. Once full
+        // time is published, playing those events again would duplicate them.
         if (this.finishEmitted) {
           console.error('a full-time observer failed after Skip', err);
           return;
@@ -871,15 +871,27 @@ export class LivePlayback {
    */
   private finishFrom(result: MatchResult): void {
     if (this.finishEmitted) return;
-    for (const ev of result.events.slice(this.recorder.events.length)) bus.emit('match:event', ev);
     const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
-    if (result.calls) {
-      const [mh, ma] = result.calls.made;
-      const [ph, pa] = result.calls.paid;
-      this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
+    // The score is final. A failed display observer must not rewind to the
+    // parked tick and deliver part of this event stream a second time.
+    const current = () => this.awaitingSkip;
+    for (const ev of result.events.slice(this.recorder.events.length)) {
+      if (!current()) return;
+      bus.emitSettled('match:event', ev, current);
     }
-    // The clock to full time (a golden-point final keeps the clock it had: its length isn't in the result).
-    if (!golden) this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
+    if (!current()) return;
+    try {
+      if (result.calls) {
+        const [mh, ma] = result.calls.made;
+        const [ph, pa] = result.calls.paid;
+        this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
+      }
+      // A golden-point final keeps its existing clock. The result has no extra-time length.
+      if (!golden) this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
+    } catch (error) {
+      console.error('could not update the full-time overlay after Skip', error);
+    }
+    if (!current()) return;
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;

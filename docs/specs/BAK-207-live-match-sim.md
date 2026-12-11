@@ -127,7 +127,8 @@ Every transition is a thing that physically happens on the field; nothing is imp
   per queued request. If that also fails, reject just that request. Fast-forward
   and rival rounds block the affected week until reload. Skip keeps the checkpoint,
   restores its button and resumes the existing match when any other holds release.
-  A removed match ignores late replies.
+  A removed match ignores late replies. Once Skip has a valid result, a failed
+  display callback cannot restart the match or repeat its scoring events.
   *N15 (2026-10-24):* the view grew layers on the same sim, listed in ARCHITECTURE §6:
   shouts, the kick, the six trait moves, the line-break flash and the big-hit dust, the
   bonus-zone glow, the wrestle bar and the sprint trail. The commentary ticker and the
