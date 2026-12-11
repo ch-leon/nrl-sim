@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-11
+Last updated: 2026-12-10
 
 What's in the game, with the PR that added each.
 
@@ -28,8 +28,6 @@ What's in the game, with the PR that added each.
 - Weekly summary, "Why did I lose?" ([PR](https://github.com/ch-leon/nrl-sim/pull/377))
 
 ## Squad and recruitment
-
-- Fixed players keep their starting profiles across playthroughs. Roster draws, development and club moves make each career play out differently. [One League world and fixed players](../specs/one-league-world-and-fixed-players.md)
 
 - **Stars mean more.** The star scale is stretched, so 5 stars is a genuine star (82+ overall, about 1–3% of the league by seasons 5–10), the league average reads 3 stars and a new Local squad about 2. A new club's recruits read about 3 stars and rise to 4½ with the Scout Office and Academy. Potential and "Grows to" use the same scale. Display only: no player changes and no new save format. Card Week Gold cards now read about 3½ stars in Local, on purpose. Spec: `docs/specs/star-bands.md`. [PR](https://github.com/ch-leon/nrl-sim/pull/1093)
 
@@ -72,9 +70,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
+- **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
-- **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**, with the contact email still to fill in) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**; privacy contact support@straightcooked.com) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
   footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
   and 10. It still looks like a whole paddock: the 10, 20, 30, 40 and halfway lines are

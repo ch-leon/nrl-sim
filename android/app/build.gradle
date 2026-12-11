@@ -6,6 +6,8 @@ apply plugin: 'com.android.application'
 // needs a higher versionCode: CI passes it in (-PversionCode=N, or the ANDROID_VERSION_CODE
 // env var; .github/workflows/android-aab.yml uses its dispatch input or its run number),
 // and a missing or invalid value falls back to 1, so a plain local build still works.
+// versionName comes from ANDROID_VERSION_NAME: the tag (v1.2.3 -> 1.2.3) on a tag run of
+// android-aab.yml, else 0.1.0.
 def releaseProp = { String name, String envName ->
     def v = project.findProperty(name) ?: System.getenv(envName)
     return v == null ? null : v.toString().trim()

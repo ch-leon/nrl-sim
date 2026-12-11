@@ -18,18 +18,22 @@ The web game has two Cloudflare Pages sites, both fed from GitHub Actions by Dir
 
 Both are built with base `/` (each site is served from the root of its own address).
 
-The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of them:
+The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle):
 
 - `pages.yml` publishes `main` to https://ch-leon.github.io/nrl-sim/ (base `/nrl-sim/`),
   the original play-test address, on every push to `main` or a manual run.
 - `android-apk.yml` builds the sideloadable Android test APK, "Big Coach (Test)"
   (`au.straightcooked.bigrugbycoach.test`), debug-signed, and attaches it to the
   `android-test-latest` pre-release on every push to `main` or a manual run
-  (docs/android-test-build.md).
+  (docs/android-test-build.md). On pull requests it runs only when the Android side
+  changes (`android/**`, `capacitor.config.ts`, `android-apk.yml`, `android-aab.yml`), and
+  then also checks the unsigned Play bundle builds; game-only PRs skip it.
 - `android-aab.yml` builds the Play Store App Bundle (`au.straightcooked.bigrugbycoach`),
-  signed with the upload key from the repo secrets `ANDROID_UPLOAD_*`, on every push to
-  `main` or a manual run, and uploads it as the `nrl-sim-play-aab` artifact for the Play
-  Console closed test (#940, docs/android-test-build.md).
+  signed with the upload key from the repo secrets `ANDROID_UPLOAD_*`, and uploads it as
+  the `nrl-sim-play-aab` artifact for the Play Console closed test (#940,
+  docs/android-test-build.md). It runs only when asked: by hand (Actions → "Android release
+  bundle (Play)" → Run workflow) or on a `vX.Y.Z` release tag, which builds the tagged
+  commit with versionName set from the tag. It no longer runs on every push to `main`.
 
 ## What a prod build switches off
 
@@ -47,7 +51,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 1. Make sure `main` is green and the dev site plays the way you want: the commit at the
    top of `main` is what the tag will ship.
-   The privacy contact in `public/privacy.html` is filled in (no `TODO` left in it).
+   Check `public/privacy.html` still reads right (contact: support@straightcooked.com).
    *Coming with the release-notes changelog (#1185):* before tagging, add this version's
    changelog entry on `main` (it will feed the in-game "What's new" card, the store notes
    and possibly the GitHub Release body). Until that changelog exists, there is nothing to write here.
@@ -70,7 +74,8 @@ Version numbers: `v1.0.0` for the first launch; bump the last number for fixes (
 the middle one for new features (`v1.1.0`). Tags must be plain `vX.Y.Z`: a suffixed tag
 such as `v1.1.0-rc.1` is refused and never reaches prod (try release candidates on dev).
 
-Tagging the web release does not build or publish the store apps; those are their own
+Tagging also builds the signed Play bundle (`android-aab.yml`, versionName from the tag) as a
+run artifact; uploading it to Play is still done by hand, and the iPhone app is its own
 process (docs/android-test-build.md, docs/ios-test-build.md).
 
 ## Checking a deploy worked
@@ -94,6 +99,8 @@ Prod, after pushing a tag:
   the tag as its message and the tag's commit.
 - https://nrl-sim.pages.dev loads the new build (an installed copy shows the update bar
   first), and five taps on the title logo do nothing: Developer settings are off.
+- Actions > **Android release bundle (Play)** has a green run for the tag, with the
+  `nrl-sim-play-aab` artifact to upload to Play if this release goes to the store too.
 - Update the **Where it stands** line at the top of this page with the new version.
 
 ## Rolling back
@@ -193,8 +200,9 @@ address: https://play.straightcooked.com/privacy, https://nrl-sim-dev.pages.dev/
 https://ch-leon.github.io/nrl-sim/privacy.html. That is the address to give Google Play
 Console. Settings has a "Privacy policy" link (the apps open the play.straightcooked.com copy, which
 exists once the first release tag is pushed; until then use https://nrl-sim-dev.pages.dev/privacy
-if a store form needs a working address). The page has one placeholder, the privacy contact
-email (search `TODO` in the file): fill it in before the first release tag or a store listing.
+if a store form needs a working address). The privacy contact is support@straightcooked.com, a
+Cloudflare Email Routing address on the straightcooked.com zone that forwards to Leon's own inbox
+(the destination is set in Cloudflare only and never written in the repo).
 The apps have no analytics opt-out switch yet (the page says so); the web build honours Do Not
 Track and Global Privacy Control.
 If the analytics changes (a new event, a new service, push, sign-up, paid features), update

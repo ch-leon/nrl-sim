@@ -58,13 +58,15 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 2 (engine revision 27 on 80m; seed 1 lost its contested take): the planted take is the kickoff (tick 120). The contested
-        // one was at tick 671 on 80m; on the 60m default (revision 31) it is at tick 6058, inside the 6000-tick window from the kickoff.
+        // Seed 2, revision 33 on 60m: planted kickoff at tick 120; contested jumper at 6186.
+        // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
+          const holder = s.ball.holder;
           return cue?.arrivesTick === s.tick && cue.players.length === (contested ? 2 : 1)
-            && s.players.some(p => p.aerialCatchTick === s.tick) && s.ball.holder;
-        }, 6000);
+            && holder && cue.players.some(p => p.side === holder.side && p.slot === holder.slot)
+            && s.players.some(p => p.side === holder.side && p.slot === holder.slot && p.aerialCatchTick === s.tick);
+        }, 6400);
         const holder = r.cur.ball.holder;
         if (!holder || r.cur.players.find(p => p.side === holder.side && p.slot === holder.slot)?.aerialCatchTick !== r.tick) return ['no fielded high kick'];
         const actor = scene.players[holder.side][holder.slot];

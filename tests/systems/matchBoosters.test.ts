@@ -515,6 +515,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { version: _version, clubLoop: _clubLoop, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
+  // Engine revision 33 changes rival short-kick outcomes in the career; these two player-match hashes stay unchanged.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
