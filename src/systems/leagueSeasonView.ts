@@ -2,10 +2,11 @@
 // League presentation. Admission/entry validate once at their boundaries.
 import type { Fixture, GameState } from '../core/state';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
+import { CHAMPIONS_SERIES_NAME, championsSeriesResult, isChampionsSeries } from '../data/championsSeries';
 import { divisionForClub } from '../data/competitionDivisions';
 import { competitionLadder, fixtureBridge } from './competitionCalendar';
 
-export type LeagueReadState = Pick<GameState, 'league'> & Partial<Pick<GameState, 'clubId' | 'week' | 'season' | 'competitions'>>;
+export type LeagueReadState = Pick<GameState, 'league'> & Partial<Pick<GameState, 'clubId' | 'week' | 'season' | 'competitions' | 'cardWeek'>>;
 export type LeagueClockState = Partial<Pick<GameState, 'competitions'>>;
 
 export function leagueChoiceRequired(state: LeagueClockState): boolean {
@@ -50,7 +51,7 @@ export function leagueFixtureView(instance: CompetitionInstance, fixture: Compet
   const bridge = fixtureBridge({ instance, fixture });
   if (slot === null) delete bridge.slot; else bridge.slot = slot;
   return { instance, fixture, bridge, slot, dateLabel: slot === null ? 'Date not recorded' : `Week ${slot}`,
-    stageLabel: `${stage.name}${stage.rounds > 1 ? ` · round ${fixture.round}` : ''}`,
+    stageLabel: `${stage.name}${stage.rounds > 1 ? ` · ${isChampionsSeries(instance) ? 'Game' : 'round'} ${fixture.round}` : ''}`,
     stageKind: stage.kind, status: fixture.status,
     ...(fixture.result?.winnerId ? { winnerId: fixture.result.winnerId } : {}),
     ...(fixture.result ? { decider: fixture.result.decider } : {}) };
@@ -66,7 +67,7 @@ export function leagueSeasonView(state: LeagueReadState) {
   const { division, instance } = membership;
   const calendar = competitions.calendar;
   const instances = competitions.instances.filter(i => i.season === instance.season &&
-    (i.id === instance.id || i.entrantIds.includes(clubId) &&
+    (i.id === instance.id || (i.definition.format.kind !== 'exhibition' || i.status !== 'withdrawn') && i.entrantIds.includes(clubId) &&
       ['scheduled', 'active', 'completed', 'withdrawn'].includes(i.status)));
   const fixtures = instances.flatMap(i => i.fixtures.map(f => leagueFixtureView(i, f)))
     .sort((a, b) => {
@@ -82,20 +83,22 @@ export function leagueSeasonView(state: LeagueReadState) {
     (f.fixture.homeId === clubId || f.fixture.awayId === clubId));
   const currentFixtures = fixtures.filter(f => f.slot === week);
   const currentSlot = calendar.slots.find(s => s.id === week);
-  const currentLabel = currentSlot?.kind === 'rest' ? 'Rest week'
-    : currentFixtures.find(f => leagueFixtureActivity(f)
-      && (f.fixture.homeId === clubId || f.fixture.awayId === clubId))?.stageLabel
-      ?? (currentSlot?.kind === 'preseason' ? 'Pre-season' : 'No club fixture');
+  const currentLabel = currentFixtures.find(f => leagueFixtureActivity(f)
+    && (f.fixture.homeId === clubId || f.fixture.awayId === clubId))?.stageLabel
+    ?? (currentSlot?.kind === 'rest' ? 'Rest week' : currentSlot?.kind === 'preseason' ? 'Pre-season' : 'No club fixture');
+  const series = instances.find(isChampionsSeries);
+  const seriesResult = championsSeriesResult(series, clubId);
   const finalsSize = instance.definition.format.kind === 'league' ? instance.definition.format.finalsSize : 0;
   const harder = competitions.world.divisions.find(d => d.rank === division.rank + 1);
   const goal = !finalsSize ? 'No finals this season: no finals title or new league unlock.'
-    : !harder ? `Win the ${division.name} finals title. You have reached the highest league; no harder league remains.`
+    : !harder ? state.cardWeek ? `Win the ${division.name} finals title.`
+      : `Win the ${division.name} finals title to earn a ${CHAMPIONS_SERIES_NAME} invitation.`
     : competitions.leagueCareer.access.some(a => a.leagueId === harder.id)
       ? `Access to ${harder.name} is permanent. You can choose it next season.`
       : `Win the ${division.name} finals title to unlock ${harder.name} permanently. League choice follows the season.`;
   return { division, instance, clubId, calendar, goal, phase: competitions.leagueCareer.phase, choiceRequired,
     clubs: state.league.clubs.filter(c => instance.entrantIds.includes(c.id)),
-    ladder: competitionLadder(instance), fixtures, next, currentFixtures, currentSlot, currentLabel,
+    ladder: competitionLadder(instance), fixtures, next, currentFixtures, currentSlot, currentLabel, series, seriesResult,
     regularRounds: instance.definition.stages.filter(s => s.kind === 'league').reduce((n, s) => n + s.rounds, 0),
     finalsSize,
     fieldSize: instance.entrantIds.length,
@@ -119,7 +122,7 @@ export function nextSeasonFixture(state: LeagueReadState, clubId: string = state
 
 /** Sporting decisions can resolve a tied score. Trial form is excluded. */
 export function leagueClubResults(view: LeagueSeasonView, clubId: string) {
-  return view.fixtures.filter(f => f.status === 'completed' && f.fixture.result && f.stageKind !== 'exhibition'
+  return view.fixtures.filter(f => f.status === 'completed' && f.fixture.result && f.stageKind !== 'exhibition' && !isChampionsSeries(f.instance)
     && (f.fixture.homeId === clubId || f.fixture.awayId === clubId)).map(f => {
     const home = f.fixture.homeId === clubId;
     const result = f.fixture.result!;

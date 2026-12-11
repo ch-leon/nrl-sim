@@ -8,6 +8,7 @@ import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, weekHeld } from '../core/time';
 import { signingFeeQuote } from '../data/financeRules';
+import { isChampionsSeries } from '../data/championsSeries';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { prepareLeagueCareer, startLeagueCareer } from '../systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../systems/leagueEntry';
@@ -92,7 +93,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
     assert(!failedIntervalProblem(), failedIntervalProblem() ?? 'failed interval');
     assert(!weekHeld(), 'interval remained held after simulation');
     assert(state.competitions!.instances.every(i => !i.entrantIds.includes(state.clubId)
-      || i.definition.format.kind === 'league' || i.definition.format.kind === 'exhibition'), 'player entered an optional event');
+      || i.definition.format.kind === 'league' || i.definition.format.kind === 'exhibition' || isChampionsSeries(i)), 'player entered an optional event');
     assert(new Set(state.matchIncome.map(r => r.id)).size === state.matchIncome.length, 'duplicate cash receipt');
     assert(same(reconcileMatchIncome(state), state), 'settled cash can be paid twice');
   };
@@ -159,6 +160,14 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         else advanceWeekAsTapped();
         result.intervals++;
         const state = getState(); check(state);
+        const series = state.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
+        if (control && series && (interval === 2 || interval === 3)) {
+          const paid = state.matchIncome.filter(r => r.fixture.competitionId === series.id && r.receipt)
+            .map(r => r.receipt!.home.total);
+          assert(same(paid, interval === 2 ? [4500] : [4500, 4500]), 'Series receipts missed their trial weeks');
+          assert(series.status === 'completed' && series.fixtures[2]?.status === 'cancelled', 'a controlled sweep left a decider');
+          roundTrip(`season-${year}-series-week-${interval + 1}`);
+        }
         assert(state.competitions!.calendar!.elapsedIntervals === before.competitions!.calendar!.elapsedIntervals + 1, 'interval clock did not advance exactly once');
         assert(same(clubs, state.league.clubs.map(c => c.id)), 'club identity changed during play');
         for (const { player, owner } of people(state)) {
