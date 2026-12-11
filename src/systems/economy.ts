@@ -19,7 +19,7 @@ import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } fr
 import { expireEndedDeals, reconcileClubProtection } from './cap';
 import { returnDepartingGear } from './gear';
 import { supporterCount } from './supporters';
-import { reconcileMatchEffects, commitMatchState, fixtureMatchBase, matchIncomeTier } from './matchIncome';
+import { reconcileMatchEffects, commitMatchState, fixtureIncomeKind, fixtureMatchBase, matchIncomeTier } from './matchIncome';
 
 /**
  * Level of the built facility with `defId`, or 0 if none is built. Placement
@@ -165,7 +165,7 @@ export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
   const receipts = matchCashQuote({ matchBase,
-    kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : context?.definition.format.kind === 'exhibition' || (!context && fixture.round <= 0) ? 'trial' : 'played',
+    kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
     venue: actual?.neutral ? 'neutral' : fixture.homeId === state.clubId ? 'home' : 'away', result: 'loss',
     grandstandLevel: facilityLevel(state, 'grandstand') as FinanceLevel,
   }).home;

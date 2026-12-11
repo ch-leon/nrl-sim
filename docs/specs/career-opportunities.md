@@ -250,7 +250,7 @@ eligibility, calendar load, finite outcomes and measured rewards before activati
 | Open Cup | Full club; cross-league knockout and giant-killing opportunities | Round cash, reputation, trophy |
 | Sponsor Shield | Short comparable-strength invitational | Sponsor opportunity and a bounded first-title cap entitlement |
 | Rising Stars Festival | Youth participation and guaranteed group matches | Player development, academy-labelled cash, real prospect scouting |
-| Champions Series | Earned qualification; adapt across a short series | Prestige, honours, a club display |
+| [Champions Series](career-competitions.md#champions-series) | Win Premier with Card Week off and confirm Premier to play the strongest saved rival next preseason | Winner banner in History; the two played replacements carry usual trial payments |
 | Budget Cup / Salary Challenge | Restricted registered squad budget | Recruitment/tactical achievement and prize cash |
 | Homegrown Trophy | Club-trained participation | Academy identity and honours |
 | Big Mick's Break the Line | One player; country-show carrying/tackling rounds | Substantial individual XP, Personal champion badge, supported club prize and harder playable invitation; sponsor access is a later candidate |

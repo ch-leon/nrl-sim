@@ -74,7 +74,8 @@ The week summary modal is a wall of text that players dismiss. This change shows
 **6. Level-up points: spend them yourself by default**
 - Treat `settings.spendPointsMyself` unset as `true`. Auto-assign by training focus stays available as a setting.
 - No save migration. Existing saves can pick up the new default.
-- The Squad dock tab shows an orange badge with the squad's total unspent points. Extend `refreshSquadDot` in `src/main.ts` and keep the contracts dot working. The badge clears at 0.
+- The orange badge fits inside the Squad dock tab and counts players who can spend a point now. The red dot flags expiring contracts.
+- Pitch, Cards and List mark players with points to spend. **Stat points** shows those players together, including reserves. When a player spends their last point, the roster and dock update immediately.
 
 ### Out of scope
 - The spend-a-point animation on the player page.
@@ -90,6 +91,6 @@ The week summary modal is a wall of text that players dismiss. This change shows
 - [ ] Protein, Electrolytes and Snags appear everywhere with the new names and icons. No "Smarts" is left in UI copy, and old saves load with the same balances.
 - [ ] Advancing a week in a standard career plays the week-start sequence as in the reference file, and no week summary modal opens.
 - [ ] A Card Week career still gets its week summary, unchanged.
-- [ ] A player who levels up leaves his point unspent, the Squad tab shows the count, and spending it on the player page clears the badge.
+- [ ] A player who levels up banks their point. From Squad, find the player with **Stat points** and spend the point on their Stats tab. The filter and dock badge reflect the change.
 - [ ] Reduced motion shows the end state with fades only.
 - [ ] The repo's checks pass as `AGENTS.md` describes, and the PR includes a short screen recording of a week advancing at 844×390.

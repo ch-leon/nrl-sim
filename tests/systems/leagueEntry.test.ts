@@ -1,3 +1,7 @@
+import { squadStrength } from '../../src/systems/rivals';
+import { reconcileMatchIncome } from '../../src/systems/matchIncome';
+import { annualLeagueEntry } from '../../src/systems/leagueAnnualEntry';
+import { allocateLeagueFields } from '../../src/systems/leagueSelection';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { __setStorage } from '../../src/core/save';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,7 +15,7 @@ import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidatio
 import { leagueCommitmentPreview } from '../../src/systems/leagueSelection';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareDivisionFinals } from '../../src/systems/divisionCareer';
-import { competitionLadder } from '../../src/systems/competitionCalendar';
+import { competitionLadder, finaliseCalendarFixture, fixtureBridge, finaliseCalendarRound, currentCalendarFixtures } from '../../src/systems/competitionCalendar';
 import { emptyFinance } from '../../src/core/state';
 import { activePack, preparePack, selectPack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
@@ -93,6 +97,66 @@ function settleWithTitle(active: GameState, win: boolean, bottomClubId?: string)
 }
 afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); setCareerNamespace(null); });
 describe('League entry quotes and atomic candidates', () => {
+  it('offers a Premier champion a frozen best-of-three and pays only the two trials on their original weeks', async () => {
+    const opening = await initial();
+    const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];
+    const s2 = accept(settleWithTitle(accept(opening), true), championship);
+    const s3 = accept(settleWithTitle(s2, true), premier);
+    const closed = settleWithTitle(s3, true);
+    const premierClose = closed.competitions!.leagueCareer!.close!.leagues.find(l => l.leagueId === premier)!;
+    const expected = premierClose.standings.filter(r => r.clubId !== closed.clubId)
+      .sort((a, b) => {
+        const rating = (id: string) => squadStrength(closed.league.clubs.find(c => c.id === id)!.squad!);
+        return rating(b.clubId) - rating(a.clubId) || a.position - b.position;
+      })[0]!.clubId;
+    expect(preview(closed, premier).championsSeries?.rivalId).toBe(expected);
+    expect(preview(closed, local).championsSeries).toBeUndefined();
+    expect(accept(closed, local).competitions!.instances.some(i => i.definition.format.kind === 'series')).toBe(false);
+    const seriesFor = (state: GameState) => state.competitions!.instances.find(i =>
+      i.season === state.season && i.definition.format.kind === 'series')!;
+    const start = accept(closed, premier);
+    const c = closed.competitions!;
+    const { fields } = allocateLeagueFields(c.world!, c.leagueCareer!.close!, closed.clubId, premier, c.instances);
+    const receipt = start.competitions!.leagueCareer!.accepted!;
+    const normal = annualLeagueEntry(closed, fields, { ...receipt, annualChanges: null }).state;
+    for (const key of ['rngSeed', 'squad', 'freeAgents', 'playerPopulation', 'capAccount', 'money'] as const) {
+      expect(start[key]).toEqual(normal[key]);
+    }
+    expect(start.league.clubs).toEqual(normal.league.clubs);
+    const series = seriesFor(start);
+    expect(series.fixtures.map(f => [f.slot, f.homeId, f.awayId])).toEqual([
+      [1, start.clubId, expected], [3, expected, start.clubId], [4, start.clubId, expected],
+    ]);
+    const play = (state: GameState, game: number, win: boolean) => {
+      const instance = seriesFor(state);
+      const fixture = instance.fixtures[game - 1]!;
+      const homeWins = (fixture.homeId === state.clubId) === win;
+      const calendar = state.competitions!.calendar!;
+      const c = { ...state.competitions!, calendar: { ...calendar, elapsedIntervals: calendar.elapsedIntervals + fixture.slot! - state.week } };
+      return finaliseCalendarFixture({ ...state, week: fixture.slot!, competitions: c }, fixtureBridge({ instance, fixture }),
+        { homeScore: homeWins ? 12 : 0, awayScore: homeWins ? 0 : 12 });
+    };
+    const paid = (state: GameState) => state.matchIncome.filter(r => r.fixture.competitionId === series.id)
+      .map(r => r.receipt?.home.total);
+    const opened = play(start, 1, true);
+    expect(paid(opened)).toEqual([4500]);
+    const game1 = finaliseCalendarRound(opened, currentCalendarFixtures(opened).map(ref =>
+      ({ bridge: fixtureBridge(ref), score: { homeScore: 12, awayScore: 12 } })));
+    const sweep = play(game1, 2, true);
+    expect(paid(sweep)).toEqual([4500, undefined]);
+    expect(seriesFor(sweep)).toMatchObject({ status: 'completed', winnerId: start.clubId });
+    expect(seriesFor(sweep).fixtures[2]!.status).toBe('cancelled');
+    const reload = validateCurrent(JSON.parse(JSON.stringify(sweep)));
+    expect(reload.ok).toBe(true);
+    const afterSweep = reconcileMatchIncome({ ...(reload.ok ? reload.state : sweep), week: 4 }, 4);
+    expect(afterSweep.money - sweep.money).toBe(4500);
+    expect(reconcileMatchIncome(afterSweep)).toBe(afterSweep);
+    const decider = reconcileMatchIncome(play(play(game1, 2, false), 3, false), 4);
+    expect(seriesFor(decider).winnerId).toBe(expected);
+    expect(paid(decider)).toEqual([4500, 4500, 0]);
+    expect(reconcileMatchIncome(decider)).toBe(decider);
+  });
+
   it('freezes a full first-season choice without allocating people, dice or a new draw', async () => {
     const s = await initial();
     const bytes = JSON.stringify(s);
