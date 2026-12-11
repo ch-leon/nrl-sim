@@ -22,7 +22,7 @@ The older deploys are unchanged for now, and a `vX.Y.Z` tag touches neither of t
 
 - `pages.yml` publishes `main` to https://ch-leon.github.io/nrl-sim/ (base `/nrl-sim/`),
   the original play-test address, on every push to `main` or a manual run.
-- `android-apk.yml` builds the sideloadable Android test APK, "NRL Sim (Test)"
+- `android-apk.yml` builds the sideloadable Android test APK, "Big Coach (Test)"
   (`au.straightcooked.bigrugbycoach.test`), debug-signed, and attaches it to the
   `android-test-latest` pre-release on every push to `main` or a manual run
   (docs/android-test-build.md).
@@ -138,10 +138,10 @@ loads it into a free slot.
 
 Prod covers the web game only. Real Android and iOS apps need, first:
 
-- the final app name and app id, settled for both platforms. The test builds stay as they
-  are until then: Android is "NRL Sim (Test)" (`au.straightcooked.bigrugbycoach`, settled in #940), iOS is
-  "Big Coach" (`au.com.supercooked.bigrugbycoach.dev`), and docs/ios-test-build.md already
-  proposes `au.com.supercooked.bigrugbycoach` as the real iOS id;
+- the final app name and app id. Android is settled: "Big Coach"
+  (`au.straightcooked.bigrugbycoach`, #940; the debug test APK is "Big Coach (Test)").
+  iOS is still "Big Coach" (`au.com.supercooked.bigrugbycoach.dev`) on the free team, and
+  docs/ios-test-build.md proposes `au.com.supercooked.bigrugbycoach` as the real iOS id;
 - the Android upload key is done (#940): repo secrets `ANDROID_UPLOAD_*`, used by `android-aab.yml` (the test APK still uses the debug key);
 - a paid Apple Developer account (the iOS test build uses a free team, docs/ios-test-build.md);
 - a Google Play developer account on a non-personal Google account, ideally under Leon's ABN.
