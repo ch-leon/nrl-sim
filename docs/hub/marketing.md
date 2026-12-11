@@ -105,7 +105,7 @@ can promote a new game to current players.
 **Moving off GitHub Pages.** No "we've moved" notice: Leon is the only player
 today and will move his career with save export/import.
 
-**Open.** The custom domain and the result of the children's privacy code
+**Open.** (The custom domain is now set up: prod is https://play.straightcooked.com, 11 Dec 2026.) The result of the children's privacy code
 check. Both are on Leon's checklist in
 [issue #456](https://github.com/ch-leon/nrl-sim/issues/456). Wiring the decided
 Android app id into the build is still to do

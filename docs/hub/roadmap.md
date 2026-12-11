@@ -142,11 +142,11 @@ live gameplay change; work still open below has not shipped.
   - Waiting on Leon's setup:
     - Firebase Hosting on our own domain ([issue #448](https://github.com/ch-leon/nrl-sim/issues/448))
     - push ([issue #449](https://github.com/ch-leon/nrl-sim/issues/449))
-    - PostHog analytics ([issue #450](https://github.com/ch-leon/nrl-sim/issues/450))
+    - ~~PostHog analytics~~ done 11 Dec 2026: project and token set up, every build tagged by environment ([issue #450](https://github.com/ch-leon/nrl-sim/issues/450))
     - remote flags and A/B tests ([issue #452](https://github.com/ch-leon/nrl-sim/issues/452))
     - EmailOctopus sign-up ([issue #453](https://github.com/ch-leon/nrl-sim/issues/453))
     - Android tester build via App Distribution ([issue #454](https://github.com/ch-leon/nrl-sim/issues/454))
-    - privacy policy and the children's privacy code check ([issue #455](https://github.com/ch-leon/nrl-sim/issues/455))
+    - privacy policy and the children's privacy code check ([issue #455](https://github.com/ch-leon/nrl-sim/issues/455)): the policy page is drafted (`public/privacy.html`, 11 Dec 2026) and waits for Leon's review and the contact email; the legal check is still open
   - The repo goes private at launch, once hosting and the tester build have moved.
     Until then the live build stays on GitHub Pages.
 
