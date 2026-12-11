@@ -23,6 +23,7 @@ import { analyticsSetup, type AnalyticsEnv, type AnalyticsPage, type AnalyticsSe
 import { sanitizeException, EXCEPTION_BURST_MAX, EXCEPTION_WINDOW_MS, type SafeException } from './exceptions';
 import { sanitize, type EventContext, type EventName, type EventProps } from './events';
 import { APP_PLATFORM } from '../platform';
+import { appEnvFrom } from './appEnv';
 
 /** What the SDK chunk hands back (posthogClient.ts). */
 export interface AnalyticsClient {
@@ -50,7 +51,7 @@ let lastPush: boolean | null = null;
 let lastTab: { tab: string; at: number } | null = null;
 
 function context(): EventContext {
-  return { app_build: buildLabel(), platform: APP_PLATFORM };
+  return { app_build: buildLabel(), platform: APP_PLATFORM, app_env: appEnvFrom(import.meta.env as { VITE_APP_ENV?: string }) };
 }
 
 function send(name: EventName, props: Record<string, string | boolean>): void {
