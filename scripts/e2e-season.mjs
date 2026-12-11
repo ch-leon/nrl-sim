@@ -419,7 +419,6 @@ async function confirmNextLeague(rec) {
   const choose = page.locator('[data-review-choose-league]');
   if (await invitation.count()) {
     closePresentation = 'title invitation';
-    await press(invitation.getByRole('button', { name: 'Not yet' }));
   } else if (await choose.count()) {
     const finish = (await page.locator('[data-season-review] .nrl-review-finish').first().textContent().catch(() => null))?.trim() ?? '';
     closePresentation = `season review (${finish})`;
@@ -430,6 +429,8 @@ async function confirmNextLeague(rec) {
     await tap('.nrl-dock [data-hud="advance"]');
   }
   await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
+  // A title invitation can open after the season review's choice button.
+  if (await invitation.count()) await press(invitation.getByRole('button', { name: 'Not yet' }));
   await tap('[data-nrl-league-confirm]');
   await page.locator('[data-nrl-league-selection]').waitFor({ state: 'detached', timeout: 60000 });
   await page.waitForFunction(() => window.__nrlState?.().season > 1, null, { timeout: 60000 });
@@ -1222,6 +1223,19 @@ async function play() {
   // N14.5 (#287): the Staff screen, an Office tile (Staff & Board). Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
+    // Earlier advances can stop before league round 4, even at calendar week 8.
+    const staffOpen = () => page.evaluate(() => {
+      const screens = window.__nrlState().unlocks?.screens;
+      return screens === undefined || screens.includes('staff');
+    });
+    for (let i = 0; i < 24 && !(await staffOpen()); i++) {
+      await closeAny();
+      await goHome();
+      await answerCards(rec);
+      await weekAsTapped(rec);
+      await toastsGone();
+    }
+    if (!(await staffOpen())) throw new Error('Staff remained locked after 24 played intervals');
     await navTo('staff');
     await wait(300);
     const card = page.locator('[data-staff-card="welfare"]');
