@@ -248,8 +248,8 @@ async function boot(): Promise<void> {
   // #450: anonymous analytics, from here on (never before the title is done). Off without
   // a token and in dev, tests, the lab and Labs; the SDK comes in its own chunk once the
   // page is idle, and any failure leaves the game as it was (src/analytics/index.ts).
-  initGameAnalytics(getState(), freshGame);
   void startAnalytics();
+  initGameAnalytics(getState(), freshGame);
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });

@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Coaching and unlock analytics.** Big Coach counts a new career’s first kick-off, first tactical payoff, second fixture and later return. Fixture results distinguish watched matches, skips, simulations and walkovers. The demo and checkout report when a coach reaches the offer and what happens after Buy. [PostHog dashboard guide](coach-analytics.md) · [#1230](https://github.com/ch-leon/nrl-sim/issues/1230)
+
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 

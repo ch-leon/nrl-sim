@@ -575,6 +575,7 @@ export class LivePlayback {
     this.opts.calls.push({ tick: this.runner.tick + 1, side, call, ...(call === 'set-play' && play ? { play } : {}) });
     if (call === 'set-play' && this.heldScrum?.side === side) this.releaseScrum();
     this.persistProgress();
+    if (this.opts.fixture && side === this.opts.coachSide) bus.emit('match:coach-called', { fixture: this.opts.fixture });
     return null;
   }
 
@@ -781,7 +782,7 @@ export class LivePlayback {
       if (v.paid && v.side === this.opts.coachSide) {
         const who = this.lastActor[v.side];
         if (who !== undefined) this.popups.show(callPaidPopup(callResultText(v)), v.side, who);
-        bus.emit('match:call-paid', { call: v.call });
+        bus.emit('match:call-paid', { call: v.call, ...(this.opts.fixture ? { fixture: this.opts.fixture } : {}) });
       }
     }
   }
@@ -872,7 +873,7 @@ export class LivePlayback {
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true });
   }
 
   /** Skip on the main thread: step the sim to full time. */
@@ -883,7 +884,7 @@ export class LivePlayback {
     this.skipping = false;
     this.view.draw(this.runner.prev, this.runner.cur, 1, 0.001);
     this.showClock();
-    this.finish();
+    this.finish(true);
   }
 
   /** Step the sim by real time and place the sprites (before the camera follows the ball). */
@@ -1190,10 +1191,10 @@ export class LivePlayback {
     this.opts.overlay?.showLiveScore();
   }
 
-  private finish(): void {
+  private finish(skipped = false): void {
     if (this.finishEmitted) return;
     this.finishEmitted = true;
     const result = this.recorder.result(this.sim);
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}) });
   }
 }
