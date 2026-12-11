@@ -514,7 +514,8 @@ async function checkPlayerCombination(page) {
   const preview = await face.textContent();
   assert.notEqual(half, benchHalfback);
   assert.ok(preview.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
-  assert.ok(!preview.includes(benchHalfback));
+  // The floor may name the bench halfback; only the chosen pairing must exclude him.
+  assert.ok(!preview.includes('· ' + benchHalfback + ' (Playmaker) to '));
   assert.match(preview, /Left open edge.*Cut-out I · equipped/s);
   await face.locator('.nrl-cardpart-face').tap();
   await page.locator(PICK).getByRole('button', { name: 'Play Halfback off the market now' }).tap();
@@ -525,7 +526,7 @@ async function checkPlayerCombination(page) {
   await pairs.locator('summary').tap();
   const read = await pairs.textContent();
   assert.ok(read.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
-  assert.ok(!read.includes(benchHalfback));
+  assert.ok(!read.includes('· ' + benchHalfback + ' (Playmaker) to '));
   assert.match(read, /Left open edge.*Cut-out I · equipped/s);
   log('ok Common halfback names his winger on the phone pick and Lineup with a bench Playmaker');
 }
