@@ -2,7 +2,7 @@
 
 [Project library](../../README.md) · [Game Systems](README.md)
 
-> Project record imported on 10 December 2026. See the project hub for current scope and the relevant spec for current rules.
+> Project record imported on 10 December 2026. See the [current League calendar and rollover contract](../../../specs/career-competitions.md). [Phone week advance and save encoding](https://github.com/ch-leon/nrl-sim/pull/1157) followed this snapshot.
 
 ## Purpose and current behaviour
 

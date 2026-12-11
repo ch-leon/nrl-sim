@@ -33,7 +33,7 @@ import { initToasts } from './ui/toasts';
 import { getCurrentFixture, initLeague, registerFixturesSystem } from './systems/fixtures';
 import { registerUnlockSystem } from './systems/unlocks';
 import { uiScreenLockReason } from './labs/screenOverride';
-import { registerTrainingSystem } from './systems/training';
+import { playersWithSpendablePoints, registerTrainingSystem } from './systems/training';
 import { registerEconomySystem, registerFinanceSystem } from './systems/economy';
 import { registerFreeAgencySystem } from './systems/freeagency';
 import { coachsOfficeLevel, playerMatchPending, registerPlayerMatchSystem } from './systems/matchday';
@@ -157,7 +157,7 @@ async function boot(): Promise<void> {
       requestAnimationFrame(() => game?.scale.refresh());
     },
   });
-  initToasts(uiRoot, { advancing: advanceInProgress });
+  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initFinanceLedger();
@@ -364,8 +364,9 @@ async function boot(): Promise<void> {
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
   const weekSummary = initWeekSummary({
     onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout),
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
     onClubWeekDeferred: hud.syncDeferredPayout,
+    holdClubNotices: hold => holdClubNotices('settlement', hold),
   });
   // #846: the card week's pick opens by itself behind the summary and any decision. Other careers have none.
   initCardWeekPick(weekSummary.pending);
@@ -401,7 +402,7 @@ async function boot(): Promise<void> {
     },
   });
   nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: ['lineup', 'recruit'], showPoints: true,
-    badgeLabel: n => `${n} unspent ${n === 1 ? 'point' : 'points'}`,
+    badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
   });
   nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
   nav.registerScreen('build', 'Build', () => openBuildScreen());
@@ -496,15 +497,15 @@ async function boot(): Promise<void> {
   refreshNewsBadge();
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
 
-  // Squad's red dot (#369): a contract ends within 4 weeks. Looking doesn't clear it; renewing, selling or releasing does.
-  const refreshSquadDot = (): void => {
+  // Squad's number counts players ready to spend points. The red dot flags expiring contracts (#369).
+  const refreshSquadBadges = (): void => {
     const state = getState();
     const n = contractsEndingSoon(state).length;
-    nav.setBadge('squad', state.squad.reduce((points, p) => points + (p.unspentPoints ?? 0), 0));
+    nav.setBadge('squad', playersWithSpendablePoints(state).length);
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
-  bus.on('state:changed', refreshSquadDot);
-  refreshSquadDot();
+  bus.on('state:changed', refreshSquadBadges);
+  refreshSquadBadges();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();

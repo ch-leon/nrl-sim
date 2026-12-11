@@ -189,7 +189,7 @@ function ladderCompare(a: LadderRow, b: LadderRow): number {
 }
 
 /** Sort a ladder, returning a NEW sorted array (input not mutated). */
-export function sortLadder(ladder: LadderRow[]): LadderRow[] {
+export function sortLadder(ladder: readonly LadderRow[]): LadderRow[] {
   return ladder.slice().sort(ladderCompare);
 }
 
