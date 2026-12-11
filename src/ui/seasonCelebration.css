@@ -9,6 +9,8 @@
   background: var(--nrl-panel);
   text-align: center;
 }
+/* Keep the outcome readable; short full-time cards scroll as a whole. */
+.nrl-ft-card > .nrl-season-moment { flex-shrink: 0; }
 .nrl-season-moment[data-won], .nrl-minor-premiership {
   border-color: #e6a945;
   background: radial-gradient(ellipse at 50% 0, #52402a, var(--nrl-panel) 72%);

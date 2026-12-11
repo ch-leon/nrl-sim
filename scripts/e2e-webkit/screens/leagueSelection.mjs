@@ -16,6 +16,26 @@ const assert = (value, message) => { if (!value) throw new Error(message); };
 const state = page => page.evaluate(() => window.__nrlState());
 const progress = s => s.competitions.leagueCareer;
 
+/** Read the outcome after scrolling the outer card, including every rendered text line. */
+export async function checkFinalsOutcome(page) {
+  const receipt = page.locator('.nrl-mo-ft [data-finals-result]');
+  await receipt.scrollIntoViewIfNeeded();
+  const result = await receipt.locator('h2').evaluate(heading => {
+    const panel = heading.closest('[data-finals-result]');
+    const card = heading.closest('.nrl-ft-card');
+    const range = document.createRange(); range.selectNodeContents(heading);
+    const lines = [...range.getClientRects()];
+    const bounds = [panel, card].map(node => node.getBoundingClientRect());
+    bounds.push({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    const visible = lines.length > 0 && lines.every(line => line.width > 0 && line.height > 0
+      && bounds.every(box => line.left >= box.left - 1 && line.right <= box.right + 1
+        && line.top >= box.top - 1 && line.bottom <= box.bottom + 1));
+    return { visible, text: heading.textContent, height: panel.clientHeight, content: panel.scrollHeight };
+  });
+  assert(result.visible && result.content <= result.height + 1,
+    `Finals outcome is clipped: ${result.text} (panel ${result.height}px, content ${result.content}px)`);
+}
+
 async function resume(page) {
   await page.reload();
   await page.locator('[data-nrl-continue-1]').tap();
@@ -312,6 +332,15 @@ export async function runLeagueSelection(browser) {
         'Closing the final accepted next year without a choice');
       const receipts = closed.matchIncome.filter(r => r.fixture.id === expectedFixture.id);
       assert(receipts.length === 1 && receipts[0].receipt, 'Real final payment did not settle exactly once');
+      await checkFinalsOutcome(page);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(() => document.documentElement.setAttribute('data-text-size', 'larger'));
+      await checkFinalsOutcome(page);
+      await shot('finals-outcome-larger');
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.evaluate(() => document.documentElement.setAttribute('data-text-size', 'normal'));
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
       await page.locator('[data-review-choose-league]').waitFor();
       assert(!(await page.locator(CHOOSER).count()), 'A chooser bypassed the automatic season review');
