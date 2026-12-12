@@ -103,7 +103,7 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   play();
   // Reconstruct the pre-retune save with the original receipt, books and cash.
   const saved = structuredClone(getState());
-  saved.version = 62;
+  saved.version = 62 as typeof saved.version;
   const year = saved.history[1]!;
   const receipt = year.league!.titlePrize!;
   const difference = 80_000 - receipt.amount;
