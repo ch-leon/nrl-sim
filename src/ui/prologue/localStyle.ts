@@ -38,9 +38,12 @@ export const LOCAL_CSS = `
 .gf-local-offer .nrl-paywall-price { grid-area: 1 / 2; margin: 0; }
 .gf-local-offer .nrl-paywall-note { color: var(--nrl-text-2); }
 .gf-local-offer .nrl-paywall-note { text-align: center; }
-.gf-local-arrival { animation: gf-local-hello .45s ease-out 1.2s backwards; }
-@keyframes gf-local-hello { from { opacity: 0; transform: translateY(10px); visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .gf-local-arrival { animation: none; } }
+/* Let the coach see the empty ground before the buttons become interactive. */
+.gf-local-arrival {
+  animation: gf-local-hello var(--nrl-dur-sheet) var(--nrl-ease-out) backwards;
+  animation-delay: 1.2s;
+}
+@keyframes gf-local-hello { from { opacity: 0; transform: translateY(var(--nrl-rise)); visibility: hidden; } }
 @media(max-width: 680px), (max-height: 340px) {
   .gf-local-panel { padding: 6px 10px; }
   .gf-local-offer .nrl-paywall-tier { padding: 6px 8px; }
