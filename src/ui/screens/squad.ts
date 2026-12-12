@@ -29,6 +29,7 @@ import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
+import { anchoredMenu } from '../anchoredMenu';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
@@ -108,36 +109,23 @@ export function squadPointBadge(points: number): HTMLElement {
  * The header's ⋯ (Leon, 18 Nov): the game plan, the set plays and the training focus,
  * which the drawn header has no room for. Each still opens what it did on the old screens.
  */
-export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
+export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButtonElement; dispose: () => void } {
   const back = (): void => openSquadScreen(view);
-  let tray: HTMLElement | null = null;
-  const btn = button('⋯', () => (tray ? close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
+  const btn = button('⋯', () => (lifetime.isOpen ? lifetime.close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
+  const lifetime = anchoredMenu(btn);
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training' : 'Plan, plays and training');
   btn.setAttribute('data-squad-more', '');
   btn.title = 'Game plan, set plays and training focus';
-  const outside = (e: Event): void => {
-    if (tray && e.target instanceof Node && !tray.contains(e.target) && !btn.contains(e.target)) close();
-  };
-  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') close(); };
-  function close(): void {
-    tray?.remove();
-    tray = null;
-    btn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', outside, true);
-    document.removeEventListener('keydown', onKey);
-  }
   function open(): void {
-    const host = btn.closest('.nrl-screen') as HTMLElement | null;
-    if (!host) return;
-    const plan = button(planLabel(), () => { close(); openPlanSheet(); });
+    const plan = button(planLabel(), () => { lifetime.close(); openPlanSheet(); });
     plan.setAttribute('data-plan', '');
     plan.setAttribute('aria-haspopup', 'dialog');
     plan.setAttribute('role', 'menuitem');
     plan.title = 'Attack, defence and the bench: the coach’s plan for the match';
     const labels = playsLabels();
-    const plays = button('', () => { close(); openPlaysSheet(); });
+    const plays = button('', () => { lifetime.close(); openPlaysSheet(); });
     plays.append(el('span', { class: 'nrl-lineup-plays-full', text: labels.full }), el('span', { class: 'nrl-lineup-plays-short', text: labels.short }));
     plays.setAttribute('data-plays', '');
     plays.setAttribute('aria-haspopup', 'dialog');
@@ -147,7 +135,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
     const focusNow = (): TrainingFocus => getState().training?.focus ?? 'balanced';
     const focus = el('div', { class: 'nrl-squad-focus', attrs: { role: 'group', 'aria-label': 'Training focus' } },
       ...TRAINING_FOCI.map((f) => {
-        const b = button(focusLabel(f), () => { setTrainingFocus(f); save(getState()); close(); });
+        const b = button(focusLabel(f), () => { lifetime.close(); setTrainingFocus(f); save(getState()); btn.focus(); });
         b.setAttribute('role', 'menuitemradio');
         b.setAttribute('aria-checked', String(f === focusNow()));
         b.setAttribute('data-focus', f);
@@ -156,7 +144,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
         return b;
       }));
     // The club loop (#965): Drills, with the bank, in League careers with Card Week off.
-    const drills = clubLoopOn(getState()) ? button('', () => { close(); openDrillsScreen(back); }) : null;
+    const drills = clubLoopOn(getState()) ? button('', () => { lifetime.close(); openDrillsScreen(back); }) : null;
     if (drills) {
       ensureLoopStyles();
       drills.classList.add('nrl-squad-drills');
@@ -167,7 +155,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
       drills.title = 'Spend Protein and Electrolytes on up to three players at a time';
     }
     // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
-    const missions = drills ? button('', () => { close(); openMissionsScreen(back); }) : null;
+    const missions = drills ? button('', () => { lifetime.close(); openMissionsScreen(back); }) : null;
     if (missions) {
       const offers = getState().clubLoop.missions.offers.length;
       missions.classList.add('nrl-squad-drills');
@@ -178,7 +166,7 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
       missions.title = 'Who’s away, the jobs on offer, the camp and the contests';
     }
     const kitBag = clubLoopOn(getState()) ? button(`Kit bag ${getState().clubLoop.gear.owned.length} of ${GEAR.length}`, () => {
-      close();
+      lifetime.close();
       openKitBagScreen({ back });
     }) : null;
     kitBag?.setAttribute('role', 'menuitem');
@@ -188,17 +176,9 @@ export function squadMore(view: SquadView = 'pitch'): HTMLButtonElement {
       el('div', { class: 'nrl-squad-more-label', text: `Training: ${focusLabel(focusNow())}`, attrs: { 'data-focus-menu': '' } }),
       focus,
       el('div', { class: 'nrl-pop-note', text: focusLine(focusNow()) }));
-    const hr = host.getBoundingClientRect();
-    const br = btn.getBoundingClientRect();
-    t.style.top = `${Math.round(br.bottom - hr.top + 4)}px`;
-    t.style.right = `${Math.max(14, Math.round(hr.right - br.right))}px`;
-    host.append(t);
-    tray = t;
-    btn.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('keydown', onKey);
+    lifetime.open(t);
   }
-  return btn;
+  return { button: btn, dispose: () => lifetime.dispose() };
 }
 
 /** Named route from Squad: choose the weekly emphasis or spend on a drill. */
@@ -470,13 +450,18 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   let fitted = 0;
   const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
+  const more = squadMoreControl(view);
   const head = screenHead('', { lead: [squadTabs('squad'), ...(clubLoopOn(getState()) ? [squadTrainingButton(view)] : [])], sub,
-    controls: [squadViewSeg(view), sort.button, squadMore(view)] });
+    controls: [squadViewSeg(view), sort.button, more.button] });
   const content = [head, ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list];
   const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` },
     ...(cards ? [el('div', { class: 'nrl-squad-card-browser' }, ...content)] : content));
   // openScreen closes any other open screen (running its teardown) first.
-  openScreen(screen, onSquadClosed, 'squad');
+  openScreen(screen, () => {
+    sort.dispose();
+    more.dispose();
+    onSquadClosed();
+  }, 'squad');
   render();
   const off = bus.on('state:changed', render);
   turned?.observe(list);
@@ -501,6 +486,20 @@ function ensureSquadStyles(): void {
 }
 
 export const SQUAD_CSS = `
+.nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
+/* The ⋯ tray: the plan, the plays, and the training focus's choices. */
+.nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); }
+.nrl-squad-more-tray > .nrl-btn { justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-squad-more-tray > :not(.nrl-btn) { grid-column: 1 / -1; }
+.nrl-squad-more-tray > .nrl-btn[data-plan] { padding-block: 4px; white-space: normal; }
+.nrl-squad-more-label { padding: 4px 4px 0; font-family: var(--nrl-f-label); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); }
+.nrl-squad-focus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.nrl-squad-focus > .nrl-btn { min-height: 40px; padding: 0 6px; border-radius: 8px; font-size: 0.8125rem; }
+@media (pointer: coarse) { .nrl-squad-focus > .nrl-btn { min-height: 44px; } }
+.nrl-lineup-plays-short { display: none; }
+@media (max-width: 560px) {
+  .nrl-squad-more-tray > :is([data-plan], [data-plays]) { grid-column: 1 / -1; }
+}
 .nrl-sq .nrl-squad-view > .nrl-btn { min-width: 44px; gap: .25em; }
 .nrl-sq .nrl-squad-summary:has(> .nrl-squad-points-filter:not([hidden])) { display: flex; align-items: center; gap: 8px; }
 .nrl-sq .nrl-squad-summary > .nrl-squad-points-filter { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; color: var(--nrl-accent); }

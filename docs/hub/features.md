@@ -71,6 +71,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
+
+- **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
+
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
   the player who went out a News payoff. Camps and mentoring award training XP. The star
   asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid
@@ -78,14 +82,19 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+- **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
 - **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
 
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
+- **Saving in the background.** Switching apps and then closing the page skips a second save if nothing has changed. Any edits between the two events still save. [#1249](https://github.com/ch-leon/nrl-sim/issues/1249)
+
 - **One-week event registration.** Skills Camp opens in Week 4, Big Mick’s Break the Line in Week 5, Open Cup in Week 6 and Mick’s Invitational in Week 13. For the two contests, choose a squad card and tap Confirm. [Event rules](../specs/individual-challenges.md#event-discovery-and-reminders)
 - **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**; privacy contact support@straightcooked.com) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **Failed import rollback.** A failed import won't roll an older career over a different valid career that appeared during the write. If the parked match record cannot be checked, the game reports a save conflict and stops autosaving until reload. [Save storage](../specs/commercial-saves.md#verified-replacement-rollback-1243) · [#1243](https://github.com/ch-leon/nrl-sim/issues/1243) · [PR #1257](https://github.com/ch-leon/nrl-sim/pull/1257)
+
 - **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
 - **60m field, more tries.** Matches are now played on a 60m field (it was 80m), and the
   footy's flowing: about 3 tries and 15 points a match between even sides, up from under 2
@@ -103,6 +112,7 @@ What's in the game, with the PR that added each.
 - **More room for Squad cards.** Squad and Recruit now use the same player card sizing, with
   compact cards on landscape phones. Player cards label the overall rating, and five-eighth is
   abbreviated to `5/8`.
+- **Squad and Recruit menus.** Sort and More stay on screen when you resize. Escape returns focus to the button, and changing tabs closes the menu. [#1252](https://github.com/ch-leon/nrl-sim/issues/1252)
 
 - **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came
@@ -120,14 +130,18 @@ What's in the game, with the PR that added each.
   the FINAL tag.
 
 - **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
+- **Title save slots.** The title reads each career once to display its details, rank and Continue button. Continue, Delete, Import and New club check the current save again. [#1248](https://github.com/ch-leon/nrl-sim/issues/1248) · [Title layout](../specs/ui-supercooked.md#app-phase-5) · [PR #1261](https://github.com/ch-leon/nrl-sim/pull/1261)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
   card says where he fits ("Starts: +7 on Brady at CE", "Depth: 4th prop"), and the fee and
   wage are labelled. Picking a card swaps the dock for a sign bar; signing stamps the card,
   counts the cash down and flies it into the Squad tab, with Undo. Out-of-reach players in
-  All say how far off they are. The Shortlist is gone; List view keeps working.
-  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [spec](../specs/recruit-redesign.md))
+  All say how far off they are. List view remains available. Injured, suspended and away
+  prospects stay discoverable, and the fit line explains why they cannot start today.
+  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [#1246](https://github.com/ch-leon/nrl-sim/issues/1246), [#1255](https://github.com/ch-leon/nrl-sim/pull/1255), [spec](../specs/recruit-redesign.md))
+
+- **Guide.** If you leave while the Guide is loading, it stays closed. You can reopen it from Office. ([PR #1251](https://github.com/ch-leon/nrl-sim/pull/1251), [issue #1245](https://github.com/ch-leon/nrl-sim/issues/1245))
 
 - **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
 

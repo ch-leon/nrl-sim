@@ -47,6 +47,25 @@ rename. Nothing a player sees changes.
 - **Export and import** are unchanged: the file is the save JSON (plus the live match,
   as before). Meta is not exported; an import writes fresh meta like any save.
 
+### Verified replacement rollback (#1243)
+
+A failed verified import must not restore its old career over a different, readable
+career that appeared during the write. Rollback checks the career bytes as well as
+the parked-match record. An unchanged or missing match record does not establish
+ownership. A failed write queues no new metadata revision. A conflict also drops the previous
+writer’s pending revision for that slot. If the pair is ambiguous
+or the parked record is unreadable, the current and prior career bytes are written to
+and read back from the slot's recovery list before the conflict is reported and this
+page stops automatic writes until reload. If that recovery write cannot be verified,
+the page still stops writes and reports that recovery could not be verified. Known
+truncated or unreadable career readbacks continue through the existing restoration
+path.
+
+This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
+across tabs, so it cannot guarantee safety if another writer changes keys in the gap
+between ownership checks and writes. Full cross-tab coordination needs a separate
+journal or writer-coordination change.
+
 ## Native mirror (iOS app only) — docs/specs/ios.md Phase 2
 iOS may clear a web view's storage, so in the iOS app every save key also has a native
 copy. localStorage stays the working copy; nothing changes on the web or Android.
@@ -92,6 +111,12 @@ copy. localStorage stays the working copy; nothing changes on the web or Android
 - **Deletes.** A delete first writes a `.gone` marker, then removes the copies. The sync
   treats a marked key as deleted and finishes the removal, so a delete cut short (or a
   failed removal) cannot bring a career back. The next write of the key clears it.
+- **Delete confirmation (#1247).** The title captures the exact slot source bytes, the
+  legacy source when deleting slot 1, its metadata, parked match and active career
+  namespace when the slot card is rendered. Both taps and any native archive wait must
+  still own that same target. A changed target cancels the operation and refreshes the
+  slots. Normal deletion still clears slot 1's legacy key, including an identical
+  duplicate. Classic archival and storage failure handling keep their existing rules.
 - **Export.** `downloadSave`, `downloadOriginalSave` and `downloadNames` go through
   `deliverFile()` (`native.ts`): a browser download everywhere, except the iOS app,
   which writes the file to the cache and opens the share sheet (`@capacitor/share`). On

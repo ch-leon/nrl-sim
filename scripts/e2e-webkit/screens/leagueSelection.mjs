@@ -351,6 +351,10 @@ export async function runLeagueSelection(browser) {
       assert(await celebration.locator('[data-minor-reward="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
+      // Week Start follows the celebration and hides Club updates until its receipt closes.
+      const weekStart = page.locator('[data-week-start]');
+      await weekStart.waitFor({ state: 'visible' });
+      await weekStart.waitFor({ state: 'detached' });
       await page.locator('[data-home-finals]').waitFor({ state: 'visible' });
       assert((await page.locator('[data-home-finals]').innerText()).includes('SEMI FINAL'), 'Club home omits the upcoming Semi Final');
       const earned = (await state(page)).clubLoop.gear.owned.filter(gear => gear.gearId === 'goldLaces');
