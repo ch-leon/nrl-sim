@@ -4,9 +4,9 @@
 
 A mini mission is a commitment a coach can choose when answering a club decision. For example, *Give me three games* asks the coach to start a particular youngster three times in four available League games. One story can run at a time. The away job keeps its own slot in `clubLoop.missions`.
 
-## Save format 63
+## Save format 64
 
-Every career has a separate `miniMissions` record. New games and older saves start empty in the saved season. Migration keeps pending decisions, the Card Week hand and the original recovery copy. Previous selections and season totals give no credit. A save that claims an older version while carrying this record is refused. Version 63 requires all fields, including empty lists and explicit nulls.
+Every career has a separate `miniMissions` record. New games and older saves start empty in the saved season. Migration keeps pending decisions, the Card Week hand and the original recovery copy. Previous selections and season totals give no credit. A save that claims an older version while carrying this record is refused. Version 63 belongs to the Champions Series score. Loading a scored career preserves its original result. Version 64 requires all fields, including empty lists and explicit nulls.
 
 - **Offers.** The ordered list of distinct kinds also gives the season count. The record holds the last offer date and how many eligible draws passed. The limit is four per League season. Card Week has just the clinic story. Outside a League career the record stays empty.
 - **Team sheets.** Keep the latest two settled regular games, oldest first. Forfeits leave the sheets unchanged. A migrated career can have none or just its first new sheet. Each sheet identifies the fixture and competition, the actual starters in formation order, the bench and the captain. A missing starter leaves its slot empty. A transfer cannot change an earlier sheet.
