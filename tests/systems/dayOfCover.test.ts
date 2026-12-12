@@ -45,7 +45,7 @@ describe('day-of cover (#1333)', () => {
     expect(r.bench).toEqual([wolstenby]);
   });
 
-  it('assigns the strongest pairing first but reports fills in slot order', () => {
+  it('keeps the specialist for the slot that needs him and reports fills in slot order', () => {
     const prop = player('Prop', 'prop', 70);
     const fullback = player('Fullback', 'fullback', 55);
     const { lineup, squad } = side([prop, fullback]);
@@ -85,5 +85,73 @@ describe('day-of cover (#1333)', () => {
     expect(r.lineup.starters[7]).toBe(bombscombe.id);
     expect(r.bench).toEqual([wolstenby, extra]);
     expect(r.lineup.bench).toEqual([wolstenby.id, extra.id]);
+  });
+
+  it('never spends a point of fit to prefer a selected bench player', () => {
+    const bench = player('Bench', 'prop', 48);
+    const reserve = player('Reserve', 'prop', 49);
+    const { lineup, squad } = side([bench], [reserve]);
+    expect(resolveLineup(lineup, squad).starters[7]).toBe(reserve);
+  });
+
+  it('prefers selected bench players only after the combined fit ties', () => {
+    const bench = player('Z', 'prop', 70);
+    const { lineup, squad } = side([bench], [player('A', 'prop', 70), player('B', 'prop', 70)]);
+    squad[0]!.injuredWeeks = 1;
+    const r = resolveLineup(lineup, squad);
+    expect(r.fills.map(f => f.player.id).sort()).toEqual(['A', 'Z']);
+    expect(resolveLineup(lineup, [...squad].reverse())).toEqual(r);
+  });
+
+  it('puts insufficient cover where it fits best and leaves a stable empty slot', () => {
+    const prop = player('Only cover', 'prop', 70);
+    const { lineup, squad } = side([prop]);
+    squad[0]!.injuredWeeks = 1;
+    const r = resolveLineup(lineup, squad);
+    expect(r.starters[0]).toBeNull();
+    expect(r.starters[7]).toBe(prop);
+    expect(r.starters.filter(Boolean)).toHaveLength(8);
+    expect(resolveLineup(lineup, [...squad].reverse())).toEqual(r);
+    expect(resolveLineup(lineup, squad.filter(p => p !== prop)).starters.filter(Boolean)).toHaveLength(7);
+  });
+
+  it('uses slot order when insufficient cover has exactly equal fit', () => {
+    const cover = player('Only cover', 'centre', 70);
+    const { lineup, squad } = side([cover]);
+    squad[7]!.injuredWeeks = 0;
+    squad[1]!.injuredWeeks = squad[2]!.injuredWeeks = 1;
+    const r = resolveLineup(lineup, squad);
+    expect(r.starters[1]).toBe(cover);
+    expect(r.starters[2]).toBeNull();
+    expect(resolveLineup(lineup, [...squad].reverse())).toEqual(r);
+  });
+
+  it('handles all nine vacancies and a large pool without permuting every side', () => {
+    const specialists = LINEUP_SLOTS.map((pos, i) => player('Cover' + i, pos, 80));
+    const reserves = Array.from({ length: 40 }, (_, i) => player('Reserve' + i, LINEUP_SLOTS[i % 9], 60));
+    const { lineup, squad } = side([], [...specialists, ...reserves]);
+    for (const p of squad.slice(0, 9)) p.injuredWeeks = 1;
+    const r = resolveLineup(lineup, squad);
+    expect(r.starters.map(p => p!.id)).toEqual(specialists.map(p => p.id));
+    expect(r.starters.reduce((sum, p, i) => sum + effectiveRating(p!, LINEUP_SLOTS[i]), 0)).toBe(720);
+    expect(resolveLineup(lineup, [...squad].reverse())).toEqual(r);
+  });
+
+  it('matches exhaustive three-vacancy optima for varied cover pools', () => {
+    const slots = [0, 4, 7];
+    for (let seed = 0; seed < 12; seed++) {
+      const pool = Array.from({ length: 5 }, (_, i) =>
+        player('Cover' + i, LINEUP_SLOTS[(seed + i * 2) % 9], 45 + (seed * 7 + i * 11) % 40));
+      const { lineup, squad } = side(pool.slice(0, 2), pool.slice(2));
+      for (const slot of slots) squad[slot]!.injuredWeeks = 1;
+      let best = 0;
+      for (const a of pool) for (const b of pool) for (const c of pool) {
+        if (a === b || a === c || b === c) continue;
+        best = Math.max(best, effectiveRating(a, 'fullback') + effectiveRating(b, 'five-eighth') + effectiveRating(c, 'prop'));
+      }
+      const r = resolveLineup(lineup, squad);
+      expect(slots.reduce((sum, slot) => sum + effectiveRating(r.starters[slot]!, LINEUP_SLOTS[slot]), 0)).toBe(best);
+      expect(new Set(r.starters.map(p => p!.id)).size).toBe(9);
+    }
   });
 });

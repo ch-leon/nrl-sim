@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Matchday cover.** Your club and rivals now compare bench players and reserves across all open starting spots. The best rating at the position wins, with bench players winning ties ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
+- **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
 
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
