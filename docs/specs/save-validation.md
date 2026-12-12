@@ -92,13 +92,22 @@ v23. They are not run for v24 loads or imports; all pre-v24 careers are refused
 without changing their data. Current malformed traits, money, contracts or
 missing rival rosters cannot use an old migration to manufacture replacements.
 
-Validation runs only at load/list/import boundaries. Saves written by the trusted
-runtime approve their own exact bytes; subsequent autosaves check those bytes
-without re-running nested validators. An occupied slot changed externally since
-approval is refused until it is reopened at the boundary. Approvals are scoped
-to the namespaced store and reset with injected storage; #519 keys, isolation,
-save locks and content preparation stay intact. No asynchronous storage adapter
-or additional simulation hook is introduced.
+Validation runs when a career is loaded, listed or imported. Classifying a slot
+leaves its write permissions unchanged. Title summaries, slot capture, import
+preflight, and profile-reward retry cannot rebind a running career to bytes they
+inspect. The career loader grants authority to the exact source bytes when the
+game deliberately opens a career. Successful writes grant authority to the
+payload they stored. Import and new-career replacement may use only the destination
+bytes captured for that operation. A failed or cancelled replacement grants
+nothing. Preserve the exact original before exposing a repaired career or
+overwriting a migrated save.
+
+Ordinary saves compare the active slot with its approved bytes. If an occupied slot
+changes or disappears, the old session cannot save over the new owner or recreate
+the slot. A successful local delete blocks stale saves until a deliberate create or
+replacement succeeds. A first save to an unused slot remains allowed. Authority is
+scoped to the namespaced store and exact slot bytes. The #519 keys, isolation,
+save locks, normal checkpoint saves and held-week protection stay intact.
 
 ## Format-24 potential compatibility (#538)
 

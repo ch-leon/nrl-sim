@@ -1,7 +1,7 @@
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __flushSaveMeta, __setStorage, getSlotMeta, getSlotSummaries, hasSave, listSlotMeta, load, save,
+  __flushSaveMeta, __setStorage, getSlotMeta, getSlotSummaries, hasSave, listSlotMeta, load, loadCareer, save,
   setActiveSlot, SLOT_COUNT, deleteSlot, writeSlot, type StorageLike,
 } from '../../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
@@ -199,14 +199,15 @@ describe('save meta (sidecar, not inside the save)', () => {
   });
 
   it('deviceId is made once and kept across reloads', async () => {
-    save(createNewGame('Device', 6));
+    const career = await leagueSlotState('Device');
+    save(career);
     await settle();
     const id = storage.map.get(DEVICE_ID_KEY)!;
     expect(id).toMatch(/^[0-9a-f]{32}$/);
     __setStorage(null);
     __setStorage(storage); // a reload: same storage, fresh page
-    expect(load()).not.toBeNull(); // boot approves the occupied slot before autosave
-    save(createNewGame('Device', 6));
+    expect(loadCareer()).toMatchObject({ status: 'ok' }); // boot deliberately opens the occupied slot before autosave
+    save(career);
     await settle();
     expect(storage.map.get(DEVICE_ID_KEY)).toBe(id);
     expect(metaIn(1)?.deviceId).toBe(id);
@@ -222,7 +223,7 @@ describe('save meta (sidecar, not inside the save)', () => {
       meta: { updatedAt: 0, revision: 0, checksum: checksumOf(raw), saveVersion: SAVE_VERSION, club: 'Old Save', season: s.season, week: s.week },
     });
     setActiveSlot(2);
-    expect(load()).toEqual(s);
+    expect(loadCareer(2)).toMatchObject({ status: 'ok', state: s });
     save(s);
     await settle();
     expect(metaIn(2)).toMatchObject({ revision: 1, checksum: checksumOf(raw) });
@@ -259,10 +260,10 @@ describe('a page with today\'s keys (slots and legacy key, no meta)', () => {
     // Legacy → slot 1 still migrates, through the adapter.
     expect(storage.map.get(slotKey(1))).toBe(JSON.stringify(legacy));
     expect(storage.map.has(LEGACY_SAVE_KEY)).toBe(false);
-    expect(load()).toEqual(legacy);
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: legacy });
     save({ ...legacy, money: 1 });
     setActiveSlot(2);
-    expect(load()).toEqual(two);
+    expect(loadCareer(2)).toMatchObject({ status: 'ok', state: two });
     save({ ...two, money: 2 });
     await settle();
     expect(metaIn(1)).toMatchObject({ revision: 1, club: 'Legacy' });

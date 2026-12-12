@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { activePack, selectPack } from '../../src/content';
-import { __setStorage, exportOriginalSave, exportRecoverySaves, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, deleteSlot, exportOriginalSave, exportRecoverySaves, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -77,6 +77,18 @@ it('keeps the original slot, parked match and installed career on refused replac
   expect(activePack().id).toBe('au');
   expect(bytes.get(slotKey(1))).toBe(original);
   expect(bytes.get(liveMatchKey(1))).toBe('parked');
+});
+
+it('creates a new career in the empty slot after an intentional same-tab delete', async () => {
+  const { bytes } = storage();
+  const old = createNewGame('Old career', 15);
+  expect(writeSlot(1, old, null)).toBe(true);
+  deleteSlot(1);
+  expect(bytes.has(slotKey(1))).toBe(false);
+
+  const result = await startLeagueCareer(options, { slot: 1, expectedOriginal: null });
+  expect(result.ok).toBe(true);
+  expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubName: 'Expansion' } });
 });
 
 it('refuses unsupported, future and invalid marked snapshots before normalization', async () => {
