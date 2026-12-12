@@ -196,21 +196,35 @@ const SECTIONS = [
   ['runLongNames', (b) => runLongNames(b)],
 ];
 /**
- * The CI shards (ci.yml, job webkit-shard), balanced on section times from CI.
+ * CI groups share the browser work by measured section time (#1269). The
+ * group names are also the artifact suffixes. Keep runWeekStart in screens
+ * because only that job installs the recording encoder.
  * Every section is in exactly one group; the guard below fails the run otherwise.
  */
 const GROUPS = {
-  match: ['runPlaytest', 'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runBuildCards', 'runCoachCalls', 'runLabsControls', 'runMatchPlays'],
-  text: ['runCounterText', 'runLargeTextTargets', 'runLadderForm'],
-  screens: ['runCardParts', 'runDecisionsTraits', 'runCardWeek', 'runRoguelite', 'runLeagueSelection', 'runOpenCupEntry', 'runPlayerAssignments', 'runIndividualChallenges', 'runEventOpportunities', 'runPlayerSales', 'runDrills', 'runKitBag', 'runManagementCards', 'runScouts', 'runMissions', 'runSupporters', 'runSponsorCards', 'runSponsors', 'runTrials', 'runExpansionIntro', 'runFormerDerby', 'runOfficeUnlocks', 'runUnlocks', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runScreens', 'runClubSetup', 'runFlow', 'runCoachName', 'runDifficulty', 'runCoachVoice', 'runCoachSays', 'runPlaybook', 'runStaffPlaybookCards', 'runLongNames', 'runClubOfferCards'],
-  portrait: ['runSize', 'runPortrait', 'runDockTextSize', 'runDevSettings', 'runDevUnlock'],
+  match: [
+    'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
+    'runPauseSettings', 'runScrums', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
+    'runPlaybook', 'runMatchPlays',
+  ],
+  text: [
+    'runLastMatchImpact', 'runRoguelite', 'runEventOpportunities', 'runCounterText', 'runTrials',
+    'runPlayerSales', 'runManagementCards', 'runScouts', 'runClubOfferCards', 'runMissions',
+    'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
+  ],
+  screens: [
+    'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
+    'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
+    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runFlow',
+    'runDifficulty',
+  ],
+  portrait: [
+    'runCardParts', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
+    'runPortrait', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
+    'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
+  ],
 };
-GROUPS.screens.push('runRogueliteOpening');
-
-GROUPS.screens.push('runCardTray', 'runCardPlayReview');
-GROUPS.screens.push('runLastMatchImpact', 'runCardMotion');
-GROUPS.screens.push('runSquadCards', 'runWeekStart');
-GROUPS.screens.push('runSquadDialog');
 
 // Guard: a run* phase declared in this file or under e2e-webkit/ but missing from SECTIONS, or a section
 // in no group (or two), would silently drop out of CI once it is sharded. Fail first.
