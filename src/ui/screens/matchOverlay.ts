@@ -1591,7 +1591,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const offEvent = bus.on('match:event', onEvent);
   const offStand = bus.on('match:goal-line-stand', ({ side }) => {
     if (bannerWasTry || queued) return;
-    showMoment({ head: 'THIRD SET ON THE LINE', who: side === 'home' ? home.name : away.name, sub: '', tone: 'score' });
+    showMoment({ head: 'GOAL-LINE STAND', who: side === 'home' ? home.name : away.name, sub: '', tone: 'score' });
     holdBanner(BANNER_MS.kick);
   });
   let offFinished: () => void = () => {};

@@ -16,6 +16,8 @@ import { generateRivalSquad, hashString, squadStrength } from '../../systems/riv
 import { rivalMatchSheet } from '../../systems/matchday';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../league/sheets';
 import { rivalEdge, type DifficultyEdge } from '../league/spread';
+import { FIELD_WIDTH } from '../core/field';
+import { FULLBACK, FIVE_EIGHTH } from '../league/roles';
 import { TICK_S } from '../core/engine';
 import type { Side, SimEvent } from '../core/snapshot';
 import { LEGS_ENERGY } from '../league/fatigue';
@@ -105,6 +107,11 @@ export class BalanceSim extends LiveSim {
     return this.toLineFor(this.attacking, this.ballPos());
   }
 
+  get kickTargetY(): number {
+    if (this.ball.kind !== 'flight') throw new Error('Expected a kick in flight');
+    return this.ball.to.y;
+  }
+
   get aimedKick(): boolean {
     return this.kickFrom?.aim !== undefined;
   }
@@ -133,6 +140,8 @@ export const COUNTS = [
   'lostInContact', 'injuries', 'lineBreaks', 'coachCalls', 'callsPaid', 'completion',
   'sinBins', 'shortMin', 'binSwing', 'points', 'margin', 'homeMargin', 'goldenPoint', 'goldenPointWon', 'draws', 'possession',
   'bombs', 'bombsWon', 'bombsSpilled', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers', 'kickTries',
+  'stands', 'savesOrHolds', 'bombLeft', 'bombRight', 'fiveEighthKicks', 'fullbackKicks', 'multiKickerSides',
+  'lastLong', 'lastBomb', 'lastCross', 'lastChip', 'lastGrubber', 'ankleTaps',
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
   'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
@@ -205,7 +214,7 @@ export interface CellResult {
   legs: { minute: number; home: number; away: number }[];
   /** Squad-built sides (N12.2): each one's best nine (mean overall, the soak's rating), averaged over the seeds. */
   nine?: { home?: number; away?: number };
-  /** Raw three-set passages and qualifying starts in the written orientation (#657). Absent when off or unmeasured. */
+  /** Raw repeat-set passages and qualifying starts in the written orientation (#657). Absent when off or unmeasured. */
   goalLine?: { starts: number; matches: number; outcomes: Record<StandOutcome, number>; unfinished: number };
   /** Whether the tracked starter was injured on each seed in the written orientation. */
   weeklyFatigue?: Partial<Record<Side, { position: string; points: number; compareWith?: string; hurt: boolean[] }>>;
@@ -394,7 +403,7 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   // Keep the whole event stream for kick context; discard other sides' own counts.
   // Filtering first can credit a regather after the opponent's next kick.
   const ignored = { ...counts };
-  for (const e of es) {
+  for (const [index, e] of es.entries()) {
     const c = !side || e.side === side ? counts : ignored;
     if (lapse && LAPSE_PLAY_ENDS.has(e.kind)) lapse = null;
     switch (e.kind) {
@@ -406,7 +415,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'tackle':
         c.tackles++;
-        if (e.detail === 'try-saver') c.trySavers++;
+        if (e.detail === 'try-saver' || e.detail === 'ankle-tap') c.trySavers++;
+        if (e.detail === 'ankle-tap') c.ankleTaps++;
         break;
       case 'cover-miss':
         c.coverMisses++;
@@ -465,6 +475,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
       case 'kick':
         if (grubber) closeGrubber(grubber.ours ? 'grubberRepeats' : 'grubberTurnovers');
         c.kicks++;
+        if (e.slot === FULLBACK) c.fullbackKicks++;
+        if (e.slot === FIVE_EIGHTH) c.fiveEighthKicks++;
         if (e.detail === 'bomb') c.bombs++;
         else if (e.detail === 'grubber' && e.side) {
           c.grubbers++;
@@ -486,7 +498,11 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         if (e.detail === 'scramble') c.scrambles++;
         if (grubber && e.side) {
           if (e.side === grubber.side) grubber.ours = true;
-          else closeGrubber('grubberTurnovers');
+          // The defending race winner can ground it on this same tick.
+          else {
+            const next = es[index + 1];
+            if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'drop-out') closeGrubber('grubberTurnovers');
+          }
         }
         break;
       case 'dead-ball':
@@ -746,6 +762,8 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         away: cell.scenario[flip ? 'home' : 'away'].fit,
       });
       const events: SimEvent[] = [];
+      const kickers = { home: new Set<number>(), away: new Set<number>() };
+      let bombLeft = 0, bombRight = 0;
       const held = [0, 0, 0, 0];
       const bins = new BinSwing();
       const breakWindows = { early: 0, late: 0 };
@@ -795,6 +813,13 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         bins.tick(outH !== outA ? (outH ? 'home' : 'away') : null, sim.matchSeconds, tickEvents);
         if (tickEvents.length) {
           for (const e of tickEvents) {
+            if (e.kind === 'kick' && e.side && e.slot !== undefined) {
+              kickers[e.side].add(e.slot);
+              if (e.detail === 'bomb') {
+                if (sim.kickTargetY < FIELD_WIDTH / 3) bombLeft++;
+                if (sim.kickTargetY > 2 * FIELD_WIDTH / 3) bombRight++;
+              }
+            }
             const pts = pointsOf(e);
             if (pts > 0 && e.side) score.note(sim.matchSeconds, e.side, pts);
             if (e.kind === 'line-break') {
@@ -872,6 +897,12 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         territoryPerSeed.push(territory.result());
         returnsPerSeed.push(kickReturns.result());
         const c = countEvents(events);
+        c.stands = sim.goalLineStands.length + Number(sim.goalLineStandInProgress);
+        c.savesOrHolds = Number(c.heldUp + c.trySavers > 0);
+        c.bombLeft = bombLeft;
+        c.bombRight = bombRight;
+        c.multiKickerSides = Object.values(kickers).filter(slots => slots.size >= 2).length;
+        Object.assign(c, watch.lastKicks);
         c.wrestles = matchWrestles;
         c.held1 = held[1]!;
         c.held2 = held[2]!;
@@ -913,7 +944,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       noteTracked(playOne(sides.home, sides.away, s, false), false);
       if (bothWays) noteTracked(playOne(sides.away, sides.home, s, true), true);
     }
-    const counts = Object.fromEntries(COUNTS.map((k) => [k, stat(perSeed.map((c) => c[k] * (k === 'completion' || k === 'possession' || k === 'heldUpMatches' ? 1 : scale)))])) as Record<CountKey, Stat>;
+    const counts = Object.fromEntries(COUNTS.map((k) => [k, stat(perSeed.map((c) => c[k] * (k === 'completion' || k === 'possession' || k === 'heldUpMatches' || k === 'savesOrHolds' || k === 'multiKickerSides' ? 1 : scale)))])) as Record<CountKey, Stat>;
     const sideStats = (matches: SideCounts[]): Record<SideCountKey, Stat> => Object.fromEntries(SIDE_COUNTS.map((k) => [k, stat(matches.map((c) => c[k] * scale))])) as Record<SideCountKey, Stat>;
     // Lead changes, tries by origin and last tackles are counts (scaled to a full match); the late margins are shares and points, which a stretch does not scale.
     const scaled = (k: string): number => (k === 'leadChanges' ? scale : 1);

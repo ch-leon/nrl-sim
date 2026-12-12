@@ -405,6 +405,8 @@ export abstract class LivePlay extends LiveKicks {
       const w = lastTackleWeights(read);
       const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
       if (play !== 'kick') return play;
+      // The marked 40 moves on a shortened field, even when the physical kick bands do not.
+      if (toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M)) longBonus = LAST_TACKLE.ownFortyLong;
       if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
     } else {
       if (toLine <= RUN_CLOSE_M) return 'run';
@@ -416,7 +418,11 @@ export abstract class LivePlay extends LiveKicks {
       && this.wingBombTarget(h, 0.5, bombPeak(traitBoost(h.traits, 'bigBoot')))
       ? WING_BOMB.closeWeight + pressure * GOAL_LINE_STAND.cornerBombWeight : 0;
     if (chase > 0) return chooseKick(toLine, this.rng.next(), { ...plan.kickBias, long: 0 }, closeBombWeight, 0, CHASE.lastChip * chase);
-    return chooseKick(toLine, this.rng.next(), plan.kickBias, closeBombWeight, longBonus);
+    // With room to roll it into the in-goal, pin them there when protecting a lead.
+    const bias = toLine <= 16 && this.points[h.side] > this.points[other(h.side)]
+      ? { ...plan.kickBias, grubber: (plan.kickBias.grubber ?? 1) * LAST_TACKLE.repeatGrubber }
+      : plan.kickBias;
+    return chooseKick(toLine, this.rng.next(), bias, closeBombWeight, longBonus);
   }
 
   /**

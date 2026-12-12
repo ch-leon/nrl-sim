@@ -14,6 +14,7 @@ import {
   placePopup,
   popupFor,
   popupTextHeight,
+  popupSafeView,
   surnameOf,
 } from '../../../src/match/view/popups';
 import type { SimEvent } from '../../../src/match/core/snapshot';
@@ -126,4 +127,15 @@ describe('callPaidPopup (#639)', () => {
   it('says COACH\'S CALL! over the result, as long as a big moment and with no slow-motion beat', () => {
     expect(callPaidPopup('Shift left +18m')).toMatchObject({ word: "COACH'S CALL!", sub: 'SHIFT LEFT +18M', tone: 'attack', big: false, ms: POPUP_BIG_MS });
   });
+});
+
+it('keeps two-line corner saves below the phone score bar at every zoom', () => {
+  for (const zoom of [1, 2, 4, 8]) {
+    const camera = { left: 20, top: 30, width: 568 / zoom, height: 320 / zoom };
+    const view = popupSafeView(camera, zoom);
+    const h = popupTextHeight(2, zoom);
+    const p = placePopup({ x: 0, y: 0 }, h, [], view, zoom);
+    expect((p.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(64);
+    expect(view.top + view.height).toBe(camera.top + camera.height);
+  }
 });

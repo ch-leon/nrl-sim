@@ -164,7 +164,7 @@ describe('kick contests in the live sim (#99)', () => {
         const after = rest.find((x) => x.kind === 'try' || x.kind === 'dead-ball' || x.kind === 'kickoff' || x.kind === 'kick');
         if (after?.tick !== won.tick) continue;
         if (won.kind === 'regather' && won.side === e.side && after.kind === 'try' && after.side === e.side) scored++;
-        if (won.kind === 'set-start' && won.side !== e.side && after.kind === 'dead-ball' && after.detail === '20m') grounded++;
+        if (won.kind === 'set-start' && won.side !== e.side && after.kind === 'dead-ball' && after.detail === 'drop-out') grounded++;
       }
       return { scored, grounded };
     };

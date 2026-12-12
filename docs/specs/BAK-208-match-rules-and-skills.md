@@ -239,7 +239,13 @@ Once the heel is played, the defenders who have completed their retreat can move
 their side's usual line speed. The dummy-half can go to the five-eighth when an eligible
 defender is close to the halfback or closing on him and the five-eighth offers more room
 within passing range. The halves' Kicking and Big Boot adjust how much extra room he needs.
-The chosen half makes the ordinary kick, run or pass decision with his own stats and traits.
+If the pressure read leaves the ball with the halfback, the dummy-half can also use
+a free five-eighth or fullback within legal passing range. Kicking and Big Boot favour
+the better boot, with space breaking ties. The receiver makes the kick, run or pass
+decision with his own stats and traits. On the last, a kicker behind his marked 40
+can play for a 40/20 even on the 60 m field. A team ahead within 16 m favours a
+grubber. When no corner chase is available and the sweeper is wide, an ordinary
+bomb goes to the opposite edge.
 Specific coach calls, set plays and manual passes keep their precedence. Named goal-kickers
 and restart kickers retain their duties. `secondKicker.on:0` restores the single kicker,
 the previous ruck and the previous line, with no extra roll. Live-match recovery is engine
@@ -248,7 +254,7 @@ revision 12. Ported from draft PR #760.
 The kicker makes **one call** for the last tackle. **More options on the last (#650 part 1,
 `lastTackle.on`, awaiting lab sign-off):** one roll among **kick**, **run it** and **shift it
 wide** (to the widest man behind him in reach, who plays on), weighted by zone (own 20 kick
-1 / run 0.025 / pass 0.025, rising to red zone 1 / 0.18 / 0.18; no kick inside 6 m), × the side's
+1 / run 0.025 / pass 0.025, rising to red zone 1 / 0.22 / 0.22; no kick inside 6 m), × the side's
 style (Kick-chase kick ×1.8, Tight ×1.15, Expansive ×0.8, All-out ×0.6; Expansive and All-out
 pass ×1.6, Tight ×0.8, Kick-chase ×0.6), × who is on the field (the kicker's Skill over 60
 and his Big Boot lift the kick; the centre and wingers' Speed over the other side's lifts run
@@ -384,7 +390,7 @@ try or whistle takes over at its usual tick.
 ordinary touch → TOUCH, a play-the-ball 10 m in from touch for the other side; a carrier
 held on the touchline can be bundled out (INTO TOUCH!). Dead in-goal or over the dead-ball
 line off the attack (a grubber can run on up to 6 m) → DEAD BALL, a 20 m tap restart for
-the defence; a defender who gathers a kick in his own in-goal grounds it for the same when
+the defence. Outside a grubber race, a defender who gathers a kick in his own in-goal grounds it for the same when
 pressed or deep, else runs it out; held in his own in-goal, or the ball dead off him →
 DROP-OUT from the middle of his try line (tuning reference §16).
 
@@ -409,8 +415,9 @@ pop-up and commentary mark the quick restart.
 **The grubber race** (E #99, 28 Oct): a grubber that comes to rest in the in-goal is raced
 for by each side's quickest man to it. His time to the ball decides it and the bounce adds up
 to 0.45 s of luck either way; only the winner's side can take it. The attacker first is a
-regather and the try; the defender grounds it for a 20 m restart. One that runs dead is
-unchanged. About 0.35 grubber tries a match between even sides (tuning §31).
+regather and the try. If the defender wins and grounds it, the chase has forced a
+goal-line drop-out. The siren ends the half instead. A kick that runs dead untouched
+still gives the defence a 20 m restart.
 
 ### 4.5 Penalty advantage
 
@@ -874,8 +881,10 @@ from the side or behind, one roll decides the low dive. His chance rises with hi
 pace relative to the runner and falls at the end of his reach. A square-on hit uses
 ordinary contact. A save goes to ground at the mark and counts as a tackle. A miss
 puts the fullback on the turf and the carrier stays in open play, where he can
-ground it himself. The tackle uses the ankle contact animation. A delayed trip after
-a glancing tap is outside this slice. Tuning §11.
+ground it himself. The tackle uses the ankle contact animation. Defence (Strength and Footy IQ) against
+footwork (Speed and Handling) also affects the dive. A glancing ankle tap lets the
+runner stumble forward 2 m before going down. If that would take him across the
+line, only the clean dive can save it. Both saves count as one tackle. Tuning §11.
 
 **Goal-line stands (#657).** A side can start a run of consecutive fresh sets on the
 opposition line when it plays the ball within 20 m of the try line, inclusive. Count a
@@ -894,10 +903,10 @@ kick on the second-last tackle and gives a viable corner bomb more weight on the
 Manual inputs, coach calls and set plays take precedence. If play backs out beyond the
 20, the effects pause until the ball comes back.
 
-The third fresh set gets one banner, a line of commentary and a lift in the crowd bed.
+The second fresh set gets one banner, a line of commentary and a lift in the crowd bed.
 A try, strip, error, held-up ball, change of possession, goal attempt, fresh set outside
 the 20 or the whistle ends the passage. A held-up ball still uses its ordinary tackle
-count and restart. The harness reports stands that reach three sets and classifies one
+count and restart. The harness reports stands that reach two sets and classifies one
 ending per passage. `goalLineStand.on` 0 disables the mechanic and its telemetry.
 
 ### 8.2 Sprint, gas and getting legs back (Leon, 2026-10-18) — *implemented in F2*
