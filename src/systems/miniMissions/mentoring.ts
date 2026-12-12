@@ -1,7 +1,9 @@
 // Pass it on (#1359). A veteran can teach a skill he uses out of position.
 // The youngster must be a natural fit for it.
 import type { GameState, Player } from '../../core/state';
-import { TEACHABLE_TRAITS, type LessonTerms, type MiniMissionResult } from '../../data/miniMissions';
+import {
+  LESSON_MAX_PUPIL_AGE, LESSON_MIN_TEACHER_AGE, TEACHABLE_TRAITS, type LessonTerms, type MiniMissionResult,
+} from '../../data/miniMissions';
 import { hasTrait, traitLevel, withTrait, TRAITS, type TraitId } from '../../data/traits';
 import { isFieldable } from '../lineup';
 import type { MiniMissionVariant } from './variants';
@@ -11,8 +13,8 @@ const person = ({id,name}: Player) => ({id,name});
 
 export function lessonPair(s: GameState, t: LessonTerms) {
   const [teacher,pupil] = t.people.map(who => s.squad.find(p => p.id === who.id));
-  return !s.cardWeek && t.cost === LESSON_FEE && !!teacher && teacher.age >= 30 && !!t.teacherLevel
-    && traitLevel(teacher.traits,t.skill) === t.teacherLevel && !!pupil && pupil.age <= 21
+  return !s.cardWeek && t.cost === LESSON_FEE && !!teacher && teacher.age >= LESSON_MIN_TEACHER_AGE && !!t.teacherLevel
+    && traitLevel(teacher.traits,t.skill) === t.teacherLevel && !!pupil && pupil.age <= LESSON_MAX_PUPIL_AGE
     && !!TRAITS[t.skill].fit?.includes(pupil.position) && !hasTrait(pupil.traits,t.skill);
 }
 
@@ -22,12 +24,12 @@ export const mentoring: MiniMissionVariant = {
     const options: LessonTerms[] = [];
     const available = s.squad.filter(p => !p.departed && !p.junior && isFieldable(p));
     for (const teacher of available) {
-      if (teacher.age < 30) continue;
+      if (teacher.age < LESSON_MIN_TEACHER_AGE) continue;
       for (const skill of TEACHABLE_TRAITS) {
         const teacherLevel = traitLevel(teacher.traits,skill);
         if (!teacherLevel) continue;
         for (const pupil of available) {
-          if (pupil.age > 21) continue;
+          if (pupil.age > LESSON_MAX_PUPIL_AGE) continue;
           const terms: LessonTerms = {...base,kind:'veteranMentor',cost:LESSON_FEE,people:[person(teacher),person(pupil)],skill,teacherLevel};
           if (lessonPair(s,terms)) options.push(terms);
         }

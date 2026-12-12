@@ -1,9 +1,11 @@
 // A first use belongs to the exact person and contest. No name, position or
 // aggregate stat can establish it. A player can wait several seasons for one.
 import type { Fixture, GameState } from '../../core/state';
+import { competitionFixtureId, competitionInstanceId } from '../../data/competition';
 import type { MiniMissionLesson } from '../../data/miniMissions';
 import { TRAITS, hasTrait } from '../../data/traits';
-import { TICK_S } from '../../match/core/engine';
+import { MAX_MATCH_TICKS, TICK_S } from '../../match/core/engine';
+import { LIVE } from '../../match/league/live/knobs';
 import { NINES } from '../../match/league/rules';
 import { clubsAt } from './participants';
 import type { MissionEvidence, MissionFixture, TeamSheet } from '../../sim/events';
@@ -29,6 +31,18 @@ const integer = (value: number,min=1) => Number.isSafeInteger(value) && value >=
 
 const fields = ['actorId','teamId','fixtureId','competitionId','season','week','tick','minute','second','skill','kind'];
 
+// The full draw rolls off after two seasons. Trial, Cup, League, finals and
+// Series fixtures all use the same stable season and ordinal identities.
+function archivedFixture({competitionId,fixtureId,season}: MissionEvidence): boolean {
+  const parts = /^(.+):s[0-9]+:i([0-9]+)$/.exec(competitionId);
+  if (!parts || !id(parts[1])) return false;
+  const instance = Number(parts[2]);
+  const fixture = Number(fixtureId.slice(competitionId.length + 2));
+  return integer(instance,0) && integer(fixture,0)
+    && competitionId === competitionInstanceId(parts[1],season,instance)
+    && fixtureId === competitionFixtureId(competitionId,fixture);
+}
+
 /** Worker replies and saved plays have the same exact shape. A bad reply must
  * lose only that credit, never make an otherwise valid match impossible to save. */
 export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: MissionEvidence): boolean {
@@ -37,6 +51,9 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: M
     || !id(play.competitionId) || !id(play.fixtureId) || !integer(play.season) || !integer(play.week)
     || play.season > s.season || play.season < lesson.season || play.season === lesson.season && play.week <= lesson.week
     || !integer(play.tick) || !integer(play.minute,0) || !integer(play.second,0) || play.second >= 60) return false;
+  // The first kick-off cannot itself be a credited play. The clock can
+  // still read 0:00 for actions in the first live second.
+  if (play.tick <= LIVE.restartTicks + LIVE.kickContactTicks || play.tick > MAX_MATCH_TICKS) return false;
   const keys = play.skill === 'offloadKing' ? [...fields,'receiverId'] : play.skill === 'finisher' ? [...fields,'defenderId'] : fields;
   if (Object.keys(play).length !== keys.length || !keys.every(key => Object.prototype.hasOwnProperty.call(play,key))) return false;
 
@@ -45,8 +62,12 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: M
   const {season,week} = play;
   const instance = s.competitions?.instances.find(i => i.id === play.competitionId && i.season === season);
   const game = instance?.fixtures.find(f => f.id === play.fixtureId);
-  if (season >= s.season - 1 && (!game || game.slot !== week || game.status !== 'completed' || !game.result
+  if (season < s.season - 1 && !archivedFixture(play)) return false;
+  if ((instance || season >= s.season - 1) && (!game || game.slot !== week || game.status !== 'completed' || !game.result
     || game.result.decider === 'forfeit' || game.homeId !== s.clubId && game.awayId !== s.clubId)) return false;
+  const sheet = s.miniMissions.sheets.find(f => f.competitionId === play.competitionId && f.fixtureId === play.fixtureId);
+  const selected = (id: string) => !sheet || sheet.starters.includes(id) || sheet.bench.includes(id);
+  if (!selected(play.actorId)) return false;
   const stage = instance?.definition.stages.find(st => st.id === game?.stageId)?.kind;
   const extra = !game || stage === 'league' || stage === 'knockout' || stage === 'series';
   const elapsed = play.minute * 60 + play.second;
@@ -56,7 +77,7 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: M
   switch (play.skill) {
     case 'offloadKing':
       return play.kind === 'offload' && id(play.receiverId) && play.receiverId !== play.actorId
-        && clubsAt(s,play.receiverId,season,week).includes(s.clubId);
+        && selected(play.receiverId) && clubsAt(s,play.receiverId,season,week).includes(s.clubId);
     case 'finisher': {
       if (!['step','fend','break-tackle'].includes(play.kind) || !id(play.defenderId) || play.defenderId === play.actorId) return false;
       const clubs = clubsAt(s,play.defenderId,season,week);

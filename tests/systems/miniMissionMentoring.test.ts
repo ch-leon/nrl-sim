@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RETIRE_HARD_AGE } from '../../src/config';
+import { PROGRESSION, RETIRE_HARD_AGE } from '../../src/config';
 import { bus, type Events } from '../../src/core/events';
 import { migrateState } from '../../src/core/save';
 import { getState, setState } from '../../src/core/state';
@@ -7,6 +7,8 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek } from '../../src/core/time';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { isLiveMatchRecord, readLiveMatch } from '../../src/systems/liveMatchRecord';
+import { awardXp } from '../../src/systems/training';
+import { LIVE } from '../../src/match/league/live/knobs';
 import { runMatch } from '../../src/match/league/match';
 import { lessonFixture, firstLessonUses, validLessonPlay, withLessonUses } from '../../src/systems/miniMissions/evidence';
 import { traitLevel, withTrait } from '../../src/data/traits';
@@ -72,6 +74,67 @@ describe('Pass it on (#1359)', () => {
     expect(pupil()).toMatchObject({level:2,xp:50,unspentPoints:1});
   });
 
+  it('replays both weekly awards at a fractional level boundary', async () => {
+    const s = await drawLesson();
+    setState({squad:s.squad.map(p => p === pupil() ? {...p,traits:withTrait(p.traits,'workhorse',2),
+      level:9,xp:60.39999999999999} : p)});
+    const one = awardXp(pupil(),PROGRESSION.WEEKLY_XP);
+    const two = awardXp(one,PROGRESSION.WEEKLY_XP);
+    expect(two).toMatchObject({level:9,xp:99.99999999999999});
+    expect(previewLesson().lesson?.ordinaryLevel).toBe(two.level);
+  });
+
+  it('allows a different training rate each week but rejects impossible XP, even on the first payment', async () => {
+    await drawLesson();
+    startLesson();
+    playSlot();
+    const one = reload();
+    const forged = clone(one);
+    forged.miniMissions.active!.log[0].xp = 1_000_000_000;
+    expect.soft(migrateState(forged).ok).toBe(false);
+    setState({squad:one.squad.map(p => p === pupil() ? {...p,traits:withTrait(p.traits,'workhorse',2)} : p)});
+    playSlot();
+    const two = reload();
+    const log = two.miniMissions.results[0].log;
+    expect(log[0].xp).toBe(15);
+    expect(log[1].xp).toBeCloseTo(19.8);
+    expect(two.miniMissions.lessons![0].xp).toBeCloseTo(34.8);
+    const altered = clone(two);
+    altered.miniMissions.results[0].log[0].xp = 1_000_000_000;
+    altered.miniMissions.lessons![0].xp = 1_000_000_000 + log[1].xp!;
+    expect(migrateState(altered).ok).toBe(false);
+  });
+
+  it('checks both ages and the signed skill against the players even after closing the story', async () => {
+    await drawLesson();
+    startLesson();
+    playSlot();
+    const halfway = clone(reload());
+    const ended = closeMiniMission(halfway,halfway.miniMissions.active!,'Ended early');
+    playSlot();
+    const completed = reload();
+    for (const s of [completed,ended]) {
+      const upgraded = clone(s);
+      teacher(upgraded).traits = withTrait(teacher(upgraded).traits,'offloadKing',3);
+      expect(migrateState(upgraded).ok).toBe(true);
+      for (const change of [
+        (v: typeof s) => { teacher(v).age = 29; },
+        (v: typeof s) => { pupil(v).age = 22; },
+        (v: typeof s) => { teacher(v).traits = []; },
+        (v: typeof s) => { Object.assign(v.miniMissions.results[0].terms,{teacherLevel:3}); },
+        (v: typeof s) => {
+          const {id,name} = v.squad.find(p => p.age < 21 && p.id !== pupil(v).id)!;
+          v.miniMissions.results[0].terms.people[0] = {id,name};
+          if (v.miniMissions.lessons) v.miniMissions.lessons[0].teacher = {id,name};
+        },
+      ]) {
+        const copy = clone(s);
+        change(copy);
+        expect.soft(migrateState(copy).ok,s.miniMissions.results[0].phase + String(change)).toBe(false);
+      }
+    }
+  });
+
   it('rejects incomplete terms at invitation, half-way and after either outcome', async () => {
     const invitation = clone(await drawLesson());
     startLesson();
@@ -98,7 +161,7 @@ describe('Pass it on (#1359)', () => {
     await drawLesson();
     const accepted = startLesson();
     const mentor = teacher();
-    setState({squad:accepted.squad.map(p => p === mentor ? {...p, age:RETIRE_HARD_AGE - 1} : p)});
+    setState({squad:accepted.squad.map(p => p === mentor ? {...p, age:RETIRE_HARD_AGE - 1} : p === pupil() ? {...p,age:21} : p)});
     while (getState().competitions!.leagueCareer!.phase === 'active') playSlot();
     const closed = reload();
     const pick = previewLeagueEntry(closed,closed.competitions!.leagueCareer!.accepted!.leagueId);
@@ -109,6 +172,7 @@ describe('Pass it on (#1359)', () => {
     expect(next.state.miniMissions.lessons).toEqual(closed.miniMissions.lessons);
     expect(next.state.miniMissions.lessons![0].teacher).toEqual({id:mentor.id,name:mentor.name});
     expect(next.state.miniMissions.lessons![0].firstUse).toBeUndefined();
+    expect(pupil(next.state).age).toBe(22);
     expect(migrateState(clone(next.state)).ok).toBe(true);
   },15000);
 
@@ -136,11 +200,14 @@ describe('Pass it on (#1359)', () => {
       {...play,actorId:teacher().id}, {...play,week:3}, {...play,teamId:other.clubId},
       {...play,fixtureId:'another'}, {...play,receiverId:'missing'}, {...play,tick:0},
       {...play,defenderId:'unexpected'}, {...play,tick:1,minute:3}, {...play,minute:9999},
+      {...play,tick:1,minute:0,second:0}, {...play,tick:100_001},
+      {...play,tick:LIVE.restartTicks + LIVE.kickContactTicks,minute:0,second:0},
       {...play,minute:6,tick:12000}, // A trial cannot enter golden point.
     ];
     let verified = false;
     const committed = bus.on('match:committed', () => {
       const applied = {...getState(),miniMissions:late.miniMissions};
+      expect(firstLessonUses(applied,fixture,own,other,[{...play,minute:0,second:0}])).toHaveLength(1);
       expect(firstLessonUses(applied,fixture,own,other,stale)).toEqual([]);
       const uses = firstLessonUses(applied,fixture,own,other,[play,play]);
       expect(uses).toHaveLength(1);
@@ -153,6 +220,33 @@ describe('Pass it on (#1359)', () => {
     committed();
     expect(verified).toBe(true);
     expect(reload().miniMissions.lessons![0].firstUse).toBeUndefined();
+  });
+
+  it('checks the pupil and receiver on the matching regular sheet, including the bench', async () => {
+    await drawLesson();
+    startLesson();
+    while (getState().week < 7) playSlot();
+    const s = clone(reload());
+    expect(s.miniMissions.sheets).toHaveLength(2);
+    const sheet = s.miniMissions.sheets[0];
+    const actorId = pupil(s).id;
+    const receiverId = sheet.starters.find(id => id && id !== actorId && id !== sheet.captain)!;
+    const lesson = s.miniMissions.lessons![0];
+    lesson.firstUse = {skill:'offloadKing',kind:'offload',actorId,receiverId,opponent:'Opposition',
+      fixtureId:sheet.fixtureId,competitionId:sheet.competitionId,teamId:s.clubId,season:1,week:sheet.slot,
+      minute:0,second:0,tick:100};
+    expect(migrateState(clone(s)).ok).toBe(true);
+    for (const id of [actorId,receiverId]) {
+      const copy = clone(s);
+      const {starters,bench} = copy.miniMissions.sheets[0];
+      const slot = starters.indexOf(id);
+      expect(slot).toBeGreaterThanOrEqual(0);
+      starters[slot] = bench[0];
+      bench[0] = id;
+      expect(migrateState(clone(copy)).ok).toBe(true);
+      bench.shift();
+      expect.soft(migrateState(copy).ok,id).toBe(false);
+    }
   });
 
   it('requires a Finisher defender with the opposing club at the time of the fixture', async () => {
@@ -191,6 +285,15 @@ describe('Pass it on (#1359)', () => {
     expect(archived(opponent.roster![0].id!)).toBe(true);
     expect(archived(lesson.people[0].id)).toBe(false);
     expect(archived('unknown')).toBe(false);
+    const original = move(opponent.roster![0].id!);
+    for (const change of [
+      {competitionId:'bogus',fixtureId:'bogus'},
+      {competitionId:original.competitionId.replace(':s1:',':s2:'),fixtureId:original.fixtureId.replace(':s1:',':s2:')},
+      {fixtureId:original.fixtureId + '0'},
+      {fixtureId:original.fixtureId.replace(':i',':i1')},
+    ]) {
+      expect.soft(validLessonPlay(older,settled.miniMissions.lessons![0],{...original,...change})).toBe(false);
+    }
   });
 
   it('pauses for an injured teacher, retaining normal weekly XP, points and match gains', async () => {

@@ -5,6 +5,7 @@
 import { type ControlInput } from './controls';
 import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence } from '../../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
+import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
 import { recordMissionPlay, toMatchEvent } from './events';
@@ -41,9 +42,6 @@ export interface RunMatchOptions {
   /** The difficulty's edge to the player's rival, after the spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
 }
-
-/** No real match comes near this many ticks (about 80 minutes of sim time); it only guards against a sim that never finishes. */
-const MAX_TICKS = 100_000;
 
 /**
  * Builds a match's MatchResult as it plays: the contract's events off each
@@ -125,7 +123,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
   });
   const rec = new MatchRecorder({ home: home.clubId, away: away.clubId },home.mission ?? away.mission);
   while (!sim.finished) {
-    if (sim.tick >= MAX_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_TICKS} ticks`);
+    if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_MATCH_TICKS} ticks`);
     sim.step();
     const es = sim.tickEvents;
     const seconds = sim.matchSeconds;

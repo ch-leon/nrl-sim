@@ -6,16 +6,18 @@ import type { GameState } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { POSITION_GROUPS, POSITIONS, shownStats } from '../../data/player';
-import { TRAITS, hasTrait } from '../../data/traits';
+import { TRAITS, hasTrait, traitLevel } from '../../data/traits';
 import { validLessonPlay } from './evidence';
 import { LESSON_FEE, lessonPair } from './mentoring';
 import { BENCH } from '../../match/league/bench';
 import { LINEUP_SLOTS } from '../lineup';
+import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
 import { miniMissionDiscoveryRoll } from './discovery';
 import { regularMiniMissionGames } from './facts';
 import { clubsAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import {
+  LESSON_MAX_PUPIL_AGE, LESSON_MIN_TEACHER_AGE, type LessonSkill,
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, MINI_MISSION_OFFER_LIMIT, TEACHABLE_TRAITS, type MiniMissionLesson,
   miniMissionFixtureKey, miniMissionRunKey, miniMissionTickKey,
   type MiniMissionChoice, type MiniMissionDiscovery, type MiniMissionInvitation, type MiniMissionLogEntry, type MiniMissionKind, type MiniMissionPerson,
@@ -34,6 +36,17 @@ const allowed = (s: GameState, kind: MiniMissionKind) => typeof kind === 'string
   && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind)
   && MINI_MISSIONS[kind].mode === (s.cardWeek ? 'cardWeek' : 'league');
 
+// Live players age each season. A retired player's snapshot stops at retirement.
+// Signed names survive renames and the veteran may since have improved the skill.
+function lessonParticipants(s: GameState, season: number, teacherId: string, pupilId: string, skill: LessonSkill, level = 1) {
+  const teacher = miniMissionMember(s,teacherId);
+  const pupil = miniMissionMember(s,pupilId);
+  const ageAtLesson = (p: NonNullable<typeof teacher>) =>
+    p.age - (('retiredAt' in p ? p.retiredAt.season : s.season) - season);
+  return !!teacher && ageAtLesson(teacher) >= LESSON_MIN_TEACHER_AGE && traitLevel(teacher.traits,skill) >= level
+    && !!pupil && count(ageAtLesson(pupil),1,LESSON_MAX_PUPIL_AGE) && !!TRAITS[skill].fit?.includes(pupil.position);
+}
+
 function validTerms(s: GameState, t: MiniMissionTerms): boolean {
   if (!record(t) || t.ruleVersion !== 1 || !allowed(s, t.kind) || !count(t.season, 1, s.season)
     || t.clubId !== s.clubId || !text(t.eventId) || t.runKey !== miniMissionRunKey(t.season, t.clubId, t.eventId)
@@ -47,7 +60,8 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
         || fields('profile','slot') && t.cost === 0 && t.slot !== undefined && role(t.slot) && POSITION_GROUPS[LINEUP_SLOTS[t.slot]] === t.profile);
     case 'veteranMentor':
       return ids.length === 2 && TEACHABLE_TRAITS.includes(t.skill) && fields('skill','teacherLevel')
-        && t.cost === LESSON_FEE && count(t.teacherLevel,1,3);
+        && t.cost === LESSON_FEE && count(t.teacherLevel,1,3)
+        && lessonParticipants(s,t.season,ids[0],ids[1],t.skill,t.teacherLevel);
     case 'rivalUnsettled':
       return fields('rivalId') && ids.length === 2 && t.rivalId !== s.clubId && s.league.clubs.some(c => c.id === t.rivalId);
     case 'missedCurfew':
@@ -153,9 +167,9 @@ function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture
 function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntry): boolean {
   const {slot,key} = row;
   const discovery = t.kind === 'unhappyTalk' && t.slot !== undefined;
-  if ('xp' in row && (t.kind !== 'veteranMentor' || row.proof !== 'lesson' || typeof row.xp !== 'number'
-    || !Number.isFinite(row.xp) || row.xp <= 0)) return false;
-  if (t.kind === 'veteranMentor' && row.proof === 'lesson' && !row.xp) return false;
+  if (t.kind === 'veteranMentor' && row.proof === 'lesson') {
+    if (typeof row.xp !== 'number' || !plausibleLessonXp(row.xp,1)) return false;
+  } else if ('xp' in row) return false;
   if ('opponent' in row && (!discovery || !text(row.opponent))) return false;
   if (MINI_MISSIONS[t.kind].unit !== 'league') return key === miniMissionTickKey(t.runKey, t.season, slot);
   if (discovery && row.proof === 'pause' && !row.opponent && key === miniMissionTickKey(t.runKey,t.season,slot)) {
@@ -185,6 +199,10 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   if (!count(r.acceptedAt, offeredAt, Math.min(end, offeredAt + EVENTS.ANSWER_WEEKS - 1))) return false;
   const m = s.miniMissions;
   if (t.season === s.season && t.kind === m.offered[m.offered.length - 1] && offeredAt !== m.lastOfferedAt) return false;
+  if (t.kind === 'veteranMentor') {
+    const acceptedWeek = r.acceptedAt - season.startInterval + 1;
+    if (!t.people.every(p => playedHere(s,p.id,acceptedWeek,acceptedWeek,t.season))) return false;
+  }
   const { goals, budget } = MINI_MISSIONS[t.kind];
   let won = 0, used = 0, last = r.acceptedAt;
   const possible = () => won < goals.length && goals.length - won <= budget - used;
@@ -267,7 +285,7 @@ function validLesson(s: GameState, l: MiniMissionLesson): boolean {
     || !TEACHABLE_TRAITS.includes(l.skill) || !Number.isFinite(l.xp) || l.xp <= 0
     || 'firstUse' in l && !validFirstUse(s,l)) return false;
   const pupil = miniMissionMember(s,l.pupil.id);
-  if (!pupil || !TRAITS[l.skill].fit?.includes(pupil.position) || !hasTrait(pupil.traits,l.skill)
+  if (!pupil || !hasTrait(pupil.traits,l.skill)
     || !playedHere(s,l.pupil.id,l.week,l.week,l.season) || !playedHere(s,l.teacher.id,l.week,l.week,l.season)) return false;
   const {results} = s.miniMissions;
   const owner = results.find(r => r.terms.runKey === l.runKey);
@@ -280,7 +298,8 @@ function validLesson(s: GameState, l: MiniMissionLesson): boolean {
       && canonicalLeagueJson(t.people) === canonicalLeagueJson([l.teacher,l.pupil])
       && owner.log.reduce((sum,row) => sum + (row.xp ?? 0),0) === l.xp;
   }
-  // Old results roll off the log. Keep checking the club spells and dated source.
+  // The signed level and weekly breakdown roll off with the source result.
+  if (!lessonParticipants(s,l.season,l.teacher.id,l.pupil.id,l.skill) || !plausibleLessonXp(l.xp,2)) return false;
   if (!year || results.length !== MINI_MISSION_HISTORY_LIMIT || year.startInterval + l.week > results[results.length-1].acceptedAt
     || year.startInterval + l.week > year.endingInterval) return false;
   let event: unknown;

@@ -28,6 +28,8 @@ export const miniMissionFixtureKey = (runKey: string, competitionId: string, fix
 export const miniMissionTickKey = (runKey: string, season: number, slot: number) => JSON.stringify([runKey, season, slot]);
 
 export interface MiniMissionPerson { id: string; name: string }
+export const LESSON_MIN_TEACHER_AGE = 30;
+export const LESSON_MAX_PUPIL_AGE = 21;
 export const TEACHABLE_TRAITS = ['offloadKing', 'bigBoot', 'finisher'] as const;
 export type LessonSkill = typeof TEACHABLE_TRAITS[number];
 type Pair = [MiniMissionPerson, MiniMissionPerson];

@@ -22,7 +22,8 @@ import { elapsedInterval } from '../core/season';
 import { miniMissionTickFact } from './miniMissions/facts';
 import { isSelectable } from './lineup';
 import { shownStats } from '../data/player';
-import { hasTrait, traitBoost } from '../data/traits';
+import { hasTrait, traitBoost, withTrait } from '../data/traits';
+import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
 import { foldEvents, playerOfTheMatch } from './stats';
 import type { MatchResult, TeamSheet } from '../sim/events';
 
@@ -261,13 +262,26 @@ export function lessonXp(s: GameState, pupil: Player): number {
   return adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
 }
 
-/** Ordinary training at today's rates, with no assumed drill or match gains. */
-export function lessonPrice(s: GameState, pupil: Player, sessions = 2) {
+/** All eligible pupils share one age bracket in League, with no facility bonus.
+ * Workhorse can change between sessions and Young Gun can age out. Check
+ * possible awards without assuming today's traits were held at the time. */
+export function plausibleLessonXp(xp: number, sessions: 1 | 2): boolean {
+  const rates = ([0,1,2,3] as const).flatMap(level => {
+    const work = level ? withTrait([], 'workhorse', level) : [];
+    return [work, withTrait(work,'youngGun')].map(traits =>
+      adjustedXp({age:LESSON_MAX_PUPIL_AGE,traits}, PROGRESSION.WEEKLY_XP, []));
+  });
+  return sessions === 1 ? rates.includes(xp) : rates.some(a => rates.some(b => a + b === xp));
+}
+
+/** Apply the actual awards in order. Combining fractional XP before adding it
+ * to the bank can round across a level boundary that two weeks would miss. */
+export function lessonPrice(s: GameState, pupil: Player) {
   const weeklyXp = lessonXp(s,pupil);
-  const level = pupil.level ?? 1;
-  const totalXp = weeklyXp * sessions;
-  const ordinaryLevel = level + Math.floor(((pupil.xp ?? 0) + totalXp) / PROGRESSION.XP_PER_LEVEL);
-  return {weeklyXp, totalXp, level, ordinaryLevel};
+  const facilities = xpBonusFacilities(s);
+  const first = awardXp(pupil,PROGRESSION.WEEKLY_XP,facilities);
+  const second = awardXp(first,PROGRESSION.WEEKLY_XP,facilities);
+  return {weeklyXp, totalXp:weeklyXp * 2, level:pupil.level ?? 1, ordinaryLevel:second.level!};
 }
 
 export const xpText = (xp: number) => String(+xp.toFixed(3));

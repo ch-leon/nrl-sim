@@ -133,7 +133,8 @@ it('records the first verified match once, including report and player history a
     closeModal();
     const receipt = s.miniMissions.lessons![0].firstUse!;
     expect(receipt).toMatchObject({...result.missionEvidence![0],week:4,fixtureId:fixture.id});
-    for (const mutation of [{actorId:teacher().id},{tick:1,minute:3},{minute:9999},{minute:6,tick:12000},{defenderId:'extra'}]) {
+    for (const mutation of [{actorId:teacher().id},{tick:1,minute:0,second:0},{tick:100_001},
+      {tick:1,minute:3},{minute:9999},{minute:6,tick:12000},{defenderId:'extra'}]) {
       const forged = structuredClone(s);
       Object.assign(forged.miniMissions.lessons![0].firstUse!,mutation);
       expect(migrateState(forged).ok,JSON.stringify(mutation)).toBe(false);
