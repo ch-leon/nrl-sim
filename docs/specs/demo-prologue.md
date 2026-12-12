@@ -53,6 +53,42 @@ response and the chosen play. Southport's preparation uses existing single-match
 boosts for handling and strength (+5 each). Check the difficulty on a phone before
 sign-off. The optional club views are read-only and never advance a week.
 
+## Saturday under lights (#1326)
+
+Play Grand Final loads one temporary stadium with its own audio, clock and
+record. There is no active career during this match. The crowd, kit colours,
+commentary, play verdicts, momentum, close-ups, slowdowns and coach tray use the
+ordinary match presentation. The prologue never emits a career finish event.
+
+The broadcast joins the opening kick return. Levi Steplock’s Hitman tackle
+forces a loose ball. Wednesday’s centre recovers it and gets the play-the-ball
+35 metres out after the first tackle. The coach can call Friday’s move on
+tackle two or trust the halfback. The sim plays the actual move, including
+mistakes. The coach tray stays available during open play. At half-time Mick
+counts wide and middle carries, checks the legs of the most tired player on
+the field and reports on the call. The coach can keep Thursday’s attack or
+change it as the teams swap ends.
+
+The second kick return brings the high shot. Reserve a bin on each side for
+this incident. Select a fit playmaker and defender **after** the sheds swaps,
+keeping the current kicker available. The clock waits for the scuffle and
+the choice of shot or tap. The verdict does not decide the penalty. A tap
+starts the attack 19 metres out. Either way the official awards one penalty,
+both players serve the normal bin and the rest of the match runs normally.
+The match uses golden point and the seeded final decider. Redcliffe host as
+minor premiers. They take a tie only if the extra period also finishes level.
+
+The checkpoint holds the normal calls, speed, tick and engine identity plus
+the move, half-time plan, scuffle and restart choices. A resume silently runs
+the same inputs to that tick. Each unanswered scene holds even at 8×. Skip
+lets the sim settle any decisions left, including the seeded scuffle. A rule
+change restarts Saturday only. A saved score replaces the live record before
+the board speaks, and answering Mick saves the second screen of the ending.
+
+A win earns the cup and a choice to leave. A loss earns a sacking. Neither
+writes a League result or a game-over flag. Only taking the licence can open
+setup, and a replay always returns to Careers.
+
 ## Delivery
 
 [Phase 1](https://github.com/ch-leon/nrl-sim/issues/1323) includes the first radio

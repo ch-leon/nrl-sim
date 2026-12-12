@@ -706,7 +706,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const previous = progress.run;
       const waiting = slots.some(s => s.prologueId);
       const finished = previous && claimedClub(previous, slots);
-      const replay = !!finished || (!previous && (waiting || !needsDemo()));
+      const replay = !!finished || !!(previous?.replay && previous.answered) || (!previous && (waiting || !needsDemo()));
       const generation = ++slotScreenGeneration;
       const current = () => !settled && generation === slotScreenGeneration;
       showPrologueEntry({

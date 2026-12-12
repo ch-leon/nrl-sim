@@ -14,6 +14,7 @@ import { POSITION_SHORT } from '../../systems/lineup';
 import { coachLine, EVENT_COMMENTS } from '../coachVoice';
 import { el } from '../dom';
 import { ENTRY_CSS, type ProloguePage, titleButton } from './entry';
+import { showEnding } from './ending';
 import { WEEK_CSS } from './weekStyle';
 
 const CLUB_KIT = kitFromColors(REAPERS.colors, REAPERS.id);
@@ -176,6 +177,7 @@ function teamTalk(w: ReapersWeek): HTMLElement[] {
 
 export function showWeek(page: ProloguePage, run: Prologue, showResult = false, tab?: Tab): void {
   if (!page.current()) return;
+  if (run.result) return showEnding(page,run);
   const {main} = page;
   const w = reapersWeek(run);
   const day = run.choices.length - (showResult ? 1 : 0);
@@ -213,7 +215,24 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
     desk.append(titleButton((FINALS_DAYS[day+1] ?? 'Team sheet') + ' ▸', 'data-nrl-gf-next', () => showWeek(page,run), true));
   } else if (day === 5) {
     story.append(...teamTalk(w));
-    desk.append(titleButton('View the nine ▸', 'data-nrl-gf-team', () => showWeek(page,run,false,'Squad'), true));
+    const go = titleButton(run.parked ? 'Resume Grand Final ▸' : 'Play Grand Final ▸', 'data-nrl-gf-kickoff', () => {
+      if (go.disabled || !page.current()) return;
+      go.disabled = true;
+      go.textContent = 'Under the lights…';
+      void import('./final').then(({showGrandFinal}) => {
+        if (!page.current() || !go.isConnected) return;
+        showGrandFinal(page,run, message => {
+          error.textContent = message;
+          go.disabled = false;
+          go.textContent = 'Retry Grand Final ▸';
+        });
+      }).catch(() => {
+        error.textContent = 'Couldn’t load the ground. Check your connection and try again.';
+        go.disabled = false;
+        go.textContent = 'Retry Grand Final ▸';
+      });
+    }, true);
+    desk.append(go);
   } else {
     const scene = briefing(day, w);
     story.append(heading(scene.title), line(scene.story), coachLine(scene.mick));
