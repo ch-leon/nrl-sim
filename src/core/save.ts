@@ -1,4 +1,4 @@
-import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay } from '../systems/parkedLeagueFixture';
+import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
 import { migrateObservedProtection } from '../systems/cap';
@@ -1169,7 +1169,9 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string | null): 
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
   if (res.state.competitions?.individualChallenges?.length) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
-    if (inconsistentChallengeReplay(res.state,live))
+    // Another import can have staged a different club's match in this slot.
+    // Only the current fixture can conflict with this career's pending decision.
+    if (inconsistentChallengeReplay(res.state, live) && parkedLeagueFixture(res.state, live))
       return {status:'corrupt',outcome:'unrecoverable',message:CHALLENGE_REPLAY_PROBLEM};
   }
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && (careerNamespace() !== DEV_TEST_PREFIX || structuralPolicyProblem(res.state)))
