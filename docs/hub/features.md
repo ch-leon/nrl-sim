@@ -81,6 +81,8 @@ What's in the game, with the PR that added each.
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
 
+- **Match processing.** Skip and simulated player matches in the browser's multi-week checks reuse one worker. Rival rounds keep their own worker. The regular Play Week button still advances one week. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
 - **Smaller web download.** Background matches, Skip and try replays share the game's match engine, including when playing offline. [#1265](https://github.com/ch-leon/nrl-sim/issues/1265)
 
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
