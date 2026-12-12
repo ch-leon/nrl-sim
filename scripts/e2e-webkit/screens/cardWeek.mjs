@@ -416,21 +416,38 @@ async function checkBoosterCard(page, out) {
   const [stamp] = await tapAndCaptureCardMotion(page.locator('[data-card-confirm]'), ['card-effect-tag']);
   assert.equal(stamp?.text, effect);
   await page.locator(`${HAND} .nrl-screen-x`).tap();
+  const previousRoles = await page.evaluate(id => {
+    const { lineup } = window.__nrlState();
+    const before = { captain: lineup.captain, kicker: lineup.kicker };
+    lineup.captain = lineup.kicker = id;
+    return before;
+  }, id);
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
   await fits(label, false);
-  const gap = await label.evaluate(node => {
-    const dot = node.closest('.nrl-pcard').querySelector('.nrl-pcard-fit');
-    return dot.getBoundingClientRect().top - node.getBoundingClientRect().bottom;
-  });
-  assert.ok(gap >= 0, `The booster label overlaps the fitness dot by ${-gap}px`);
   const player = page.locator(`[data-player-open="${id}"]`);
+  assert.equal(await player.locator('.nrl-pcard-tag').textContent(), 'C K');
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const gaps = await label.evaluate(node => {
+      const card = node.closest('.nrl-pcard');
+      const role = card.querySelector('.nrl-pcard-tag').getBoundingClientRect();
+      const dot = card.querySelector('.nrl-pcard-fit').getBoundingClientRect();
+      return { label: Math.min(role.top, dot.top) - node.getBoundingClientRect().bottom, badges: dot.left - role.right };
+    });
+    assert.ok(gaps.label >= 0, `Booster text overlaps the role or fitness indicator by ${-gaps.label}px`);
+    assert.ok(gaps.badges >= 0, `The role and fitness indicators overlap by ${-gaps.badges}px`);
+  }
   assert.ok((await player.getAttribute('aria-label')).includes(effect));
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });
 
   await openNav(page, 'club');
-  await page.evaluate(id => { window.__nrlState().squad.find(p => p.id === id).suspendedWeeks = 1; }, id);
+  await page.evaluate(({ id, previousRoles }) => {
+    const state = window.__nrlState();
+    Object.assign(state.lineup, previousRoles);
+    state.squad.find(p => p.id === id).suspendedWeeks = 1;
+  }, { id, previousRoles });
   await openNav(page, 'lineup');
   const unavailable = await label.textContent();
   assert.match(unavailable, /^Speed booster · unavailable for .+ v .+$/);

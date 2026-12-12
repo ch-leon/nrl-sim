@@ -192,8 +192,9 @@ function ensureFatigueStyles(): void {
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-face { display: none; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag { inset-inline-start: 0; inset-block: auto 0; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-body { padding: 5px; }
-  /* Leave the bottom corner clear for the fitness dot on narrow pitches. */
-  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-lineup-booster { margin-block-end: 9px; }
+  /* The role badge grows with text size. Keep both corners clear below booster text. */
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-lineup-booster { margin-block-end: .75rem; }
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag ~ .nrl-pcard-fit { left: auto; right: 3px; }
 }
 ` });
   document.head.append(style);
