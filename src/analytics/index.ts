@@ -25,6 +25,11 @@ import { sanitize, type EventContext, type EventName, type EventProps } from './
 import { APP_PLATFORM } from '../platform';
 import { appEnvFrom } from './appEnv';
 
+/** The post-title guard has admitted this page. No local milestone writes on excluded boots. */
+export function gameAnalyticsEnabled(): boolean {
+  return status === 'loading' || status === 'ready';
+}
+
 /** What the SDK chunk hands back (posthogClient.ts). */
 export interface AnalyticsClient {
   capture(name: EventName, props: Record<string, string | boolean>): void;
