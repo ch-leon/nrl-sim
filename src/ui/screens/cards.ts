@@ -5,6 +5,7 @@ import { getState, type CardHistoryEntry, type GameState } from '../../core/stat
 import { cardFor, deckCards, deckVersion } from '../../data/rogueliteDeck';
 import { CARD_WEEK, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
+import { SCOUT_HISTORY_ID } from '../../systems/scoutTrial';
 import { recruitSignature } from '../../data/rogueliteSpecialists';
 import { decreeDetail } from '../../systems/rogueliteDecrees';
 import { lineupBoosterLabels, preparationPreview } from '../../systems/matchBoosters';
@@ -102,6 +103,7 @@ function historyLine(state: GameState, entry: CardHistoryEntry): string {
     ? stage.kind === 'knockout' ? `${stage.name} · Round ${fixture.round}` : `Round ${fixture.round}`
     : `Week ${entry.week}`;
   const action = entry.action ?? (entry.cardId === 'pass' ? 'pass' : 'take');
+  if (entry.cardId === SCOUT_HISTORY_ID) return `Season ${entry.season} · ${date} · Scouted a replacement`;
   const card = ['take', 'play', 'discard'].includes(action) ? ` ${cardFor(state, entry.cardId)?.title ?? entry.cardId}` : '';
   const r = entry.expense;
   const receipt = r && cardFor(state, entry.cardId)?.kind === 'clubExpense'

@@ -456,6 +456,8 @@ export interface CardOffer {
   /** Cards already kept from this grant, including cards played straight away. */
   keptCardIds: string[];
   kind: 'starter' | 'match' | 'decree';
+  /** Original regular League fixture, only on an opted-in scout trial grant. */
+  scoutFixtureId?: string;
   /** Source of a steal in an older saved match pick. */
   fromClubId?: string;
   /** Missing only in v37 saves written before picks could be opened individually. */

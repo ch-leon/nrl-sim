@@ -1,6 +1,7 @@
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
+import { SCOUT_TRIAL_MATCHES, validScoutRecords } from '../systems/scoutTrial';
 import { validSpecialistRecruit } from '../systems/rogueliteSpecialists';
 import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
@@ -370,6 +371,8 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     if (!record(o) || (o.fromClubId !== undefined && !text(o.fromClubId))) return false;
     const kind = o.kind;
     if ((kind !== 'starter' && kind !== 'match' && kind !== 'decree') || (i < starterLeft) !== (kind === 'starter')) return false;
+    if (o.scoutFixtureId !== undefined && (!deck || kind !== 'match' || o.season !== 1 || o.fromClubId !== undefined
+      || !integer(o.grant, 1, SCOUT_TRIAL_MATCHES) || !text(o.scoutFixtureId))) return false;
     const { show, keep } = CARD_WEEK.PICKS[kind];
     if (!cardOffer(o, version >= 40 ? show : LEGACY_CARD_OFFER_SIZE, version, deck)) return false;
     const source = kind === 'starter' ? 0 : deck;
@@ -747,6 +750,7 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   if (v.deckVersion !== undefined && (version < ROGUELITE_DECK_SAVE_VERSION || !validDeckVersion(v.deckVersion)
     || v.mick !== undefined || (state.pack ?? 'au') !== 'au' || !oneOf(v.startingClub, ['local', 'academy']))) return false;
   const deck = v.deckVersion ?? 0;
+  if (v.scoutUsed !== undefined && (!deck || v.scoutUsed !== true || v.opening.confirmed !== true)) return false;
   const opening = v.opening;
   const faces = (value: unknown, library = false): value is { cardId: string; kind: string }[] => Array.isArray(value)
     && value.every(card => record(card) && text(card.cardId) && (openingIdFor(deck, card.cardId, library) || (library && card.cardId === MICK_CARD))
@@ -790,6 +794,7 @@ function validWagePromise(state: GameState, deck: number): boolean {
 /** Validate deck membership before writing a run as well as on import.
  * Untouched ordinary saves stay on their original write path. */
 export function validDeckForWrite(state: GameState): boolean {
+  if (!validScoutRecords(state)) return false;
   const cw = state.cardWeek;
   const career = state.roguelite;
   if (cw?.preparation !== undefined && (career?.deckVersion === undefined || cw.preparation.season !== state.season)) return false;
@@ -873,6 +878,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     // before management history may reach its target-year action date. Annual
     // intake and retirement bounds remain tied to the raw source year.
     const state = v as unknown as GameState;
+    if (version >= 37 && !validScoutRecords(state)) return fail('Roguelite scouting');
     const problem = validatePlayerPopulation(state, careerActionClock(state));
     if (problem) return fail(problem);
   }

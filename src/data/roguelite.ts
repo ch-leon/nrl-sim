@@ -48,6 +48,8 @@ export interface RogueliteCareer {
   startingClub: StartingClubId;
   /** Only fresh, unpinned AU runs pin a deck. Absence keeps all original draws. */
   deckVersion?: number;
+  /** The one targeted scout redraw was successfully saved in season one. */
+  scoutUsed?: true;
   /** Earlier seasons have no reliable actual-starter evidence. */
   academyStartsFromSeason?: number;
   academyStarts?: AcademyStart[];
