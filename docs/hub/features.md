@@ -73,6 +73,8 @@ What's in the game, with the PR that added each.
 
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
+- **Support runners.** The match engine finds the two nearest eligible runners in one pass. It keeps field order on ties and still prefers the fullback for a called offload. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
