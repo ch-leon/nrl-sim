@@ -712,17 +712,22 @@ function migrateChecked(raw: unknown): MigrateResult {
     : { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: checked.message };
 }
 
-/** Parse + migrate JSON text (shared by load and import). Never throws. */
-function parseSave(text: string): MigrateResult {
+interface DecodedSave { source: unknown; result: MigrateResult }
+
+/** Decode once so one title paint can share source facts with validation and metadata. */
+function decodeSave(text: string): DecodedSave {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'File is not valid JSON.' };
+    return { source: null, result: { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'File is not valid JSON.' } };
   }
-  try { return migrateState(parsed); }
-  catch { return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'Save could not be migrated.' }; }
+  try { return { source: parsed, result: migrateState(parsed) }; }
+  catch { return { source: parsed, result: { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'Save could not be migrated.' } }; }
 }
+
+/** Parse + migrate JSON text (shared by load and import). Never throws. */
+function parseSave(text: string): MigrateResult { return decodeSave(text).result; }
 
 // ── Slots ────────────────────────────────────────────────────────────────────
 
@@ -760,6 +765,13 @@ export interface SlotSummary {
   message?: string;
 }
 
+/** Slot data and metadata decoded once for one title paint; it grants no write authority. */
+export interface SlotInspection {
+  readonly summaries: readonly SlotSummary[];
+  readonly listings: readonly SlotListing[];
+  readonly deleteTargets: ReadonlyMap<number, DeleteSlotTarget | null>;
+}
+
 /**
  * Describe slots without replacing their source; repaired originals are retained. `place`
  * reads a season's ladder place (the title passes the HUD's standing; it lives in the game
@@ -769,27 +781,37 @@ export function getSlotSummaries(place?: (state: GameState) => number): SlotSumm
   return summarise(place, true);
 }
 
-/** Bind the title's Delete buttons after any promotion of the legacy key. */
-export function inspectSlots(place?: (state: GameState) => number) {
-  const deleteTargets = new Map<number, DeleteSlotTarget | null>();
-  const summaries = summarise(place, true, deleteTargets);
-  return { summaries, deleteTargets };
-}
-
 /**
  * `player`: as the player sees the slots (#819). A Classic career alone in its slot is an
  * empty slot; one sharing it with League data is shown occupied, `classic`, never continued.
  * Otherwise exactly main's summaries (the commercial first-run record uses those).
  */
-function summarise(place: ((state: GameState) => number) | undefined, player: boolean,
-  deleteTargets?: Map<number, DeleteSlotTarget | null>): SlotSummary[] {
+type InspectedSource = { result: LoadResult; raw: string | null; source?: unknown };
+
+function readInspectionSources(player: boolean, targets?: Map<number, DeleteSlotTarget | null>): InspectedSource[] {
   const store = getStore();
-  const out: SlotSummary[] = [];
-  const first = captureSlot(1);
-  if (first.result.status === 'ok') store?.migrateLegacy(raw => raw !== first.raw || isClassicSave(raw));
+  const out: InspectedSource[] = [];
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
-    deleteTargets?.set(slot, captureDeleteSlotTarget(slot));
-    const { result, raw } = player ? capturePlayerSlot(slot) : captureSlot(slot);
+    // Capture *all* keys before classification. A Classic card can hide a second
+    // career, and its occupancy also depends on the parked match and metadata.
+    const snapshot = targets && captureDeleteSnapshot(slot);
+    const entry = player ? capturePlayerSource(slot, snapshot?.original) : captureSlotDetailed(slot);
+    out.push(entry);
+    if (slot === 1 && entry.result.status === 'ok' && (!targets || snapshot?.target.current())) {
+      const migrated = store?.migrateLegacy(raw => raw !== entry.raw || isClassicSave(entry.source));
+      if (migrated) snapshot?.promoted();
+    }
+    if (targets && entry.result.status !== 'empty') {
+      targets.set(slot, snapshot?.target.current() ? snapshot.target : null);
+    }
+  }
+  return out;
+}
+
+function summariesFromSources(sources: readonly InspectedSource[], place?: (state: GameState) => number, player = true): SlotSummary[] {
+  const out: SlotSummary[] = [];
+  for (const [index, { result, raw, source }] of sources.entries()) {
+    const slot = index + 1;
     if (result.status === 'empty') {
       out.push({ slot, status: 'empty' });
       continue;
@@ -798,7 +820,7 @@ function summarise(place: ((state: GameState) => number) | undefined, player: bo
       out.push({ slot, status: result.status, message: result.message });
       continue;
     }
-    const classic = player && raw !== null && isClassicSave(raw);
+    const classic = player && raw !== null && isClassicSave(source);
     out.push({
       slot, status: 'ok',
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
@@ -808,6 +830,25 @@ function summarise(place: ((state: GameState) => number) | undefined, player: bo
     });
   }
   return out;
+}
+
+/** Use the same source bytes for each card, its metadata and its delete confirmation.
+ * The title reads a fresh slot on Continue, import and replacement. */
+export function inspectSlots(place?: (state: GameState) => number): SlotInspection {
+  const deleteTargets = new Map<number, DeleteSlotTarget | null>();
+  const sources = readInspectionSources(true, deleteTargets);
+  const store = getStore();
+  let listings: SlotListing[] = [];
+  if (store) {
+    try {
+      listings = sources.map(({ raw, source }, index) => store.listing(index + 1, raw, source));
+    } catch { /* Retain the cards if metadata is unavailable. */ }
+  }
+  return { summaries: summariesFromSources(sources, place), listings, deleteTargets };
+}
+
+function summarise(place: ((state: GameState) => number) | undefined, player: boolean): SlotSummary[] {
+  return summariesFromSources(readInspectionSources(player), place, player);
 }
 
 function slotPlace(state: GameState, place?: (state: GameState) => number): { ladder?: number } {
@@ -1072,10 +1113,10 @@ export function loadSlot(slot = activeSlot): LoadResult {
  * A live-match record's fixture is this Classic career's own: no structural fixture identity
  * (Classic predates it), its week, its club playing, both clubs in its league.
  */
-function classicOwnsMatch(raw: string, record: { season: number; week: number; homeId: string; awayId: string; competitionId?: string; fixtureId?: string }): boolean {
+function classicOwnsMatch(raw: string, record: { season: number; week: number; homeId: string; awayId: string; competitionId?: string; fixtureId?: string }, decoded?: unknown): boolean {
   if (record.competitionId !== undefined || record.fixtureId !== undefined) return false;
   try {
-    const career = JSON.parse(raw) as { season?: unknown; week?: unknown; clubId?: unknown; league?: { clubs?: unknown } };
+    const career = (decoded ?? JSON.parse(raw)) as { season?: unknown; week?: unknown; clubId?: unknown; league?: { clubs?: unknown } };
     const clubs = Array.isArray(career.league?.clubs) ? career.league!.clubs as unknown[] : [];
     const ids = new Set(clubs.map((c) => (c as { id?: unknown } | null)?.id));
     return record.season === career.season && record.week === career.week
@@ -1091,14 +1132,15 @@ function classicOwnsMatch(raw: string, record: { season: number; week: number; h
  * describe one of the Classic payloads (by checksum); the checkpoint when it is not a
  * Classic career's own fixture. Anything unreadable counts as League data. Read only.
  */
-export function slotHasLeagueData(slot: number): boolean {
+export function slotHasLeagueData(slot: number, known?: { raw: string; source: unknown }): boolean {
   const store = getStore();
   if (!store) return true;
   try {
     const storage = store.storage;
     const careers = [storage.getItem(slotKey(slot)), ...(slot === 1 ? [storage.getItem(LEGACY_SAVE_KEY)] : [])]
       .filter((raw): raw is string => raw !== null);
-    if (careers.some((raw) => !isClassicSave(raw))) return true;
+    const isClassic = (raw: string): boolean => raw === known?.raw ? isClassicSave(known.source) : isClassicSave(raw);
+    if (careers.some((raw) => !isClassic(raw))) return true;
     const metaRaw = storage.getItem(saveMetaKey(slot));
     if (metaRaw !== null) {
       const meta = parseMeta(metaRaw);
@@ -1110,7 +1152,9 @@ export function slotHasLeagueData(slot: number): boolean {
       const matchRaw = where?.getItem(liveMatchKey(slot)) ?? null;
       if (matchRaw === null) continue;
       const record = parseLiveMatch(matchRaw);
-      if (!record || !careers.some((raw) => classicOwnsMatch(raw, record))) return true;
+      if (!record || !careers.some((raw) => raw === known?.raw
+        ? classicOwnsMatch(raw, record, known.source)
+        : classicOwnsMatch(raw, record))) return true;
     }
     return false;
   } catch { return true; }
@@ -1124,9 +1168,15 @@ export function slotHasLeagueData(slot: number): boolean {
  * over and Import passes it by, as main does for an occupied slot. Never throws.
  */
 export function capturePlayerSlot(slot: number): { result: LoadResult; raw: string | null } {
-  const captured = captureSlot(slot);
-  return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.raw) && !slotHasLeagueData(slot)
-    ? { raw: captured.raw, result: { status: 'empty' } }
+  const { result, raw } = capturePlayerSource(slot);
+  return { result, raw };
+}
+
+function capturePlayerSource(slot: number, original?: string | null): InspectedSource {
+  const captured = captureSlotDetailed(slot, original);
+  return captured.result.status === 'ok' && captured.raw !== null && isClassicSave(captured.source)
+    && !slotHasLeagueData(slot, { raw: captured.raw, source: captured.source })
+    ? { ...captured, result: { status: 'empty' } }
     : captured;
 }
 
@@ -1148,11 +1198,18 @@ export function loadCareer(slot = activeSlot): LoadResult {
 /** The status shown when replacing a club and the bytes authorized by that choice
  * come from one read. The writer compares them again after asynchronous setup. */
 export function captureSlot(slot: number): { result: LoadResult; raw: string | null } {
+  const captured = captureSlotDetailed(slot);
+  return { raw: captured.raw, result: captured.result };
+}
+
+function captureSlotDetailed(slot: number, original?: string | null): InspectedSource {
   const store = getStore();
   try {
     if (!store) throw new Error('Storage unavailable');
-    const raw = store.read(slot);
-    return { raw, result: classifySlot(store, slot, raw) };
+    const raw = original === undefined ? store.read(slot) : original;
+    if (raw === null) return { raw, result: { status: 'empty' } };
+    const decoded = decodeSave(raw);
+    return { raw, source: decoded.source, result: classifySlot(store, slot, raw, decoded) };
   } catch {
     return { raw: null, result: { status: 'corrupt', outcome: 'unrecoverable', message: 'Storage could not be read. Your career has been kept.' } };
   }
@@ -1168,9 +1225,8 @@ function recoveryCandidate(state: GameState, loading: boolean): GameState {
   return loading ? reconcileMatchIncome(recovered) : recovered;
 }
 
-function classifySlot(store: LocalSaveStore, slot: number, raw: string | null): LoadResult {
-  if (raw === null) return { status: 'empty' };
-  const res = parseSave(raw);
+function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded: DecodedSave): LoadResult {
+  const res = decoded.result;
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
   if (res.state.competitions?.individualChallenges?.length) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
@@ -1457,6 +1513,10 @@ export interface DeleteSlotTarget {
 
 /** Capture the bytes currently represented by a rendered slot card, without parsing or repairing them. */
 export function captureDeleteSlotTarget(slot: number): DeleteSlotTarget | null {
+  return captureDeleteSnapshot(slot)?.target ?? null;
+}
+
+function captureDeleteSnapshot(slot: number) {
   const store = getStore();
   if (!store) return null;
   const namespace = careerNamespace();
@@ -1464,13 +1524,20 @@ export function captureDeleteSlotTarget(slot: number): DeleteSlotTarget | null {
   try {
     // Settle any pending save metadata so its own flush cannot invalidate this target.
     store.flush();
-    const values = keys.map(key => [key, store.storage.getItem(key)] as const);
+    const values = new Map(keys.map(key => [key, store.storage.getItem(key)] as const));
+    const original = values.get(slotKey(slot)) ?? values.get(LEGACY_SAVE_KEY) ?? null;
     const current = (): boolean => {
       if (getStore() !== store || careerNamespace() !== namespace) return false;
-      try { return values.every(([key, raw]) => store.storage.getItem(key) === raw); }
+      try { return keys.every(key => store.storage.getItem(key) === values.get(key)); }
       catch { return false; }
     };
-    return { slot, current };
+    // The title itself can promote the classified legacy bytes. Update only
+    // those two expected keys, never adopt other pending changes on the slot.
+    const promoted = () => {
+      values.set(slotKey(1), original);
+      values.set(LEGACY_SAVE_KEY, null);
+    };
+    return { target: { slot, current }, original, promoted };
   } catch {
     return null;
   }
