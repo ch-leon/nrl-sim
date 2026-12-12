@@ -38,14 +38,16 @@ async function pickImport(page, raw) {
 // Hold the import between selecting an empty destination and acquiring its
 // writer lock. The other page fills the destination and closes in that gap.
 export async function checkPendingImport(page, report) {
-  const other = await openPair(page, report);
-  await page.evaluate(() => {
-    const request = navigator.locks.request.bind(navigator.locks);
-    navigator.locks.request = async (...args) => {
+  // Install before the page boots. WebKit may collect the temporary
+  // navigator.locks wrapper when the picker opens.
+  await page.addInitScript(() => {
+    const request = LockManager.prototype.request;
+    LockManager.prototype.request = async function (...args) {
       if (args[0].endsWith(':2')) await new Promise(resolve => { window.grantImport = resolve; });
-      return request(...args);
+      return request.apply(this, args);
     };
   });
+  const other = await openPair(page, report);
   const button = await page.locator('[data-nrl-import]').elementHandle();
   await pickImport(page, (await readSlot(page))[0]);
   await page.waitForFunction(() => !!window.grantImport);
@@ -115,10 +117,19 @@ export async function checkCareerTabs(page, report, shot) {
   const proceed = owner.locator('[data-ask-proceed]');
   if (await proceed.isVisible()) await proceed.tap();
   await owner.locator('.nrl-mo-controls').waitFor({ timeout: 60_000 });
-  await owner.waitForFunction(() => !!localStorage.getItem('nrl-live-match-1'));
-  const held = JSON.parse((await readSlot(owner))[1]);
+  await owner.waitForFunction(() => document.querySelector('[data-restart-lane="middle"]')
+    || window.__nrlGame.scene.getScene('Match').playback.tick >= 25);
+  const middle = owner.locator('[data-restart-lane="middle"]');
+  if (await middle.isVisible()) await middle.tap();
+  await owner.waitForFunction(() => window.__nrlGame.scene.getScene('Match').playback.tick >= 25);
+  const tick = await owner.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.tick);
+  // A real navigation dispatches a trusted pagehide even when the automated
+  // browser would destroy a closed tab without sending a final event.
+  await owner.goto('about:blank');
   await owner.close();
   await page.bringToFront();
+  const held = JSON.parse((await readSlot(page))[1]);
+  assert.ok(held.tick >= tick, `Navigation lost match progress (${tick} → ${held.tick})`);
   await page.locator(slotOne).tap();
   await page.locator('.nrl-mo-controls').waitFor({ timeout: 60_000 });
   assert.equal(await page.evaluate(() => window.__nrlState().clubName), 'First Club');
@@ -127,5 +138,8 @@ export async function checkCareerTabs(page, report, shot) {
     assert.notEqual(held[key], undefined);
     assert.equal(resumed[key], held[key], `Retry changed the parked match's ${key}`);
   }
+  const progress = await page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.tick);
+  assert.ok(progress >= held.tick, `Retry restarted the match (${held.tick} → ${progress})`);
   report.fixtureId = held.fixtureId;
+  report.ticks = { beforeNavigation: tick, saved: held.tick, resumed: progress };
 }

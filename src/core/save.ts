@@ -1455,15 +1455,18 @@ export function retireClassicSaves(): boolean {
 }
 
 /** Title-only variant that never edits a slot without its immediate writer lock. */
-export async function retireClassicSavesForPlayer(): Promise<boolean> {
+export async function retireClassicSavesForPlayer(current: () => boolean = () => true): Promise<boolean> {
   let notice = false;
-  // Avoid requesting three locks on ordinary League-only installs. This list is
-  // only a candidate filter; the archive helper re-reads the slot under its lock.
-  for (const slot of classicSlots()) {
-    const result = await withSlotWriter(slot, careerNamespace(), () => {
-      const storage = getStore()?.storage;
-      return storage ? retireClassicNoticeForSlot(storage, slot) : false;
-    });
+  const storage = getStore()?.storage;
+  if (!storage) return false;
+  // A legacy Classic can be hidden behind a numbered League career. Scan
+  // every source, then re-read any candidates under their slot lock.
+  for (let slot = 1; slot <= SLOT_COUNT; slot++) {
+    try {
+      if (!careerKeysForSlot(slot).some(key => isClassicSave(storage.getItem(key)))) continue;
+    } catch { continue; }
+    const result = await withSlotWriter(slot, careerNamespace(), () =>
+      current() && storage === getStore()?.storage && retireClassicNoticeForSlot(storage, slot));
     const retired = 'value' in result && result.value;
     notice = notice || retired;
   }
@@ -2031,16 +2034,24 @@ export function enableAutosave(page: PageEvents = {
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
   registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) save(getState()); }, { trials: true });
-  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') saveIfDifferent(); };
   let releasedForPagehide = false;
-  const onPagehide = (event?: PageTransition): void => {
+  // Browsers differ in the order of window listeners at pagehide. Checkpoint
+  // the match and career in one callback while this page still owns the slot.
+  const checkpoint = (): void => {
+    if (releasedForPagehide) return;
+    try { bus.emit('match:save-progress', undefined); }
+    catch (error) { console.warn('nrl-sim: could not save match progress', error); }
     saveIfDifferent();
-    flushSaveMeta();
-    if (event?.isTrusted) {
-      // MatchScene's capture-phase listener saves the live match before this
-      // target-phase handler. Release synchronously; no unload callback is awaited.
-      releaseAllSlotWriterLeases();
-      releasedForPagehide = true;
+  };
+  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') checkpoint(); };
+  const onPagehide = (event?: PageTransition): void => {
+    try { checkpoint(); }
+    finally {
+      flushSaveMeta();
+      if (event?.isTrusted) {
+        releaseAllSlotWriterLeases();
+        releasedForPagehide = true;
+      }
     }
   };
   const onPageshow = (event?: PageTransition): void => {

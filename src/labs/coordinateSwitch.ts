@@ -1,17 +1,15 @@
 import { SLOT_COUNT } from '../core/save';
-import { browserStorage, careerNamespace } from '../core/storage/local';
-import { readLabs, releaseBuild } from './flags';
-import { DEV_TEST_PREFIX, LABS_KEY } from '../core/storageKeys';
+import { careerNamespace } from '../core/storage/local';
+import { currentTestCareer, releaseBuild, testCareer } from './flags';
+import { DEV_TEST_PREFIX } from '../core/storageKeys';
 import { canWriteSlot, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
 import type { SwitchResult } from './devCareer';
 
 // A title left open across a developer switch still has the old namespace.
 export function currentCareerMode(): boolean {
   if (releaseBuild()) return true;
-  try {
-    const marker = readLabs(browserStorage()?.getItem(LABS_KEY)).testCareer;
-    return !!marker === (careerNamespace() === DEV_TEST_PREFIX);
-  } catch { return false; }
+  const marker = testCareer();
+  return !!marker === (careerNamespace() === DEV_TEST_PREFIX) && currentTestCareer(marker ?? undefined);
 }
 
 // A developer switch snapshots, restores or clears every slot. Take the

@@ -8,10 +8,16 @@ export async function checkWriterBoundaries(page, report) {
     stdin: { resolveDir: process.cwd(), contents: `
       export * from './src/core/storage/writerSession';
       export * from './src/core/storageKeys';
-      export { LocalSaveStore } from './src/core/storage/local';
-      export { checksumOf, metaFor } from './src/core/storage/meta';
+      export { __setStorage, deleteSlotForPlayer, flushSaveMeta, installImportedSave } from './src/core/save';
+      export { checksumOf } from './src/core/storage/meta';
+      export { leagueSlotState } from './tests/helpers/leagueSlot';
     ` },
-    bundle: true, write: false, format: 'iife', globalName: 'writer',
+    bundle: true, write: false, format: 'iife', globalName: 'writer', define: { 'import.meta.env': '{}', 'import.meta.url': 'location.href' },
+    // No match is simulated here. Resolve Vite's worker URL as an inert asset
+    // for esbuild, keeping the actual save and recovery functions in the test.
+    plugins: [{ name: 'worker-url', setup(builder) {
+      builder.onResolve({ filter: /\?worker&url$/ }, () => ({ path: 'data:text/javascript,export default "about:blank"' }));
+    } }],
   });
   const url = 'https://career.test/';
   await page.context().route(url, route => route.fulfill({ contentType: 'text/html', body: '<title>Storage test</title>' }));
@@ -22,13 +28,14 @@ export async function checkWriterBoundaries(page, report) {
   await other.waitForLoadState();
   for (const tab of [page, other]) {
     await tab.addScriptTag({ content: outputFiles[0].text });
-    await tab.evaluate(() => {
-      const store = new writer.LocalSaveStore(localStorage, 3);
-      window.commit = club => {
-        const raw = JSON.stringify({ clubName: club });
-        store.write(2, raw, writer.metaFor(raw, null, club), club, true);
-        store.flush();
-      };
+    await tab.evaluate(async () => {
+      const inputs = {};
+      for (const club of ['base', 'next', 'peer']) {
+        const state = await writer.leagueSlotState(club);
+        const match = { season: 1, week: 1, round: 1, homeId: club, awayId: 'rival', seed: 7, calls: [], tick: 47 };
+        inputs[club] = JSON.stringify({ ...state, nrlLiveMatch: match });
+      }
+      window.commit = club => writer.installImportedSave(inputs[club], 2).ok;
     });
   }
   report.evidence = 'production-storage';
@@ -41,28 +48,29 @@ export async function checkWriterBoundaries(page, report) {
         const raw = localStorage.getItem(key);
         const meta = JSON.parse(localStorage.getItem(writer.saveMetaKey(slot)));
         return {
-          club: JSON.parse(raw)?.clubName ?? null, match: localStorage.getItem(writer.liveMatchKey(slot)),
+          club: JSON.parse(raw)?.clubName ?? null, match: JSON.parse(localStorage.getItem(writer.liveMatchKey(slot)))?.homeId ?? null,
           metadata: raw ? meta?.checksum === writer.checksumOf(raw) : meta === null,
           recovery: localStorage.getItem(recovery),
         };
       };
       if (await writer.acquireSlotWriterSession(slot, null) !== 'acquired') throw Error('Owner failed to open');
-      window.commit('base');
+      writer.__setStorage(null);
+      if (!window.commit('base')) throw Error('Setup import failed');
+      writer.flushSaveMeta(); // Finish seeding before switching to the instrumented store.
       localStorage.setItem(recovery, '["older"]');
       const original = localStorage.getItem(key);
-      const next = JSON.stringify({ clubName: 'next' });
       let attempt;
       const compete = () => {
         if (attempt) throw Error('Unexpected second injection');
         attempt = window.peer.writer.withSlotWriter(slot, null, () => window.peer.commit('peer'));
       };
-      const store = new writer.LocalSaveStore({
+      writer.__setStorage({
         getItem: k => localStorage.getItem(k),
         setItem(k, value) {
           if (k === key) {
-            if (operation === 'save' && value === next) compete();
+            if (operation === 'save' && value !== original) compete();
             // Force verified readback to fail, then compete exactly as the original is restored.
-            if (operation === 'rollback' && value === next) value = '{truncated';
+            if (operation === 'rollback' && value !== original) value = '{truncated';
             if (operation === 'rollback' && value === original) compete();
           }
           localStorage.setItem(k, value);
@@ -71,19 +79,11 @@ export async function checkWriterBoundaries(page, report) {
           if (k === key && operation === 'delete') compete();
           localStorage.removeItem(k);
         },
-      }, 3);
-      const owns = () => writer.canWriteSlot(slot, null);
+      });
       if (operation === 'delete') {
-        if (!owns() || store.read(slot) !== original) throw Error('Lost deletion target');
-        store.remove(slot);
-        store.removeLiveMatch(slot);
-      } else {
-        try {
-          store.write(slot, next, writer.metaFor(next, null, 'owner'), 'next', true, owns, original);
-          if (operation === 'rollback') throw Error('Readback should have failed');
-        } catch (error) {
-          if (operation !== 'rollback' || !String(error).includes('Settled career was not stored')) throw error;
-        }
+        await writer.deleteSlotForPlayer(slot);
+      } else if (window.commit('next') !== (operation === 'save')) {
+        throw Error('Unexpected verified import result');
       }
       const blocked = (await attempt)?.status;
       const before = read();
@@ -92,12 +92,13 @@ export async function checkWriterBoundaries(page, report) {
       // new user action. The actual game requests always use ifAvailable.
       await navigator.locks.request(writer.slotWriterLockName(slot, null), () => {});
       const retry = await window.peer.writer.withSlotWriter(slot, null, () => window.peer.commit('peer'));
-      return { blocked, before, retried: retry.status, after: read() };
+      return { blocked, before, retried: retry.status, committed: retry.value, after: read() };
     }, operation);
     const pair = club => ({ club, match: club, metadata: true, recovery: '["older"]' });
     assert.equal(result.blocked, 'busy', operation);
     assert.deepEqual(result.before, pair({ save: 'next', rollback: 'base', delete: null }[operation]), operation);
     assert.equal(result.retried, 'acquired', operation);
+    assert.equal(result.committed, true, operation);
     assert.deepEqual(result.after, pair('peer'), operation);
   }
   await other.close();

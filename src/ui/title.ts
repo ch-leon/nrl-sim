@@ -1214,7 +1214,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
-    if (slotWriterLocksSupported()) void retireClassicSavesForPlayer().then(renderTitle, () => renderTitle(false));
+    if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
     else renderTitle(retireClassicSaves());
 
     root.appendChild(overlay);

@@ -206,9 +206,16 @@ describe('enableAutosave (QA finding 21)', () => {
       if (key === slotKey(1) || key === saveMetaKey(1)) owned.push(canWriteSlot(1, null));
       setItem(key, value);
     };
-    setState({ money: 654_321 });
-    page.fire('pagehide', { isTrusted: true });
-    expect(owned).toEqual([true, true]);
+    const stop = bus.on('match:save-progress', () => {
+      expect(owned).toHaveLength(0);
+      owned.push(canWriteSlot(1, null));
+    });
+    try {
+      setState({ money: 654_321 });
+      page.fire('pagehide', { isTrusted: true });
+      page.fire('visibilitychange');
+    } finally { stop(); }
+    expect(owned).toEqual([true, true, true]);
     expect(JSON.parse(store.get(slotKey(1))!).money).toBe(654_321);
     expect(canWriteSlot(1, null)).toBe(false);
     page.fire('pageshow', { persisted: false });

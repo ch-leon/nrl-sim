@@ -31,6 +31,7 @@ import { startTutorial } from '../ui/tutorial';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
 import { careerNamespace } from '../core/storage/local';
+import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
@@ -1163,22 +1164,22 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
       status.textContent = '';
       actions.replaceChildren(button('Export', () => downloadRetiredClassicSave(archive), outline),
         button('Delete', () => {
-          actions.replaceChildren(button('Delete permanently', () => {
-            void withSlotWriter(archive.slot, careerNamespace(), () => deleteRetiredClassicSave(archive)).then((lease) => {
-              if (lease.status === 'acquired' || lease.status === 'unsupported') {
-                if (lease.value) {
-                  renderRetiredSaves(section, onDelete);
-                  onDelete?.();
-                  return;
-                }
-              } else if (lease.status === 'busy') {
-                status.textContent = 'This slot is open in another tab. Close the other tab, then retry.';
-                return;
-              }
-              showActions();
-              status.textContent = 'Could not delete this save. Try again.';
-            });
-          }, outline), button('Cancel', showActions, outline));
+          const confirm = button('Delete permanently', async () => {
+            confirm.disabled = true;
+            const result = await withSlotWriter(archive.slot, careerNamespace(), () =>
+              confirm.isConnected && currentCareerMode() && deleteRetiredClassicSave(archive));
+            if (!confirm.isConnected) return;
+            if ('value' in result && result.value) {
+              renderRetiredSaves(section, onDelete);
+              onDelete?.();
+              return;
+            }
+            showActions();
+            status.textContent = result.status === 'busy'
+              ? 'This slot is open in another tab. Close the other tab, then retry.'
+              : 'Could not delete this save. Try again.';
+          }, outline);
+          actions.replaceChildren(confirm, button('Cancel', showActions, outline));
         }, outline));
     };
     showActions();

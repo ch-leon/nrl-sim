@@ -659,8 +659,7 @@ export class MatchScene extends Phaser.Scene {
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
       setFullTimeExit(() => this.exitToGrounds());
       // A phone may kill the app in the background: keep where the match is (#73).
-      document.addEventListener('visibilitychange', this.onHidden);
-      window.addEventListener('pagehide', this.onHidden, true);
+      bus.on('match:save-progress', this.saveProgress);
     }
   }
 
@@ -1898,14 +1897,13 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /** The app is going to the background: a live match records where it is (#73). */
-  private onHidden = (e: Event): void => {
-    if ((e.type === 'pagehide' || document.visibilityState === 'hidden') && this.playback instanceof LivePlayback) this.playback.saveProgress();
+  private saveProgress = (): void => {
+    if (this.playback instanceof LivePlayback) this.playback.saveProgress();
   };
 
   private teardown(): void {
     this.buildToken++;
-    document.removeEventListener('visibilitychange', this.onHidden);
-    window.removeEventListener('pagehide', this.onHidden, true);
+    bus.off('match:save-progress', this.saveProgress);
     this.scale.off('resize', this.onResize);
     if (this.built) this.camController.destroy();
     bus.off('match:finished', this.onFinished);

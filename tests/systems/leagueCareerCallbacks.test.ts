@@ -15,6 +15,8 @@ import * as rivalRound from '../../src/systems/rivalRound';
 import * as jobs from '../../src/systems/matchJobs';
 import type { MatchResult } from '../../src/sim/events';
 import { bus, type Events } from '../../src/core/events';
+import { installLocks } from '../helpers/writerLocks';
+import { acquireSlotWriterSession, slotWriterLockName } from '../../src/core/storage/writerSession';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
@@ -205,14 +207,17 @@ describe('async result ownership across fresh careers', () => {
     expect(attempted).not.toHaveBeenCalled();
   });
 
-  it('a settled League week is saved while another tab holds a save lock (#819: normal play takes no lock)', () => {
+  it('saves a settled week synchronously under its existing session despite unrelated and obsolete locks', async () => {
+    const { held, request } = installLocks();
+    held.add('nrl-sim-save-lock');
+    held.add(slotWriterLockName(1, null));
+    expect(await acquireSlotWriterSession(1, DEV_TEST_PREFIX)).toBe('acquired');
     const {bytes, original} = startLeagueMatch();
-    // What an older build of this PR left behind: a held cross-tab lease and a busy Web Lock.
+    // Obsolete origin-wide leases cannot block this slot's settlement.
     const lease = JSON.stringify({token: 'other-tab', expires: Date.now() + 60_000});
     bytes.set('nrl-sim-save-lock', lease);
     bytes.set(DEV_TEST_PREFIX + 'nrl-sim-save-lock', lease);
-    const request = vi.fn(() => new Promise<never>(() => {}));
-    vi.stubGlobal('navigator', {locks: {request}});
+    request.mockClear();
     const matches: Events['match:started'][] = [];
     bus.on('match:started', value => { matches.push(value); });
     registerPlayerMatchSystem();
@@ -228,6 +233,7 @@ describe('async result ownership across fresh careers', () => {
     expect(saveIfChanged(getState())).toBe(true);
     expect(request).not.toHaveBeenCalled();
     expect(bytes.get('nrl-sim-save-lock')).toBe(lease);
+    expect(bytes.get(DEV_TEST_PREFIX + 'nrl-sim-save-lock')).toBe(lease);
   });
 
   it('holds a settled watched week for storage retry without overwriting its checkpoint or starting another match', async () => {
