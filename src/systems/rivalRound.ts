@@ -17,6 +17,7 @@ import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { awayPlayerIds } from './playerAssignments';
+import { kickoffSquad } from './kickoffFitness';
 import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
@@ -55,16 +56,18 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
-/** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
-export function playerRivalContext(
-  state: Pick<GameState, 'clubId' | 'clubName' | 'settings' | 'recentPlans' | 'lineup' | 'squad' | 'competitions' | 'season'>,
-  playerRoster?: readonly StyleEntry[],
-): RivalPlanContext {
+// Scouting runs before recovery. Matchday supplies its actual, already healed roster.
+export function kickoffRoster(state: GameState) {
   const away = awayPlayerIds(state);
-  const roster = playerRoster ?? (state.squad.some(p => isSelectable(p,away))
-    ? teamSheetFromSquad(state.squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS,
-      resolveLineup(state.lineup ?? autoPick(state.squad), state.squad,away),away).roster ?? []
-    : []);
+  const squad = kickoffSquad(state);
+  if (!squad.some(p => isSelectable(p, away))) return [];
+  const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
+  return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away).roster ?? [];
+}
+
+/** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
+export function playerRivalContext(state: GameState, playerRoster?: readonly StyleEntry[]): RivalPlanContext {
+  const roster = playerRoster ?? kickoffRoster(state);
   return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster };
 }
 
