@@ -87,7 +87,15 @@ function installBrowserBack(): void {
     }
   };
   window.addEventListener('hashchange', (event) => {
-    if (new URL(event.oldURL).hash !== marker) return;
+    if (new URL(event.oldURL).hash !== marker) {
+      // Forward into a marker entry with nothing open: step back off it once,
+      // without the empty-screen branch below issuing a second Back.
+      if (marked() && !retiring && !topAction()) {
+        retiring = true;
+        history.back();
+      }
+      return;
+    }
     // A tap on Close already did the work. A new sheet may have opened since.
     if (!retiring && !closeTopMost()) {
       // A reload may have restored the marker over an empty title screen.

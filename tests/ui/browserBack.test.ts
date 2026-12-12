@@ -36,3 +36,26 @@ it('reuses a restored entry and keeps a sheet opened during history cleanup', as
     vi.unstubAllGlobals();
   }
 });
+
+it('steps back off an inactive marker reached with Forward, only once', () => {
+  stubDocument();
+  const win = Object.assign(new EventTarget(), { location: new URL('https://game.test/') });
+  const move = (hash: string) => {
+    const oldURL = win.location.href;
+    win.location.hash = hash;
+    win.dispatchEvent(Object.assign(new Event('hashchange'), { oldURL }));
+  };
+  const history = { back: vi.fn() };
+  vi.stubGlobal('history', history);
+  vi.stubGlobal('window', win);
+  try {
+    installBack();
+    move('#nrl-back');
+    expect(history.back).toHaveBeenCalledOnce();
+    move('');
+    expect(history.back).toHaveBeenCalledOnce();
+    expect(win.location.hash).toBe('');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
