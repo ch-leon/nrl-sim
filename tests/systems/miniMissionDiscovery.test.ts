@@ -183,6 +183,27 @@ describe('discovery protection', () => {
     expect(migrateState(noReceipt).ok).toBe(false);
   });
 
+  it.each([0,1])('rejects a current-season discovery with only %i saved sheets', async count => {
+    const offered = await draw();
+    const accepted = accept();
+    start(ezra().id);
+    playSlot();
+    const progressed = reload();
+    while (getState().week <= 12) playSlot();
+    const completed = reload();
+    expect(completed.miniMissions.results[0].phase).toBe('complete');
+    for (const state of [offered, accepted, progressed, completed]) {
+      expect(state.miniMissions.sheets).toHaveLength(2);
+      const damaged = clone(state);
+      const m = damaged.miniMissions;
+      m.sheets = m.sheets.slice(2 - count);
+      expect(validMiniMissions(damaged)).toBe(false);
+      expect(migrateState(clone(damaged)).ok).toBe(false);
+      Object.assign((m.invitation ?? m.active ?? m.results[0]).terms, {slot:7});
+      expect(migrateState(damaged).ok).toBe(false);
+    }
+  });
+
   it('checks the slot, incumbent and bench against only the sheets retained from the offer', async () => {
     const offered = await draw();
     const accepted = accept();

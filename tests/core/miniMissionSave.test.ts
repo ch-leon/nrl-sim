@@ -12,6 +12,7 @@ import { cardById } from '../../src/data/events';
 import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -34,6 +35,8 @@ let sample: GameState;
 async function career(): Promise<GameState> {
   if (!sample) {
     await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
+    const rhys = getState().squad.find(p => p.catalogueId === 'v1-local-157')!;
+    commitLineup(placeAt(getState().lineup, {kind:'bench', index:0}, rhys.id));
     for (let i = 0; i < 8; i++) playSlot();
     sample = clone(getState());
     sample.eventDeck.pending = [];
@@ -54,11 +57,18 @@ function terms(s: GameState, offeredAt = now(s)): MiniMissionTerms {
     people: [person(ezra!), person(incumbent!)], profile: 'forwards', slot: 7 };
 }
 
+// A specialist can arrive in Week 1, before the first regular team sheet.
+function coach(s: GameState, week: number): MiniMissionTerms {
+  const eventId = `specialistCoach-s${s.season}w${week}`;
+  return { ruleVersion: 1, kind: 'specialistCoach', clubId: s.clubId, season: s.season, eventId,
+    runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 8000, people: [person(s.squad.find(p => p.age <= 21)!)] };
+}
+
 function invite(s: GameState, t = terms(s)): GameState {
   const offeredAt = now(s);
   s.eventDeck.pending = [{ id: t.eventId, cardId: t.kind, season: s.season, week: s.week - 1,
     expiresAt: offeredAt + 2, subjectId: t.people[0]!.id, subjectName: t.people[0]!.name }];
-  s.miniMissions = { ...empty(s.season), results: s.miniMissions.results,
+  s.miniMissions = { ...empty(s.season), sheets: s.miniMissions.sheets, results: s.miniMissions.results,
     offered: [t.kind], lastOfferedAt: offeredAt, invitation: { terms: t, offeredAt } };
   return s;
 }
@@ -74,7 +84,7 @@ function started(s: GameState): GameState {
   const acceptedAt = first!.slot! - 1;
   const t = terms(s, acceptedAt);
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt,
-    sheets: sheets(s, [first!, second!]),
+    sheets: s.miniMissions.sheets,
     active: { terms: t, acceptedAt, phase: 'active', won: 1, used: 2,
       log: [first!, second!].map((f, i) => ({ slot: f.slot!, key: JSON.stringify([t.runKey, f.competitionId, f.id]),
         proof: i ? 'miss' : 'start', reason: i ? 'Bench' : 'Started at prop' })) } };
@@ -91,7 +101,7 @@ function earned(s: GameState): GameState {
   const log = games(s).slice(-3).map((f, i) => ({ slot: f.slot!, key: JSON.stringify([runKey, f.competitionId, f.id]),
     proof: proofs[i]!, reason: proofs[i]! }));
   const acceptedAt = log[0]!.slot - 1;
-  s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt,
+  s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt, sheets: s.miniMissions.sheets,
     results: [{ terms: t, acceptedAt, phase: 'complete', won: 3, used: 3, log, closedAt: now(s), reason: 'Started', reviewed: false }],
     choices: [{ kind: 'curfew', runKey, playerId: subject.id, expiresAt: now(s) + 1 }] };
   return s;
@@ -186,11 +196,6 @@ describe('mini mission save boundary (#1353)', () => {
     expect(closed.miniMissions).toEqual(empty(closed.season));
     // The migrated roster has no eligible discovery. Use its own players for
     // both the old result and the next year's first offer.
-    const coach = (s: GameState, week: number): MiniMissionTerms => {
-      const eventId = `specialistCoach-s${s.season}w${week}`;
-      return { ruleVersion: 1, kind: 'specialistCoach', clubId: s.clubId, season: s.season, eventId,
-        runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 8000, people: [person(s.squad.find(p => p.age <= 21)!)] };
-    };
     const t = coach(closed, 8);
     closed.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
       results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Abandoned', reviewed: false }] };
@@ -286,7 +291,7 @@ describe('mini mission save boundary (#1353)', () => {
     expect(validMiniMissions(s)).toBe(false);
   });
 
-  it('allows the second answer date, including a decision first drawn in week one', async () => {
+  it('allows the second answer date with a later sheet on file', async () => {
     const s = invite(await career());
     const e = s.eventDeck.pending[0]!;
     e.week--;
@@ -294,11 +299,18 @@ describe('mini mission save boundary (#1353)', () => {
     s.miniMissions.lastOfferedAt = --s.miniMissions.invitation!.offeredAt;
     rekey(s, 'unhappyTalk-s1w7');
     roundTrip(s);
-    const active = started(await career());
-    rekey(active, 'unhappyTalk-s1w1');
-    active.miniMissions.lastOfferedAt = 1;
-    active.miniMissions.active!.acceptedAt = 2;
-    roundTrip(active);
+  });
+
+  it('allows the second answer date on a week-one decision before any League games', async () => {
+    await leagueCareer(51);
+    playSlot();
+    playSlot();
+    const s = clone(getState());
+    const t = coach(s, 1);
+    s.miniMissions = { ...s.miniMissions, offered: [t.kind], lastOfferedAt: 1,
+      active: { terms: t, acceptedAt: 2, phase: 'active', won: 0, used: 0, log: [] } };
+    expect(s.miniMissions.sheets).toEqual([]);
+    roundTrip(s);
   });
 
   it('keeps a completed run with an unclaimed, timed curfew choice', async () => {
@@ -327,12 +339,12 @@ describe('mini mission save boundary (#1353)', () => {
   it('orders completed stories by offer, allowing a new decline on the closing date', async () => {
     const s = earned(await career());
     const m = s.miniMissions;
-    m.results.push({ terms: terms(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
+    m.results.push({ terms: coach(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
       log: [], reason: 'Abandoned', reviewed: true });
-    m.offered = ['unhappyTalk', 'missedCurfew', 'homesick'];
+    m.offered = ['specialistCoach', 'missedCurfew', 'homesick'];
     m.lastOfferedAt = now(s);
     roundTrip(s);
-    m.offered = ['missedCurfew', 'unhappyTalk', 'homesick'];
+    m.offered = ['missedCurfew', 'specialistCoach', 'homesick'];
     expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
   });
 

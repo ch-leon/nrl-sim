@@ -86,7 +86,7 @@ async function ready(kind?: MiniMissionKind, week = 1) {
     miniMissions: { ...s.miniMissions, eligibleDrawsPassed: 2 } });
   return getState();
 }
-async function offered(kind: MiniMissionKind = 'unhappyTalk', week = 1) {
+async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' ? 6 : 1) {
   await ready(kind, week);
   stories(kind);
   playSlot();
@@ -219,10 +219,10 @@ describe('invitation ownership and ordinary choices', () => {
   });
 
   it('persists a staged invitation only on settlement and drops it atomically when the default fires', async () => {
-    await ready('unhappyTalk');
+    const draw = await ready('unhappyTalk', 6);
     stories('unhappyTalk');
     registerTickHook('observe-draw',59, () => {
-      if (getState().week === 1) {
+      if (getState().week === draw.week) {
         expect(getState().eventDeck.pending.some(p => p.cardId === 'unhappyTalk')).toBe(true);
         expect(getState().miniMissions.invitation).toBeNull();
       }
@@ -387,7 +387,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('refuses a held interval and a parked match, even without a camp', async () => {
-    const s = await offered('unhappyTalk',4);
+    const s = await offered('unhappyTalk', 8);
     const preview = capture();
     let hold: WeekRelease | undefined;
     registerTickHook('interrupt',0,ctx => { hold = ctx.hold!(); });
@@ -428,7 +428,7 @@ describe('one candidate snapshot', () => {
 
   it('projects the future division draw and keeps a concurrent away job with a different player', async () => {
     await discoveryCareer();
-    while (getState().week < 5) playSlot();
+    while (getState().week < 8) playSlot();
     const s = getState();
     stories('unhappyTalk');
     const player = s.squad[1];
@@ -501,7 +501,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('rechecks a current walkover for the quote and refuses a doomed three-start offer', async () => {
-    const s = await offered('unhappyTalk',4);
+    const s = await offered('unhappyTalk', 8);
     const quote = capture();
     const remaining = regularMiniMissionGames(s).filter(f => f.slot! >= s.week).sort((a,b) => a.slot! - b.slot!);
     expect(quote.dates[0].week).toBe(s.week);
@@ -518,9 +518,9 @@ describe('one candidate snapshot', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
-  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed start', async kind => {
-    // Test-only story terms allow an early draw before either registration deadline.
-    const s = await offered('unhappyTalk',kind === 'camp' ? 3 : 4);
+  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed bench appearance', async kind => {
+    // The specialist can arrive before the camp and challenge deadlines.
+    const s = await offered('specialistCoach',kind === 'camp' ? 3 : 4);
     const participantId = s.squad[1].id;
     const other = s.squad[0].id;
     const week = s.week + 1;
@@ -547,10 +547,10 @@ describe('one candidate snapshot', () => {
 
     expect(confirmMiniMission(before).ok).toBe(true);
     const active = getState();
-    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Give me three games.*Week [56]/)};
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Two weeks on the stairs.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
     if (kind === 'camp') {
-      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Give me three games/);
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Two weeks on the stairs/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
     } else {
       expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
@@ -568,7 +568,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('blocks a new away job only for a required player on a projected date', async () => {
-    const s = await offered('unhappyTalk', 4);
+    const s = await offered('unhappyTalk', 8);
     expect(confirmMiniMission(capture()).ok).toBe(true);
     const state = getState();
     expect(missionPlayerBlock(state, 'roundabout', s.squad[1])).toMatchObject({ reason: 'booked', week: state.week });
