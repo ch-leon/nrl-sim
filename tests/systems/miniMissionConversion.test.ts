@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { migrateState } from '../../src/core/save';
+import { migrateState, saveIfChanged } from '../../src/core/save';
+import { careerActionClock } from '../../src/core/season';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { overallRating, shownStats } from '../../src/data/player';
 import { traitLevel } from '../../src/data/traits';
 import { cardById } from '../../src/data/events';
+import { renewedAgreement } from '../../src/systems/cap';
+import { renewEarly } from '../../src/systems/contracts';
 import { chooseEvent, rivalStars } from '../../src/systems/events';
 import { autoPick, effectiveRating, positionFit, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
@@ -22,7 +25,7 @@ import { playerRivalContext } from '../../src/systems/rivalRound';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { accept, active, draw, event, game, hunter, hunterId, mick, mickId, nextGame, quote, reload, start } from '../helpers/miniMissionConversion';
+import { accept, active, draw, event, game, hunter, hunterId, mick, mickId, nextGame, opening, quote, reload, start } from '../helpers/miniMissionConversion';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -381,6 +384,55 @@ describe('role proof on the player', () => {
     Reflect.deleteProperty(old,'miniMissions');
     expect(migrateState(old).ok).toBe(false);
   });
+
+  it.each([false,true])('reloads a renewal at next-season choice with an existing promise of %s', async queued => {
+    const initial = await opening();
+    const id = hunterId();
+    const candidate = initial.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id)!;
+    expect(candidate.deal).toMatchObject({startSeason:1,endSeason:1});
+    if (queued) candidate.deal = renewedAgreement(candidate.deal,1,15900);
+    playSlot();
+    reload();
+    const signed = accept();
+    const key = signed.miniMissions.active!.terms.runKey;
+    if (queued) {
+      start(id,'second-row');
+      game();
+      start(id,'prop');
+      game();
+      game();
+    } else {
+      const stop = captureMiniMissionAbandon(key);
+      if (!stop.ok) throw Error(stop.message);
+      expect(confirmMiniMission(stop.preview).ok).toBe(true);
+    }
+    while (getState().competitions!.leagueCareer!.phase === 'active') playSlot();
+    const planning = reload();
+    expect(planning.season).toBe(1);
+    expect(careerActionClock(planning)).toMatchObject({phase:'next-season-choice',season:2});
+    expect(renewEarly(planning,id)).toEqual({ok:true});
+    const renewed = getState();
+    const deal = hunter(renewed).deal!;
+    expect(deal).toMatchObject({startSeason:2,endSeason:2});
+    if (queued) expect(deal).toMatchObject({salary:15900,renewal:{startSeason:3,endSeason:3}});
+    else expect(deal.renewal).toBeUndefined();
+    expect(validMiniMissions(renewed)).toBe(true);
+    expect(saveIfChanged(renewed,true)).toBe(true);
+    const saved = reload();
+    expect(saved.season).toBe(1);
+    expect(hunter(saved).deal).toEqual(deal);
+    expect(hunter(saved).clubHistory).toEqual(hunter(planning).clubHistory);
+    expect(saved.miniMissions.results.find(r => r.terms.runKey === key)?.phase).toBe(queued ? 'complete' : 'ended');
+    if (queued) {
+      for (const state of [planning,saved]) {
+        const altered = clone(state);
+        const t = altered.miniMissions.results.find(r => r.terms.runKey === key)!.terms;
+        if (t.kind !== 'rivalUnsettled') throw Error('Expected transfer');
+        t.deal.renewal!.salary++;
+        expect(migrateState(altered).ok).toBe(false);
+      }
+    }
+  },20000);
 
   it('keeps a dated role through decline, retirement and annual entry after the original starters have gone', async () => {
     const s = await completed();

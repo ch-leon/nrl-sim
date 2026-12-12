@@ -3,7 +3,7 @@
 import { EVENTS } from '../../config';
 import { competitionFixtureId, type CompetitionFixture } from '../../data/competition';
 import type { GameState, Player } from '../../core/state';
-import { elapsedInterval } from '../../core/season';
+import { careerActionClock, elapsedInterval } from '../../core/season';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import type { RetiredPlayerRecord } from '../../data/playerCareer';
 import { POSITION_GROUPS, POSITIONS, shownStats } from '../../data/player';
@@ -11,6 +11,7 @@ import { TRAITS, hasTrait, traitLevel } from '../../data/traits';
 import { validLessonPlay } from './evidence';
 import { LESSON_FEE, lessonPair } from './mentoring';
 import { BENCH } from '../../match/league/bench';
+import { normaliseContractForAction } from '../cap';
 import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
@@ -294,12 +295,14 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
           || !archivedPropFixture(s,f.season,f.week,f.fixtureId,t.rivalId)) return false;
       }
     }
-    // A later renewal is legitimate. Only the still-current agreement can be
-    // compared with the signed contract, never a replacement after a move.
-    if (!spell.end && s.season === t.season) {
-      const deal = 'deal' in player && player.deal;
-      if (!deal || deal.salary !== t.deal.salary || deal.startSeason !== t.deal.startSeason
-        || deal.endSeason !== t.deal.endSeason || t.deal.renewal && canonicalLeagueJson(deal.renewal) !== canonicalLeagueJson(t.deal.renewal)) return false;
+    // Contracts can promote a queued term before annual entry. Check any
+    // promise the transfer still covers on that same management date.
+    const clock = careerActionClock(s);
+    const promised: ConversionTerms['deal'] | undefined = clock.season <= t.deal.endSeason ? t.deal : t.deal.renewal;
+    if (!spell.end && promised && clock.season <= promised.endSeason) {
+      const deal = 'deal' in player && normaliseContractForAction(player,clock).deal;
+      if (!deal || deal.salary !== promised.salary || deal.startSeason !== promised.startSeason
+        || deal.endSeason !== promised.endSeason || promised.renewal && canonicalLeagueJson(deal.renewal) !== canonicalLeagueJson(promised.renewal)) return false;
     }
     if ((r.phase === 'complete') !== (player.learnedProp?.runKey === t.runKey)) return false;
   }

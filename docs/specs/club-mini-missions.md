@@ -133,7 +133,7 @@ A personal point or drill that would use up part of the reward shows the smaller
 
 In the [Australian career test](../../tests/systems/miniMissionConversion.test.ts), Hunter Vaitohi signs for $15,200. As a lock learning prop his 41.75 average at 92% fit is 38.41, shown as **38**. After the second prop start, Strength 50, Stamina 41, Speed 42 and Footy IQ 42 average 43.75 at full fit, shown as **44**. Mick Barrow stays at **42**. Hunter keeps Hothead II.
 
-The saved agreement, teacher and transfer spell must match the signed story. A completed run leaves a dated `learnedProp` record on the player, including his original bars and teacher. **Record** shows the original gain alongside his current rating. The role travels with him through a sale, later seasons, declining stats and retirement. Loading never reapplies a gain. Version 64 permits the role only with evidence of a completed conversion. Older versions reject it.
+The saved teacher and transfer spell must match the signed story. Check the agreement against the management year while it is in force. At the next league choice, Contracts can replace an expired deal or promote a queued renewal and agree another season. A completed run leaves a dated `learnedProp` record on the player, including his original bars and teacher. **Record** shows the original gain alongside his current rating. The role travels with him through a sale, later seasons, declining stats and retirement. Loading never reapplies a gain. Version 64 permits the role only with evidence of a completed conversion. Older versions reject it.
 
 ## Next steps
 
