@@ -251,6 +251,9 @@ What's in the game, with the PR that added each.
 - **Missions and outreach days as cards.** Pick a card to see its terms and why it might have to wait. Send someone from the Missions bar or book a day from the Supporters bar. [PR #1130](https://github.com/ch-leon/nrl-sim/pull/1130)
 
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
+
+- **Player skills and gear.** A picture sits beside each of the four stats for a player’s position. The captain keeps his C and gains a gold star. All nine Kit bag items have their own drawings, from the grey outline before you earn an item to the badge on its wearer. [#1427](https://github.com/ch-leon/nrl-sim/issues/1427)
+
 - **Drills and Kit bag use cards.** Drills show the building, gain and price, with each player's change under the cards. Kit bag shows what gear does, who wears it and where to earn it. Pick the players and review the price and gains before running a drill. Kit bag asks before changing gear. [PR #1123](https://github.com/ch-leon/nrl-sim/pull/1123)
 
 - **Sponsors as cards.** Browse all eight sponsors, with their pay, perks and gear on the cards. Pick one to see the next sit-down and its Snags price, or manage a sign that’s already up. [PR #1119](https://github.com/ch-leon/nrl-sim/pull/1119)

@@ -21,6 +21,7 @@ import { isSelectable, POSITION_SHORT } from '../../systems/lineup';
 import { ROTATE_ON_CLASS } from '../orientation';
 import { mountChallengeLane, type ChallengeLane, type LaneControls } from '../challengeLane';
 import { button, closeModal, closeScreen, el, openModal } from '../dom';
+import { gearIcon } from '../clubLoop';
 import { gearPrizeText } from '../gearCopy';
 import { fitnessTone, playerCard } from '../parts';
 import { markHintSeen } from '../tutorial';
@@ -314,9 +315,10 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
         paragraph(`Camp earns ${edition.completionXp} base XP and a personal invitation even in a loss.`),paragraph(MICK_TARGET));
       actions.append(control('Keep him for the derby','keep',()=>run({kind:'keep'})));
     }
-    const gear = gearPrizeText(s, CHALLENGE_GEAR[editionId], 'Win the contest');
+    const gearId = CHALLENGE_GEAR[editionId];
+    const gear = gearPrizeText(s, gearId, 'Win the contest');
     body.append(paragraph(`Free entry · Away Week ${edition.eventWeek} · Back Week ${edition.returnWeek}`),
-      ...(gear ? [el('p',{class:'duel-gear-prize',text:gear})] : []),
+      ...(gear ? [el('p', { class: 'duel-gear-prize' }, gearIcon(gearId), gear)] : []),
       el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
         el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))));
     const eligible = s.squad.filter(p => branch ? p.id === branch.participantId : isSelectable(p));
