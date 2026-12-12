@@ -13,6 +13,8 @@ import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
 import { captureCardSession, activeCard, cancelPreparation, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
+import { derbySigning } from '../../systems/silverCityTrial';
+import { derbyTrial } from '../derbyTrial';
 import { partnershipHint } from '../foundingPartnerships';
 import { expenseSummary } from '../../systems/clubExpenses';
 import { nextWageQuote, pendingOldBoysDay } from '../../systems/oldBoysDay';
@@ -190,6 +192,8 @@ export function openInPlaySheet(): HTMLElement | null {
       section.append(choices);
       if (face) {
         const refusal = blocked ?? face.refusal;
+        const cover = derbySigning(state, face.cardId, opening.pack.length, derbyTrial('cover'));
+        if (cover) face.pairingLines = [cover, ...(face.pairingLines ?? [])];
         const large = cardFacts(face, refusal);
         const act = (action: 'play' | 'take' | 'discard', player?: string): boolean => {
           if (!currentSession()) return false;
