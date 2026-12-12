@@ -217,3 +217,13 @@ html.nrl-rotate-on:has(.nrl-opening) .nrl-rotate { display: none; }
 .nrl-opening-pack li:has(.nrl-founding-pairs) { flex-wrap: wrap; }
 .nrl-opening-pack li:has(.nrl-founding-pairs) .nrl-opening-pack-facts { flex: 1 1 72px; }
 .nrl-opening-preview .nrl-founding-pairs { margin-top: 8px; }
+
+.nrl-opening .nrl-opening-derby {
+  max-width: 64ch;
+  padding: 8px 10px;
+  margin: 0 auto 10px;
+  border-inline-start: 3px solid var(--nrl-accent);
+  border-radius: 4px;
+  background: var(--nrl-panel);
+  color: var(--nrl-text);
+}

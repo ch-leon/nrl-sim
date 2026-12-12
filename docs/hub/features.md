@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Silver City camp warning trial.** A separate opt-in link shows who could cover Finn at halfback before the first reveal. The original opening stays available for the paired test. [#1273](https://github.com/ch-leon/nrl-sim/issues/1273)
+
 - **Your first five League games.** A fresh Local or Academy Roguelite club tracks the opening five official League results. Five wins earns Perfect start. The season continues regardless of the result. [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)
 
 - **Clearer Decree requirements.** If squad availability changes before adoption, One Last Dance and Super Sub explain the age or bench requirement before you try to nominate a player. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
