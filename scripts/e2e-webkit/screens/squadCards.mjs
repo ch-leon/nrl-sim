@@ -279,7 +279,44 @@ export async function runSquadDialog(browser) {
       if (keyboard) assert.ok(await page.locator('[data-squad-card]').first().evaluate(card => card === document.activeElement),
         'Back did not return to the opening card');
     }
-    console.log('ok Squad player dialog follows its source screen and Back restores focus');
+    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
+    const openRivalPlayer = async (list = false) => {
+      await page.locator('[data-next-row]').tap();
+      await page.locator('[data-next-opponent] button').tap();
+      await page.locator('[data-rival-squad]').waitFor();
+      if (list) await page.locator('[data-rival-view="list"]').tap();
+      const players = page.locator('[data-rival-squad] [data-player-open]');
+      const player = list ? players.last() : players.first();
+      await player.waitFor();
+      const id = await player.getAttribute('data-player-open');
+      await player.focus();
+      await page.keyboard.press('Enter');
+      await page.locator(`.nrl-player-modal [data-player-page="${id}"]`).waitFor();
+      return id;
+    };
+    for (const list of [false, true]) {
+      const id = await openRivalPlayer(list);
+      await page.locator('.nrl-player-modal .nrl-back').tap();
+      await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
+      const restored = page.locator(`[data-rival-squad] [data-player-open="${id}"]`);
+      await restored.waitFor();
+      assert.ok(await restored.evaluate(element => element === document.activeElement),
+        `Back did not focus the rival player in ${list ? 'List' : 'Pitch'} view`);
+      if (list) assert.ok(await restored.evaluate(row => {
+        const bounds = row.getBoundingClientRect();
+        const view = row.closest('.nrl-rival-scroll').getBoundingClientRect();
+        return bounds.top >= view.top - 1 && bounds.bottom <= view.bottom + 1;
+      }), 'Back left the focused player outside the visible roster');
+      await page.locator('.nrl-rival-modal .nrl-screen-x').tap();
+    }
+    await openRivalPlayer();
+    await page.locator('.nrl-nav [data-screen="club"]').tap();
+    await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
+    assert.equal(await page.locator('.nrl-rival-modal').count(), 0,
+      'navigation reopened the rival squad after replacing its player page');
+    assert.ok(await page.locator('.nrl-nav [data-screen="club"]').evaluate(element => element === document.activeElement),
+      'navigation lost focus to the replaced rival player page');
+    console.log('ok Squad and rival player dialogs restore their invoking controls');
   } catch (error) {
     failures.push(error.message);
     console.log(`FAIL Squad player dialog ownership — ${error.message}`);
