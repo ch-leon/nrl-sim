@@ -754,6 +754,7 @@ export type SlotStatus = 'empty' | 'ok' | 'future' | 'corrupt';
 
 export interface SlotSummary {
   slot: number;
+  prologueId?: string;
   status: SlotStatus;
   clubName?: string;
   season?: number;
@@ -826,6 +827,7 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
     out.push({
       slot, status: 'ok',
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
+      ...(result.state.prologue ? { prologueId: result.state.prologue.runId } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
         : result.repairs.length ? { message: result.repairs[0]!.notification } : {}),

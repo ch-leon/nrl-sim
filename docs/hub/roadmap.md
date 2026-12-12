@@ -7,6 +7,8 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
+- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. Entry and recovery come first, then the Reapers week, a live final including [#329](https://github.com/ch-leon/nrl-sim/issues/329), the Local club and a phone playtest. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
+
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
   1. Currencies and drills, built ([spec](../specs/club-loop-stage-1.md); balances and weekly production in [#963](https://github.com/ch-leon/nrl-sim/issues/963), drill rules in [#964](https://github.com/ch-leon/nrl-sim/issues/964), payout, the Drills screen and no building XP bonus in [#965](https://github.com/ch-leon/nrl-sim/issues/965)). Next: playtest one season with light and heavy drill use, compare growth with the rival rating gap, and record it on [#547](https://github.com/ch-leon/nrl-sim/issues/547) before Stage 2.
