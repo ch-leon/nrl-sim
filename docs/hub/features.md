@@ -135,8 +135,9 @@ What's in the game, with the PR that added each.
   card says where he fits ("Starts: +7 on Brady at CE", "Depth: 4th prop"), and the fee and
   wage are labelled. Picking a card swaps the dock for a sign bar; signing stamps the card,
   counts the cash down and flies it into the Squad tab, with Undo. Out-of-reach players in
-  All say how far off they are. The Shortlist is gone; List view keeps working.
-  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [spec](../specs/recruit-redesign.md))
+  All say how far off they are. List view remains available. Injured, suspended and away
+  prospects stay discoverable, and the fit line explains why they cannot start today.
+  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [#1246](https://github.com/ch-leon/nrl-sim/issues/1246), [#1255](https://github.com/ch-leon/nrl-sim/pull/1255), [spec](../specs/recruit-redesign.md))
 
 - **Guide.** If you leave while the Guide is loading, it stays closed. You can reopen it from Office. ([PR #1251](https://github.com/ch-leon/nrl-sim/pull/1251), [issue #1245](https://github.com/ch-leon/nrl-sim/issues/1245))
 
