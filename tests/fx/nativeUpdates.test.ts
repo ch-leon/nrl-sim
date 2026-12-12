@@ -114,4 +114,26 @@ describe('native updates', () => {
     await Promise.resolve();
     expect(remove).toHaveBeenCalled();
   });
+
+  it('recovers a Play download after process death without a native callback', async () => {
+    vi.useFakeTimers();
+    try {
+      const info = { currentVersionCode: '9', availableVersionCode: '10', currentVersionName: APP_VERSION,
+        updateAvailability: AppUpdateAvailability.UPDATE_IN_PROGRESS };
+      vi.mocked(AppUpdate.getAppUpdateInfo)
+        .mockResolvedValueOnce({ ...info, installStatus: FlexibleUpdateInstallStatus.PENDING })
+        .mockResolvedValueOnce({ ...info, installStatus: FlexibleUpdateInstallStatus.DOWNLOADING })
+        .mockResolvedValueOnce({ ...info, installStatus: FlexibleUpdateInstallStatus.DOWNLOADED });
+      const remove = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(AppUpdate.addListener).mockResolvedValueOnce({ remove });
+      const show = vi.fn();
+      await checkPlay(show);
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(show).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(show).toHaveBeenCalledWith(expect.objectContaining({ version: 10, restart: true }));
+      expect(remove).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
 });
