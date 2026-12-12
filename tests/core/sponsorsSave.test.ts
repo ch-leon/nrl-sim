@@ -25,7 +25,7 @@ const asV57 = (s: GameState): Loose => ({ ...clone(withStage4ClubLoop(s)), versi
 /** A career written as v56: the club loop as Stage 3a left it. */
 const asV56 = (s: GameState): Loose => ({ ...clone(withStage3aClubLoop(s)), version: MISSIONS_SAVE_VERSION });
 
-const empty = { signed: [], steps: {}, quests: { winDerby: 0, outreachDays: 0, physioCentre: 0 }, lunched: [] };
+const empty = { signed: [], renewed: {}, steps: {}, quests: { winDerby: 0, outreachDays: 0, physioCentre: 0 }, lunched: [] };
 
 describe('a new career', () => {
   it('starts with nothing signed, no bar started and every quest at 0', () => {
@@ -261,4 +261,16 @@ describe('the record survives the save boundary', () => {
     if (loaded.status !== 'ok') throw Error(JSON.stringify(loaded));
     expect('lastSitDown' in loaded.state.clubLoop.sponsors).toBe(false);
   });
+});
+
+it('upgrades v62 signed deals for free and rejects future and unsigned renewals', async () => {
+  const s = await career();
+  const { camp: _camp, ...loop } = s.clubLoop;
+  const { renewed: _renewed, ...sponsors } = loop.sponsors;
+  const old = { ...s, version: 62, clubLoop: { ...loop, sponsors: { ...sponsors, signed: ['dazzasUtes'] } } };
+  expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, clubLoop: {
+    camp: { season: s.season, used: 0, startedAt: null }, sponsors: { renewed: { dazzasUtes: s.season } },
+  } } });
+  for (const renewed of [{ dazzasUtes: s.season + 1 }, { bigRegs: 1 }, { invalid: 1 }, null])
+    expect(migrateState(withSponsors(s, { signed: ['dazzasUtes'], renewed })).ok).toBe(false);
 });

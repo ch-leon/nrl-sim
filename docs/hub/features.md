@@ -743,3 +743,4 @@ Newest first; merge dates in UTC.
 - On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
+- Renew named sponsors with Snags each season and spend Protein on a Squad camp for two League or finals matches.
