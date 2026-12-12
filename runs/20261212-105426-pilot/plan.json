@@ -1,0 +1,34 @@
+{
+  "name": "pilot",
+  "seeds": 80,
+  "scenarios": [
+    {
+      "name": "even",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "more",
+      "tuning": {
+        "penalty.highShot": 0.01,
+        "touch.fortyTwenty": 0.9,
+        "lastTackle.ownFortyLong": 3,
+        "touch.fortyTwentyLandM": 23
+      }
+    },
+    {
+      "name": "less",
+      "tuning": {
+        "penalty.highShot": 0.006,
+        "touch.fortyTwenty": 0.45,
+        "lastTackle.ownFortyLong": 1
+      }
+    }
+  ]
+}

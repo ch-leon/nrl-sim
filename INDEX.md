@@ -539,3 +539,10 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261212-083738-standard | standard | ae1858e | main | [report](runs/20261212-083738-standard/report.md) |
 | 20261212-085652-standard | standard | 52df48c | main | [report](runs/20261212-085652-standard/report.md) |
 | 20261212-092955-standard | standard | f30a1b3 | main | [report](runs/20261212-092955-standard/report.md) |
+| 20261212-105146-event-sweep | event sweep | 459cac54 | match-realism | [report](runs/20261212-105146-event-sweep/report.md) |
+| 20261212-105257-realism | realism | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-105257-realism/report.md) |
+| 20261212-105426-pilot | pilot | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-105426-pilot/report.md) |
+| 20261212-105737-realism | realism | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-105737-realism/report.md) |
+| 20261212-105853-standard | standard | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-105853-standard/report.md) |
+| 20261212-110740-even-validation | even validation | 459cac54 | HEAD | [report](runs/20261212-110740-even-validation/report.md) |
+| 20261212-110743-even-validation | even validation | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-110743-even-validation/report.md) |

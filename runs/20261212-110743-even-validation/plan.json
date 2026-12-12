@@ -1,0 +1,16 @@
+{
+  "name": "even validation",
+  "seeds": 500,
+  "seedStart": 501,
+  "scenarios": [
+    {
+      "name": "even",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    }
+  ]
+}

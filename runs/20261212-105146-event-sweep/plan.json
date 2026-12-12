@@ -1,0 +1,35 @@
+{
+  "name": "event sweep",
+  "seeds": 75,
+  "scenarios": [
+    {
+      "name": "even",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "mid",
+      "tuning": {
+        "bin.base": 0.14,
+        "bin.redZone": 0.36,
+        "bin.highShot": 0.48,
+        "touch.fortyTwenty": 0.3
+      }
+    },
+    {
+      "name": "high",
+      "tuning": {
+        "bin.base": 0.22,
+        "bin.redZone": 0.48,
+        "bin.highShot": 0.6,
+        "touch.fortyTwenty": 0.55
+      }
+    }
+  ]
+}
