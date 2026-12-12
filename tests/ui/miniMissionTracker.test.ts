@@ -1,0 +1,537 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus } from '../../src/core/events';
+import { loadSlot, saveIfChanged, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { slotKey } from '../../src/core/storageKeys';
+import { registerTickHook, type WeekRelease, advanceWeek } from '../../src/core/time';
+import { getState, loadState, newCardWeek, setState, type Player } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { miniMissionRunKey, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
+import { POSITION_GROUPS } from '../../src/data/player';
+import { eventOpportunities } from '../../src/systems/eventOpportunities';
+import { LINEUP_SLOTS, placeAt } from '../../src/systems/lineup';
+import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
+import * as variants from '../../src/systems/miniMissions/variants';
+import { decisionChipItems, openDecisions, pendingDecisionCount } from '../../src/ui/decisions';
+import { closeModal, closeScreen } from '../../src/ui/dom';
+import { openEvents } from '../../src/ui/eventOpportunities';
+import { createHud, type Hud } from '../../src/ui/hud';
+import { initNewsInbox, NewsInbox, openInboxScreen } from '../../src/ui/inbox';
+import { miniMissionFixture } from '../../src/ui/miniMissionReceipt';
+import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
+import { openHistoryScreen } from '../../src/ui/screens/history';
+import { initMatchReport } from '../../src/ui/screens/matchReport';
+import { openMissionsScreen } from '../../src/ui/screens/missions';
+import { openPlayerPage } from '../../src/ui/screens/player';
+import { openSquadScreen } from '../../src/ui/screens/squad';
+import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
+import { initFirstVisitHints } from '../../src/ui/tutorial';
+import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { StubNode, stubDocument } from './stubDom';
+
+installCupTestHooks();
+let hud: Hud | undefined;
+const body = () => document.body as unknown as StubNode;
+const q = (selector: string) => body().querySelector(selector);
+const tap = (selector: string) => {
+  const node = q(selector);
+  expect(node, selector).toBeTruthy();
+  node!.click();
+};
+const detail = () => q('[data-mini-detail]');
+const untilOpen = () => vi.waitFor(() => expect(detail()).toBeTruthy());
+const now = () => getState().competitions!.calendar!.elapsedIntervals;
+const person = ({id, name}: Player) => ({id, name});
+const startHud = () => {
+  hud = createHud({ onEvents: openEvents, onDecisions: openDecisions, decisions: decisionChipItems, onAdvanceWeek: () => {} });
+};
+function reload() {
+  const slot = loadSlot(1);
+  if (slot.status !== 'ok') throw Error('Expected a valid save');
+  loadState(slot.state);
+  return getState();
+}
+beforeEach(() => {
+  setCareerNamespace(null);
+  stubDocument();
+  vi.stubGlobal('HTMLElement', StubNode);
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+});
+afterEach(() => { closeModal(); closeScreen(); hud?.destroy(); hud = undefined; });
+
+async function quietCareer() {
+  await leagueCareer();
+  while (getState().week < 8 || eventOpportunities(getState()).length ||
+    !regularMiniMissionGames(getState()).some(f => f.slot === getState().week)) playSlot();
+  const s = getState();
+  setState({ settings: { ...s.settings, weekSummary: false },
+    eventDeck: { ...s.eventDeck, pending: [] }, clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, offers: [] } } });
+  return getState();
+}
+function header(kind: MiniMissionKind) {
+  const { season, clubId, week } = getState();
+  const eventId = `${kind}-s${season}w${week - 1}`;
+  return { ruleVersion: 1 as const, season, clubId, eventId, runKey: miniMissionRunKey(season, clubId, eventId), cost: 0 };
+}
+function track(terms: MiniMissionTerms) {
+  const active: MiniMissionRun = { terms, acceptedAt: now(), phase: 'active', won: 0, used: 0, log: [] };
+  setState({ miniMissions: { ...getState().miniMissions, offered: [terms.kind], lastOfferedAt: now(), active } });
+  expect(saveIfChanged(getState(), true)).toBe(true);
+  reload();
+}
+async function benchStory() {
+  const s = await quietCareer();
+  const player = s.squad.find(p => s.lineup.bench.includes(p.id))!;
+  const profile = POSITION_GROUPS[player.position];
+  const slot = LINEUP_SLOTS.findIndex(pos => POSITION_GROUPS[pos] === profile);
+  const starter = s.squad.find(p => p.id === s.lineup.starters[slot])!;
+  track({ ...header('unhappyTalk'), kind: 'unhappyTalk', profile, people: [person(player), person(starter)] });
+  return { player, starter, slot };
+}
+
+describe('mini mission on the grounds', () => {
+  it('reaches the real task after a silent reload with no event, news or pending decision', async () => {
+    const {player, starter, slot} = await benchStory();
+    const s = getState();
+    expect(pendingDecisionCount(s)).toBe(0);
+    expect(eventOpportunities(s)).toEqual([]);
+    startHud();
+    expect(q('.nrl-hub-chips')?.hidden).toBe(false);
+    expect(q('[data-open-events]')?.hidden).toBe(false);
+    const task = q('[data-mini-home]')!;
+    expect(task.tagName).toBe('BUTTON');
+    expect(task.closest('[data-open-events]')).toBeNull();
+    expect(task.words()).toContain('0/3');
+    expect(task.words()).toContain('4 games');
+    expect(task.words()).toContain(player.name);
+    expect(task.textContent).toContain('on bench · Start him');
+    expect(q('[data-hud="next"]')?.textContent).toContain('last spare');
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(detail()!.words()).toContain('Give me three games');
+    expect(detail()!.words()).toContain('Needs a change');
+    expect(detail()!.words()).toContain(starter.name);
+    expect(detail()!.querySelectorAll('[data-mini-person]')).toHaveLength(2);
+    expect(detail()!.querySelectorAll('[data-mini-date]')).toHaveLength(4);
+    expect(detail()!.querySelector('[data-mini-earned]')!.textContent).toContain('0/3');
+    const off = initFirstVisitHints();
+    try { tap('[data-mini-swap]'); } finally { off(); }
+    expect(q('[data-mini-edit]')).toBeTruthy();
+    expect(q('[data-hint="lineup"]')).toBeNull();
+    expect(q('.nrl-swap-list')!.children[0].getAttribute('data-player')).toBe(player.id);
+    expect(q(`[data-spot="s${slot}"]`)?.hasAttribute('data-selected')).toBe(true);
+    expect(q(`[data-player="${player.id}"]`)?.hasAttribute('data-mini-marker')).toBe(true);
+    tap(`[data-player="${player.id}"]`);
+    expect(getState().lineup.starters[slot]).toBe(player.id);
+    expect(q('[data-mini-comparison]')?.words()).toContain('1/3');
+    expect(getState().miniMissions.active!.won).toBe(0);
+    tap('[data-mini-comparison]');
+    await untilOpen();
+    expect(detail()!.words()).toContain('Ready');
+    expect(detail()!.querySelector('[data-mini-earned]')!.textContent).toContain('0/3');
+    tap('[data-mini-back]');
+    expect(q('[data-mini-home]')?.textContent).toContain('starting · Ready');
+    expect(q('[data-hud="next"]')?.textContent).not.toContain('last spare');
+    tap('[data-open-events]');
+    expect(q('[data-events-list]')!.children[0].hasAttribute('data-mini-row')).toBe(true);
+  });
+
+  it('retains a separate decision, real Swap markers, Squad and player routes without booking an away job', async () => {
+    const {player, starter} = await benchStory();
+    const s = getState();
+    setState({ eventDeck: {...s.eventDeck, pending: [{id:'other', cardId:'fanDay', week:s.week, season:s.season, expiresAt:now() + 1}]} });
+    startHud();
+    expect(q('.nrl-decisions-chip-count')!.textContent).toBe('1 DECISION');
+    expect(q('[data-mini-home]')?.hidden).toBe(false);
+    for (const mode of ['cards', 'list', 'pitch'] as const) {
+      openSquadScreen(mode);
+      const key = mode === 'cards' ? 'data-squad-card' : 'data-player-open';
+      expect(q(`[${key}="${player.id}"]`)?.hasAttribute('data-mini-marker')).toBe(true);
+      expect(q(`[${key}="${starter.id}"]`)?.hasAttribute('data-mini-marker')).toBe(true);
+      expect(q('[data-mini-comparison]')).toBeTruthy();
+    }
+    openPlayerPage(player, {kind:'squad'});
+    expect(q('[data-player-page]')?.querySelector('[data-mini-comparison]')).toBeTruthy();
+    closeModal();
+    tap('[data-squad-more]');
+    tap('[data-squad-missions]');
+    expect(q('[data-mini-row]')).toBeTruthy();
+    expect(q('[data-missions-away]')).toBeTruthy();
+    expect(getState().clubLoop.missions).toEqual(s.clubLoop.missions);
+  });
+
+  it('uses the same detail and history in Card Week without exposing away offers', async () => {
+    const s = await quietCareer();
+    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
+    track({ ...header('councilClinics'), kind:'councilClinics', people:[], position:'prop',
+      prospects: [{id:'y1',name:'Ben'},{id:'y2',name:'Mo'}] });
+    startHud();
+    expect(q('[data-mini-home]')?.words()).toContain('volunteer');
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(detail()!.words()).toContain('Who spotted him?');
+    expect(detail()!.words()).toContain('recovery');
+    tap('[data-mini-back]');
+    openSquadScreen('list');
+    tap('[data-squad-more]');
+    tap('[data-squad-missions]');
+    expect(q('[data-mini-row]')).toBeTruthy();
+    expect(q('[data-missions-away]')).toBeNull();
+    expect(q('[data-missions-offers]')).toBeNull();
+    expect(getState().week).toBe(s.week);
+  });
+
+  it('keeps finished work in the log after review, even with summaries disabled', async () => {
+    await benchStory();
+    startHud();
+    playSlot();
+    expect(getState().miniMissions.active?.used).toBe(1);
+    expect(q('[data-mini-home]')?.words()).toContain('3 games left');
+    expect(q('[data-hud="next"]')?.textContent).toContain('Mission ends');
+    playSlot();
+    const result = reload().miniMissions.results[0];
+    expect(result).toMatchObject({phase:'ended', reviewed:false, won:0, used:2});
+    // An unread result stays on the grounds through a bye as well as a reload.
+    expect(playSlot()).toBe(false);
+    expect(q('[data-mini-home]')?.words()).toContain('Ended');
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(detail()!.words()).toContain(result.reason);
+    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(2);
+    expect(detail()!.querySelector('[data-mini-swap]')).toBeNull();
+    tap('[data-mini-back]');
+    expect(reload().miniMissions.results[0].reviewed).toBe(true);
+    expect(q('[data-mini-home]')).toBeNull();
+    openHistoryScreen();
+    tap('[data-mini-history]');
+    await untilOpen();
+    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(2);
+    expect(detail()!.words()).toContain(result.reason);
+    closeScreen();
+    openMissionsScreen();
+    expect(q('[data-mini-history]')).toBeTruthy();
+  });
+
+  it('shows the saved final change once and keeps the log if writing the review fails', async () => {
+    const {player,slot} = await benchStory();
+    setState({lineup:placeAt(getState().lineup,{kind:'starter',slot},player.id)});
+    for (let i = 0; i < 6 && getState().miniMissions.active; i++) playSlot();
+    const result = reload().miniMissions.results[0];
+    expect(result).toMatchObject({phase:'complete', won:3, reviewed:false});
+    startHud();
+    const fail = vi.spyOn(localStorage,'setItem').mockImplementation((key,value) => {
+      if (key === slotKey(1)) throw Error('quota');
+      bytes.set(key,value);
+    });
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(detail()!.words()).toContain('Couldn’t save');
+    expect(getState().miniMissions.results[0].reviewed).toBe(false);
+    tap('[data-mini-back]');
+    fail.mockRestore();
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(q('[data-mini-reveal]')?.textContent).toContain('2/3 → 3/3');
+    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+    tap('[data-mini-back]');
+    expect(reload().miniMissions.results[0].reviewed).toBe(true);
+    expect(q('[data-mini-home]')).toBeNull();
+    openHistoryScreen();
+    tap('[data-mini-history]');
+    await untilOpen();
+    expect(q('[data-mini-reveal]')).toBeNull();
+    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+  });
+
+  it('leaves an empty career and Card Week menu alone', async () => {
+    await quietCareer();
+    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
+    startHud();
+    expect(q('[data-mini-home]')).toBeNull();
+    expect(q('.nrl-hub-chips')?.hidden).toBe(true);
+    openSquadScreen();
+    tap('[data-squad-more]');
+    expect(q('[data-squad-missions]')).toBeNull();
+    expect(openMissionsScreen()).toBeNull();
+    openHistoryScreen();
+    expect(q('[data-mini-history]')).toBeNull();
+  });
+});
+
+async function invite() {
+  await leagueCareer();
+  const s = getState();
+  setState({ money: 150000, squad: s.squad.map((p,i) => i === 0 ? { ...p, age:31 } : p),
+    eventDeck:{ ...s.eventDeck, rng:7, lastDrawn:0, pending:[], cooldowns:{} },
+    miniMissions:{ ...s.miniMissions, eligibleDrawsPassed:2 } });
+  vi.spyOn(variants,'miniMissionVariant').mockImplementation(kind => kind !== 'veteranMentor' ? undefined : {
+    options(state, base): MiniMissionTerms[] {
+      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', people:[person(state.squad[0]), person(p)] }));
+    }, problem: () => null,
+  });
+  playSlot();
+  const offered = reload();
+  expect(offered.miniMissions.invitation?.terms.kind).toBe('veteranMentor');
+  return offered;
+}
+describe('one decision, one optional commitment', () => {
+  it('opens the invitation above ordinary replies, returns to the same decision, and saves only on confirmation', async () => {
+    const s = await invite();
+    expect(pendingDecisionCount(s)).toBe(1);
+    openDecisions();
+    const replies = body().querySelectorAll('[data-event-choice]').length;
+    expect(replies).toBeGreaterThan(1);
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+    expect(q('[data-mini-preview]')!.querySelectorAll('[data-mini-person]')).toHaveLength(2);
+    tap('[data-mini-option="1"]');
+    expect(q('[data-mini-confirm]')?.textContent).toContain('$3,000');
+    expect(getState()).toBe(s);
+    tap('[data-mini-back]');
+    expect(body().querySelectorAll('[data-event-choice]')).toHaveLength(replies);
+    tap('.nrl-event-later');
+    expect(getState()).toBe(s);
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+    tap('[data-mini-option="1"]');
+    tap('[data-mini-confirm]');
+    expect(pendingDecisionCount(getState())).toBe(0);
+    expect(getState().money).toBe(s.money - 3000);
+    expect(reload().miniMissions.active!.terms.people[1]!.id).toBe(s.squad[2].id);
+  });
+
+  it('keeps the real decline path when blocked and drops stale previews across a career replacement', async () => {
+    const s = await invite();
+    setState({ money:1 });
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+    expect(q('[data-mini-preview]')!.words()).toContain('cannot afford');
+    expect(q('[data-mini-confirm]')).toBeNull();
+    tap('[data-mini-back]');
+    tap('[data-event-choice="1"]');
+    expect(getState().miniMissions.invitation).toBeNull();
+    loadState(s);
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-confirm]')).toBeTruthy());
+    const old = q('[data-mini-confirm]')!;
+    loadState(structuredClone(s));
+    expect(q('[data-mini-preview]')).toBeNull();
+    old.click();
+    expect(getState().money).toBe(s.money);
+    expect(getState().miniMissions.active).toBeNull();
+  });
+});
+
+describe('selection forecast uses the same rules as settlement', () => {
+  it('moves to the new player and role when a staged assignment changes', async () => {
+    const {player,starter} = await benchStory();
+    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
+    const s = getState();
+    const run = s.miniMissions.active!;
+    const a = person(player), b = person(starter);
+    const read = (terms: MiniMissionTerms, won: number) => miniMissionView(s, {...run,terms,won,used:won});
+    const curfew = { ...header('missedCurfew'),kind:'missedCurfew', people:[a], from:'hothead', level:1 } satisfies MiniMissionTerms;
+    expect(read(curfew,1).spot?.kind).toBe('bench');
+    expect(read(curfew,2)).toMatchObject({stage:'start', action:'swap', spot:{kind:'starter'}, subject:a});
+    expect(read({...header('homesick'),kind:'homesick',people:[a,b]},2)).toMatchObject({stage:'homeStart', spot:{kind:'starter'}});
+    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other'},1);
+    expect(prop.spot).toEqual({kind:'starter',slot:LINEUP_SLOTS.indexOf('prop')});
+    expect(prop.people.filter(p => p.relevant).map(p => p.id)).toEqual([a.id]);
+    const captain = read({...header('captainFuming'),kind:'captainFuming',people:[a]},0);
+    expect(captain.checks).toEqual(['Film session pending','Starting captain pending']);
+    expect(captain.action).toBe('drills');
+  });
+
+  it('keeps a spare, a final chance and a pause distinct', async () => {
+    const {player, slot} = await benchStory();
+    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
+    const s = getState();
+    const run = s.miniMissions.active!;
+    const saved = JSON.stringify(s);
+    const before = miniMissionView(s, run);
+    expect(before).toMatchObject({ earned:0, target:3, remaining:4, projected:0, spendsSpare:true, irreversible:false,
+      action:'swap', spot:{kind:'starter', slot} });
+    expect(before.dates.map(d => d.week)).toEqual(regularMiniMissionGames(s).filter(f => f.slot! >= s.week).slice(0,4).map(f => f.slot));
+    const last = {...run, won:2, used:3};
+    expect(miniMissionView(s, last)).toMatchObject({earned:2, projected:2, remaining:1, irreversible:true, spendsSpare:false, status:'Final chance'});
+    vi.spyOn(variants,'miniMissionVariant').mockReturnValue({options:()=>[], problem:()=>null, reward:()=>'Potential revealed'});
+    expect(miniMissionView(s, last).lostValue).toBe('Potential revealed');
+    const injured = { ...s, squad:s.squad.map(p => p.id === player.id ? {...p, injuredWeeks:5} : p) };
+    expect(miniMissionView(injured, last)).toMatchObject({earned:2, projected:2, status:'Paused', irreversible:false});
+    expect(miniMissionView(injured, last).blocked).toMatch(/injured/i);
+    expect(JSON.stringify(s)).toBe(saved);
+  });
+
+  it('distinguishes a booked clinic and a volunteer with no recovery to give up', async () => {
+    const s = await quietCareer();
+    const volunteer = s.squad[0];
+    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
+    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
+      prospects:[{id:'y1',name:'A'},{id:'y2',name:'B'}] });
+    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
+    const cw = getState();
+    const run = cw.miniMissions.active!;
+    expect(miniMissionView(cw, run)).toMatchObject({status:'Needs a change', projected:0});
+    const fit = {...cw, cardWeek:{...cw.cardWeek!, weeklyFatigue:{[volunteer.id]:6}}};
+    expect(miniMissionView(fit, run)).toMatchObject({status:'Ready', projected:1, earned:0});
+    expect(miniMissionView(fit, run).next).toContain('6');
+  });
+});
+
+describe('the saved weekly receipt', () => {
+  it('keeps a skipped loss pending through a failed save, then shows exactly one real starting fact after retry', async () => {
+    const { player, slot } = await benchStory();
+    const state = getState();
+    setState({lineup:placeAt(state.lineup,{kind:'starter',slot},player.id)});
+    startHud();
+    let release: WeekRelease | undefined;
+    registerTickHook('wait-for-rivals', 40, ctx => { release = ctx.hold!(); });
+    const stop = initMatchReport();
+    let finish!: () => void;
+    bus.on('match:started', ({fixture}) => {
+      // An uncommitted sheet (or an ignored Cup game) has no report to wait for.
+      expect(miniMissionFixture(getState(),fixture)).toBeUndefined();
+      expect(miniMissionFixture(getState(),{...fixture, competitionId:'cup'})).toBeUndefined();
+      const home = fixture.homeId === state.clubId;
+      finish = () => bus.emit('match:finished',{fixture, skipped:true, result:{
+        homeScore:home ? 0 : 20, awayScore:home ? 20 : 0, events:[], injuries:[], weather:'clear', momentumTimeline:[],
+        stats:{ possession:[50,50], tackles:[0,0], errors:[0,0], tries:[0,0] },
+      }});
+    });
+    advanceWeek();
+    finish();
+    expect(q('[data-mini-report]')?.words()).toContain('Pending');
+    expect(q('[data-mini-report]')?.words()).not.toContain('1/3');
+    const fail = vi.spyOn(localStorage,'setItem').mockImplementation((key,value) => {
+      if (key === slotKey(1)) throw Error('quota');
+      bytes.set(key,value);
+    });
+    release!();
+    expect(pendingLeagueSaveProblem()).toBeTruthy();
+    expect(q('[data-mini-report]')?.words()).toContain('Pending');
+    expect(q('[data-mini-home]')?.words() ?? '').not.toContain('1/3');
+    fail.mockRestore();
+    expect(retryPendingLeagueSave()).toBeNull();
+    expect(body().querySelectorAll('[data-mini-report]')).toHaveLength(1);
+    expect(q('[data-mini-report]')?.words()).toContain('1/3');
+    expect(q('[data-mini-home]')?.words()).toContain('1/3');
+    expect(q('[data-mini-report]')?.words()).toContain(player.name);
+    expect(q('[data-mini-report]')?.words()).not.toContain('. ·');
+    tap('[data-mini-report-link]');
+    await untilOpen();
+    expect(q('[data-mini-log]')!.words()).toContain('started');
+    expect(reload().miniMissions.active!.won).toBe(1);
+    stop();
+  });
+
+  it.each(['training','recovery'])('links the saved %s fact from full time before dismissing the match', async unit => {
+    const s = await quietCareer();
+    const [teacher, pupil] = s.squad;
+    if (unit === 'training') {
+      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher' });
+    } else {
+      setState({ cardWeek:{ ...newCardWeek(16), starterLeft:0, weeklyFatigue:{[pupil.id]:11} } });
+      track({ ...header('councilClinics'), kind:'councilClinics', people:[person(pupil)], position:'hooker',
+        prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
+    }
+    const stop = initMatchReport();
+    body().classList.add(MATCH_ACTIVE_CLASS);
+    try {
+      expect(playSlot()).toBe(true);
+      const card = q('.nrl-mo-ft');
+      expect(card).toBeTruthy();
+      const row = card!.querySelector('[data-mini-report-link]');
+      expect(row?.textContent).toContain('1/2');
+      expect(row?.textContent).toContain(pupil.name);
+      expect(row?.textContent).toContain(unit === 'training' ? 'XP' : 'recovery');
+    } finally {
+      body().classList.remove(MATCH_ACTIVE_CLASS);
+      stop();
+    }
+  });
+
+  it('combines two advances into one League receipt with the latest score and new action', async () => {
+    const {player,slot} = await benchStory();
+    const s = getState();
+    setState({settings:{...s.settings, weekSummary:true}, lineup:placeAt(s.lineup,{kind:'starter',slot},player.id)});
+    const originalQuery = document.querySelector;
+    vi.spyOn(document,'querySelector').mockImplementation(selector =>
+      selector.includes(',') ? null : originalQuery(selector));
+    const onClubWeek = vi.fn<(week:WeekStart) => void>();
+    const summary = initWeekSummary({ onAdvance:vi.fn(), runwayWeeks:() => null, onClubWeek });
+    try {
+      playSlot();
+      playSlot();
+      await vi.waitFor(() => expect(onClubWeek).toHaveBeenCalledTimes(1));
+      expect(onClubWeek.mock.calls[0][0]).toMatchObject({miniMission:{key:s.miniMissions.active!.terms.runKey, text:expect.stringContaining('2/3')}});
+    } finally { summary.destroy(); }
+  });
+
+  it('shows a single Card Week update and preserves the pick and advance flow', async () => {
+    const s = await quietCareer();
+    const volunteer = s.squad[0];
+    setState({ settings:{...s.settings,weekSummary:true}, cardWeek:{...newCardWeek(16), starterLeft:0, weeklyFatigue:{[volunteer.id]:32}} });
+    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
+      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
+    const summary = initWeekSummary({onAdvance:vi.fn(), onPick:vi.fn(), runwayWeeks:() => null});
+    try {
+      playSlot();
+      await vi.waitFor(() => expect(q('[data-week-summary]')).toBeTruthy());
+      expect(body().querySelectorAll('[data-mini-week]')).toHaveLength(1);
+      expect(q('[data-mini-week]')!.words()).toContain('1/2');
+      expect(q('[data-summary-advance]')).toBeTruthy();
+      tap('[data-mini-week]');
+      await untilOpen();
+      expect(q('[data-mini-log]')!.words()).toContain(volunteer.name);
+    } finally { summary.destroy(); }
+  });
+
+  it('uses the existing notice once and discards its action when the career is replaced', async () => {
+    await invite();
+    const inbox = new NewsInbox();
+    const stop = initNewsInbox(inbox);
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-confirm]')).toBeTruthy());
+    tap('[data-mini-confirm]');
+    expect(inbox.items().filter(n => n.text.includes('Pass it on started.'))).toHaveLength(1);
+    openInboxScreen(inbox);
+    expect(body().querySelectorAll('[data-mini-news]')).toHaveLength(1);
+    const link = q('[data-mini-news]')!;
+    reload();
+    link.click();
+    expect(q('[data-mini-news]')).toBeNull();
+    expect(detail()).toBeNull();
+    stop();
+  });
+
+  it('requires a fresh confirmation to accept changed terms and never refunds an ended commitment', async () => {
+    const before = await invite();
+    startHud();
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-confirm]')).toBeTruthy());
+    setState({money:before.money - 50});
+    tap('[data-mini-confirm]');
+    expect(q('[data-mini-preview]')?.words()).toContain('terms changed');
+    expect(getState().miniMissions.active).toBeNull();
+    tap('[data-mini-confirm]');
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(q('[data-mini-cost]')?.words()).toContain('$3,000 paid');
+    tap('[data-mini-end]');
+    tap('[data-confirm="no"]');
+    expect(getState().miniMissions.active).toBeTruthy();
+    tap('[data-mini-end]');
+    tap('[data-confirm="yes"]');
+    expect(q('[data-mini-status]')?.textContent).toBe('Ended');
+    const after = reload();
+    expect(after.miniMissions.active).toBeNull();
+    expect(after.miniMissions.results[0]).toMatchObject({phase:'ended', reviewed:true});
+    expect(after.money).toBe(before.money - 3050);
+  });
+});

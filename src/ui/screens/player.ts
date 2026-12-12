@@ -23,6 +23,7 @@ import { getState, setState, type GameState, type Player, type PlayerStats, type
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { activeMiniMission, miniMissionComparison } from '../miniMission';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
@@ -848,6 +849,15 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       );
     }
 
+    const mission = ctx.kind === 'squad' && activeMiniMission(state);
+    if (mission && mission.people.some(person => person.id === p.id && person.relevant)) {
+      const link = miniMissionComparison(mission, { label:'Player', back:() => {
+        const player = getState().squad.find(person => person.id === p.id);
+        if (player) openPlayerPage(player, ctx);
+      } });
+      link.setAttribute('data-mini-marker', p.id);
+      panel.prepend(link);
+    }
     // A redraw (a job switched, a point spent, Rename) keeps the tab's place (#614).
     const top = content.querySelector<HTMLElement>('.nrl-player-panel')?.getAttribute('data-player-panel') === tab
       ? content.querySelector<HTMLElement>('.nrl-player-panel')!.scrollTop : 0;

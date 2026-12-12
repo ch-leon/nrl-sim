@@ -256,6 +256,11 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
   });
 }
 
+/** The lesson preview and this week's actual deduction use the same award. */
+export function lessonXp(s: GameState, pupil: Player): number {
+  return adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
+}
+
 /** Return only the pupil whose normal award this owned training tick replaces. */
 function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefined {
   const run = s.miniMissions.active;
@@ -270,7 +275,7 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
     return;
   }
   const pupil = s.squad.find(p => p.id === run.terms.people[1]!.id)!;
-  const xp = adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
+  const xp = lessonXp(s, pupil);
   const fact = miniMissionTickFact(run, elapsedInterval(s), 'training', 'lesson', `${pupil.name} gave up ${xp} XP for the lesson.`);
   return recordLeagueMiniMissionTick(s, fact) ? pupil.id : undefined;
 }

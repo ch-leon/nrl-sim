@@ -47,6 +47,7 @@ import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/leagu
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { revealSeasonMoment } from '../seasonCelebration';
+import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 
 export { shortName };
 
@@ -76,6 +77,7 @@ export interface ReportRow {
 }
 
 export interface MatchReport {
+  miniMission?: MissionFixture;
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
@@ -574,8 +576,9 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     : undefined;
   back.setAttribute('data-back-to-club', '');
   const finals = r.finals ? finalsReceipt(r.finals) : undefined;
+  const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
-    ...(!finals && line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
+    ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
   if (finals) revealSeasonMoment(finals);
@@ -617,6 +620,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     });
   }
   closeWithMatch(wrap, () => {
+    mission?.off();
     offWeek?.();
     offState?.();
     clearTimeout(scoreLeadTimer);
@@ -720,9 +724,11 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
+  const mission = miniMissionReport(r.miniMission, backToClubThen);
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
+    ...(mission ? [mission.row] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.finals ? [finalsReceipt(r.finals)] : []),
@@ -770,7 +776,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     numbers,
   );
   const backdrop = openModal(content, { class: 'nrl-report-modal', region: true,
-    onRemove: () => { offState?.(); navigation?.returnToImpact?.(); },
+    onRemove: () => { mission?.off(); offState?.(); navigation?.returnToImpact?.(); },
   });
   backdrop.classList.add('nrl-report-backdrop');
   if (navigation?.returnToImpact) backdrop.classList.add('nrl-impact-report');
@@ -834,6 +840,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
+      const mission = miniMissionFixture(state, fixture);
+      if (mission) report.miniMission = mission;
+    }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);

@@ -37,6 +37,7 @@ import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { remindClosingEvents } from './eventOpportunities';
+import { loadMiniMission, miniMissionOwner } from './miniMission';
 
 // ── View-model (pure) ─────────────────────────────────────────────────────────
 
@@ -213,7 +214,8 @@ export function keepAdvancingLabel(rest: AdvanceTarget): string {
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
 /** One decision: the story and deadline beside the choice cards. */
-export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void, count = 'Decision'): HTMLElement {
+export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void, count = 'Decision',
+  reviewOffer?: () => void): HTMLElement {
   ensureCardPartStyles();
   const card = el('div', { class: 'nrl-event-card', attrs: { 'data-event-id': view.id } });
   const story = el('div', { class: 'nrl-event-story' },
@@ -228,6 +230,14 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   if (comment) story.append(coachLine(comment));
   story.append(button('Later', closeModal, { class: 'nrl-event-later nrl-btn-outline' }));
   const choices = el('div', { class: 'nrl-event-choices' });
+  if (reviewOffer && !view.waiting && getState().miniMissions?.invitation?.terms.eventId === view.id) {
+    const owns = miniMissionOwner();
+    const offer = button('View mini mission', () => {
+      if (owns() && offer.isConnected) reviewOffer();
+    }, { class:'nrl-btn-primary' });
+    offer.setAttribute('data-mini-offer','');
+    choices.append(offer);
+  }
   for (const c of view.choices) {
     const facts: CardFact[][] = [];
     const effect = c.sure && (c.conditional ? c.sure : c.sure === 'no effect' ? 'No change' : `Sure: ${c.sure}`);
@@ -291,7 +301,12 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
     content.append(decisionCard(v, (id, index) => {
       chooseEvent(id, index);
       render();
-    }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision'));
+    }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision', () => {
+      void loadMiniMission(module => {
+        if (content.isConnected && content.querySelector('[data-event-id]')?.getAttribute('data-event-id') === v.id
+          && getState().miniMissions.invitation?.terms.eventId === v.id) module.showMiniMissionOffer(content, v.id, render);
+      });
+    }));
   };
   if (pendingDecisionCount(getState()) === 0 && !opts.then) return null;
   const node = openModal(content, { class: 'nrl-decisions-modal nrl-choice-modal', region: true, closeButton: true });

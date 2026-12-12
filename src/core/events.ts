@@ -124,6 +124,7 @@ export interface Events {
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
+    miniMissionKey?: string;
   };
   /** The demo stopped an advance at the week the club is on (#362; commercial flag on only). The paywall opens on it (#364). */
   'commercial:demoEnded': { season: number; week: number };

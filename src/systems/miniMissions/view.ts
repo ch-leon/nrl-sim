@@ -1,0 +1,178 @@
+// Read the current instruction once for every surface. Only the saved counters
+// and evidence can put a tick beside a goal. Never infer past play from today's team.
+import type { GameState } from '../../core/state';
+import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionProof, type MiniMissionResult, type MiniMissionRun,
+  type MiniMissionTerms } from '../../data/miniMissions';
+import { POSITION_GROUPS } from '../../data/player';
+import { TRAITS } from '../../data/traits';
+import { effectiveRating, LINEUP_SLOTS, positionFit, spotOf, type Spot } from '../lineup';
+import { regularMiniMissionGames } from './facts';
+import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
+import type { MiniMissionDate } from './settle';
+import { miniMissionVariant } from './variants';
+
+export type MiniMissionProgress = MiniMissionRun | MiniMissionResult;
+export type MiniMissionAction = 'swap' | 'captain' | 'drills' | 'volunteer' | 'helper' | 'leave' | 'junior' | 'curfew';
+const steps: Record<Exclude<MiniMissionProof, 'miss' | 'pause'>, string> = {
+  start: 'Start', lesson: 'Lesson', beside: 'Start beside the prop', prop: 'Start at prop', out: 'Sit out',
+  bench: 'Bench', pair: 'Start together', vote: 'Fan selection', leave: 'Leave', homeStart: 'Home start',
+  crew: 'Helper', filmAndCaptain: 'Film and captain', clinic: 'Clinic',
+};
+const slotName = (slot: number) => LINEUP_SLOTS[slot] === 'winger' ? `wing ${slot - LINEUP_SLOTS.indexOf('winger') + 1}` : LINEUP_SLOTS[slot];
+const roles = (terms: MiniMissionTerms) => terms.kind === 'unhappyTalk'
+  ? [...new Set(LINEUP_SLOTS.filter(p => POSITION_GROUPS[p] === terms.profile))] : [];
+
+export function miniMissionGoal(t: MiniMissionTerms): string {
+  const [first, other] = t.people;
+  switch (t.kind) {
+    case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
+    case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} over two training weeks. Each lesson costs the pupil his weekly XP.`;
+    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then give him two starts at prop in the four games.`;
+    case 'missedCurfew': return `${first!.name} sits out one game, takes the bench next, then starts.`;
+    case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
+    case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
+    case 'tvFeature': return 'Follow the fans’ selection for two of the next three games.';
+    case 'homesick': return `Give ${first!.name} two games of leave, then start him at home.`;
+    case 'stormDamage': return 'Send a different starter to the working bee for each of two games.';
+    case 'captainFuming': return `Give ${first!.name} a film session and start him as captain in the same week. Do it twice in three games.`;
+    case 'councilClinics': return `Send two different volunteers over three recovery weeks to scout a ${t.position}. Each can give up to 10 recovery.`;
+  }
+}
+
+interface Instruction {
+  subjectId?: string;
+  partnerId?: string;
+  next: string;
+  action?: MiniMissionAction;
+  spot?: Spot;
+  checks?: string[];
+}
+function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelection): Instruction {
+  const {terms: t, won, used} = run;
+  const {starters, bench} = side;
+  const vote = t.kind === 'tvFeature' ? t.votes[used] : undefined;
+  const a = vote ? t.people.find(p => p.id === vote.reserveId) : t.people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
+  const b = t.people[1];
+  const subject = a ? { subjectId:a.id } : {};
+  const start = (slot: number, next: string, partnerId?: string): Instruction => ({
+    ...subject, next, action:'swap', spot:{kind:'starter', slot}, ...(partnerId ? {partnerId} : {}),
+  });
+  const bestSlot = () => {
+    const current = starters.indexOf(a!.id);
+    const p = s.squad.find(p => p.id === a!.id);
+    if (current >= 0) return current;
+    if (!p) return 0;
+    const fits = LINEUP_SLOTS.map(slot => positionFit(p.position,slot));
+    return fits.indexOf(Math.max(...fits));
+  };
+  switch (MINI_MISSIONS[t.kind].goals[won]) {
+    case 'start': {
+      if (t.kind !== 'unhappyTalk') return start(bestSlot(), `Start ${a!.name} in the nine`);
+      const valid = roles(t);
+      const incumbent = starters.indexOf(b!.id);
+      const current = starters.indexOf(a!.id);
+      const slot = valid.includes(LINEUP_SLOTS[current]) ? current : valid.includes(LINEUP_SLOTS[incumbent])
+        ? incumbent : LINEUP_SLOTS.findIndex(p => valid.includes(p));
+      return start(slot, `Start ${a!.name} at ${valid.join(' or ')}`, b!.id);
+    }
+    case 'lesson': return { ...subject, partnerId:b!.id, next:`${b!.name} gives up ${side.lessonXp} XP for this lesson` };
+    case 'beside': {
+      const second = LINEUP_SLOTS.indexOf('second-row');
+      const next = `${a!.name} at second-row with ${b!.name} at prop`;
+      return starters[second] === a!.id ? { ...start(LINEUP_SLOTS.indexOf('prop'), next, a!.id), subjectId:b!.id } : start(second, next, b!.id);
+    }
+    case 'prop': return start(LINEUP_SLOTS.indexOf('prop'), `Start ${a!.name} at prop`);
+    case 'pair': {
+      if (t.kind !== 'preseasonCamp') break;
+      const [left,right] = t.slots;
+      const next = `${a!.name} at ${slotName(left)} with ${b!.name} at ${slotName(right)}`;
+      return starters[left] === a!.id ? { ...start(right, next, a!.id), subjectId:b!.id } : start(left, next, b!.id);
+    }
+    case 'out': return { ...subject, next:`Leave ${a!.name} out of the side`, action:'swap' };
+    case 'bench': return { ...subject, next:`Name ${a!.name} on the bench`, action:'swap', spot:{kind:'bench', index:Math.max(0,bench.indexOf(a!.id))} };
+    case 'homeStart': return start(bestSlot(), `Start ${a!.name} at home`);
+    case 'leave': return { ...subject, next:`Give ${a!.name} leave for this game`, action:'leave' };
+    case 'vote': return start(vote!.slot, `Start ${a!.name} at ${slotName(vote!.slot)}`, vote!.starterId);
+    case 'crew': return { ...subject, next:a ? `${a.name} on the working bee` : 'Choose a new helper', action:'helper' };
+    case 'filmAndCaptain': {
+      const captain = side.captain === a!.id;
+      return { ...subject, next:!side.film ? `Book film for ${a!.name}` : `Start ${a!.name} as captain`,
+        action:!side.film ? 'drills' : starters.includes(a!.id) ? 'captain' : 'swap',
+        spot:{kind:'starter', slot:bestSlot()},
+        checks:[`Film session ${side.film ? '✓' : 'pending'}`, `Starting captain ${captain ? '✓' : 'pending'}`] };
+    }
+    case 'clinic': return { ...subject, next:a && side.clinicLoss ? `${a.name} gives up ${side.clinicLoss} recovery`
+      : a ? `${a.name} has no recovery to give up. Choose a volunteer` : 'Choose a new volunteer', action:'volunteer' };
+  }
+  throw Error('Missing mini mission goal');
+}
+
+export function miniMissionDateLabel(s: GameState, date: MiniMissionDate) {
+  const opponent = s.league.clubs.find(c => c.id === date.opponentId);
+  return `Week ${date.week}${opponent ? ` · ${date.home ? 'Home' : 'Away'} v ${opponent.name}` : ''}`;
+}
+
+function selections(s: GameState, t: MiniMissionTerms, plan: Instruction, selection: MiniMissionSelection | null) {
+  const people = t.people.map(person => {
+    const player = s.squad.find(p => p.id === person.id);
+    const slot = selection?.starters.indexOf(person.id) ?? -1;
+    const position = slot >= 0 ? slotName(slot) : selection?.bench.includes(person.id) ? 'bench' : 'out of the side';
+    const relevant = [plan.subjectId, plan.partnerId].includes(person.id);
+    return { ...person, player, relevant, position };
+  });
+  const subject = people.find(p => p.id === plan.subjectId);
+  const target = plan.spot?.kind === 'starter' ? plan.spot.slot : undefined;
+  const occupant = target === undefined ? undefined : s.squad.find(p => p.id === selection?.starters[target]);
+  const role = target !== undefined ? LINEUP_SLOTS[target] : undefined;
+  const comparison = subject?.player && role && occupant && occupant.id !== subject.id
+    ? `${subject.name} ${effectiveRating(subject.player, role)} v ${occupant.name} ${effectiveRating(occupant, role)} at ${slotName(target!)}`
+    : null;
+  return { people, subject, comparison };
+}
+
+export function miniMissionView(s: GameState, run: MiniMissionProgress) {
+  const {terms: t, won: earned, log} = run;
+  const {title, goals, unit} = MINI_MISSIONS[t.kind];
+  const target = goals.length;
+  const selection = run.phase === 'active' ? miniMissionSelectionView(s,run) : null;
+  const dates = selection?.dates ?? [];
+  const choice = s.miniMissions.choices.find(c => c.runKey === t.runKey);
+  const deadline = choice?.kind === 'junior' ? `Before ${choice.picksLeft} more pick${choice.picksLeft === 1 ? '' : 's'}`
+    : choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
+  const plan: Instruction = run.phase === 'active' ? instruction(s,run, selection!)
+    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Review the player’s choice' }
+    : { next:run.reason };
+  const {people, subject, comparison} = selections(s, t, plan, selection);
+  const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
+    : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
+  const start = (t.season === s.season ? s.competitions?.leagueCareer?.accepted : s.history.find(h => h.season === t.season)?.league)?.startInterval ?? 0;
+  const fixtures = log.length && unit === 'league' && t.season === s.season ? regularMiniMissionGames(s) : [];
+  const entries = log.map(row => {
+    const week = row.slot - start;
+    const game = fixtures.find(f => row.key === miniMissionFixtureKey(t.runKey, f.competitionId, f.id));
+    const opponent = game && s.league.clubs.find(c => c.id === (game.homeId === s.clubId ? game.awayId : game.homeId));
+    return { ...row, week, stamp:`S${t.season} · Week ${week}${opponent ? ` v ${opponent.name}` : ''}` };
+  });
+  const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
+  const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
+  return { run, title, goal:miniMissionGoal(t), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
+    people, subject, comparison, dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
+    lostValue:selection?.irreversible ? reward : undefined,
+    projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, irreversible:!!selection?.irreversible,
+    spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
+    action:plan.action, spot, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
+    closedWeek:run.phase === 'active' ? undefined : run.closedAt - start,
+  };
+}
+
+export type MiniMissionView = ReturnType<typeof miniMissionView>;
+
+export function trackedMiniMission(s: GameState): MiniMissionProgress | undefined {
+  const m = s.miniMissions;
+  return m?.active ?? m?.results.find(r => !r.reviewed || m.choices.some(c => c.runKey === r.terms.runKey));
+}
+
+export function findMiniMission(s: GameState, key: string): MiniMissionProgress | undefined {
+  const {active, results} = s.miniMissions;
+  return active?.terms.runKey === key ? active : results.find(r => r.terms.runKey === key);
+}

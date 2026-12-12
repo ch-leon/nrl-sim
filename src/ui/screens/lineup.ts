@@ -1,4 +1,5 @@
 import { cardPairingLines } from '../../systems/cardPairings';
+import { activeMiniMission, markMiniMission, miniMissionComparison, type MiniMissionOrigin } from '../miniMission';
 import { weekHeld } from '../../core/time';
 import { leagueSeasonView, nextSeasonFixture } from '../../systems/leagueSeasonView';
 import { roundLabel } from '../../systems/matchday';
@@ -359,7 +360,7 @@ export function swapFrom(where: Spot | null): string {
  * in (whoever was there takes his place). Re-renders on 'state:changed'; every change goes
  * through the pure rules in systems/lineup.ts and is saved at once.
  */
-export function openLineupScreen(): void {
+export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMissionOrigin; captain?: boolean }): void {
   ensureLineupStyles();
   ensurePartsStyles();
   swapping = null;
@@ -418,6 +419,7 @@ export function openLineupScreen(): void {
 
   // Who kicks and who captains today (N11): the coach's picks, or the defaults.
   let roles: { kicker?: string; captain?: string } = {};
+  let mission: ReturnType<typeof activeMiniMission> = null;
   let pointsByPlayer = new Map<string, number>();
   let fatigue: WeeklyFatiguePreview | undefined;
   let cupFatigue: WeeklyFatiguePreview | undefined;
@@ -482,6 +484,7 @@ export function openLineupScreen(): void {
     }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);
+    markMiniMission(c, p.id, mission);
     if (away || injured) c.setAttribute('data-out', '');
     else if (banned) c.setAttribute('data-banned', '');
     if (swapping && spot && sameSpot(swapping, spot)) c.setAttribute('data-selected', '');
@@ -513,6 +516,7 @@ export function openLineupScreen(): void {
 
   const render = (): void => {
     const s = getState();
+    mission = activeMiniMission(s);
     // A man who has left the club is replaced in the saved lineup as soon as the screen sees it.
     const away = awayPlayerIds(s);
     const trips = clubReservations(s);
@@ -571,6 +575,8 @@ export function openLineupScreen(): void {
     // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
     const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
     field.replaceChildren(...pitchLanes(coverCard));
+    if (mission) field.prepend(miniMissionComparison(mission,
+      missionEdit?.runKey === mission.run.terms.runKey ? missionEdit.from : { label:'Squad', back:() => openLineupScreen() }));
     if (s.cardWeek) {
       const lines = cardPairingLines(s);
       if (lines.length) {
@@ -591,7 +597,10 @@ export function openLineupScreen(): void {
       const slotPos = target.kind === 'starter' ? LINEUP_SLOTS[target.slot]! : null;
       const what = slotPos ? positionLabel(slotPos) : `bench seat ${(target as { index: number }).index + 1}`;
       const occupantId = occupant(lineup, target);
+      const intended = missionEdit && mission?.run.terms.runKey === missionEdit.runKey
+        && mission.spot && sameSpot(target, mission.spot) ? mission.subject?.id : undefined;
       const rows = s.squad.filter((p) => p.id !== occupantId).sort((a, b) => {
+        if (intended && (a.id === intended || b.id === intended)) return a.id === intended ? -1 : 1;
         const fa = slotPos ? positionFit(a.position, slotPos) : 1;
         const fb = slotPos ? positionFit(b.position, slotPos) : 1;
         const ea = slotPos ? effectiveRating(a, slotPos) : overallRating(a);
@@ -626,6 +635,7 @@ export function openLineupScreen(): void {
         if (trip) row.setAttribute(tripAttr(trip), p.id);
         row.title = reservationText(trips,p.id) ?? (slotPos ? `Rating at ${positionLabel(slotPos)}: ${effectiveRating(p, slotPos)} (overall ${Math.round(overallRating(p))})` : `Overall ${Math.round(overallRating(p))}`);
         if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
+        markMiniMission(row, p.id, mission);
         return row;
       }));
       hintScroll(list);
@@ -635,10 +645,10 @@ export function openLineupScreen(): void {
       const keep = prev && swapFor && sameSpot(swapFor, target) ? prev.scrollTop : 0;
       swapFor = target;
       const leaving = occupantId ? byId.get(occupantId) : undefined;
+      const hint = el('p', { class: 'nrl-lineup-pick', text: leaving ? `Tap a man to swap him in. ${shortName(leaving.name)} goes where he came from.` : 'Tap a man to put him there.' });
       side.replaceChildren(
         el('div', { class: 'nrl-swap-head' }, el('span', { class: 'nrl-swap-title', text: `Swap ${what}` }), close),
-        list,
-        el('p', { class: 'nrl-lineup-pick', text: leaving ? `Tap a man to swap him in. ${shortName(leaving.name)} goes where he came from.` : 'Tap a man to put him there.' }));
+        list, ...(intended ? [] : [hint]));
       if (keep) list.scrollTop = keep;
     } else {
       swapFor = null;
@@ -710,9 +720,19 @@ export function openLineupScreen(): void {
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
     head, ...(fatigueHead ? [fatigueHead] : []), body);
+  if (missionEdit) screen.setAttribute('data-mini-edit','');
   openScreen(screen, () => { more.dispose(); onLineupClosed(); }, 'lineup');
   unsub = bus.on('state:changed', render);
+  const editing = missionEdit && activeMiniMission(getState());
+  if (editing && editing.run.terms.runKey === missionEdit.runKey && !missionEdit.captain) {
+    swapping = editing.spot ?? null;
+    choosing = !swapping;
+  }
   render();
+  if (editing && editing.run.terms.runKey === missionEdit.runKey) {
+    if (missionEdit.captain) openRolesPicker(rolesBtn);
+    else side.querySelector<HTMLElement>('[data-mini-marker]')?.focus({ preventScroll:true });
+  }
 }
 
 function openRolesPicker(opener: HTMLButtonElement): void {

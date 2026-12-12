@@ -1,6 +1,6 @@
 // Direct coach actions own one verified write. The quote itself never changes the career.
 import { getActiveSlot, saveIfChanged } from '../core/save';
-import { getState, loadState, stateInstallation, type GameState } from '../core/state';
+import { getState, loadState, setState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { publishDecision } from './events';
 import { missionHeldProblem } from './missionCommit';
@@ -19,6 +19,20 @@ type Confirmation =
   | MiniMissionRefusal;
 interface Owner { slot: number; namespace: string | null; installation: number; source: GameState; quote: string }
 const owners = new WeakMap<Preview, Owner>();
+
+/** Viewing a result only dismisses the reminder. Keep the same installation so
+ * the week receipt, Card Week hand and the coach's other screens keep ownership. */
+export function reviewMiniMission(runKey: string): boolean {
+  const state = getState();
+  const m = state.miniMissions;
+  const found = m.results.find(r => r.terms.runKey === runKey);
+  if (!found || found.reviewed) return !!found;
+  if (missionHeldProblem(state)) return false;
+  const miniMissions = { ...m, results: m.results.map(r => r === found ? { ...r, reviewed:true } : r) };
+  if (!saveIfChanged({ ...state, miniMissions }, true) || getState() !== state) return false;
+  setState({ miniMissions });
+  return true;
+}
 
 function fingerprint(s: GameState, preview: Preview): string {
   return JSON.stringify([preview, s.capAccount, s.clubLoop, s.money, s.lineup, s.squad, s.cardWeek?.weeklyFatigue]);

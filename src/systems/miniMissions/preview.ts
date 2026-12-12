@@ -72,7 +72,7 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
     starters: lineup.starters, bench: lineup.bench, cost: terms.cost, balanceAfter: after.money,
     cap: publishedCap(after.capAccount), committed: commitment(after.squad, s.season), immediate: applied.news,
   });
-  booked.news = [...booked.news, { text: `${MINI_MISSIONS[terms.kind].title} started.`, kind: 'info' }];
+  booked.news = [...booked.news, { text: `${MINI_MISSIONS[terms.kind].title} started.`, kind: 'info', miniMissionKey: terms.runKey }];
   return { ok: true as const, preview, booked };
 }
 
@@ -88,7 +88,7 @@ export function quoteMiniMissionAbandon(s: GameState, runKey: string) {
   const reason = 'The coach ended the mission.';
   const state = closeMiniMission(s, run, reason);
   const preview = { action: 'abandon' as const, run: structuredClone(run) };
-  const booked = bookDecision({ state, money: [], news: [{ text: reason, kind: 'info' }] });
+  const booked = bookDecision({ state, money: [], news: [{ text: reason, kind: 'info', miniMissionKey: runKey }] });
   return { ok: true as const, preview, booked };
 }
 

@@ -1,0 +1,117 @@
+// An invitation stays in the Decisions dialog. Back restores the original
+// options, including an advance that was waiting on the ordinary replies.
+import { bus } from '../../core/events';
+import { getState } from '../../core/state';
+import { MINI_MISSIONS, type MiniMissionTerms } from '../../data/miniMissions';
+import { TRAITS } from '../../data/traits';
+import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
+import { miniMissionRoster } from '../../systems/miniMissions/participants';
+import { miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
+import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
+import { LINEUP_SLOTS } from '../../systems/lineup';
+import { fmtMoney } from '../../utils/money';
+import { button, closeModal, el, onDialogChange } from '../dom';
+import { miniMissionOwner } from '../miniMission';
+import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
+
+function optionLabel(t: MiniMissionTerms) {
+  const detail = t.kind === 'veteranMentor' ? TRAITS[t.skill].name : t.kind === 'councilClinics' ? t.position : '';
+  return [...t.people.map(p => p.name), detail, t.cost ? fmtMoney(t.cost) : 'Free'].filter(Boolean).join(' · ');
+}
+
+function previewPeople(terms: MiniMissionTerms, preview?: MiniMissionPreview) {
+  const s = getState();
+  return terms.people.map((who,i) => {
+    const quoted = preview?.people[i];
+    const p = quoted?.before ?? miniMissionRoster(s, terms, i)?.find(p => p.id === who.id);
+    const slot = preview?.starters.findIndex(p => p?.id === who.id) ?? -1;
+    const current = slot >= 0 ? `Starting at ${LINEUP_SLOTS[slot]}` : preview?.bench.some(p => p.id === who.id) ? 'Bench'
+      : terms.kind === 'rivalUnsettled' && i === 0 ? 'Joining' : preview ? 'Reserve' : undefined;
+    const gear = quoted?.gear?.item.name;
+    const after = quoted?.after;
+    const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
+    const line = [current, p?.position, quoted && `Rated ${Math.round(quoted.rating)}`, gear, change].filter(Boolean).join(' · ');
+    return miniPerson(s, who, p, line);
+  });
+}
+
+export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnToDecisions: () => void) {
+  const owns = miniMissionOwner();
+  const body = el('div',{class:'nrl-mini-offer', attrs:{'data-mini-preview':eventId}});
+  host.replaceChildren(body);
+  const current = () => body.isConnected && owns() && getState().miniMissions.invitation?.terms.eventId === eventId;
+  let committing = false;
+  const offState = bus.on('state:changed', () => {
+    if (!committing && !current()) {
+      dispose();
+      if (body.isConnected) closeModal();
+    }
+  });
+  const offDialog = onDialogChange(() => { if (!body.isConnected) dispose(); });
+  const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') back(); };
+  const dispose = () => { offState(); offDialog(); document.removeEventListener('keydown', escape); };
+  const back = () => {
+    if (!current()) return;
+    dispose();
+    returnToDecisions();
+    host.querySelector<HTMLElement>('[data-mini-offer]')?.focus();
+  };
+  document.addEventListener('keydown', escape);
+  function select(index: number) {
+    if (!current()) return;
+    const result = captureMiniMissionPreview(eventId, index);
+    if (!current()) return;
+    draw(index, result.ok ? result.preview : undefined, result.ok ? '' : result.message);
+  }
+  function draw(index: number, preview?: MiniMissionPreview, message = '') {
+    const s = getState();
+    const invitation = s.miniMissions.invitation!;
+    const options = preview?.options ?? [invitation.terms, ...(invitation.alternatives ?? [])];
+    const terms = options[index];
+    const {title, unit} = MINI_MISSIONS[terms.kind];
+    const notice = el('p',{class:'nrl-mini-alert', text:message, attrs:{role:'status'}});
+    const go = preview ? button(`Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
+      if (!current() || !go?.isConnected) return;
+      committing = true;
+      const answer = confirmMiniMission(preview);
+      committing = false;
+      if (answer.ok) {
+        dispose();
+        if (body.isConnected && getState() === answer.state) returnToDecisions();
+        return;
+      }
+      if (answer.reason === 'changed' && answer.preview.action === 'start') {
+        draw(answer.preview.option, answer.preview, answer.message);
+      } else {
+        notice.textContent = answer.message;
+        notice.scrollIntoView({block:'nearest'});
+      }
+    }, { class:'nrl-btn-primary' }) : undefined;
+    go?.setAttribute('data-mini-confirm','');
+    const choices = options.length > 1 ? options.map((option, i) => {
+      const choice = button(optionLabel(option), () => select(i), {class:'nrl-btn-outline'});
+      choice.setAttribute('aria-pressed', String(i === index));
+      choice.setAttribute('data-mini-option', String(i));
+      return choice;
+    }) : [];
+    const termsPanel = el('section',{class:'nrl-mini-panel'},
+      el('p',{text:miniMissionGoal(terms)}), ...choices, ...previewPeople(terms, preview));
+    const details = el('section',{class:'nrl-mini-panel'});
+    if (preview) {
+      const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
+      if (view.reward) termsPanel.append(el('p',{class:'nrl-mini-reward', text:view.reward}));
+      if (view.comparison) termsPanel.append(el('p',{text:view.comparison}));
+      details.append(el('h3',{text:preview.cost ? `${fmtMoney(preview.cost)} now · ${fmtMoney(preview.balanceAfter)} left` : 'No cash cost'}),
+        el('p',{text:view.instruction}),
+        ...preview.immediate.map(effect => el('p',{text:effect.text})),
+        ...(terms.kind === 'rivalUnsettled' ? [el('p',{text:`Cap after signing · ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`})] : []),
+        miniDates(s,preview.dates,unit));
+    }
+    body.replaceChildren(miniHeader(title, 'Back', back, go), notice,
+      el('div', {class:'nrl-mini-grid'}, termsPanel, ...(preview ? [details] : [])));
+    const scroll = host.closest('.nrl-modal-scroll');
+    if (scroll) scroll.scrollTop = 0;
+    body.querySelector<HTMLElement>('[data-mini-back]')?.focus({ preventScroll:true });
+  }
+  select(0);
+}
