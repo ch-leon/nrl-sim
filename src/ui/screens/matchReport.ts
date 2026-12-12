@@ -13,7 +13,7 @@
 // finished with no match screen up (the soak) opens the report on its own.
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
-import { getState, type Fixture, type GameState } from '../../core/state';
+import { getState, stateInstallation, type Fixture, type GameState } from '../../core/state';
 import { leagueIntervalInProgress, leagueIntervalStart } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
@@ -29,6 +29,8 @@ import { recordMatchAward, playerOfTheMatch, type PlayerOfMatch } from '../../sy
 import { leagueFinalsRound, leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueSeasonView';
 import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/competitionCalendar';
 import { preferredCardOffer } from '../../systems/cardWeek';
+import { derbyKickOff, derbyRecap } from '../../systems/silverCityTrial';
+import { derbyTrial } from '../derbyTrial';
 import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
 import { CARD_MOTION } from '../tokens';
@@ -91,6 +93,7 @@ export interface MatchReport {
   note: string;
   /** The commentary's summary (N15.2), first lines first: the card shows as many as fit. */
   summary: string[];
+  derby?: { installation: number; text: string };
   cardWeekPlays?: string[];
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
@@ -720,11 +723,14 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
+  const derby = r.derby && r.derby.installation === stateInstallation() && derbyTrial('recap')
+    ? el('p', { class: 'nrl-report-note', text: r.derby.text, attrs: { 'data-derby-recap': '' } }) : null;
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
+    ...(derby ? [derby] : []),
     ...(r.finals ? [finalsReceipt(r.finals)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
@@ -737,7 +743,10 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),
   );
   const back = button(navigation?.label() ?? 'Back to club ▸', navigation?.run ?? backToClub, { class: 'nrl-btn-primary nrl-rp-back' });
-  const offState = navigation && bus.on('state:changed', () => { back.textContent = navigation.label(); });
+  const offState = (navigation || derby) && bus.on('state:changed', () => {
+    if (navigation) back.textContent = navigation.label();
+    if (derby && r.derby?.installation !== stateInstallation()) derby.remove();
+  });
   back.setAttribute('data-back-to-club', '');
   // The numbers (44): five rows, home white and away green, then All stats ▸ shows the rest in place.
   const { first, rest } = splitReportRows(r.rows);
@@ -812,12 +821,16 @@ export function clubNames(): Record<string, string> {
  */
 export function initMatchReport(opts: ReportOpts = {}): () => void {
   // The sheets from kick-off feed "Why did I lose?" (#368).
-  let kickOff: { fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder> } | null = null;
+  let kickOff: {
+    fixture: Fixture; home: TeamSheet; away: TeamSheet; ladder: ReturnType<typeof readFullTimeLadder>;
+    installation: number; derby: ReturnType<typeof derbyKickOff>;
+  } | null = null;
   const offStarted = bus.on('match:started', ({ fixture, home, away, weekStartLadder }) => {
     // Rival results can land before kick-off. Use the last settled standings
     // for both calendar careers and the round-based match path.
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
-    kickOff = { fixture, home, away, ladder };
+    const derby = derbyKickOff(getState(), fixture, home, away, derbyTrial('recap'));
+    kickOff = { fixture, home, away, ladder, installation: stateInstallation(), derby };
   });
   const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
     const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
@@ -834,6 +847,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    if (accepted && sheets?.derby && sheets.installation === stateInstallation()) {
+      const text = derbyRecap(state, sheets.derby);
+      if (text) report.derby = { installation: sheets.installation, text };
+    }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);

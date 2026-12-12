@@ -1,14 +1,16 @@
 // Silver City recruitment playtest (#1271). The baseline stays off. The UI
 // passes an explicit selection and every read checks the current career.
-import type { GameState } from '../core/state';
+import type { Fixture, GameState } from '../core/state';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { challengeFixture, challengeRound } from '../data/individualChallenges';
 import { derbyBranch, MICK_NAME, MICK_SEED } from '../data/mickDerby';
 import { KICKER } from '../match/league/roles';
 import { openingCardAction, pickBlocked } from './cardWeek';
-import { challengeCover } from './individualChallenges';
+import type { TeamSheet } from '../sim/events';
+import { sameFixtureIdentity } from './competitionCalendar';
+import { challengeCover, currentIndividualChallenge } from './individualChallenges';
 
-export type DerbyTrial = 'warning' | 'cover';
+export type DerbyTrial = 'warning' | 'cover' | 'recap';
 const camp = CHALLENGE_EDITIONS.showground;
 const opponent = 'rival-brollys';
 
@@ -81,4 +83,50 @@ export function derbySigning(state: GameState, cardId: string, revealed: number,
   const signing = `Sign ${result.joined.name} (${result.joined.position})`;
   if (!now) return `${signing} and there’s no halfback cover if Finn goes to camp.`;
   return `${signing} and ${now.name} could cover Finn at halfback${was ? ' instead of ' + was.name : ''}.`;
+}
+
+interface DerbyKickOff {
+  fixture: Fixture;
+  starter: string;
+  rival: string;
+  finnSelected: boolean;
+}
+
+/** Matchday emits its original sheets again on resume. Read the slot now,
+ * before any substitutions or injuries. Never consult the current squad. */
+export function derbyKickOff(state: GameState, fixture: Fixture, home: TeamSheet, away: TeamSheet,
+  enabled: boolean): DerbyKickOff | null {
+  const branch = enabled && silverCity(state);
+  if (!branch) return null;
+  const scheduled = derbyFixture(state);
+  if (scheduled?.status !== 'scheduled' || !sameFixtureIdentity(scheduled, fixture)
+    || home.clubId !== fixture.homeId || away.clubId !== fixture.awayId) return null;
+  const [us, them] = home.clubId === state.clubId ? [home, away] : [away, home];
+  // Sheets compress a short-handed nine. The slot position is retained even
+  // when an out-of-position player covers, and the bench is separate.
+  const starter = us.shortHanded ? us.roster?.find(p => p.position === 'halfback') : us.roster?.[KICKER];
+  if (starter?.position !== 'halfback' || !starter.id || !starter.name.trim() || !them.name.trim()) return null;
+  const finnSelected = [...us.roster ?? [], ...us.bench ?? []].some(p => p.id === branch.participantId);
+  return { fixture: { ...fixture }, starter: starter.name, rival: them.name, finnSelected };
+}
+
+/** A booking alone proves neither attendance nor why a player missed out. */
+export function derbyRecap(state: GameState, evidence: DerbyKickOff | null): string | null {
+  if (!evidence) return null;
+  const branch = silverCity(state);
+  const actual = branch && derbyFixture(state);
+  if (!branch || actual?.status !== 'completed' || !actual.result || actual.result.decider === 'forfeit'
+    || !sameFixtureIdentity(actual, evidence.fixture)) return null;
+  const record = currentIndividualChallenge(state, 'showground');
+  let decision = '';
+  if (branch.decision === 'keep') decision = 'You kept Finn at the club. ';
+  if (branch.decision === 'expired') decision = 'Finn couldn’t take up his camp offer. ';
+  if (branch.decision === 'send' && record?.participantId === branch.participantId
+    && record.instanceId === actual.competitionId && record.fixtureId === actual.id && record.opponentId === opponent) {
+    if (record.status === 'cancelled') decision = 'Finn’s camp was cancelled. ';
+    if (record.status === 'interrupted') decision = 'Finn’s camp ended early. ';
+    if ((record.status === 'ready-for-interval' || record.status === 'completed')
+      && record.contest?.progress.result && !evidence.finnSelected) decision = 'Finn went to camp. ';
+  }
+  return `${decision}${evidence.starter} started at halfback against ${evidence.rival}.`;
 }
