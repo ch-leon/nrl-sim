@@ -1091,7 +1091,7 @@ export class LivePlayback {
         else this.offerHighlight(e.tick, call);
       }
       if (e.kind === 'coach-call' || e.kind === 'call-paid') this.opts.overlay?.setCalls?.(this.sim.callsMade, this.sim.callsPaid);
-      const p = this.skipping || e.kind === 'goal-line-stand' ? null : popupFor(e);
+      const p = this.skipping || e.kind === 'goal-line-stand' ? null : popupFor(e, events);
       // A bonus try: the zone it was grounded in lights up under the pop-up (#77).
       const end = this.skipping ? null : bonusTryEnd(e, cur);
       if (end) this.zone.flash(end);

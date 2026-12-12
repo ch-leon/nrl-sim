@@ -50,6 +50,14 @@ describe('popupFor', () => {
     expect(popupFor({ ...ev('dead-ball'), detail: '20m' })?.word).toBe('DEAD BALL');
     expect(popupFor(ev('drop-out'))?.word).toBe('DROP-OUT');
   });
+  it('leaves a held-up handover to the replay and commentary but shows other handovers', () => {
+    const handover = ev('handover'), hold = ev('held-up');
+    expect(popupFor(handover, [hold, handover])).toBeNull();
+    expect(popupFor(handover, [{ ...hold, tick: 9 }])?.word).toBe('HANDOVER');
+    expect(popupFor(hold, [hold, handover])).toMatchObject({ word: 'HELD UP!', sub: 'KAVANAGH', save: true });
+    for (const detail of ['try-saver', 'ankle-tap']) expect(popupFor({ ...ev('tackle'), detail })?.save).toBe(true);
+  });
+
   it('stays quiet for routine events', () => {
     for (const k of ['tackle', 'set-start', 'kickoff', 'pass', 'turnover']) expect(popupFor(ev(k))).toBeNull();
   });
@@ -142,5 +150,13 @@ it('keeps two-line corner saves below the phone score and tackle chips at every 
     const p = placePopup({ x: 0, y: 0 }, h, [], view, zoom);
     expect((p.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(100);
     expect(view.top + view.height).toBe(camera.top + camera.height);
+    for (const x of [254, 474]) {
+      const feet = { x: camera.left + x / zoom, y: camera.top + 148 / zoom };
+      const call = placePopup({ x: feet.x, y: feet.y - 40 }, h, [], view, zoom, feet);
+      expect(Math.abs(call.x - feet.x) * zoom).toBeGreaterThanOrEqual(2 * POPUP_HALF_W);
+      expect((call.x - camera.left) * zoom).toBeGreaterThanOrEqual(POPUP_HALF_W);
+      expect((call.x - camera.left) * zoom).toBeLessThanOrEqual(568 - POPUP_HALF_W);
+      expect((call.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(100);
+    }
   }
 });

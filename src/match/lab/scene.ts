@@ -157,7 +157,7 @@ export class LabScene extends MatchScene {
       const cue = this.traits?.note(e, r.cur);
       if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
-      const p = popupFor(e);
+      const p = popupFor(e, events);
       if (p && e.side !== undefined && e.slot !== undefined) {
         this.popups?.show(p, e.side, e.slot);
         const tier = impactTier(e, p);
