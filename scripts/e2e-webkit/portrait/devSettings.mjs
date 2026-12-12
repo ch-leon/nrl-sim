@@ -278,6 +278,7 @@ export async function runDevSettings(browser) {
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();
     await page.locator('.nrl-labs-off').tap();
+    await page.locator('.nrl-labs-panel').waitFor({ state: 'detached' });
     const labs = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')));
     if (labs.visible || labs.overrides || labs.testCareer || Object.values(labs.on).some(Boolean)) throw new Error(`Reset all left ${JSON.stringify(labs)}`);
     if (JSON.stringify(labs.hintsSeen) !== JSON.stringify(hints)) throw new Error('Reset all lost the hints seen');

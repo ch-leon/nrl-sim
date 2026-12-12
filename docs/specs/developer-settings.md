@@ -97,6 +97,11 @@ inside its frame at phone landscape (844×390, 667×375 and 568×320).
   `save.ts` and the live-match record into that namespace before any save is read
   (`core/storage/local.ts` `inCareerNamespace`). A normal slot key never sees a
   test write.
+- **Other tabs.** On browsers with Web Locks, ordinary play holds only the
+  current career. A developer switch, return or reset briefly checks all normal
+  and playtest slots because it can copy or restore all of them. If another tab
+  has a career open, close that tab and retry. A second playtest tab shows Retry
+  on the title and checks the current mode again when it reloads.
 - **Setting up** (`enterTestCareer`):
   1. The career being played is saved only if it has an unsaved change: the same
      save Save & quit makes (`saveIfChanged`). An unchanged career is not written

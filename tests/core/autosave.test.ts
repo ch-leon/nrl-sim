@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { installLocks } from '../helpers/writerLocks';
+import { acquireSlotWriterSession, canWriteSlot } from '../../src/core/storage/writerSession';
 import { bus } from '../../src/core/events';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
-import { liveMatchKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
+import { liveMatchKey, saveMetaKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -24,13 +26,14 @@ import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, resumeWee
 
 /** A page stand-in: listeners by event type, and the document's visibility. */
 function fakePage() {
-  const listeners = new Map<string, Set<() => void>>();
+  type Transition = { isTrusted?: boolean; persisted?: boolean };
+  const listeners = new Map<string, Set<(event?: Transition) => void>>();
   const target = {
-    addEventListener: (type: string, fn: () => void) => { listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)); },
-    removeEventListener: (type: string, fn: () => void) => { listeners.get(type)?.delete(fn); },
+    addEventListener: (type: string, fn: (event?: Transition) => void) => { listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)); },
+    removeEventListener: (type: string, fn: (event?: Transition) => void) => { listeners.get(type)?.delete(fn); },
   };
   const doc = { ...target, visibilityState: 'visible' };
-  const fire = (type: string) => { for (const fn of listeners.get(type) ?? []) fn(); };
+  const fire = (type: string, event?: Transition) => { for (const fn of listeners.get(type) ?? []) fn(event); };
   const count = () => [...listeners.values()].reduce((t, s) => t + s.size, 0);
   return { doc, win: target, fire, count };
 }
@@ -184,6 +187,41 @@ describe('enableAutosave (QA finding 21)', () => {
     bus.emit('week:advanced', { season: getState().season, week: getState().week });
     expect(writes).toBe(0);
     expect(store.get(key)).toBe(other);
+  });
+
+  it('keeps a hidden career locked, flushes before release and reloads a cached page', async () => {
+    installLocks();
+    expect(await acquireSlotWriterSession(1, null)).toBe('acquired');
+    asLeague();
+    const page = fakePage();
+    const reload = vi.fn();
+    off = enableAutosave({ doc: page.doc, win: { ...page.win, location: { reload } } });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    page.fire('pagehide', { isTrusted: false });
+    expect(canWriteSlot(1, null)).toBe(true);
+    const setItem = storage.setItem;
+    const owned: boolean[] = [];
+    storage.setItem = (key, value) => {
+      if (key === slotKey(1) || key === saveMetaKey(1)) owned.push(canWriteSlot(1, null));
+      setItem(key, value);
+    };
+    const stop = bus.on('match:save-progress', () => {
+      expect(owned).toHaveLength(0);
+      owned.push(canWriteSlot(1, null));
+    });
+    try {
+      setState({ money: 654_321 });
+      page.fire('pagehide', { isTrusted: true });
+      page.fire('visibilitychange');
+    } finally { stop(); }
+    expect(owned).toEqual([true, true, true]);
+    expect(JSON.parse(store.get(slotKey(1))!).money).toBe(654_321);
+    expect(canWriteSlot(1, null)).toBe(false);
+    page.fire('pageshow', { persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    page.fire('pageshow', { persisted: true });
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('writes only changed bytes across hidden and pagehide, without extra revisions', () => {
