@@ -397,7 +397,7 @@ const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped 
 // ── AudioEngine ────────────────────────────────────────────────────────────
 
 export class AudioEngine {
-  private ctx: AudioContext | null;
+  private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private crowdBus: GainNode | null = null;
@@ -420,24 +420,36 @@ export class AudioEngine {
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
   constructor(ctx?: AudioContext) {
-    if (ctx) {
-      this.ctx = ctx;
-    } else {
-      const Ctor = resolveAudioCtor();
-      this.ctx = Ctor ? new Ctor() : null;
+    try {
+      const Ctor = ctx ? null : resolveAudioCtor();
+      if (Ctor) ctx = new Ctor();
+    } catch {
+      return; // A browser may expose AudioContext even when it cannot open one.
     }
-    if (this.ctx) {
-      this.master = this.ctx.createGain();
-      this.master.gain.value = masterGainFor(getState().settings);
+    if (!ctx) return;
+
+    const gain = masterGainFor(getState().settings);
+    try {
+      this.master = ctx.createGain();
+      this.master.gain.value = gain;
       // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
-      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter = ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
       this.limiter.knee.value = 8;
       this.limiter.ratio.value = 12;
       this.limiter.attack.value = 0.003;
       this.limiter.release.value = 0.25;
       this.master.connect(this.limiter);
-      this.limiter.connect(this.ctx.destination);
+      this.limiter.connect(ctx.destination);
+      this.ctx = ctx;
+    } catch {
+      this.master = null;
+      this.limiter = null;
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // Closing a context after failed setup is best-effort.
+      }
     }
   }
 
