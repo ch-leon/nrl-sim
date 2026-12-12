@@ -121,7 +121,11 @@ What's in the game, with the PR that added each.
 
 - **Roguelite decks.** New Local and Academy careers remember their starting card catalogue. Loading an older career keeps its original pack, offers and library eligibility. [#1290](https://github.com/ch-leon/nrl-sim/issues/1290)
 
+- **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
@@ -153,6 +157,7 @@ What's in the game, with the PR that added each.
 
 - **One-week event registration.** Skills Camp opens in Week 4, Big Mick’s Break the Line in Week 5, Open Cup in Week 6 and Mick’s Invitational in Week 13. For the two contests, choose a squad card and tap Confirm. [Event rules](../specs/individual-challenges.md#event-discovery-and-reminders)
 - **Analytics on, privacy page, prod address (11 Dec 2026).** The anonymous analytics now has its PostHog EU project ("Big Coach - Rugby League") and the token is in the repo secrets, so the dev site, the prod site, the github.io play-test, the test APK and the Play Store bundle all send the same short list of anonymous events. Every event is tagged with where it came from (`app_env`: prod, dev, pages, android-test, android-play), so real players can be told from testing. Developer settings overrides, the match lab and automated runs still send nothing. There is a plain-English privacy page (`/privacy`, a **draft for Leon's review**; privacy contact support@straightcooked.com) and a "Privacy policy" link in Settings. The apps have no analytics opt-out switch yet (the web build respects Do Not Track). Prod's own address is https://play.straightcooked.com (live once the first release tag is pushed). [docs/deployment.md](../deployment.md) · [#450](https://github.com/ch-leon/nrl-sim/issues/450) · [#455](https://github.com/ch-leon/nrl-sim/issues/455)
+- **Coaching and unlock analytics.** Big Coach counts a new career’s first kick-off, first tactical payoff, second fixture and later return. Fixture results distinguish watched matches, skips, simulations and walkovers. The demo and checkout report when a coach reaches the offer and what happens after Buy. [PostHog dashboard guide](coach-analytics.md) · [#1230](https://github.com/ch-leon/nrl-sim/issues/1230)
 - **Failed import rollback.** A failed import won't roll an older career over a different valid career that appeared during the write. If the parked match record cannot be checked, the game reports a save conflict and stops autosaving until reload. [Save storage](../specs/commercial-saves.md#verified-replacement-rollback-1243) · [#1243](https://github.com/ch-leon/nrl-sim/issues/1243) · [PR #1257](https://github.com/ch-leon/nrl-sim/pull/1257)
 
 - **Champions Series.** Win Premier with Card Week off and confirm Premier again to face its strongest rival next preseason. Play home in Week 1, away in Week 3 and home in Week 4 if needed. Usual played-trial payments arrive in Weeks 1 and 4. Two wins earn a permanent banner in History. [#581](https://github.com/ch-leon/nrl-sim/issues/581) · [Rules](../specs/career-competitions.md#champions-series) · [PR #1223](https://github.com/ch-leon/nrl-sim/pull/1223)
@@ -222,6 +227,8 @@ What's in the game, with the PR that added each.
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
+
+- **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
 
@@ -792,3 +799,4 @@ Newest first; merge dates in UTC.
 - On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
+- Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
