@@ -163,7 +163,7 @@ describe('the tier cards (#364)', () => {
 describe('Buy, Restore and the login go through the entitlement service (#364)', () => {
   it('Buy calls the service with its tier; the stub unlocks at once and the paywall closes', async () => {
     const service = getEntitlementService();
-    const purchase = vi.spyOn(service, 'purchase');
+    const purchase = vi.spyOn(service, 'purchaseWithResult');
     const { root, close } = paywall({ service });
     root.querySelector('[data-nrl-paywall-buy="allPlatforms"]')!.click();
     await settle();
@@ -175,7 +175,7 @@ describe('Buy, Restore and the login go through the entitlement service (#364)',
 
   it('a purchase that does not unlock leaves the paywall open and says so', async () => {
     const service = new EntitlementService(new LocalStubProvider());
-    vi.spyOn(service, 'purchase').mockResolvedValue(service.snapshot());
+    vi.spyOn(service, 'purchaseWithResult').mockResolvedValue({ entitlements: service.snapshot(), outcome: 'failed' });
     const { root, close } = paywall({ service });
     root.querySelector('[data-nrl-paywall-buy="standard"]')!.click();
     await settle();

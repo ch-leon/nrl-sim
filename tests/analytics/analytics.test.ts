@@ -65,16 +65,19 @@ describe('when analytics may run (config.ts)', () => {
 });
 
 describe('the agreed events and nothing else (events.ts)', () => {
-  it('lists exactly #450 events', () => {
+  it('lists the complete anonymous event contract', () => {
     expect(EVENT_NAMES.sort()).toEqual([
       'career_started', 'email_signup_completed', 'match_finished', 'popup_clicked', 'popup_dismissed',
+      'first_kickoff', 'second_fixture_started', 'first_live_call', 'first_call_payoff', 'halftime_plan_shown',
+      'halftime_plan_changed', 'first_signing', 'first_starting_nine_change', 'first_facility_built',
+      'career_returned_later_day', 'demo_completed', 'unlock_offer_viewed', 'purchase_tapped', 'purchase_result',
       'popup_shown', 'push_opt_in_changed', 'season_finished', 'tab_viewed',
-    ]);
+    ].sort());
   });
 
   it('keeps only the listed properties, and only valid values', () => {
-    expect(sanitize('match_finished', { result: 'win', difficulty: 'hard', ...CONTEXT, score: 30, clubName: 'Cavehole Crushers' }))
-      .toEqual({ result: 'win', difficulty: 'hard', ...CONTEXT });
+    expect(sanitize('match_finished', { result: 'win', difficulty: 'hard', fixture_type: 'league', finish_method: 'watched', ...CONTEXT, score: 30, clubName: 'Cavehole Crushers' }))
+      .toEqual({ result: 'win', difficulty: 'hard', fixture_type: 'league', finish_method: 'watched', ...CONTEXT });
     expect(sanitize('match_finished', { result: 'thrashed', difficulty: 'hard', ...CONTEXT })).toBeNull();
     expect(sanitize('match_finished', { result: 'win', ...CONTEXT })).toBeNull();
     expect(sanitize('season_finished', { ...CONTEXT, ladder: 1 })).toEqual(CONTEXT);
@@ -244,7 +247,7 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
 
   it('keeps the queue short while waiting', () => {
     void startAnalytics({ env: PROD, page: PAGE, load: loader(), defer: now });
-    for (let i = 0; i < QUEUE_MAX + 20; i++) track('match_finished', { result: 'win', difficulty: 'normal' }, `1:${i}`);
+    for (let i = 0; i < QUEUE_MAX + 20; i++) track('match_finished', { result: 'win', difficulty: 'normal', fixture_type: 'league', finish_method: 'watched' }, `1:${i}`);
     expect(__analyticsStatus().queued).toBe(QUEUE_MAX);
   });
 
@@ -254,9 +257,9 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     await startAnalytics({ env: PROD, page: PAGE, load: loader(), defer: (run) => run() });
     track('career_started', { difficulty: 'normal' });
     track('career_started', { difficulty: 'normal' });
-    track('match_finished', { result: 'win', difficulty: 'normal' }, '1:3');
-    track('match_finished', { result: 'win', difficulty: 'normal' }, '1:3');
-    track('match_finished', { result: 'loss', difficulty: 'normal' }, '1:4');
+    track('match_finished', { result: 'win', difficulty: 'normal', fixture_type: 'league', finish_method: 'watched' }, '1:3');
+    track('match_finished', { result: 'win', difficulty: 'normal', fixture_type: 'league', finish_method: 'watched' }, '1:3');
+    track('match_finished', { result: 'loss', difficulty: 'normal', fixture_type: 'league', finish_method: 'watched' }, '1:4');
     track('season_finished', {}, '1');
     track('season_finished', {}, '1');
     track('popup_shown', { popup_id: 'promo' });
@@ -304,7 +307,7 @@ describe('the career events (gameEvents.ts)', () => {
   it('counts a match only when it goes from unplayed to played', () => {
     const before = [fx(1, 'player', 'r1', [10, 4]), fx(2, 'r2', 'player'), fx(2, 'r1', 'r3')];
     const after = [fx(1, 'player', 'r1', [10, 4]), fx(2, 'r2', 'player', [30, 6]), fx(2, 'r1', 'r3', [8, 8])];
-    expect(newResults(before, after)).toEqual([{ round: 2, result: 'loss' }]);
+    expect(newResults(before, after)).toEqual([after[1]]);
     // A new season's fixtures, or a copy of the old ones, adds nothing.
     expect(newResults(after, [fx(1, 'player', 'r2'), fx(2, 'r3', 'player')])).toEqual([]);
     expect(newResults(after, after.map((f) => ({ ...f })))).toEqual([]);
@@ -330,7 +333,7 @@ describe('the career events (gameEvents.ts)', () => {
       ['match_finished', 'win'],
       ['season_finished', null],
     ]);
-    expect(sent[1]!.props).toEqual({ result: 'win', difficulty: 'hard', app_build: expect.any(String), platform: 'web', app_env: 'local' });
+    expect(sent[1]!.props).toEqual({ result: 'win', difficulty: 'hard', fixture_type: 'league', finish_method: 'fast_forward', app_build: expect.any(String), platform: 'web', app_env: 'local' });
     __resetAnalytics();
   });
 
