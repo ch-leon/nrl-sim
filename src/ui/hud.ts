@@ -26,6 +26,7 @@ import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
+import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
 import { eventOpportunities } from '../systems/eventOpportunities';
 import { eventAvailable } from '../systems/events';
 import { offerLastWeek, openMissionOffers } from '../systems/missionOffers';
@@ -445,6 +446,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   events.setAttribute('aria-haspopup', 'dialog');
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     missionDeadlines, eventsNames, eventsDetail);
+  const opener = el('div', { class: 'nrl-home-events', attrs: { 'data-opening-record': '', role: 'status' } });
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
   const finalsCard = button('', () => opts.onNextMatch?.(), { class: 'nrl-home-events' });
   const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, finalsCard, chip, academy, events, boardEl);
@@ -557,6 +559,15 @@ export function createHud(opts: HudOpts = {}): Hud {
       boardEl.setAttribute('aria-label', label);
       boardEl.title = label;
     }
+    const record = !s.sacked && !advanceInProgress() && !activeScreen() ? openingRecord(s) : undefined;
+    if (record) {
+      const perfect = record.wins === OPENING_GAMES;
+      const title = perfect ? 'Perfect start · 5–0' : `League start · ${record.played}/${OPENING_GAMES}`;
+      const detail = perfect ? 'Won the first 5 League games' : record.played ? openingRecordText(record) : 'Win your first 5 League games';
+      opener.replaceChildren(el('span', { class: 'nrl-home-events-title', text: title }),
+        el('span', { class: 'nrl-home-events-names', text: detail }));
+      if (!opener.parentNode) chips.insertBefore(opener, academy);
+    } else opener.remove();
     const goal = !s.sacked && !advanceInProgress() && !activeScreen() && s.roguelite && academyGoalPinned() ? academyProgress(s) : null;
     academy.hidden = !goal;
     if (goal) {
@@ -578,7 +589,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && finalsCard.hidden;
+    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && !record && finalsCard.hidden;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);
