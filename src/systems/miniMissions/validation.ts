@@ -43,10 +43,18 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
       if (!fields('profile', 'slot') || ids.length !== 2 || t.cost !== 0 || !role(t.slot)
         || POSITION_GROUPS[LINEUP_SLOTS[t.slot]] !== t.profile) return false;
       // The offer binds both players even after a transfer or retirement.
-      const player = member(s, t.people[0].id);
+      const player = discoveryPlayer(s, t.people[0].id, t.season);
       const week = offerWeek(t);
-      return !!player && POSITION_GROUPS[player.position] === t.profile && miniMissionDiscoveryRoll(s, player.id) < .1
-        && ids.every(id => playedHere(s, id, week, week, t.season));
+      if (!player || POSITION_GROUPS[player.position] !== t.profile
+        || !ids.every(id => playedHere(s, id, week, week, t.season))) return false;
+      // The two saved sheets roll forward. Later games can already have the
+      // youngster starting, even while the invitation is awaiting an answer.
+      if (t.season !== s.season) return true;
+      const offeredAt = s.competitions!.leagueCareer!.accepted!.startInterval + week;
+      const retained = s.miniMissions.sheets.filter(sheet => sheet.slot <= offeredAt);
+      const starter = t.people[1].id;
+      return retained.every((sheet, i) => sheet.bench.includes(player.id)
+        && (i === retained.length - 1 ? sheet.starters[t.slot] === starter : sheet.starters.includes(starter)));
     }
     case 'veteranMentor':
       return fields('skill') && ids.length === 2 && ['offloadKing', 'bigBoot', 'finisher'].includes(t.skill);
@@ -85,7 +93,7 @@ function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): bo
     }
     if (!player) return false;
     if (i !== 0 || t.kind !== 'unhappyTalk') return true;
-    return player.age <= 21 && !!discoveryUpgrade(player);
+    return !!discoveryUpgrade(player);
   });
 }
 
@@ -129,6 +137,15 @@ function regularGames(s: GameState): CompetitionFixture[] {
 function member(s: GameState, id: string) {
   return s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
     ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
+}
+
+function discoveryPlayer(s: GameState, id: string, season: number) {
+  const player = member(s, id);
+  if (!player || miniMissionDiscoveryRoll(s, id) >= .1) return;
+  // Annual entry ages live players once. Only an archived retirement can
+  // stop that clock, even if a live record has an extra retiredAt field.
+  const lastAgedSeason = s.playerPopulation.retired.find(p => p === player)?.retiredAt.season ?? s.season;
+  return player.age - (lastAgedSeason - season) <= 21 ? player : undefined;
 }
 
 function playedHere(s: GameState, id: string, week: number, throughWeek = week, season = s.season): boolean {
@@ -223,10 +240,10 @@ function validDiscovery(s: GameState, d: MiniMissionDiscovery): boolean {
     || !exact(stats,...keys) || !keys.every(k => bar(stats[k])) || !record(ceilings)
     || !Object.entries(ceilings).every(([key,v]) => keys.some(k => k === key) && bar(v))
     || !shownStats(position).every(k => bar(ceilings[k]))) return false;
-  const player = member(s,d.playerId);
+  const player = discoveryPlayer(s, d.playerId, d.season);
   const upgrade = discoveryUpgrade(d.before);
   if (!upgrade || !player || player.position !== position || !playedHere(s,d.playerId,d.week,d.week,d.season)
-    || miniMissionDiscoveryRoll(s,d.playerId) >= .1 || !shownStats(position).every(k => player.ceilings?.[k] === upgrade.ceilings[k])) return false;
+    || !shownStats(position).every(k => player.ceilings?.[k] === upgrade.ceilings[k])) return false;
   const {results} = s.miniMissions;
   const owner = results.find(r => r.terms.runKey === d.runKey);
   if (owner) return owner.phase === 'complete' && owner.terms.kind === 'unhappyTalk' && owner.terms.people[0].id === d.playerId
@@ -257,13 +274,13 @@ export function validMiniMissions(s: GameState): boolean {
   const start = league.accepted.startInterval;
   if (m.offered.length ? m.lastOfferedAt === null || !count(m.lastOfferedAt, start + 1, now) : m.lastOfferedAt !== null) return false;
   if (league.phase !== 'active' && (m.active !== null || m.invitation !== null || m.choices.length)) return false;
-  if (m.invitation !== null && (m.active !== null || !validInvitation(s, m.invitation))) return false;
-  if (m.active !== null && !validRun(s, m.active, true, now)) return false;
   // Older saves have no sheets. Record only the newest games played since migration.
   if (m.sheets.length) {
     const latest = regularGames(s).sort((a, b) => a.slot! - b.slot!).slice(-m.sheets.length);
     if (latest.length !== m.sheets.length || !m.sheets.every((sheet, i) => validSheet(s, sheet, latest[i]!, start))) return false;
   }
+  if (m.invitation !== null && (m.active !== null || !validInvitation(s, m.invitation))) return false;
+  if (m.active !== null && !validRun(s, m.active, true, now)) return false;
   if (!m.results.every((r, i) => validRun(s, r, false, now) && (!i || r.closedAt <= m.results[i - 1]!.acceptedAt))) return false;
   const live = m.invitation ?? m.active;
   const discoveries = m.discoveries ?? [];

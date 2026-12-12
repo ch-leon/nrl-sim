@@ -18,6 +18,7 @@ import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
+import { archiveRetirees } from '../../src/systems/playerCareer';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { discoveryUpgrade, potentialStars } from '../../src/systems/potential';
 import { setSpendPointsMyself, spendSquadPoint } from '../../src/systems/training';
@@ -182,6 +183,71 @@ describe('discovery protection', () => {
     expect(migrateState(noReceipt).ok).toBe(false);
   });
 
+  it('checks the slot, incumbent and bench against only the sheets retained from the offer', async () => {
+    const offered = await draw();
+    const accepted = accept();
+    start(ezra().id);
+    playSlot();
+    const progressed = reload();
+    expect(progressed.miniMissions.sheets.map(f => f.slot)).toEqual([8,9]);
+    const harley = offered.squad.find(p => p.name === 'Harley Fonoti')!;
+    for (const state of [offered, accepted, progressed]) {
+      expect(migrateState(clone(state)).ok).toBe(true);
+      for (const change of [
+        (t: MiniMissionTerms) => Object.assign(t, {slot:7}),
+        (t: MiniMissionTerms) => { t.people[1] = {id:harley.id, name:harley.name}; },
+      ]) {
+        const broken = clone(state);
+        const m = broken.miniMissions;
+        change((m.invitation ?? m.active!).terms);
+        expect(migrateState(broken).ok,String(change)).toBe(false);
+      }
+      for (const sheet of state.miniMissions.sheets.filter(f => f.slot <= 8)) {
+        const broken = clone(state);
+        const original = broken.miniMissions.sheets.find(f => f.slot === sheet.slot)!;
+        original.bench = original.bench.filter(id => id !== ezra(state).id);
+        expect(migrateState(broken).ok).toBe(false);
+      }
+    }
+    // Cash could play any starting role in the earlier game, but had to start.
+    const moved = clone(offered);
+    const first = moved.miniMissions.sheets[0].starters;
+    [first[7],first[8]] = [first[8],first[7]];
+    expect(first[7]).toBe(cash(moved).id);
+    expect(migrateState(clone(moved)).ok).toBe(true);
+    first[7] = null;
+    expect(validMiniMissions(moved)).toBe(false);
+    expect(migrateState(moved).ok).toBe(false);
+  });
+
+  it('keeps a delayed invitation when the next match changes the starting side', async () => {
+    await draw();
+    start(ezra().id);
+    playSlot();
+    const delayed = reload();
+    expect(delayed.miniMissions.invitation).toMatchObject({offeredAt:8});
+    expect(delayed.miniMissions.sheets[1].starters[8]).toBe(ezra().id);
+    expect(migrateState(clone(delayed)).ok).toBe(true);
+  });
+
+  it('rejects an over-age subject after the two original bench sheets have rolled off', async () => {
+    await draw();
+    accept();
+    while (getState().week <= 11) playSlot();
+    const ended = reload();
+    expect(ended.miniMissions.sheets.map(f => f.slot)).toEqual([9,11]);
+    expect(ended.miniMissions.results[0].phase).toBe('ended');
+    const mick = ended.squad.find(p => p.name === 'Mick Barrow')!;
+    expect(mick.age).toBe(28);
+    expect(miniMissionDiscoveryRoll(ended,mick.id)).toBeLessThan(.1);
+    const forged = clone(ended);
+    forged.miniMissions.results[0].terms.people[0] = {id:mick.id,name:mick.name};
+    expect(migrateState(clone(forged)).ok).toBe(false);
+    Object.assign(forged.squad.find(p => p.id === mick.id)!, {retiredAt:{season:8,week:1}});
+    expect(validMiniMissions(forged)).toBe(false);
+    expect(migrateState(forged).ok).toBe(false);
+  });
+
   it('checks both participants and the frozen role even on an ended run without a discovery', async () => {
     await draw();
     const accepted = accept();
@@ -193,6 +259,7 @@ describe('discovery protection', () => {
     const rival = ended.league.clubs.find(c => c.id !== ended.clubId && c.squad?.length)!.squad![0];
     for (const change of [
       (t: MiniMissionTerms) => Reflect.deleteProperty(t, 'slot'),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:7}),
       (t: MiniMissionTerms) => Object.assign(t, {slot:6}),
       (t: MiniMissionTerms) => Object.assign(t, {slot:6, profile:'hooker'}),
       (t: MiniMissionTerms) => { t.people[0]!.id = 'absent'; },
@@ -244,6 +311,18 @@ describe('discovery protection', () => {
     expect(next.state.miniMissions.discoveries).toEqual(closed.miniMissions.discoveries);
     expect(next.state.miniMissions.results[0].log[0].opponent).toBe('Bundaberg Cane Cutters');
     expect(migrateState(clone(next.state)).ok).toBe(true);
+    const older = clone(next.state);
+    const subject = ezra(older);
+    subject.age = 22; // 21 in the offer season
+    expect(validMiniMissions(older)).toBe(true);
+    // A player who already retired at 22 in the offer season was too old.
+    const retired = archiveRetirees({...older, squad:older.squad.filter(p => p.id !== subject.id)},
+      [subject], {season:1, week:13});
+    expect(validMiniMissions(retired)).toBe(false);
+    retired.playerPopulation.retired.find(p => p.id === subject.id)!.age = 21;
+    expect(validMiniMissions(retired)).toBe(true);
+    subject.age = 23;
+    expect(validMiniMissions(older)).toBe(false);
   });
 
   it('keeps the source through a sale and return, with an independent copy of the bars before the reward', async () => {

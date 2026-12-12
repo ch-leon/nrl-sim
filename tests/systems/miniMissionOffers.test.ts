@@ -15,6 +15,7 @@ import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
 import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
 import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
+import { placeAt } from '../../src/systems/lineup';
 import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
 import { writeLiveMatch } from '../../src/systems/liveMatchRecord';
@@ -72,7 +73,7 @@ async function discoveryCareer() {
   const squad = [...getState().squad];
   const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
   [squad[1], squad[rhys]] = [squad[rhys], squad[1]];
-  setState({ squad });
+  setState({ squad, lineup: placeAt(getState().lineup, {kind:'bench', index:0}, squad[1].id) });
 }
 
 async function ready(kind?: MiniMissionKind, week = 1) {
