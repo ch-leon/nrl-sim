@@ -429,6 +429,21 @@ and away. It uses the default field and match clock.
 The kick, run and pass shares cover all final plays. Drop goals count as kicks.
 The five `last*` kick counts exclude drop goals and early kicks. A pass requires
 two different holders on the last play. Bomb left and right are flight targets
-in the outer thirds of the field. `multiKickerSides` counts sides using at least
-two different kicking slots. Ankle taps are a subset of try-savers. `savesOrHolds`
+in the outer thirds of the field. `kickingPlayers` counts distinct general-play
+kickers across both teams, using player keys so an interchange counts. Of the
+`sidesWithTwoKicks` that kick at least twice, `multiKickerSides` counts those
+using at least two players. `bothSidesShared` is the share of games where both
+sides did so. Ankle taps are a subset of try-savers. `savesOrHolds`
 is the fraction of games with at least one try-saver or held-up ball.
+
+`bombDuels` and `crossFieldDuels` each count two players going up together at
+take-off, including clean catches. Kick-offs are excluded. A spill or a win
+for the chasing side is an outcome of a contest and is counted separately.
+The goal-line table includes the number of consecutive sets needed for a stand.
+Revision 33 used three and revision 34 uses two.
+
+Run `npm run balance -- --plan balance/plans/realism-odds.json --jobs 3` to
+compare sin bins, the 40/20 and forced drop-outs one at a time on fresh seeds.
+Read the even sides alongside Kick-chase v Balanced and 70 v 50 with ends swapped.
+The rate and points columns cover the listed home side and visitors together.
+`binSwing` is the net points to the side with the extra player.

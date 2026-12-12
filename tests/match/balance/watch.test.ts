@@ -336,12 +336,13 @@ describe('the report', () => {
     expect(md).toContain('lastGrubber | lastChip | Kick % | Run % | Pass %');
     expect(md).toContain('| Before | 2 |');
     expect(md).toContain('| After | 2 |');
+    expect(md).toContain('bombDuels | crossFieldDuels');
   });
   it('reports raw goal-line stands and leaves older results unmeasured', () => {
     const withStand = {
       ...current,
       goalLine: {
-        starts: 12, matches: 1, unfinished: 1,
+        minSets: 2, starts: 12, matches: 1, unfinished: 1,
         outcomes: { try: 1, strip: 0, error: 0, 'held-up': 1, turnover: 0, 'outside-20': 0, 'goal-attempt': 0, clock: 0 },
       },
     };
@@ -349,12 +350,12 @@ describe('the report', () => {
     expect(report(older)).not.toContain('Starts inside 20');
     const md = report(withStand, older);
     expect(tableRow(md, 'Starts inside 20', '| baseline |')).toMatchObject({
-      'Starts inside 20': '12', 'Stands of 2+': '3', 'Matches with a stand': '1/2 (50.0%)',
+      'Starts inside 20': '12', 'Min sets': '2', Stands: '3', 'Matches with a stand': '1/2 (50.0%)',
       try: '1', strip: '0', 'held-up': '1', Unfinished: '1',
     });
     const { Variant, ...legacyCells } = tableRow(md, 'Starts inside 20', '| legacy |')!;
     expect(Variant).toBe('legacy');
-    expect(Object.values(legacyCells)).toEqual(Array(12).fill('—'));
+    expect(Object.values(legacyCells)).toEqual(Array(13).fill('—'));
   });
 });
 

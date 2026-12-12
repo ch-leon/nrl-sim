@@ -120,6 +120,8 @@ export function reportMarkdown(r: ReportInput): string {
     }
     const columns: CountKey[] = [...COLUMNS];
     if (base.counts.stands) columns.push('stands', 'ankleTaps', 'savesOrHolds', 'bombLeft', 'bombRight', 'fiveEighthKicks', 'fullbackKicks', 'multiKickerSides', 'lastLong', 'lastBomb', 'lastCross', 'lastChip', 'lastGrubber');
+    if (base.counts.bombDuels) columns.push('bombDuels', 'crossFieldDuels');
+    if (base.counts.kickingPlayers) columns.push('kickingPlayers', 'sidesWithTwoKicks', 'bothSidesShared');
     if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
     if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'possession', 'elapsedSeconds');
     // Ball-watching (#1203): shown once any row has a lapse, so the baseline's zeros sit beside them.
@@ -171,12 +173,12 @@ export function reportMarkdown(r: ReportInput): string {
 
 function eventComparison(before: CellResult, after: CellResult): string[] {
   const metrics: CountKey[] = ['points', 'tries', 'trySavers', 'ankleTaps', 'heldUp', 'stands', 'dropOuts',
-    'sinBins', 'fortyTwenties', 'lastLong', 'lastBomb', 'lastCross', 'lastGrubber', 'lastChip'];
+    'sinBins', 'fortyTwenties', 'bombDuels', 'crossFieldDuels', 'lastLong', 'lastBomb', 'lastCross', 'lastGrubber', 'lastChip'];
   const rows = [before, after].map((r, i) => {
     const last = r.watch?.lastTackles;
     const total = last ? last.kick.mean + last.run.mean + last.pass.mean : 0;
     const mix = LAST_TACKLES.map(k => last && total ? pct1(last[k].mean / total) : '—');
-    return [i ? 'After' : 'Before', r.seeds, pct1(r.homeWin), ...metrics.map(k => r.counts[k].mean.toFixed(3)), ...mix];
+    return [i ? 'After' : 'Before', r.seeds, pct1(r.homeWin), ...metrics.map(k => r.counts[k]?.mean.toFixed(3) ?? '—'), ...mix];
   });
   const headings = ['Run', 'Matches', 'Home wins', ...metrics, 'Kick %', 'Run %', 'Pass %'];
   return [
@@ -249,20 +251,20 @@ function weeklyFatigueTable(rows: readonly CellResult[]): string[] {
 function goalLineTable(rows: readonly CellResult[]): string[] {
   if (!rows.some((row) => row.goalLine)) return [];
   const out = [
-    `| Variant | Starts inside 20 | Stands of 2+ | Matches with a stand | ${STAND_OUTCOMES.join(' | ')} | Unfinished |`,
-    `|---|---:|---:|---:|${STAND_OUTCOMES.map(() => '---:').join('|')}|---:|`,
+    `| Variant | Starts inside 20 | Min sets | Stands | Matches with a stand | ${STAND_OUTCOMES.join(' | ')} | Unfinished |`,
+    `|---|---:|---:|---:|---:|${STAND_OUTCOMES.map(() => '---:').join('|')}|---:|`,
   ];
   for (const row of rows) {
     const stats = row.goalLine;
     if (!stats) {
-      out.push(`| ${row.variant} | ${Array(STAND_OUTCOMES.length + 4).fill('—').join(' | ')} |`);
+      out.push(`| ${row.variant} | ${Array(STAND_OUTCOMES.length + 5).fill('—').join(' | ')} |`);
       continue;
     }
     const outcomes = STAND_OUTCOMES.map((kind) => stats.outcomes[kind]);
     const total = outcomes.reduce((n, count) => n + count, stats.unfinished);
-    out.push(`| ${row.variant} | ${stats.starts} | ${total} | ${stats.matches}/${row.seeds} (${pct1(stats.matches / row.seeds)}) | ${outcomes.join(' | ')} | ${stats.unfinished} |`);
+    out.push(`| ${row.variant} | ${stats.starts} | ${stats.minSets ?? '—'} | ${total} | ${stats.matches}/${row.seeds} (${pct1(stats.matches / row.seeds)}) | ${outcomes.join(' | ')} | ${stats.unfinished} |`);
   }
-  out.push('', '_Goal-line stands are raw counts in the written matchup. A stand is counted once, from the second straight start inside the opposition 20 to its first ending._', '');
+  out.push('', '_Goal-line stands are raw counts in the written matchup. Each passage counts once when the attacking side earns the required consecutive starts inside the opposition 20._', '');
   return out;
 }
 
