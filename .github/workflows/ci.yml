@@ -31,9 +31,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Typecheck
-        run: npx tsc --noEmit
-      - name: Production build
+      - name: Typecheck and build for production
         run: npm run build
       # The gzipped bundle against its line in scripts/perf-budget.json (warn.bundleGzKb).
       # Over it is a warning annotation and a line in the job summary, never a failure.
