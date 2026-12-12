@@ -141,8 +141,9 @@ export async function runGrandFinalWeek(browser) {
       await snap('05-move');
       await gf(path === 'normal' ? 'play-on' : 'call');
       if (path === 'skip') {
-        await tap('[data-skip-pill]');
-        await tap('[data-skip-pill]');
+        // The first tap arms Skip. WebKit can send two taps inside the
+        // 300 ms repeat guard, which leaves the coach waiting at half-time.
+        await skipFromPill(page);
       } else {
         if (path === 'fast') for (let i = 0; i < 3; i++) await tap('.nrl-mo-speed');
         await visible('[data-nrl-gf-stick]', 420000);
@@ -175,7 +176,7 @@ export async function runGrandFinalWeek(browser) {
         await snap('09-penalty');
         await gf(option ? 'goal' : 'tap');
       }
-      await visible('[data-nrl-gf-answer]', 420000);
+      await visible('[data-nrl-gf-answer]', path === 'skip' ? 90000 : 420000);
       assert.equal(await club(), null);
       const result = (await run()).result;
       assert.ok(result);
