@@ -222,14 +222,13 @@ the line). Rain and the Skill-vs-pressure table above wait for E.
 
 *E (#99, 28 Oct):* **a bomb is a contest.** With a chaser and a catcher both within 3 m as it
 comes down, whoever is a step nearer, one draw decides it: **won back** (the chaser taps it
-back, TAPS IT BACK!), **spilled**, or caught. The chaser's Speed against the catcher's Skill
-sets the odds (11% won back and 16% of the rest spilled at even ratings, ±0.2% a point), the
+back, TAPS IT BACK!), **spilled**, or caught. The chaser's Speed against the catcher's Handling
+sets the odds (16% won back and 19% of the rest spilled at even ratings, ±0.2% a point), the
 same contest as the Short kick-off's regather (#397). A higher kick (Big Boot, +2 m a level)
 and a Kick-chase side win more back; rain makes the catcher spill more. A spill that goes
 forward is a **knock-on**, the kicking side's ball; back or sideways it is loose. A loose
-ball both sides are near is a **scramble**: LOOSE BALL!, the winner named on the ticker and
-counted in the match report. Between even sides about one bomb in five is contested (8% won
-back, 12% spilled). Tuning §31.
+ball both sides are near is a **scramble**. The Lab names the winner and the match report
+counts the scramble. Tuning §31.
 
 ### 4.4 Kicks — *first slice implemented: long, bomb, grubber, chip, cross-field*
 
@@ -248,8 +247,9 @@ grubber. When no corner chase is available and the sweeper is wide, an ordinary
 bomb goes to the opposite edge.
 Specific coach calls, set plays and manual passes keep their precedence. Named goal-kickers
 and restart kickers retain their duties. `secondKicker.on:0` restores the single kicker,
-the previous ruck and the previous line, with no extra roll. Live-match recovery is engine
-revision 12. Ported from draft PR #760.
+the previous ruck and the previous line, with no extra roll. The first version came
+from draft PR #760 at engine revision 12. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
+uses revision 34 for live-match recovery.
 
 The kicker makes **one call** for the last tackle. **More options on the last (#650 part 1,
 `lastTackle.on`, awaiting lab sign-off):** one roll among **kick**, **run it** and **shift it
@@ -316,14 +316,20 @@ winner's biggest deficit held within luck, with more kicks, offloads and complet
 (run `20261210-045805-651-chasing-late-final`); the standard run lost no §7 mark
 (`20261210-050228-standard`). Tuning reference §6 has the numbers.
 
+These are the base weights once the team has chosen to kick. On the last,
+a long kick gets an extra 3 behind the kicker’s marked 40 or when protecting
+a narrow lead with room to punt. A side chasing late has no long option.
+Inside 16 m a side in front multiplies its grubber weight by 1.8. The side’s
+style also affects the draw.
+
 | Kick | When the AI chooses it | Resolution |
 |---|---|---|
 | **Territory** (long) | Beyond 50 m (85%), or 40–50 m (20%) | Distance from Boot and wind. The kicker looks for space across from a fullback who has shaded to one side. The chase sets the line |
-| **Bomb** | Beyond 50 m (15%), 40–50 m (50%), 22–40 m (30%). Inside 22 m the kicker considers it when a winger can chase | Peak 20 m. A chaseable attacking bomb goes to a winger's corner. The usual 22–28 m kick goes to the fullback's patch. Both use the catch contest (§4.3) |
+| **Bomb** | Beyond 50 m (15%), 40–50 m (50%), 22–40 m (30%). Inside 22 m the kicker considers it when a winger can chase | Peak 20 m. A chaseable attacking bomb goes to a winger's corner. Otherwise the kicker can aim away from a wide fullback. Both use the catch contest (§4.3) |
 | **Cross-field** | 40–50 m (30%), 22–40 m (35%), inside 22 m (30%) | Peak 13 m, to the far winger, 2 m short of the line; winger vs winger under it |
 | **Grubber** | 22–40 m (20%), inside 22 m (50%) | From inside 16 m, skids about 3 m into the in-goal; from further out, about 8 m short of the line, aimed at a winger's lane pulled back toward the kicker. The wingers start their run on the second-last. A try or a repeat set sometimes; usually the defence gets it |
 | **Chip** | 22–40 m (15%), inside 22 m (20%) | 10–13 m over the rushing line, the kicker chases his own |
-| **40/20** | Inside own 40, last tackle: 8% of kickers, +20% a level of Big Boot or Playmaker | *Implemented in BAK-207 2d:* lands 26 m out, 3 m in from touch and rolls on; out inside their 20 after a bounce → **40/20!**, a tap restart for the kicking side 10 m in from touch. The 40, the 20 and the landing spot are marked lines, scaled with the field (`lineM`, 10 Dec 2026): on the 60 m default it is kicked from 36 m or more out, lands 15.6 m out and must go out inside 12 m |
+| **40/20** | An eligible long kick on the last from behind the marked 40 has a 90% chance of an attempt, boosted by Big Boot and Playmaker | Aim for the marked 23, 3 m in from touch. On the 60 m field this means kicking from at least 36 m out, aiming 13.8 m out and finding touch after a bounce within 12 m of their line. Success earns a tap 10 m in from touch. |
 | **Touch-finder** | Territory kick from deep: own 20 60%, own half 50%, midfield 35%, attacking half 15% | *Implemented in BAK-207 2d:* aims to land 4 m in from the nearer touchline (± 5 m × Boot), rolls 9–13 m for the line; out on the full → the other side's play-the-ball level with the kick |
 | **Field goal** | Last 3 minutes, his side level or a point behind, inside 30 m, tackle 3 or later | *Implemented in BAK-207 2c:* a drop kick, odds by angle, distance, Skill and Boot; charge-down 8%; a miss is a 20 m restart |
 | **Conversion** | After every try | *Implemented in BAK-207 2c:* a Nines drop kick in line with the try, from where the posts look widest; GOAL! / MISSED! |
@@ -342,14 +348,15 @@ On an ordinary attacking bomb (#650), the kicker looks for an onside winger alre
 wide who can reach a landing 8–12 m short of the try line and 8–12 m inside touch.
 If both wingers can get there, the kicker picks the one with more time to spare.
 Inside 22 m, an eligible corner adds the bomb to the options once the kicker has
-already chosen to kick. It has a weight of 0.20 against 1.00 for the other kicks
-combined, before the usual preset lean and using the same kick-type roll.
+already chosen to kick. It starts at 0.55 against 1.00 for the other kicks
+combined. Goal-line pressure can add up to 0.50 before the usual preset lean.
 The fullback reads the aim during the wind-up. He and the nearest defensive cover
-can still get under it, and the usual bomb contest decides who takes it. A bomb
-from midfield or one without a viable chase keeps the usual fullback aim. Explicit
-Lab aims and scripted kicks use their existing targets. `wingBomb.on:0` keeps the
-fullback aim and adds no draw. Live-match recovery is engine revision 11.
-Ported from [draft PR #757](https://github.com/ch-leon/nrl-sim/pull/757).
+can still get under it, and the usual bomb contest decides who takes it. With no
+viable chase, a fullback at least 10 m off centre leaves the opposite side open.
+The kicker aims 14 m across centre into that space. Otherwise the usual fullback
+aim applies. Explicit Lab aims and scripted kicks keep their existing targets.
+`wingBomb.on:0` keeps the fullback aim and adds no draw. The corner bomb came
+from [draft PR #757](https://github.com/ch-leon/nrl-sim/pull/757) at engine revision 11.
 
 After a clean in-field catch from an open-play long punt or bomb, the catcher
 looks for a way through the chase (#660). A free chaser inside 5 m or covered
@@ -886,14 +893,14 @@ line and 15 m of touch, the onside fullback can come across for a carrier runnin
 forward with a clear lane. Inside the last 10 m, if the fullback comes within 2.7 m
 from the side or behind, one roll decides the low dive. His chance rises with his
 pace relative to the runner and falls at the end of his reach. A square-on hit uses
-ordinary contact. A save goes to ground at the mark and counts as a tackle. A miss
+ordinary contact. A clean dive brings the runner down at the mark. A miss
 puts the fullback on the turf and the carrier stays in open play, where he can
 ground it himself. The tackle uses the ankle contact animation. Defence (Strength and Footy IQ) against
 footwork (Speed and Handling) also affects the dive. A glancing ankle tap lets the
 runner stumble forward 2 m before going down. If that would take him across the
 line, only the clean dive can save it. Both saves count as one tackle. Tuning §11.
 
-**Goal-line stands (#657).** A side can start a run of consecutive fresh sets on the
+**Goal-line stands (#657, #806).** A side can start a run of consecutive fresh sets on the
 opposition line when it plays the ball within 20 m of the try line, inclusive. Count a
 six-again when the heel is played, a penalty tap or restart once it is taken, and a new
 set after a regather, drop-out catch or turnover when the ball is secured. The same side
@@ -910,7 +917,11 @@ kick on the second-last tackle and gives a viable corner bomb more weight on the
 Manual inputs, coach calls and set plays take precedence. If play backs out beyond the
 20, the effects pause until the ball comes back.
 
-The second fresh set gets one banner, a line of commentary and a lift in the crowd bed.
+The second fresh set gets one banner naming the defenders, a line of commentary and a
+lift from the crowd. A turnover, strip, attacking error or hold on the last earns
+**LINE HELD** with the number of sets defended. In 500 even games on the 60 m field,
+171 had a stand under this rule, up from eight under the old three-set rule
+([PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284), 12 December 2026).
 A try, strip, error, held-up ball, change of possession, goal attempt, fresh set outside
 the 20 or the whistle ends the passage. A held-up ball still uses its ordinary tackle
 count and restart. The harness reports stands that reach two sets and classifies one
@@ -1032,11 +1043,13 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #649.1 | The weighted receiver: the pass goes to one of the near-best options by weight, not always the best — *awaiting lab sign-off*. Tuning §5 | §4.2 |
 | #650.1 | More options on the last: kick, run it or shift it wide by zone, style, the late score and who is on the field; the second-last's early kick leans the same way — *awaiting lab sign-off*. Tuning §6 | §4.4 |
 | #650 | Attacking bombs can go to either winger's corner when the chase can reach it — *awaiting lab sign-off*. Tuning §6 | §4.4 |
-| #650 | The dummy-half can find the deeper five-eighth in space when the halfback is pressured on the last tackle — *awaiting lab sign-off*. Tuning §6 | §4.4 |
+| #650 | Dummy-half can give the last play to a free five-eighth or fullback. A chaser can force a drop-out off a grubber — *awaiting lab sign-off*. Tuning §6 | §4.4 |
 | #660 | A clean long kick or bomb catch can be returned into a gap with two support runners. Tuning §6 | §4.4 |
 | #659 | Offside advantage, with the referee signal and return to the original mark — *awaiting lab sign-off*. Tuning §17 | §4.5 |
 | #652.1 | Held up over the line: any defender on a carrier in contact at the line can hold him up (a lone tackler too, Leon 13 Nov 2026); play-the-ball 10 m out, the tackle counted — *awaiting lab sign-off*. Tuning §11 | §8.1 |
-| #652.2 | Fullbacks can make or miss a low cover tackle at the corner inside the last 10 m — *awaiting lab sign-off*. Tuning §11 | §8.1 |
+| #652.2 | Inside the last 10 m the fullback can make a low cover tackle, clip the runner’s heels or miss — *awaiting lab sign-off*. Tuning §11 | §8.1 |
+| #806 | A second straight set inside the 20 puts the defence under pressure. Holding out earns a call with the set count — *awaiting lab sign-off*. Tuning §11 | §8.1 |
+| #653 | [The seeded audit](https://github.com/ch-leon/nrl-sim/pull/1284) covers sin bins, 40/20s, drop-outs, dummies and kicks for goal. Field goals and penalty goals keep their match conditions. | §4.4, §4.5 |
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
 | #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *on (`chase.on` 1, engine revision 30); runs `20261210-045805-651-chasing-late-final`, `20261210-050228-standard`*. Tuning §6 | §4.4 |
 | #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
