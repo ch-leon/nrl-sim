@@ -1,11 +1,15 @@
 # Roadmap
 
-Last updated: 2026-12-03
+Last updated: 2026-12-13
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
+
+- **Club dock (ready to build).** The dock becomes SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in order; Leon approved the prototype on 12 December).
+
+- **Chibi player art and animation (in the labs).** [Plan](../plans/2026-12-chibi-art-and-animation.md) and [tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393). Compare four players, bookmark one real passage and draw the reusable symbols in parallel. The [phone trial](https://github.com/ch-leon/nrl-sim/issues/1412) decides how much detail the wide view can carry. Career defaults remain unchanged during the trial.
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
@@ -258,13 +262,14 @@ sponsors, bounded cap rewards and invitation chains provide goals. The proposed
 club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
 League title cash, invitations and the named title rewards are implemented. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821) · [Named rewards](https://github.com/ch-leon/nrl-sim/issues/954)
+The [career path](../specs/career-competitions.md#following-the-career-path) connects Club, League, the annual chooser and History. The rest of the [opportunity presentation](../specs/career-opportunities.md#9-finding-the-next-fun-thing) follows the features it describes.
 The older implementation and filing context below is retained for traceability:
 The [career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md)
 records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [#823](https://github.com/ch-leon/nrl-sim/issues/823) owns the career completion screen and score. Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),
