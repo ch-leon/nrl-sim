@@ -227,3 +227,33 @@ describe('RevenueCat seam (#362)', () => {
     expect((await service.current()).tier).toBe('standard');
   });
 });
+
+describe('purchase measurement', () => {
+  const demo = entitlementsFor('demo', 'stub');
+  const owned = entitlementsFor('standard', 'revenuecat');
+  function withPurchase(purchase: EntitlementProvider['purchase'], initial = demo) {
+    return new EntitlementService({ current: async () => owned, refresh: async () => owned, restore: async () => owned,
+      onChange: () => () => {}, purchase }, initial);
+  }
+
+  it('requires an explicit live receipt for the purchased tier', async () => {
+    const buy = (reply: Awaited<ReturnType<EntitlementProvider['purchase']>>, tier: Tier = 'standard') =>
+      withPurchase(async () => reply).purchaseWithResult(tier).then(p => p.outcome);
+    expect(await buy({ entitlements: owned, disposition: 'purchased' })).toBe('confirmed');
+    expect(await buy(owned)).toBe('unverified');
+    expect(await buy({ entitlements: owned, disposition: 'purchased' }, 'allPlatforms')).toBe('failed');
+    expect(await buy({ entitlements: owned, disposition: 'test' })).toBe('test');
+    expect(await buy({ entitlements: owned, disposition: 'already_owned' })).toBe('already_owned');
+    expect(await buy(entitlementsFor('standard', 'grandfathered'))).toBe('already_owned');
+    expect(await buy(entitlementsFor('standard', 'stub'))).toBe('test');
+    expect(await buy({ entitlements: entitlementsFor('demo', 'steam'), disposition: 'purchased' })).toBe('failed');
+  });
+
+  it('reports cancellation and failure even when the offline cache already unlocks the game', async () => {
+    for (const [error, expected] of [[{ userCancelled: true }, 'cancelled'], [{ code: 'PURCHASE_CANCELLED' }, 'cancelled'],
+      [new Error('secret receipt or email'), 'failed']] as const) {
+      const service = withPurchase(async () => { throw error; }, owned);
+      expect(await service.purchaseWithResult('standard')).toEqual({ entitlements: owned, outcome: expected });
+    }
+  });
+});
