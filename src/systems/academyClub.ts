@@ -5,7 +5,7 @@ import { currentDivision, divisionFinalsSeeds } from './divisionCareer';
 
 export function playsForAcademyGoal(state: GameState): boolean {
   const career = state.roguelite;
-  return career?.startingClub === 'local' && career.academyStartsFromSeason !== undefined
+  return career?.startingClub === 'local' && !career.weeklyChallenge && career.academyStartsFromSeason !== undefined
     && state.season >= career.academyStartsFromSeason;
 }
 
@@ -26,7 +26,7 @@ export function recordAcademyStart(before: GameState, applied: GameState, fixtur
 }
 
 export function academyProgress(state: GameState) {
-  if (state.roguelite?.startingClub !== 'local') return null;
+  if (state.roguelite?.startingClub !== 'local' || state.roguelite.weeklyChallenge) return null;
   const membership = currentDivision(state);
   if (!membership || membership.division.id !== state.competitions?.world?.profile.startingDivisionId)
     return { status: 'outside-local' as const };

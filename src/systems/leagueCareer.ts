@@ -73,7 +73,7 @@ export function closeLeagueSeason(state: GameState): GameState {
   const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next),
     ...(academy ? { academy } : {}) };
   const closed: GameState = {...next,
-    ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
+    ...(next.roguelite && !next.roguelite.weeklyChallenge && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
     history: next.history.map(h => h.season === state.season ? {...h, league: {
     ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {}),
     ...(series ? {championsSeries: series} : {})}, review} : h),

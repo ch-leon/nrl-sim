@@ -47,6 +47,7 @@ import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidC
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
+import { WEEKLY_EMPTY_SLOT, weeklyCode } from '../data/weeklyChallenge';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
@@ -77,7 +78,10 @@ let activeStore: LocalSaveStore | null = null;
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
-type SlotApproval = { raw: string; preserve: boolean; classic: boolean };
+type SlotApproval = { raw: string; preserve: boolean; classic: boolean; weekly?: string };
+function weeklyApproval(state: GameState) {
+  return state.roguelite?.weeklyChallenge ? { weekly: weeklyCode(state.roguelite.weeklyChallenge) } : {};
+}
 let approvedOriginals = new WeakMap<LocalSaveStore, Map<number, SlotApproval | null>>();
 // An absent entry allows the first save in an empty slot. A local deletion
 // records null so a late lifecycle save cannot bring the deleted career back.
@@ -911,12 +915,16 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     // Autosave also supplies expected bytes to detect concurrent writes. Only an
     // explicit create or import is allowed to replace another career.
     const replacing = options.replace && expectedOriginal !== undefined;
+    if (state.roguelite?.weeklyChallenge && replacing && original !== null) return false;
     if (replacing && !preserveRogueliteRewards(store, original)) {
       bus.emit('ui:notify', { text: PENDING_PROFILE_REWARD, kind: 'danger' });
       return false;
     }
     const approved = approvedOriginals.get(store)?.get(slot);
     const matching = approved?.raw === original ? approved : undefined;
+    // A delayed autosave after a slot switch cannot turn a personal slot into
+    // a weekly run, or write a challenge from a different week over this one.
+    if (!replacing && matching && matching.weekly !== weeklyApproval(state).weekly) return false;
     const firstWrite = approved === undefined && original === null;
     if (!replacing && !firstWrite && !matching) {
       bus.emit('ui:notify', { text: 'Save refused: the slot changed. Reopen the career before saving.', kind: 'danger' });
@@ -942,7 +950,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
-    setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
+    setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state), ...weeklyApproval(state)});
     if (state.roguelite && store.read(slot) === payload) {
       reconcileRogueliteProfile(state, store.storage);
       if (slot === activeSlot && !replacing) saveFinalStarters(state, store.storage);
@@ -1221,7 +1229,7 @@ export function loadCareer(slot = activeSlot): LoadResult {
   if (store && !classic) {
     if (slot === 1 && canWriteSlot(1, careerNamespace())) store.migrateLegacy(legacy => legacy !== raw);
     const preserve = result.repairs.length > 0 || original.version !== SAVE_VERSION;
-    setApproval(store, slot, { raw, preserve, classic });
+    setApproval(store, slot, { raw, preserve, classic, ...weeklyApproval(result.state) });
   }
   reconcileRogueliteProfile(result.state, store?.storage ?? null);
   return classic ? { status: 'empty' } : result;
@@ -1931,6 +1939,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
   const current = () => leaseValid() && getStore() === store && stateInstallation() === installation && careerNamespace() === namespace
     && activeSlot === sourceSlot && (!source || getState() === source);
   const {result: destinationStatus, raw: expectedOriginal} = captureSlot(slot);
+  if (installed.state.roguelite?.weeklyChallenge && expectedOriginal !== null) return { ok: false, message: WEEKLY_EMPTY_SLOT };
   if (destinationStatus.status !== 'empty' && destinationStatus.status !== 'ok') return { ok: false, message: 'Destination needs recovery before replacement.' };
   if (!current()) return { ok: false, message: 'The career changed during import.' };
   const stillOwns = () => current() && (store?.read(slot) ?? null) === expectedOriginal;

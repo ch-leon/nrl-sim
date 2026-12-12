@@ -16,7 +16,7 @@ export function openingLibrary(storage = browserStorage(), deck = 0): string[] {
 /** Each discovery has its own key, so two careers can bank without replacing each other's discoveries. */
 export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, storage: StorageLike | null,
   records?: readonly IndividualChallengeRecord[]): boolean {
-  if (!career || careerNamespace() !== null) return true;
+  if (!career || career.weeklyChallenge || careerNamespace() !== null) return true;
   const deck = deckVersion({ roguelite: career });
   const earned = career.libraryEarned ? career.opening.pack.map(card => card.cardId)
     .filter(id => openingIdFor(deck, id) && openingIdFor(deck, id, true)) : [];
@@ -53,7 +53,7 @@ export function pinAcademyGoal(pinned: boolean): boolean {
 
 /** Only called on accepted save bytes or a validated load. The receipt survives a profile write failure. */
 export function reconcileRogueliteProfile(state: GameState, storage: StorageLike | null): boolean {
-  if (!state.roguelite || careerNamespace() !== null) return true;
+  if (!state.roguelite || state.roguelite.weeklyChallenge || careerNamespace() !== null) return true;
   if (state.roguelite.deckVersion !== undefined && (!hasVersionedDeck(state) || !state.cardWeek
     || !state.competitions?.leagueCareer || (state.roguelite.libraryEarned && !state.history.some(row => row.league)))) return false;
   const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage, state.competitions?.individualChallenges);
