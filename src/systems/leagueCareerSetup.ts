@@ -8,6 +8,7 @@ import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation,
 import { academyClubUnlocked, openingLibrary } from '../core/rogueliteProfile';
 import { drawRogueliteOpening, startCardWeek } from './cardWeek';
 import { careerNamespace } from '../core/storage/local';
+import { releaseBuild } from '../labs/flags';
 import { createDivisionWorld, generateOpeningSquad } from '../data/divisions';
 import { freshCapAccount, tierForRank } from './cap';
 import { competitionLadder } from './competitionCalendar';
@@ -43,7 +44,7 @@ export interface LeagueCareerDestination { slot: number; expectedOriginal: strin
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
   const weekly = options.weeklyChallenge ? { week: weeklyKey(new Date()), openingId: '', ...WEEKLY_VERSIONS } : undefined;
   if (weekly) {
-    if (!options.roguelite || options.startingClub !== 'local' || options.mickPreset || options.pinnedPlaytest
+    if (releaseBuild() || !options.roguelite || options.startingClub !== 'local' || options.mickPreset || options.pinnedPlaytest
       || options.cardWeek || options.pack === 'uk' || options.deckVersionForQA !== undefined || careerNamespace() !== null)
       throw new Error('Weekly challenges require a new Local Roguelite club.');
     // Discard every personal setup override before allocating players or drawing.
