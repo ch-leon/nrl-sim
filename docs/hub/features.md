@@ -71,6 +71,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
+
+- **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
+
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
   the player who went out a News payoff. Camps and mentoring award training XP. The star
   asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid
@@ -103,6 +107,7 @@ What's in the game, with the PR that added each.
 - **More room for Squad cards.** Squad and Recruit now use the same player card sizing, with
   compact cards on landscape phones. Player cards label the overall rating, and five-eighth is
   abbreviated to `5/8`.
+- **Squad and Recruit menus.** Sort and More stay on screen when you resize. Escape returns focus to the button, and changing tabs closes the menu. [#1252](https://github.com/ch-leon/nrl-sim/issues/1252)
 
 - **Ball-watching.** When the ball goes to his man, a low footy IQ or tired
   defender in the line can be caught watching the pass: he drifts in toward where it came

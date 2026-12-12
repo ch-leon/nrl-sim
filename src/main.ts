@@ -72,6 +72,7 @@ import { openFixturesScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
+import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
 import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
@@ -347,7 +348,6 @@ async function boot(): Promise<void> {
     commitUndo();
     askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
-  const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   const hud = createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,

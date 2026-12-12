@@ -14,6 +14,7 @@ import {
   weeklyWages, weeklyUpkeep, weeklyOverhead, weeklyIncome, groundCapacity, homeGate, nextStandGate, financeNet,
   classifyReason, stampMovement, type StandProjection,
 } from '../../systems/economy';
+import { runwayWeeks } from '../../systems/runway';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { SEASON_ROUNDS, WEEKS_PER_SEASON } from '../../config';
@@ -129,7 +130,6 @@ export function financeSummary(state: GameState): FinanceSummary {
   const gateWeekly = averageGateWeekly(state, nextHome?.projectedGate ?? 0);
   // Salaries, upkeep and overhead no longer leave the bank. Cash net is income only.
   const burnWeekly = 0;
-  const runwayWeeks = null;
   const weeksToFloor = null;
   const cap = capTotals(state.squad, state.capAccount, careerActionClock(state).season);
 
@@ -149,7 +149,7 @@ export function financeSummary(state: GameState): FinanceSummary {
     gateWeekly,
     netWeekly: incomeWeekly + gateWeekly,
     burnWeekly,
-    runwayWeeks,
+    runwayWeeks: runwayWeeks(state),
     weeksToFloor,
     nextHome,
     nextStand,

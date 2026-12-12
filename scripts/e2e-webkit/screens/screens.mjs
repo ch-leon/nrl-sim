@@ -807,7 +807,22 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     // Keep a deterministic long, real surname in the plan's narrow cell. This
     // probes layout only: it doesn't alter the match roster, stats or saved settings.
     if (W === 667) {
-      const fullReason = await page.locator('.nrl-mo-plan [data-tactic="grind"] .nrl-fit-reason').evaluate((reason) => {
+      // At Large, a second summary line and a wrapped attack name together
+      // used to push all three defence names behind the footer (#1263).
+      const line = page.locator('.nrl-mo-plan-line');
+      const fit = page.locator('.nrl-mo-plan [data-tactic="grind"] .nrl-fit-reason');
+      const summary = await line.textContent();
+      const name = await fit.textContent();
+      try {
+        await line.evaluate(e => { e.innerText = 'You trail by 4 · 40% possession · legs 97% v 96%\ncalls 0/1'; });
+        await fit.evaluate(e => { e.textContent = 'Quartermaine 40'; });
+        out.push(...await readoutProblems(), ...await blocked(['.nrl-mo-plan-go']));
+        await page.screenshot({ path: join(OUT, 'fit-half-time-wrapped.png') });
+      } finally {
+        await line.evaluate((e, text) => { e.textContent = text; }, summary);
+        await fit.evaluate((e, text) => { e.textContent = text; }, name);
+      }
+      const fullReason = await fit.evaluate((reason) => {
         const root = document.documentElement;
         const label = reason.textContent;
         const size = root.dataset.textSize;

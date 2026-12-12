@@ -46,6 +46,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
   - Keep `recruitShortlist`'s Coach's pick: the biggest affordable gain.
   - Keep pinning: Bush Bus finds first, then the scouts' new faces, as today.
 - **Sort** options are `Gain` (new, the default in Upgrades and Can sign), `OVR` (the default in All), `Fee` and `Age`.
+- **Menu lifetime (#1252).** Squad and Recruit keep their own sort choices and menu contents, while the anchored tray shares positioning, outside-click and Escape dismissal, resize handling and idempotent listener disposal. Escape restores focus to the trigger; screen teardown disposes open menus.
 - **The last tile** in Upgrades is a dashed tile that counts what's left: "6 more can sign" (switches to Can sign) and "13 out of reach in All" (switches to All).
 - **Empty Upgrades:** "No upgrades you can sign today. Can sign has depth and young ones."
 

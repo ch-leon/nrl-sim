@@ -2179,6 +2179,8 @@ ${PLAN_FIT_CSS}
   padding: 12px 20px calc(14px + var(--nrl-safe-b));
   border-radius: 22px 22px 0 0; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 -8px 30px rgba(0, 0, 0, 0.4); animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);
 }
+/* Leave room for both the calls summary and a long attack name to wrap (#1263). */
+@media (max-height: 390px) { .nrl-mo-plan-sheet { gap: 6px; } }
 .nrl-mo-plan-grab { flex: 0 0 auto; align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--nrl-line); }
 /* 42: the read on the left (Archivo head and score, "v Them", the line), the tendency card on the right. */
 .nrl-mo-plan-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

@@ -10,7 +10,7 @@ import { getActiveSlot } from '../../core/save';
 import { BOARD } from '../../config';
 import { fmtMoney } from '../../utils/money';
 import { FINALS_OBJECTIVE_CLAUSE, objectiveLine, objectiveRisk, sackedSummary } from '../../systems/board';
-import { financeSummary } from './finance';
+import { runwayWeeks } from '../../systems/runway';
 import { ladderPosition } from '../../systems/fixtures';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
 import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, screenHead, segmented } from '../dom';
@@ -84,7 +84,7 @@ export function buildObjectivesSection(state: GameState): HTMLElement {
   } else {
     // #368: while the season runs, the board's own risk read (systems/board objectiveRisk, from the
     // same runway as the money readout), so this screen and the hub's chip never disagree.
-    const runway = financeSummary(state).runwayWeeks;
+    const runway = runwayWeeks(state);
     for (const o of state.objectives) {
       const now = objectiveStatus(o, state);
       const st: ObjectiveStatus = now === 'on-track' || now === 'at-risk' ? objectiveRisk(o, state, runway) : now;
