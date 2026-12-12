@@ -55,9 +55,11 @@ export async function checkCardMotionFit(page, out) {
     const prop = structuredClone(state.squad.find(p => p.position === 'prop'));
     delete prop.catalogueId;
     prop.deal.salary = 1; // Synthetic reserves must fit under the opening salary cap.
+    const longNames = ['Bartholomew Quartermaine', 'Bartholomew Quartermaini', 'Bartholomew Quartermaina'];
     while (state.squad.length < 30) {
       const index = state.squad.length;
-      state.squad.push({ ...structuredClone(prop), id: `reserve-${index}`, name: `Reserve ${index}` });
+      const name = longNames[30 - 1 - index] ?? `Reserve ${index}`;
+      state.squad.push({ ...structuredClone(prop), id: `reserve-${index}`, name });
     }
     const squad = state.squad.map(({ id, name, position }, index) => ({ id, name, position, fatigue: 60 + index }));
     state.cardWeek.weeklyFatigue = Object.fromEntries(squad.map(p => [p.id, p.fatigue]));
@@ -76,10 +78,24 @@ export async function checkCardMotionFit(page, out) {
       players: [...lane.querySelectorAll('.nrl-card-motion-fatigue-player')].map(row => [row.children[0].textContent, row.children[1].textContent]),
       overflow: lane.querySelector(':scope > span')?.textContent ?? null,
     })));
-    const box = await panel.boundingBox();
-    console.log(`${title} at 667×375 Larger: ${JSON.stringify({ box, laneCounts: lanes.map(lane => lane.players.length),
+    const layouts = [];
+    for (const [width, height] of [[956, 330], [568, 320], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      const box = await panel.boundingBox();
+      const clipped = await panel.locator('.nrl-card-motion-fatigue-player > :first-child, .nrl-card-motion-fatigue-lane > span')
+        .evaluateAll(nodes => nodes.flatMap(node => {
+          const box = node.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const text = range.getBoundingClientRect();
+          return text.left < box.left - 1 || text.right > box.right + 1 || text.bottom > box.bottom + 1
+            ? [{ text: node.textContent, width: box.width, textWidth: text.width }] : [];
+        }));
+      layouts.push({ width, height, box, clipped });
+    }
+    console.log(`${title} at Larger: ${JSON.stringify({ layouts, laneCounts: lanes.map(lane => lane.players.length),
       overflow: lanes.map(lane => lane.overflow) })}`);
-    return { lanes, box };
+    return { lanes, layouts };
   }
 
   assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('iceBaths')), null);
@@ -106,14 +122,17 @@ export async function checkCardMotionFit(page, out) {
   });
   await advanceOnce(page);
   const weekly = await readReceipt('Weekly recovery', 50);
-  for (const [title, { lanes, box }, recovered] of [['Ice baths', ice, 30], ['Weekly recovery', weekly, 50]]) {
+  for (const [title, { lanes, layouts }, recovered] of [['Ice baths', ice, 30], ['Weekly recovery', weekly, 50]]) {
     const expected = [['prop', 'hooker', 'second-row', 'lock'], ['five-eighth', 'halfback'], ['winger', 'centre'], ['fullback']]
       .map(positions => squad.filter(p => positions.includes(p.position)).reverse()).filter(players => players.length)
       .map(players => ({ players: players.slice(0, 3).map(p => [p.name, String(p.fatigue - recovered)]),
         overflow: players.length > 3 ? `+${players.length - 3} more` : null }));
-    assert.ok(box && box.x >= 0 && box.y >= 12 && box.x + box.width <= 667 && box.y + box.height <= 363,
-      `${title} receipt fits inside the 667×375 viewport and safe areas`);
     assert.deepEqual(lanes, expected, `${title} lists the three most tired players per lane and counts the rest`);
+    for (const { width, height, box, clipped } of layouts) {
+      assert.ok(box && box.x >= 0 && box.y >= 12 && box.x + box.width <= width && box.y + box.height <= height - 12,
+        `${title} fits within ${width}×${height} and its safe areas`);
+      assert.deepEqual(clipped, [], `${title} shows full player names and overflow counts at ${width}×${height}`);
+    }
   }
   await capture(panel, 'weekly-recovery');
 }
