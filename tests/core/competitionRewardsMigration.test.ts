@@ -7,13 +7,14 @@ import {
   installImportedSave,
   loadSlot,
   migrateState,
-  setActiveSlot
+  setActiveSlot,
+  writeSlot
 } from '../../src/core/save';
 import { SAVE_VERSION, getState, loadState, type GameState } from '../../src/core/state';
 
 import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
-import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
+import { liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
@@ -290,16 +291,22 @@ it('does not replace independently changed destination bytes after the parked ma
   const live = JSON.parse(
     readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-au-week-6.json', import.meta.url), 'utf8')
   );
+  const replacementMatch = JSON.parse(
+    readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-uk-week-6.json', import.meta.url), 'utf8')
+  );
   bytes.set(match, 'prior parked match');
   const replacement = JSON.stringify({ ...capture('au-active'), clubName: 'Replaced elsewhere' });
   const put = globalThis.localStorage.setItem;
   vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
     put(k, v);
-    if (k === match && v === JSON.stringify(live)) put(key, replacement);
+    if (k === match && v === JSON.stringify(live)) {
+      put(key, replacement);
+      put(match, JSON.stringify(replacementMatch));
+    }
   });
   expect(installImportedSave(JSON.stringify({ ...capture('au-week-6'), nrlLiveMatch: live }), 2).ok).toBe(false);
   expect(bytes.get(key)).toBe(replacement);
-  expect(bytes.get(match)).toBe('prior parked match');
+  expect(bytes.get(match)).toBe(JSON.stringify(replacementMatch));
 });
 
 it.each(['sidecar','career'] as const)('leaves a competing complete held pair intact when replaced after the %s write',step=>{
@@ -318,4 +325,138 @@ it.each(['sidecar','career'] as const)('leaves a competing complete held pair in
   expect(installImportedSave(incoming,2).ok).toBe(false);
   expect(bytes.get(careerKey)).toBe(ukCareer);
   expect(bytes.get(matchKey)).toBe(ukMatch);
+});
+
+it('does not roll an imported career back over a competing career when both have no parked match', () => {
+  const bytes = store(), key = slotKey(2), metaKey = saveMetaKey(2);
+  const prior = JSON.stringify(capture('au-active'));
+  const imported = JSON.stringify(capture('au-week-6'));
+  const competing = JSON.stringify(capture('uk-week-6'));
+  const metaBefore = JSON.stringify({ saveVersion: 32, updatedAt: 10, deviceId: 'test', checksum: 'a', revision: 9 });
+  bytes.set(key, prior);
+  bytes.set(metaKey, metaBefore);
+  const put = globalThis.localStorage.setItem;
+  let replaced = false;
+  vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
+    put(k, v);
+    if (!replaced && k === key && v !== prior) {
+      replaced = true;
+      bytes.set(key, competing);
+    }
+  });
+  expect(installImportedSave(imported, 2).ok).toBe(false);
+  expect(replaced).toBe(true);
+  expect(bytes.get(key)).toBe(competing);
+  expect(bytes.has(liveMatchKey(2))).toBe(false);
+  expect(bytes.get(metaKey)).toBe(metaBefore);
+});
+
+it('does not treat an unchanged equal parked record as proof of career ownership', () => {
+  const bytes = store(), key = slotKey(2), matchKey = liveMatchKey(2);
+  const prior = JSON.stringify(capture('au-active'));
+  const sidecar = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-au-week-6.json', import.meta.url), 'utf8'));
+  const parked = JSON.stringify(sidecar);
+  const imported = JSON.stringify({ ...capture('au-week-6'), nrlLiveMatch: sidecar });
+  const competing = JSON.stringify(capture('uk-week-6'));
+  bytes.set(key, prior);
+  bytes.set(matchKey, parked);
+  const put = globalThis.localStorage.setItem;
+  let replaced = false;
+  vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
+    put(k, v);
+    if (!replaced && k === key && v !== prior) {
+      replaced = true;
+      bytes.set(key, competing);
+      bytes.set(matchKey, parked);
+    }
+  });
+  expect(installImportedSave(imported, 2).ok).toBe(false);
+  expect(bytes.get(key)).toBe(competing);
+  expect(bytes.get(matchKey)).toBe(parked);
+});
+
+it('rechecks the pair after a parked-record read can interleave a competing writer', () => {
+  const bytes = store(), key = slotKey(2), matchKey = liveMatchKey(2);
+  const prior = JSON.stringify(capture('au-active'));
+  const auMatch = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-au-week-6.json', import.meta.url), 'utf8'));
+  const ukMatch = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-uk-week-6.json', import.meta.url), 'utf8'));
+  const parked = JSON.stringify(auMatch), competingMatch = JSON.stringify(ukMatch);
+  const imported = JSON.stringify({ ...capture('au-week-6'), nrlLiveMatch: auMatch });
+  const competing = JSON.stringify(capture('uk-week-6'));
+  bytes.set(key, prior);
+  const get = globalThis.localStorage.getItem;
+  const put = globalThis.localStorage.setItem;
+  let candidateWritten = false, interleaved = false;
+  vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
+    put(k, v);
+    if (k === key && v !== prior) candidateWritten = true;
+  });
+  vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(k => {
+    const result = get(k);
+    if (!interleaved && candidateWritten && k === matchKey && result === parked) {
+      interleaved = true;
+      bytes.set(key, competing);
+      bytes.set(matchKey, competingMatch);
+    }
+    return result;
+  });
+  expect(installImportedSave(imported, 2).ok).toBe(false);
+  expect(interleaved).toBe(true);
+  expect(bytes.get(key)).toBe(competing);
+  expect(bytes.get(matchKey)).toBe(competingMatch);
+});
+
+it('does not restore a career after a competing delete during pair verification', () => {
+  const bytes = store(), key = slotKey(2), matchKey = liveMatchKey(2);
+  const prior = JSON.stringify(capture('au-active'));
+  const sidecar = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-au-week-6.json', import.meta.url), 'utf8'));
+  const parked = JSON.stringify(sidecar);
+  const imported = JSON.stringify({ ...capture('au-week-6'), nrlLiveMatch: sidecar });
+  bytes.set(key, prior);
+  const get = globalThis.localStorage.getItem;
+  const put = globalThis.localStorage.setItem;
+  let candidateWritten = false, deleted = false;
+  vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
+    put(k, v);
+    if (k === key && v !== prior) candidateWritten = true;
+  });
+  vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(k => {
+    const result = get(k);
+    if (!deleted && candidateWritten && k === matchKey && result === parked) {
+      deleted = true;
+      bytes.delete(key);
+      bytes.delete(matchKey);
+    }
+    return result;
+  });
+  expect(installImportedSave(imported, 2).ok).toBe(false);
+  expect(deleted).toBe(true);
+  expect(bytes.has(key)).toBe(false);
+  expect(bytes.has(matchKey)).toBe(false);
+});
+
+it('keeps recovery copies and stops automatic writes when the parked record becomes unreadable during rollback', () => {
+  const bytes = store(), key = slotKey(2), match = liveMatchKey(2);
+  const prior = JSON.stringify(capture('au-active'));
+  const incoming = JSON.stringify(capture('au-week-6'));
+  bytes.set(key, prior);
+  const get = globalThis.localStorage.getItem;
+  const put = globalThis.localStorage.setItem;
+  let replaced = false;
+  vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((k, v) => {
+    put(k, v);
+    if (!replaced && k === key && v !== prior) {
+      replaced = true;
+    }
+  });
+  vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(k => {
+    if (k === match && replaced) throw Error('parked record unreadable');
+    return get(k);
+  });
+  expect(installImportedSave(incoming, 2).ok).toBe(false);
+  expect(bytes.get(key)).not.toBe(prior);
+  expect(exportRecoverySaves(2)).toContain(prior);
+  expect(exportRecoverySaves(2)).toContain(bytes.get(key));
+  expect(writeSlot(2, capture('au-active'))).toBe(false);
+  expect(bytes.get(key)).not.toBe(prior);
 });

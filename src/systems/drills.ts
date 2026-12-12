@@ -4,7 +4,7 @@
 // previewDrill, so a confirmed session applies exactly what was previewed.
 // drillCommit.ts saves a session through the active slot.
 import type { GameState, Player, PlayerStats } from '../core/state';
-import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
+import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
 import { shownStats } from '../data/player';
 import { awayPlayerIds } from './playerAvailability';
@@ -67,14 +67,6 @@ export interface DrillRefusal {
   /** For `ineligible`: each chosen player who can't train, and why. */
   blocked?: readonly { playerId: string; block: DrillBlock }[];
 }
-
-// The currency keys are legacy save fields. Only their display names change.
-export const CURRENCY_LABEL: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Protein', smarts: 'Electrolytes', snags: 'Snags' };
-export const CURRENCY_ROLE: Readonly<Record<ClubCurrency, string>> = {
-  electrolytes: 'Physical training and development.',
-  smarts: 'Skill sessions, preparation and scouting.',
-  snags: 'Community activities, supporters and sponsor catch-ups.',
-};
 
 /** A drill unlocks while any copy of its building is placed, at any level. */
 export function drillUnlocked(facilities: DrillClub['facilities'], drill: DrillDef): boolean {

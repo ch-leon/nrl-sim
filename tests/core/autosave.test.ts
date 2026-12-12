@@ -1,12 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { enableAutosave, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, load, loadCareer, retryRogueliteProfile, save, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { installLocks } from '../helpers/writerLocks';
+import { acquireSlotWriterSession, canWriteSlot } from '../../src/core/storage/writerSession';
 import { bus } from '../../src/core/events';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
-import { liveMatchKey } from '../../src/core/storageKeys';
+import { liveMatchKey, saveMetaKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
 import { leagueSlotState } from '../helpers/leagueSlot';
-import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 // The careers these imports install are League ones: a Classic file is refused on import (#819).
 const leagueCareer = await leagueSlotState('Autosave');
@@ -23,13 +26,14 @@ import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, resumeWee
 
 /** A page stand-in: listeners by event type, and the document's visibility. */
 function fakePage() {
-  const listeners = new Map<string, Set<() => void>>();
+  type Transition = { isTrusted?: boolean; persisted?: boolean };
+  const listeners = new Map<string, Set<(event?: Transition) => void>>();
   const target = {
-    addEventListener: (type: string, fn: () => void) => { listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)); },
-    removeEventListener: (type: string, fn: () => void) => { listeners.get(type)?.delete(fn); },
+    addEventListener: (type: string, fn: (event?: Transition) => void) => { listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)); },
+    removeEventListener: (type: string, fn: (event?: Transition) => void) => { listeners.get(type)?.delete(fn); },
   };
   const doc = { ...target, visibilityState: 'visible' };
-  const fire = (type: string) => { for (const fn of listeners.get(type) ?? []) fn(); };
+  const fire = (type: string, event?: Transition) => { for (const fn of listeners.get(type) ?? []) fn(event); };
   const count = () => [...listeners.values()].reduce((t, s) => t + s.size, 0);
   return { doc, win: target, fire, count };
 }
@@ -183,6 +187,132 @@ describe('enableAutosave (QA finding 21)', () => {
     bus.emit('week:advanced', { season: getState().season, week: getState().week });
     expect(writes).toBe(0);
     expect(store.get(key)).toBe(other);
+  });
+
+  it('keeps a hidden career locked, flushes before release and reloads a cached page', async () => {
+    installLocks();
+    expect(await acquireSlotWriterSession(1, null)).toBe('acquired');
+    asLeague();
+    const page = fakePage();
+    const reload = vi.fn();
+    off = enableAutosave({ doc: page.doc, win: { ...page.win, location: { reload } } });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    page.fire('pagehide', { isTrusted: false });
+    expect(canWriteSlot(1, null)).toBe(true);
+    const setItem = storage.setItem;
+    const owned: boolean[] = [];
+    storage.setItem = (key, value) => {
+      if (key === slotKey(1) || key === saveMetaKey(1)) owned.push(canWriteSlot(1, null));
+      setItem(key, value);
+    };
+    const stop = bus.on('match:save-progress', () => {
+      expect(owned).toHaveLength(0);
+      owned.push(canWriteSlot(1, null));
+    });
+    try {
+      setState({ money: 654_321 });
+      page.fire('pagehide', { isTrusted: true });
+      page.fire('visibilitychange');
+    } finally { stop(); }
+    expect(owned).toEqual([true, true, true]);
+    expect(JSON.parse(store.get(slotKey(1))!).money).toBe(654_321);
+    expect(canWriteSlot(1, null)).toBe(false);
+    page.fire('pageshow', { persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    page.fire('pageshow', { persisted: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes only changed bytes across hidden and pagehide, without extra revisions', () => {
+    asLeague();
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    const key = slotKey(1);
+    const setItem = storage.setItem;
+    let payloadWrites = 0;
+    storage.setItem = (k, v) => {
+      if (k === key) payloadWrites++;
+      setItem(k, v);
+    };
+    save(getState());
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    page.fire('pagehide');
+    expect(payloadWrites).toBe(1);
+    expect(getSlotMeta(1)?.revision).toBe(1);
+
+    setState({ money: 123_456 });
+    page.fire('visibilitychange');
+    page.fire('pagehide');
+    expect(payloadWrites).toBe(2);
+    expect(getSlotMeta(1)?.revision).toBe(2);
+    expect(JSON.parse(store.get(key)!).money).toBe(123_456);
+
+    setState({ money: 444_444 });
+    page.fire('visibilitychange');
+    setState({ money: 654_321 });
+    page.fire('pagehide');
+    expect(payloadWrites).toBe(4);
+    expect(getSlotMeta(1)?.revision).toBe(4);
+    expect(JSON.parse(store.get(key)!).money).toBe(654_321);
+  });
+
+  it('retries a missed profile reward even when the career is already saved', async () => {
+    const s = await prepareLeagueCareer({ clubName: 'Local', seed: 574, roguelite: true });
+    loadState({ ...s, roguelite: { ...s.roguelite!, libraryEarned: true } });
+    const reward = ROGUELITE_CARD_PREFIX + s.roguelite!.opening.pack[0]!.cardId;
+    const setItem = storage.setItem;
+    storage.setItem = (k, v) => {
+      if (k === reward) throw new Error('profile quota');
+      setItem(k, v);
+    };
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(store.has(reward)).toBe(false);
+    storage.setItem = setItem;
+    page.fire('pagehide');
+    expect(store.get(reward)).toBe('1');
+    expect(getSlotMeta(1)?.revision).toBe(1);
+  });
+
+  it('keeps the original pre-migration bytes when both lifecycle events fire', () => {
+    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+    store.set(slotKey(1), raw);
+    const result = loadCareer(1);
+    if (result.status !== 'ok') throw Error(result.status);
+    loadState(result.state);
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    page.fire('pagehide');
+    expect(exportRecoverySaves(1)).toContain(raw);
+    expect(store.get(slotKey(1)) === JSON.stringify(result.state)).toBe(true);
+    expect(getSlotMeta(1)?.revision).toBe(1);
+  });
+
+  it('retries a pending settlement before retiring its parked match exactly once', () => {
+    asLeague();
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    const setItem = storage.setItem;
+    storage.setItem = (k, v) => {
+      if (k === slotKey(1)) throw new Error('temporary quota');
+      setItem(k, v);
+    };
+    const source = getState();
+    let retired = 0;
+    expect(saveSettledLeagueMatch(source, { source, slot: 1, namespace: null }, () => retired++)).toBe(false);
+    expect(retired).toBe(0);
+    storage.setItem = setItem;
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    page.fire('pagehide');
+    expect(retired).toBe(1);
+    expect(getSlotMeta(1)?.revision).toBe(1);
   });
 
   it('saves a change made between weeks when the page is hidden or unloaded', () => {

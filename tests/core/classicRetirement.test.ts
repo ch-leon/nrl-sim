@@ -6,13 +6,14 @@ import { __resetDemo, FIRST_RUN_KEY, recordFirstRun } from '../../src/commercial
 import { __setCommercial } from '../../src/commercial/flags';
 import {
   __setStorage, capturePlayerSlot, captureSlot, classicSlots, deleteRetiredClassicSave, deleteSlot, firstRunSlotSummaries, flushSaveMeta, getSlotSummaries, hasSave,
-  installImportedSave, listRetiredClassicSaves, listSlotMeta, loadCareer, loadSlot, retireClassicSaves, setActiveSlot, slotHasLeagueData, slotKey, writeSlot,
+  installImportedSave, listRetiredClassicSaves, listSlotMeta, loadCareer, loadSlot, retireClassicSaves, retireClassicSavesForPlayer, setActiveSlot, slotHasLeagueData, slotKey, writeSlot,
 } from '../../src/core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../../src/core/classicSave';
 import { createNewGame, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { DEV_TEST_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey } from '../../src/core/storageKeys';
 import { setCareerNamespace } from '../../src/core/storage/local';
+import { installLocks } from '../helpers/writerLocks';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -96,6 +97,20 @@ describe('Classic saves are ignored, never deleted', () => {
     readEverything();
     expect(storage.map).toEqual(before);
     expect(loadCareer(1).status).toBe('empty');
+  });
+
+  it('archives a hidden legacy Classic alongside a numbered League career under its slot lock', async () => {
+    installLocks();
+    const storage = stubLocalStorage();
+    const league = JSON.stringify(await leagueSlotState('Numbered League'));
+    const classic = JSON.stringify(classicCareer('Hidden legacy', 12));
+    storage.setItem(slotKey(1), league);
+    storage.setItem(LEGACY_SAVE_KEY, classic);
+    expect(await retireClassicSavesForPlayer()).toBe(true);
+    expect(listRetiredClassicSaves().map(save => save.raw)).toEqual([classic]);
+    expect(storage.getItem(slotKey(1))).toBe(league);
+    expect(storage.getItem(LEGACY_SAVE_KEY)).toBe(classic);
+    expect(await retireClassicSavesForPlayer()).toBe(false);
   });
 
   it('a Classic save under the legacy key is never migrated into slot 1, nor removed', () => {

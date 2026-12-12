@@ -9,11 +9,11 @@
 import { bus } from '../../core/events';
 import { getState, type Player } from '../../core/state';
 import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
-import { FACILITY_CATALOG } from '../../data/facility';
+import { CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
 import {
-  canAfford, CURRENCY_LABEL, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillPriceView, drillUnlocked,
+  canAfford, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillPriceView, drillUnlocked,
   type DrillBlock, type DrillPlayerPreview, type DrillPreview,
 } from '../../systems/drills';
 import { focusLabel } from '../../systems/training';

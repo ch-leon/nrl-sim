@@ -261,7 +261,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 ### App (Phase 5)
 
 - **`10-loading`**: wordmark, parent line, thin accent progress bar, what it's doing ("LOADING TOWNS…"), one tip at the bottom. Shown while assets and the town list load.
-- **`11-title-save-slots`** → `title.ts`: wordmark and "CLUB MANAGER" left; three slot cards right. The most recent save gets the only primary (**Continue ▸**); other saves get an outline Continue; empty slots **New club**; export/delete live behind a **⋯** menu per slot. Import save at the foot.
+- **`11-title-save-slots`** → `title.ts`: wordmark and "CLUB MANAGER" left; three slot cards right. The most recent save gets the only primary (**Continue ▸**); other saves get an outline Continue; empty slots **New club**; export/delete live behind a **⋯** menu per slot. Import save at the foot. Each render uses one inspection per slot for the card, ladder rank and Continue priority. A new action rechecks the target. Delete also compares the displayed career with the confirmed one.
 - **`12/13/14-new-club-*`** → `title.ts` setup, split into **three steps** with a step bar and ◂ Back on each:
   1. **Town:** one big search ("Where's your club from?") with the offline town list as results.
   2. **Club:** club name, ground, your name; main and second colour (faded = blocked, with the reason); live jersey preview.

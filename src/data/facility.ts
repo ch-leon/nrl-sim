@@ -13,6 +13,14 @@ export const STARTING_FACILITIES = ['trainingPaddock', 'weightsRoom', 'canteen',
 export type ClubCurrency = 'electrolytes' | 'smarts' | 'snags';
 export const CLUB_CURRENCIES = ['electrolytes', 'smarts', 'snags'] as const satisfies readonly ClubCurrency[];
 
+// The currency keys are legacy save fields. Only their display names change.
+export const CURRENCY_LABEL: Readonly<Record<ClubCurrency, string>> = { electrolytes: 'Protein', smarts: 'Electrolytes', snags: 'Snags' };
+export const CURRENCY_ROLE: Readonly<Record<ClubCurrency, string>> = {
+  electrolytes: 'Physical training and development.',
+  smarts: 'Skill sessions, preparation and scouting.',
+  snags: 'Community activities, supporters and sponsor catch-ups.',
+};
+
 export type FacilitySpecial =
   | 'income' | 'gate' | 'recruitQuality' | 'injuryRecovery' | 'morale';
 

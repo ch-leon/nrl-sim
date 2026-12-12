@@ -2,12 +2,12 @@ import { dueIndividualChallenge } from './individualChallenges';
 import type { GameState } from '../core/state';
 import { leagueIntervalInProgress } from '../core/time';
 import { getCurrentFixture } from './fixtures';
-import { belongsToFixture, readLiveMatch } from './liveMatchRecord';
+import { belongsToFixture, readLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 
 /** A recoverable match in this slot still owns its original inputs before the clock rebuilds the hold. */
-export function parkedLeagueFixture(state: GameState): boolean {
+export function parkedLeagueFixture(state: GameState, parked?: LiveMatchRecord | null): boolean {
   if (state.competitions?.leagueCareer?.phase !== 'active') return false;
-  const record = readLiveMatch();
+  const record = parked === undefined ? readLiveMatch() : parked;
   if (!record || record.season !== state.season || record.week !== state.week) return false;
   const fixture = getCurrentFixture(state, state.clubId);
   return !!fixture && !fixture.result && belongsToFixture(record, state, fixture);

@@ -39,13 +39,14 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - The run-on summary line (`sub`) goes. Its tooltip facts move to the gauges' titles. The bank is in the resource strip.
 
 **2. Which players**
-- **Upgrades** is the new default. It lists players you can sign right now (`recruitAffordable` in `src/ui/recruitShortlist.ts`) whose gain is above 0: they'd start ahead of someone in your current 13. Biggest gain first.
+- **Upgrades** is the new default. It lists players you can sign right now (`recruitAffordable` in `src/ui/recruitShortlist.ts`) whose signing projection places them in the nine ahead of someone in your current 13. Injured, suspended and away prospects show why they are unavailable. They and bench-only signings remain discoverable in Can sign and All. For paired positions, the fit line names the player in the projected signing slot; Coach's Pick ordering keeps the original best-fit gain. Biggest gain first.
 - **Can sign** lists everyone `recruitAffordable` allows.
 - **All** lists the whole discovered pool, as today's full view.
 - **The Shortlist view goes.** Upgrades replaces it.
   - Keep `recruitShortlist`'s Coach's pick: the biggest affordable gain.
   - Keep pinning: Bush Bus finds first, then the scouts' new faces, as today.
 - **Sort** options are `Gain` (new, the default in Upgrades and Can sign), `OVR` (the default in All), `Fee` and `Age`.
+- **Menu lifetime (#1252).** Squad and Recruit keep their own sort choices and menu contents, while the anchored tray shares positioning, outside-click and Escape dismissal, resize handling and idempotent listener disposal. Escape restores focus to the trigger; screen teardown disposes open menus.
 - **The last tile** in Upgrades is a dashed tile that counts what's left: "6 more can sign" (switches to Can sign) and "13 out of reach in All" (switches to All).
 - **Empty Upgrades:** "No upgrades you can sign today. Can sign has depth and young ones."
 

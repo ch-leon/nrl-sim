@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, type GameState, type Player, type Position } from '../../src/core/state';
 import { SQUAD_CAP } from '../../src/config';
 import { signingFee } from '../../src/systems/freeagency';
-import { autoPick, LINEUP_SLOTS } from '../../src/systems/lineup';
+import { autoPick, LINEUP_SLOTS, placeSigning } from '../../src/systems/lineup';
 import { fitBarText, recruitAffordable, recruitFit, recruitPools } from '../../src/ui/recruitShortlist';
 
 function player(id: string, position: Position, rating = 60, wage = 100): Player {
@@ -79,6 +79,79 @@ describe('recruitFit: the card fit line', () => {
 });
 
 describe('recruitPools: Upgrades, Can sign and All', () => {
+  it.each(['injuredWeeks', 'suspendedWeeks'] as const)('keeps an unavailable higher-rated centre discoverable without promising a start (%s)', (absence) => {
+    const unavailable = { ...player('unavailable', 'centre', 80), [absence]: 2 };
+    const fit = player('fit', 'centre', 65);
+    const s = state([unavailable, fit]);
+
+    expect(placeSigning(s.lineup, [...s.squad, unavailable], unavailable).where).toBe('out');
+    const pools = recruitPools(s);
+    expect(pools.pickId).toBe(fit.id);
+    expect(pools.all.map((p) => p.id)).toContain(unavailable.id);
+    expect(pools.canSign.map((p) => p.id)).toContain(unavailable.id);
+    expect(pools.upgrades.map((p) => p.id)).not.toContain(unavailable.id);
+    const advice = pools.fits.get(unavailable.id)!;
+    expect(advice.kind).not.toBe('starts');
+    expect(fitBarText(advice)).toContain(absence === 'injuredWeeks' ? 'Injured' : 'Suspended');
+  });
+
+  it('shows an away prospect without recommending him when nobody can start', () => {
+    const away = player('away', 'centre', 85);
+    const s = state([away]);
+    s.clubLoop.missions.out = { missionId: 'roundabout', playerId: away.id, playerName: away.name,
+      season: s.season, leftAt: s.week, weeksToGo: 1, ask: null, smartsPaid: 0 };
+    const pools = recruitPools(s);
+    expect(pools.pickId).toBeNull();
+    expect(pools.upgrades).toEqual([]);
+    expect(pools.fits.get(away.id)?.text).toContain('Away');
+  });
+
+  it('does not offer a start when a missing incumbent only opens a bench seat', () => {
+    const p = player('bench', 'centre', 55);
+    const s = state([p]);
+    s.squad[3] = { ...player('s3', 'centre', 75), injuredWeeks: 2 };
+    expect(placeSigning(s.lineup, [...s.squad, p], p).where).toBe('bench');
+    expect(recruitPools(s).pickId).toBeNull();
+  });
+
+  it('names the actual winger displaced when the other winger is unavailable', () => {
+    const p = player('wing', 'winger', 65);
+    const s = state([p]);
+    s.squad[1] = { ...player('s1', 'winger', 85), injuredWeeks: 1 };
+    const pick = placeSigning(s.lineup, [...s.squad, p], p);
+    expect(pick.displaced).toBe('s2');
+    expect(recruitFit(s, p)).toMatchObject({ kind: 'starts', gain: 15, over: { id: pick.displaced } });
+  });
+
+  it.each([65, 80])('keeps the original gain tie with a %i centre while showing the actual displaced winger', rating => {
+    const winger = player('a-wing', 'winger', 65);
+    const centre = player('b-centre', 'centre', rating);
+    const s = state([centre, winger]);
+    s.squad[3] = player('s3', 'centre', rating - 30);
+    if (rating === 65) expect(signingFee(s, centre)).toBe(signingFee(s, winger));
+    s.squad[1] = { ...player('s1', 'winger', 85), injuredWeeks: 1 };
+    const cover = player('bench-prop', 'prop', 44);
+    s.squad.push(cover);
+    s.lineup.starters = LINEUP_SLOTS.map((_, i) => `s${i}`);
+    s.lineup.bench = [cover.id];
+
+    const pools = recruitPools(s);
+    expect(placeSigning(s.lineup, [...s.squad, winger], winger).where).toBe('nine');
+    expect(placeSigning(s.lineup, [...s.squad, centre], centre).where).toBe('nine');
+    expect(pools.fits.get(winger.id)).toMatchObject({ kind: 'starts', gain: 15, over: { id: 's2' } });
+    expect(pools.fits.get(winger.id)?.rankingGain).toBe(30);
+    expect(pools.fits.get(centre.id)).toMatchObject({ kind: 'starts', gain: 30, rankingGain: 30 });
+    expect(pools.pickId).toBe(winger.id);
+  });
+
+  it('can still recommend filling a genuinely empty position', () => {
+    const p = player('open', 'centre', 65);
+    const s = state([p]);
+    s.squad = s.squad.filter(m => m.id !== 's3');
+    expect(recruitPools(s).pickId).toBe(p.id);
+    expect(recruitFit(s, p).text).toBe('Starts: fills CE');
+  });
+
   it('Upgrades are the affordable men who would start, biggest gain first; Can sign is everyone affordable', () => {
     const s = state([player('c', 'centre', 57), player('h', 'hooker', 62), player('w', 'winger', 30),
       player('dear', 'prop', 90, 100_000)]);

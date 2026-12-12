@@ -47,6 +47,48 @@ rename. Nothing a player sees changes.
 - **Export and import** are unchanged: the file is the save JSON (plus the live match,
   as before). Meta is not exported; an import writes fresh meta like any save.
 
+### Verified replacement rollback (#1243)
+
+A failed verified import must not restore its old career over a different, readable
+career that appeared during the write. Rollback checks the career bytes as well as
+the parked-match record. An unchanged or missing match record does not establish
+ownership. A failed write queues no new metadata revision. A conflict also drops the previous
+writer’s pending revision for that slot. If the pair is ambiguous
+or the parked record is unreadable, the current and prior career bytes are written to
+and read back from the slot's recovery list before the conflict is reported and this
+page stops automatic writes until reload. If that recovery write cannot be verified,
+the page still stops writes and reports that recovery could not be verified. Known
+truncated or unreadable career readbacks continue through the existing restoration
+path.
+
+This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
+across tabs, so its byte checks alone cannot exclude another writer between checks.
+
+### Same-slot browser coordination (#1256)
+
+When a career is open in another tab, the title card explains how to retry.
+The other slots remain available. Close the first tab and try again to read
+the latest saved career and its parked match.
+
+On browsers with Web Locks, the game takes an exclusive lock for the career
+namespace and slot before loading or creating a career. It holds the lock for
+the session. Starting setup, importing and confirming deletion each use a short
+lock. Import checks that the chosen slot is still empty after acquiring it.
+Title inspection leaves legacy and recovery writes to the locked load. Existing
+byte checks, recovery copies and verified rollback still apply.
+
+Both tabs must run the updated game in the same storage partition. Older
+clients and browsers without Web Locks retain the previous byte checks and can
+still race. The browser releases a closed tab's lock, including after a crash.
+A crash between writes can still interrupt a multi-key save. The iOS native
+mirror copies accepted local writes asynchronously, one key at a time. These
+locks cannot coordinate separate native processes.
+
+On a trusted `pagehide` the active match saves first. Autosave then saves any
+changed career, flushes pending metadata and releases the lock synchronously.
+A page restored from the back-forward cache reloads before resuming. Switching
+to a different tab alone keeps ownership.
+
 ## Native mirror (iOS app only) — docs/specs/ios.md Phase 2
 iOS may clear a web view's storage, so in the iOS app every save key also has a native
 copy. localStorage stays the working copy; nothing changes on the web or Android.
@@ -92,6 +134,12 @@ copy. localStorage stays the working copy; nothing changes on the web or Android
 - **Deletes.** A delete first writes a `.gone` marker, then removes the copies. The sync
   treats a marked key as deleted and finishes the removal, so a delete cut short (or a
   failed removal) cannot bring a career back. The next write of the key clears it.
+- **Delete confirmation (#1247).** The title captures the exact slot source bytes, the
+  legacy source when deleting slot 1, its metadata, parked match and active career
+  namespace when the slot card is rendered. Both taps and any native archive wait must
+  still own that same target. A changed target cancels the operation and refreshes the
+  slots. Normal deletion still clears slot 1's legacy key, including an identical
+  duplicate. Classic archival and storage failure handling keep their existing rules.
 - **Export.** `downloadSave`, `downloadOriginalSave` and `downloadNames` go through
   `deliverFile()` (`native.ts`): a browser download everywhere, except the iOS app,
   which writes the file to the cache and opens the share sheet (`@capacitor/share`). On

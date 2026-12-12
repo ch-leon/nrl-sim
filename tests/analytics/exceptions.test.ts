@@ -202,6 +202,16 @@ describe('JavaScript error tracking (#548)', () => {
     expect(beforeSend(sdkEvent({ ...CONTEXT, app_build: 'private@example.com', $exception_list: [{}] }))).toBeNull();
   });
 
+  it('keeps positions from the shared web chunks without retaining URLs or arbitrary chunk names', () => {
+    const e = error();
+    e.stack = ['match', 'ukNames', 'matchPrivate'].map((name) =>
+      `    at privateName (https://game.test/nrl-sim/assets/${name}-AbCd1234.js?secret=value:4:5)`).join('\n');
+    expect(sanitizeException(e).frames).toEqual([
+      { filename: 'app:///assets/match.js', lineno: 4, colno: 5 },
+      { filename: 'app:///assets/ukNames.js', lineno: 4, colno: 5 },
+    ]);
+  });
+
   it('discards arbitrary values, truncates stacks, and uses the error event location if needed', () => {
     expect(sanitizeException({ reason: 'coach', save: 'blob' })).toEqual({ type: 'Error', frames: [] });
     const e = error();

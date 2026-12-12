@@ -95,6 +95,8 @@ export interface Events {
   'match:committed': { fixture: Fixture; result: MatchResult };
   /** Save & exit left a live match parked: the week stays held and the club's Advance Week resumes it. */
   'match:parked': { tick: number };
+  /** Checkpoint a live match synchronously before autosave releases the slot. */
+  'match:save-progress': void;
   /** The referee awards a penalty (the contract MatchEvent has no kind for one): presentation only, for the whistle. */
   'match:penalty': { tick: number };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
@@ -183,8 +185,8 @@ export class EventEmitter {
     }
   }
 
-  /** A committed League interval must reach every observer, including its waiting advance. */
-  emitSettled<K extends 'league:fixtures-settled' | 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
+  /** A settled result or committed League interval must reach every observer, including a waiting advance or Skip overlay. */
+  emitSettled<K extends 'league:fixtures-settled' | 'match:event' | 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

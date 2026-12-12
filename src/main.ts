@@ -15,7 +15,7 @@ import {
   captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
 } from './core/save';
 import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
-import { showLeagueLoading, showTitleFlow, type TitleChoice } from './ui/title';
+import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
@@ -72,6 +72,7 @@ import { openFixturesScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
+import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
 import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
@@ -89,6 +90,7 @@ import { commercialEnabled } from './commercial/flags';
 import { initCommercial, recordFirstRun } from './commercial/demo';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
+import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { startAnalytics, track } from './analytics';
@@ -96,6 +98,8 @@ import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
 import { isIosNative } from './core/storage/platform';
+import { careerNamespace } from './core/storage/local';
+import { acquireSlotWriterSession, releaseAllSlotWriterLeases, releaseSlotWriterSession, slotWriterLocksSupported } from './core/storage/writerSession';
 
 /** web, android or ios: vite.config.ts's define (src/platform.ts). Absent under vite-node. */
 declare const __NRL_PLATFORM__: string | undefined;
@@ -168,6 +172,12 @@ async function boot(): Promise<void> {
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
+  // Until autosave takes over, discard pending title actions when navigating
+  // away and re-read the career list if the browser restores the old page.
+  const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
+  const restoreTitle = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+  window.addEventListener('pagehide', leaveTitle);
+  window.addEventListener('pageshow', restoreTitle);
   syncDevMarker();
   // #362: the careers already here before the first commercial run keep the full game.
   // A playtest career's slots are not those careers, so it records nothing.
@@ -175,6 +185,14 @@ async function boot(): Promise<void> {
   if (commercialEnabled() && !playtest) recordFirstRun(firstRunSlotSummaries());
   if (playtest) {
     setActiveSlot(1);
+    if (slotWriterLocksSupported()) {
+      const lock = await acquireSlotWriterSession(1, careerNamespace());
+      if (lock !== 'acquired' || !currentCareerMode()) {
+        if (lock === 'acquired') releaseSlotWriterSession();
+        showPlaytestRetry(uiRoot, lock === 'busy');
+        return;
+      }
+    }
     // Its save gone (site data cleared), or only a Classic career there (#819, which reads
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
@@ -188,6 +206,7 @@ async function boot(): Promise<void> {
   let freshGame = false;
   for (;;) {
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
+      releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot, loaded.message);
       loaded = loadCareer();
       continue;
@@ -201,6 +220,7 @@ async function boot(): Promise<void> {
       break;
     }
     if (choice.mode !== 'new') {
+      releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot);
       loaded = loadCareer();
       continue;
@@ -233,6 +253,7 @@ async function boot(): Promise<void> {
       failure = 'The League career could not be opened. Check your storage and try again.';
     } finally { loading.remove(); }
     if (!failure) break;
+    releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
     loaded = loadCareer();
   }
@@ -265,6 +286,8 @@ async function boot(): Promise<void> {
   const syncTextSize = textSizeSync();
   syncTextSize(getState().settings);
   bus.on('state:changed', (s) => syncTextSize(s.settings));
+  window.removeEventListener('pagehide', leaveTitle);
+  window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
   // Week-tick pipeline (ARCHITECTURE §5): training/injuries → economy →
@@ -347,7 +370,6 @@ async function boot(): Promise<void> {
     commitUndo();
     askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
-  const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   const hud = createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,
@@ -477,10 +499,23 @@ async function boot(): Promise<void> {
   // Kit designer (#79), behind the cosmetic-kits flag.
   if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
   // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+  let guideAttempts = 0;
+  const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
+    if (guideAttempts++ > 0) {
+      // WebKit caches a failed module import for this document. Vite's preload
+      // link names the hashed chunk. Retry only that sibling on a fresh URL.
+      const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
+      const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+      const chunk = Array.from(links).find(({ href }) =>
+        href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
+      if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+    }
+    return import('./ui/guide/guide');
+  };
   const openGuide = lazyOpener(
-    () => import('./ui/guide/guide'),
+    loadGuide,
     (m) => void m.openGuideScreen(),
-    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal' }),
+    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
     () => {
       closeLoading('help');
       bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });

@@ -157,11 +157,19 @@ function applied(): LabsState {
   const s = state();
   return releaseBuild() ? { ...empty(), hintsSeen: s.hintsSeen } : s;
 }
-/** Write the value; false when it did not land (storage full or blocked). */
-function persist(): boolean {
+/** A title tab may still have the marker from before a switch or preset build. */
+export function currentTestCareer(marker: TestCareerMarker | undefined): boolean {
+  try {
+    const stored = readLabs(browserStorage()?.getItem(LABS_KEY)).testCareer;
+    return stored?.preset === marker?.preset && stored?.from === marker?.from && stored?.fresh === marker?.fresh;
+  } catch { return false; }
+}
+
+/** Write the value only if this page is still in the same career. */
+function persist(changingCareer = false): boolean {
   try {
     const s = browserStorage();
-    if (!s) return false;
+    if (!s || (!changingCareer && !currentTestCareer(cached?.testCareer))) return false;
     const text = JSON.stringify(cached);
     s.setItem(LABS_KEY, text);
     return s.getItem(LABS_KEY) === text;
@@ -282,7 +290,7 @@ export function setTestCareer(marker: TestCareerMarker | null): boolean {
     // A hidden playtest-only field must not revive on a later ?labs=1 boot.
     if (!s.visible) delete s.fieldLength;
   }
-  return persist();
+  return persist(true);
 }
 
 /**

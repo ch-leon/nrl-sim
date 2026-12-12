@@ -440,8 +440,25 @@ describe('the perf probe', () => {
   const PROBE = Object.values(import.meta.glob('../../../scripts/e2e-perf.mjs', { query: '?raw', import: 'default', eager: true }))[0] as string;
   it('reads the longest frame while the match plays, under its own label, before Skip', () => {
     expect(PROBE).toContain('const MATCH_FRAME_MOMENT = `match play at ×4 (${MATCH_WATCH_MS / 1000} s): longest frame`;');
-    expect(PROBE).toContain('matchFrameMs: pick(MATCH_FRAME_MOMENT)');
+    expect(PROBE).toContain('matchFrameMs: result.matchPlayback?.valid ? pick(MATCH_FRAME_MOMENT) : null');
     expect(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT')).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
     expect(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT')).toBeLessThan(PROBE.indexOf("await timed('Skip → full time'"));
+  });
+
+  it('selects ×4 before the sample and checks the measured window', () => {
+    const select = PROBE.indexOf('await setMatchSpeed(page, 4)');
+    expect(select).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
+    expect(select).toBeLessThan(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT'));
+    expect(PROBE).toContain('playback.getSpeed() !== 4');
+    expect(PROBE).toContain('playback.runSpeed');
+    expect(PROBE).toContain('playbackSample(r)');
+    expect(PROBE).toContain('if (!sample.valid) throw');
+  });
+
+  it('handles Week Start and Card Week independently of disabled or held notices', () => {
+    expect(PROBE).toContain("s.cardWeek ? '[data-week-summary]' : 'body.nrl-week-start-focus, [data-week-start]'");
+    expect(PROBE).toContain('!s?.weekSummaryEnabled');
+    expect(PROBE).toContain('weekly notice held behind a prompt');
+    expect(PROBE).not.toContain("waitFor({ state: 'attached', timeout: 10000 })");
   });
 });

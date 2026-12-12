@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { __setStorage, loadSlot, setActiveSlot } from '../../src/core/save';
+import { __setStorage, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { changeChallenge } from '../../src/systems/individualChallenges';
@@ -54,3 +54,27 @@ for (const status of ['booked','coaching'] as const) for (const slot of [1,2]) {
     expect([...bytes]).toEqual(before);
   });
 }
+
+it.each(['booked','coaching'] as const)('does not mistake a staged UK match for the competing Australian %s challenge', status => {
+  const competing = JSON.stringify(career(status));
+  const bytes = storage(fixture(6), 'original match', 2);
+  const read = (name: string) => JSON.parse(readFileSync(
+    new URL(`../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8'
+  ));
+  const match = read('live-matches/v32-uk-week-6');
+  const incoming = JSON.stringify({ ...read('v32-uk-week-6'), nrlLiveMatch: match });
+  const put = localStorage.setItem;
+  let replaced = false;
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    put(key, value);
+    if (key === liveMatchKey(2) && !replaced) {
+      replaced = true;
+      bytes.set(slotKey(2), competing);
+    }
+  });
+  expect(installImportedSave(incoming, 2).ok).toBe(false);
+  expect(replaced).toBe(true);
+  expect(bytes.get(slotKey(2))).toBe(competing);
+  expect(loadSlot(2).status).toBe('ok');
+  expect(bytes.get(slotKey(2))).toBe(competing);
+});

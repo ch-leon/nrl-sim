@@ -81,6 +81,16 @@ export async function runSize(browser, W, H) {
   });
   // A sheet has no ✕ (Broadcast Quiet): its way out is the dock's CLUB.
   const GUIDE = ['.nrl-guide-modal', ['.nrl-guide-replay', '.nrl-nav [data-nav-home]', '.nrl-guide-tab']];
+  // #1245: a rejected import can stay cached until a new URL is requested.
+  // Fail the built Guide chunk once, then open it normally in the same page.
+  if (W === 844 && H === 390 && !process.env.E2E_URL) {
+    await step('guide-offline', async () => {
+      await page.route(/\/assets\/guide-[\w-]+\.js$/, route => route.abort(), { times: 1 });
+      await openNav(page, 'help');
+      await page.getByText("Couldn't load the Guide.", { exact: false }).first().waitFor();
+      if (await page.locator('[data-lazy-loading="help"]').count()) return ['failed Guide left Loading behind'];
+    });
+  }
   await step('guide', async () => {
     await openNav(page, 'help');
     await page.waitForSelector('[data-guide]');
