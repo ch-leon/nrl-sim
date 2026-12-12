@@ -768,6 +768,8 @@ export interface SlotSummary {
   week?: number;
   /** The club's place on the ladder (1 = top), when the caller asked for it; left out before a round is in. */
   ladder?: number;
+  /** A title label only. Continue resolves the mode from the freshly loaded bytes. */
+  roguelite?: true;
   /** A retired Classic career that shares its slot with League data (#819): occupied, never continued. */
   classic?: true;
   /** Human-readable reason for 'future' / 'corrupt'. */
@@ -836,6 +838,7 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
       ...(result.state.careerCompletion ? { careerScore: result.state.careerCompletion.score } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
+      ...(!classic && result.state.roguelite ? { roguelite: true as const } : {}),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
         : result.repairs.length ? { message: result.repairs[0]!.notification } : {}),
     });
