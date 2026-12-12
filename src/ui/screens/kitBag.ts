@@ -7,7 +7,7 @@ import { captureGearPreview, confirmGear } from '../../systems/gearCommit';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 const BOOT_ART = 'M3 17l4-9h6l2 5h6v4zM7 17v2M11 17v2M15 17v2M19 17v2';
 const GEAR_ART: Record<GearId, string> = {
@@ -32,7 +32,7 @@ interface KitBagOptions {
 export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }: KitBagOptions): HTMLElement | null {
   const initial = getState();
   if (!clubLoopOn(initial)) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureKitBagStyles();
   ensureCardPartStyles();
 

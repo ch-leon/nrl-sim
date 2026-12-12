@@ -40,7 +40,7 @@ import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
 import { openKitBagScreen } from './kitBag';
 import { openSkillsCamp } from './playerAssignments';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 // ── What the screen shows (pure: the tests read it) ─────────────────────────
 
@@ -242,7 +242,7 @@ function offerPrice(offer: OfferView): CardPrice {
 /** Open the Missions screen. Returns null (opening nothing) outside the club loop. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureLoopStyles();
   ensureCardPartStyles();
   ensureClubOfferStyles();

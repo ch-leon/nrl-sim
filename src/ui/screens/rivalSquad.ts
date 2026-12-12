@@ -31,7 +31,7 @@ import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
 import { BENCH } from '../../match/league/bench';
 import type { Player } from '../../core/state';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 export interface RivalSquadRow {
   id: string;
@@ -79,7 +79,7 @@ const RIVAL_STYLE_ID = 'nrl-rival-styles';
 
 function ensureRivalStyles(): void {
   ensureStyles();
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureLineupStyles();
   ensurePartsStyles();
   if (document.getElementById(RIVAL_STYLE_ID)) return;

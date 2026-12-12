@@ -21,7 +21,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } f
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 /** One decimal, as the screen shows a stat. */
 const one = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
@@ -70,7 +70,7 @@ let selectedDrill: DrillId | null = null;
 /** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
 export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureCardPartStyles();
   ensureDrillStyles();
 
