@@ -17,6 +17,8 @@ import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { miniMissionMember } from '../../src/systems/miniMissions/participants';
 import { miniMissionBooking, settleMiniMissions } from '../../src/systems/miniMissions/settle';
+import { boosterMatch, boosterTargets } from '../../src/systems/matchBoosters';
+import { playerRivalContext } from '../../src/systems/rivalRound';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -67,6 +69,20 @@ describe('Make me a prop (#1360)', () => {
     expect(hunter()?.learnedProp).toBeUndefined();
     expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
     expect(confirmMiniMission(terms).ok).toBe(false);
+  });
+
+  it.each([true,false])('uses the kickoff roster for scouting and stat previews when learning is %s', async learning => {
+    await draw();
+    if (learning) accept();
+    else expect(chooseEvent(event,0)).toBe(true);
+    start(hunterId(),'prop');
+    const s = getState();
+    const kickoff = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
+    const prop = kickoff.find(p => p.id === hunterId())!;
+    expect(prop.stats!.strength).toBe(learning ? 46 * .92 : 42);
+    expect.soft(playerRivalContext(s).playerRoster).toEqual(kickoff);
+    const targets = boosterTargets(s,boosterMatch(s)!,'strength');
+    expect(targets.find(t => t.player.id === hunterId())!.before).toBe(prop.stats!.strength);
   });
 
   it('counts a prop start too early as a miss, then awards the earned position and two gains once', async () => {

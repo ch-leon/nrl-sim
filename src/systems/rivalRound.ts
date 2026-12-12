@@ -17,7 +17,7 @@ import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { awayPlayerIds } from './playerAssignments';
-import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
+import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { calendarFixtureContext, calendarGoldenPoint, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -55,16 +55,23 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
   return { ...sheet, scrumPlays: [...SCRUM_PLAY_IDS] };
 }
 
+type ScoutingState = Pick<GameState, 'clubId' | 'clubName' | 'lineup' | 'squad' | 'competitions' | 'season' | 'miniMissions'>;
+
+/** Read today's positional fit before cards or boosters. A club with nobody
+ * available has no side to scout. A signed trainee uses the kick-off precision. */
+export function playerScoutingRoster(state: ScoutingState, away: LineupAvailability = awayPlayerIds(state)) {
+  if (!state.squad.some(p => isSelectable(p,away))) return [];
+  const selection = resolveLineup(state.lineup ?? autoPick(state.squad),state.squad,away);
+  return teamSheetFromSquad(state.squad,state.clubId,state.clubName,DEFAULT_PLAYER_COLORS,
+    selection,away,undefined,learningProp(state)).roster ?? [];
+}
+
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
 export function playerRivalContext(
-  state: Pick<GameState, 'clubId' | 'clubName' | 'settings' | 'recentPlans' | 'lineup' | 'squad' | 'competitions' | 'season'>,
+  state: ScoutingState & Pick<GameState, 'settings' | 'recentPlans'>,
   playerRoster?: readonly StyleEntry[],
 ): RivalPlanContext {
-  const away = awayPlayerIds(state);
-  const roster = playerRoster ?? (state.squad.some(p => isSelectable(p,away))
-    ? teamSheetFromSquad(state.squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS,
-      resolveLineup(state.lineup ?? autoPick(state.squad), state.squad,away),away).roster ?? []
-    : []);
+  const roster = playerRoster ?? playerScoutingRoster(state);
   return { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: roster };
 }
 

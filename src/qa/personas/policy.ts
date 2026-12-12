@@ -17,10 +17,9 @@ import { renewEarly } from '../../systems/contracts';
 import { capRoomFor, salaryDemand } from '../../systems/cap';
 import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen, staffWage } from '../../systems/staff';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
-import { autoPickKeepingPlan, commitLineup, isFieldable, resolveLineup, setTactics } from '../../systems/lineup';
+import { autoPickKeepingPlan, commitLineup, isFieldable, setTactics } from '../../systems/lineup';
 import { rivalMatchSheet } from '../../systems/matchday';
-import { playerRivalContext } from '../../systems/rivalRound';
-import { teamSheetFromSquad } from '../../match/league/sheets';
+import { playerRivalContext, playerScoutingRoster } from '../../systems/rivalRound';
 import { styleFit } from '../../match/league/fit';
 import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
@@ -164,10 +163,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     return bad;
   };
   const byRating = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id);
-  const sheet = () => {
-    const s = getState();
-    return teamSheetFromSquad(s.squad, s.clubId, s.clubName, ['#000000', '#ffffff'], resolveLineup(s.lineup, s.squad));
-  };
+  // As before, this manager plans with the whole fit squad, including anyone away.
+  const roster = () => playerScoutingRoster(getState(), new Set());
   const opposition = (): TeamTactics | undefined => {
     const s = getState();
     const f = ops.nextMatch ? ops.nextMatch(s) : s.league.fixtures.find(f => !f.result && (f.homeId === s.clubId || f.awayId === s.clubId));
@@ -175,7 +172,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     return club ? rivalMatchSheet(club, playerRivalContext(s)).tactics : undefined;
   };
   const fitScore = (p: Play): number => {
-    const nine = (sheet().roster ?? []).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? 50 }));
+    const nine = roster().map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? 50 }));
     const odds = playOdds(p, playFit(p, nine).shortfall, getState().lineup.tactics.attack, opposition()?.defence ?? 'slide');
     // Strong means executable with useful contact bonuses; price only breaks close ties.
     return (1 - odds.fail) * (1 + Object.values(p.mods).reduce((a, b) => a + Math.abs(b), 0)) - p.price / 1_000_000;
@@ -299,7 +296,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     const badTactics = slip();
     if (config.tactics !== 'defaults') {
       const s = getState();
-      const fit = styleFit(sheet().roster ?? []);
+      const fit = styleFit(roster());
       const other = opposition();
       const bad = config.tactics === 'mismatch' || badTactics;
       const attackScore = (a: TeamTactics['attack']) => (other ? COUNTER_MATRIX[a][other.defence] * 10 : 0) + fit[a];
