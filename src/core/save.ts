@@ -46,7 +46,7 @@ import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
 import { clearLiveMatch, isLiveMatchRecord, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
-import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
+import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
@@ -873,9 +873,20 @@ function slotPlace(state: GameState, place?: (state: GameState) => number): { la
 
 // ── save / load / clear ──────────────────────────────────────────────────────
 
+/** A replacement career must never inherit the previous coach's local counters. */
+function forgetCoachMilestones(store: LocalSaveStore | null, slot: number): void {
+  try {
+    const key = coachMilestonesKey(slot);
+    if (store && store.storage.getItem(key) !== null) store.storage.removeItem(key);
+  } catch { /* Optional local counters. */ }
+}
+
 /** Write `state` to `slot`. Returns false (after warning + ui:notify) on failure. */
 export function writeSlot(slot: number, state: GameState, expectedOriginal?: string | null, verifyPayload = false, classicArchive?: ClassicArchivePermission): boolean {
-  return persistSlot(getStore(), slot, state, expectedOriginal, {verifyPayload, replace: expectedOriginal !== undefined, classicArchive});
+  const store = getStore();
+  const written = persistSlot(store, slot, state, expectedOriginal, {verifyPayload, replace: expectedOriginal !== undefined, classicArchive});
+  if (written) forgetCoachMilestones(store, slot);
+  return written;
 }
 
 const PENDING_PROFILE_REWARD = 'The roguelite reward could not be saved. Free up storage and try again before replacing this career.';
@@ -1557,6 +1568,7 @@ export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermissi
     if (current && !current()) throw new Error('The slot changed. Review it and try deleting again.');
     store.remove(slot);
     setApproval(store, slot, null);
+    forgetCoachMilestones(store, slot);
     // The record lives in localStorage next to the slot. Drop it there, and on the
     // injected store too when a test is not using the real localStorage.
     store.removeLiveMatch(slot);
@@ -1951,6 +1963,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
         const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
         if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
           return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
+        forgetCoachMilestones(store, slot);
         return installed;
       }
       if (!writeSlot(slot, installed.state, expectedOriginal, false, classicArchive)) return { ok: false, message: '' };

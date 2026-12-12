@@ -520,24 +520,28 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   interval.published = true;
   const current = (): boolean => ownsInterval(interval);
   const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
-  if (final || interval.afterSaved || completion || verifiedCupInterval(interval)) {
+  const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: settled },
+    () => stateInstallation() === interval.installation);
+  const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
+  if (final || verifiedMatch) {
     try {
-      if (interval.afterSaved || completion || verifiedCupInterval(interval)) {
-        const installation = stateInstallation();
-        const afterSaved = interval.afterSaved ?? (() => {});
-        saveSettledLeagueMatch(getState(), interval, completion ? () => {
-          try { afterSaved(); }
-          finally {
-            const stillCompleted = () => stateInstallation() === installation && getState().careerCompletion === completion;
+      if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {
+        try { interval.afterSaved?.(); }
+        finally {
+          publishFixtures();
+          if (completion) {
+            const stillCompleted = () => stateInstallation() === interval.installation && getState().careerCompletion === completion;
             if (stillCompleted()) bus.emitSettled('career:completed', completion, stillCompleted);
           }
-        } : afterSaved);
-      } else saveIfChanged(getState());
+        }
+      });
+      else saveIfChanged(getState());
     } catch (error) {
       console.error('nrl-sim: could not persist the settled League interval', error);
     }
   }
   try {
+    if (!verifiedMatch && current()) publishFixtures();
     if (income) {
       const { buildings, supporterSnags, sponsors, scarfSnags } = income;
       const total = { ...income.total };

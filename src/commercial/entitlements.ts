@@ -78,6 +78,20 @@ function writeKey(key: string, value: string): void {
 
 // ── Providers ───────────────────────────────────────────────────────────────
 
+/** Only a store adapter that verifies a new, live transaction may return 'purchased'.
+ * Sandbox transactions and existing ownership have distinct dispositions. No receipt leaves the adapter. */
+export interface StorePurchase {
+  entitlements: Entitlements;
+  disposition: 'purchased' | 'already_owned' | 'cancelled' | 'test' | 'failed';
+}
+export type PurchaseOutcome = 'confirmed' | 'already_owned' | 'cancelled' | 'test' | 'failed' | 'unverified';
+
+function purchaseCancelled(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  return ('userCancelled' in error && error.userCancelled === true)
+    || ('code' in error && error.code === 'PURCHASE_CANCELLED');
+}
+
 /** Where the answer comes from: the local stub now, RevenueCat or Steam later. */
 export interface EntitlementProvider {
   current(): Promise<Entitlements>;
@@ -86,7 +100,7 @@ export interface EntitlementProvider {
   /** Restore purchases (the store's own Restore button). */
   restore(): Promise<Entitlements>;
   /** Buy `tier` through the store (the paywall's Buy, #364). */
-  purchase(tier: Tier): Promise<Entitlements>;
+  purchase(tier: Tier): Promise<Entitlements | StorePurchase>;
   /** Called with each new answer the provider learns of by itself. Returns an unsubscribe. */
   onChange(cb: (ent: Entitlements) => void): () => void;
 }
@@ -169,7 +183,30 @@ export class EntitlementService {
   current(): Promise<Entitlements> { return this.ask(() => this.provider.current()); }
   refresh(): Promise<Entitlements> { return this.ask(() => this.provider.refresh()); }
   restore(): Promise<Entitlements> { return this.ask(() => this.provider.restore()); }
-  purchase(tier: Tier): Promise<Entitlements> { return this.ask(() => this.provider.purchase(tier)); }
+  async purchase(tier: Tier): Promise<Entitlements> {
+    return (await this.purchaseWithResult(tier)).entitlements;
+  }
+
+  async purchaseWithResult(tier: Tier): Promise<{ entitlements: Entitlements; outcome: PurchaseOutcome }> {
+    try {
+      const reply = await this.provider.purchase(tier);
+      const explicit = 'disposition' in reply ? reply : undefined;
+      const ent = 'entitlements' in reply ? reply.entitlements : reply;
+      let outcome: PurchaseOutcome;
+      if (explicit?.disposition === 'cancelled' || explicit?.disposition === 'failed') outcome = explicit.disposition;
+      else if (ent.source === 'stub' || explicit?.disposition === 'test') outcome = 'test';
+      else if (ent.source === 'grandfathered' || explicit?.disposition === 'already_owned') outcome = 'already_owned';
+      else if (!hasFullGame(ent, PLATFORM) || tier === 'demo' || (tier === 'allPlatforms' && ent.tier !== tier)) outcome = 'failed';
+      else {
+        const liveStore = ent.source === 'revenuecat' || ent.source === 'steam';
+        outcome = liveStore && explicit?.disposition === 'purchased' ? 'confirmed' : 'unverified';
+      }
+      this.keep(ent);
+      return { entitlements: ent, outcome };
+    } catch (error) {
+      return { entitlements: this.last, outcome: purchaseCancelled(error) ? 'cancelled' : 'failed' };
+    }
+  }
 
   onChange(cb: (ent: Entitlements) => void): () => void {
     this.listeners.add(cb);

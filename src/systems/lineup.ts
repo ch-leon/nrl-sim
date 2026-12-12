@@ -9,6 +9,7 @@
 // call these. Calculations stay pure; commitLineup owns the coach edits'
 // store write and immediate save. No Phaser, no dice.
 import { getState, setState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
+import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating } from '../data/player';
 import { awayPlayerIds } from './playerAvailability';
@@ -426,7 +427,7 @@ export function signingNote(placed: Pick<SigningPlacement, 'where' | 'slot'>): s
 }
 
 /** Keep a coach edit once, immediately; unchanged pure results do not save. No toast or Undo. */
-export function commitLineup(next: Lineup): boolean {
+export function commitLineup(next: Lineup, source: 'coach' | 'repair' = 'coach'): boolean {
   const state = getState();
   const previous = state.lineup;
   if (next === previous || awaitingCampReplay(state)) return false;
@@ -437,6 +438,9 @@ export function commitLineup(next: Lineup): boolean {
   }
   setState({ lineup: next });
   save(getState());
+  if (source === 'coach' && next.starters.some((id, slot) => id !== previous.starters[slot])) {
+    bus.emit('lineup:starters-edited', undefined);
+  }
   return true;
 }
 

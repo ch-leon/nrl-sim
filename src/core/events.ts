@@ -68,6 +68,10 @@ export interface Events {
   'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;
   'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
+  'facility:built': undefined;
+  'lineup:starters-edited': undefined;
+  /** Settled player fixtures, including walkovers and fast-forward. The final week uses its pre-rollover calendar. */
+  'league:fixtures-settled': { before: GameState; after: GameState };
   /** A facility taken off the grounds by an Undo (#370); `undo` is always true today. */
   'facility:removed': { facility: PlacedFacility; undo: boolean };
   'player:signed': Player;
@@ -80,12 +84,14 @@ export interface Events {
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
-  'match:call-paid': { call: string };
+  'match:call-paid': { call: string; fixture?: Fixture };
+  'match:coach-called': { fixture: Fixture };
+  'match:halftime-plan': { fixture: Fixture; action: 'shown' | 'changed' };
   /** The coach tapped a set play (#825). Presentation only: a sting and a spark. It does not make the call. */
   'match:play-called': { x: number; y: number };
   /** The coach's set play came off, or broke down (#825). Presentation only. */
   'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
-  'match:finished': { fixture: Fixture; result: MatchResult };
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
   'match:committed': { fixture: Fixture; result: MatchResult };
   /** Save & exit left a live match parked: the week stays held and the club's Advance Week resumes it. */
@@ -180,8 +186,8 @@ export class EventEmitter {
     }
   }
 
-  /** A settled result must reach every observer, including a waiting advance or Skip overlay. */
-  emitSettled<K extends 'match:event' | 'state:changed' | 'season:ended' | 'career:completed' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
+  /** A settled result or committed League interval must reach every observer, including a waiting advance or Skip overlay. */
+  emitSettled<K extends 'league:fixtures-settled' | 'match:event' | 'state:changed' | 'season:ended' | 'career:completed' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {
