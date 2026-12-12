@@ -8,7 +8,8 @@ import { sideSheet } from '../../../src/match/balance/measure';
 import type { CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
-import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
+import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
+import { momentumShapes, momentumWindow, type MomentumEvent } from '../../../src/match/view/momentum';
 import { installLiveMatch, type LiveMatchNative } from '../../../src/native/liveMatch';
 import type { MatchEvent } from '../../../src/sim/events';
 import { mountMatchOverlay, unmountMatchOverlay } from '../../../src/ui/screens/matchOverlay';
@@ -73,7 +74,7 @@ afterEach(() => {
 
 const options = (seed: number, overrides: Partial<LivePlaybackOptions> = {}): LivePlaybackOptions => ({
   home, away, seed, weather: 'clear', calls: [], speed: 8,
-  fixture, goldenPoint: true, overlay: overrides.overlay ?? overlayFor(), closeUpDone() {}, ...overrides,
+  fixture, goldenPoint: true, overlay: overrides.overlay === undefined ? overlayFor() : overrides.overlay, closeUpDone() {}, ...overrides,
 });
 
 function watchUntil(pb: LivePlayback, done: () => boolean) {
@@ -103,11 +104,19 @@ it('restores a late match quietly, then delivers the same live events, commentar
   const uninterrupted: MatchEvent[] = [];
   const finals = vi.fn();
   bus.on('match:finished', finals);
-  const offBaseline = bus.on('match:event', event => uninterrupted.push(event));
   const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
   const watchedSpeech = voice();
   const baselineOpts = options(5, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
   const baseline = new LivePlayback(scene(), baselineOpts);
+  const minuteAt = () => {
+    const { half, seconds } = baseline.controlPicture.clock!;
+    return (half - 1) * NINES.halfMinutes + seconds / 60;
+  };
+  const momentum: MomentumEvent[] = [];
+  const offBaseline = bus.on('match:event', event => {
+    uninterrupted.push(event);
+    momentum.push({ at: minuteAt(), kind: event.kind, teamId: event.teamId });
+  });
   baseline.setSpeed(8);
   watchUntil(baseline, () => baseline.call('home', 'hit-up') === null);
   watchUntil(baseline, () => baseline.half === 2 && (baseline.controlPicture.clock?.seconds ?? 0) >= 100);
@@ -122,11 +131,19 @@ it('restores a late match quietly, then delivers the same live events, commentar
   const display = overlayState();
   expect(display).toMatchObject({ score: '4 – 6', clock: '04:10', half: '2H' });
   expect(display.stats).toContain('Calls paid off');
+  const chip = word('.nrl-mo-tackle');
+  expect(chip).toMatch(/^(Your|Their) ball · (TACKLE|LAST TACKLE)/);
+  const possession = baseline.inPossession;
+  const tackle = baseline.controlTackle;
   const { clock } = baseline.controlPicture;
+  const momentumSamples = momentumWindow(momentum, home.clubId, minuteAt());
+  expect(new Set(momentumSamples.map(sample => sample.value)).size).toBeGreaterThan(1);
   const tallies = structuredClone(baseline.calls);
   watchedSpeech.offer.mockClear();
   watchUntil(baseline, () => false);
+  expect(finals).toHaveBeenCalledTimes(1);
   const baselineFinal = finals.mock.lastCall![0].result;
+  finals.mockClear();
   offBaseline();
   baseline.destroy();
   baselineOpts.overlay!.destroy();
@@ -190,6 +207,15 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect.soft(node('.nrl-mo-replay')).toBeNull();
   node('.nrl-mo-scoreboard')!.click();
   expect.soft(overlayState()).toEqual(display);
+  expect.soft(node('.nrl-mo-tackle')?.hidden).toBe(false);
+  expect.soft(word('.nrl-mo-tackle')).toBe(chip);
+  expect.soft(resumed.inPossession).toBe(possession);
+  expect.soft(resumed.controlTackle).toBe(tackle);
+  const sparkline = node('.nrl-mo-momentum')!;
+  const [, , width, height] = sparkline.getAttribute('viewBox')!.split(' ').map(Number);
+  const expectedMomentum = momentumShapes(momentumSamples, width!, height!);
+  const plotted = sparkline.querySelectorAll('.nrl-mo-momentum-fill').map(shape => shape.getAttribute('points'));
+  expect.soft(plotted).toEqual(expect.arrayContaining([expectedMomentum.home, expectedMomentum.away]));
   expect.soft(resumed.controlPicture.clock).toEqual(clock);
   expect.soft(resumed.calls).toEqual(tallies);
   expect.soft(resumed.recordedEvents).toEqual(recorded);
@@ -213,7 +239,9 @@ it('restores a late match quietly, then delivers the same live events, commentar
   watchUntil(resumed, () => false);
   expect([...recorded, ...posted]).toEqual(uninterrupted);
   expect(speech.offer.mock.calls).toEqual(watchedSpeech.offer.mock.calls);
-  expect(finals.mock.lastCall![0].result).toEqual(baselineFinal);
+  resumed.update(100);
+  expect(finals).toHaveBeenCalledTimes(1);
+  expect(finals).toHaveBeenCalledWith({ fixture, result: baselineFinal });
   expect(word('.nrl-mo-score')).toBe(`${baselineFinal.homeScore} – ${baselineFinal.awayScore}`);
   expect(playSfx).toHaveBeenCalled();
   expect(onProgress).toHaveBeenCalled();
@@ -230,14 +258,27 @@ it('restores a late match quietly, then delivers the same live events, commentar
 
 it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', async route => {
   const seed = 5;
-  const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true });
+  const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
+  const watched = new LivePlayback(scene(), options(seed, { coachSide: 'home', overlay: null, onProgress: save }));
+  watchUntil(watched, () => watched.call('home', 'hit-up') === null);
+  watchUntil(watched, () => watched.tick >= 4_000);
+  expect(watched.saveProgress()).toBe(true);
+  const [calls, resumeAt] = structuredClone(save.mock.lastCall!);
+  expect(calls).toEqual([expect.objectContaining({ side: 'home', call: 'hit-up' })]);
+  expect(calls[0]!.tick).toBeLessThan(resumeAt);
+  watched.destroy();
+  const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true, calls: [...calls] });
+  expect(result.calls?.made[0]).toBe(1);
   const posted = vi.fn();
   const finished = vi.fn();
   bus.on('match:event', posted);
   bus.on('match:finished', finished);
-  const skipElsewhere = vi.fn(async () => structuredClone(result));
+  const skipElsewhere = vi.fn(async (job: SkipJob) => {
+    const transferred = structuredClone(job);
+    return structuredClone(runMatch(transferred.home, transferred.away, transferred.opts));
+  });
   const pb = new LivePlayback(scene(), options(seed, {
-    resumeAt: 4_000,
+    resumeAt, calls: [...calls], coachSide: 'home',
     ...(route === 'worker' ? { skipElsewhere } : {}),
   }));
   const recorded = pb.recordedEvents.slice();
@@ -252,5 +293,6 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
+  if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual(calls);
   pb.destroy();
 });
