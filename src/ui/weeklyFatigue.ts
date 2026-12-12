@@ -192,6 +192,9 @@ function ensureFatigueStyles(): void {
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-face { display: none; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag { inset-inline-start: 0; inset-block: auto 0; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-body { padding: 5px 5px 14px; }
+  /* Reserve the role badge's text height and padding, with the fitness dot opposite it. */
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag + .nrl-pcard-body { padding-block-end: calc(.5625rem + 8px); }
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag ~ .nrl-pcard-fit { left: auto; right: 3px; }
 }
 ` });
   document.head.append(style);
