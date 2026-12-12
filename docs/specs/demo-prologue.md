@@ -130,7 +130,8 @@ Start fresh in the commercial build. Ask the coach to play Grand Final Week,
 start their own club and tell you what they want to build next. Time the trip
 to the first offer, including reading and decisions. Record any extra time
 spent exploring separately. Try the other selection on a free replay, then
-return to the club you saved.
+return to the club you saved. The [playtest record](../status/2026-12-grand-final-week.md)
+includes a blind prompt, automated timings, decisions and actual results.
 
 Run `npm run e2e:webkit -- --prologue-only` for the two automated routes.
 The match shard builds a separate commercial copy and leaves ordinary tests
