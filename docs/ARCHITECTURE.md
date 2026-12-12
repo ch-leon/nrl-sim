@@ -94,10 +94,9 @@ these boundaries; neither is a prerequisite or implemented by this contract.
   and page-lifecycle helpers. `src/commercial/entitlements.ts` accesses browser
   storage and exposes a dev-only window hook. Do not describe all core/commercial
   modules as DOM-free or all persistence as already routed through one adapter.
-- `src/world/placement.ts` mixes pure placement validation, money/state operations,
-  a scene registry and Phaser `PlacementController` glue. `src/systems/undo.ts`
-  imports its placement helpers, so that dependency is not fully separated.
-  Keep rules in the existing operations rather than copying them into screens.
+- `src/world/placement.ts` owns the placement controls, scene registry and player
+  build command. It and `src/systems/undo.ts` use the site validation and demolition
+  operations in `src/world/facilityOperations.ts`. Undo owns the open offer.
 - `src/match/view/livePlayback.ts` currently drives `LiveSim`, records events and
   publishes completion as well as drawing (§6.1). These are real orchestration
   responsibilities in a view module; drawing itself is never result authority.
