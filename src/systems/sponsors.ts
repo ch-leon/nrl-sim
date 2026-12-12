@@ -12,7 +12,7 @@ import type { ClubCurrency } from '../data/facility';
 import { SIGN_DOWN_COPY, SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { gearDef, type GearId } from '../data/gear';
-import { clubLoopOn, slotAfter } from './clubLoop';
+import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { gearRewardNotices, grantGear } from './gear';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
 import { fmtSupporters, supporterCount, supporterMilestoneReached } from './supporters';

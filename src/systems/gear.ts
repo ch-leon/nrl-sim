@@ -3,7 +3,7 @@ import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
 import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
 import type { MatchEvent, TeamSheet } from '../sim/events';
-import { clubLoopOn, slotAfter } from './clubLoop';
+import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { REP_MAX } from './league';
 import { awayPlayerIds, type ClubRoster } from './playerAvailability';
 import { foldEvents } from './stats';
