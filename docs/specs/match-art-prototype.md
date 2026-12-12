@@ -254,6 +254,8 @@ selects this art. **Open** · Which resolution reads best in a moving match?
 Run `npx vitest run tests/labs/artComparison.test.ts` for the cast and frame checks.
 With the dev server running, `node scripts/e2e-art.mjs` exercises both directions,
 all sizes, address reload, storage isolation through exit and the earlier studies.
+The WebKit portrait job also checks the lineup and saves its comparison images
+in the `chibi-lineup/` folder of the `e2e-webkit-portrait` artifact.
 
 ## Compatibility and scope
 
