@@ -4,7 +4,7 @@ import { DEFAULT_PLAYER_COLORS } from '../config';
 import { portraitDataUrl } from '../art/portrait';
 import { bus } from '../core/events';
 import { getState, stateInstallation, type GameState } from '../core/state';
-import type { ClubCurrency } from '../data/facility';
+import { CURRENCY_LABEL, type ClubCurrency } from '../data/facility';
 import { surname } from '../world/readability';
 import { activeGroundsScene } from '../world/placement';
 import { animateCardUi, cardMotionAvailable, cardMotionLayer, placeCardMotionPiece } from './cardMotion';
@@ -16,7 +16,6 @@ import type { ResourceStrip } from './resourceStrip';
 import { openPlayerPage } from './screens/player';
 import { CARD_MOTION, WEEK_START_MOTION as timing } from './tokens';
 import type { WeekStart } from './weekSummary';
-import { CURRENCY_LABEL } from '../systems/drills';
 
 function joined(items: readonly string[]): string {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;

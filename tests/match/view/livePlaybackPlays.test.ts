@@ -6,11 +6,12 @@
 // COACH. A side with no plays sees none of it.
 // Seed 2's scrums with a move on were found on the 100m field.
 import '../../helpers/onField100';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
+import { bus } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { callResultText, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
 import type { PlayId } from '../../../src/data/plays';
@@ -32,6 +33,100 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   };
   return new Proxy(base, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : noop) }) as unknown as LivePlaybackScene & Phaser.Scene;
 }
+
+describe('Skip while a worker is away', () => {
+  it.each(['event', 'clock'])('publishes a successful Skip once despite a throwing %s observer', async failure => {
+    const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
+    const result = runMatch(home, away, { seed: 5, weather: 'clear' });
+    const fixture = { round: 1, homeId: 'H', awayId: 'A' };
+    const setClock = vi.fn(), restore = vi.fn(), finished = vi.fn();
+    const before = vi.fn(), after = vi.fn();
+    const skipElsewhere = vi.fn(async () => result);
+    const pb = new LivePlayback(fakeScene(), {
+      home, away, seed: 5, weather: 'clear', calls: [], speed: 1, fixture,
+      overlay: { setClock } as unknown as LivePlaybackOptions['overlay'],
+      closeUpDone: () => {}, skipElsewhere,
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const off = [
+      bus.on('match:event', before),
+      bus.on('match:event', () => {
+        if (failure === 'event' && before.mock.calls.length === 2) throw new Error('listener unavailable');
+      }),
+      bus.on('match:event', after),
+      bus.on('match:finished', finished),
+    ];
+    try {
+      if (failure === 'clock') setClock.mockImplementationOnce(() => { throw new Error('overlay unavailable'); });
+      pb.skip(restore);
+      expect(pb.canPark()).toBe(false);
+      await vi.waitFor(() => expect(log).toHaveBeenCalled());
+      // A second tap must not replay the score, even if a display callback threw.
+      pb.skip(restore);
+      await Promise.resolve();
+      expect(skipElsewhere).toHaveBeenCalledOnce();
+      expect(restore).not.toHaveBeenCalled();
+      expect(pb.finished).toBe(true);
+      expect(finished).toHaveBeenCalledOnce();
+      expect(finished).toHaveBeenCalledWith({ fixture, result });
+      for (const observer of [before, after]) expect(observer.mock.calls.map(([ev]) => ev)).toEqual(result.events);
+    } finally {
+      for (const remove of off) remove();
+      log.mockRestore();
+      pb.destroy();
+    }
+  });
+
+  it('ignores a successful result after the scene has been destroyed', async () => {
+    const home = sideSheet('H', { rating: 60 }), away = sideSheet('A', { rating: 60 });
+    const result = Promise.resolve(runMatch(home, away, { seed: 5, weather: 'clear' }));
+    const pb = new LivePlayback(fakeScene(), {
+      home, away, seed: 5, weather: 'clear', calls: [], speed: 1, fixture: undefined, overlay: null,
+      closeUpDone: () => {}, skipElsewhere: () => result,
+    });
+    pb.skip();
+    pb.destroy();
+    await result;
+    expect(pb.finished).toBe(false);
+  });
+
+  it.each(['playing', 'held', 'destroyed'] as const)('keeps the checkpoint and respects a %s scene', async state => {
+    const restore = vi.fn();
+    const save = vi.fn(() => true);
+    const skipElsewhere = vi.fn(async () => { throw new Error('local fallback failed'); });
+    const pb = new LivePlayback(fakeScene(), {
+      home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }),
+      seed: 5, weather: 'clear', calls: [], speed: 1, fixture: undefined, overlay: null,
+      closeUpDone: () => {}, onProgress: save, skipElsewhere,
+    });
+    pb.update(500);
+    const tick = pb.tick;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      pb.skip(restore);
+      expect(pb.canPark()).toBe(false);
+      if (state === 'held') pb.hold();
+      if (state === 'destroyed') pb.destroy();
+      await vi.waitFor(() => expect(pb.canPark()).toBe(true));
+      expect(skipElsewhere).toHaveBeenCalledOnce();
+      expect(save).toHaveBeenCalledOnce();
+      expect(restore).toHaveBeenCalledTimes(state === 'destroyed' ? 0 : 1);
+      expect(pb.tick).toBe(tick);
+      expect(pb.finished).toBe(false);
+      if (state === 'destroyed') return;
+      if (state === 'held') {
+        pb.update(500);
+        expect(pb.tick).toBe(tick);
+        pb.release();
+      }
+      pb.update(500);
+      expect(pb.tick).toBeGreaterThan(tick);
+    } finally {
+      log.mockRestore();
+      if (state !== 'destroyed') pb.destroy();
+    }
+  });
+});
 
 const PLAYS: PlayId[] = ['second-man', 'block-play', 'cut-out-winger'];
 

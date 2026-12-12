@@ -6,7 +6,7 @@
 //   advance (the hand-off to the match scene, then Skip to full time and Back to
 //   Club); ×4 advances (the tick pipeline, per week); "to finals" and "to season
 //   end" (the rollover); the frame rate on the grounds; and the bundle size.
-//   Between the hand-off and Skip, the match plays at its default ×4 for MATCH_WATCH_MS
+//   Between the hand-off and Skip, the driver selects and verifies ×4 playback for MATCH_WATCH_MS
 //   and the longest frame is read (N15.3: kicks going wide, the trail, the view's layers;
 //   the plan's goal is no frame over 100 ms).
 // Clicks are dispatched from inside the page and timed with performance.now(), so
@@ -48,6 +48,8 @@ import { chromium } from 'playwright-core';
 import { bundleSize, reportBundle } from './bundle-size.mjs';
 import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
+import { playbackSample } from './e2e-perf-playback.mjs';
+import { setMatchSpeed } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -115,6 +117,8 @@ const state = () => page.evaluate(() => {
   const leagueId = league?.accepted?.quote.definitionInstanceId;
   const instance = competitions?.instances.find(i => i.id === leagueId);
   return { season, week, preseason, money, weather,
+    cardWeek: !!s.cardWeek,
+    weekSummaryEnabled: s.settings.weekSummary !== false,
     pendingDecisions: s.eventDeck?.pending?.length ?? 0,
     competitions: competitions && {
       calendar: { elapsedIntervals: competitions.calendar?.elapsedIntervals },
@@ -124,7 +128,9 @@ const state = () => page.evaluate(() => {
   };
 });
 const wait = (ms) => page.waitForTimeout(ms);
-const toastsGone = () => page.waitForFunction(() => document.querySelectorAll('.nrl-toast').length === 0, null, { timeout: 8000 }).catch(() => {});
+// The payout deliberately holds other notices. Let clearDialogs handle it first.
+const toastsGone = () => page.waitForFunction(() => document.body.classList.contains('nrl-week-start-focus')
+  || !document.querySelector('.nrl-toast'), null, { timeout: 8000 }).catch(() => {});
 
 /**
  * On a failure: a screenshot and the HTML of every open modal (a dialog-region card,
@@ -135,6 +141,12 @@ async function diagnose(tag) {
   if (!page) return;
   const slug = tag.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'failure';
   try {
+    const context = await page.evaluate(() => ({
+      season: window.__nrlState?.()?.season, week: window.__nrlState?.()?.week,
+      screen: document.querySelector('.nrl-screen-region > *')?.className,
+      prompt: document.querySelector('.nrl-modal, [data-contract-expiry-continue], [data-week-start]')?.textContent?.trim().slice(0, 200),
+    }));
+    log('  failed at', context);
     await page.screenshot({ path: join(OUT, `failure-${slug}.png`) });
     const html = await page.evaluate(() => [...document.querySelectorAll('.nrl-modal-backdrop')]
       .map((b) => `<!-- ${b.className}; modal: ${b.querySelector('.nrl-modal')?.className ?? 'none'} -->\n${b.outerHTML}`).join('\n\n'));
@@ -212,18 +224,48 @@ let summaryDue = false;
  * Close every dialog-region modal that is not a decision card, and wait until its
  * backdrop is gone: before any tap on the decisions chip or the dock, and before each
  * timed advance, so a run starts from the bare grounds and the mid-run tap probe hits
- * the League tab. Never inside a timed moment. With the summary due and no decision
- * card up, it is waited for first (it opens a task after the club is back).
+ * the League tab. Never inside a timed moment. The notice is mode-specific: Card Week
+ * owns a summary modal, while Standard League owns a Week Start receipt.
  */
 async function clearDialogs() {
   const card = page.locator('.nrl-event-card');
-  if (summaryDue && !(await card.count())) {
-    const shown = await page.locator('[data-week-summary]').waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false);
-    if (!shown) { log('  (no weekly summary after the advance)'); summaryDue = false; }
-  }
   const region = page.locator('.nrl-modal-backdrop.nrl-dialog-region').filter({ hasNot: card });
+  // weekSummary.ts retries a held notice every 400 ms. During the payout itself
+  // the receipt has no DOM node yet, but the grounds already own the focus.
+  const heldBy = '.nrl-event-card, .nrl-screen-region, .nrl-placebar:not([hidden]), .nrl-hud-menu:not([hidden]), [data-nav-more][aria-expanded="true"]';
   for (let i = 0; i < 5; i++) {
-    if (!(await region.count())) return;
+    if (!(await region.count())) {
+      if (!summaryDue) return;
+      const s = await state();
+      if (!s?.weekSummaryEnabled) { summaryDue = false; return; }
+      const selector = s.cardWeek ? '[data-week-summary]' : 'body.nrl-week-start-focus, [data-week-start]';
+      const notice = page.locator(`${selector}, ${heldBy}, .nrl-dialog-region.nrl-modal-backdrop`).first();
+      try { await notice.waitFor({ state: 'attached', timeout: 1500 }); }
+      catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        log('  (weekly notice absent or already dismissed)');
+        summaryDue = false;
+        return;
+      }
+      if (await page.locator(heldBy).count()) {
+        log('  (weekly notice held behind a prompt or active screen)');
+        return;
+      }
+      if (!(await region.count())) {
+        if (!s.cardWeek) {
+          await page.evaluate(() => {
+            // Tapping the grounds finishes the payout. Tapping the receipt itself
+            // dismisses it without choosing the optional Spend action.
+            if (document.body.classList.contains('nrl-week-start-focus') && !document.querySelector('[data-week-start]')) document.body.click();
+            document.querySelector('[data-week-start]')?.click();
+          });
+          await page.locator(selector).first().waitFor({ state: 'detached', timeout: 5000 });
+          log('  (closed Standard Week Start receipt)');
+        }
+        summaryDue = false;
+        return;
+      }
+    }
     const backdrop = region.first();
     // Held by handle: the wait below is for this backdrop, not whatever opens next.
     const handle = await backdrop.elementHandle();
@@ -259,6 +301,7 @@ async function answerCards() {
   await page.waitForSelector('.nrl-event-card');
   let n = 0;
   while (await page.locator('.nrl-event-card').count()) {
+    if (n >= 50) throw new Error('Decision prompts did not clear after 50 choices');
     await page.locator('.nrl-event-card >> nth=0 >> [data-event-choice="0"]').tap();
     n++;
     await wait(100);
@@ -453,25 +496,42 @@ async function run() {
   result.fixture.weather = (await state()).weather ?? 'clear';
   log(`  (fixture ${at.fixture.id}, S${at.season} W${at.week}, ${at.opponent}, ${result.fixture.weather}, seed ${at.seed})`);
   await page.screenshot({ path: join(OUT, 'match.png') });
-  // N15.3: the match as it plays (the default ×4) — the longest gap between two animation
-  // frames, and how many went over 100 ms. Before Skip, so Skip now plays the rest from a
-  // minute of match later.
+  // Playback rate is independent of CPU throttling. Select and verify the requested
+  // match rate before measuring, then make a paused or clock-stalled window a failure.
+  await setMatchSpeed(page, 4);
+  const selectedSpeed = await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed');
+  if (selectedSpeed !== '4') throw new Error(`match speed reads ×${selectedSpeed} before frame measurement, expected ×4`);
+  // N15.3: longest frame gap and over-100 ms count during real ×4 playback. Before
+  // skipping to full time from the point reached by the sample.
   await timed(MATCH_FRAME_MOMENT, async () => {
     const r = await page.evaluate((ms) => new Promise((res) => {
       const t0 = performance.now();
       let last = t0, longest = 0, frames = 0, over = 0;
+      const clock = () => document.querySelector('.nrl-mo-clock')?.textContent?.trim() ?? '';
+      const speed = () => document.querySelector('.nrl-mo-controls .nrl-mo-speed')?.getAttribute('data-speed') ?? '';
+      const blocked = () => [...document.querySelectorAll('.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-modal, .nrl-event-card, [data-contract-expiry-continue]')]
+        .some(el => el.getClientRects().length > 0);
+      const startClock = clock(), startSpeed = speed();
+      const playback = window.__nrlGame.scene.getScene('Match').playback;
+      let peakRunnerSpeed = playback.runSpeed;
+      let paused = document.hidden || blocked() || startSpeed !== '4' || playback.getSpeed() !== 4;
       const tick = (t) => {
         const d = t - last;
         last = t;
         frames++;
+        peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
+        if (document.hidden || blocked() || speed() !== '4' || playback.getSpeed() !== 4) paused = true;
         if (d > longest) longest = d;
         if (d > 100) over++;
         if (t - t0 < ms) requestAnimationFrame(tick);
-        else res({ longest: Math.round(longest), frames, over });
+        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(),
+          startSpeed, endSpeed: speed(), elapsedMs: t - t0, peakRunnerSpeed, paused });
       };
       requestAnimationFrame(tick);
     }), MATCH_WATCH_MS);
-    return { ms: r.longest, notes: `${r.frames} frames, ${r.over} over 100 ms` };
+    const sample = result.matchPlayback = playbackSample(r);
+    if (!sample.valid) throw new Error(`invalid match playback sample ${JSON.stringify(sample)}`);
+    return { ms: r.longest, notes: `${r.frames} frames, ${r.over} over 100 ms, ×4, clock ${r.startClock} → ${r.endClock} (+${sample.clockSeconds}s)` };
   });
   await page.screenshot({ path: join(OUT, 'match-play.png') });
   // Skip is in the pause sheet (#348 M3); the timing starts at the sheet's Skip.
@@ -592,7 +652,7 @@ const metrics = {
   groundsMs: pick('Start → grounds (textures painted, HUD up)'),
   handoffMs: pick('Advance Week → match scene (hand-off)'),
   handoffBlockMs: pick('Advance Week → match scene (hand-off)', 'blockMs'),
-  matchFrameMs: pick(MATCH_FRAME_MOMENT),
+  matchFrameMs: result.matchPlayback?.valid ? pick(MATCH_FRAME_MOMENT) : null,
   skipMs: pick('Skip → full time'),
   skipBlockMs: pick('Skip → full time', 'blockMs'),
   backToClubMs: pick('Back to Club → grounds'),
@@ -624,7 +684,7 @@ if (budgetFile) {
 const missed = verdicts.filter((v) => !v.ok && !v.warn);
 const warned = verdicts.filter((v) => !v.ok && v.warn);
 const budgetName = BUDGET ? relative(process.cwd(), BUDGET) : null;
-const report = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, metrics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
+const report = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.matchPlayback, end: result.end, metrics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
 // Markdown for the log and the job summary.
@@ -635,7 +695,8 @@ if (b) md.push(`| bundle (${b.files} js/css files) | ${b.rawKb} KB raw, ${b.gzKb
 if (BUDGET) {
   md.push('', `| Budget (${budgetName}) | Value | Max | |`, '|---|---|---|---|');
   for (const v of verdicts) md.push(`| ${v.metric}${v.warn ? ' (warning)' : ''} | ${v.value ?? 'not reached'} | ${v.max} | ${v.ok ? 'ok' : v.warn ? '**over** (warning only)' : '**over**'} |`);
-  md.push('', missed.length ? `**${missed.length} budget(s) missed:** ${missed.map((v) => v.metric).join(', ')}` : 'Every budget met.');
+  if (result.errors.length) md.push('', '**Invalid run.** Resolve the errors below before comparing timings.');
+  if (missed.length || !result.errors.length) md.push('', missed.length ? `**${missed.length} budget(s) missed:** ${missed.map((v) => v.metric).join(', ')}` : 'Every budget met.');
   if (warned.length) md.push('', `Over a warning line (not a failure): ${warned.map((v) => `${v.metric} ${v.value} > ${v.max}`).join(', ')}`);
 }
 for (const e of result.errors) md.push(`- error: ${e}`);

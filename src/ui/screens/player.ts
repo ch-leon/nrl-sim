@@ -34,7 +34,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
-import { ARMED_CLASS, armGuard, armedTap, backButton, button, closeModal, el, openModal, segmented, type SegItem } from '../dom';
+import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
@@ -555,10 +555,10 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
 /**
  * Open the page for `player` as found in `ctx`. It follows the player through
  * state changes (a renewal updates the contract card; a sale, release or
- * signing closes it). `onClose` runs when it closes by any route (◂ back, a
- * dock tap), so a rival squad can come back.
+ * signing closes it). `onClose` runs once. Back and backdrop taps can return
+ * to the rival squad, while navigation and replacement keep the new destination.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: () => void; spend?: boolean } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: (returnToOwner: boolean) => void; spend?: boolean } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
@@ -579,18 +579,35 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     stopWait = id ? armGuard(() => { armed = null; stopWait = null; atRest?.(); }) : null;
   };
   let saleReview: HTMLElement | null = null;
-  let closed = false;
+  const owner = activeScreen();
+  const invoker = document.activeElement as HTMLElement | null;
+  let returnToOwner = false;
+  const finish = (): void => {
+    if (!backdrop.isConnected) return;
+    returnToOwner = true;
+    closeModal();
+  };
+  const removed = (): void => {
+    stopWait?.();
+    offState();
+    offOwner();
+    const doc = document;
+    if (returnToOwner && invoker?.isConnected && invoker !== doc.body) {
+      invoker.focus({ preventScroll: true });
+    }
+    // openScreen removes this dialog before detaching the old card and
+    // marking the new tab. Let that finish before choosing a fallback.
+    queueMicrotask(() => {
+      const active = doc.activeElement;
+      if (dialogOpen() || (active?.isConnected && active !== doc.body)) return;
+      const tab = doc.querySelector<HTMLElement>('.nrl-nav [aria-current="page"]')
+        ?? doc.querySelector<HTMLElement>('.nrl-nav [data-nav-home]');
+      tab?.focus({ preventScroll: true });
+    });
+    opts.onClose?.(returnToOwner);
+  };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
-
-  const finish = (): void => {
-    if (closed) return;
-    closed = true;
-    stopWait?.();
-    off();
-    closeModal();
-    opts.onClose?.();
-  };
   const back = backButton(backLabel(ctx), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
@@ -838,16 +855,17 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     if (top) panel.scrollTop = top;
   };
 
-  const off = bus.on('state:changed', () => {
-    if (!content.isConnected) { off(); return; }
-    render();
-  });
-  render();
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).
   // A drill-in from a list: it cuts in, with no dialog's entrance (#606).
   // nrl-player-free: a free agent's page (Sign on its Deal tab), the one the tutorial's signing step rings (#838).
-  const backdrop = openModal(content, { class: `nrl-player-modal${ctx.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: () => stopWait?.() });
-  // The backdrop's own listener has closed the dialog; tell whoever opened it.
-  backdrop.addEventListener('click', () => { if (!closed) { closed = true; off(); opts.onClose?.(); } });
+  const backdrop = openModal(content, { class: `nrl-player-modal${ctx.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: removed });
+  backdrop.addEventListener('click', event => {
+    if (event.target === backdrop) returnToOwner = true;
+  }, true);
+  const offState = bus.on('state:changed', () => { if (backdrop.isConnected) render(); });
+  const offOwner = onScreenChange(() => {
+    if (activeScreen() !== owner && backdrop.isConnected) closeModal();
+  });
+  render();
   return backdrop;
 }

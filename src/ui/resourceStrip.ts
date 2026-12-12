@@ -1,5 +1,5 @@
 import type { GameState } from '../core/state';
-import { CURRENCY_LABEL, CURRENCY_ROLE } from '../systems/drills';
+import { CURRENCY_LABEL, CURRENCY_ROLE } from '../data/facility';
 import { fmtMoney } from '../utils/money';
 import { currencyIcon, LOOP_CURRENCIES, type Resource } from './clubLoop';
 import { el, HUD_INSET_VAR, mount, trackChromeInset } from './dom';

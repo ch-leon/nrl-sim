@@ -1,5 +1,7 @@
 // #574: production new-game/reload/match proof, then the complete phone text matrix.
 // All screenshots and saved evidence belong in CI artifacts, never source control.
+import { checkWriterBoundaries } from './writerBoundaries.mjs';
+import { checkCareerTabs, checkPendingImport } from './careerTabs.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -351,6 +353,10 @@ export async function runLeagueSelection(browser) {
       assert(await celebration.locator('[data-minor-reward="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
+      // Week Start follows the celebration and hides Club updates until its receipt closes.
+      const weekStart = page.locator('[data-week-start]');
+      await weekStart.waitFor({ state: 'visible' });
+      await weekStart.waitFor({ state: 'detached' });
       await page.locator('[data-home-finals]').waitFor({ state: 'visible' });
       assert((await page.locator('[data-home-finals]').innerText()).includes('SEMI FINAL'), 'Club home omits the upcoming Semi Final');
       const earned = (await state(page)).clubLoop.gear.owned.filter(gear => gear.gearId === 'goldLaces');
@@ -547,6 +553,9 @@ export async function runLeagueSelection(browser) {
       });
     }
   }
+  await record('save-rollback-delete-writers', { width: 667, height: 375 }, checkWriterBoundaries);
+  await record('pending-import-slot-filled', { width: 844, height: 390 }, checkPendingImport);
+  await record('same-career-in-two-tabs', { width: 667, height: 375 }, checkCareerTabs);
   writeFileSync(join(out, 'report.json'), JSON.stringify(reports, null, 2));
   return reports.filter(report => !report.ok).length;
 }

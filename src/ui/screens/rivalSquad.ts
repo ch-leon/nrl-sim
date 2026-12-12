@@ -216,6 +216,14 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
   ensureRivalStyles();
   // The club as the league has it now: a rename replaces the object (#398).
   const live = (): RivalClub => getState().league.clubs.find((c) => c.id === opened.id) ?? opened;
+  const returnToPlayer = (playerId: string) => (returnToOwner: boolean): void => {
+    if (!returnToOwner) return;
+    const modal = openRivalSquad(live());
+    const player = Array.from(modal.querySelectorAll<HTMLElement>('[data-player-open]'))
+      .find((node) => node.getAttribute('data-player-open') === playerId);
+    // The new list starts at the top. Let focus scroll the selected row into view.
+    (player ?? modal.querySelector<HTMLElement>('.nrl-screen-x'))?.focus();
+  };
   // Edit club (#398): the draft name and colours while the editor is open.
   let draft: ClubDraft | null = null;
   const content = el('div', { class: 'nrl-rival-squad', attrs: { 'data-rival-squad': opened.id } });
@@ -237,7 +245,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         tr.setAttribute('role', 'button');
         tr.setAttribute('tabindex', '0');
         tr.setAttribute('data-player-open', r.id);
-        const open = (): void => { openPlayerPage(player, { kind: 'rival', club }, { onClose: () => openRivalSquad(live()) }); };
+        const open = (): void => { openPlayerPage(player, { kind: 'rival', club }, { onClose: returnToPlayer(player.id) }); };
         tr.addEventListener('click', open);
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       }
@@ -272,7 +280,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         stars: playerStars(p),
         position: code,
         fitness: { tone: injured || banned ? 'alert' : fitnessTone(pct), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%` },
-        onClick: () => { openPlayerPage(p, { kind: 'rival', club }, { onClose: () => openRivalSquad(live()) }); },
+        onClick: () => { openPlayerPage(p, { kind: 'rival', club }, { onClose: returnToPlayer(p.id) }); },
       });
       c.setAttribute('data-player-open', p.id);
       if (injured || banned) c.setAttribute('data-out', '');

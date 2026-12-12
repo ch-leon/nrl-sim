@@ -25,6 +25,7 @@ import {
   screenKey,
   setScreenKey,
   onScreenChange,
+  onDialogChange,
   sheetLeaving,
   dialogOpen,
 } from './dom';
@@ -83,6 +84,8 @@ export interface Nav {
   /** Open directly, bypassing Office locks (the HUD, tutorial and warning links). */
   open(id: string): void;
   destroy(): void;
+  /** Monotonic count of screen navigation changes. */
+  generation(): number;
 }
 
 /** What the dock tells its owner. */
@@ -253,9 +256,11 @@ export function createNav(opts: NavOptions = {}): Nav {
   const counts = new Map<string, number>();
   // A dot's read-out label by screen id (#369); absent means no dot.
   const dots = new Map<string, string>();
+  let generation = 0;
 
   // CLUB: home, the grounds with nothing over them. Tapping it closes whatever sheet is up.
   const club = tabButton('Club', () => {
+    generation++; // Club and Office can be picked without changing the screen slot.
     setSheet(false);
     if (screenKey() !== HOME_ID) closeScreen();
     tray?.refresh();
@@ -276,6 +281,7 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   // Office over the grounds: one sheet at a time, so an open screen closes first.
   const more = tabButton(OFFICE_LABEL, () => {
+    generation++;
     if (!sheet.hidden) return setSheet(false);
     closeModal(); // a dialog left open (a decision) would sit over the tiles
     closeScreen();
@@ -468,9 +474,16 @@ export function createNav(opts: NavOptions = {}): Nav {
   mount(dim);
   mount(sheet);
   const offScreen = onScreenChange((key) => {
+    generation++;
     setSheet(false);
     mark(key);
   });
+  // Playing or resuming a match and advancing through a bye need not open
+  // a screen or dialog. Both supersede any load started on the old Grounds.
+  const moved = () => { generation++; };
+  const offDialog = onDialogChange(moved);
+  const offKickoff = bus.on('match:started', moved);
+  const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     if (!sheet.hidden) setSheet(false);
@@ -485,8 +498,12 @@ export function createNav(opts: NavOptions = {}): Nav {
     setBadge,
     setDot,
     open: (id) => pick(id, false),
+    generation: () => generation,
     destroy() {
       offScreen();
+      offDialog();
+      offKickoff();
+      offWeek();
       tray?.destroy();
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();

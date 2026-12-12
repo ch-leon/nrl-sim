@@ -43,8 +43,10 @@ export interface WeekRelease {
   applyResult(work: () => void): void;
   /** Settled standings before any of this week's hooks ran. */
   readonly weekStartLadder: readonly LadderRow[];
-  /** Checkpointed intervals quarantine partially applied work. A retired token is a no-op. */
-  fail?: (error: unknown) => void;
+  /** A watched match in a checkpointed interval retires its record only after settlement. */
+  readonly checkpointed: boolean;
+  /** Quarantine a failed week. A retired token is a no-op. */
+  fail(error: unknown): void;
 }
 
 export interface TickContext {
@@ -341,9 +343,15 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         if (interval) bus.runLeagueWork(() => ownsToken() && sameCursor(), work);
         else work();
       },
-      ...(interval ? {fail: (error: unknown) => {
-        if (ownsToken()) failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error);
-      }} : {}),
+      checkpointed: !!interval,
+      fail: (error: unknown) => {
+        if (!ownsToken()) return;
+        if (interval) return failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error);
+        // Classic also needs to stop before a missing match can be saved as a played week.
+        console.error('nrl-sim: match failed', error);
+        held = null;
+        blockInterval('A match could not finish. Reload your saved week to recover.', checkpoint);
+      },
     });
     tokens.add(release);
     return release;
