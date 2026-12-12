@@ -1,12 +1,16 @@
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 
-interface FailureDetail {
-  kind: string;
-  step: string;
-  message: string;
+interface BrowserState {
   browserConnected: boolean;
   pageClosed: boolean | null;
   browserContexts: number;
+}
+
+interface FailureDetail extends BrowserState {
+  outcome?: 'browser-disconnect' | 'early-close';
+  kind: string;
+  step: string;
+  message: string;
 }
 
 interface MemorySnapshot {
@@ -25,6 +29,8 @@ interface DrillsReport {
   };
   operationFailure?: FailureDetail & { memoryAtFailure: MemorySnapshot };
   cleanupError?: string;
+  reportWriteError?: string;
+  afterCleanup?: BrowserState;
 }
 
 export function withDrillDiagnostics(
@@ -39,4 +45,5 @@ export function withDrillDiagnostics(
     problem(...problems: string[]): void;
     shot(name: string): Promise<void>;
   }) => Promise<void>,
+  persistFailure?: () => void,
 ): Promise<void>;

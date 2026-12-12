@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { freemem, release, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 
 function read(path) {
   try { return readFileSync(path, 'utf8').trim(); } catch { return undefined; }
@@ -30,7 +31,7 @@ function memorySnapshot() {
 const errorText = error => error?.stack ?? String(error);
 
 /** Capture Drills evidence in Node so a missing page cannot prevent reporting. */
-export async function withDrillDiagnostics(browser, viewport, rec, screenshot, check) {
+export async function withDrillDiagnostics(browser, viewport, rec, screenshot, check, persistFailure) {
   const startTime = performance.now();
   const memoryAtStart = memorySnapshot();
   const browserContextsAtStart = browser.contexts().length;
@@ -58,12 +59,14 @@ export async function withDrillDiagnostics(browser, viewport, rec, screenshot, c
   const record = (kind, message) => {
     rec.problems.push(message);
     const detail = { kind, step: activeStep, message, ...state() };
-    rec.failure ??= {
+    if (rec.failure) return detail;
+    rec.failure = {
       ...detail, browserContextsAtStart, memoryAtStart, memoryAtFailure: memorySnapshot(),
       runner: { platform: process.platform, arch: process.arch, release: release(), image: process.env.ImageVersion, node: process.version },
       browser: { type: browser.browserType().name(), version: browser.version() },
       events,
     };
+    try { persistFailure?.(); } catch (error) { rec.reportWriteError = errorText(error); }
     return detail;
   };
   const problem = (...problems) => {
@@ -101,6 +104,10 @@ export async function withDrillDiagnostics(browser, viewport, rec, screenshot, c
       try { await screenshot(page, 'failure'); } catch (screenshotError) { rec.failure.screenshotError = errorText(screenshotError); }
     }
   } finally {
+    const failedOperation = rec.operationFailure ?? rec.failure;
+    const closeFailure = failedOperation?.kind === 'target-closed' || failedOperation?.kind === 'early-close';
+    // Playwright can reject an operation before its queued lifecycle callbacks run.
+    if (closeFailure) await setImmediate();
     cleaningUp = true;
     step('close browser context');
     try {
@@ -109,7 +116,13 @@ export async function withDrillDiagnostics(browser, viewport, rec, screenshot, c
       rec.cleanupError = errorText(error);
       record(browser.isConnected() ? 'cleanup-error' : 'browser-disconnect', rec.cleanupError);
     }
-    if (!browser.isConnected() && !rec.failure) record('browser-disconnect', 'Browser disconnected during context cleanup');
+    if (closeFailure) await setImmediate();
+    const afterCleanup = state();
+    if (!afterCleanup.browserConnected && !rec.failure) record('browser-disconnect', 'Browser disconnected during context cleanup');
+    if (rec.failure) rec.afterCleanup = afterCleanup;
+    // Viewport teardown closes its page and context. A browser disconnect during it is unexpected.
+    if (closeFailure && !afterCleanup.browserConnected) failedOperation.outcome = 'browser-disconnect';
+    else if (failedOperation?.kind === 'target-closed' && (saw('page.close') || saw('context.close'))) failedOperation.outcome = 'early-close';
     browser.off('disconnected', onDisconnect);
     ctx?.off('close', onContextClose);
     page?.off('crash', onCrash);

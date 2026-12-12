@@ -81,16 +81,21 @@ function readProblems(page) {
 }
 
 /** The drills, the players and the foot at one text size: what each says, and a tap target check. */
-async function checkScreen(page, problem, shot, tag) {
+async function checkScreen(page, problem, shot, step, tag) {
   const tile = (id) => page.locator(`${SCREEN} [data-drill="${id}"]`);
   const why = async (id) => (await tile(id).locator('[data-drill-why]').textContent())?.trim();
+  step(`Milk Crate Max Out: check locked card at ${tag} text`);
   if (await why('milkCrateMaxOut') !== 'Needs a Weights Room') problem(`${tag}: the locked drill reads "${await why('milkCrateMaxOut')}"`);
+  step(`Hot Potato: check unaffordable card at ${tag} text`);
   if (await why('hotPotato') !== 'Need 4 more Electrolytes') problem(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
+  step(`Chase the Ute: check cost at ${tag} text`);
   if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') problem(`${tag}: Chase the Ute's cost is not 8 Protein`);
   // A locked drill explains itself when tapped, too.
+  step(`Milk Crate Max Out: check locked tap at ${tag} text`);
   await tile('milkCrateMaxOut').tap({ force: true }); // aria-disabled: Playwright won't tap it unforced
   const said = await page.locator(`${SCREEN} [data-drills-status]`).textContent();
   if (!/build a Weights Room/.test(said)) problem(`${tag}: tapping the locked drill said "${said}"`);
+  step(`Chase the Ute: check selection and layout at ${tag} text`);
   await tile('chaseTheUte').tap();
   const picked = await page.locator(`${SCREEN} [data-drill-player][aria-checked="true"]`).count();
   if (picked < 3) {
@@ -119,9 +124,11 @@ export async function runDrills(browser) {
   const out = join(OUT_ROOT, 'webkit', 'drills');
   mkdirSync(out, { recursive: true });
   const results = [];
+  const writeReport = () => writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2));
   for (const [width, height] of [[667, 375], [844, 390]]) {
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
+    results.push(rec);
     const screenshot = (page, name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
     await withDrillDiagnostics(browser, { width, height }, rec, screenshot, async ({ ctx, openPage, step, problem, shot }) => {
       step('install init scripts');
@@ -195,14 +202,14 @@ export async function runDrills(browser) {
         if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
         else await dialog.locator('[data-training-drills]').tap();
       }
-      step('check Chase the Ute selection at normal text');
+      step('open Drills at normal text');
       await textSize(page, 'normal');
       await page.locator(SCREEN).waitFor();
       await shot('drills');
-      await checkScreen(page, problem, shot, 'normal');
-      step('check Chase the Ute selection at large text');
+      await checkScreen(page, problem, shot, step, 'normal');
+      step('set Drills to large text');
       await textSize(page, 'large');
-      await checkScreen(page, problem, shot, 'large');
+      await checkScreen(page, problem, shot, step, 'large');
       // Run the session in one tap, read the gains, and find them saved after a reload.
       step('Chase the Ute: prepare cast and notice');
       const before = await page.evaluate(() => window.__nrlState().squad.map((p) => [p.id, p.stats.speed]));
@@ -336,11 +343,10 @@ export async function runDrills(browser) {
         await page.locator('[data-drills-done]').tap();
       }
       rec.notes.push('all seven animations shown, Skip and reduced motion verified');
-    });
-    results.push(rec);
-    writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2));
-    if (rec.failure) log(`FAIL drills ${tag} [${rec.failure.kind} at ${rec.failure.step}]: ${rec.problems.join('; ')}`);
+    }, writeReport);
+    if (rec.failure) log(`FAIL drills ${tag} [${rec.failure.outcome ?? rec.failure.kind} at ${rec.failure.step}]: ${rec.problems.join('; ')}`);
     else log(`ok  drills ${tag}: ${rec.notes.join('; ')}`);
+    writeReport();
   }
   return results.reduce((n, r) => n + r.problems.length, 0);
 }

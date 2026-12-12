@@ -37,8 +37,8 @@ function fixture() {
   });
   const report: Parameters<typeof withDrillDiagnostics>[2] = { problems: [] };
   const screenshot = vi.fn<Parameters<typeof withDrillDiagnostics>[3]>(async () => {});
-  const check = (fn: Parameters<typeof withDrillDiagnostics>[4]) =>
-    withDrillDiagnostics(browser as unknown as Browser, viewport, report, screenshot, fn);
+  const check = (fn: Parameters<typeof withDrillDiagnostics>[4], persistFailure?: () => void) =>
+    withDrillDiagnostics(browser as unknown as Browser, viewport, report, screenshot, fn, persistFailure);
   return { page, context, browser, report, screenshot, check };
 }
 
@@ -63,14 +63,28 @@ describe('WebKit Drills diagnostics', () => {
 
   it('retains the exact native assertion and its state when the screenshot and context close fail', async () => {
     const { context, page, report, screenshot, check } = fixture();
-    screenshot.mockRejectedValueOnce(new Error('screenshot failed'));
-    context.close.mockRejectedValueOnce(new Error('cleanup failed'));
+    let persisted: typeof report | undefined;
+    let persistedBeforeScreenshot = false;
+    let persistedBeforeCleanup = false;
+    screenshot.mockImplementationOnce(async () => {
+      persistedBeforeScreenshot = !!persisted?.failure;
+      throw new Error('screenshot failed');
+    });
+    context.close.mockImplementationOnce(async () => {
+      persistedBeforeCleanup = !!persisted?.failure;
+      throw new Error('cleanup failed');
+    });
     await check(async ({ openPage, step }) => {
       await openPage();
       step('stairwellOfRegret: check Skip reach');
       assert.deepEqual(['Skip covered'], []);
-    });
+    }, () => { persisted = structuredClone(report); });
 
+    expect(persistedBeforeScreenshot).toBe(true);
+    expect(persistedBeforeCleanup).toBe(true);
+    expect(persisted?.failure).toMatchObject({
+      kind: 'assertion', step: 'stairwellOfRegret: check Skip reach', message: report.problems[0],
+    });
     expect(report.problems).toHaveLength(2);
     expect(report.problems[0]).toContain('AssertionError');
     expect(report.problems[0]).toContain('Skip covered');
@@ -161,6 +175,70 @@ describe('WebKit Drills diagnostics', () => {
     expect(screenshot).not.toHaveBeenCalled();
   });
 
+  it('keeps the rejected step and resolves a disconnect delivered after cleanup returns', async () => {
+    const { browser, context, page, report, screenshot, check } = fixture();
+    context.close.mockImplementationOnce(async () => {
+      page.close();
+      context.emit('close');
+      setImmediate(() => browser.disconnect());
+    });
+    await check(async ({ openPage, step }) => {
+      await openPage();
+      step('stairwellOfRegret: check Skip reach');
+      throw new Error(targetClosed);
+    });
+
+    expect(report.problems).toHaveLength(1);
+    expect(report.failure).toMatchObject({
+      kind: 'target-closed', outcome: 'browser-disconnect', step: 'stairwellOfRegret: check Skip reach',
+      message: report.problems[0], browserConnected: true, pageClosed: false,
+    });
+    expect(report.afterCleanup).toMatchObject({ browserConnected: false, pageClosed: true });
+    expect(report.failure?.events.slice(-1)[0]).toMatchObject({ name: 'browser.disconnected', cleaningUp: true });
+    expect(screenshot).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a queued page close from the context close the harness requested', async () => {
+    const { page, report, check } = fixture();
+    await check(async ({ openPage, step }) => {
+      await openPage();
+      step('pauseItThereGaz: check Skip reach');
+      setImmediate(() => page.close());
+      throw new Error(targetClosed);
+    });
+
+    expect(report.failure).toMatchObject({
+      kind: 'target-closed', outcome: 'early-close', step: 'pauseItThereGaz: check Skip reach',
+      browserConnected: true, pageClosed: false,
+    });
+    expect(report.afterCleanup).toMatchObject({ browserConnected: true, pageClosed: true });
+    expect(report.failure?.events[0]).toMatchObject({
+      name: 'page.close', step: 'pauseItThereGaz: check Skip reach', cleaningUp: false,
+    });
+  });
+
+  it('keeps an earlier layout assertion as the first failure when a later operation loses the browser', async () => {
+    const { browser, context, report, check } = fixture();
+    context.close.mockImplementationOnce(async () => {
+      setImmediate(() => browser.disconnect());
+    });
+    await check(async ({ openPage, step, problem }) => {
+      await openPage();
+      step('check Chase the Ute selection at large text');
+      problem('Chase the Ute labels are cut');
+      step('stairwellOfRegret: check Skip reach');
+      throw new Error(targetClosed);
+    });
+
+    expect(report.failure).toMatchObject({
+      kind: 'assertion', step: 'check Chase the Ute selection at large text', message: 'Chase the Ute labels are cut',
+    });
+    expect(report.failure?.outcome).toBeUndefined();
+    expect(report.operationFailure).toMatchObject({
+      kind: 'target-closed', outcome: 'browser-disconnect', step: 'stairwellOfRegret: check Skip reach',
+    });
+  });
+
   it('keeps the first reported layout failure and records a later ambiguous close separately', async () => {
     const { report, screenshot, check } = fixture();
     await check(async ({ openPage, step, problem }) => {
@@ -178,6 +256,8 @@ describe('WebKit Drills diagnostics', () => {
       kind: 'target-closed', step: 'stairwellOfRegret: check Skip reach', browserConnected: true, pageClosed: false,
       message: expect.stringContaining(targetClosed),
     });
+    expect(report.operationFailure?.outcome).toBeUndefined();
+    expect(report.afterCleanup).toMatchObject({ browserConnected: true, pageClosed: true });
     expect(screenshot).not.toHaveBeenCalled();
   });
 });
