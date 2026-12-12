@@ -21,7 +21,7 @@ export function asCurrent<T extends Dated>(old: T): T & { version: typeof SAVE_V
   return { ...old, version: SAVE_VERSION, clubLoop: migratedClubLoop(old), miniMissions: openMiniMissions(old.season) };
 }
 
-/** v62 and earlier have no decision mini missions. */
+/** v63 and earlier have no decision mini missions. */
 export function withoutMiniMissions<T extends object>(state: T): Omit<T, 'miniMissions'> {
   const { miniMissions: _track, ...rest } = state as T & { miniMissions?: unknown };
   return rest;
