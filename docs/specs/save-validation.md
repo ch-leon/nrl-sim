@@ -47,10 +47,15 @@ engine checks. A readable career alone cannot establish that a match will
 resume at the saved tick. See [held weeks and match recovery](../ARCHITECTURE.md#held-weeks-and-match-recovery).
 
 Version 64 can include a [taught skill](club-mini-missions.md#pass-it-on).
-The loader checks its signed players, grant date, XP and trait against the
-source result while it remains in the log. A first use must belong to the
-pupil and a later week. The latest two seasons retain the fixture for
-checking. League rebuilds earlier plays from the week-start save and parked
+Every offer, run and result requires the teacher’s skill level and the
+$3,000 price. The loader checks the signed players, grant date, XP and trait
+against the source result while it remains in the log. A first use must
+belong to the pupil in a later week. The clock can stop during dead time,
+and only eligible games can extend into golden point. Both match acceptance
+and loading check the play’s fields, elapsed time and club histories. The
+latest two seasons retain the opponent’s fixture for checking a defender.
+A malformed play leaves the match result intact without awarding credit.
+League reconstructs earlier plays from the week-start save and parked
 match inputs on resume. Saved Card Week teams cannot carry lesson claims.
 
 ## Outcomes

@@ -181,7 +181,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
   if (progress.phase === 'complete' && t.kind === 'unhappyTalk' && t.slot !== undefined)
     progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
-  if (progress.phase === 'complete' && t.kind === 'veteranMentor' && t.teacherLevel)
+  if (progress.phase === 'complete' && t.kind === 'veteranMentor')
     progress = { ...progress, reason:lessonOutcome(t) };
   const results = [progress, ...m.results].slice(0, MINI_MISSION_HISTORY_LIMIT);
   // The completed run is the receipt. A pending choice never occupies the active slot.

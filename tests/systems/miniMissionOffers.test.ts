@@ -29,6 +29,7 @@ import { firstGradeIds, missionPlayerBlock } from '../../src/systems/missions';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -52,7 +53,7 @@ function stories(...kinds: MiniMissionKind[]) {
       switch (kind) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: POSITION_GROUPS[b.position] }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, people: [person(a),person(p)], skill: 'finisher' }));
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
         case 'missedCurfew': return [{ ...base, kind, cost: 0, people: [person(b)], from: 'hothead', level: 1 }];
         case 'specialistCoach': return [{ ...base, kind, cost: 8000, people: [person(b)] }];
         case 'rivalUnsettled': return rivalStars(s).slice(0,1).map(r => ({ ...base, kind, cost: r.fee,
@@ -76,7 +77,8 @@ async function ready(week = 1) {
   return getState();
 }
 async function offered(kind: MiniMissionKind = 'unhappyTalk', week = 1) {
-  await ready(week);
+  const prepared = await ready(week);
+  if (kind === 'veteranMentor') setState({squad:finisherSquad(prepared)});
   stories(kind);
   playSlot();
   const s = reload();

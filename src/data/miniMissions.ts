@@ -40,7 +40,7 @@ export interface MiniMissionHeader {
 }
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot?: number }
-  | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel?: TraitLevel }
+  | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel: TraitLevel }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }

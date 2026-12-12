@@ -28,6 +28,7 @@ import { openSquadScreen } from '../../src/ui/screens/squad';
 import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
 import { initFirstVisitHints } from '../../src/ui/tutorial';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -347,12 +348,12 @@ describe('mini mission on the grounds', () => {
 async function invite() {
   await leagueCareer();
   const s = getState();
-  setState({ money: 150000, squad: s.squad.map((p,i) => i === 0 ? { ...p, age:31 } : p),
+  setState({ money: 150000, squad: finisherSquad(s),
     eventDeck:{ ...s.eventDeck, rng:7, lastDrawn:0, pending:[], cooldowns:{} },
     miniMissions:{ ...s.miniMissions, eligibleDrawsPassed:2 } });
   vi.spyOn(variants,'miniMissionVariant').mockImplementation(kind => kind !== 'veteranMentor' ? undefined : {
     options(state, base): MiniMissionTerms[] {
-      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', people:[person(state.squad[0]), person(p)] }));
+      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', teacherLevel:2, people:[person(state.squad[0]), person(p)] }));
     }, problem: () => null,
   });
   playSlot();
@@ -369,7 +370,7 @@ describe('one decision, one optional commitment', () => {
     openDecisions();
     tap('[data-mini-offer]');
     await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
-    expect(q('[data-mini-option="0"]')?.textContent).toContain('Alex Coach');
+    expect(q('[data-mini-option="0"]')?.textContent).toContain(terms.people[1]!.name);
     expect(q(`[data-mini-person="${id}"]`)?.textContent).toContain('Alex Coach');
     expect(q('[data-mini-preview]')?.textContent).toContain('Alex Coach teaches');
     tap('[data-mini-confirm]');
@@ -561,7 +562,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(walkover,last)).toMatchObject({status:'Paused', earned:2, projected:2, irreversible:false});
     const lineup = placeAt(s.lineup,{kind:'starter',slot},player.id);
     expect(miniMissionView({...walkover,lineup},last)).toMatchObject({status:'Paused', projected:2});
-    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher'} satisfies MiniMissionTerms;
+    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher',teacherLevel:2,cost:3000} satisfies MiniMissionTerms;
     expect(miniMissionView(walkover,{...run,terms:lesson})).toMatchObject({blocked:null, projected:1});
     const clinic = {...header('councilClinics'),kind:'councilClinics',people:[person(player)],position:'hooker',
       prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}]} satisfies MiniMissionTerms;
@@ -645,9 +646,11 @@ describe('the saved weekly receipt', () => {
 
   it.each(['training','recovery'])('links the saved %s fact from full time before dismissing the match', async unit => {
     const s = await quietCareer();
-    const [teacher, pupil] = s.squad;
+    const squad = unit === 'training' ? finisherSquad(s) : s.squad;
+    const [teacher, pupil] = squad;
     if (unit === 'training') {
-      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher' });
+      setState({squad});
+      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
     } else {
       setState({ cardWeek:{ ...newCardWeek(16), starterLeft:0, weeklyFatigue:{[pupil.id]:11} } });
       track({ ...header('councilClinics'), kind:'councilClinics', people:[person(pupil)], position:'hooker',

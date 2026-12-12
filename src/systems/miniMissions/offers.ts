@@ -112,7 +112,7 @@ export function chooseMiniMission(s: GameState, now: number, candidates: Candida
   let otherMentors: LessonTerms[] = [];
   if (selected.card.subject) {
     const id = rng.pick([...new Set(options.map(t => t.people[0]!.id))]);
-    otherMentors = options.filter((t): t is LessonTerms => t.kind === 'veteranMentor' && !!t.teacherLevel && t.people[0].id !== id);
+    otherMentors = options.filter((t): t is LessonTerms => t.kind === 'veteranMentor' && t.people[0].id !== id);
     options = options.filter(t => t.people[0]!.id === id);
   }
   const [terms, ...alternatives] = structuredClone(options);

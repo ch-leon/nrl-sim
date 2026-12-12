@@ -16,7 +16,7 @@ import { miniMissionOwner } from '../miniMission';
 import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
-  if (t.kind === 'veteranMentor' && t.teacherLevel) {
+  if (t.kind === 'veteranMentor') {
     const p = s.squad.find(p => p.id === t.people[1].id);
     if (p) return `${p.name} · ${TRAITS[t.skill].name} I · ${xpText(lessonXp(s,p))} XP/week`;
   }
@@ -36,7 +36,7 @@ function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], pre
     const after = quoted?.after;
     const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
     const rating = terms.kind === 'unhappyTalk' ? undefined : quoted && `Rated ${Math.round(quoted.rating)}`;
-    const role = terms.kind === 'veteranMentor' && terms.teacherLevel
+    const role = terms.kind === 'veteranMentor'
       ? i ? 'Pupil' : `Mentor · ${TRAITS[terms.skill].name} ${ROMAN[terms.teacherLevel]}` : undefined;
     const line = [role, current, p?.position, rating, gear, change].filter(Boolean).join(' · ');
     return miniPerson(s, who, p, line);
@@ -108,7 +108,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (terms.kind === 'veteranMentor' && terms.teacherLevel && preview.lesson) {
+      if (terms.kind === 'veteranMentor' && preview.lesson) {
         const {weeklyXp,totalXp,level,ordinaryLevel} = preview.lesson;
         const missed = ordinaryLevel > level ? ` Without lessons he’d reach level ${ordinaryLevel}.` : '';
         const name = people[1].name;

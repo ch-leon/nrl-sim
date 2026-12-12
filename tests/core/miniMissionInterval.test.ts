@@ -19,6 +19,7 @@ import { miniMissionFixtureFact, miniMissionKickoff, regularMiniMissionGames, ty
 import { miniMissionOpportunities, settleMiniMissions } from '../../src/systems/miniMissions/settle';
 import { recoverWeeklyFatigue, weeklyRecovery } from '../../src/systems/weeklyFatigue';
 import { enterOpenCup, finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -308,10 +309,10 @@ describe('mini mission interval ownership', () => {
 describe('weekly costs and close', () => {
   it('checks the pupil before injury recovery and leaves match XP and banked points intact', async () => {
     const s = await regular();
-    const [teacher, pupil] = resolveLineup(s.lineup, s.squad).starters as Player[];
-    setState({ squad: s.squad.map(p => p.id === pupil.id
-      ? { ...p, age: 19, traits: [], injuredWeeks: 1, unspentPoints: 3, xp: 0 } : p) });
-    activate({ ...header('veteranMentor'), kind: 'veteranMentor', people: [person(teacher), person(pupil)], skill: 'bigBoot' });
+    const squad = finisherSquad(s);
+    const [teacher,pupil] = squad;
+    setState({squad:squad.map(p => p === pupil ? {...p,injuredWeeks:1,unspentPoints:3,xp:0} : p)});
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
     const match = kickoff();
     expect(own(match).roster!.map(p => p.id)).toContain(pupil.id);
     finishMatch(match);
@@ -328,12 +329,15 @@ describe('weekly costs and close', () => {
   it('settles the last real training award before close and retains the outcome through annual entry', async () => {
     await leagueCareer();
     while (getState().week < getState().competitions!.calendar!.slots.length - 1) playSlot();
+    setState({squad:finisherSquad(getState())});
     const [teacher, pupil] = getState().squad;
-    activate({ ...header('veteranMentor'), kind: 'veteranMentor', people: [person(teacher), person(pupil)], skill: 'finisher' });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
     playSlot();
     playSlot();
     const closed = reload();
     expect(closed.miniMissions.results).toMatchObject([{phase: 'complete', won: 2, closedAt: now(closed)}]);
+    expect(closed.miniMissions.lessons).toMatchObject([{skill:'finisher',teacher:person(teacher),pupil:person(pupil)}]);
+    expect(closed.squad.find(p => p.id === pupil.id)!.traits).toContainEqual({id:'finisher',level:1});
     expect(closed.miniMissions.active).toBeNull();
     const pick = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
     if (!pick.ok) throw Error(pick.message);
@@ -445,8 +449,9 @@ describe('remaining opportunities', () => {
 
   it('waits until after the ban is served to count the next eligible training tick', async () => {
     const s = await regular();
-    const [teacher,pupil] = s.squad;
-    activate({ ...header('veteranMentor'), kind: 'veteranMentor', people: [person(teacher), person(pupil)], skill: 'finisher' });
+    setState({squad:finisherSquad(s)});
+    const [teacher,pupil] = getState().squad;
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
     const state = clone(getState());
     const run = state.miniMissions.active!;
     state.squad[0].suspendedWeeks = 1;
@@ -544,7 +549,7 @@ function run(kind: MiniMissionKind): MiniMissionRun {
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
     unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards'},
-    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'bigBoot'},
+    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'bigBoot',teacherLevel:2,cost:3000},
     rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival'},
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', level:1},
     preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[8,7]},

@@ -13,6 +13,7 @@ import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -354,11 +355,12 @@ describe('mini mission save boundary (#1353)', () => {
 
   it('recognises each original source and only the fields belonging to its own story', async () => {
     const s = await career();
+    s.squad = finisherSquad(s);
     const [a, b] = s.squad.map(person);
     const vote = { reserveId: a!.id, starterId: b!.id, slot: 8 };
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
-      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'bigBoot', cost: 3000 },
+      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'rivalUnsettled', people: [a!, b!], rivalId: s.league.clubs.find(c => c.id !== s.clubId)!.id, cost: 5000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
       { ...header, kind: 'specialistCoach', people: [a!], cost: 8000 },

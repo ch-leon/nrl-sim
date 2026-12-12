@@ -62,7 +62,7 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   if (!run) return;
   const v = miniMissionView(s,run);
   const progress = `${v.earned}/${v.target}`;
-  if (run.terms.kind === 'veteranMentor' && run.terms.teacherLevel) {
+  if (run.terms.kind === 'veteranMentor') {
     const note = v.outcome ?? (v.last?.proof === 'pause' ? v.last.reason : v.next);
     return {key:run.terms.runKey, text:`${lessonProgress(v)} · ${note}`};
   }

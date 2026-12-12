@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { loadSlot } from '../../src/core/save';
-import { getState, loadState, setState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
+import { TRAITS, withTrait } from '../../src/data/traits';
 import { signingFee } from '../../src/systems/freeagency';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
@@ -10,6 +11,20 @@ import { leagueCareer, playSlot } from './clubLoopCareer';
 export const pupil = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-094')!;
 export const teacher = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-074')!;
 export const eventId = 'veteranMentor-s1w1';
+
+/** The shared invitation and settlement tests need two eligible pupils with
+ * their real positions and IDs. Keep the starter first for the injury test. */
+export function finisherSquad(s: GameState): Player[] {
+  const [mentor,...rest] = s.squad;
+  const starts = (p: Player) => Number(s.lineup.starters.includes(p.id));
+  const pupils = rest.filter(p => TRAITS.finisher.fit!.includes(p.position)).sort((a,b) => starts(b)-starts(a)).slice(0,2);
+  expect(pupils).toHaveLength(2);
+  return [
+    {...mentor,age:31,traits:withTrait([], 'finisher',2)},
+    ...pupils.map(p => ({...p,age:19,traits:[]})),
+    ...rest.filter(p => !pupils.includes(p)),
+  ];
+}
 
 export function reload() {
   const loaded = loadSlot(1);

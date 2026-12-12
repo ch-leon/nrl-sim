@@ -3,6 +3,9 @@
 import type { Fixture, GameState } from '../../core/state';
 import type { MiniMissionLesson } from '../../data/miniMissions';
 import { TRAITS, hasTrait } from '../../data/traits';
+import { TICK_S } from '../../match/core/engine';
+import { NINES } from '../../match/league/rules';
+import { clubsAt } from './participants';
 import type { MissionEvidence, MissionFixture, TeamSheet } from '../../sim/events';
 
 export type UsedLesson = MiniMissionLesson & { firstUse: NonNullable<MiniMissionLesson['firstUse']> };
@@ -24,15 +27,41 @@ export function lessonFixture(s: GameState, fixture: Fixture, sheet: TeamSheet):
 const id = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
 const integer = (value: number,min=1) => Number.isSafeInteger(value) && value >= min;
 
-/** Also checked on load, when old competition calendars can have been pruned. */
+const fields = ['actorId','teamId','fixtureId','competitionId','season','week','tick','minute','second','skill','kind'];
+
+/** Worker replies and saved plays have the same exact shape. A bad reply must
+ * lose only that credit, never make an otherwise valid match impossible to save. */
 export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: MissionEvidence): boolean {
-  if (!play || play.teamId !== s.clubId || play.actorId !== lesson.pupil.id || play.skill !== lesson.skill
+  if (!play || typeof play !== 'object' || Array.isArray(play) || play.teamId !== s.clubId
+    || play.actorId !== lesson.pupil.id || play.skill !== lesson.skill
     || !id(play.competitionId) || !id(play.fixtureId) || !integer(play.season) || !integer(play.week)
     || play.season > s.season || play.season < lesson.season || play.season === lesson.season && play.week <= lesson.week
     || !integer(play.tick) || !integer(play.minute,0) || !integer(play.second,0) || play.second >= 60) return false;
+  const keys = play.skill === 'offloadKing' ? [...fields,'receiverId'] : play.skill === 'finisher' ? [...fields,'defenderId'] : fields;
+  if (Object.keys(play).length !== keys.length || !keys.every(key => Object.prototype.hasOwnProperty.call(play,key))) return false;
+
+  // Only two calendars survive annual entry. Older uses still need the right
+  // players at the right clubs on the recorded date.
+  const {season,week} = play;
+  const instance = s.competitions?.instances.find(i => i.id === play.competitionId && i.season === season);
+  const game = instance?.fixtures.find(f => f.id === play.fixtureId);
+  if (season >= s.season - 1 && (!game || game.slot !== week || game.status !== 'completed' || !game.result
+    || game.result.decider === 'forfeit' || game.homeId !== s.clubId && game.awayId !== s.clubId)) return false;
+  const stage = instance?.definition.stages.find(st => st.id === game?.stageId)?.kind;
+  const extra = !game || stage === 'league' || stage === 'knockout' || stage === 'series';
+  const elapsed = play.minute * 60 + play.second;
+  // Dead time stops the clock. It can trail the tick, but can never lead it.
+  if (elapsed > play.tick * TICK_S || elapsed > (2 * NINES.halfMinutes + (extra ? NINES.goldenPointMinutes : 0)) * 60
+    || !clubsAt(s,play.actorId,season,week).includes(s.clubId)) return false;
   switch (play.skill) {
-    case 'offloadKing': return play.kind === 'offload' && id(play.receiverId) && play.receiverId !== play.actorId;
-    case 'finisher': return ['step','fend','break-tackle'].includes(play.kind) && id(play.defenderId) && play.defenderId !== play.actorId;
+    case 'offloadKing':
+      return play.kind === 'offload' && id(play.receiverId) && play.receiverId !== play.actorId
+        && clubsAt(s,play.receiverId,season,week).includes(s.clubId);
+    case 'finisher': {
+      if (!['step','fend','break-tackle'].includes(play.kind) || !id(play.defenderId) || play.defenderId === play.actorId) return false;
+      const clubs = clubsAt(s,play.defenderId,season,week);
+      return game ? clubs.includes(game.homeId === s.clubId ? game.awayId : game.homeId) : clubs.some(id => id !== s.clubId);
+    }
     case 'bigBoot': return play.kind === 'kick';
   }
 }
@@ -42,7 +71,9 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: M
 export function firstLessonUses(s: GameState, fixture: Fixture, own: TeamSheet, other: TeamSheet,
   evidence?: MissionEvidence[]): UsedLesson[] {
   const context = own.mission;
-  if (!context || !evidence?.length || context.competitionId !== fixture.competitionId || context.fixtureId !== fixture.id
+  if (!context || !Array.isArray(evidence) || !evidence.length || !id(other.name)
+    || own.clubId !== s.clubId || other.clubId !== (fixture.homeId === s.clubId ? fixture.awayId : fixture.homeId)
+    || context.competitionId !== fixture.competitionId || context.fixtureId !== fixture.id
     || context.week !== s.week || context.season !== s.season || context.teamId !== s.clubId) return [];
   const game = s.competitions?.instances.find(i => i.id === fixture.competitionId && i.season === s.season)
     ?.fixtures.find(f => f.id === fixture.id && f.slot === s.week && f.homeId === fixture.homeId && f.awayId === fixture.awayId);
@@ -51,7 +82,7 @@ export function firstLessonUses(s: GameState, fixture: Fixture, own: TeamSheet, 
     sheet.roster?.some(p => p.id === playerId) || sheet.bench?.some(p => p.id === playerId);
   const uses: UsedLesson[] = [];
   for (const l of s.miniMissions.lessons ?? []) {
-    if (l.firstUse || !context.lessons.some(p => p.actorId === l.pupil.id && p.skill === l.skill)) continue;
+    if (l.firstUse || !onSheet(own,l.pupil.id) || !context.lessons.some(p => p.actorId === l.pupil.id && p.skill === l.skill)) continue;
     const play = evidence.find(e => validLessonPlay(s,l,e) && e.fixtureId === fixture.id && e.competitionId === fixture.competitionId
       && e.week === s.week && e.season === s.season && (e.skill !== 'offloadKing' || onSheet(own,e.receiverId))
       && (e.skill !== 'finisher' || onSheet(other,e.defenderId)));

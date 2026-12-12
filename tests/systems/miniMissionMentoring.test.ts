@@ -8,10 +8,11 @@ import { advanceWeek } from '../../src/core/time';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { isLiveMatchRecord, readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { runMatch } from '../../src/match/league/match';
-import { lessonFixture, firstLessonUses, withLessonUses } from '../../src/systems/miniMissions/evidence';
+import { lessonFixture, firstLessonUses, validLessonPlay, withLessonUses } from '../../src/systems/miniMissions/evidence';
 import { traitLevel, withTrait } from '../../src/data/traits';
 import { chooseEvent, eventChoiceProblem } from '../../src/systems/events';
 import { captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { closeMiniMission } from '../../src/systems/miniMissions/participants';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
@@ -71,6 +72,28 @@ describe('Pass it on (#1359)', () => {
     expect(pupil()).toMatchObject({level:2,xp:50,unspentPoints:1});
   });
 
+  it('rejects incomplete terms at invitation, half-way and after either outcome', async () => {
+    const invitation = clone(await drawLesson());
+    startLesson();
+    playSlot();
+    const halfway = clone(reload());
+    expect(halfway.miniMissions.active?.won).toBe(1);
+    playSlot();
+    const completed = clone(reload());
+    const ended = closeMiniMission(halfway,halfway.miniMissions.active!,'Ended early');
+    for (const s of [halfway,invitation,completed,ended]) {
+      expect(migrateState(clone(s)).ok).toBe(true);
+      for (const change of ['level','cost'] as const) {
+        const copy = clone(s);
+        const m = copy.miniMissions;
+        const t = (m.invitation ?? m.active ?? m.results[0]).terms;
+        if (change === 'level') Reflect.deleteProperty(t,'teacherLevel');
+        else t.cost = 0;
+        expect(migrateState(copy).ok,change).toBe(false);
+      }
+    }
+  });
+
   it('keeps the lesson and its signed name when the mentor retires without a credited match', async () => {
     await drawLesson();
     const accepted = startLesson();
@@ -112,6 +135,8 @@ describe('Pass it on (#1359)', () => {
     const stale = [
       {...play,actorId:teacher().id}, {...play,week:3}, {...play,teamId:other.clubId},
       {...play,fixtureId:'another'}, {...play,receiverId:'missing'}, {...play,tick:0},
+      {...play,defenderId:'unexpected'}, {...play,tick:1,minute:3}, {...play,minute:9999},
+      {...play,minute:6,tick:12000}, // A trial cannot enter golden point.
     ];
     let verified = false;
     const committed = bus.on('match:committed', () => {
@@ -128,6 +153,44 @@ describe('Pass it on (#1359)', () => {
     committed();
     expect(verified).toBe(true);
     expect(reload().miniMissions.lessons![0].firstUse).toBeUndefined();
+  });
+
+  it('requires a Finisher defender with the opposing club at the time of the fixture', async () => {
+    await leagueCareer(42);
+    const s = getState();
+    setState({eventDeck:{...s.eventDeck,rng:7},miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
+    playSlot();
+    const lesson = startLesson().miniMissions.active!.terms;
+    if (lesson.kind !== 'veteranMentor') throw Error('Expected a lesson');
+    expect(lesson.skill).toBe('finisher');
+    playSlot();
+    playSlot();
+    let trial: Events['match:started'] | undefined;
+    const off = bus.on('match:started', event => {trial=event;});
+    playSlot();
+    off();
+    if (!trial) throw Error('Expected a trial');
+    const {fixture,home,away} = trial;
+    const opponent = home.clubId === s.clubId ? away : home;
+    const settled = reload();
+    const unrelated = settled.league.clubs.find(c => c.id !== opponent.clubId && c.id !== s.clubId && c.squad?.length)!;
+    const move = (defenderId: string) => ({skill:'finisher',kind:'step',actorId:lesson.people[1].id,defenderId,
+      fixtureId:fixture.id!,competitionId:fixture.competitionId!,teamId:s.clubId,season:1,week:fixture.slot!,
+      minute:2,second:40,tick:4000} as const);
+    const defend = (defenderId: string) => {
+      const copy = clone(settled);
+      copy.miniMissions.lessons![0].firstUse = {...move(defenderId),opponent:opponent.name};
+      return migrateState(copy).ok;
+    };
+    expect(defend(opponent.roster![0].id!)).toBe(true);
+    expect(defend(lesson.people[0].id)).toBe(false);
+    expect(defend('unknown')).toBe(false);
+    expect(defend(unrelated.squad![0].id)).toBe(false);
+    const older = {...settled,season:3,competitions:{...settled.competitions!,instances:[]}};
+    const archived = (id: string) => validLessonPlay(older,settled.miniMissions.lessons![0],move(id));
+    expect(archived(opponent.roster![0].id!)).toBe(true);
+    expect(archived(lesson.people[0].id)).toBe(false);
+    expect(archived('unknown')).toBe(false);
   });
 
   it('pauses for an injured teacher, retaining normal weekly XP, points and match gains', async () => {

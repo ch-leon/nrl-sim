@@ -4,6 +4,20 @@ import {
 } from '../../data/miniMissions';
 import { endMiniMission } from './progress';
 
+export function miniMissionMember(s: GameState, id: string) {
+  return s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
+    ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
+}
+
+// Club spells use season-local weeks. Include both endpoints because a player
+// can sign before kick-off or leave after the match in the same week.
+export function clubsAt(s: GameState, id: string, season: number, week: number, throughWeek = week): string[] {
+  return miniMissionMember(s,id)?.clubHistory?.spells.filter(({ start, end }) =>
+    (start.season < season || start.season === season && start.week <= throughWeek)
+    && (!end || end.season > season || end.season === season && end.week >= week))
+    .map(spell => spell.clubId) ?? [];
+}
+
 /** A comparison with the displaced starter is historical. A partner is needed
  * only while they still have a part to play in a remaining step. */
 export function requiredMiniMissionPeople(t: MiniMissionTerms, won = 0, used = 0): MiniMissionPerson[] {
