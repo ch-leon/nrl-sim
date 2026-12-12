@@ -42,3 +42,6 @@ export const HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION = 62;
 
 /** The per-run deck pin is optional within this format. Older saves never acquire it. */
 export const ROGUELITE_DECK_SAVE_VERSION = 62;
+
+/** First save format with a permanent Champions Series score. */
+export const CAREER_SCORE_SAVE_VERSION = 63;
