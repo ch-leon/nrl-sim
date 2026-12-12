@@ -392,6 +392,25 @@ function resolveAudioCtor(): AudioCtor | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
+// WebKit can finish starting a new context *after* close() resolved. Listen only
+// on the discarded context and close it once more if that late start arrives.
+async function closeFailedContext(ctx: AudioContext, watchStartup = true): Promise<void> {
+  try {
+    const starting = watchStartup && ctx.state === 'suspended';
+    await ctx.close();
+    if (!starting) return;
+    const afterStart = (): void => {
+      if (ctx.state !== 'running') return;
+      ctx.removeEventListener('statechange', afterStart);
+      void closeFailedContext(ctx, false);
+    };
+    ctx.addEventListener('statechange', afterStart);
+    afterStart();
+  } catch {
+    // A refused audio device can also refuse cleanup. The game stays silent.
+  }
+}
+
 const SFX_GAP = 0.05; // the same SFX again within this many seconds is dropped (one burst, one sound)
 
 // ── AudioEngine ────────────────────────────────────────────────────────────
@@ -445,11 +464,7 @@ export class AudioEngine {
     } catch {
       this.master = null;
       this.limiter = null;
-      try {
-        void ctx.close().catch(() => {});
-      } catch {
-        // Closing a context after failed setup is best-effort.
-      }
+      void closeFailedContext(ctx);
     }
   }
 

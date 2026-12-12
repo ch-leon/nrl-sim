@@ -698,6 +698,27 @@ describe('initAudio when Web Audio setup is unavailable', () => {
     expect(getState().settings).toMatchObject({ volume: 0.5, muted: true });
   });
 
+  it('closes a failed context again if WebKit finishes starting it after close resolved', async () => {
+    const ctx = new FakeAudioContext();
+    vi.spyOn(ctx, 'createGain').mockImplementation(() => { throw new Error('No output'); });
+    const close = vi.spyOn(ctx, 'close');
+    const engine = new AudioEngine(ctx as unknown as AudioContext);
+
+    await flush();
+    expect(ctx.state).toBe('closed');
+    ctx.setState('closed');
+    expect(close).toHaveBeenCalledOnce();
+    ctx.setState('running');
+    await flush();
+    expect(ctx.state).toBe('closed');
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(engine.available).toBe(false);
+
+    // The handler for a late start removes itself before closing.
+    ctx.setState('running');
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['resolves', async () => {}],
     ['rejects', async () => { throw new DOMException('Cannot close audio', 'InvalidStateError'); }],
