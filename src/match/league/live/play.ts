@@ -145,7 +145,7 @@ export abstract class LivePlay extends LiveKicks {
     // A field goal late on with the scores close: the kicker's call, once a set.
     // The coach's kick call for the set (#73) comes before the kicker's own.
     const called = this.callState[this.attacking].attack;
-    // The usual kicker or the five-eighth who took this last-tackle pass can kick in play.
+    // The usual kicker or the five-eighth or fullback who took this last-tackle pass can kick in play.
     // A field goal stays with the usual kicker or the named goal-kicker (N11).
     const isKicker = h === this.kicker(h.side);
     if (own && (isKicker || h === this.goalKicker(h.side)) && this.fieldGoalOn(h)) {
@@ -419,7 +419,7 @@ export abstract class LivePlay extends LiveKicks {
       ? WING_BOMB.closeWeight + pressure * GOAL_LINE_STAND.cornerBombWeight : 0;
     if (chase > 0) return chooseKick(toLine, this.rng.next(), { ...plan.kickBias, long: 0 }, closeBombWeight, 0, CHASE.lastChip * chase);
     // With room to roll it into the in-goal, pin them there when protecting a lead.
-    const bias = toLine <= 16 && this.points[h.side] > this.points[other(h.side)]
+    const bias = LAST_TACKLE.on > 0 && toLine <= 16 && this.points[h.side] > this.points[other(h.side)]
       ? { ...plan.kickBias, grubber: (plan.kickBias.grubber ?? 1) * LAST_TACKLE.repeatGrubber }
       : plan.kickBias;
     return chooseKick(toLine, this.rng.next(), bias, closeBombWeight, longBonus);
