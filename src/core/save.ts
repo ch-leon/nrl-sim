@@ -863,7 +863,11 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
         store.keepCorrupt(original, slot);
     }
     const payload = options.payload ?? JSON.stringify(state);
-    if (options.skipIdentical && !matching?.preserve && original === payload) return true;
+    if (options.skipIdentical && !matching?.preserve && original === payload) {
+      // The career can be durable even if the separate reward write previously failed.
+      if (state.roguelite) reconcileRogueliteProfile(state, store.storage);
+      return true;
+    }
     if (original !== null && (matching?.classic ?? isClassicSave(original)) && original !== payload) {
       if (nativeClassicProtectionRequired() && !archivePermissionMatches(options.classicArchive, store, slot))
         throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
@@ -1859,21 +1863,21 @@ export function enableAutosave(page: PageEvents = {
   ...(typeof window !== 'undefined' ? { win: window } : {}),
 }): () => void {
   slotImported = false;
-  const persist = (): void => save(getState());
-  // A sidecar-protected League settlement may already have written the exact
-  // post-tick bytes. Avoid its second storage write and metadata revision.
-  const offWeek = bus.on('week:advanced', () => saveActiveSlot(getState(), true));
+  // A protected settlement may already have saved the week. Phones can also send
+  // both hidden and pagehide. Check ownership before skipping identical bytes.
+  const saveIfDifferent = (): void => saveActiveSlot(getState(), true);
+  const offWeek = bus.on('week:advanced', saveIfDifferent);
   // A held week (the live match, the rival round) is never written, so a change made since the
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
-  registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) persist(); }, { trials: true });
-  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') persist(); };
+  registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) save(getState()); }, { trials: true });
+  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') saveIfDifferent(); };
   page.doc?.addEventListener('visibilitychange', onVisibility);
-  page.win?.addEventListener('pagehide', persist);
+  page.win?.addEventListener('pagehide', saveIfDifferent);
   return () => {
     offWeek();
     unregisterTickHook(WEEK_START_HOOK);
     page.doc?.removeEventListener('visibilitychange', onVisibility);
-    page.win?.removeEventListener('pagehide', persist);
+    page.win?.removeEventListener('pagehide', saveIfDifferent);
   };
 }
