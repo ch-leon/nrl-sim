@@ -9,7 +9,8 @@ import { traitLevel } from '../../src/data/traits';
 import { cardById } from '../../src/data/events';
 import { renewedAgreement } from '../../src/systems/cap';
 import { renewEarly } from '../../src/systems/contracts';
-import { chooseEvent, rivalStars } from '../../src/systems/events';
+import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
+import { chooseEvent, plantPending, rivalStars } from '../../src/systems/events';
 import { autoPick, commitLineup, effectiveRating, placeAt, positionFit, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -24,7 +25,7 @@ import { miniMissionBooking, settleMiniMissions } from '../../src/systems/miniMi
 import { boosterMatch, boosterTargets } from '../../src/systems/matchBoosters';
 import { playerRivalContext } from '../../src/systems/rivalRound';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
-import { trainedSquad } from '../../src/systems/training';
+import { awardAppearanceXp, trainedSquad } from '../../src/systems/training';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { accept, active, draw, event, focusStrength, game, hunter, hunterId, mick, mickId, nextGame, opening, quote, reload, start } from '../helpers/miniMissionConversion';
@@ -165,6 +166,34 @@ describe('Make me a prop (#1360)', () => {
     expect(miniMissionRisk(walkover,true)).toBeUndefined();
     expect(miniMissionRisk(s,false)?.text).toMatch(/Strength.*\+4 → \+3/);
     game();
+    expect(active().reward).toContain('+3 Strength');
+  });
+
+  it('includes training from an expiring default only when it reduces the reward this week', async () => {
+    await draw();
+    accept();
+    expect(plantPending('preseasonCamp')).toBe(true);
+    const initial = focusStrength(0);
+    const trained = trainedSquad(initial,new Set()).find(p => p.id === hunterId())!;
+    expect(miniMissionRisk(focusStrength(0,99-trained.xp!),true)).toBeUndefined();
+    playSlot();
+    focusStrength(0);
+    playSlot();
+    expect(getState().week).toBe(4);
+    expect(miniMissionRisk(getState(),true)).toBeUndefined();
+    // The W4 fixture awards a bench appearance before the default. Together
+    // with training this leaves him one XP short until the paddock session.
+    expect(active().people[0].position).toBe('bench');
+    const s = focusStrength(0,99-awardAppearanceXp(trained,false,[],'strength',true).xp!);
+    expect(miniMissionRisk({...s,eventDeck:{...s.eventDeck,pending:[]}},false)).toBeUndefined();
+    expect(miniMissionRisk(s,false)?.text).toMatch(/default.*Hunter Vaitohi.*Strength bonus.*\+4 → \+3/i);
+    const acknowledged = new Set(closingEventOpportunities(s,1).map(e => e.key));
+    const result = await advanceUntil({kind:'weeks',weeks:1},async () => {},acknowledged);
+    expect(result).toMatchObject({weeksPlayed:0,stop:{kind:'mini-mission'}});
+    expect(playSlot()).toBe(true);
+    const saved = reload();
+    expect(hunter(saved).stats.strength).toBe(hunter(s).stats.strength+1);
+    expect(saved.eventDeck.pending.some(e => e.cardId === 'preseasonCamp')).toBe(false);
     expect(active().reward).toContain('+3 Strength');
   });
 

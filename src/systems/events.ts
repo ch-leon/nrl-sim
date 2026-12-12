@@ -504,6 +504,33 @@ function trainingAttendees(state: GameState, group: 'squad' | 'under21'): Player
   return fitSquad(state).filter(player => group === 'squad' || player.age <= 21);
 }
 
+// Choice quotes and settlement train exactly the same eligible players.
+function trainingSession(s: GameState, effect: Extract<EventEffect,{kind:'trainingXp'}>) {
+  const attendees = new Set(trainingAttendees(s,effect.group).map(p => p.id));
+  const options = { clubFocus:s.training.focus, mode:levelPointSpendMode(spendsPointsMyself(s)) };
+  return (p: Player) => attendees.has(p.id) ? applyAssignmentAward(p,effect.amount,options).player : p;
+}
+
+export function trainingFromChoice(s: GameState, player: Player, effects: readonly EventEffect[]) {
+  return effects.reduce((p,e) => e.kind === 'trainingXp' ? trainingSession(s,e)(p) : p,player);
+}
+
+// The normal events hook runs after recovery, match XP and served suspensions.
+// Project only certain training awards due now. Never resolve a card or roll.
+export function trainingFromDefaults(s: GameState, player: Player) {
+  const now = elapsedInterval(s);
+  const due = s.eventDeck.pending.flatMap(event => {
+    if (event.expiresAt > now || !eventAvailable(s,event)) return [];
+    const card = cardById(event.cardId);
+    const effects = card?.choices[card.defaultChoice]?.effects;
+    return effects?.some(e => e.kind === 'trainingXp') ? [{event,effects}] : [];
+  });
+  if (!due.length) return player;
+  const projected = tickSuspensions({...s,squad:s.squad.map(p => p.id === player.id ? player : p)});
+  return due.reduce((p,{event,effects}) => eventChoiceProblem(projected,event,effects)
+    ? p : trainingFromChoice(projected,p,effects),player);
+}
+
 /** Conditions can change between the draw and an answer. Check before any effects or rolls. */
 export function eventChoiceProblem(state: GameState, event: PendingEvent, effects: readonly EventEffect[]): string | undefined {
   if (effects.some(effect => effect.kind === 'signSubject')) {
@@ -563,12 +590,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         break;
       case 'playerMorale': updateSubject((p) => ({ ...p, morale: clampMorale(p.morale + e.amount) })); break;
       case 'playerWage': updateSubject((p) => ({ ...p, wage: Math.round(p.wage * (1 + e.pct)) })); break;
-      case 'trainingXp': {
-        const attendees = new Set(trainingAttendees(s, e.group).map(p => p.id));
-        const options = { clubFocus: s.training.focus, mode: levelPointSpendMode(spendsPointsMyself(s)) };
-        s = { ...s, squad: s.squad.map(p => attendees.has(p.id) ? applyAssignmentAward(p, e.amount, options).player : p) };
-        break;
-      }
+      case 'trainingXp': s = { ...s, squad:s.squad.map(trainingSession(s,e)) }; break;
       case 'playerTrait':
         failed ??= lessonConflict(s,ctx.subjectId,e.trait);
         if (failed) break;

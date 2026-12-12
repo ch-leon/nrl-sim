@@ -2,8 +2,10 @@
 // Use the same per-stat room for the invitation, forecast and settlement.
 import type { GameState, Player, PlayerStats } from '../../core/state';
 import { MINI_MISSIONS } from '../../data/miniMissions';
+import type { EventEffect } from '../../data/events';
 import { isChampionsSeries } from '../../data/championsSeries';
 import { currentCalendarFixtures } from '../competitionCalendar';
+import { trainingFromChoice, trainingFromDefaults } from '../events';
 import { isFieldable } from '../lineup';
 import { awardAppearanceXp, spendsPointsMyself, xpBonusFacilities } from '../training';
 import type { MiniMissionSelection } from './selection';
@@ -41,21 +43,45 @@ function appearanceXpDue(s: GameState) {
   return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.minSquad;
 }
 
-// Use the same post-training squad as the line-up projection, including
-// on byes. Match XP also applies on dates when the lesson itself is paused.
-export function automaticSpendWarning(s: GameState, selection: MiniMissionSelection) {
-  const t = s.miniMissions.active?.terms;
-  const gains = t && miniMissionVariant(t.kind)?.statGains;
-  if (!t || !gains || spendsPointsMyself(s)) return;
-  const p = s.squad.find(player => player.id === t.people[0]?.id);
-  if (!p) return;
-  const trained = selection.squad.find(player => player.id === p.id)!;
-  const starter = selection.starters.includes(p.id);
-  const after = (starter || selection.bench.includes(p.id)) && appearanceXpDue(s)
-    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false) : trained;
+function bonusChanges(p: Player, after: Player, gains: Partial<PlayerStats>) {
   const changes = (Object.keys(gains) as (keyof PlayerStats)[]).flatMap(stat => {
     const change = gainChange(p,stat,gains[stat]!,after.stats[stat]);
     return change ? [`${change.label} bonus ${change.amounts}`] : [];
   });
   return changes.join(' · ');
+}
+
+function automaticGains(s: GameState) {
+  const t = s.miniMissions?.active?.terms;
+  const gains = t && miniMissionVariant(t.kind)?.statGains;
+  if (!t || !gains || spendsPointsMyself(s)) return;
+  const p = s.squad.find(player => player.id === t.people[0]?.id);
+  return p && {p,gains};
+}
+
+export function choiceSpendWarning(s: GameState, effects: readonly EventEffect[]) {
+  if (!effects.some(e => e.kind === 'trainingXp')) return;
+  const active = automaticGains(s);
+  if (!active) return;
+  const {p,gains} = active;
+  const changes = bonusChanges(p,trainingFromChoice(s,p,effects),gains);
+  if (!changes) return;
+  return `Auto-spend · ${p.name}’s ${changes}.`;
+}
+
+// Use the same post-training squad as the line-up projection, including
+// on byes. Match XP also applies on dates when the lesson itself is paused.
+export function automaticSpendWarning(s: GameState, selection: MiniMissionSelection) {
+  const active = automaticGains(s);
+  if (!active) return;
+  const {p,gains} = active;
+  const trained = selection.squad.find(player => player.id === p.id)!;
+  const starter = selection.starters.includes(p.id);
+  const after = (starter || selection.bench.includes(p.id)) && appearanceXpDue(s)
+    ? awardAppearanceXp(trained,starter,xpBonusFacilities(s),s.training.focus,false) : trained;
+  const withDefaults = trainingFromDefaults(s,after);
+  const changes = bonusChanges(p,withDefaults,gains);
+  if (!changes) return;
+  const defaultCosts = withDefaults !== after && changes !== bonusChanges(p,after,gains);
+  return {changes,label:defaultCosts ? 'Auto-spend with default' : 'Auto-spend'};
 }

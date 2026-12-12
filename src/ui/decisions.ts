@@ -38,6 +38,7 @@ import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { openEvents, remindClosingEvents } from './eventOpportunities';
+import { choiceSpendWarning } from '../systems/miniMissions/headroom';
 import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { missionHeldProblem } from '../systems/missionCommit';
 import { openLineupScreen } from './screens/lineup';
@@ -51,6 +52,7 @@ export interface DecisionChoiceView {
   label: string;
   /** What surely happens ('' when the choice is only a gamble). */
   sure: string;
+  spendWarning?: string;
   /** Each chance, e.g. "25% risk: a 2-3 week ban, −$2,500" (#346). */
   risks: string[];
   price: CardPrice;
@@ -134,10 +136,12 @@ export function decisionViews(state: GameState): DecisionView[] {
             ? { kind: 'cash', ...cashRate }
             : { kind: cashRisk ? 'noUpfront' : 'free' };
         const problem = eventChoiceProblem(state, ev, c.effects);
+        const spendWarning = !problem && !waiting && choiceSpendWarning(state,c.effects);
         const conditional = c.effects.length > 0 && c.effects.every(e => e.kind === 'modifier' && e.trigger !== 'weekly');
         return {
           index, label: c.label, sure: signs ? contract ?? 'Transfer the existing deal' : sure,
           risks, price, isDefault: index === card.defaultChoice,
+          ...(spendWarning ? { spendWarning } : {}),
           ...(conditional ? { conditional } : {}), ...(problem ? { problem } : {}),
         };
       }),
@@ -269,6 +273,7 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   }
   for (const c of view.choices) {
     const facts: CardFact[][] = [];
+    if (c.spendWarning) facts.push([{kind:'pill',text:c.spendWarning,tone:'caution'}]);
     const effect = c.sure && (c.conditional ? c.sure : c.sure === 'no effect' ? 'No change' : `Sure: ${c.sure}`);
     if (effect) facts.push([{
       kind: 'pill', text: effect, tone: c.risks.length ? 'positive' : 'plain',
@@ -283,11 +288,20 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
       ...(c.problem ? { availability: { kind: 'refused', reason: c.problem } } : {}),
       description: [
         c.isDefault ? 'Default' : '',
+        c.spendWarning,
         effect,
         ...c.risks,
         view.waiting ? deadlineText(view) : '',
       ].filter(Boolean).join('. '),
-    }, { onSelect: () => { if (!view.waiting && !c.problem) onChoose(view.id, c.index); } });
+    }, { onSelect: () => {
+      if (view.waiting || c.problem) return;
+      if (refresh && (c.spendWarning || getState().miniMissions?.active?.terms.kind === 'rivalUnsettled')) {
+        const fresh = decisionViews(getState()).find(v => v.id === view.id)?.choices[c.index];
+        if (fresh?.spendWarning !== c.spendWarning) { refresh(); return; }
+      }
+      onChoose(view.id, c.index);
+    } });
+    if (c.spendWarning) b.setAttribute('data-mini-decision-spend','');
     b.classList.add('nrl-event-choice');
     b.setAttribute('data-event-choice', String(c.index));
     b.removeAttribute('aria-pressed');

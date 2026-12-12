@@ -3,6 +3,8 @@ import { advanceUntil } from '../../src/core/advance';
 import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
+import { plantPending } from '../../src/systems/events';
+import { trainedSquad } from '../../src/systems/training';
 import { resolveLineup } from '../../src/systems/lineup';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import * as reads from '../../src/ui/matchupRead';
@@ -229,4 +231,67 @@ it('combines the missed start and automatic spend in a single review with Fix li
   await vi.waitFor(() => expect(q('[data-mini-edit]')).toBeTruthy());
   expect(play).not.toHaveBeenCalled();
   expect(hunter().xp).toBe(99);
+});
+
+it.each([['preseasonCamp',0,7000],['preseasonCamp',1,0],['veteranMentor',0,3000]] as const)(
+  'quotes automatic spending before %s reply %i and keeps its price and training', async (card,index,price) => {
+    await draw();
+    accept();
+    const s = focusStrength();
+    if (card === 'veteranMentor') setState({squad:s.squad.map(p =>
+      p.id === hunterId() ? {...p,age:21} : p.id === mickId() ? {...p,age:32} : p)});
+    expect(plantPending(card)).toBe(true);
+    openDecisions();
+    const choice = q(`[data-event-choice="${index}"]`)!;
+    expect(choice.words()).toMatch(/Hunter Vaitohi.*Strength bonus.*\+4 → \+3/);
+    expect(choice.attrs['aria-description']).toMatch(/Strength bonus.*\+4 → \+3/);
+    if (card === 'veteranMentor') expect(q('[data-event-choice="1"]')!.words()).not.toContain('Strength bonus');
+    expect(hunter().unspentPoints).toBe(1);
+    choice.click();
+    expect(hunter().unspentPoints).toBe(0);
+    expect(getState().money).toBe(s.money-price);
+    expect(active().reward).toContain('+3 Strength');
+    expect(getState().eventDeck.pending.some(e => e.cardId === card)).toBe(false);
+  });
+
+it('checks each award against the level boundary and the current training group', async () => {
+  await draw();
+  accept();
+  const initial = focusStrength(0);
+  const weekly = trainedSquad(initial,new Set()).find(p => p.id === hunterId())!.xp!;
+  focusStrength(0,100-weekly);
+  expect(plantPending('preseasonCamp')).toBe(true);
+  const s = getState();
+  const changes = (state = getState()) => decisionViews(state)[0].choices.map(c => !!c.spendWarning);
+  expect(changes()).toEqual([true,false]);
+  expect(changes({...s,money:0})).toEqual([false,false]);
+  expect(changes({...s,settings:{...s.settings,spendPointsMyself:true}})).toEqual([false,false]);
+  expect(changes({...s,miniMissions:{...s.miniMissions,active:null}})).toEqual([false,false]);
+  for (const patch of [{injuredWeeks:1},{suspendedWeeks:1},{junior:true}]) {
+    expect(changes({...s,squad:s.squad.map(p => p.id === hunterId() ? {...p,...patch} : p)})).toEqual([false,false]);
+  }
+  setState({squad:s.squad.map(p => p.id === hunterId() ? {...p,age:22,unspentPoints:1}
+    : p.id === mickId() ? {...p,age:32} : p)});
+  expect(plantPending('veteranMentor')).toBe(true);
+  expect(changes()).toEqual([false,false]);
+});
+
+it('rechecks a newly costly training choice before accepting the ordinary answer', async () => {
+  await draw();
+  accept();
+  const s = focusStrength();
+  setState({settings:{...s.settings,spendPointsMyself:true}});
+  expect(plantPending('preseasonCamp')).toBe(true);
+  openDecisions();
+  const original = q('[data-event-choice="0"]')!;
+  expect(original.words()).not.toContain('Strength bonus');
+  setState({settings:s.settings});
+  original.click();
+  expect(hunter().unspentPoints).toBe(1);
+  expect(getState().money).toBe(s.money);
+  const refreshed = q('[data-event-choice="0"]')!;
+  expect(refreshed.words()).toContain('Strength bonus');
+  refreshed.click();
+  expect(getState().money).toBe(s.money-7000);
+  expect(active().reward).toContain('+3 Strength');
 });

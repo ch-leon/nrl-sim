@@ -25,7 +25,8 @@ export function miniMissionRisk(s: GameState, bulk: boolean) {
     : `This uses the last spare game. ${who} must start every game left.`;
   const instruction = v.stage === 'beside' ? `First step only · ${v.instruction}`
     : spending && v.stage === 'prop' ? 'Start him at prop' : v.instruction;
-  const points = spending && (lineup ? `Auto-spend · ${spending}.` : `Auto-spend this week · ${recruit.name}’s ${spending}.`);
+  const points = spending && (lineup ? `${spending.label} · ${spending.changes}.`
+    : `${spending.label} this week · ${recruit.name}’s ${spending.changes}.`);
   const text = [lineup && `${subject.name} is ${where}. ${consequence}`, points].filter(Boolean).join(' ');
   const fix = [lineup && instruction, spending && (lineup ? 'Settings → Spend points myself' : 'Turn on Spend points myself in Settings.')].filter(Boolean).join(' · ');
   const key = JSON.stringify([runKey, today?.competitionId, today?.fixtureId, s.week, s.lineup, v.selectionKey,
