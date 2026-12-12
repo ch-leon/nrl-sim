@@ -6,6 +6,9 @@ type Action = () => void;
 let officeBack: Action | null = null;
 let matchBack: Action | null = null;
 let sync: Action | undefined;
+// Layers that dom.ts does not track: a review nested inside a dialog, or a
+// dialog that Back must not close. Each lives while its element is attached.
+const layers: { owner: Element; action: Action }[] = [];
 
 // Replacing a sheet can close and reopen the slot in the same turn.
 function changed(): void {
@@ -22,7 +25,26 @@ export function setMatchBack(action: Action | null): void {
   changed();
 }
 
+/**
+ * Give Back a custom action while the owner element stays in the page. The newest
+ * attached layer wins. Pass a no-op to keep a dialog that must not be dismissed.
+ */
+export function setBackLayer(owner: Element, action: Action): void {
+  layers.push({ owner, action });
+  changed();
+}
+
+function topLayer(): Action | null {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    if (layers[i]!.owner.isConnected) return layers[i]!.action;
+    layers.splice(i, 1);
+  }
+  return null;
+}
+
 function topAction(): Action | null {
+  const layer = topLayer();
+  if (layer) return layer;
   if (dialogOpen()) return closeModal;
   if (activeScreen()) return closeScreen;
   return officeBack ?? matchBack;
