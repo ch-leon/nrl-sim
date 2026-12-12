@@ -48,8 +48,6 @@ import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { revealSeasonMoment } from '../seasonCelebration';
 
-export { shortName };
-
 /** The mark after a bonus-zone try's minute (#423). */
 export const BONUS_TRY_MARK = '(bonus)';
 
