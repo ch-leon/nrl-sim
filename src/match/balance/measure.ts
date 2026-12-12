@@ -224,7 +224,7 @@ export interface CellResult {
   minutes: number;
   counts: Record<CountKey, Stat>;
   /** Raw totals for each seed and fixture orientation. */
-  matchSamples?: ({ seed: number; flipped: boolean } & Pick<Record<CountKey, number>, 'cleanBreaks' | 'lineBreaks' | 'tries' | 'points'> & BreakRunCounts)[];
+  matchSamples?: ({ seed: number; flipped: boolean } & Pick<Record<CountKey, number>, 'cleanBreaks' | 'lineBreaks' | 'tries' | 'points'> & BreakRunCounts & Record<FlowKey, number> & { homeMargin: number; offloads: number })[];
   /** Mean wrestle length, seconds. */
   wrestleSecs: number;
   /** Home side's share of matches won / drawn on points, in the matchup as written. */
@@ -829,27 +829,23 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         sim.step();
         const tickEvents = sim.tickEvents;
         if (keepSamples || (!flip && tickEvents.length)) sim.observeBreaks(keepSamples);
-        // Swapped events feed tracked-side totals and paired samples.
-        if (flip) {
-          if ((track || keepSamples) && tickEvents.length) events.push(...tickEvents);
-          continue;
-        }
-        // Read the tick straight off the sim: building a snapshot every tick cost a third of the run.
         if (tickEvents.length) events.push(...tickEvents);
-        const outH = sim.binnedOf('home') > 0;
-        const outA = sim.binnedOf('away') > 0;
-        bins.tick(outH !== outA ? (outH ? 'home' : 'away') : null, sim.matchSeconds, tickEvents);
-        if (tickEvents.length) {
+        if (!flip || keepSamples) {
           for (const e of tickEvents) {
             const pts = pointsOf(e);
             if (pts > 0 && e.side) score.note(sim.matchSeconds, e.side, pts);
-            if (e.kind === 'line-break') {
-              const at = sim.halfSeconds;
-              if (at === null) continue;
-              if (at <= windowS) breakWindows.early++;
-              else if (at > halfS - windowS) breakWindows.late++;
-            }
           }
+        }
+        if (flip) continue;
+        const outH = sim.binnedOf('home') > 0;
+        const outA = sim.binnedOf('away') > 0;
+        bins.tick(outH !== outA ? (outH ? 'home' : 'away') : null, sim.matchSeconds, tickEvents);
+        for (const e of tickEvents) {
+          if (e.kind !== 'line-break') continue;
+          const at = sim.halfSeconds;
+          if (at === null) continue;
+          if (at <= windowS) breakWindows.early++;
+          else if (at > halfS - windowS) breakWindows.late++;
         }
         const view = { phase: sim.phaseKind, lastPlay: sim.lastTackleUp, attacking: sim.inPossession, holder: sim.holderIndex, x: () => sim.ballX };
         watch.tick(tickEvents, view);
@@ -946,7 +942,8 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       if (keepSamples) {
         const c = flip ? countEvents(events) : perSeed[perSeed.length - 1]!;
         matchSamples.push({ seed, flipped: flip, cleanBreaks: sim.cleanBreaks, lineBreaks: c.lineBreaks,
-          tries: c.tries, points: sim.points.home + sim.points.away, ...sim.breakRuns });
+          tries: c.tries, points: sim.points.home + sim.points.away, homeMargin: sim.points.home - sim.points.away,
+          offloads: c.offloads, ...score.result(), ...sim.breakRuns });
       }
       return { homePts: sim.points.home, awayPts: sim.points.away };
     };
