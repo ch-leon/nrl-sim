@@ -25,7 +25,7 @@ const RULES = `
   text-transform:uppercase; touch-action:manipulation; cursor:pointer; }
 .gf-stop button:first-child { background:${C.accent}; border-color:transparent; color:#070f20; }
 .gf-stop button:focus-visible { outline:2px solid white; outline-offset:2px; }
-.gf-stop button:active { transform:translateY(1px); }
+.gf-stop button:active:not(:disabled) { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
 @media (max-height:350px) {
   .gf-stop { padding:10px 16px; width:min(580px,95vw); }
   .gf-stop p { margin:.35em 0; } .gf-stop .gf-answers { margin-top:8px; }
