@@ -184,12 +184,16 @@ export class LocalSaveStore implements SyncSaveStore {
           throw new Error('The saved career changed during verification');
       } catch (error) {
         let sameMatch: boolean;
-        try {
-          sameMatch = matchIntact();
-          // Take a fresh reading after any intervening storage operation or callback.
-          // For a career-only readback fault, keep the original single-read recovery.
-          if (!written || parkedMatch !== undefined || observed === payload) observed = storage.getItem(key);
-        } catch { throw conflict(); }
+        try { sameMatch = matchIntact(); } catch { throw conflict(); }
+        // A match read or callback can have let another writer in. Recheck the
+        // career, except for the original single-read career-only recovery path.
+        if (!written || parkedMatch !== undefined || observed === payload) {
+          try { observed = storage.getItem(key); } catch {
+            // Preserve the original recovery for a successful write whose first
+            // readback threw. Never disregard a career we actually saw change.
+            if (!written || observed !== undefined || !sameMatch) throw conflict();
+          }
+        }
         if (observed === previous) throw error;
         if (observed === null || (observed !== undefined && observed !== payload && isCompleteJson(observed)))
           throw new SaveWriteConflictError('changed');
@@ -206,20 +210,31 @@ export class LocalSaveStore implements SyncSaveStore {
     if (parkedMatch === undefined) {
       writePayload();
     } else {
+      let staged = false;
       try {
         if (parkedMatch === null) storage.removeItem(matchKey);
         else storage.setItem(matchKey, parkedMatch);
         if (!matchIntact()) throw new Error('Parked match was not stored');
+        staged = true;
         writePayload();
       } catch (error) {
         if (error instanceof SaveWriteConflictError) throw error;
         try {
-          // The old match belongs only beside the old career, including after rollback.
-          if (previousMatch !== parkedMatch && matchIntact() && storage.getItem(key) === previous) {
+          const match = storage.getItem(matchKey);
+          // A newer pair can arrive before we even attempt the career write.
+          // Report the conflict so the old queued metadata goes away too.
+          if (storage.getItem(key) !== previous) throw new SaveWriteConflictError('changed');
+          if (match !== previousMatch) {
+            // An incomplete staging write is recoverable. Once staging succeeded,
+            // a different match belongs to another writer and must be left alone.
+            if (match !== parkedMatch && (staged || match === null || isCompleteJson(match))) throw conflict();
             if (previousMatch == null) storage.removeItem(matchKey);
             else storage.setItem(matchKey, previousMatch);
           }
-        } catch { throw conflict(); }
+        } catch (rollbackError) {
+          if (rollbackError instanceof SaveWriteConflictError) throw rollbackError;
+          throw conflict();
+        }
         throw error;
       }
     }
