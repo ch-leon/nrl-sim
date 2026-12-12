@@ -13,6 +13,9 @@ export async function measureEdgeRacePartInProcess(seedStart: number, seeds: num
     const worker = fork(viteNode, ['--mode', 'test', entry, '--', String(seedStart), String(seeds)], {
       execArgv: [],
       signal,
+      // Vite handles SIGTERM on the event loop, which is busy measuring the range.
+      // These one-shot children own no files or shared state to flush on abort.
+      killSignal: 'SIGKILL',
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
     const messages: unknown[] = [];
