@@ -71,7 +71,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
@@ -90,6 +94,7 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+- **League save checks.** A current League save gets one input validation pass on admission, with the same checks for damage, required repairs and weeks in progress. [#1435](https://github.com/ch-leon/nrl-sim/issues/1435)
 - **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Opening a career in two tabs.** If a career is already open, the second tab stays on the title screen. Close the first tab and retry, or play another career. This works in browsers with Web Locks when both tabs have the update. [Save storage](../specs/commercial-saves.md#same-slot-browser-coordination-1256) · [#1256](https://github.com/ch-leon/nrl-sim/issues/1256)
@@ -174,6 +179,8 @@ What's in the game, with the PR that added each.
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
+
+- **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
 
@@ -744,3 +751,4 @@ Newest first; merge dates in UTC.
 - On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
+- Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
