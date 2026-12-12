@@ -6,15 +6,17 @@ Can a coach recognise their halfback on the team sheet, watch him turn his back 
 
 The reference study is available separately. The lab comparison, match bookmark and equipment drawings are the first three jobs. The pitch treatment, portrait resolution and career rollout remain open decisions. This plan leaves the released game and saves unchanged.
 
-## Start three independent jobs
+## First three builds
 
-| First PR | What a reviewer should try | Keep separate |
+| Issue and PR | What a reviewer should try | Keep separate |
 | --- | --- | --- |
-| [#1400](https://github.com/ch-leon/nrl-sim/issues/1400) · Player comparison | Find the prop and winger in the same strip, then flip them and compare boots against the same line. | Art lab and still poses |
-| [#1406](https://github.com/ch-leon/nrl-sim/issues/1406) · Replay bookmark | Step from a pass through contact to the next receiver, then seek into the hold. | Existing match lab and view tests |
-| [#1426](https://github.com/ch-leon/nrl-sim/issues/1426) · Skill and equipment art | Identify twelve small symbols at game size, including in muted colour. | Reusable icon code and a review sheet |
+| [#1400](https://github.com/ch-leon/nrl-sim/issues/1400) · [PR #1448](https://github.com/ch-leon/nrl-sim/pull/1448) · Player comparison | Find the prop and winger in the same strip, then flip them and compare boots against the same line. | Art lab and still poses |
+| [#1406](https://github.com/ch-leon/nrl-sim/issues/1406) · [PR #1441](https://github.com/ch-leon/nrl-sim/pull/1441) · Replay bookmark | Step from a pass through contact to the next receiver, then seek into the hold. | Existing match lab and view tests |
+| [#1426](https://github.com/ch-leon/nrl-sim/issues/1426) · [PR #1443](https://github.com/ch-leon/nrl-sim/pull/1443) · Skill and equipment art | Identify twelve small symbols at game size, including in muted colour. | Reusable icon code and a review sheet |
 
-The three branches start from the same game revision. Once the appearance and kit issues land, the reference player can enter the live lab. Keep the artist handoff and the portrait comparison moving alongside it. A successful trial opens the remaining match animation work. The issue links below carry the live acceptance criteria and dependencies.
+The three branches started from [7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458). Once the appearance and kit issues land, the reference player can enter the live lab. Keep the artist handoff and the portrait comparison moving alongside it. A successful trial opens the remaining match animation work. The issue links below carry the live acceptance criteria and dependencies.
+
+Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** artifact. The images are in `chibi-lineup/` and `card-parts/skill-icons.png`. The match PR writes its 105 steps to `lab-replay/frames.json` in **e2e-webkit-match**. These files stay outside git.
 
 ## What the artist is drawing
 
