@@ -39,3 +39,5 @@ export const FIXED_GROUNDS_SAVE_VERSION = 61;
 
 /** First save format for head-to-head individual challenge rules. */
 export const HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION = 62;
+
+export const ECONOMY_SINKS_SAVE_VERSION = 63;
