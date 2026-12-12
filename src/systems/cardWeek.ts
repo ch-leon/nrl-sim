@@ -63,7 +63,7 @@ import { matchIncomeTier } from './matchIncome';
 import { cardPairingLines, traitPairingLine } from './cardPairings';
 import { traitMult } from './training';
 import { boosterMatch, boosterStatLine, boosterTargets, preparationPreview, type PreparationPreview } from './matchBoosters';
-import { cardStatChange, rogueliteStat } from './cardStatText';
+import { cardStatChange, displayedRating, rogueliteStat } from './cardStatText';
 import { specialRecruitDraw } from './specialRecruitment';
 import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
 import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
@@ -658,7 +658,7 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
     const floor = cardFloorMan(state.squad, card.player.position);
     const rating = overallRating(card.player);
     if (rating <= floor.rating)
-      return `${card.player.name} (${rating}) must beat ${floor.man?.name ?? 'your cover'} (${floor.rating} at ${card.player.position}). Hold for a squad change.`;
+      return `${card.player.name} (${displayedRating(rating)}) must beat ${floor.man?.name ?? 'your cover'} (${displayedRating(floor.rating)} at ${card.player.position}). Hold for a squad change.`;
   }
   const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
@@ -1282,14 +1282,14 @@ export interface CardFaceView extends CardFaceDetails {
 /**
  * "Your best five-eighth now: Jai Smith 41" and the card man's gap over him; or "Nobody
  * plays there now" with no gap (null), since the floor then comes from an unnamed man
- * at another position. Specialists show the exact comparison used at signing.
+ * at another position. Keep fractional ratings on specialist comparisons.
  */
 export function floorLine(squad: readonly Player[], position: Position, rating: number, exact = false): { line: string; gap: number | null } {
   const floor = cardFloorMan(squad, position);
-  const best = exact ? floor.rating : Math.round(floor.rating);
-  return floor.natural && floor.man
-    ? { line: `Your best ${position} now: ${floor.man.name} ${best}`, gap: rating - best }
-    : { line: 'Nobody plays there now', gap: null };
+  if (!floor.natural || !floor.man) return { line: 'Nobody plays there now', gap: null };
+  const best = exact ? displayedRating(floor.rating) : Math.round(floor.rating);
+  const gap = exact ? displayedRating(rating - floor.rating) : rating - best;
+  return { line: `Your best ${position} now: ${floor.man.name} ${best}`, gap };
 }
 
 /** The effect line on the face; the specific hire, recruit or play is also named. */
