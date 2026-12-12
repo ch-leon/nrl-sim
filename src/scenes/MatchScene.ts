@@ -1786,6 +1786,7 @@ export class MatchScene extends Phaser.Scene {
     if (this.planBtn) this.planBtn.hidden = true;
     const other = side === 'home' ? 'away' : 'home';
     const s = pb.score;
+    const halftimeFixture = head === 'Half-time' ? this.fixture : undefined;
     this.planCard = showPlanCard({
       head,
       score: `${s.home}–${s.away}`,
@@ -1802,12 +1803,17 @@ export class MatchScene extends Phaser.Scene {
       tactics: pb.planFor(side),
       roster: (side === 'home' ? this.home : this.away).roster,
       numbers: head === 'Half-time' ? halfTimeNumbers(pb.recordedEvents, (side === 'home' ? this.home : this.away).clubId, pb.planFor(side).attack) : undefined,
-      onPick: (t) => pb.setTactics(side, t),
+      onPick: (t) => {
+        const refusal = pb.setTactics(side, t);
+        if (halftimeFixture && refusal === null) bus.emit('match:halftime-plan', { fixture: halftimeFixture, action: 'changed' });
+        return refusal;
+      },
       onDone: () => {
         this.planCard = null;
         pb.release(true);
       },
     });
+    if (halftimeFixture) bus.emit('match:halftime-plan', { fixture: halftimeFixture, action: 'shown' });
   }
 
   private closePlan(): void {

@@ -68,7 +68,7 @@ describe('Skip while a worker is away', () => {
       expect(restore).not.toHaveBeenCalled();
       expect(pb.finished).toBe(true);
       expect(finished).toHaveBeenCalledOnce();
-      expect(finished).toHaveBeenCalledWith({ fixture, result });
+      expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
       for (const observer of [before, after]) expect(observer.mock.calls.map(([ev]) => ev)).toEqual(result.events);
     } finally {
       for (const remove of off) remove();
