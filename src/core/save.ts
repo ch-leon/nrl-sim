@@ -1,4 +1,4 @@
-import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay } from '../systems/parkedLeagueFixture';
+import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
 import { migrateObservedProtection } from '../systems/cap';
@@ -49,7 +49,7 @@ import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, reti
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
-import { browserStorage, inCareerNamespace, LocalSaveStore, type StorageLike } from './storage/local';
+import { browserStorage, inCareerNamespace, LocalSaveStore, SaveWriteConflictError, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
 import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
@@ -914,7 +914,11 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
         store.keepCorrupt(original, slot);
     }
     const payload = options.payload ?? JSON.stringify(state);
-    if (options.skipIdentical && !matching?.preserve && original === payload) return true;
+    if (options.skipIdentical && !matching?.preserve && original === payload) {
+      // The career can be durable even if the separate reward write previously failed.
+      if (state.roguelite) reconcileRogueliteProfile(state, store.storage);
+      return true;
+    }
     if (original !== null && (matching?.classic ?? isClassicSave(original)) && original !== payload) {
       if (nativeClassicProtectionRequired() && !archivePermissionMatches(options.classicArchive, store, slot))
         throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
@@ -928,6 +932,11 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
+    if (err instanceof SaveWriteConflictError) {
+      if (err.recovery !== 'changed') savesLocked = true;
+      bus.emit('ui:notify', { text: err.message, kind: 'danger' });
+      return false;
+    }
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
     return false;
   }
@@ -1230,7 +1239,9 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded:
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
   if (res.state.competitions?.individualChallenges?.length) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
-    if (inconsistentChallengeReplay(res.state,live))
+    // Another import can have staged a different club's match in this slot.
+    // Only the current fixture can conflict with this career's pending decision.
+    if (inconsistentChallengeReplay(res.state, live) && parkedLeagueFixture(res.state, live))
       return {status:'corrupt',outcome:'unrecoverable',message:CHALLENGE_REPLAY_PROBLEM};
   }
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && (careerNamespace() !== DEV_TEST_PREFIX || structuralPolicyProblem(res.state)))
@@ -1970,21 +1981,21 @@ export function enableAutosave(page: PageEvents = {
   ...(typeof window !== 'undefined' ? { win: window } : {}),
 }): () => void {
   slotImported = false;
-  const persist = (): void => save(getState());
-  // A sidecar-protected League settlement may already have written the exact
-  // post-tick bytes. Avoid its second storage write and metadata revision.
-  const offWeek = bus.on('week:advanced', () => saveActiveSlot(getState(), true));
+  // A protected settlement may already have saved the week. Phones can also send
+  // both hidden and pagehide. Check ownership before skipping identical bytes.
+  const saveIfDifferent = (): void => saveActiveSlot(getState(), true);
+  const offWeek = bus.on('week:advanced', saveIfDifferent);
   // A held week (the live match, the rival round) is never written, so a change made since the
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
-  registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) persist(); }, { trials: true });
-  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') persist(); };
+  registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) save(getState()); }, { trials: true });
+  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') saveIfDifferent(); };
   page.doc?.addEventListener('visibilitychange', onVisibility);
-  page.win?.addEventListener('pagehide', persist);
+  page.win?.addEventListener('pagehide', saveIfDifferent);
   return () => {
     offWeek();
     unregisterTickHook(WEEK_START_HOOK);
     page.doc?.removeEventListener('visibilitychange', onVisibility);
-    page.win?.removeEventListener('pagehide', persist);
+    page.win?.removeEventListener('pagehide', saveIfDifferent);
   };
 }
