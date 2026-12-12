@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { advanceUntil } from '../../src/core/advance';
+import { bus } from '../../src/core/events';
+import { pendingLeagueSaveProblem } from '../../src/core/save';
+import { slotKey } from '../../src/core/storageKeys';
+import { advanceWeek, weekHeld } from '../../src/core/time';
 import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceUntilAsked, askBeforeAdvance, decisionViews, openDecisions } from '../../src/ui/decisions';
@@ -8,7 +13,7 @@ import { miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
 import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
 import { playSlot } from '../helpers/clubLoopCareer';
 import { accept, active, cash, draw, event, ezra, reload, start } from '../helpers/miniMissionDiscovery';
-import { installCupTestHooks } from '../helpers/openCupCareer';
+import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
 installCupTestHooks();
@@ -125,4 +130,82 @@ it('reports how many starts are still needed as each chance is used or paused', 
   setState({squad:s.squad.map(p => p.id === ezra().id ? {...p,injuredWeeks:4}:p)});
   expect(active().blocked).toMatch(/injured/i);
   expect(miniMissionTime(active())).toMatch(/2 starts.*needed/);
+});
+
+
+async function unsavedBye() {
+  await draw();
+  accept();
+  playSlot();
+  const fail = vi.spyOn(localStorage,'setItem').mockImplementation((key,value) => {
+    if (key === slotKey(1)) throw Error('quota');
+    bytes.set(key,value);
+  });
+  playSlot();
+  expect(getState().week).toBe(11);
+  expect(pendingLeagueSaveProblem()).toBeTruthy();
+  return fail;
+}
+
+it.each(['play','fix','bulk'] as const)('retries a failed bye save before the irreversible warning (%s)', async action => {
+  const writes = await unsavedBye();
+  writes.mockRestore();
+  const settled = vi.fn();
+  bus.on('league:fixtures-settled',settled);
+  const play = vi.fn(() => playSlot());
+  const run = vi.fn<Parameters<typeof advanceUntilAsked>[1]>((target,ack,risk) =>
+    advanceUntil(target,async () => {},ack,undefined,risk));
+  if (action === 'bulk') advanceUntilAsked({kind:'weeks',weeks:1},run);
+  else askBeforeAdvance(1,play);
+  expect(q('[data-mini-warning]')!.words()).toMatch(/bench.*ends/i);
+  expect(pendingLeagueSaveProblem()).toBeNull();
+  expect(settled).toHaveBeenCalledOnce();
+  expect(JSON.parse(bytes.get(slotKey(1))!).week).toBe(11);
+  if (action === 'fix') {
+    q('[data-mini-fix]')!.click();
+    await vi.waitFor(() => expect(q('[data-mini-edit]')).toBeTruthy());
+    expect(getState().week).toBe(11);
+    expect(play).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    return;
+  }
+  q('[data-mini-continue]')!.click();
+  if (action === 'bulk') {
+    expect(run).toHaveBeenCalledOnce();
+    expect(await run.mock.results[0]!.value).toMatchObject({weeksPlayed:1});
+  } else expect(play).toHaveBeenCalledOnce();
+  expect(reload().miniMissions.results[0]).toMatchObject({phase:'ended',won:0,used:2});
+});
+
+it('keeps a persistent save failure visible and asks again after recovery without accepting a missed start', async () => {
+  const writes = await unsavedBye();
+  const before = bytes.get(slotKey(1));
+  const play = vi.fn();
+  askBeforeAdvance(1,play);
+  expect(q('[data-mini-save-retry]')?.words()).toMatch(/could not be saved.*Retry save/i);
+  q('[data-confirm="yes"]')!.click();
+  expect(q('[data-mini-save-retry]')).toBeTruthy();
+  expect(bytes.get(slotKey(1))).toBe(before);
+  expect(play).not.toHaveBeenCalled();
+  writes.mockRestore();
+  q('[data-confirm="yes"]')!.click();
+  expect(pendingLeagueSaveProblem()).toBeNull();
+  expect(q('[data-mini-warning]')?.words()).toMatch(/bench.*ends/i);
+  expect(play).not.toHaveBeenCalled();
+});
+
+it('does not release a match already in progress through either warning action', async () => {
+  const writes = await unsavedBye();
+  writes.mockRestore();
+  const play = vi.fn();
+  askBeforeAdvance(1,play);
+  const go = q('[data-mini-continue]')!;
+  const fix = q('[data-mini-fix]')!;
+  advanceWeek();
+  expect(weekHeld()).toBe(true);
+  go.click();
+  fix.click();
+  expect(weekHeld()).toBe(true);
+  expect(play).not.toHaveBeenCalled();
+  expect(q('[data-mini-edit]')).toBeNull();
 });

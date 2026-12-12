@@ -15,6 +15,7 @@
 
 import { coachLine, EVENT_COMMENTS } from './coachVoice';
 import { bus } from '../core/events';
+import { retryPendingAdvanceSave } from '../core/save';
 import { getState, type GameState, type PendingEvent } from '../core/state';
 import type { AdvanceRun } from '../core/advance';
 import { remainingTarget, targetSpan, type AdvanceTarget } from '../core/advanceRules';
@@ -337,6 +338,25 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const closing = blocked ? [] : closingEventOpportunities(source,span,acknowledged);
   const confirmed = () => new Set([...acknowledged, ...closing.map(e => e.key)]);
   const recheck = () => askBeforeAdvance(span,proceed,acknowledged,bulk);
+  // A failed settlement owns the previous match until its exact bytes are
+  // durable. Use Advance's retry, including its stop at a first Series win.
+  const ready = () => {
+    const problem = missionHeldProblem();
+    if (!problem) return true;
+    if (problem.reason === 'held') return false;
+    const stop = retryPendingAdvanceSave();
+    if (!owns() || source !== getState() || stop?.kind === 'career-complete') return false;
+    if (stop) {
+      const retry = confirmDialog({title:'Save the completed week', line:stop.text, cancel:'Back', confirm:'Retry save',
+        onConfirm:() => { if (owns() && source === getState()) recheck(); }});
+      retry.setAttribute('data-mini-save-retry','');
+      return false;
+    }
+    const remaining = missionHeldProblem();
+    if (remaining?.reason === 'storage') bus.emit('ui:notify',{kind:'danger',text:remaining.message});
+    return !remaining;
+  };
+  if (risk && !ready()) return;
   if (closing.length && !risk) {
     remindClosingEvents(closing, () => askBeforeAdvance(span,proceed,confirmed(),bulk));
     return;
@@ -368,28 +388,28 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     more.push(events);
   }
   const labels = risk ? [bulk ? 'Continue once' : 'Play anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
-  const go = button(labels, () => {
-    if (!go.isConnected) return;
+  const reviewed = (action: HTMLElement) => {
+    if (!action.isConnected) return false;
     closeModal();
-    if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return;
+    if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return false;
     const fresh = miniMissionRisk(getState(),bulk);
     if (source !== getState() || risk?.key !== fresh?.key) {
       if (fresh) recheck();
-      return;
+      return false;
     }
-    if (risk) {
-      if (!missionHeldProblem()) proceed(confirmed(),risk);
-    } else proceed(acknowledged);
+    return !risk || ready();
+  };
+  const go = button(labels, () => {
+    if (!reviewed(go)) return;
+    if (risk) proceed(confirmed(),risk);
+    else proceed(acknowledged);
   }, {class:'nrl-ask-proceed nrl-btn-outline'});
   go.setAttribute('data-ask-proceed','');
   const actions = el('div',{class:'nrl-decisions-actions'},go,...more);
   if (risk) {
     go.setAttribute('data-mini-continue','');
     const fix = button('Fix line-up', () => {
-      if (!fix.isConnected) return;
-      closeModal();
-      if (owns() && !missionHeldProblem() && getState().miniMissions.active?.terms.runKey === risk.runKey)
-        openLineupScreen({runKey:risk.runKey});
+      if (reviewed(fix)) openLineupScreen({runKey:risk.runKey});
     }, {class:'nrl-btn-primary'});
     fix.setAttribute('data-mini-fix','');
     actions.append(fix);
