@@ -7,7 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The first two phases cover recovery and the Reapers team sheet. Next come a live final including [#329](https://github.com/ch-leon/nrl-sim/issues/329), the Local club and a phone playtest. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
+- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The Reapers week and live final now lead to Mick’s Local League offer. The first day at the new club and a phone playtest come next. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
