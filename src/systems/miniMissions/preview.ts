@@ -2,6 +2,7 @@
 import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
 import { cardById } from '../../data/events';
+import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { MINI_MISSIONS, type MiniMissionTerms } from '../../data/miniMissions';
 import { overallRating } from '../../data/player';
 import { commitment, publishedCap } from '../cap';
@@ -37,13 +38,17 @@ function acceptDecision(s: GameState, t: MiniMissionTerms, variant: MiniMissionV
   return applied;
 }
 
-export function quoteMiniMission(s: GameState, eventId: string, option = 0) {
+export function quoteMiniMission(s: GameState, eventId: string, choice: number | MiniMissionTerms = 0) {
   if (!open(s)) return refuse('closed', 'The season is closed.');
   const invitation = s.miniMissions.invitation;
   const event = s.eventDeck.pending.find(p => p.id === eventId);
   if (!invitation || invitation.terms.eventId !== eventId || !event || !eventAvailable(s, event)
     || event.expiresAt < elapsedInterval(s) || !validMiniMissions(s)) return refuse('not-offered', 'This invitation has closed.');
   const options = [invitation.terms, ...(invitation.alternatives ?? [])];
+  // A departure can remove an earlier option. Confirm follows the frozen
+  // people and terms even when somebody else now occupies the old index.
+  const key = typeof choice === 'number' ? null : canonicalLeagueJson(choice);
+  const option = typeof choice === 'number' ? choice : options.findIndex(t => canonicalLeagueJson(t) === key);
   const terms = options[option];
   const variant = miniMissionVariant(invitation.terms.kind);
   if (!terms || !variant) return refuse('unavailable', 'This choice is unavailable.');

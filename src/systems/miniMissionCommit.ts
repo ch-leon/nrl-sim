@@ -55,7 +55,7 @@ export function confirmMiniMission(preview: Preview): Confirmation {
   if (!owner || owner.installation !== stateInstallation() || owner.slot !== getActiveSlot() || owner.namespace !== careerNamespace())
     return { ok: false, reason: 'stale', message: 'Reopen this decision in the current career.' };
   const s = getState();
-  const fresh = preview.action === 'start' ? quoteMiniMission(s, preview.eventId, preview.option)
+  const fresh = preview.action === 'start' ? quoteMiniMission(s, preview.eventId, preview.terms)
     : quoteMiniMissionAbandon(s, preview.run.terms.runKey);
   if (!fresh.ok) return fresh;
   if (owner.source !== s || owner.quote !== fingerprint(s, fresh.preview) || owner.quote !== fingerprint(s, preview)) {

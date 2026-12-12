@@ -249,6 +249,24 @@ describe('one candidate snapshot', () => {
     expect(captureMiniMissionPreview(other.eventId,1).ok).toBe(false);
   });
 
+  it('requotes the same pupil at his new index and never picks a replacement for a departed pupil', async () => {
+    const s = await offered('veteranMentor');
+    const departing = capture(0);
+    const survivor = capture(1);
+    expect(releasePlayer(s, s.squad[1].id).ok).toBe(true);
+    const after = getState();
+    const refreshed = confirmMiniMission(survivor);
+    expect(refreshed).toMatchObject({ ok: false, reason: 'changed', preview: { option: 0, terms: survivor.terms } });
+    expect(confirmMiniMission(departing)).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(getState()).toBe(after);
+    expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
+    if (refreshed.ok || refreshed.reason !== 'changed') throw Error('Expected a fresh quote');
+    expect(confirmMiniMission(refreshed.preview).ok).toBe(true);
+    const saved = reload();
+    expect(saved.miniMissions.active?.terms).toEqual(survivor.terms);
+    expect(saved.money).toBe(after.money - survivor.cost);
+  });
+
   it('keeps the original options, a second pending card and just the chosen terms on reload', async () => {
     const s = await offered('preseasonCamp');
     const first = invitation(s);
