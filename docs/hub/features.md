@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
