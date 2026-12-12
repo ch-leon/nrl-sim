@@ -1,5 +1,6 @@
 import { applyClubExpense, clubExpenseOptions, type ExpenseOption } from './clubExpenses';
 import { applyPartnerDrill, NO_DRILL_PAIR, partnerDrillPairs, type DrillPair } from './partnerDrills';
+import { recruitMemory } from '../core/rogueliteMemories';
 import { recoverWeeklyFatigue } from './weeklyFatigue';
 import { AU_PACK } from '../content';
 import { UK_NAMES } from '../content/ukNames';
@@ -1259,6 +1260,7 @@ export interface CardFaceView extends CardFaceDetails {
   pairingLines?: string[];
   specialist?: ReturnType<typeof specialistPreview>;
   preparation?: PreparationPreview;
+  recruitMemory?: string;
   /** A player card's man (and the dilemma's). */
   player?: Pick<Player, 'id' | 'appearanceKey' | 'name' | 'position' | 'age'> & {
     overall: number; rating: number; salary: number; replacesName?: string; releaseCost?: number;
@@ -1428,6 +1430,10 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     if (specialist) {
       view.specialist = specialistPreview(specialist, player);
       view.hint = view.specialist.role;
+    }
+    if (!here && state.roguelite) {
+      const memory = recruitMemory(state, card.player);
+      if (memory) view.recruitMemory = memory;
     }
     const { id, appearanceKey, name, position, age } = player;
     const overall = overallRating(player);

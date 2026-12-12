@@ -28,6 +28,7 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
 import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
 import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
+import { saveFinalStarters } from './rogueliteMemories';
 import { reconcileRogueliteProfile } from './rogueliteProfile';
 import { divisionForClub } from '../data/competitionDivisions';
 import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules';
@@ -942,7 +943,10 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (options.current && !options.current()) return false;
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
     setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
-    if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
+    if (state.roguelite && store.read(slot) === payload) {
+      reconcileRogueliteProfile(state, store.storage);
+      if (slot === activeSlot && !replacing) saveFinalStarters(state, store.storage);
+    }
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
     if (err instanceof SaveWriteConflictError) {
@@ -1086,8 +1090,10 @@ function persistIfChanged(state: GameState, verifyPayload = false): boolean {
     if (!current()) return false;
     // Compare and write the same bytes without encoding a changed career twice.
     const payload = JSON.stringify(state);
-    if (original === payload) reconcileRogueliteProfile(state, store.storage);
-    else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
+    if (original === payload) {
+      reconcileRogueliteProfile(state, store.storage);
+      if (state.roguelite && slot === activeSlot) saveFinalStarters(state, store.storage);
+    } else if (!persistSlot(store, slot, state, original, {payload, verifyPayload, current})) return false;
     if (!current()) return false;
     lastSaved = state;
     return true;

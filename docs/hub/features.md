@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Familiar recruits trial.** With the trial enabled, a returning Roguelite recruit can recall a verified League finals start for a previous club. Clear that history on this device from In play. [#1279](https://github.com/ch-leon/nrl-sim/issues/1279)
+
 - **First-five scouting trial.** An opt-in Local or Academy test lets a coach pay club cash to search for a recruit at the same position or rarity once. The other cards and remaining keeps stay put. [#1277](https://github.com/ch-leon/nrl-sim/issues/1277)
 
 - **Roguelite report on small phones.** The result and round wrap inside the report. Player of the Match scrolls with the result, leaving room to read the derby and partnership lines at larger text sizes. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
