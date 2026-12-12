@@ -14,6 +14,7 @@ import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { draw as drawProp, accept as signProp } from '../helpers/miniMissionConversion';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -393,6 +394,14 @@ describe('mini mission save boundary (#1353)', () => {
     roundTrip(departed.state);
   });
 
+  it('requires an actual signing and only the agreed fields for the prop story', async () => {
+    await drawProp();
+    const s = signProp();
+    expect(validateInput({...s}, SAVE_VERSION)).toBeNull();
+    Object.assign(s.miniMissions.active!.terms, {profile:'forwards'});
+    expect(validateInput({...s}, SAVE_VERSION)).toMatch(/mini missions/);
+  });
+
   it('recognises each original source and only the fields belonging to its own story', async () => {
     const s = await career();
     s.squad = finisherSquad(s);
@@ -401,7 +410,6 @@ describe('mini mission save boundary (#1353)', () => {
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
       { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
-      { ...header, kind: 'rivalUnsettled', people: [a!, b!], rivalId: s.league.clubs.find(c => c.id !== s.clubId)!.id, cost: 5000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
       { ...header, kind: 'specialistCoach', people: [a!], cost: 8000 },
       { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
@@ -409,7 +417,7 @@ describe('mini mission save boundary (#1353)', () => {
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'missedCurfew', 'councilClinics'].sort());
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'councilClinics'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;

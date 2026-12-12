@@ -13,7 +13,7 @@ import { expectedCounterSwing, COUNTER_MATRIX } from '../match/view/counterRead'
 import { DEFAULT_TACTICS, PRESET_LABEL, isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { BENCH } from '../match/league/bench';
 import { FACILITY_CATALOG } from '../data/facility';
-import { LINEUP_SLOTS, positionFit } from './lineup';
+import { LINEUP_SLOTS, playerFit } from './lineup';
 import { squadStrength } from './rivals';
 
 export type ReasonScreen = 'lineup' | 'build' | 'recruit';
@@ -148,7 +148,7 @@ function theNine(us: TeamSheet, state: ClubState): Scored {
   // The sheet's roster carries each man at his slot's position: his own is in the squad.
   const odd = (us.roster ?? []).flatMap((r) => {
     const p = r.id ? byId.get(r.id) : undefined;
-    const fit = p ? positionFit(p.position, r.position) : 1;
+    const fit = p ? playerFit(p, r.position) : 1;
     return fit < 1 ? [{ name: p!.name, slot: r.position, weight: fit <= 0.8 ? 1 : 0.5 }] : [];
   });
   const oddScore = odd.reduce((n, o) => n + o.weight, 0);

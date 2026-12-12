@@ -43,7 +43,7 @@ export interface MiniMissionHeader {
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot: number }
   | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel: TraitLevel }
-  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
+  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
   | { kind: 'specialistCoach'; people: [MiniMissionPerson] }
@@ -67,6 +67,8 @@ export type MiniMissionDraw = Pick<MiniMissionsState, 'offered' | 'lastOfferedAt
 export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string; opponent?: string; xp?: number }
 interface MiniMissionProgress {
   terms: MiniMissionTerms; acceptedAt: number; won: number; used: number; log: MiniMissionLogEntry[];
+  /** The new forward's first regular start against his former club. */
+  firstAgainst?: { season: number; week: number; fixtureId: string; competitionId: string };
 }
 export interface MiniMissionRun extends MiniMissionProgress { phase: 'active' }
 export interface MiniMissionResult extends MiniMissionProgress {
@@ -84,6 +86,13 @@ export interface MiniMissionSheet {
  * The immutable opening bars let rule v1 reproduce the exact gain after later XP. */
 export interface MiniMissionDiscovery {
   playerId: string; runKey: string; season: number; week: number; slot: number;
+  before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
+}
+export type ConversionTerms = Extract<MiniMissionTerms, {kind: 'rivalUnsettled'}>;
+/** The earned role goes with the player. Keep the original bars so the coach
+ * can still see the gain after training, annual entry and a change of clubs. */
+export interface LearnedProp {
+  runKey: string; season: number; week: number; teacher: MiniMissionPerson; rivalId: string;
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
 export type LessonTerms = Extract<MiniMissionTerms, {kind: 'veteranMentor'}>;

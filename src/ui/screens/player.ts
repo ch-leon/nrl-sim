@@ -45,9 +45,11 @@ import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
+import { formerClubStart, propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
-import { xpText, focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
-import { LINEUP_SLOTS, commitLineup, resolveLineup, setCaptain, setKicker, statsAt } from '../../systems/lineup';
+import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
+import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialText } from '../../systems/potential';
 import { renamePlayer } from '../../systems/rename';
@@ -264,7 +266,7 @@ export function squadNumbers(state: GameState): Map<string, number> {
  */
 export function sideRoles(state: GameState): { starters: Set<string>; kicker?: string; captain?: string } {
   const side = resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
-  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
+  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(state)) }] : []));
   return { starters: new Set(nine.map((p) => p.id)), ...kickerAndCaptain(nine, state.lineup) };
 }
 
@@ -449,6 +451,15 @@ export const PLAYER_CSS = `
   .nrl-player-stats .nrl-stat-value { font-size: 1.75rem; }
   .nrl-player-head .nrl-back { min-height: 36px; }
 }
+/* While a mission player is spending, Done restores the tab bar. Reserve
+   the short phone sheet for the tiles and the two confirmation controls. */
+@media (max-height: 420px) {
+  .nrl-player:has([data-mini-spending]) :is(.nrl-player-bar,.nrl-player-pills,.nrl-stars,.nrl-player-portrait,.nrl-player-meta) { display: none; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-head .nrl-back { min-height: 44px; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-foot { gap: 6px; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-foot .nrl-btn { flex: none; padding-inline: 8px; }
+  .nrl-player [data-mini-spending] .nrl-spend-plus { min-width: 44px; width: 44px; height: 44px; top: 4px; right: 4px; }
+}
 /* The shortest landscape sheets still have room to read the Deal panel above its actions. */
 @media (max-height: 340px) {
   .nrl-dialog-region .nrl-modal.nrl-player-modal { padding-block: 4px; }
@@ -482,6 +493,7 @@ export const PLAYER_CSS = `
   .nrl-player { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .nrl-player > * + * { margin-top: 6px; }
   .nrl-player-panel { overflow-y: visible; }
+  .nrl-player:has([data-mini-spending]) { padding-inline-end: 8px; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
@@ -715,6 +727,10 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
     const line = (label: string, text: string, attrs: Record<string, string> = {}): HTMLElement =>
       el('div', { class: 'nrl-player-line', attrs }, el('b', { text: `${label}: ` }), text);
 
+    const learned = p.learnedProp;
+    const role = learned ? [line('Learned position',
+      `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
+      {'data-learned-prop':p.id})] : [];
     if (tab === 'stats') {
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
@@ -724,7 +740,27 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
           const key = st.key;
           if (spendPointBlock(p, key) === 'at-ceiling') tile.append(el('span', { class: 'nrl-spend-capped', text: 'At ceiling' }));
           else {
-            const plus = button('+', () => { spendSquadPoint(p.id, key); }, { class: 'nrl-spend-plus nrl-btn-outline' });
+            const plus = button('+', () => {
+              if (!plus.isConnected || state !== getState()) return;
+              const warning = missionSpendWarning(state,p,key,spendPoint(p,key).stats[key]);
+              if (!warning) { spendSquadPoint(p.id,key); return; }
+              const confirm = button('Spend', () => {
+                if (confirm.isConnected && state === getState()) spendSquadPoint(p.id,key);
+              },{class:'nrl-btn-primary'});
+              confirm.setAttribute('data-mini-spend-confirm','');
+              confirm.setAttribute('aria-label',`Spend point on ${st.label}`);
+              const top = content.scrollTop;
+              const cancel = button('Cancel', () => {
+                render();
+                content.scrollTop = top;
+              },{class:'nrl-btn-outline'});
+              cancel.setAttribute('data-mini-spend-cancel','');
+              foot!.replaceChildren(el('span',{class:'nrl-player-where',text:warning,attrs:{role:'alert','data-mini-spend-warning':''}}),
+                cancel,confirm);
+              // On a short SE the entire profile scrolls. Bring both replies
+              // into view and take Cancel back to the selected stat.
+              if (content.scrollHeight > content.clientHeight) foot!.scrollIntoView({block:'nearest'});
+            }, { class: 'nrl-spend-plus nrl-btn-outline' });
             plus.setAttribute('data-spend-stat', key);
             plus.setAttribute('aria-label', `Put a point into ${st.label}`);
             tile.append(plus);
@@ -732,7 +768,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
         }
         return tile;
       }));
-      panel.append(tiles, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
+      panel.append(tiles, ...role, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
         el('b', { text: 'Development' }),
         ` · ${m.xp} · Every ${PROGRESSION.XP_PER_LEVEL} XP earns ${PROGRESSION.POINTS_PER_LEVEL} stat point.`));
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {
@@ -842,7 +878,14 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
       const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
+      const first = signing && formerClubStart(state,signing);
       panel.append(
+        ...role,
+        ...(learned ? [line('At completion',
+          `Prop ${effectiveRating(learned.before,'prop')} → ${propUpgrade(learned.before).rating} · ${propGainText(learned.before)}`,
+          {'data-player-prop-gain':''})] : []),
+        ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
         ...lessons.map(l => line(`${TRAITS[l.skill].name} I`,
           `S${l.season} · Week ${l.week} · Taught by ${l.teacher.name} · ${xpText(l.xp)} XP forgone`
             + (l.firstUse ? ` · ${firstUseText(l.firstUse)}` : ''), {'data-lesson-history':l.skill})),
@@ -875,13 +918,16 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
         if (live) openPlayerPage(live,ctx,{restoreSquad});
       } });
       link.setAttribute('data-mini-marker', p.id);
-      panel.prepend(link);
+      if (tab === 'stats' && spending) {
+        panel.setAttribute('data-mini-spending','');
+        panel.append(link);
+      } else panel.prepend(link);
     }
     // A redraw (a job switched, a point spent, Rename) keeps the tab's place (#614).
     const top = content.querySelector<HTMLElement>('.nrl-player-panel')?.getAttribute('data-player-panel') === tab
       ? content.querySelector<HTMLElement>('.nrl-player-panel')!.scrollTop : 0;
     content.replaceChildren(head, bar, panel, ...(foot ? [foot] : []));
-    if (top) panel.scrollTop = top;
+    if (top && !panel.hasAttribute('data-mini-spending')) panel.scrollTop = top;
   };
 
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).

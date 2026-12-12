@@ -31,8 +31,8 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import {
-  LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, positionFit,
-  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, statsAt, swapSpots, validTactics, type Spot,
+  LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
+  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, learningProp, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadMoreControl, squadPointBadge, squadPointsButton, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
@@ -130,6 +130,7 @@ const LINEUP_CSS = `
 .nrl-swap-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .nrl-swap-meta .nrl-pill { min-height: 1.25rem; padding: 0 7px; font-family: var(--nrl-f-label); font-size: 0.625rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .nrl-lineup-where { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
+.nrl-swap-row [data-swap-rating] { font: 600 .6875rem/1.2 var(--nrl-f-label); letter-spacing: .02em; color: var(--nrl-text-2); white-space: normal; }
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-booster::before { content: "Next match · "; font-weight: 700; }
@@ -212,6 +213,20 @@ const LINEUP_CSS = `
 @media (min-width: 561px) and (max-width: 760px) and (max-height: 400px) {
   .nrl-lineup .nrl-screen-head { margin-bottom: 0; }
   .nrl-lineup-field { padding-block: 1px; gap: 0; }
+}
+/* The first-use hint and the extra tip can use up the whole Swap list on
+   phones. Keep the control and a full candidate row visible together. */
+@media (max-height: 420px) {
+  .nrl-lineup:has(.nrl-swap-head) > .nrl-hint,
+  .nrl-lineup .nrl-swap-list + .nrl-lineup-pick { display: none; }
+  .nrl-lineup-body:has(.nrl-swap-head) .nrl-lineup-field { gap: 5px; padding-block: 3px; }
+  .nrl-lineup-body:has(.nrl-swap-head) .nrl-pitch-lane { flex-basis: auto; min-height: 44px; }
+  .nrl-lineup-side:has(.nrl-swap-head) { overflow-y: auto; overscroll-behavior: contain; }
+  .nrl-lineup-side > .nrl-swap-head { flex-shrink: 0; }
+  .nrl-lineup .nrl-swap-list { min-height: 56px; --nrl-scroll-fade: 12px; }
+}
+@media (max-height: 360px) {
+  .nrl-lineup:has(.nrl-swap-head) > :is(.nrl-screen-head,.nrl-weekly-fatigue-heading) { display: none; }
 }
 /* At SE landscape height, scroll the bench tabs and cards together so a card
    can reach its full tap height between the header and the two-row dock. */
@@ -497,7 +512,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     else if (banned) c.setAttribute('data-banned', '');
     if (swapping && spot && sameSpot(swapping, spot)) c.setAttribute('data-selected', '');
     if (swapping && !(spot && sameSpot(swapping, spot))) c.setAttribute('data-dim', '');
-    const fit = slotPos ? positionFit(p.position, slotPos) : 1;
+    const fit = slotPos ? playerFit(p, slotPos) : 1;
     c.title = `${p.name} · ${positionLabel(p.position)}${slotPos && fit < 1 ? ` · at ${positionLabel(slotPos)} ×${fit}` : ''}${away ? ` · Away at ${away.title} · back Week ${away.lastWeek + 1}${cover ? ` · ${cover.name} covers` : ''}` : injured ? ` · injured, out ${p.injuredWeeks}w` : banned ? ` · suspended, banned ${p.suspendedWeeks}w` : ''}`;
     // A tap opens his page; while choosing or swapping, it picks the card for the swap.
     let pressed = 0;
@@ -561,7 +576,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       fatigueHead.replaceChildren(...(cupHeading ? [cupHeading] : []),
         ...(cupHeading && note ? [] : [nextLeague, legend]), ...(note ? [note] : []));
     }
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
+    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     roles = kickerAndCaptain(nine, lineup);
     const byId = new Map(s.squad.map((p) => [p.id, p] as const));
     const at = (id: string | null): Player | null => (id ? byId.get(id) ?? null : null);
@@ -609,8 +624,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         && mission.spot && sameSpot(target, mission.spot) ? mission.subject?.id : undefined;
       const rows = s.squad.filter((p) => p.id !== occupantId).sort((a, b) => {
         if (intended && (a.id === intended || b.id === intended)) return a.id === intended ? -1 : 1;
-        const fa = slotPos ? positionFit(a.position, slotPos) : 1;
-        const fb = slotPos ? positionFit(b.position, slotPos) : 1;
+        const fa = slotPos ? playerFit(a, slotPos) : 1;
+        const fb = slotPos ? playerFit(b, slotPos) : 1;
         const ea = slotPos ? effectiveRating(a, slotPos) : overallRating(a);
         const eb = slotPos ? effectiveRating(b, slotPos) : overallRating(b);
         return fb - fa || eb - ea || overallRating(b) - overallRating(a) || a.name.localeCompare(b.name);
@@ -625,7 +640,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         const recovered = p.injuredWeeks > 0 && fitByKickoff(p.id);
         const injured = p.injuredWeeks > 0 && !recovered;
         const banned = (p.suspendedWeeks ?? 0) > 0;
-        const fit = slotPos ? swapFit(positionFit(p.position, slotPos)) : null;
+        const fit = slotPos ? swapFit(playerFit(p, slotPos)) : null;
         const gear = wornGear(s, p.id);
         const row = el('button', { class: 'nrl-lineup-row nrl-swap-row', attrs: { type: 'button', 'data-player': p.id },
           onClick: () => { if (row.isConnected && sameSpot(swapping,target)) tapPlayer(p.id); } },
@@ -633,6 +648,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
           el('span', { class: 'nrl-lineup-row-id' },
             el('span', { class: 'nrl-lineup-row-name' }, ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), shortName(p.name)),
             trip ? el('span', { class: 'nrl-lineup-row-meta', text: tripLine(trip) })
+              : slotPos ? el('span',{class:'nrl-lineup-where',attrs:{'data-swap-rating':p.id},
+                text:`${POSITION_SHORT[slotPos]} ${effectiveRating(p,slotPos)} · ${Math.round(100 * playerFit(p,slotPos))}% fit`})
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },
             isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
@@ -827,7 +844,7 @@ export function openPlanSheet(): void {
     const s = getState();
     const today = resolveLineup(s.lineup, s.squad, awayPlayerIds(s));
     const lineup = s.lineup;
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
+    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     const tactics = validTactics(lineup.tactics);
     for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
     attack.set(tactics.attack);

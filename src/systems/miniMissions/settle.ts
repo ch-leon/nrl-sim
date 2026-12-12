@@ -12,6 +12,7 @@ import { clubReservations, reservationCovers, scheduledClubFixtures } from '../p
 import { injuryRecoveryPerWeek } from '../training';
 import { acceptedMiniMissionMatch, commitmentMatches, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
 import { teachLesson, lessonOutcome } from './mentoring';
+import { conversionAvailable, learnProp, markFormerClubStart, publishConversion } from './conversion';
 import { uncoverTalent } from './discovery';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
 
@@ -127,15 +128,18 @@ interface IntervalFacts { match?: MiniMissionMatch; tick?: MiniMissionFact; draw
 /** One pure transition on the settled calendar, before payments and close.
  * The calling interval owns both evidence and persistence. */
 export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameState {
-  const m = s.miniMissions;
-  if (s.competitions?.leagueCareer?.phase !== 'active' || m.season !== s.season) return s;
+  if (s.competitions?.leagueCareer?.phase !== 'active' || s.miniMissions.season !== s.season) return s;
   const slot = elapsedInterval(s);
   const final = s.week === s.competitions!.calendar!.slots.length;
   const sheets = projectedMiniMissionSheets(s, facts.match);
+  const m = facts.match && sheets !== s.miniMissions.sheets ? markFormerClubStart(s,facts.match.sheet) : s.miniMissions;
   const choices = m.choices.filter(c => !final && (c.kind !== 'curfew' || c.expiresAt > slot && s.squad.some(p => p.id === c.playerId)));
-  const draw = final || m.active || m.invitation ? undefined : facts.draw;
+  const pending = final || m.active || m.invitation ? undefined : facts.draw;
+  const {state,draw} = pending ? publishConversion(s,pending) : {state:s,draw:undefined};
+  s = state;
   const linked = draw?.invitation ?? m.invitation;
-  const invitation = linked && !final && s.eventDeck.pending.some(e => e.id === linked.terms.eventId) ? linked : null;
+  const invitation = linked && !final && s.eventDeck.pending.some(e => e.id === linked.terms.eventId)
+    && (linked.terms.kind !== 'rivalUnsettled' || conversionAvailable(s,linked.terms)) ? linked : null;
   const run = m.active;
   if (!run && !draw && sheets === m.sheets && choices.length === m.choices.length && invitation === m.invitation) return s;
   const next = { ...m, ...draw, sheets, choices, invitation };
@@ -145,7 +149,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
-    if (t.kind === 'unhappyTalk') {
+    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled') {
       const view = leagueSeasonView(s);
       const game = view?.fixtures.find(f => f.slot === s.week
         && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
@@ -190,6 +194,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
   const settled = { ...s, miniMissions: { ...next, active: null, results } };
+  if (t.kind === 'rivalUnsettled') return learnProp(settled,progress);
   if (t.kind === 'veteranMentor') return teachLesson(settled,progress);
   return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;
 }

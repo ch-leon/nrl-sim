@@ -6,16 +6,21 @@ import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '..
 import { lessonXp, xpText } from '../../systems/training';
 import { ROMAN, TRAITS } from '../../data/traits';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
+import { propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
 import { miniMissionRoster } from '../../systems/miniMissions/participants';
 import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
 import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
-import { LINEUP_SLOTS } from '../../systems/lineup';
+import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
 import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
+  if (t.kind === 'rivalUnsettled') {
+    const teacher = s.squad.find(p => p.id === t.people[1].id);
+    if (teacher) return `${teacher.name} ${effectiveRating(teacher,'prop')}`;
+  }
   if (t.kind === 'veteranMentor') {
     const p = s.squad.find(p => p.id === t.people[1].id);
     if (p) return `${p.name} · ${TRAITS[t.skill].name} I · ${xpText(lessonXp(s,p))} XP/week`;
@@ -103,8 +108,11 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
       return choice;
     }) : [];
     const people = currentMiniMissionPeople(s,terms);
+    const teachers = terms.kind === 'rivalUnsettled' && choices.length
+      ? el('div',{attrs:{'data-mini-teachers':''}},el('h3',{text:`Choose 1 of ${choices.length} starters to teach prop`}),...choices) : null;
     const termsPanel = el('section',{class:'nrl-mini-panel'},
-      el('p',{text:miniMissionGoal(terms,people)}), ...choices, ...previewPeople(terms,people,preview));
+      ...(teachers ? [teachers] : []), el('p',{text:miniMissionGoal(terms,people)}),
+      ...(teachers ? [] : choices), ...previewPeople(terms,people,preview));
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
@@ -118,6 +126,30 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           el('p',{class:'nrl-mini-reward',text:view.reward!}), miniDates(s,preview.dates,unit));
         if (invitation.otherMentors) termsPanel.prepend(el('p',{text:'Back to Decisions to change mentor.'}));
         if (choices.length) termsPanel.prepend(el('h3',{text:'Choose a pupil and skill'}));
+      } else if (terms.kind === 'rivalUnsettled') {
+        const {deal} = terms;
+        const {renewal} = deal;
+        const [recruit,teacher] = preview.people.map(p => p.before);
+        const current = (position: 'prop' | 'second-row') => {
+          const incumbent = preview.starters[LINEUP_SLOTS.indexOf(position)];
+          return incumbent ? `${incumbent.name} ${effectiveRating(incumbent,position)}` : 'Open spot';
+        };
+        const fit = Math.round(100 * playerFit(recruit,'prop'));
+        termsPanel.prepend(el('strong',{class:'nrl-mini-reward',attrs:{'data-mini-prop-gain':''}},
+          `${recruit.name} · Prop ${effectiveRating(recruit,'prop')} → ${propUpgrade(recruit).rating}`,el('br'),
+          `Full fit · ${propGainText(recruit)}`));
+        termsPanel.append(el('strong',{attrs:{'data-mini-sacrifice':''},
+          text:`Prop ${effectiveRating(recruit,'prop')} · ${fit}% fit v ${current('prop')}. Second row ${effectiveRating(recruit,'second-row')} v ${current('second-row')}.`}),
+          el('p',{text:`${teacher.name} only needs to start beside him once. An early start at prop uses a game. ${recruit.name} keeps ${recruit.position}. If you stop, he stays signed and the fee stays spent.`}));
+        details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
+          ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Mission fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
+          el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`}),
+          ...(renewal ? [el('p',{text:`Renewal · ${fmtMoney(renewal.salary)}/season S${renewal.startSeason}–${renewal.endSeason}`})] : []),
+          ...preview.transfer!.map(row => el('p',{attrs:{'data-mini-cap':String(row.season)},
+            text:`Cap S${row.season} · ${fmtMoney(row.before)} → ${fmtMoney(row.used)} of ${fmtMoney(row.cap)}`})),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 3
+            ? 'Only three games left. He must start all three.' : 'A second missed start ends it.'}`}),
+          miniDates(s,preview.dates,unit));
       } else if (terms.kind === 'unhappyTalk') {
         const [kid,starter] = preview.people;
         const slot = view.spot?.kind === 'starter' ? view.spot.slot : terms.slot;
@@ -138,7 +170,6 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
         details.append(el('h3',{text:preview.cost ? `${fmtMoney(preview.cost)} now · ${fmtMoney(preview.balanceAfter)} left` : 'No cash cost'}),
           el('p',{text:view.instruction}),
           ...preview.immediate.map(effect => el('p',{text:effect.text})),
-          ...(terms.kind === 'rivalUnsettled' ? [el('p',{text:`Cap after signing · ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`})] : []),
           miniDates(s,preview.dates,unit));
       }
     }

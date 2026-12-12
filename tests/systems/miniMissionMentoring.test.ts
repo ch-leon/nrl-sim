@@ -255,7 +255,9 @@ describe('Pass it on (#1359)', () => {
   it('requires a Finisher defender with the opposing club at the time of the fixture', async () => {
     await leagueCareer(42);
     const s = getState();
-    setState({eventDeck:{...s.eventDeck,rng:7},miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
+    // Exercise the Finisher evidence with a real mentorship, independently of a rival offer.
+    setState({eventDeck:{...s.eventDeck,rng:7,cooldowns:{...s.eventDeck.cooldowns,rivalUnsettled:2}},
+      miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
     playSlot();
     const lesson = startLesson().miniMissions.active!.terms;
     if (lesson.kind !== 'veteranMentor') throw Error('Expected a lesson');

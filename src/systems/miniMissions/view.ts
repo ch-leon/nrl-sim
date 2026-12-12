@@ -5,7 +5,7 @@ import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionPerson, type Mini
   type MiniMissionTerms } from '../../data/miniMissions';
 import { POSITION_GROUPS } from '../../data/player';
 import { TRAITS } from '../../data/traits';
-import { effectiveRating, LINEUP_SLOTS, positionFit, spotOf, type Spot } from '../lineup';
+import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';
 import { miniMissionRoster } from './participants';
 import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
@@ -39,7 +39,7 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
   switch (t.kind) {
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
     case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} I over two training weeks. Both can still play. An absence pauses the lesson.`;
-    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then give him two starts at prop in the four games.`;
+    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then start him twice at prop. You have up to four League games.`;
     case 'missedCurfew': return `${first!.name} sits out one game, takes the bench next, then starts.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
     case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
@@ -74,7 +74,7 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
     const p = s.squad.find(p => p.id === a!.id);
     if (current >= 0) return current;
     if (!p) return 0;
-    const fits = LINEUP_SLOTS.map(slot => positionFit(p.position,slot));
+    const fits = LINEUP_SLOTS.map(slot => playerFit(p,slot));
     return fits.indexOf(Math.max(...fits));
   };
   switch (MINI_MISSIONS[t.kind].goals[won]) {

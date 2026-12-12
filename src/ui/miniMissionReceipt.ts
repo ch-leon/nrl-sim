@@ -6,7 +6,7 @@ import { getState, type Fixture, type GameState } from '../core/state';
 import { pendingMiniMissionKey } from '../core/time';
 import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
 import { button, el } from './dom';
-import { lessonProgress, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
+import { lessonProgress, miniMissionCount, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
 
 export interface MissionFixture { runKey: string; key: string; owns: () => boolean }
 export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | undefined {
@@ -31,7 +31,7 @@ export function miniMissionReport(fixture: MissionFixture | undefined, route: Mi
       return;
     }
     const v = miniMissionView(s,run);
-    const label = `${fact.reason.replace(/\.$/, '')} · ${v.earned}/${v.target} · ${v.outcome ? v.status : miniMissionTime(v)}`;
+    const label = `${fact.reason.replace(/\.$/, '')} · ${miniMissionCount(v)} · ${v.outcome ? v.status : miniMissionTime(v)}`;
     const link = button(label, () => {
       if (!owns() || !row.isConnected) return;
       // Leave a live match first. From a dialog on the grounds, keep it open
@@ -61,7 +61,13 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   const run = m.active?.log.some(e => e.slot > since) ? m.active : m.results.find(r => r.closedAt > since);
   if (!run) return;
   const v = miniMissionView(s,run);
-  const progress = `${v.earned}/${v.target}`;
+  const progress = miniMissionCount(v);
+  if (run.terms.kind === 'rivalUnsettled') {
+    const note = v.outcome ?? (v.last?.proof === 'beside' ? `Learned beside ${v.people[1].name}`
+      : v.last?.proof === 'pause' || v.last?.proof === 'miss' ? v.last.reason : 'Started at prop');
+    const next = v.outcome ? v.status : `${miniMissionTime(v)} · ${v.instruction}`;
+    return {key:run.terms.runKey,text:`${note} · ${progress} · ${next}`};
+  }
   if (run.terms.kind === 'veteranMentor') {
     const note = v.outcome ?? (v.last?.proof === 'pause' ? v.last.reason : v.next);
     return {key:run.terms.runKey, text:`${lessonProgress(v)} · ${note}`};

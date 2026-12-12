@@ -8,7 +8,7 @@
 // has left the club. Pure: the lineup screen, matchday and the save migration
 // call these. Calculations stay pure; commitLineup owns the coach edits'
 // store write and immediate save. No Phaser, no dice.
-import { getState, setState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
+import { getState, setState, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating } from '../data/player';
@@ -54,16 +54,32 @@ export function positionFit(natural: Position, slot: Position): number {
   return RELATED.some(([a, b]) => (a === natural && b === slot) || (a === slot && b === natural)) ? FIT.related : FIT.unrelated;
 }
 
+type PlayerRole = Pick<Player, 'position' | 'learnedProp'>;
+
+/** Learning prop removes only that slot's penalty. The player's natural role
+ * still determines his displayed stats, potential and every other fit. */
+export function playerFit(p: PlayerRole, slot: Position): number {
+  return slot === 'prop' && p.learnedProp ? FIT.same : positionFit(p.position, slot);
+}
+
 /** His rating as he plays `slot`: overall × fit, never below 1. */
-export function effectiveRating(p: Pick<Player, 'stats' | 'position'>, slot: Position): number {
-  return Math.max(1, Math.round(overallRating(p) * positionFit(p.position, slot)));
+export function effectiveRating(p: PlayerRole & Pick<Player, 'stats'>, slot: Position): number {
+  return Math.max(1, Math.round(overallRating(p) * playerFit(p, slot)));
+}
+
+export function learningProp(s: Pick<GameState,'miniMissions'>) {
+  const t = s.miniMissions?.active?.terms;
+  return t?.kind === 'rivalUnsettled' ? t.people[0].id : undefined;
 }
 
 /** His stats as he plays `slot`, each scaled by his fit there, so the sim sees the lesser player he is out of position. */
-export function statsAt(p: Pick<Player, 'stats' | 'position'>, slot: Position): PlayerStats {
-  const f = positionFit(p.position, slot);
+export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, slot: Position, traineeId?: string): PlayerStats {
+  const f = playerFit(p, slot);
   if (f === 1) return { ...p.stats };
-  const scale = (n: number): number => Math.max(1, Math.round(n * f));
+  // Preserve 92% for the trainee. Independently rounding four bars can
+  // turn his 38 into a 39. Keep ordinary and parked games unchanged (#1360).
+  const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
+  const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));
   return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), kicking: scale(p.stats.kicking), footyIQ: scale(p.stats.footyIQ) };
 }
 
@@ -399,10 +415,10 @@ function seatOnBench(lineup: Lineup, byId: ReadonlyMap<string, Player>, p: Playe
 export function placeSigning(lineup: Lineup, squad: readonly Player[], signed: Player, away?: LineupAvailability): SigningPlacement {
   if (!isSelectable(signed, away) || spotOf(lineup, signed.id)) return { lineup, where: 'out' };
   const byId = new Map(squad.map((p) => [p.id, p] as const));
-  const best = Math.max(...LINEUP_SLOTS.map((pos) => positionFit(signed.position, pos)));
+  const best = Math.max(...LINEUP_SLOTS.map((pos) => playerFit(signed, pos)));
   let take: { slot: number; margin: number; out: Player | undefined } | undefined;
   LINEUP_SLOTS.forEach((pos, slot) => {
-    if (positionFit(signed.position, pos) !== best) return;
+    if (playerFit(signed, pos) !== best) return;
     const id = lineup.starters[slot] ?? null;
     const out = id ? byId.get(id) : undefined;
     const margin = effectiveRating(signed, pos) - (out ? effectiveRating(out, pos) : 0);

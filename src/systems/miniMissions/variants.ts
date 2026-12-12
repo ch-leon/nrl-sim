@@ -1,7 +1,8 @@
 // A story joins the weekly draw only once its rules and outcome are playable.
-import type { GameState } from '../../core/state';
+import type { GameState, PlayerStats } from '../../core/state';
 import type { ImmediateEffect } from '../../data/events';
 import type { MiniMissionHeader, MiniMissionKind, MiniMissionRun, MiniMissionTerms } from '../../data/miniMissions';
+import { conversion } from './conversion';
 import { mentoring } from './mentoring';
 import { discovery } from './discovery';
 import type { MiniMissionMatch } from './facts';
@@ -13,6 +14,8 @@ export interface MiniMissionVariant {
   problem(s: GameState, terms: MiniMissionTerms, fromWeek: number): string | null;
   /** Only the owning story knows which bookings have actually been made. */
   commitments?(s: GameState, run: MiniMissionRun): Pick<MiniMissionMatch, 'leave' | 'crew' | 'standDown' | 'film'>;
+  /** Capped gains for the named subject. Warn before spending that room. */
+  statGains?: Partial<PlayerStats>;
   /** The promise at stake. Completed results use their own saved receipt. */
   reward?(s: GameState, terms: MiniMissionTerms): string;
   /** Replacement offers pay their own price. Existing paid replies keep their ordinary effects. */
@@ -25,6 +28,7 @@ export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | 
   switch (kind) {
     case 'unhappyTalk': return discovery;
     case 'veteranMentor': return mentoring;
+    case 'rivalUnsettled': return conversion;
     default: return undefined;
   }
 }

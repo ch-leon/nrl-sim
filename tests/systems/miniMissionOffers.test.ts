@@ -8,7 +8,7 @@ import { advanceWeek, registerTickHook, type WeekRelease } from '../../src/core/
 import { EVENT_CARDS } from '../../src/data/events';
 import { type MiniMissionKind, type MiniMissionTerms } from '../../src/data/miniMissions';
 import { traitLevel } from '../../src/data/traits';
-import { chooseEvent, eventsTick, rivalStars } from '../../src/systems/events';
+import { chooseEvent, eventsTick } from '../../src/systems/events';
 import { agePlayerPopulation } from '../../src/systems/aging';
 import { expirePlayerDeals } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
@@ -23,6 +23,7 @@ import { captureMissionPreview, confirmMission } from '../../src/systems/mission
 import { captureMiniMissionPreview, captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll, miniMissionPreference } from '../../src/systems/miniMissions/offers';
 import { previewMiniMission } from '../../src/systems/miniMissions/preview';
+import { conversion } from '../../src/systems/miniMissions/conversion';
 import * as variants from '../../src/systems/miniMissions/variants';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { firstGradeIds, missionPlayerBlock } from '../../src/systems/missions';
@@ -47,7 +48,7 @@ function reload() {
 
 // Test-only stories. No developer override or production registration.
 function stories(...kinds: MiniMissionKind[]) {
-  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined : {
+  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined : kind === 'rivalUnsettled' ? conversion : {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
@@ -56,8 +57,6 @@ function stories(...kinds: MiniMissionKind[]) {
         case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
         case 'missedCurfew': return [{ ...base, kind, cost: 0, people: [person(b)], from: 'hothead', level: 1 }];
         case 'specialistCoach': return [{ ...base, kind, cost: 8000, people: [person(b)] }];
-        case 'rivalUnsettled': return rivalStars(s).slice(0,1).map(r => ({ ...base, kind, cost: r.fee,
-          rivalId: r.club.id, people: [person(r.player),person(a)] }));
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];

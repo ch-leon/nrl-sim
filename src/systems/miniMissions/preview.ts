@@ -7,6 +7,8 @@ import { MINI_MISSIONS, type MiniMissionTerms } from '../../data/miniMissions';
 import { overallRating } from '../../data/player';
 import { commitment, publishedCap } from '../cap';
 import { applyEffects, bookDecision, consumeDecision, eventAvailable, resolveEvent, type Applied } from '../events';
+import { signingFee } from '../freeagency';
+import { transferCommitments } from '../playerTransfers';
 import { wornGear } from '../gear';
 import { effectiveRating, LINEUP_SLOTS, resolveLineup } from '../lineup';
 import { lessonPrice } from '../training';
@@ -45,7 +47,20 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
   const event = s.eventDeck.pending.find(p => p.id === eventId);
   if (!invitation || invitation.terms.eventId !== eventId || !event || !eventAvailable(s, event)
     || event.expiresAt < elapsedInterval(s) || !validMiniMissions(s)) return refuse('not-offered', 'This invitation has closed.');
-  const options = [invitation.terms, ...(invitation.alternatives ?? [])];
+  let options = [invitation.terms, ...(invitation.alternatives ?? [])];
+  const t = invitation.terms;
+  // Rival training or a new Scout Office can change a price while the card
+  // waits. Reprice only this quote, leaving the two ordinary replies alone.
+  if (t.kind === 'rivalUnsettled') {
+    const recruit = miniMissionRoster(s,t,0)!.find(p => p.id === t.people[0].id)!;
+    const cost = signingFee(s,recruit);
+    if (cost !== event.fee) {
+      options = options.map(o => ({...o,cost}));
+      const pending = s.eventDeck.pending.map(e => e === event ? {...e,fee:cost} : e);
+      s = {...s,eventDeck:{...s.eventDeck,pending}};
+    }
+    if (typeof choice !== 'number') choice = {...choice,cost};
+  }
   // A departure can remove an earlier option. Confirm follows the frozen
   // people and terms even when somebody else now occupies the old index.
   const key = typeof choice === 'number' ? null : canonicalLeagueJson(choice);
@@ -69,6 +84,8 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
       ratings: LINEUP_SLOTS.map(position => effectiveRating(before, position)) };
   });
   const preview = structuredClone({
+    ...(terms.kind === 'rivalUnsettled' ? { transfer:transferCommitments(s,s.clubId,people[0].before)
+      .map(row => ({...row,before:commitment(s.squad,row.season)})) } : {}),
     ...(terms.kind === 'veteranMentor' ? { lesson:lessonPrice(s,people[1].before) } : {}),
     action: 'start' as const, eventId, option, options, terms, people, dates: selection.dates,
     starters: lineup.starters, bench: lineup.bench, cost: terms.cost, balanceAfter: after.money,

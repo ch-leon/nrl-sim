@@ -62,6 +62,7 @@ function tally(v: unknown): boolean {
 }
 export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
   if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)
+    || (version < MINI_MISSIONS_SAVE_VERSION && 'learnedProp' in v)
     || (v.catalogueId !== undefined && !validCatalogueId(v.catalogueId))
     || (v.appearanceKey !== undefined && !validAppearanceKey(v.appearanceKey))) return false;
   // Missing means a pre-ceiling v24 career. Present ceilings must be complete.
@@ -392,7 +393,7 @@ function isOfferedCard(c: unknown, version: number): boolean {
   } else if (taught) return false;
   switch (def.kind) {
     case 'player': case 'dilemma':
-      return isPlayer(c.player) && integer(c.salary, 1)
+      return isPlayer(c.player) && !('learnedProp' in c.player) && integer(c.salary, 1)
         && (!steal || c.cardId === `steal-player:${c.player.position}:${c.player.id}`)
         && (c.replacesId === undefined ? c.replacesName === undefined : text(c.replacesId) && text(c.replacesName));
     case 'staff': return text(c.name);
@@ -771,6 +772,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     const state = v as unknown as GameState;
     const problem = validatePlayerPopulation(state, careerActionClock(state));
     if (problem) return fail(problem);
+    if (version < MINI_MISSIONS_SAVE_VERSION && state.playerPopulation.retired.some(p => 'learnedProp' in p)) return fail('retired role');
   }
   if ((!record(v.competitions) || v.competitions.calendar === undefined) && !integer(v.week, 1, v.pack === 'uk' ? 25 : 27)) return fail('career fields');
   for (const f of v.league.fixtures) {

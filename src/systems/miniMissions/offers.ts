@@ -7,7 +7,7 @@ import {
 } from '../../data/miniMissions';
 import { traitLevel } from '../../data/traits';
 import { makeRng } from '../../utils/rng';
-import { rivalStars } from '../events';
+import { rivalStar } from '../events';
 import { isFieldable } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
 import { hashString } from '../rivals';
@@ -54,9 +54,9 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
   if (problem) return problem;
   let roster = s;
   if (terms.kind === 'rivalUnsettled') {
-    const star = rivalStars(s).find(r => r.player.id === terms.people[0].id && r.club.id === terms.rivalId && r.fee === terms.cost);
-    if (!star) return 'The transfer terms have changed.';
-    roster = { ...s, squad: [...s.squad, star.player] };
+    const star = rivalStar(s,s.league.clubs.find(c => c.id === terms.rivalId));
+    if (!star || star.player.id !== terms.people[0].id || star.fee !== terms.cost) return 'The transfer terms have changed.';
+    roster = star.after;
   }
   const run: MiniMissionRun = { terms, acceptedAt: s.competitions!.calendar!.elapsedIntervals + fromWeek - s.week,
     phase: 'active', won: 0, used: 0, log: [] };

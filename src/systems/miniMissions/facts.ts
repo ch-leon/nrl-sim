@@ -112,8 +112,10 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     }
     case 'beside':
       return position === 'second-row' && partnerPosition === 'prop'
-        ? fact(goal, `${name} started alongside ${partner!.name}.`) : missed();
-    case 'prop': return position === 'prop' ? fact(goal, `${name} started at prop.`) : missed();
+        ? fact(goal, `${name} learned beside ${partner!.name} at prop.`)
+        : fact('miss', `${missed().reason} He needed second row with ${partner!.name} at prop first.`);
+    case 'prop': return position === 'prop' ? fact(goal, `${name} started at prop.`)
+      : fact('miss', `${missed().reason} He needed a start at prop.`);
     case 'out': return absent ? fact(goal, `${name} sat out the game.`) : missed();
     case 'bench': return bench.includes(id) ? fact(goal, `${name} was named on the bench.`) : missed();
     case 'pair':

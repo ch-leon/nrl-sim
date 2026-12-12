@@ -5,7 +5,7 @@ import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionRun } from '../../data/miniMissions';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { getCurrentFixture } from '../fixtures';
-import { isSelectable, LINEUP_SLOTS, resolveLineup, statsAt } from '../lineup';
+import { isSelectable, LINEUP_SLOTS, resolveLineup, learningProp, statsAt } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
 import { lessonXp, recoveredSquad, trainedSquad } from '../training';
 import { weeklyRecovery } from '../weeklyFatigue';
@@ -33,7 +33,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const fitByKickoff = fixture && fixture.id === today?.fixtureId && fixture.competitionId === today?.competitionId
     ? returning.map(p => p.id) : [];
   const side = resolveLineup(s.lineup, squad, away);
-  const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i]) }] : []);
+  const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i], learningProp(s)) }] : []);
   const captain = kickerAndCaptain(nine, side).captain;
   const starters = side.starters.map(p => p?.id ?? null);
   const bench = side.bench.map(p => p.id);

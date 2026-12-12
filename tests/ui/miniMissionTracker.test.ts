@@ -507,7 +507,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(read(curfew,1).spot?.kind).toBe('bench');
     expect(read(curfew,2)).toMatchObject({stage:'start', action:'swap', spot:{kind:'starter'}, subject:a});
     expect(read({...header('homesick'),kind:'homesick',people:[a,b]},2)).toMatchObject({stage:'homeStart', spot:{kind:'starter'}});
-    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other'},1);
+    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other',position:'lock',cost:15200,deal:player.deal!},1);
     expect(prop.spot).toEqual({kind:'starter',slot:LINEUP_SLOTS.indexOf('prop')});
     expect(prop.people.filter(p => p.relevant).map(p => p.id)).toEqual([a.id]);
     const captain = read({...header('captainFuming'),kind:'captainFuming',people:[a]},0);

@@ -229,21 +229,24 @@ export function subjectCandidates(state: GameState, rule: SubjectRule): Player[]
  * four weeks' wages made an 85 about $13k.
  */
 export function rivalStars(state: GameState): { club: RivalClub; player: Player; fee: number }[] {
-  if (state.squad.length >= SQUAD_CAP) return [];
+  return state.league.clubs.flatMap(club => {
+    const star = rivalStar(state,club);
+    return star ? [{club,player:star.player,fee:star.fee}] : [];
+  });
+}
+
+/** A held offer can recheck just its seller. Keep the projected rosters for
+ * the mission schedule in case taking him leaves the rival a player short. */
+export function rivalStar(state: GameState, club: RivalClub | undefined) {
+  if (state.squad.length >= SQUAD_CAP || !club?.squad || club.id === PLAYER_ID) return;
   const own = state.squad.map(overallRating).sort((a, b) => b - a);
   const cut = own[Math.min(ON_FIELD, own.length) - 1] ?? 0;
-  const out: { club: RivalClub; player: Player; fee: number }[] = [];
-  for (const club of state.league.clubs) {
-    if (club.id === PLAYER_ID || !club.squad) continue;
-    const best = club.squad.filter((p) => p.injuredWeeks <= 0)
-      .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
-    if (!best || overallRating(best) <= cut) continue;
-    const fee = signingFee(state, best);
-    if (transferBetweenClubs(state, club.id, state.clubId, best.id, fee).ok) {
-      out.push({ club, player: best, fee });
-    }
-  }
-  return out;
+  const player = club.squad.filter((p) => p.injuredWeeks <= 0)
+    .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
+  if (!player || overallRating(player) <= cut) return;
+  const fee = signingFee(state,player);
+  const sale = transferBetweenClubs(state,club.id,state.clubId,player.id,fee);
+  return sale.ok ? {club,player,fee,after:sale.state} : undefined;
 }
 
 /** League career runs the deck. A structural prototype still only expires old cards. */
@@ -438,7 +441,7 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
     expiresAt: now + EVENTS.ANSWER_WEEKS,
   };
   if (card.subject === 'rivalStar') {
-    const pick = terms ? rivalStars(state).find(r => r.player.id === terms.people[0]!.id)! : rival!;
+    const pick = terms?.kind === 'rivalUnsettled' ? rivalStar(state,state.league.clubs.find(c => c.id === terms.rivalId))! : rival!;
     ev.subjectId = pick.player.id;
     ev.subjectName = pick.player.name;
     ev.rivalId = pick.club.id;

@@ -53,9 +53,10 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
   void loadMiniMission(module => module.openMiniMissionDetail(runKey, from));
 }
 
-export function miniMissionCount(v: MiniMissionView) {
+export function miniMissionCount(v: MiniMissionView, count = v.earned) {
   if (v.choice) return v.deadline;
-  return `${v.earned}/${v.target}`;
+  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
+  return `${count}/${v.target}`;
 }
 
 export function lessonProgress(v: MiniMissionView) {
@@ -73,13 +74,19 @@ export function miniMissionTime(v: MiniMissionView) {
 
 export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
-  if (v.irreversible) return `Play now and the mission ends at ${v.earned}/${v.target}.`;
-  if (v.spendsSpare) return `Stays at ${v.earned}/${v.target} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
-  if (v.subject?.fitByKickoff) return `Projected ${v.projected}/${v.target} · Fit by kickoff`;
-  return `Projected ${v.projected}/${v.target} after ${v.unit === 'league' ? 'the game' : v.unit}`;
+  if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
+  if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
+  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
+  return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
 }
 
 function shortNext(v: MiniMissionView) {
+  if (v.run.terms.kind === 'rivalUnsettled' && !v.outcome) {
+    const recruit = v.people[0].name.split(' ')[0];
+    const teacher = v.people[1].name.split(' ')[0];
+    const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
+    return v.blocked ? `Paused · ${step}` : step;
+  }
   if (v.choice || v.blocked) return v.next;
   if (v.outcome) return `${v.status} · View log`;
   if (v.stage === 'start' && v.subject) {
@@ -157,7 +164,7 @@ export function markMiniMission(node: HTMLElement, id: string, v: MiniMissionVie
 
 export function miniMissionComparison(v: MiniMissionView, from?: MiniMissionOrigin) {
   const row = miniMissionLink(v.run, '', 'data-mini-comparison', from ?? { label:'Club', back:closeScreen });
-  const position = v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
+  const position = v.run.terms.kind === 'rivalUnsettled' ? v.instruction : v.subject && v.unit === 'league' ? `${v.subject.name} · ${v.subject.position}` : v.instruction;
   row.append(el('strong',{text:`${miniMissionCount(v)} earned · ${position}`}),
     el('span',{text:miniMissionForecast(v)}));
   return row;

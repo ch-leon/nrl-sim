@@ -114,6 +114,27 @@ A later fixture, including a trial or Cup match, can add a single `firstUse` to 
 
 The [accepted result](../../src/systems/miniMissions/evidence.ts) must match the competition, fixture, season, week and team. The record includes the play, tick, match clock and opponent. Missing proof leaves the credit open for a later match. Live commentary, Report and Record use the same first play. [Watching, Skip, worker playback and resuming](../../tests/match/view/miniMissionMentoring.test.ts) produce the same evidence. A resumed match reconstructs earlier plays silently from the saved inputs.
 
+## Make me a prop
+
+[Issue #1360](https://github.com/ch-leon/nrl-sim/issues/1360) adds a standard League option to **A rival wants out**. The [recruit](../../src/systems/miniMissions/conversion.ts) must already be on the ordinary shortlist, play lock or second row and have room for +4 Strength and +4 Stamina. Pick a fit starting forward to teach him. The current prop is first when eligible. The preview compares the players who would give up their places at prop and second row. It lists the opponents, fee, cash left, salary, expiry, queued renewal and cap commitments by season.
+
+Rival training follows the draw. Check the same player and price after that training before publishing the invitation. Later price changes require a fresh mission quote and confirmation. Losing room for either gain before accepting removes the invitation. The original card keeps its ordinary replies and default. The mission uses the same transfer, signed agreement and single fee as an ordinary purchase at that price. Ending the experiment keeps the signing, charge and ordinary development.
+
+### Four available League games
+
+1. **Learn beside the teacher · 0/1.** Start the recruit in the second row and the chosen forward at prop. Putting the recruit at prop early spends a game. The teacher stays tied to his original ID through lineup changes. After the shared start he can take another job or leave the club.
+2. **Start the recruit at prop · 0/2.** Two more settled starts earn the position. A bench place, omission or wrong starting role uses a game. The second miss ends the run. A forced absence for someone still needed pauses the count. A loss or Skip counts when the starting roles are right.
+
+The grounds, detail, player links and weekly return show the current step. **Open Swap** takes the coach to the spot that needs changing. The first settled regular League start against the selling club appears in the mission history and, for a successful recruit, on **Record**. That note follows the original signing spell while the result is on file. The current and previous draws verify the fixture and opponent. After the draw rolls off, the fixture number must still belong to the right division, regular round and week.
+
+### Earned fit
+
+A personal point or drill that would use up part of the reward shows the smaller gain before the coach commits. Completion grants the remaining Strength and Stamina up to four each and full fit at prop. The player keeps his natural position, four shown stats, traits and other position fits. [Swap and auto selection](../../src/systems/lineup.ts), previews and the [match sheet](../../src/systems/playerMatchSheet.ts) read the same earned fit.
+
+In the [Australian career test](../../tests/systems/miniMissionConversion.test.ts), Hunter Vaitohi signs for $15,200. As a lock learning prop his 41.75 average at 92% fit is 38.41, shown as **38**. After the second prop start, Strength 50, Stamina 41, Speed 42 and Footy IQ 42 average 43.75 at full fit, shown as **44**. Mick Barrow stays at **42**. Hunter keeps Hothead II.
+
+The saved agreement, teacher and transfer spell must match the signed story. A completed run leaves a dated `learnedProp` record on the player, including his original bars and teacher. **Record** shows the original gain alongside his current rating. The role travels with him through a sale, later seasons, declining stats and retirement. Loading never reapplies a gain. Version 64 permits the role only with evidence of a completed conversion. Older versions reject it.
+
 ## Next steps
 
-[Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) will add a rival recruit’s change of position.
+[Earn the jumper back](https://github.com/ch-leon/nrl-sim/issues/1361) follows a missed curfew.

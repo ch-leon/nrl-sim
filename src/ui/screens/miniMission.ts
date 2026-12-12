@@ -3,13 +3,14 @@ import { getState, stateInstallation } from '../../core/state';
 import { activePack } from '../../content';
 import { playerStars, positionLabel, shownStats } from '../../data/player';
 import { effectiveRating, LINEUP_SLOTS } from '../../systems/lineup';
+import { formerClubStart } from '../../systems/miniMissions/conversion';
 import { discoveryUpgrade, potentialStars } from '../../systems/potential';
 import { MINI_MISSIONS, type MiniMissionDiscovery } from '../../data/miniMissions';
 import { captureMiniMissionAbandon, confirmMiniMission, reviewMiniMission } from '../../systems/miniMissionCommit';
 import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMissionView } from '../../systems/miniMissions/view';
 import { fmtMoney } from '../../utils/money';
 import { activeScreen, button, closeScreen, dialogOpen, el, openScreen } from '../dom';
-import { lessonProgress, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
+import { lessonProgress, miniMissionCount, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
 import { confirmDialog } from '../parts';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
@@ -88,8 +89,10 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!current()) return;
     const captured = captureMiniMissionAbandon(key);
     if (!captured.ok) { notice.textContent = captured.message; return; }
-    const cost = v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
-    confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${v.earned}/${v.target}. ${cost}`,
+    const cost = v.run.terms.kind === 'rivalUnsettled'
+      ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
+      : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
+    confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
         if (!current()) return;
         // Confirm installs one new state. Only that exact write in the same
@@ -124,7 +127,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (go) go.setAttribute(`data-mini-${v.action}`,'');
     const status = el('section', {class:'nrl-mini-panel nrl-mini-progress'},
       el('div',{class:'nrl-mini-title'},
-        el('strong',{text:v.unit === 'training' ? lessonProgress(v) : `${v.earned}/${v.target} earned`, attrs:{'data-mini-earned':''}}),
+        el('strong',{text:v.unit === 'training' ? lessonProgress(v) : `${miniMissionCount(v)} earned`, attrs:{'data-mini-earned':''}}),
         el('span',{text:v.status, attrs:{'data-mini-status':v.status}})),
       el('p',{class:'nrl-mini-next', text:v.next, attrs:{'data-mini-next':''}}));
     if (active) {
@@ -139,9 +142,11 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       status.append(el('p',{text:`Season ${run.terms.season} · Week ${v.closedWeek}`}));
       if (firstLook && run.phase === 'complete') {
         status.append(el('p',{class:'nrl-mini-reward', attrs:{'data-mini-reveal':''},
-          text:`Final step · ${v.earned - 1}/${v.target} → ${v.earned}/${v.target}`}));
+          text:`Final step · ${miniMissionCount(v,v.earned-1)} → ${miniMissionCount(v)}`}));
       }
     }
+    const first = formerClubStart(s,run);
+    if (first) status.append(el('p',{text:first,attrs:{'data-mini-old-club':''}}));
     const people = el('div',{class:'nrl-mini-people'}, ...v.people.map(p => {
       const inspect = p.player ? () => {
         const player = getState().squad.find(player => player.id === p.id);

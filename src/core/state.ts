@@ -60,6 +60,7 @@ export interface Player {
   name: string;
   age: number; // 17-36
   position: Position;
+  learnedProp?: import('../data/miniMissions').LearnedProp;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;
   /** XP towards the next level. Absent only on pre-progression format-24 players. */

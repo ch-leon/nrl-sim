@@ -94,7 +94,8 @@ describe('Give me three games (#1358)', () => {
     const quote = preview();
     expect(chooseEvent(event,choice)).toBe(true);
     expect(ezra().morale).toBe(ezra(s).morale + (choice ? 5 : 12));
-    expect(getState().miniMissions).toMatchObject({active:null, invitation:null, offered:['unhappyTalk']});
+    expect(s.miniMissions.offered).toContain('unhappyTalk');
+    expect(getState().miniMissions).toMatchObject({active:null, invitation:null, offered:s.miniMissions.offered});
     expect(confirmMiniMission(quote).ok).toBe(false);
   });
 

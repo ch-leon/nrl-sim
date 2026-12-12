@@ -12,6 +12,8 @@ In standard League, [Give me three games](club-mini-missions.md#give-me-three-ga
 
 **The old head offers a hand** can also offer [Pass it on](club-mini-missions.md#pass-it-on) in standard League. Switching mentors changes the player named in the ordinary replies too. For $3,000 the veteran teaches one pupil a first-level skill over two training weeks. Choosing the lesson gives up the extras and team talk. The preview shows the pupil’s lost weekly XP. [#1359](https://github.com/ch-leon/nrl-sim/issues/1359)
 
+**A rival wants out** can offer [Make me a prop](club-mini-missions.md#make-me-a-prop) for an affordable lock or second-row forward. **Bring him over** signs him on his existing agreement without the commitment. **Leave him there** remains the default. The mission adds a choice of teacher and checks the current shortlist, fee and cap again before signing. If the mission price changes, the coach sees a fresh quote. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
+
 ## What a choice commits
 
 - Cash, season books and the answer commit together. An unavailable paid choice leaves the other answer open. The fitness guru requires a fit eligible player below Workhorse III. The rival transfer shows the fee, lineup fit, annual salary, expiry and any queued renewal and rechecks the actual transfer terms when selected. The trip's price badge says “No upfront cost” and its incident line shows the possible bill. [Choice checks](../../src/systems/events.ts) · [Player transfers](../../src/systems/playerTransfers.ts)

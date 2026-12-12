@@ -550,7 +550,8 @@ function run(kind: MiniMissionKind): MiniMissionRun {
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
     unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
     veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'bigBoot',teacherLevel:2,cost:3000},
-    rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival'},
+    rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival', position:'lock', cost:15200,
+      deal:{salary:15200,startSeason:1,endSeason:1}},
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', level:1},
     preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[8,7]},
     specialistCoach: {...h, kind:'specialistCoach', people:[a]},
