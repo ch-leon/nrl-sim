@@ -20,6 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
+import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
 import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones, weeklyClubIncome } from '../systems/clubLoop';
@@ -483,7 +484,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const white = payWhiteBoots(boot.state, gear?.whiteBoots);
   const income = due ? weeklyClubIncome(white.state) : undefined;
   const minor = settleMinorPremiership(interval.source, payClubLoopSlot(white.state, slot, income));
-  const paid = minor.state;
+  const paid = settleCareerCompletion(interval.source, minor.state);
   // A title's supporters and the off-season drift land in the close, so the club
   // loop checks milestones again on the count after both (#986).
   const closed = final ? closeLeagueSeason(paid) : paid;
@@ -574,6 +575,8 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
           ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
       }
     }
+    if (!interval.source.careerCompletion && next.careerCompletion && current())
+      bus.emitSettled('career:completed', next.careerCompletion, current);
     if (minor.celebration && current()) bus.emitSettled('season:minorPremier', minor.celebration, current);
   } finally {
     if (current()) {

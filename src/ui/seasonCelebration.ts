@@ -1,6 +1,7 @@
 import { bus } from '../core/events';
 import { advanceInProgress } from '../core/advance';
 import { getState, stateInstallation } from '../core/state';
+import { careerScore } from '../systems/careerScore';
 import { gearDef } from '../data/gear';
 import { animateCardUi, cardMotionAvailable } from './cardMotion';
 import { gearIcon } from './clubLoop';
@@ -48,6 +49,44 @@ export function initMinorPremiershipCelebration(): () => void {
       openModal(card, { class: 'nrl-minor-modal', cut: true });
       revealSeasonMoment(card);
       keepGoing.focus({ preventScroll: true });
+    });
+  });
+}
+
+/** Only the settlement event opens this card. Reopening History or continuing a
+ * save can read the same score without replaying the celebration. */
+export function initCareerCelebration(): () => void {
+  return bus.on('career:completed', completion => {
+    if (typeof document === 'undefined') return;
+    const installation = stateInstallation();
+    whenNoMatch(() => {
+      const state = getState();
+      if (installation !== stateInstallation() || state.careerCompletion !== completion) return;
+      const result = careerScore(state, completion.season);
+      const difficulty = result.difficulty[0].toUpperCase() + result.difficulty.slice(1);
+      const keep = button('Keep playing', closeModal, { class: 'nrl-btn-primary' });
+      const quit = button('Back to title', () => {
+        closeModal();
+        bus.emit('ui:openScreen', { id: 'quit' });
+      });
+      const card = el('section', { class: 'nrl-season-moment nrl-minor-premiership nrl-career-result',
+        attrs: { 'data-career-result': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title' } },
+        el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '', 'aria-hidden': 'true' } }),
+        el('p', { class: 'nrl-season-moment-kicker', text: 'Champions Series winners' }),
+        el('h2', { text: 'Career complete!', attrs: { id: 'career-title' } }),
+        el('strong', { text: `Career score ${completion.score}` }),
+        el('p', { text: `${result.seasons} seasons · ${result.base} points` }),
+        el('p', { text: `Honours +${result.honours} · ${difficulty} +${result.bonus}` }),
+        el('div', { class: 'nrl-career-honours' },
+          el('span', { text: `New league titles ${result.titles}` }),
+          el('span', { text: `Open Cup ${result.cups}` }),
+          el('span', { text: `Break the Line ${result.breakTheLine}` }),
+          el('span', { text: `Invitational ${result.invitational}` })),
+        el('p', { text: 'Keep playing to win more trophies. Your score stays fixed.' }),
+        el('div', { class: 'nrl-career-actions' }, keep, quit));
+      openModal(card, { class: 'nrl-minor-modal', cut: true });
+      revealSeasonMoment(card);
+      keep.focus({ preventScroll: true });
     });
   });
 }

@@ -164,6 +164,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;
         assert(before.competitions!.leagueCareer!.phase === 'active', 'season closed before its saved final interval');
         const series = before.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
+        if (control && series && interval === 2) roundTrip(`season-${year}-before-series-game-2`);
         const testingSeriesWeek = control && series && (interval === 2 || interval === 3);
         const splitSeries = !!series && control?.splitSeriesSeason === year;
         const grants: Events['money:changed'][] = [];

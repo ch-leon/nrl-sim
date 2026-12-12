@@ -149,7 +149,15 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Champions Series',
-        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to earn a banner in History.',
+        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
+      },
+      {
+        heading: 'Career score',
+        bullets: [
+          'Start with 10,000 points. Take off 100 for each season after your first, including the season you win the Series.',
+          'Add 10 for each title at a new highest league. Repeats and titles after stepping down earn no points. Add 5 per Open Cup, Break the Line or Invitational win. Honours add up to 60 points in total.',
+          'Add 0 on Easy, 10 on Normal or 20 on Hard. Your first Series win locks in the score. Keep playing to add trophies to History.',
+        ],
       },
       {
         heading: 'Advancing further',

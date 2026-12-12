@@ -5,6 +5,7 @@ import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
+import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
 import { POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
@@ -834,6 +835,10 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     const admission = settledCupProblem(state);
     if (admission) return fail(admission);
   }
+  if (v.careerCompletion !== undefined && (!record(v.competitions) || !v.competitions.leagueCareer
+    || !record(v.careerCompletion)
+    || !sameKeys(v.careerCompletion, ['season', 'score']) || !integer(v.careerCompletion.season, 1, v.season as number)
+    || !validCareerCompletion(v as unknown as GameState))) return fail('career completion');
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
     if (v.roguelite !== undefined && version >= ACADEMY_CLUB_SAVE_VERSION && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
     const problem = validateLeagueHistory(v as unknown as GameState, version);

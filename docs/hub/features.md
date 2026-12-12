@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Career score.** Win the Champions Series to see your score, then keep playing or return to the title. History and the save slot keep your first score. [#823](https://github.com/ch-leon/nrl-sim/issues/823) · [Scoring](../specs/career-competitions.md#champions-series)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
