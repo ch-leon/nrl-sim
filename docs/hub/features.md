@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Silver City camp warning trial.** A separate opt-in link shows who could cover Finn at halfback before the first reveal. The original opening stays available for the paired test. [#1273](https://github.com/ch-leon/nrl-sim/issues/1273)
+
 - **Holding a specialist for later.** If a Roguelite recruit falls short of the current squad, the card names the player to beat and shows both ratings. You can keep the offer for a later squad change. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
 
 - **Your first five League games.** A fresh Local or Academy Roguelite club tracks the opening five official League results. Five wins earns Perfect start. The season continues regardless of the result. [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)

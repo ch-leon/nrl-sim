@@ -22,10 +22,18 @@ try {
   await page.goto(url);
   await page.evaluate(async () => {
     await import('/src/ui/fonts.ts');
+    const { prepareLeagueCareer } = await import('/src/systems/leagueCareerSetup.ts');
     const { loadState } = await import('/src/core/state.ts');
     const { foundingCards, HALF, WING } = await import('/tests/helpers/foundingCards.ts');
     const { openRogueliteOpening } = await import('/src/ui/screens/rogueliteOpening.ts');
+    window.silverCity = async (mickPreset, trial) => {
+      history.replaceState({}, '', '?labs=1&derbyTrial=' + trial);
+      loadState(await prepareLeagueCareer({ clubName: 'Local', seed: 7, roguelite: true, mickPreset }));
+      openRogueliteOpening(() => document.createElement('div'));
+      await document.fonts.ready;
+    };
     window.preview = async () => {
+      history.replaceState({}, '', '?labs=1');
       loadState(await foundingCards([HALF, WING, 'finisher']));
       openRogueliteOpening(() => document.createElement('div'));
       await document.fonts.ready;
@@ -37,6 +45,8 @@ try {
       const screen = document.querySelector('[data-roguelite-opening]');
       const pane = screen.querySelector('.nrl-opening-scroll');
       const issues = [];
+      const warning = screen.querySelector('[data-derby-warning]');
+      if (warning && warning.getBoundingClientRect().bottom > pane.getBoundingClientRect().bottom) issues.push('clipped warning');
       if (pane.scrollWidth > pane.clientWidth || screen.scrollWidth > screen.clientWidth) issues.push('horizontal overflow');
       if (pane.clientHeight < 44) issues.push('no room to scroll');
       for (const target of screen.querySelectorAll('button, summary')) {
@@ -72,6 +82,11 @@ try {
       await page.locator('[data-opening-library-select="starHalfback"]').tap();
       await page.locator('[data-founding-pairs] summary').tap();
       await inspect(label + '-library');
+      for (const [preset, name] of [['thin', 'Reg Tie-Up'], ['ready', 'Clancy Tacklebox']]) {
+        await page.evaluate(preset => window.silverCity(preset, 'warning'), preset);
+        assert.ok((await page.locator('[data-derby-warning]').textContent()).includes(name));
+        await inspect(label + '-' + preset + '-warning');
+      }
       console.log('Passed', label);
     }
   }

@@ -1,0 +1,43 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import * as save from '../../src/core/save';
+import { getState, loadState } from '../../src/core/state';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { closeModal } from '../../src/ui/dom';
+import { openRogueliteOpening } from '../../src/ui/screens/rogueliteOpening';
+import { stubDocument, type StubNode } from './stubDom';
+
+afterEach(() => {
+  closeModal();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const options = { clubName: 'Local', seed: 7, roguelite: true };
+function mount(search: string) {
+  vi.stubGlobal('location', { search });
+  const screen = openRogueliteOpening(() => document.createElement('div')) as unknown as StubNode;
+  const tap = (label: string) => screen.all().find(n => n.tagName === 'BUTTON' && n.textContent === label)!.click();
+  return { screen, tap };
+}
+
+it('keeps the spoken control unchanged and shows the opt-in warning before the first flip only', async () => {
+  stubDocument();
+  const state = await prepareLeagueCareer({ ...options, mickPreset: 'thin' });
+  loadState(state);
+  const raw = JSON.stringify(state);
+  const write = vi.spyOn(save, 'saveIfChanged');
+  expect(mount('?labs=1').screen.querySelector('[data-derby-warning]')).toBeNull();
+  const { screen, tap } = mount('?labs=1&derbyTrial=warning');
+  expect(screen.querySelector('[data-derby-warning]')?.textContent).toContain('Reg Tie-Up');
+  expect(screen.words()).not.toContain('Bodhi');
+  tap('Reveal next card');
+  expect(screen.querySelector('[data-derby-warning]')).toBeNull();
+  tap('Reveal all');
+  tap('Skip');
+  expect(screen.querySelectorAll('[data-opening-pack-card]')).toHaveLength(8);
+  expect(JSON.stringify(getState())).toBe(raw);
+  expect(write).not.toHaveBeenCalled();
+  loadState(await prepareLeagueCareer(options));
+  expect(screen.isConnected).toBe(false);
+  expect(mount('?derbyTrial=warning').screen.querySelector('[data-derby-warning]')).toBeNull();
+});
