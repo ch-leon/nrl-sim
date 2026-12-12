@@ -8,8 +8,9 @@ import { bus } from '../../../src/core/events';
 import { DEFAULT_HOME, DEFAULT_AWAY, labSheet } from '../../../src/match/lab/sheets';
 import type { ReplayCall } from '../../../src/match/view/highlights';
 import { SET_TACKLES } from '../../../src/config';
-import { Runner } from '../../../src/match/core/engine';
-import { LiveSim } from '../../../src/match/league/live';
+import { Runner, TICK_MS } from '../../../src/match/core/engine';
+import { LiveSim, LIVE } from '../../../src/match/league/live';
+import { REPLAY_TICKS } from '../../../src/match/view/replay';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { holdTackle, LivePlayback, type LivePlaybackScene, type ShownTackle } from '../../../src/match/view/livePlayback';
 import { TackleChip, tackleLabel, type MatchOverlayHandle, type TackleChipEl } from '../../../src/ui/screens/matchOverlay';
@@ -273,6 +274,25 @@ describe('a highlight in the watched match', () => {
       off();
       pb.destroy();
     }
+  }, 30000);
+
+  it('finishes the held-up wrap in the replay without using any of the new side’s set', () => {
+    const { pb, offerReplay, setReplaying } = watch(18, 4911);
+    try {
+      pb.update(TICK_MS);
+      const [tap, call] = offerReplay.mock.calls[0]!;
+      expect(call).toEqual({ label: 'Replay · Held up', line: 'On the last! Handover.' });
+      const hold = pb.controlPicture;
+      expect(hold.contact?.outcome).toBe('held-up');
+      expect(hold.ball.holder?.side).not.toBe(hold.contact?.carrier.side);
+      tap();
+      for (let i = 0; i < REPLAY_TICKS + LIVE.downTicks - 1; i++) pb.update(TICK_MS);
+      expect(pb.replayFraming()).not.toBeNull();
+      pb.update(TICK_MS);
+      expect(setReplaying.mock.calls).toEqual([[true], [false]]);
+      expect(pb.controlPicture).toBe(hold);
+      expect(offerReplay).toHaveBeenCalledOnce();
+    } finally { pb.destroy(); }
   }, 30000);
 
   it('rebuilds the earlier save silently and recognises the same defender at the siren', () => {

@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Watch the last line of defence.** Tap Replay for a try-saver, a hold over the line, a 40/20 or a field goal. The defending fans get their turn to roar. Watch for a second save by the same bloke, the result of a goal-line stand and the odd comment from the hill. In the last minute the scoreboard tells you what would draw level or take the lead, including the five-point bonus try. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
+- **Watch the last line of defence.** Tap Replay for a try-saver, a hold over the line, a 40/20 or a field goal. See who gets under the ball when a runner crosses the line. The defending fans roar, the same bloke can save another and every so often the hill chips in. In the last minute the scoreboard tells you what would draw level or take the lead, including the five-point bonus try. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
 
 - **Goal-line defence and the last tackle.** Watch for a fullback clipping the runner’s heels, a pack holding the ball up, or the crowd rising when the defence faces another set inside 20 m. The five-eighth and fullback can take the last kick. A well-chased grubber can force a drop-out. Look for more 40/20s and sin bins too.
 

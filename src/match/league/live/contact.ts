@@ -52,8 +52,14 @@ export abstract class LiveContact extends LivePenalties {
   private tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
     const event = this.events[this.events.length - 1]!;
     const info = this.contactInfo(carrier, defenders, startedTick);
-    const supported = ['tackle', 'big-hit', 'break-tackle', 'strip'].includes(event.kind);
-    this.visualContact = supported ? { ...info, outcome: event.kind as NonNullable<ContactSnap['outcome']>, resolvedTick: this.tick } : null;
+    const kind = event.kind;
+    if (kind === 'held-up') {
+      // The restart is awarded now. The bodies still have their normal down time on the line.
+      this.visualContact = { ...info, outcome: kind, resolvedTick: this.tick, releaseTick: this.tick + LIVE.downTicks };
+    } else {
+      this.visualContact = kind === 'tackle' || kind === 'big-hit' || kind === 'break-tackle' || kind === 'strip'
+        ? { ...info, outcome: kind, resolvedTick: this.tick } : null;
+    }
     event.contact = this.visualContact ?? info;
   }
   // ── Actions ───────────────────────────────────────────────────────────────

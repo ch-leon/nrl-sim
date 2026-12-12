@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { countEvents, sideSheet } from '../../../src/match/balance/measure';
+import { SET_TACKLES } from '../../../src/config';
+import { contactPoseAt, CONTACT_FOOT } from '../../../src/art/prototype/contact';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { cornerCoverChance } from '../../../src/match/league/cornerCover';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
 import { FULLBACK, KICKER } from '../../../src/match/league/roles';
 import { Commentator, lineKey } from '../../../src/match/view/commentary';
-import { advanceContactAnimation } from '../../../src/match/view/contactAnimation';
+import { advanceContactAnimation, heldUpCarrier } from '../../../src/match/view/contactAnimation';
 import { popupFor } from '../../../src/match/view/popups';
 
 class Finish extends LiveSim {
@@ -32,6 +34,21 @@ class Finish extends LiveSim {
     this.rng.next = () => roll;
     const cover = this.cornerCover(c, this.side('away'));
     if (cover) this.diveForCorner(c, cover);
+    return this.snapshot();
+  }
+
+  crossLine(last = false, siren = false) {
+    const c = this.at('home', 2);
+    this.ball = { kind: 'held', by: this.indexOf(c) };
+    c.body.pos = { x: FIELD_LENGTH + 0.2, y: MID_Y };
+    this.at('away', 1).body.pos = { x: FIELD_LENGTH, y: MID_Y - 1 };
+    this.at('away', 2).body.pos = { x: FIELD_LENGTH, y: MID_Y + 1 };
+    this.at('away', 3).body.pos = { x: FIELD_LENGTH, y: MID_Y + 4 };
+    this.tackles = last ? SET_TACKLES - 1 : 0;
+    this.half = 2;
+    this.siren = siren;
+    this.rng.next = () => 0;
+    expect(this.heldUpAtLine(c)).toBe(true);
     return this.snapshot();
   }
 
@@ -73,6 +90,44 @@ describe('desperate defence on the default field', () => {
     expect(sim.snapshot().ball.x).toBeGreaterThan(snap.ball.x);
     expect(sim.snapshot().ball.x).toBeLessThan(FIELD_LENGTH);
     expect(sim.points.home).toBe(0);
+  });
+
+  it.each([false, true])('keeps the two defenders under the ball until the wrap clears (last = %s)', last => {
+    const sim = new Finish();
+    const first = sim.crossLine(last);
+    const side = last ? 'away' : 'home';
+    expect(first.events[0]?.kind).toBe('held-up');
+    expect(first.contact?.defenders.map(p => p.slot).sort()).toEqual([1, 2]);
+    expect(first.ball.holder?.side).toBe(side);
+    expect(first.events.some(e => e.kind === 'handover')).toBe(last);
+    expect(sim.tackleCount).toBe(last ? 0 : 1);
+    for (let i = 0; i < LIVE.downTicks; i++) {
+      const snap = sim.snapshot();
+      expect(heldUpCarrier(snap)).toMatchObject({ side: 'home', slot: 2 });
+      const contact = advanceContactAnimation(null, snap)!;
+      expect(contact.kind).toBe('wrap');
+      const pose = contactPoseAt(contact);
+      expect(pose.owner).toMatchObject({ side: 'home', slot: 2 });
+      expect(pose.ball[1]).toBeLessThan(CONTACT_FOOT - 6);
+      if (i === 5) expect(pose.defenders.every(d => d.grip === 1)).toBe(true);
+      expect(snap.ball.holder?.side).toBe(side);
+      sim.step();
+    }
+    expect(heldUpCarrier(sim.snapshot())).toBeUndefined();
+    expect(sim.snapshot().contact).toBeUndefined();
+    expect(sim.phaseKind).toBe('set-piece');
+  });
+
+  it('shows the hold at the siren, releases it for the walk-off and never borrows a substitute', () => {
+    const sim = new Finish();
+    const snap = sim.crossLine(true, true);
+    expect(sim.finished).toBe(true);
+    expect(snap.events.map(e => e.kind)).toEqual(['held-up', 'full-time']);
+    expect(heldUpCarrier(snap, LIVE.downTicks - 1)).toBeDefined();
+    expect(heldUpCarrier(snap, LIVE.downTicks)).toBeUndefined();
+    snap.players.find(p => p.slot === 1 && p.side === 'away')!.who = 'replacement';
+    expect(heldUpCarrier(snap)).toBeUndefined();
+    expect(advanceContactAnimation(null, snap)).toBeNull();
   });
 
   it('awards the attack a drop-out when the defence wins a grubber race', () => {

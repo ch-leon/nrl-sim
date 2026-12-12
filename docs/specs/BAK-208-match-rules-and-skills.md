@@ -869,6 +869,10 @@ A held-up on the siren ends the half. Shown as **HELD UP!** over the first man (
 tier 2: the freeze, the shake and the dust), a commentary line naming him, and the sim's
 line naming every man in it. The defending fans rise and the attackers groan.
 The same presentation cue drives crowd sound in the Lab and the match.
+The defenders turn the carrier onto his back with the ball pinned above the grass.
+That wrap stays in view for the normal half-second down time. Even on the last
+or at the siren, the replay finishes the tackle without advancing the live clock
+or changing who gets the restart.
 Setting `heldUp.on` to 0 skips the roll. See Tuning §11.
 
 Measured (`balance/plans/held-up.json`, 60 matches a row, 200 for the preset rows, two

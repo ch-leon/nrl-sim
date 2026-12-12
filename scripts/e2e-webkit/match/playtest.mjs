@@ -252,6 +252,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     });
     for (const [name, seed, resumeAt, selector, words] of [
       ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
+      ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
       ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
       ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
       ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
@@ -267,7 +268,11 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         await page.waitForFunction(({ selector, words }) => {
           const label = document.querySelector(selector);
           if (!label?.offsetWidth || !label.textContent.includes(words)) return false;
-          window.__nrlGame.scene.getScene('Match').playback.hold();
+          const playback = window.__nrlGame.scene.getScene('Match').playback;
+          // Catch the wrap after the two bodies have come together.
+          const contact = playback.controlPicture.contact;
+          if (contact?.outcome === 'held-up' && playback.tick - contact.resolvedTick < 4) return false;
+          playback.hold();
           return true;
         }, { selector, words }, { timeout: 30000 });
         const problems = await page.locator(selector).evaluate(async el => {
@@ -281,14 +286,14 @@ export async function runPlaytest(browser, W = 667, H = 375) {
           return notes;
         });
         if (name === '40-20' && !await page.locator('.nrl-mo-replay-line').isVisible()) problems.push('missing replay caption');
-        if (name === 'ankle-tap') {
-          await page.screenshot({ path: join(OUT, '568x320-ankle-tap-offer.png') });
+        if (name === 'ankle-tap' || name === 'held-up') {
+          await page.screenshot({ path: join(OUT, `568x320-${name}-offer.png`) });
           const tick = () => page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.tick);
           const held = await tick();
           await page.locator(selector).tap();
           const tag = page.locator('.nrl-mo-replay-tag');
           await tag.waitFor({ timeout: 30000 });
-          await page.screenshot({ path: join(OUT, '568x320-replay.png') });
+          await page.screenshot({ path: join(OUT, `568x320-${name}-replay.png`) });
           await tag.waitFor({ state: 'detached', timeout: 60000 });
           if (await tick() !== held) problems.push('live play advanced under the replay');
         }

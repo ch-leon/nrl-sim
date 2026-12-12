@@ -30,6 +30,7 @@ import type { DifficultyEdge } from '../league/spread';
 import type { TeamTactics } from '../league/presets';
 import { NINES } from '../league/rules';
 import { LiveView, type ViewSurface } from './liveView';
+import { heldUpCarrier } from './contactAnimation';
 import { BreakClock } from './walkOff';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, popupFor } from './popups';
@@ -1036,7 +1037,9 @@ export class LivePlayback {
     const prev = replay.snaps[Math.max(0, replay.index - 1)];
     if (!cur || !prev) return null;
     const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
-    const f = toFieldPt({ x: prev.ball.x + (cur.ball.x - prev.ball.x) * a, y: prev.ball.y + (cur.ball.y - prev.ball.y) * a });
+    // Stay on the wrap when the restart has already been awarded ten metres back.
+    const ball = heldUpCarrier(cur) ?? cur.ball;
+    const f = toFieldPt({ x: prev.ball.x + (ball.x - prev.ball.x) * a, y: prev.ball.y + (ball.y - prev.ball.y) * a });
     const w = this.scene.fieldToWorld(f.fx, f.fy);
     return replayFrame(w);
   }
@@ -1191,7 +1194,9 @@ export class LivePlayback {
     const cur = replay.snaps[replay.index]!;
     const prev = replay.snaps[Math.max(0, replay.index - 1)]!;
     const a = replay.index === 0 ? 0 : Math.min(0.999, replay.acc / TICK_MS);
-    this.view.draw(prev, cur, a, 1);
+    // The siren or handover can end the clip on the very tick the defence gets under the ball.
+    const finish = replay.index === replay.snaps.length - 1 && cur.contact?.outcome === 'held-up';
+    this.view.draw(prev, cur, a, 1, finish ? replay.acc / TICK_MS : 0);
     this.opts.overlay?.setTackle?.(null);
     this.showClockFrom(cur.clock);
     if (cur.score) this.opts.overlay?.setScore(cur.score.home, cur.score.away);
@@ -1208,7 +1213,11 @@ export class LivePlayback {
       this.feedReplay(replay.snaps[replay.index]!);
     }
     this.showReplayPicture();
-    if (replay.index >= replay.snaps.length - 1 && replay.acc >= TICK_MS) this.endReplay();
+    if (replay.index === replay.snaps.length - 1) {
+      const end = replay.snaps[replay.index]!;
+      const tail = end.contact?.outcome === 'held-up' && end.contact.releaseTick ? end.contact.releaseTick - end.tick : 1;
+      if (replay.acc >= tail * TICK_MS) this.endReplay();
+    }
   }
 
   /** Back to the live picture, the live clock and the speed the match was on. */
