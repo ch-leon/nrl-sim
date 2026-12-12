@@ -180,6 +180,12 @@ export function openLabsPanel(onRemove?: () => void): void {
 
   const resetWhy = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
   const off = button('Reset all', async () => {
+    // Refuse a mid-match return immediately. Reset checks again under the
+    // locks in case the match state changes while the switch is pending.
+    if (inTest) {
+      const wait = transitionRefusal(currentProbe());
+      if (wait) { resetWhy.textContent = wait; return; }
+    }
     off.disabled = true;
     const res = await withCareerSwitch(() => resetFieldSelection(), () => off.isConnected);
     if (!off.isConnected) return;

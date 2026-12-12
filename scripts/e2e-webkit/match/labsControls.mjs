@@ -240,6 +240,7 @@ export async function runLabsControls(browser) {
     await page.locator('.nrl-mo-sheet [data-settings]').tap();
     await page.locator('.nrl-labs-open').tap();
     await page.locator('.nrl-labs-off').tap();
+    await page.locator('.nrl-labs-panel').waitFor({ state: 'detached' });
     const off = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')));
     if (off.visible || Object.values(off.on).some(Boolean)) throw new Error('Turn all off retained Labs');
     log(`ok  labs controls (${((Date.now() - started) / 1000).toFixed(1)}s)`);
