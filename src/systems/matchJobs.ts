@@ -5,6 +5,7 @@
 // soak have none and play them in place. A worker that fails or stays silent past a timeout is
 // dropped and everything it owed is played here; a post that throws plays that
 // request here. The same results either way, later.
+import matchWorkerUrl from './matchWorker.ts?worker&url';
 import { FIELD_LENGTH } from '../match/core/field';
 import { fieldWorkerName } from '../labs/fieldLength';
 import type { Snapshot } from '../match/core/snapshot';
@@ -24,6 +25,26 @@ export function playMatchJob(job: MatchJob): MatchResult {
   return runMatch(job.home, job.away, job.opts);
 }
 
+/** A worker failed and the deterministic local attempt for its request also failed. */
+export class MatchFallbackError extends Error {
+  readonly cause: unknown;
+
+  constructor(cause: unknown) {
+    super('Local match simulation failed during worker fallback');
+    this.name = 'MatchFallbackError';
+    this.cause = cause;
+  }
+}
+
+/** Includes the local attempt for a missing result in a short worker reply. */
+export function playMatchFallback(job: MatchJob): MatchResult {
+  try {
+    return playMatchJob(job);
+  } catch (error) {
+    throw new MatchFallbackError(error);
+  }
+}
+
 /** Whether this runtime can play matches in a Web Worker (browsers; not Node or the tests). */
 export function canUseWorker(): boolean {
   return typeof Worker !== 'undefined' && typeof window !== 'undefined';
@@ -33,6 +54,7 @@ export function canUseWorker(): boolean {
 interface Pending {
   jobs: readonly MatchJob[];
   resolve: (results: MatchResult[]) => void;
+  reject: (error: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -59,10 +81,15 @@ const lanes = new Map<MatchLane, Lane>();
 function abandonWorker(name: MatchLane, s: Lane): void {
   if (lanes.get(name) !== s) return;
   lanes.delete(name);
-  s.worker.terminate();
-  for (const p of s.queue) {
-    clearTimeout(p.timer);
-    p.resolve(p.jobs.map(playMatchJob));
+  try { s.worker.terminate(); } catch { /* The lane is already abandoned. */ }
+  const pending = s.queue.splice(0);
+  for (const p of pending) clearTimeout(p.timer);
+  for (const p of pending) {
+    try {
+      p.resolve(p.jobs.map(playMatchFallback));
+    } catch (error) {
+      p.reject(error);
+    }
   }
 }
 
@@ -72,11 +99,9 @@ function laneWorker(name: MatchLane): Lane {
   if (had && had.ctor !== Worker) abandonWorker(name, had);
   const live = lanes.get(name);
   if (live) return live;
-  // Keep literal URLs for Vite's worker bundling. Its options evaluator cannot
-  // resolve the runtime name, so @vite-ignore skips only static option evaluation.
-  const worker = name === 'skip'
-    ? new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-skip', FIELD_LENGTH) })
-    : new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-background', FIELD_LENGTH) });
+  const worker = new Worker(matchWorkerUrl, {
+    type: 'module', name: fieldWorkerName(`match-${name}`, FIELD_LENGTH),
+  });
   const s: Lane = { worker, ctor: Worker as unknown, queue: [] };
   worker.onmessage = (e: MessageEvent<MatchResult[]>) => {
     const p = s.queue.shift();
@@ -117,7 +142,7 @@ function replayWorker(): NonNullable<typeof replayLane> {
     stale.worker.terminate();
   }
   if (replayLane) return replayLane;
-  const worker = new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-replay', FIELD_LENGTH) });
+  const worker = new Worker(matchWorkerUrl, { type: 'module', name: fieldWorkerName('match-replay', FIELD_LENGTH) });
   const lane = { worker, ctor: Worker as unknown, pending: null as ((snaps: Snapshot[] | null) => void) | null };
   worker.onmessage = (e: MessageEvent<ReplayResponse>) => {
     if (!e.data || e.data.kind !== 'replay') return;
@@ -184,17 +209,18 @@ export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: 
 
 /** Play the jobs in the lane's Web Worker; on any failure or silence past `timeoutMs`, play them here instead. */
 export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number, lane: MatchLane = 'background'): Promise<MatchResult[]> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let s: Lane;
     try {
       s = laneWorker(lane);
     } catch {
-      resolve(jobs.map(playMatchJob));
+      // A throw here or in the post failure path rejects this promise directly.
+      resolve(jobs.map(playMatchFallback));
       return;
     }
     // A worker that never answers doesn't hold the week for good: give it up and play here.
     const timer = setTimeout(() => abandonWorker(lane, s), timeoutMs);
-    const pending: Pending = { jobs, resolve, timer };
+    const pending: Pending = { jobs, resolve, reject, timer };
     s.queue.push(pending);
     try {
       s.worker.postMessage(jobs);
@@ -202,7 +228,7 @@ export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number
       // Not cloneable (a DataCloneError): this request is played here; the worker carries on.
       s.queue.splice(s.queue.indexOf(pending), 1);
       clearTimeout(timer);
-      resolve(jobs.map(playMatchJob));
+      resolve(jobs.map(playMatchFallback));
     }
   });
 }

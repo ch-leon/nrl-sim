@@ -4,8 +4,7 @@
 // two; Stage 2's Supporters screen shows Snags (#987). The icons are drawn in code
 // like the rest of the art.
 import { GEAR_IDS, gearDef, type GearId } from '../data/gear';
-import type { ClubCurrency } from '../data/facility';
-import { CURRENCY_LABEL } from '../systems/drills';
+import { CURRENCY_LABEL, type ClubCurrency } from '../data/facility';
 import { el } from './dom';
 
 /** The currencies drills spend, shown in the bank beside them. Snags show on the Supporters screen. */

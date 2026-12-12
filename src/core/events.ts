@@ -179,8 +179,8 @@ export class EventEmitter {
     }
   }
 
-  /** A committed League interval must reach every observer, including its waiting advance. */
-  emitSettled<K extends 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
+  /** A settled result must reach every observer, including a waiting advance or Skip overlay. */
+  emitSettled<K extends 'match:event' | 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

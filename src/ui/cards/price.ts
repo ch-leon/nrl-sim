@@ -1,5 +1,4 @@
-import type { ClubCurrency } from '../../data/facility';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL, type ClubCurrency } from '../../data/facility';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { currencyAmount } from '../clubLoop';
 import { el } from '../dom';

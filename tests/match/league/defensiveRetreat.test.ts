@@ -1,5 +1,5 @@
 import { SET_TACKLES } from '../../../src/config';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Side } from '../../../src/match/core/snapshot';
 import { dist } from '../../../src/match/core/vec';
@@ -51,6 +51,14 @@ class RetreatSim extends LiveSim {
   }
   eligible(index = 14) { return this.committed(this.holder()!, [this.players[index]!]).length > 0; }
   target(index = 14) { this.assignTargets(); return this.players[index]!.target.x; }
+  markerReadsDuringMove(index: number) {
+    if (!this.retreat) throw Error('expected active retreat');
+    const reads = vi.spyOn(this.retreat.markers, 'get');
+    this.move();
+    const count = reads.mock.calls.filter(([p]) => p === this.players[index]).length;
+    reads.mockRestore();
+    return count;
+  }
   moveRetreat() { this.assignTargets(); this.move(); this.tick++; }
   x(index = 14) { return this.players[index]!.body.pos.x; }
   onside(index = 14) { return (this.x(index) - this.spot) * this.direction >= Math.min(LIVE.onsideM, this.direction > 0 ? FIELD_LENGTH - this.spot : this.spot); }
@@ -132,6 +140,18 @@ class RetreatSim extends LiveSim {
 }
 
 describe('defensive retreat', () => {
+  it('avoids an extra marker check when moving a defender in open play', () => {
+    const sim = new RetreatSim(1);
+    sim.release();
+    // Once for the target before moving and once to observe any crossing afterward.
+    expect(sim.markerReadsDuringMove(14)).toBeLessThanOrEqual(2);
+  });
+
+  it('still sends the first handover marker to the ruck instead of holding his depth', () => {
+    const sim = new RetreatSim(1, undefined, true);
+    expect(sim.target(1)).toBeCloseTo(sim.spot - LIVE.markerStandM);
+  });
+
   for (const dir of [1, -1] as const) {
     it(`keeps a short defender retreating after a quick heel in direction ${dir}`, () => {
       const sim = new RetreatSim(dir);

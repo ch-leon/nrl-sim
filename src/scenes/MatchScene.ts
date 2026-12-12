@@ -1121,8 +1121,15 @@ export class MatchScene extends Phaser.Scene {
   private skipToFullTime(): void {
     const playback = this.playback;
     if (!playback) return;
-    playback.skip();
     const skip = this.controlsEl?.querySelector<HTMLButtonElement>('[data-skip-pill]');
+    playback.skip(() => {
+      if (playback !== this.playback) return;
+      if (skip) {
+        skip.disabled = false;
+        this.disarmSkip(skip);
+      }
+      bus.emit('ui:notify', { text: 'Couldn’t skip. Keep watching or save and exit.', kind: 'danger', match: true });
+    });
     if (skip && !playback.canPark()) {
       skip.disabled = true;
       skip.textContent = 'Skipping…';

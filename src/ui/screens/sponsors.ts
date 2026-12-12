@@ -11,7 +11,7 @@ import { lunchOfferSponsor, MISSIONS } from '../../data/missions';
 import { SIGN_DOWN_COPY, SPONSOR_GAGS, SPONSOR_SIGNED_LINES } from '../../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk } from '../../data/sponsors';
 import { clubLoopOn } from '../../systems/clubLoop';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL } from '../../data/facility';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { offerLastWeek } from '../../systems/missionOffers';
 import {

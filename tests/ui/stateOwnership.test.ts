@@ -3,7 +3,7 @@ import { stubDocument, type StubNode } from './stubDom';
 import { bus } from '../../src/core/events';
 import { createNewGame, getState, setState } from '../../src/core/state';
 import * as saves from '../../src/core/save';
-import { closeModal, closeScreen } from '../../src/ui/dom';
+import { closeModal, closeScreen, openScreen, openModal, activeScreen } from '../../src/ui/dom';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { openLineupScreen } from '../../src/ui/screens/lineup';
 import { openPlayerPage } from '../../src/ui/screens/player';
@@ -32,6 +32,36 @@ beforeEach(() => {
 afterEach(() => { closeModal(); closeScreen(); bus.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('screens call their owners without reapplying effects', () => {
+  it('tears down a player once on leaving its owner and leaves a replacement dialog alone', () => {
+    const player = getState().squad[0]!;
+    const onClose = vi.fn();
+    openScreen(document.createElement('div'), undefined, 'squad');
+    const details = openPlayerPage(player, { kind: 'squad' }, { onClose });
+    closeScreen();
+    expect(details.isConnected).toBe(false);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledWith(false);
+    openScreen(document.createElement('div'), undefined, 'squad');
+    const second = openPlayerPage(player, { kind: 'squad' }, { onClose });
+    const required = openModal(document.createElement('div'), { region: true });
+    expect(second.isConnected).toBe(false);
+    closeScreen();
+    expect(required.isConnected).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenLastCalledWith(false);
+  });
+
+  it('Back returns to the owner and sends one close callback', () => {
+    const onClose = vi.fn();
+    const squad = openScreen(document.createElement('div'), undefined, 'squad');
+    openPlayerPage(getState().squad[0]!, { kind: 'squad' }, { onClose });
+    tap('.nrl-back');
+    expect(activeScreen()).toBe(squad);
+    closeScreen();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledWith(true);
+  });
+
   it('the Lineup auto pick saves once and says what it did; a player-page role saves once, with no toast or Undo', () => {
     const notify = vi.fn(); bus.on('ui:notify', notify);
     openLineupScreen(); vi.mocked(saves.save).mockClear();
