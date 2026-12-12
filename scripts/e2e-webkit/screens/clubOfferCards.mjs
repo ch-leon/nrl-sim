@@ -9,6 +9,12 @@ const SCREENS = [
   { name: 'outreach', screen: '[data-supporters-screen]', action: '[data-supporters-book]', dialog: '[data-outreach-dialog]', cancel: '[data-outreach-cancel]' },
 ];
 
+async function touchCenter(page, target, label) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`no box for ${label}`);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 export async function runClubOfferCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'club-offer-cards');
   mkdirSync(out, { recursive: true });
@@ -88,15 +94,18 @@ export async function runClubOfferCards(browser) {
 
           // A busy run can leave ordinary notices queued over the bottom action bar.
           // Keep them visible while trying the real control, then clear them by tapping.
-          await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 60000 });
+          await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 8000 });
           await page.evaluate(() => {
             window.__nrlNotify({ text: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.', kind: 'info' });
             window.__nrlNotify({ text: 'New kit note', kind: 'info' });
           });
-          const toast = page.locator('.nrl-toast').filter({ hasText: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.' });
-          await toast.waitFor();
-          await page.locator('.nrl-toast-more').filter({ hasText: '+1' }).waitFor();
-          await page.waitForTimeout(100);
+          const toast = page.locator('.nrl-toast-lane > .nrl-toast').filter({ hasText: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.' });
+          const more = toast.locator('.nrl-toast-more');
+          const queuedToast = page.locator('.nrl-toast-lane > .nrl-toast').filter({ hasText: 'New kit note' });
+          await toast.waitFor({ state: 'visible', timeout: 5000 });
+          await more.waitFor({ state: 'visible', timeout: 5000 });
+          if ((await more.textContent()).trim() !== '+1' || await queuedToast.count() !== 1)
+            throw new Error(`${tag}: expected the lineup notice with one queued kit notice`);
           const actionBox = await sheet.locator(action).boundingBox();
           if (!actionBox) throw new Error(`${tag}: no box for ${action} with queued notices`);
           const hit = await page.evaluate(({ x, y }) => {
@@ -104,35 +113,27 @@ export async function runClubOfferCards(browser) {
             const action = document.elementFromPoint(x, y)?.closest('[data-supporters-book], [data-mission-send]');
             return { cls: hit?.className?.baseVal ?? hit?.className, action: !!action, toast: !!hit?.closest('.nrl-toast') };
           }, { x: actionBox.x + actionBox.width / 2, y: actionBox.y + actionBox.height / 2 });
-          if (!hit.action || hit.toast) problems.push(`${tag}: queued notice covers the action hit area (${JSON.stringify(hit)})`);
+          if (!hit.action || hit.toast) throw new Error(`${tag}: action hit ${JSON.stringify(hit)}`);
           await page.touchscreen.tap(actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2);
           const preview = page.locator(dialog);
-          let reachedPreview = false;
-          try {
-            await preview.waitFor({ timeout: 1200 });
-            reachedPreview = true;
-          } catch {}
-          if (!reachedPreview) {
-            problems.push(`${tag}: queued notice took the action tap before its preview opened`);
-            for (let i = 0; i < 8 && await page.locator('.nrl-toast-lane > .nrl-toast').count(); i++)
-              await page.locator('.nrl-toast-lane > .nrl-toast').first().tap();
-            await sheet.locator(action).tap();
-            await preview.waitFor();
-          } else if (!(await toast.isVisible())) {
-            problems.push(`${tag}: notice disappeared before the action preview opened`);
-          }
+          await preview.waitFor({ state: 'visible', timeout: 5000 });
+          await toast.waitFor({ state: 'visible', timeout: 5000 });
+          await more.waitFor({ state: 'visible', timeout: 5000 });
+          if ((await more.textContent()).trim() !== '+1' || await queuedToast.count() !== 1)
+            throw new Error(`${tag}: queued notices did not remain through the preview`);
           await preview.locator(cancel).tap();
           await preview.waitFor({ state: 'detached' });
-          for (let i = 0; i < 8 && await page.locator('.nrl-toast-lane > .nrl-toast').count(); i++)
-            await page.locator('.nrl-toast-lane > .nrl-toast').first().tap();
-          const noticesLeft = await page.locator('.nrl-toast-lane > .nrl-toast').count();
-          if (noticesLeft) problems.push(`${tag}: notices stayed after tapping them away (${noticesLeft})`);
+          await touchCenter(page, toast, 'lineup notice');
+          await toast.waitFor({ state: 'detached', timeout: 3000 });
+          await queuedToast.waitFor({ state: 'visible', timeout: 3000 });
+          await touchCenter(page, queuedToast, 'kit notice');
+          await queuedToast.waitFor({ state: 'detached', timeout: 3000 });
+          await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 3000 });
           const toastSpace = await page.evaluate(() => ({
             lift: document.documentElement.style.getPropertyValue('--nrl-toast-lift'),
             reserve: document.querySelectorAll('.nrl-toast-reserve').length,
           }));
-          if (toastSpace.lift || toastSpace.reserve)
-            problems.push(`${tag}: toast space was not released after dismissal (${toastSpace.lift || toastSpace.reserve})`);
+          if (toastSpace.lift || toastSpace.reserve) throw new Error(`${tag}: toast space remains (${toastSpace.lift || toastSpace.reserve})`);
         }
         await sheet.locator(action).tap();
         await page.locator(dialog).waitFor();
