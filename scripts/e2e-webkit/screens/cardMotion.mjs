@@ -26,6 +26,133 @@ async function start(browser, viewport, reducedMotion) {
   return { context, page };
 }
 
+async function plantDuringDeal(page, cardId) {
+  const error = await page.evaluate(id => {
+    const error = window.__nrlShowCardWeek(id);
+    for (const animation of document.getAnimations()) {
+      if (!/^card-(deal|turn|reveal|gold|staff)/.test(animation.id)) continue;
+      animation.pause();
+      animation.currentTime = 160;
+    }
+    return error;
+  }, cardId);
+  assert.equal(error, null);
+}
+
+async function checkKeyboardSkip(page) {
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 956, height: 600 });
+  await plantDuringDeal(page, 'fatigueWipe');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'nrl-pick-title');
+  assert.equal(await page.locator(`${layer}.nrl-card-motion-reveal`).count(), 1);
+  const card = page.locator(`${pick} [data-card-id="fatigueWipe"]`);
+  assert.equal(await card.evaluate(node => getComputedStyle(node).opacity), '0');
+  assert.equal(await page.locator(`${pick} .nrl-pick-scroll`).evaluate(node => node.scrollHeight === node.clientHeight), true);
+  const cardFocused = () => card.evaluate(node => document.activeElement === node);
+  // Safari can require Option-Tab to include buttons in keyboard navigation.
+  for (const key of ['Tab', 'Alt+Tab']) {
+    for (let n = 0; n < 10 && !(await cardFocused()); n++) await page.keyboard.press(key);
+    if (await cardFocused()) break;
+  }
+  assert.equal(await cardFocused(), true);
+  assert.equal(await card.evaluate(node => getComputedStyle(node).opacity), '1');
+  assert.equal(await page.locator(`${layer}.nrl-card-motion-reveal`).count(), 0);
+  await page.keyboard.press('Enter');
+  assert.equal(await card.getAttribute('aria-pressed'), 'true');
+  await page.setViewportSize(original);
+}
+
+async function checkScrollSkip(page) {
+  await plantDuringDeal(page, 'fatigueWipe');
+  const scroll = page.locator(`${pick} .nrl-pick-scroll`);
+  await page.locator(`${pick} [data-pick-offer]`).first().focus();
+  assert.equal(await scroll.evaluate(node => node.scrollTop === 0 && node.scrollHeight > node.clientHeight), true);
+  assert.equal(await page.locator(`${layer}.nrl-card-motion-reveal`).count(), 1);
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(selector => document.querySelector(selector)?.scrollTop > 0, `${pick} .nrl-pick-scroll`);
+  await page.locator(`${layer}.nrl-card-motion-reveal`).waitFor({ state: 'detached' });
+  assert.equal(await page.locator(`${pick} [aria-pressed="true"][data-card-select]`).count(), 0);
+}
+
+// Capture the transient animations in the same click dispatch as the game's handler.
+export async function tapAndCaptureCardMotion(button, ids, { pause = false } = {}) {
+  const target = await button.elementHandle();
+  try {
+    await target.evaluate((node, { ids, pause }) => {
+      node.addEventListener('click', event => {
+        const animations = document.getAnimations().filter(animation => ids.includes(animation.id));
+        node.cardMotionCapture = {
+          trusted: event.isTrusted,
+          motions: animations.map(animation => {
+            if (pause) {
+              animation.pause();
+              animation.currentTime = 0;
+            }
+            return { id: animation.id, frames: animation.effect.getKeyframes(), text: animation.effect.target.textContent };
+          }),
+        };
+      }, { once: true });
+    }, { ids, pause });
+    await target.tap();
+    const capture = await target.evaluate(node => node.cardMotionCapture);
+    assert.ok(capture?.trusted, 'The animation capture ran on the trusted tap');
+    return capture.motions;
+  } finally {
+    await target.dispose();
+  }
+}
+
+async function checkRecoveryReceipt(page) {
+  const expected = await page.evaluate(() => {
+    const state = window.__nrlState();
+    const prop = state.squad.find(player => player.position === 'prop');
+    const forwards = Array.from({ length: 30 - state.squad.length }, (_, index) => ({
+      ...prop, id: `recovery-${index}`, name: `Reserve Prop ${index + 1}`,
+    }));
+    state.squad.push(...forwards);
+    state.cardWeek.weeklyFatigue = Object.fromEntries(forwards.map((player, index) => [player.id, 60 + index]));
+    const root = document.documentElement;
+    root.style.setProperty('--nrl-safe-t', '12px');
+    root.style.setProperty('--nrl-safe-b', '12px');
+    return [...forwards].reverse().slice(0, 3).map(player => player.name);
+  });
+  await plantDuringDeal(page, 'iceBaths');
+  await page.locator(`${pick} [data-card-id="iceBaths"]`).tap();
+  const play = page.getByRole('button', { name: 'Play Ice baths now' });
+  const motions = await tapAndCaptureCardMotion(play, ['card-fatigue-receipt'], { pause: true });
+  assert.deepEqual(motions.map(motion => motion.id), ['card-fatigue-receipt']);
+  const receipt = page.locator('.nrl-card-motion-fatigue');
+  const bounds = await receipt.boundingBox();
+  assert.ok(bounds && bounds.y >= 12 && bounds.y + bounds.height <= page.viewportSize().height - 12);
+  const names = receipt.locator('.nrl-card-motion-fatigue-player > span:first-child');
+  assert.deepEqual(await names.allTextContents(), expected);
+  assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.weeklyFatigue['recovery-0']), 30);
+  // A real tap still hits the current pick's close button under the receipt.
+  await page.locator(`${pick} .nrl-screen-x`).tap();
+  assert.equal(await page.locator(pick).count(), 0);
+  assert.equal(await receipt.count(), 1);
+  await receipt.evaluate(node => node.getAnimations().find(animation => animation.id === 'card-fatigue-receipt').play());
+  await receipt.waitFor({ state: 'detached' });
+}
+
+async function checkTakeAndUpgrade(page) {
+  const cashInHand = () => page.evaluate(() =>
+    window.__nrlState().cardWeek.hand.filter(card => card.cardId === 'cashInjection').map(card => card.level));
+  const ends = name => page.waitForFunction(id => !document.getAnimations().some(animation => animation.id === id), name);
+  for (const [action, level, animation, other] of [
+    ['Take', 1, 'card-into-hand', 'card-duplicate'],
+    ['Upgrade', 2, 'card-duplicate', 'card-into-hand'],
+  ]) {
+    await plantDuringDeal(page, 'cashInjection');
+    await page.locator(`${pick} [data-card-id="cashInjection"]`).tap();
+    const choice = page.getByRole('button', { name: `${action} Cash injection` });
+    const motions = await tapAndCaptureCardMotion(choice, [animation, other]);
+    assert.deepEqual(motions.map(motion => motion.id), [animation]);
+    assert.deepEqual(await cashInHand(), [level]);
+    await ends(animation);
+  }
+}
+
 async function pauseMotion(page, name, time = 0) {
   return page.evaluate(({ name, time }) => {
     const animation = document.getAnimations().find(animation => animation.id === name);
@@ -57,15 +184,13 @@ export async function runCardMotion(browser) {
         const state = window.__nrlState();
         const player = state.lineup.starters[0];
         state.cardWeek.weeklyFatigue = { [player]: 72 };
-        const error = window.__nrlShowCardWeek('fatigueWipe');
-        for (const animation of document.getAnimations()) {
-          if (!/^card-(deal|turn|reveal|gold|staff)/.test(animation.id)) continue;
-          animation.pause();
-          animation.currentTime = 160;
-        }
-        return { player, error, hand: state.cardWeek.hand.length };
+        return { player, hand: state.cardWeek.hand.length };
       }, { size, scale, width });
-      assert.equal(initial.error, null);
+      if (!reduced) {
+        await checkKeyboardSkip(page);
+        await checkScrollSkip(page);
+      }
+      await plantDuringDeal(page, 'fatigueWipe');
       const deal = await pauseMotion(page, 'card-deal', 160);
       assert.ok(deal);
       assert.equal(deal.timing.duration, reduced ? 180 : 320);
@@ -84,30 +209,37 @@ export async function runCardMotion(browser) {
       assert.equal(await card.evaluate(node => getComputedStyle(node).opacity), '1');
       await page.getByRole('button', { name: 'Play Fatigue wipe now' }).tap();
 
+      const play = page.locator('[data-card-confirm]');
+      const refused = page.locator('[data-card-target-refused]').first();
+      await refused.scrollIntoViewIfNeeded();
+      const refusedBox = await refused.boundingBox();
+      assert.ok(refusedBox);
+      await page.touchscreen.tap(refusedBox.x + refusedBox.width / 2, refusedBox.y + refusedBox.height / 2);
+      assert.match(await page.locator('.nrl-card-review-message').textContent(), /Choose a squad player carrying fatigue/);
+      assert.ok(await play.isDisabled());
+      assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id], initial.player), 72);
+
       const target = page.locator(`[data-card-target="${initial.player}"]`);
       await target.tap();
       const selected = await target.boundingBox();
       assert.ok(selected?.height >= 44);
-      const play = page.locator('[data-card-confirm]');
       assert.ok(await play.isEnabled());
       if (!reduced) await page.screenshot({ path: join(out, `${width}x${height}-larger-target.png`) });
-      const result = await play.evaluate(button => {
-        button.click();
-        const animation = document.getAnimations().find(animation => animation.id === 'card-onto-player');
-        animation?.pause();
-        return { active: !!animation, frames: animation?.effect.getKeyframes(),
-          fatigue: Object.values(window.__nrlState().cardWeek.weeklyFatigue) };
-      });
-      assert.deepEqual(result.fatigue.filter(Boolean), []);
-      assert.equal(result.active, true);
-      assert.equal(result.frames.some(frame => 'transform' in frame), !reduced);
+      const [motion] = await tapAndCaptureCardMotion(play, ['card-onto-player']);
+      assert.ok(motion);
+      assert.equal(motion.frames.some(frame => 'transform' in frame), !reduced);
+      assert.deepEqual(await page.evaluate(() => Object.values(window.__nrlState().cardWeek.weeklyFatigue).filter(Boolean)), []);
       assert.equal(await play.count(), 0);
       assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.length), initial.hand);
+      if (!reduced) {
+        await checkRecoveryReceipt(page);
+        await checkTakeAndUpgrade(page);
+      }
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
     }
   }
-  console.log('ok Card Week motion takes taps mid-deal and reduces travel to opacity');
+  console.log('ok Card Week motion skips on touch, scroll and keyboard, takes and upgrades cards, and fits recovery at Larger');
   return 0;
 }

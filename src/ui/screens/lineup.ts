@@ -56,6 +56,7 @@ import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/f
 import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { appendFatigueBar, cupFatigueText, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText, nextOpenCupTie } from '../weeklyFatigue';
 import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
+import { LANES } from '../lineupLanes';
 
 const STYLE_ID = 'nrl-lineup-styles';
 
@@ -130,7 +131,6 @@ const LINEUP_CSS = `
 .nrl-lineup-where { font-family: var(--nrl-f-num); font-size: 0.5625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); white-space: nowrap; }
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
-.nrl-lineup-booster::before { content: "Next match · "; font-weight: 700; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
 /* The header (30): Squad / Recruit, Roles and Training, the line, Pitch / List, Swap, Auto pick, ⋯. */
 .nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
@@ -321,14 +321,6 @@ function onLineupClosed(): void {
   closeModal(); // the plan or plays sheet, if it is open
 }
 
-/** The pitch's four lanes, top to bottom (SuperCOOKED 30), by the slot's position. */
-export const LANES: readonly { label: string; positions: readonly Position[] }[] = [
-  { label: 'Forwards', positions: ['prop', 'hooker', 'second-row', 'lock'] },
-  { label: 'Halves', positions: ['five-eighth', 'halfback'] },
-  { label: 'Outside backs', positions: ['winger', 'centre'] },
-  { label: 'Fullback', positions: ['fullback'] },
-];
-
 export function pitchLanes(cardAt: (slot: number, position: Position) => HTMLElement): HTMLElement[] {
   return [el('span', { class: 'nrl-pitch-halfway', attrs: { 'aria-hidden': 'true' } }),
     ...LANES.map(lane => el('div', { class: 'nrl-pitch-lane', attrs: { 'data-lane': lane.label } },
@@ -472,7 +464,7 @@ export function openLineupScreen(): void {
     const boost = boosters.get(p.id);
     if (boost) {
       c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. Next match. ${boost}`);
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
     }
     const banked = pointsByPlayer.get(p.id);
     if (banked) {

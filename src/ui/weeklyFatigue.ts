@@ -8,7 +8,7 @@ import { isOpenCupInstance } from '../systems/openCup';
 import { recoverWeeklyFatigue, weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { cardMotionAvailable, fatigueBarMotion, fatigueSquadMotion } from './cardMotion';
 import { el } from './dom';
-import { LANES } from './screens/lineup';
+import { LANES } from './lineupLanes';
 import { CARD_MOTION } from './tokens';
 
 const limits = WEEKLY_FATIGUE.INJURY_TIERS.map(t => t.above).reverse();
