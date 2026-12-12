@@ -113,6 +113,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   };
 
   await step('t1-setup', async () => {
+    // Seed 7 gives Flow FC a last-season deal. Some random squads have no eligible renewal (#1129).
+    await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
     await page.goto(BASE);
     // Set up the club, then choose the starting options.
     await page.waitForSelector('[data-nrl-clubname]');
@@ -308,30 +310,41 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await openNav(page, 'contracts');
     await page.waitForSelector('[data-contract-renew]');
     await page.waitForTimeout(400); // the sheet slides in
+    await clearToasts();
     const rows = () => page.evaluate(() => [...document.querySelectorAll('.nrl-contracts-table tbody tr')].map((r) => {
-      const b = r.querySelector('[data-contract-renew]')?.getBoundingClientRect();
-      return { id: r.getAttribute('data-contract') ?? r.getAttribute('data-contract-gone'), top: Math.round(r.getBoundingClientRect().top), btn: b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null };
+      const renew = r.querySelector('[data-contract-renew]');
+      return {
+        id: r.getAttribute('data-contract') ?? r.getAttribute('data-contract-gone'),
+        top: Math.round(r.getBoundingClientRect().top),
+        hasButton: !!renew,
+        eligible: !!renew && !renew.disabled,
+      };
     }));
     const before = await rows();
-    const open = await page.evaluate(() => [...document.querySelectorAll('[data-contract-renew]')].filter((b) => !b.disabled).map((b) => {
-      const box = b.getBoundingClientRect();
-      return { id: b.closest('tr')?.getAttribute('data-contract') ?? '', x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    }));
-    const first = open[0] ? { id: open[0].id, btn: { x: open[0].x, y: open[0].y } } : before.find((r) => r.btn);
-    if (!first?.btn) return ['no Renew on Contracts'];
+    const first = before.find(r => r.eligible);
+    if (!first?.id) return ['no eligible Renew on Contracts'];
+    const selector = `[data-contract-renew="${first.id}"]`;
+    const renew = page.locator(selector);
     // The table fits the sheet at this text size: SELL whole, no sideways scroll (#350, #371).
-    const out = await flowReach(page, [`[data-contract-renew="${first.id}"]`, '.nrl-contracts-table tbody tr:first-child .nrl-contract-actions .nrl-btn:last-child']);
+    const out = await flowReach(page, [selector, '.nrl-contracts-table tbody tr:first-child .nrl-contract-actions .nrl-btn:last-child']);
     const wide = await page.evaluate(() => { const e = document.querySelector('.nrl-contracts-scroll'); return e.scrollWidth - e.clientWidth; });
     if (wide > 1) out.push(`the table is ${wide}px wider than the sheet`);
     // Only a last-season deal with cap room is open. Everyone else stays "RENEW".
     const labelled = (word) => page.locator('[data-contract-renew]').evaluateAll((els, word) => els.filter((e) => (e.textContent ?? '').trim() === word).length, word);
     const queuedBefore = await labelled('QUEUED');
     const waitingBefore = await labelled('RENEW');
-    await page.touchscreen.tap(first.btn.x, first.btn.y);
-    await page.waitForTimeout(300);
+    // Measure after the sheet settles and use the same physical point for both taps.
+    const point = await renew.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      return !button.disabled && button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    });
+    if (!point) return [...out, 'the eligible Renew button is disabled or covered'];
+    await page.touchscreen.tap(point.x, point.y);
+    await renew.filter({ hasText: /^QUEUED$/ }).waitFor();
     const queuedAfter = await labelled('QUEUED');
-    if (queuedAfter !== queuedBefore + 1) return [...out, `${queuedAfter - queuedBefore} rows read QUEUED after one tap (not his last season, or over the cap?)`];
-    const label = (await page.locator(`[data-contract-renew="${first.id}"]`).textContent()).trim();
+    if (queuedAfter !== queuedBefore + 1) return [...out, `${queuedAfter - queuedBefore} rows read QUEUED after one tap`];
+    const label = (await renew.textContent()).trim();
     if (label !== 'QUEUED') out.push(`the renewed row reads "${label}"`);
     if ((await labelled('RENEW')) !== waitingBefore - 1) out.push('a Renew that was not due changed');
     const after = await rows();
@@ -340,7 +353,9 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const moved = after.findIndex((r, i) => Math.abs(r.top - before[i].top) > 1);
     if (moved >= 0) out.push(`row ${moved + 1} moved from ${before[moved].top} to ${after[moved].top}`);
     // The same spot again (a double tap): nobody else is renewed.
-    await page.touchscreen.tap(first.btn.x, first.btn.y);
+    const sameRow = await renew.evaluate((button, { x, y }) => button.contains(document.elementFromPoint(x, y)), point);
+    if (!sameRow) out.push('the same spot no longer hits the renewed row');
+    await page.touchscreen.tap(point.x, point.y);
     await page.waitForTimeout(300);
     if ((await labelled('QUEUED')) !== queuedAfter) out.push('a second tap on the same spot queued another player');
     // The header: ◂ FINANCE whole, and clear of CONTRACTS.
@@ -355,7 +370,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     }));
     // Sell opens the actual funded offer (or its refusal), never moves a player
     // on the first tap, and Cancel returns to the same contract rows unchanged.
-    const next = after.find((r) => r.btn && r.id !== first.id);
+    const next = after.find((r) => r.hasButton && r.id !== first.id);
     if (next) {
       const sell = `[data-contract-sell="${next.id}"]`;
       const heldState = await page.evaluate(() => JSON.stringify(window.__nrlState()));
