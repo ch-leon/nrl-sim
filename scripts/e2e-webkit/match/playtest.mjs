@@ -49,7 +49,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=2&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=1&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     await page.locator('.nrl-lab-collapse').click();
@@ -58,7 +58,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 2, revision 33 on 60m: planted kickoff at tick 120; contested jumper at 6186.
+        // Seed 1, revision 34 on 60m: planted kickoff at tick 120; contested jumper at 672.
         // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
@@ -240,12 +240,12 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=6&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=9&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(6); // Grubber gathered on the last bounce: tick 1721 on 80m, tick 5545 on the 60m default (seed 2 has none on either).
+      ctrl.reseed(9); // Revision 34 on 60m: the grubber is gathered on the last bounce at tick 2680.
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];
