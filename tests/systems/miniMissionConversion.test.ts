@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { advanceUntil } from '../../src/core/advance';
 import { migrateState, saveIfChanged } from '../../src/core/save';
 import { careerActionClock } from '../../src/core/season';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
@@ -9,7 +10,7 @@ import { cardById } from '../../src/data/events';
 import { renewedAgreement } from '../../src/systems/cap';
 import { renewEarly } from '../../src/systems/contracts';
 import { chooseEvent, rivalStars } from '../../src/systems/events';
-import { autoPick, effectiveRating, positionFit, resolveLineup, statsAt } from '../../src/systems/lineup';
+import { autoPick, commitLineup, effectiveRating, placeAt, positionFit, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { canLearnProp, markFormerClubStart } from '../../src/systems/miniMissions/conversion';
@@ -23,9 +24,10 @@ import { miniMissionBooking, settleMiniMissions } from '../../src/systems/miniMi
 import { boosterMatch, boosterTargets } from '../../src/systems/matchBoosters';
 import { playerRivalContext } from '../../src/systems/rivalRound';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
+import { trainedSquad } from '../../src/systems/training';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { accept, active, draw, event, game, hunter, hunterId, mick, mickId, nextGame, opening, quote, reload, start } from '../helpers/miniMissionConversion';
+import { accept, active, draw, event, focusStrength, game, hunter, hunterId, mick, mickId, nextGame, opening, quote, reload, start } from '../helpers/miniMissionConversion';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -86,6 +88,84 @@ describe('Make me a prop (#1360)', () => {
     expect.soft(playerRivalContext(s).playerRoster).toEqual(kickoff);
     const targets = boosterTargets(s,boosterMatch(s)!,'strength');
     expect(targets.find(t => t.player.id === hunterId())!.before).toBe(prop.stats!.strength);
+  });
+
+  it('names the recruit when only the teacher is in the wrong spot', async () => {
+    const s = await draw();
+    const other = s.miniMissions.invitation!.alternatives![0].people[1]!;
+    accept();
+    start(hunterId(),'second-row');
+    start(other.id,'prop');
+    nextGame();
+    expect(active().subject?.id).toBe(mickId());
+    const spare = miniMissionRisk(getState(),true)!;
+    expect.soft(spare.text).toMatch(/spare.*Hunter Vaitohi must start/i);
+    expect.soft(spare.fix).toMatch(/first.*Hunter Vaitohi.*second-row.*Mick Barrow.*prop/i);
+    game();
+    nextGame();
+    const last = miniMissionRisk(getState(),false)!;
+    expect(last.text).toMatch(/ends.*Hunter Vaitohi stays signed/i);
+    expect(last.fix).toMatch(/first.*Hunter Vaitohi.*second-row.*Mick Barrow.*prop/i);
+    start(mickId(),'prop');
+    game();
+    nextGame();
+    const prop = miniMissionRisk(getState(),false)!;
+    expect(prop.fix).toMatch(/Hunter Vaitohi at prop/);
+    expect(prop.text + prop.fix).not.toContain('Mick');
+  });
+
+  it.each([[1,0],[0,99]])('warns before automatic spending on a bye with %i banked and %i XP', async (points,xp) => {
+    await draw();
+    accept();
+    const s = focusStrength(points,xp);
+    expect(active().dates[0].week).toBeGreaterThan(s.week);
+    const before = hunter().stats.strength;
+    expect(miniMissionRisk({...s,settings:{...s.settings,spendPointsMyself:true}},false)).toBeUndefined();
+    expect(miniMissionRisk({...s,training:{focus:'speed'}},true)).toBeUndefined();
+    for (const bulk of [false,true]) {
+      const risk = miniMissionRisk(s,bulk);
+      expect(risk?.text).toMatch(/auto.*Hunter Vaitohi.*Strength.*\+4 → \+3/i);
+      expect(risk?.fix).toMatch(/Spend points myself/);
+    }
+    expect(hunter().stats.strength).toBe(before);
+    expect(playSlot()).toBe(false);
+    expect(hunter(reload()).stats.strength).toBe(before+1);
+    expect(active().reward).toContain('+3 Strength');
+    expect(miniMissionRisk(getState(),true)).toBeUndefined();
+  });
+
+  it('stops a bulk run in the week automatic spending becomes certain', async () => {
+    await draw();
+    accept();
+    const initial = focusStrength(0,0);
+    const weekly = trainedSquad(initial,new Set()).find(p => p.id === hunterId())!.xp!;
+    const s = focusStrength(0,100 - weekly - 1);
+    expect(miniMissionRisk(s,true)).toBeUndefined();
+    const advance = () => advanceUntil({kind:'weeks',weeks:2},async () => {});
+    expect(await advance()).toMatchObject({weeksPlayed:1,stop:{kind:'mini-mission',text:expect.stringMatching(/Strength.*\+4 → \+3/)}});
+    expect(getState().week).toBe(s.week+1);
+    expect(hunter().stats.strength).toBe(hunter(s).stats.strength);
+  });
+
+  it.each(['second-row','bench'])('includes guaranteed XP from %s and excludes walkovers', async role => {
+    await draw();
+    accept();
+    if (role === 'bench') commitLineup(placeAt(getState().lineup,{kind:'bench',index:0},hunterId()));
+    else start(hunterId(),'second-row');
+    nextGame();
+    expect(active().people[0].position).toBe(role);
+    const initial = focusStrength(0,0);
+    const weekly = trainedSquad(initial,new Set()).find(p => p.id === hunterId())!.xp!;
+    const s = focusStrength(0,100 - weekly - 1);
+    expect(trainedSquad(s,new Set()).find(p => p.id === hunterId())!.stats.strength).toBe(hunter().stats.strength);
+    const walkover = clone(s);
+    const opponent = walkover.league.clubs.find(c => c.id === active(s).dates[0].opponentId)!;
+    opponent.squad!.forEach(p => { p.injuredWeeks = 2; });
+    expect(active(walkover).blocked).toMatch(/walkover/i);
+    expect(miniMissionRisk(walkover,true)).toBeUndefined();
+    expect(miniMissionRisk(s,false)?.text).toMatch(/Strength.*\+4 → \+3/);
+    game();
+    expect(active().reward).toContain('+3 Strength');
   });
 
   it('counts a prop start too early as a miss, then awards the earned position and two gains once', async () => {

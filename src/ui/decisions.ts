@@ -388,7 +388,7 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     return;
   }
   const list = el('ul', { class: 'nrl-ask-list' });
-  if (risk) list.append(el('li',{class:'nrl-ask-row nrl-ask-due',attrs:{'data-mini-warning':risk.irreversible ? 'ends':'spare'}},
+  if (risk) list.append(el('li',{class:'nrl-ask-row nrl-ask-due',attrs:{'data-mini-warning':risk.irreversible ? 'ends' : risk.lineup ? 'spare' : 'spend'}},
     el('span',{class:'nrl-ask-title',text:risk.text}),el('span',{class:'nrl-ask-note',text:risk.fix})));
   for (const r of ask?.rows ?? []) {
     list.append(el('li', { class: `nrl-ask-row${r.due ? ' nrl-ask-due' : ''}`, attrs: { 'data-ask-row': r.id } },
@@ -408,7 +408,7 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     events.setAttribute('data-review-events','');
     more.push(events);
   }
-  const labels = risk ? [bulk ? 'Continue once' : 'Play anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
+  const labels = risk ? [bulk ? 'Continue once' : risk.lineup ? 'Play anyway' : 'Advance anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
   const reviewed = (action: HTMLElement) => {
     if (!action.isConnected) return false;
     closeModal();
@@ -429,10 +429,12 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const actions = el('div',{class:'nrl-decisions-actions'},go,...more);
   if (risk) {
     go.setAttribute('data-mini-continue','');
-    const fix = button('Fix line-up', () => {
-      if (reviewed(fix)) openLineupScreen({runKey:risk.runKey});
+    const fix = button(risk.lineup ? 'Fix line-up' : 'Settings', () => {
+      if (!reviewed(fix)) return;
+      if (risk.lineup) openLineupScreen({runKey:risk.runKey});
+      else bus.emit('ui:openScreen',{id:'settings'});
     }, {class:'nrl-btn-primary'});
-    fix.setAttribute('data-mini-fix','');
+    fix.setAttribute(risk.lineup ? 'data-mini-fix' : 'data-mini-settings','');
     actions.append(fix);
   }
   const heading = risk?.title ?? (ask!.rows.length === 1 ? 'A decision is waiting' : `${ask!.rows.length} decisions are waiting`);

@@ -129,7 +129,9 @@ The grounds, detail, player links and weekly return show the current step. **Ope
 
 ### Earned fit
 
-A personal point or drill that would use up part of the reward shows the smaller gain before the coach commits. Completion grants the remaining Strength and Stamina up to four each and full fit at prop. The player keeps his natural position, four shown stats, traits and other position fits. [Swap and auto selection](../../src/systems/lineup.ts), Fixtures, Rival Squad, stat previews and the [match sheet](../../src/systems/playerMatchSheet.ts) read the same fit. While a recruit learns prop, [scouting and rival tactics](../../src/systems/rivalRound.ts) keep the same fractional ratings as kick-off.
+A personal point or drill that would use up part of the reward shows the smaller gain before the coach commits. With automatic spending on, [Play Week and multi-week advances](../../src/systems/miniMissions/advance.ts) warn before banked points, weekly XP or guaranteed starter or bench XP reduce the gain. Byes still include training. Match bonuses for individual plays depend on the result. **Settings** opens the option to turn on **Spend points myself**. If selection also risks the mission, one review shows both effects and offers **Fix line-up**. Approval covers that week only.
+
+Completion grants the remaining Strength and Stamina up to four each and full fit at prop. The player keeps his natural position, four shown stats, traits and other position fits. [Swap and auto selection](../../src/systems/lineup.ts), Fixtures, Rival Squad, stat previews and the [match sheet](../../src/systems/playerMatchSheet.ts) read the same fit. While a recruit learns prop, [scouting and rival tactics](../../src/systems/rivalRound.ts) keep the same fractional ratings as kick-off.
 
 In the [Australian career test](../../tests/systems/miniMissionConversion.test.ts), Hunter Vaitohi signs for $15,200. As a lock learning prop his 41.75 average at 92% fit is 38.41, shown as **38**. After the second prop start, Strength 50, Stamina 41, Speed 42 and Footy IQ 42 average 43.75 at full fit, shown as **44**. Mick Barrow stays at **42**. Hunter keeps Hothead II.
 

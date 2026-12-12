@@ -143,11 +143,11 @@ function selections(s: GameState, participants: MiniMissionPerson[], plan: Instr
   return { people, subject, comparison, occupantId:occupant?.id };
 }
 
-export function miniMissionView(s: GameState, run: MiniMissionProgress) {
+export function miniMissionView(s: GameState, run: MiniMissionProgress,
+  selection = run.phase === 'active' ? miniMissionSelectionView(s,run) : null) {
   const {terms: t, won: earned, log} = run;
   const {title, goals, unit} = MINI_MISSIONS[t.kind];
   const target = goals.length;
-  const selection = run.phase === 'active' ? miniMissionSelectionView(s,run) : null;
   const dates = selection?.dates ?? [];
   const choice = s.miniMissions.choices.find(c => c.runKey === t.runKey);
   const deadline = choice?.kind === 'junior' ? `Before ${choice.picksLeft} more pick${choice.picksLeft === 1 ? '' : 's'}`

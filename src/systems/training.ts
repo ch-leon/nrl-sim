@@ -240,6 +240,14 @@ export function trainWeek(player: Player, facilities: PlacedFacility[], focus: T
   return spendIfAuto(awardXp(declined, PROGRESSION.WEEKLY_XP * injuryMult(player) * (options.xpFactor ?? 1), facilities), focus, byHand);
 }
 
+// A place on the sheet guarantees the base XP. A preview leaves out
+// performance bonuses that depend on the result.
+export function awardAppearanceXp(p: Player, starter: boolean, facilities: PlacedFacility[], focus: TrainingFocus,
+  byHand: boolean, performanceXp = 0): Player {
+  const base = starter ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP;
+  return spendIfAuto(awardXp(p,base + performanceXp,facilities),focus,byHand);
+}
+
 /** Match XP uses the sheets and recorded moments, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
   homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false): Player[] {
@@ -250,10 +258,9 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
     const tally = moments.get(p.name);
-    const xp = (starters.has(p.id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
-      + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
+    const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
       + (potm && potm.teamId === own.clubId && potm.name === p.name ? PROGRESSION.POTM_XP : 0);
-    return spendIfAuto(awardXp(p, xp, facilities), focus, byHand);
+    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
   });
 }
 

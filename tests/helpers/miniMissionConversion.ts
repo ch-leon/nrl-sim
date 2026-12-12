@@ -75,3 +75,12 @@ export function game() {
   playSlot();
   return reload();
 }
+
+// Put the next Strength point exactly at the edge of the promised gain.
+export function focusStrength(unspentPoints = 1, xp = 0) {
+  const s = getState();
+  const id = hunterId();
+  setState({ settings:{...s.settings,spendPointsMyself:false}, training:{focus:'strength'},
+    squad:s.squad.map(p => p.id === id ? {...p,unspentPoints,xp,stats:{...p.stats,strength:p.ceilings.strength!-4}} : p) });
+  return getState();
+}

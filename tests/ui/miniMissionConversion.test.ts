@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { advanceUntil } from '../../src/core/advance';
+import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { resolveLineup } from '../../src/systems/lineup';
@@ -7,7 +9,7 @@ import * as reads from '../../src/ui/matchupRead';
 import { openNextMatch } from '../../src/ui/screens/fixtures';
 import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { renewedAgreement } from '../../src/systems/cap';
-import { decisionViews, openDecisions } from '../../src/ui/decisions';
+import { advanceUntilAsked, askBeforeAdvance, decisionViews, openDecisions } from '../../src/ui/decisions';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { miniMissionHome } from '../../src/ui/miniMission';
 import { miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
@@ -16,7 +18,7 @@ import { openLineupScreen } from '../../src/ui/screens/lineup';
 import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
 import { openPlayerPage } from '../../src/ui/screens/player';
 import { playSlot } from '../helpers/clubLoopCareer';
-import { accept, active, draw, event, game, hunter, hunterId, mickId, opening, reload, start } from '../helpers/miniMissionConversion';
+import { accept, active, draw, event, focusStrength, game, hunter, hunterId, mickId, nextGame, opening, reload, start } from '../helpers/miniMissionConversion';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -174,4 +176,57 @@ it('uses the kickoff roster in the fixture and rival squad comparisons', async (
     openRivalSquad(s.league.clubs.find(c => c.id === 'rival-brollys')!);
     expect(read.mock.calls[0]?.[0]).toEqual(roster);
   } finally { read.mockRestore(); }
+});
+
+it('offers Settings before automatic spending on a bye and approves only this week once', async () => {
+  await draw();
+  accept();
+  const s = focusStrength();
+  const play = vi.fn();
+  const settings = vi.fn();
+  const off = bus.on('ui:openScreen',settings);
+  try {
+    askBeforeAdvance(1,play);
+    expect(q('[data-mini-warning="spend"]')?.words()).toMatch(/Strength.*\+4 → \+3.*Spend points myself/);
+    expect(q('[data-mini-fix]')).toBeFalsy();
+    q('[data-mini-settings]')!.click();
+    expect(settings).toHaveBeenCalledWith({id:'settings'});
+    expect(play).not.toHaveBeenCalled();
+    expect(hunter().unspentPoints).toBe(1);
+  } finally { off(); }
+
+  const run = vi.fn<Parameters<typeof advanceUntilAsked>[1]>((target,ack,risk) =>
+    advanceUntil(target,async () => {},ack,undefined,risk));
+  advanceUntilAsked({kind:'weeks',weeks:1},run);
+  const go = q('[data-mini-continue]')!;
+  go.click();
+  go.click();
+  expect(run).toHaveBeenCalledOnce();
+  expect(await run.mock.results[0]!.value).toMatchObject({weeksPlayed:1});
+  expect(q('[data-mini-warning]')).toBeFalsy();
+  expect(reload().week).toBe(s.week+1);
+  expect(active().reward).toContain('+3 Strength');
+});
+
+it('combines the missed start and automatic spend in a single review with Fix line-up', async () => {
+  await draw();
+  accept();
+  start(hunterId(),'second-row');
+  game();
+  game();
+  nextGame();
+  focusStrength(0,99);
+  const play = vi.fn();
+  askBeforeAdvance(1,play);
+  const review = q('[data-advance-ask]')!;
+  expect(review.querySelectorAll('[data-mini-warning]')).toHaveLength(1);
+  const warning = q('[data-mini-warning="ends"]')!.words();
+  expect(warning.match(/Hunter Vaitohi/g)).toHaveLength(1);
+  expect(warning).toMatch(/Hunter Vaitohi.*second-row.*ends.*He stays signed.*full fit.*stat gains/);
+  expect(warning).toMatch(/Auto-spend.*Strength bonus.*\+4 → \+3/);
+  expect(warning).toMatch(/Start him at prop.*Spend points myself/);
+  q('[data-mini-fix]')!.click();
+  await vi.waitFor(() => expect(q('[data-mini-edit]')).toBeTruthy());
+  expect(play).not.toHaveBeenCalled();
+  expect(hunter().xp).toBe(99);
 });
