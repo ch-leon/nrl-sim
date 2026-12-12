@@ -45,6 +45,11 @@ describe('popupFor', () => {
     expect(popupFor(ev('scrum'))?.word).toBe('SCRUM');
     expect(popupFor({ ...ev('scrum-win'), detail: 'steal' })?.word).toBe('AGAINST THE FEED!');
   });
+  it('calls a forced drop-out at the grounding, separate from an ordinary dead ball and the restart', () => {
+    expect(popupFor({ ...ev('dead-ball'), detail: 'drop-out' })).toMatchObject({ word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', big: true });
+    expect(popupFor({ ...ev('dead-ball'), detail: '20m' })?.word).toBe('DEAD BALL');
+    expect(popupFor(ev('drop-out'))?.word).toBe('DROP-OUT');
+  });
   it('stays quiet for routine events', () => {
     for (const k of ['tackle', 'set-start', 'kickoff', 'pass', 'turnover']) expect(popupFor(ev(k))).toBeNull();
   });
@@ -129,13 +134,13 @@ describe('callPaidPopup (#639)', () => {
   });
 });
 
-it('keeps two-line corner saves below the phone score bar at every zoom', () => {
+it('keeps two-line corner saves below the phone score and tackle chips at every zoom', () => {
   for (const zoom of [1, 2, 4, 8]) {
     const camera = { left: 20, top: 30, width: 568 / zoom, height: 320 / zoom };
     const view = popupSafeView(camera, zoom);
     const h = popupTextHeight(2, zoom);
     const p = placePopup({ x: 0, y: 0 }, h, [], view, zoom);
-    expect((p.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(64);
+    expect((p.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(100);
     expect(view.top + view.height).toBe(camera.top + camera.height);
   }
 });

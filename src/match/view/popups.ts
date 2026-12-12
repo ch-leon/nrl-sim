@@ -145,6 +145,7 @@ export function surnameOf(name: string | undefined): string {
 export function popupFor(e: SimEvent): Popup | null {
   if (e.kind === 'line-break' && e.detail === 'half') return null;
   if (e.kind === 'goal-line-stand') return { word: 'REPEAT SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
+  if (e.kind === 'dead-ball' && e.detail === 'drop-out') return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
   const w = WORDS[`${e.kind}:${e.detail}`] ?? WORDS[e.kind] ?? (e.trait && e.kind === 'tackle' ? { word: 'DRIVE!', tone: 'attack' as const } : undefined);
   if (!w) return null;
   // A kick at goal that misses reads as a miss, whichever kind it was.
@@ -224,11 +225,11 @@ export interface PopupView {
   height: number;
 }
 
-// On short screens the score bar can cover a corner tackle even after the
-// camera clamp. Keep the shout below it, leaving the usual margin for drift.
+// Allow for the score bar plus the tackle and finish chips on short phones.
+// At Larger text they reach 98 CSS px. The usual edge margin keeps the gap.
 export function popupSafeView(view: PopupView, zoom: number): PopupView {
   if (zoom <= 0 || view.height * zoom > 450) return view;
-  const inset = Math.min(64 / zoom, view.height / 4);
+  const inset = Math.min(100 / zoom, view.height / 3);
   return { ...view, top: view.top + inset, height: view.height - inset };
 }
 

@@ -707,13 +707,20 @@ for his first contact. Contact and grounding still use the live contest rules.
 | Trait firing | "SIDESTEP II!" in the trait colour under the word | commentary names the trait; every on-field trait draws a cue on the pitch when it fires (N15.4, #654; `traitLayer.ts`, `sprintLayer.ts`; the player page's "You will see it as …" is each trait's `seen`): the fend's arm, the step's cut, Big Boot's wider trail, the Playmaker's line, the Wrecking Ball's drive, the Hitman's shock, **Offload King** an arc out the back of the tackle to the actual support receiver, **Razzle Dazzle** sparkles and a wobbling arc on the flick (offload event, whether or not it is later spilled), **Pickpocket** a spark on the carrier and a line to the thief (strip), **Poacher** the pass lane back to the passer and a spark at the thief (intercept; a read that misses emits nothing, so only the success shows), **Gambler** a lunge and a tumbling die, gold on the intercept and red on the `gamble` miss, **Hothead** a red temper mark and flare after a penalty against him, **Jets** a longer streak in the trait colour and dust laid by his stride while he sprints, **Brick Wall** a brick wall and a shock where a two-man tackle stops the carrier, **Last Line** a marker and ring on the last line's tackle of a runner who has beaten four of his defence, with a held frame (impact tier 2, only when the moment has no beat of its own), **Workhorse** a horseshoe on his third tackle of a set (counted in the view from tackle events, reset on any change of possession). Brick Wall, Last Line, Workhorse and Jets are never named by a sim event (the sim only moves odds, speed or drain), so their cues read the tackle or sprint plus the sheets' traits; nothing was added to the sim |
 | Kick | type (BOMB!, 40/20!) | wide camera, trail |
 | Try | existing banner (#82) | scorer's traits listed |
+| Try-saving dive or ankle tap | TRY-SAVER! or ANKLE TAP! and the defender’s name | Tier 1 slow motion through the fall. The defending end celebrates. |
+| Forced drop-out | DROP-OUT! at the grounding | The chase paid off. A routine 20 m restart keeps its dead-ball call. |
+| Goal-line stand | GOAL-LINE STAND with the defending team | LINE HELD and a set count when the defence wins the ball back. The Lab calls the repeat set over the player. |
 | Wrestle (§8.1) | bar over the carrier: fight left, green → yellow → red, a pip per man on him | BROKE FREE! on a late bust |
 | Quick play-the-ball / legs gone | QUICK PTB! · COOKED! | slow rucks are commentary only |
 | Ball-watching (#1203) | BALL WATCHING! + the defender's surname, over him, when a carrier gets level with him at the hole he left | commentary names him; the start of the lapse is in the lab's event feed only |
 
-The commentary ticker gets a line for every pop-up, naming players. The lab shows an
-**event feed** and a **per-5-minute stats strip** (tackles, breaks, offloads, errors,
-kicks, tries) so balance is seen, not guessed.
+The Lab shows the play-by-play and a **per-5-minute stats strip** with tackles, breaks,
+offloads, errors, kicks and tries. In a watched match the replay button can recall
+a double, a change of lead, a repeat save or a defender scoring after saving a try.
+At most one aside from the hill plays per half. The final minute and golden point
+stay clear of banter. Rebuilding a match on resume restores this memory without
+offering old clips or announcing old scores. All of this uses completed plays and
+a deterministic text choice independent of the match draws. See [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284).
 
 Duels read the actual participants from events and follow player identity through
 interchanges and both halves. The Lab rebuilds the tally from its history on a
@@ -851,9 +858,9 @@ knock-on in the tackle is a turnover, the ball loose for the other side; neither
 attacker held up, and a drop-out would hand the attack a fresh set for being stopped.
 A held-up on the siren ends the half. Shown as **HELD UP!** over the first man (impact
 tier 2: the freeze, the shake and the dust), a commentary line naming him, and the sim's
-line naming every man in it; the crowd and the sound do not react (they read the
-contract's event kinds, which have no held-up). Off: `heldUp.on` 0, no roll, every seed
-as before. Tuning §11.
+line naming every man in it. The defending fans rise and the attackers groan.
+The same presentation cue drives crowd sound in the Lab and the match.
+Setting `heldUp.on` to 0 skips the roll. See Tuning §11.
 
 Measured (`balance/plans/held-up.json`, 60 matches a row, 200 for the preset rows, two
 2.5-minute halves; its variant "on, any lone tackler, base 0.75" is the default): 18–40%
