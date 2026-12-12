@@ -19,6 +19,8 @@ import { bus } from '../../src/core/events';
 import { DEFAULT_PLAYER_COLORS, isValidColorPair } from '../../src/config';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
+import * as saveApi from '../../src/core/save';
+import { LEGACY_SAVE_KEY, liveMatchKey, saveMetaKey } from '../../src/core/storageKeys';
 
 // ── Map-backed fake storage (Node env has no localStorage) ───────────────────
 
@@ -664,6 +666,83 @@ describe('title flow slots', () => {
     root.querySelector('[data-nrl-delete-1]')!.click();
     expect(hasSave(1)).toBe(false);
     expect(root.querySelector('[data-nrl-delete-1]')).toBeNull();
+    expect(root.querySelector('[data-nrl-new-1]')!.textContent).toBe('New club ▸');
+  });
+
+  it('cancels a stale two-tap delete and leaves replacement bytes, parked match, and metadata untouched', async () => {
+    const original = await leagueSlotState('Original');
+    const replacement = await leagueSlotState('Replacement');
+    writeSlot(1, original);
+    const root = makeStubEl('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    const del = root.querySelector('[data-nrl-delete-1]')!;
+    del.click();
+
+    storage.map.set(slotKey(1), JSON.stringify(replacement));
+    storage.map.set(saveMetaKey(1), 'replacement meta');
+    storage.map.set(liveMatchKey(1), 'replacement parked match');
+    del.click();
+
+    expect(storage.map.get(slotKey(1))).toBe(JSON.stringify(replacement));
+    expect(storage.map.get(saveMetaKey(1))).toBe('replacement meta');
+    expect(storage.map.get(liveMatchKey(1))).toBe('replacement parked match');
+    expect(root.querySelector('[data-nrl-slot-label-1]')!.textContent).toBe('Replacement');
+    expect(root.querySelector('[data-nrl-delete-1]')!.textContent).toBe('Delete');
+  });
+
+  it('refreshes instead of arming Delete when the rendered slot changed before the first tap', async () => {
+    writeSlot(1, await leagueSlotState('Rendered career'));
+    const root = makeStubEl('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    const replacement = JSON.stringify(await leagueSlotState('Replacement before tap'));
+    storage.map.set(slotKey(1), replacement);
+    storage.map.set(saveMetaKey(1), 'replacement meta');
+    storage.map.set(liveMatchKey(1), 'replacement parked match');
+
+    root.querySelector('[data-nrl-delete-1]')!.click();
+
+    expect(storage.map.get(slotKey(1))).toBe(replacement);
+    expect(storage.map.get(saveMetaKey(1))).toBe('replacement meta');
+    expect(storage.map.get(liveMatchKey(1))).toBe('replacement parked match');
+    expect(root.querySelector('[data-nrl-slot-label-1]')!.textContent).toBe('Replacement before tap');
+    expect(root.querySelector('[data-nrl-delete-1]')!.textContent).toBe('Delete');
+  });
+
+  it.each([liveMatchKey(1), saveMetaKey(1), LEGACY_SAVE_KEY])('cancels if only %s changes between taps', async key => {
+    writeSlot(1, await leagueSlotState('Original'));
+    const original = storage.map.get(slotKey(1));
+    const root = makeStubEl('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    const del = root.querySelector('[data-nrl-delete-1]')!;
+    del.click();
+    const replacement = JSON.stringify({ version: SAVE_VERSION + 1, clubName: 'Future club' });
+    storage.map.set(key, replacement);
+    del.click();
+    expect(storage.map.get(key)).toBe(replacement);
+    expect(storage.map.get(slotKey(1))).toBe(original);
+    expect(root.querySelector('[data-nrl-delete-1]')!.textContent).toBe('Delete');
+  });
+
+  it('revokes a pending native delete if the title flow settles', async () => {
+    writeSlot(1, await leagueSlotState('Waiting career'));
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const remove = vi.spyOn(saveApi, 'deleteSlotForPlayer').mockReturnValue(pending);
+    const root = makeStubEl('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement);
+    root.querySelector('[data-nrl-delete-1]')!.click();
+    root.querySelector('[data-nrl-delete-1]')!.click();
+    expect(remove).toHaveBeenCalledOnce();
+    const owns = remove.mock.calls[0]![2]!;
+    expect(owns()).toBe(true);
+
+    root.querySelector('[data-nrl-continue-1]')!.click();
+    expect(await choice).toMatchObject({ mode: 'continue' });
+    expect(owns()).toBe(false);
+    finish();
+    await pending;
+    await Promise.resolve();
+    expect(root.querySelector('[data-nrl-slot-1]')).toBeNull();
   });
 
   it('an unreadable slot stays put when Start is pressed, with its export, until it is deleted', async () => {
