@@ -75,13 +75,32 @@ it.each([['thin', true], ['ready', false]] as const)('shows the %s starting slot
   bus.emit('match:committed', { fixture, result });
   if (live) document.querySelector<HTMLButtonElement>('[data-report]')!.click();
   const content = () => document.querySelector('[data-derby-recap]')?.textContent;
+  expect(document.querySelector('[data-roguelite-report]')).not.toBeNull();
   expect(content()).toContain(live ? 'Finn went to camp.' : 'You kept Finn at the club.');
   expect(content()).toContain(name + ' started at halfback against Broken Hill');
   loadState(structuredClone(state));
   expect(content()).toBeUndefined();
+  expect(document.querySelector('[data-roguelite-report]')).toBeNull();
   bus.emit('match:committed', { fixture, result });
   if (live) document.querySelector<HTMLButtonElement>('[data-report]')!.click();
   expect(content()).toBeUndefined();
+});
+
+it('leaves the report header unchanged in regular Card Week even when the trial URL remains open', async () => {
+  const { state, fixture, home, away, accept } = await derby('ready', false);
+  const result = runMatch(home, away, { seed: 12 });
+  stubDocument();
+  vi.stubGlobal('location', { search: '?labs=1&derbyTrial=recap' });
+  delete state.roguelite;
+  expect(state.cardWeek).toBeDefined();
+  loadState(state);
+  initMatchReport();
+  bus.emit('match:started', { fixture, home, away, live: { seed: 12, weather: 'clear' } });
+  accept(result);
+  bus.emit('match:committed', { fixture, result });
+  expect(document.querySelector('.nrl-rp-head')).not.toBeNull();
+  expect(document.querySelector('[data-roguelite-report]')).toBeNull();
+  expect(document.querySelector('[data-derby-recap]')).toBeNull();
 });
 
 it('keeps direct reports unchanged without the cue or matching kick-off evidence', async () => {

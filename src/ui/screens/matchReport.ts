@@ -93,7 +93,8 @@ export interface MatchReport {
   note: string;
   /** The commentary's summary (N15.2), first lines first: the card shows as many as fit. */
   summary: string[];
-  derby?: { installation: number; text: string };
+  /** Live report only. A club switch also drops its phone layout and trial cue. */
+  roguelite?: { installation: number; derby?: string };
   cardWeekPlays?: string[];
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
@@ -723,13 +724,23 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
-  const derby = r.derby && r.derby.installation === stateInstallation() && derbyTrial('recap')
-    ? el('p', { class: 'nrl-report-note', text: r.derby.text, attrs: { 'data-derby-recap': '' } }) : null;
+  const career = r.roguelite?.installation === stateInstallation() ? r.roguelite : undefined;
+  const header = el('div', { class: 'nrl-rp-head' },
+    el('span', { class: 'nrl-rp-title', text: 'Match report' }),
+    r.headline ? resultTag(r.headline, r.round) : el('span', { class: 'nrl-rp-round', text: r.round }));
+  if (career) header.setAttribute('data-roguelite-report', '');
+  const derby = career?.derby && derbyTrial('recap')
+    ? el('p', { class: 'nrl-report-note', text: career.derby, attrs: { 'data-derby-recap': '' } }) : null;
+  const award = r.potm ? el('p', { class: 'nrl-report-potm' },
+    el('span', { class: 'nrl-rp-potm-label', text: 'Player of the match ' }), `${r.potm.who} · ${r.potm.line}`) : null;
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
+    // A long award and the full round can otherwise leave less than one
+    // line of the recap visible on a small phone with larger text.
+    ...(career && award ? [award] : []),
     ...(derby ? [derby] : []),
     ...(r.finals ? [finalsReceipt(r.finals)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
@@ -743,9 +754,12 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),
   );
   const back = button(navigation?.label() ?? 'Back to club ▸', navigation?.run ?? backToClub, { class: 'nrl-btn-primary nrl-rp-back' });
-  const offState = (navigation || derby) && bus.on('state:changed', () => {
+  const offState = (navigation || career) && bus.on('state:changed', () => {
     if (navigation) back.textContent = navigation.label();
-    if (derby && r.derby?.installation !== stateInstallation()) derby.remove();
+    if (career && career.installation !== stateInstallation()) {
+      derby?.remove();
+      header.removeAttribute('data-roguelite-report');
+    }
   });
   back.setAttribute('data-back-to-club', '');
   // The numbers (44): five rows, home white and away green, then All stats ▸ shows the rest in place.
@@ -767,14 +781,11 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
   const content = el(
     'div',
     { class: 'nrl-report' },
-    // Changed match outcomes can add scorer/injury/reason rows (#465). Keep the
-    // Player of the Match beside the fixed exit while those details scroll.
+    // Preserve the existing fixed award and exit outside Roguelite (#465).
     el('div', { class: 'nrl-rp-left' },
-      el('div', { class: 'nrl-rp-head' },
-        el('span', { class: 'nrl-rp-title', text: 'Match report' }),
-        r.headline ? resultTag(r.headline, r.round) : el('span', { class: 'nrl-rp-round', text: r.round })),
+      header,
       scroll,
-      ...(r.potm ? [el('p', { class: 'nrl-report-potm' }, el('span', { class: 'nrl-rp-potm-label', text: 'Player of the match ' }), `${r.potm.who} · ${r.potm.line}`)] : []),
+      ...(!career && award ? [award] : []),
       back),
     numbers,
   );
@@ -847,9 +858,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
-    if (accepted && sheets?.derby && sheets.installation === stateInstallation()) {
-      const text = derbyRecap(state, sheets.derby);
-      if (text) report.derby = { installation: sheets.installation, text };
+    if (accepted && state.cardWeek && state.roguelite?.opening.confirmed) {
+      const installation = stateInstallation();
+      const text = sheets?.derby && sheets.installation === installation && derbyRecap(state, sheets.derby);
+      report.roguelite = { installation, ...(text ? { derby: text } : {}) };
     }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
@@ -906,6 +918,13 @@ export const REPORT_CSS = `
 .nrl-rp-tag[data-kind="win"] { background: rgba(20, 195, 142, 0.14); box-shadow: inset 0 0 0 1px rgba(20, 195, 142, 0.5); color: var(--nrl-pos); }
 .nrl-rp-tag-word { display: inline-block; text-transform: lowercase; }
 .nrl-rp-tag-word::first-letter { text-transform: uppercase; }
+.nrl-rp-head[data-roguelite-report] { flex-wrap: wrap; row-gap: 4px; }
+.nrl-rp-head[data-roguelite-report] .nrl-rp-tag {
+  display: inline-block; max-width: 100%; padding-block: 6px; white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .nrl-rp-head[data-roguelite-report] .nrl-rp-title { font-size: 1.125rem; }
+}
 .nrl-ft-score { display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0; }
 .nrl-ft-club { flex: 0 1 auto; min-width: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-ft-vs { color: var(--nrl-text-2); }
