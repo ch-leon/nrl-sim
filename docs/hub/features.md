@@ -77,6 +77,8 @@ What's in the game, with the PR that added each.
   choices recheck cash and availability. Storm refunds close by kickoff, and sponsor calls
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
+- **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
 - **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
 

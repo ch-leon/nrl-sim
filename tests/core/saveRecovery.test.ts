@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __setStorage, __unlockSaves, downloadOriginalSave, exportOriginalSave, exportRecoverySaves, getSlotSummaries,
+  __setStorage, __unlockSaves, deleteSlot, downloadOriginalSave, exportOriginalSave, exportRecoverySaves, getSlotSummaries,
   hasSave, installImportedSave, load, loadSlot, lockSaves, save, saveIfChanged, setActiveSlot, writeSlot,
 } from '../../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
@@ -31,6 +31,20 @@ afterEach(() => {
 });
 
 describe('rejected career preservation (#522)', () => {
+  it('allows an intentional first save and delete-then-create without reviving the deleted career', () => {
+    const first = createNewGame('First club', 10);
+    save(first);
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubName: 'First club' } });
+
+    deleteSlot(1);
+    save(first);
+    expect(bytes.has(slotKey(1))).toBe(false);
+
+    const replacement = createNewGame('Replacement', 11);
+    expect(writeSlot(1, replacement, null)).toBe(true);
+    expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubName: 'Replacement' } });
+  });
+
   it('distinguishes empty, rejected and unreadable slots without deleting either source or live match', () => {
     expect(loadSlot()).toEqual({ status: 'empty' });
     bytes.set(slotKey(1), 'broken');

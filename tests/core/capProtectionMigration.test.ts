@@ -47,7 +47,7 @@ describe('v32 exact protection preserves v31 checkpoints', () => {
     expect(commitmentProtection(rival.squad!, account, ai.deal.renewal!.startSeason).protectedAmount).toBe(0);
     expect(state.money).toBe(s.money); expect(state.squad).toEqual(s.squad); expect(state.rngSeed).toBe(s.rngSeed);
     expect(JSON.stringify(raw)).toBe(original); expect(exportOriginalSave(1)).toBe(original); expect(bytes.get(key)).toBe(original);
-    expect(writeSlot(1, state)).toBe(true);
+    expect(writeSlot(1, state, original)).toBe(true);
     expect(exportRecoverySaves(1)).toContain(original);
     expect(loadSlot(1)).toMatchObject({status: 'ok', state});
   });

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, exportOriginalSave, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, exportOriginalSave, loadCareer, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
 import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
@@ -191,7 +191,7 @@ it('loads the v43 facility fixture and preserves an absent ledger as all open', 
   const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v43-card-week-facilities.json.gz', import.meta.url))).toString();
   const original = JSON.parse(bytes) as GameState;
   const store = storage(); store.setItem(slotKey(1), bytes);
-  const loaded = loadSlot(1);
+  const loaded = loadCareer(1);
   if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
   const { state } = loaded;
   expect(loaded.repairs).toEqual([expect.objectContaining({ field: 'facilities' })]);
@@ -201,6 +201,7 @@ it('loads the v43 facility fixture and preserves an absent ledger as all open', 
   for (const f of state.facilities) {
     expect(groundSites(f.defId).some(plot => sameGroundCell(plot, f.x, f.y))).toBe(true);
   }
+  loadState(state);
   expect(saveIfChanged(state)).toBe(true);
   expect(reload().facilities).toEqual(state.facilities);
   expect(state.facilities.map(f => f.defId)).toContain('physioCentre');

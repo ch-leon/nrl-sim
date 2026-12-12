@@ -1,10 +1,12 @@
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { enableAutosave, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, importIntoSlot, load, save, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { enableAutosave, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, load, loadCareer, retryRogueliteProfile, save, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
 import { bus } from '../../src/core/events';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
+import { liveMatchKey } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 // The careers these imports install are League ones: a Classic file is refused on import (#819).
 const leagueCareer = await leagueSlotState('Autosave');
@@ -33,17 +35,19 @@ function fakePage() {
 }
 
 let store: Map<string, string>;
+let storage: StorageLike;
 let writes = 0;
 let off: (() => void) | undefined;
 beforeEach(() => {
   store = new Map();
   writes = 0;
-  const storage: StorageLike = {
+  storage = {
     getItem: (k) => store.get(k) ?? null,
     setItem: (k, v) => { writes++; store.set(k, v); },
     removeItem: (k) => void store.delete(k),
   };
   __setStorage(storage);
+  setActiveSlot(1);
   createNewGame('Autosave', 21);
 });
 afterEach(() => {
@@ -55,6 +59,102 @@ afterEach(() => {
 });
 
 describe('enableAutosave (QA finding 21)', () => {
+  it('does not let a failed import inspection transfer save authority to newer slot bytes', async () => {
+    asLeague();
+    save(getState());
+    const key = slotKey(1);
+    const other = exportSave({ ...getState(), clubName: 'Other FC' });
+    store.set(key, other);
+    store.set(liveMatchKey(1), 'newer parked match');
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    const setItem = storage.setItem.bind(storage);
+    let importWriteAttempted = false;
+    storage.setItem = (k, v) => {
+      if (k === key && v.includes('Incoming FC')) { importWriteAttempted = true; throw new Error('quota'); }
+      setItem(k, v);
+    };
+    expect(await importIntoSlotForPlayer(exportSave({ ...getState(), clubName: 'Incoming FC' }), 1)).toBeNull();
+    expect(importWriteAttempted).toBe(true);
+    storage.setItem = setItem;
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(JSON.parse(store.get(key)!).clubName).toBe('Other FC');
+    expect(store.get(liveMatchKey(1))).toBe('newer parked match');
+  });
+
+  it('title inspection, cancelled replacement and profile retry do not authorize overwriting a newer career', async () => {
+    asLeague();
+    save(getState());
+    const key = slotKey(1);
+    const other = exportSave({ ...getState(), clubName: 'Other FC' });
+    store.set(key, other);
+    getSlotSummaries();
+    capturePlayerSlot(1);
+    const replacement = startLeagueCareer({ clubName: 'Cancelled FC', seed: 42 }, { slot: 1, expectedOriginal: other });
+    loadState(structuredClone(getState())); // leaving setup cancels the pending replacement
+    expect(await replacement).toMatchObject({ ok: false });
+    getSlotSummaries();
+    retryRogueliteProfile();
+    store.set(liveMatchKey(1), 'newer parked match');
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(store.get(key)).toBe(other);
+    expect(store.get(liveMatchKey(1))).toBe('newer parked match');
+  });
+
+  it('does not let opening a retired Classic slot authorize stale League autosaves', () => {
+    asLeague();
+    save(getState());
+    const key = slotKey(1);
+    const classic = JSON.stringify(createNewGame('Classic from another tab', 22));
+    asLeague(); // the old League career remains the running in-memory session
+    store.set(key, classic);
+    store.set(liveMatchKey(1), 'Classic parked bytes');
+    expect(loadCareer(1).status).toBe('empty');
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(store.get(key)).toBe(classic);
+    expect(store.get(liveMatchKey(1))).toBe('Classic parked bytes');
+  });
+
+  it('does not resurrect an occupied slot deleted externally before a lifecycle save', () => {
+    asLeague();
+    save(getState());
+    const key = slotKey(1);
+    store.delete(key);
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(store.has(key)).toBe(false);
+  });
+
+  it('keeps slot authority separate when the player switches away and back', () => {
+    asLeague();
+    save(getState());
+    const slotOne = slotKey(1);
+    const slotTwo = slotKey(2);
+    setActiveSlot(2);
+    save(getState());
+    const otherSlot = store.get(slotTwo)!;
+    setActiveSlot(1);
+    const newer = exportSave({ ...getState(), clubName: 'Other FC' });
+    store.set(slotOne, newer);
+    getSlotSummaries();
+
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    page.doc.visibilityState = 'hidden';
+    page.fire('visibilitychange');
+    expect(store.get(slotOne)).toBe(newer);
+    expect(store.get(slotTwo)).toBe(otherSlot);
+  });
+
   it('does not rewrite settled bytes, but still saves a later week listener edit', () => {
     asLeague();
     off = enableAutosave({});
@@ -132,6 +232,7 @@ describe('enableAutosave (QA finding 21)', () => {
     asLeague();
     const page = fakePage();
     save(getState());
+    expect(store.has(slotKey(1))).toBe(true);
     off = enableAutosave({ doc: page.doc, win: page.win });
     const file = (clubName: string): string => exportSave({ ...getState(), clubName });
 
