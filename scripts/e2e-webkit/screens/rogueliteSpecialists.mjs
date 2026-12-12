@@ -66,7 +66,7 @@ async function signAndReload(page, card, out) {
 
 // Two different standout positions cover every draw without weakening the
 // club's incumbent. Banked players may land in the pack or in the library.
-export async function runRogueliteSpecialists(browser, out) {
+export async function checkRogueliteSpecialists(browser, out) {
   const unseen = new Set(specialists);
   let signed = false;
   for (const seed of [7, 30, 60, 574]) {

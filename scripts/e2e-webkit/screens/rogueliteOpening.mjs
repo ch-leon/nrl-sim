@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { runRogueliteSpecialists } from './rogueliteSpecialists.mjs';
+import { checkRogueliteSpecialists } from './rogueliteSpecialists.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, setupStep } from '../common.mjs';
@@ -15,7 +15,7 @@ export async function showOpeningLibrary(page) {
 export async function runRogueliteOpening(browser) {
   const out = join(OUT_ROOT, 'webkit', 'roguelite-opening');
   mkdirSync(out, { recursive: true });
-  await runRogueliteSpecialists(browser, out);
+  await checkRogueliteSpecialists(browser, out);
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
