@@ -11,6 +11,7 @@
 // match is deterministic from that record, so the result is the one playing on
 // would have given.
 import { SET_TACKLES } from '../../config';
+import type { Scuffle, ScuffleRecord, ScuffleWinner } from '../league/scuffle';
 import { type ControlInput, type ControlKind, roundedAim } from '../league/controls';
 import type Phaser from 'phaser';
 import { bus } from '../../core/events';
@@ -262,6 +263,7 @@ export interface LivePlaybackOptions {
   /** Plan changes at the breaks so far (N11); a resumed match brings its own. */
   plans?: PlanInput[];
   controls?: ControlInput[];
+  scuffles?: ScuffleRecord;
   controlsSide?: Side;
   /** The side whose restarts wait for the player to choose a kick. */
   restartSide?: Side;
@@ -375,7 +377,7 @@ export class LivePlayback {
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId });
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
-    const simOpts: LiveOptions = { touchJudges: true, weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
+    const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
     this.factory = (seed) => new LiveSim(home, away, seed, simOpts);
     // Over the kick's trail, under the pop-ups. Built before a resume steps the sim, which clears it.
@@ -400,6 +402,10 @@ export class LivePlayback {
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       this.passVerdicts();
       this.checkScrum();
+      if (!this.skipping && this.scufflePrompt) {
+        this.runner.pause();
+        this.persistProgress();
+      }
       if (!this.skipping && this.restartKickPrompt) this.runner.pause();
       if (opts.controlsSide && !this.skipping && this.sim.inPossession === opts.controlsSide) {
         this.runner.setSpeed(Math.min(1, this.runner.speed));
@@ -508,7 +514,7 @@ export class LivePlayback {
     try {
       do {
         this.runner.step();
-        if (this.restartKickPrompt || this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
+        if (this.scufflePrompt || this.restartKickPrompt || this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
         if (attacking) {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
@@ -577,6 +583,23 @@ export class LivePlayback {
     this.persistProgress();
     if (this.opts.fixture && side === this.opts.coachSide) bus.emit('match:coach-called', { fixture: this.opts.fixture });
     return null;
+  }
+
+  get scufflePrompt(): Scuffle | null {
+    const offer = this.sim.pendingScuffle;
+    const log = this.opts.scuffles;
+    return log && offer && log.decision?.tick !== offer.tick && !this.awaitingSkip ? offer : null;
+  }
+
+  /** The presentation holds the match until the coach dismisses the whistle. */
+  recordScuffle(winner: ScuffleWinner): boolean {
+    const prompt = this.scufflePrompt;
+    const log = this.opts.scuffles;
+    if (!prompt || !log) return false;
+    log.decision = { tick:prompt.tick, winner };
+    if (this.persistProgress()) return true;
+    delete log.decision;
+    return false;
   }
 
   get restartKickPrompt(): 'kickoff' | 'drop-out' | null {
@@ -661,7 +684,7 @@ export class LivePlayback {
   }
 
   private playWhenReady(): void {
-    if (this.holds === 0 && this.replayGate === 'off' && !this.runner.finished && !this.finishEmitted && !this.awaitingSkip && !this.restartKickPrompt) {
+    if (this.holds === 0 && this.replayGate === 'off' && !this.runner.finished && !this.finishEmitted && !this.awaitingSkip && !this.scufflePrompt && !this.restartKickPrompt) {
       this.runner.play();
     }
   }
@@ -854,6 +877,7 @@ export class LivePlayback {
       seed: o.seed,
       weather: o.weather,
       calls: [...o.calls],
+      ...(o.scuffles ? { scuffles:structuredClone(o.scuffles) } : {}),
       ...(this.controls.length ? { controls: [...this.controls] } : {}),
       ...(this.plans.length ? { plans: this.plans.map((p) => ({ ...p, tactics: { ...p.tactics } })) } : {}),
       ...(o.injuryRate !== undefined ? { injuryRate: o.injuryRate } : {}),
