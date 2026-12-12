@@ -106,6 +106,8 @@ export async function runRoguelite(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.locator('[data-screen="club"]').tap();
+    const firstFive = page.locator('[data-opening-record]');
+    assert.match(await firstFive.textContent(), /League start · 0\/5.*Win your first 5 League games/);
     await page.locator('[data-tray-in-play]').tap();
     await page.locator('[data-opening-card]').first().waitFor();
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
@@ -145,6 +147,10 @@ export async function runRoguelite(browser) {
     await continueCareer.tap();
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
+    assert.match(await firstFive.textContent(), /Perfect start · 5–0/);
+    await firstFive.scrollIntoViewIfNeeded();
+    assert.ok(await firstFive.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.screenshot({ path: join(OUT_ROOT, 'webkit', 'roguelite', 'perfect-start.png'), animations: 'disabled' });
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
     await page.locator('[data-hud="advance"]').tap();
     const award = page.locator('[data-academy-review]');
