@@ -30,6 +30,9 @@ import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
+import { careerNamespace } from '../core/storage/local';
+import { currentCareerMode } from '../labs/coordinateSwitch';
+import { withSlotWriter } from '../core/storage/writerSession';
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -1161,15 +1164,22 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
       status.textContent = '';
       actions.replaceChildren(button('Export', () => downloadRetiredClassicSave(archive), outline),
         button('Delete', () => {
-          actions.replaceChildren(button('Delete permanently', () => {
-            if (deleteRetiredClassicSave(archive)) {
+          const confirm = button('Delete permanently', async () => {
+            confirm.disabled = true;
+            const result = await withSlotWriter(archive.slot, careerNamespace(), () =>
+              confirm.isConnected && currentCareerMode() && deleteRetiredClassicSave(archive));
+            if (!confirm.isConnected) return;
+            if ('value' in result && result.value) {
               renderRetiredSaves(section, onDelete);
               onDelete?.();
-            } else {
-              showActions();
-              status.textContent = 'Could not delete this save. Try again.';
+              return;
             }
-          }, outline), button('Cancel', showActions, outline));
+            showActions();
+            status.textContent = result.status === 'busy'
+              ? 'This slot is open in another tab. Close the other tab, then retry.'
+              : 'Could not delete this save. Try again.';
+          }, outline);
+          actions.replaceChildren(confirm, button('Cancel', showActions, outline));
         }, outline));
     };
     showActions();

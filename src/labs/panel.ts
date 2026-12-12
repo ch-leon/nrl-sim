@@ -7,6 +7,7 @@ import { EXPERIMENTS } from './experiments';
 import { commentaryMode, setCommentaryMode, devSettingsBuildOn, devSettingsUnlocked, setDevSettingsUnlocked, experimentOn, CSS_PIXELS, fieldLengthPreference, OPEN_SCREENS, overrideOn, releaseBuild, setExperiment, setOverride, testCareer } from './flags';
 import { DEFAULT_FIELD_LENGTH, FIELD_LENGTHS, isFieldLength, type FieldLength } from './fieldLength';
 import { applyFieldLength, resetFieldSelection } from './fieldSelection';
+import { withCareerSwitch } from './coordinateSwitch';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
 import { syncDevMarker } from './marker';
 import { FIELD_LENGTH } from '../match/core/field';
@@ -158,9 +159,13 @@ export function openLabsPanel(onRemove?: () => void): void {
     row.replaceChildren(act);
   };
   const ask = (): void => {
-    const go = button(model.action === 'enter' ? 'Switch to playtest' : 'Return now', () => {
-      const res = model.action === 'enter' ? enterTestCareer() : returnToNormalCareer();
-      if (!res.ok) { status.textContent = res.why; idle(); }
+    const go = button(model.action === 'enter' ? 'Switch to playtest' : 'Return now', async () => {
+      go.disabled = true;
+      const res = await withCareerSwitch(
+        () => model.action === 'enter' ? enterTestCareer() : returnToNormalCareer(),
+        () => go.isConnected,
+      );
+      if (!res.ok && go.isConnected) { status.textContent = res.why; idle(); }
     }, { class: 'nrl-dev-confirm' });
     go.setAttribute('data-dev-confirm', '');
     row.replaceChildren(go, button('Cancel', idle, { class: 'nrl-dev-cancel' }));
@@ -174,9 +179,17 @@ export function openLabsPanel(onRemove?: () => void): void {
   content.append(section('nrl-dev-experiments', 'Experiments', ...experiments, fieldSelectionRow(), commentaryRow()));
 
   const resetWhy = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const off = button('Reset all', () => {
-    const res = resetFieldSelection();
-    if (!res.ok) { resetWhy.textContent = res.why; return; }
+  const off = button('Reset all', async () => {
+    // Refuse a mid-match return immediately. Reset checks again under the
+    // locks in case the match state changes while the switch is pending.
+    if (inTest) {
+      const wait = transitionRefusal(currentProbe());
+      if (wait) { resetWhy.textContent = wait; return; }
+    }
+    off.disabled = true;
+    const res = await withCareerSwitch(() => resetFieldSelection(), () => off.isConnected);
+    if (!off.isConnected) return;
+    if (!res.ok) { off.disabled = false; resetWhy.textContent = res.why; return; }
     syncDevMarker();
     closeModal();
   }, { class: 'nrl-labs-off' });

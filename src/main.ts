@@ -15,7 +15,7 @@ import {
   captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
 } from './core/save';
 import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
-import { showLeagueLoading, showTitleFlow, type TitleChoice } from './ui/title';
+import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
@@ -90,6 +90,7 @@ import { commercialEnabled } from './commercial/flags';
 import { initCommercial, recordFirstRun } from './commercial/demo';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
+import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { startAnalytics, track } from './analytics';
@@ -97,6 +98,8 @@ import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
 import { isIosNative } from './core/storage/platform';
+import { careerNamespace } from './core/storage/local';
+import { acquireSlotWriterSession, releaseAllSlotWriterLeases, releaseSlotWriterSession, slotWriterLocksSupported } from './core/storage/writerSession';
 
 /** web, android or ios: vite.config.ts's define (src/platform.ts). Absent under vite-node. */
 declare const __NRL_PLATFORM__: string | undefined;
@@ -169,6 +172,12 @@ async function boot(): Promise<void> {
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
   const playtest = bootCareerNamespace();
+  // Until autosave takes over, discard pending title actions when navigating
+  // away and re-read the career list if the browser restores the old page.
+  const leaveTitle = (event: PageTransitionEvent) => { if (event.isTrusted) releaseAllSlotWriterLeases(); };
+  const restoreTitle = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+  window.addEventListener('pagehide', leaveTitle);
+  window.addEventListener('pageshow', restoreTitle);
   syncDevMarker();
   // #362: the careers already here before the first commercial run keep the full game.
   // A playtest career's slots are not those careers, so it records nothing.
@@ -176,6 +185,14 @@ async function boot(): Promise<void> {
   if (commercialEnabled() && !playtest) recordFirstRun(firstRunSlotSummaries());
   if (playtest) {
     setActiveSlot(1);
+    if (slotWriterLocksSupported()) {
+      const lock = await acquireSlotWriterSession(1, careerNamespace());
+      if (lock !== 'acquired' || !currentCareerMode()) {
+        if (lock === 'acquired') releaseSlotWriterSession();
+        showPlaytestRetry(uiRoot, lock === 'busy');
+        return;
+      }
+    }
     // Its save gone (site data cleared), or only a Classic career there (#819, which reads
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
@@ -189,6 +206,7 @@ async function boot(): Promise<void> {
   let freshGame = false;
   for (;;) {
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
+      releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot, loaded.message);
       loaded = loadCareer();
       continue;
@@ -202,6 +220,7 @@ async function boot(): Promise<void> {
       break;
     }
     if (choice.mode !== 'new') {
+      releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot);
       loaded = loadCareer();
       continue;
@@ -234,6 +253,7 @@ async function boot(): Promise<void> {
       failure = 'The League career could not be opened. Check your storage and try again.';
     } finally { loading.remove(); }
     if (!failure) break;
+    releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
     loaded = loadCareer();
   }
@@ -266,6 +286,8 @@ async function boot(): Promise<void> {
   const syncTextSize = textSizeSync();
   syncTextSize(getState().settings);
   bus.on('state:changed', (s) => syncTextSize(s.settings));
+  window.removeEventListener('pagehide', leaveTitle);
+  window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
   // Week-tick pipeline (ARCHITECTURE §5): training/injuries → economy →

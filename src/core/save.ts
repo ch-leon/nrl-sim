@@ -54,6 +54,7 @@ import { checksumOf, nextMeta, parseMeta } from './storage/meta';
 import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
 import { confirmNativeClassicArchive, nativeCheckpointRequired } from './storage/nativeCheckpoint';
+import { canWriteSlot, releaseAllSlotWriterLeases, withSlotWriter } from './storage/writerSession';
 import type { SaveMeta, SlotListing } from './storage/types';
 
 export { slotKey } from './storageKeys';
@@ -798,7 +799,8 @@ function readInspectionSources(player: boolean, targets?: Map<number, DeleteSlot
     const entry = player ? capturePlayerSource(slot, snapshot?.original) : captureSlotDetailed(slot);
     out.push(entry);
     if (slot === 1 && entry.result.status === 'ok' && (!targets || snapshot?.target.current())) {
-      const migrated = store?.migrateLegacy(raw => raw !== entry.raw || isClassicSave(entry.source));
+      const migrated = canWriteSlot(1, careerNamespace())
+        && store?.migrateLegacy(raw => raw !== entry.raw || isClassicSave(entry.source));
       if (migrated) snapshot?.promoted();
     }
     if (targets && entry.result.status !== 'empty') {
@@ -885,6 +887,10 @@ function needsOriginalPreservation(raw: string): boolean {
 function persistSlot(store: LocalSaveStore | null, slot: number, state: GameState, expectedOriginal: string | null | undefined,
   options: {payload?: string; skipIdentical?: boolean; parkedMatch?: string | null; verifyPayload?: boolean; current?: () => boolean; replace?: boolean; classicArchive?: ClassicArchivePermission | undefined}): boolean {
   if (savesLocked) return false;
+  if (!canWriteSlot(slot, careerNamespace())) {
+    bus.emit('ui:notify', { text: `Slot ${slot} is open in another tab. Close the other tab, then retry.`, kind: 'danger' });
+    return false;
+  }
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
     bus.emit('ui:notify', { text: 'Save failed: storage unavailable', kind: 'danger' });
@@ -952,7 +958,7 @@ export function listSlotMeta(): SlotListing[] {
   const store = getStore();
   if (!store) return [];
   try {
-    if (loadSlot(1).status === 'ok') store.migrateLegacy(isClassicSave);
+    if (canWriteSlot(1, careerNamespace()) && loadSlot(1).status === 'ok') store.migrateLegacy(isClassicSave);
     return store.list();
   } catch (err) {
     console.warn('nrl-sim: could not list saves', err);
@@ -1194,9 +1200,13 @@ export function loadCareer(slot = activeSlot): LoadResult {
   const {result, raw} = captureSlot(slot);
   if (result.status !== 'ok' || raw === null) return result;
   const store = getStore();
+  // Title inspection remains read-only. Promote a legacy slot only once the
+  // player has opened it under its writer session, after classification and any
+  // required source-preservation step succeeded.
   const original = JSON.parse(raw) as { version?: number };
   const classic = isClassicSave(original);
   if (store && !classic) {
+    if (slot === 1 && canWriteSlot(1, careerNamespace())) store.migrateLegacy(legacy => legacy !== raw);
     const preserve = result.repairs.length > 0 || original.version !== SAVE_VERSION;
     setApproval(store, slot, { raw, preserve, classic });
   }
@@ -1254,8 +1264,12 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded:
   // A repaired state must not reach trusted memory until its exact source is
   // retained and verified by #522's preservation path. Persisting comes later.
   if (res.repairs.length) {
-    try { store.keepCorrupt(raw, slot); }
-    catch { return { status: 'corrupt', outcome: 'unrecoverable', message: 'Could not preserve the original. The repaired career was not loaded.' }; }
+    // Title inspection does not install the state. Continue re-reads under the
+    // slot lock and preserves this source before it reaches the game.
+    if (canWriteSlot(slot, careerNamespace())) {
+      try { store.keepCorrupt(raw, slot); }
+      catch { return { status: 'corrupt', outcome: 'unrecoverable', message: 'Could not preserve the original. The repaired career was not loaded.' }; }
+    }
   }
   return { status: 'ok', outcome: res.outcome, state, repairs: res.repairs };
 }
@@ -1418,19 +1432,43 @@ Promise<ClassicArchivePermission | null> | undefined {
 }
 
 /** Run on entering the title, after the native mirror has restored its saves. */
+function retireClassicNoticeForSlot(storage: StorageLike, slot: number): boolean {
+  try {
+    if (!retireClassicSlot(storage, slot) || storage.getItem(retiredNoticeKey(slot)) !== null) return false;
+    storage.setItem(retiredNoticeKey(slot), '1');
+    return true;
+  } catch (err) {
+    console.warn('nrl-sim: Classic save could not be archived, original kept', err);
+    return classicSlots().includes(slot);
+  }
+}
+
 export function retireClassicSaves(): boolean {
   const storage = getStore()?.storage;
   if (!storage) return false;
   let notice = false;
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
+    const retired = retireClassicNoticeForSlot(storage, slot);
+    notice = notice || retired;
+  }
+  return notice;
+}
+
+/** Title-only variant that never edits a slot without its immediate writer lock. */
+export async function retireClassicSavesForPlayer(current: () => boolean = () => true): Promise<boolean> {
+  let notice = false;
+  const storage = getStore()?.storage;
+  if (!storage) return false;
+  // A legacy Classic can be hidden behind a numbered League career. Scan
+  // every source, then re-read any candidates under their slot lock.
+  for (let slot = 1; slot <= SLOT_COUNT; slot++) {
     try {
-      if (!retireClassicSlot(storage, slot) || storage.getItem(retiredNoticeKey(slot)) !== null) continue;
-      notice = true;
-      storage.setItem(retiredNoticeKey(slot), '1');
-    } catch (err) {
-      console.warn('nrl-sim: Classic save could not be archived, original kept', err);
-      notice ||= classicSlots().includes(slot);
-    }
+      if (!careerKeysForSlot(slot).some(key => isClassicSave(storage.getItem(key)))) continue;
+    } catch { continue; }
+    const result = await withSlotWriter(slot, careerNamespace(), () =>
+      current() && storage === getStore()?.storage && retireClassicNoticeForSlot(storage, slot));
+    const retired = 'value' in result && result.value;
+    notice = notice || retired;
   }
   return notice;
 }
@@ -1470,6 +1508,7 @@ export function downloadRetiredClassicSave(archive: RetiredClassicSave): void {
 
 /** Remove the selected archive and any identical source still in its original slot. */
 export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boolean {
+  if (!canWriteSlot(slot, careerNamespace())) return false;
   const store = getStore();
   if (!store) return false;
   const { storage } = store;
@@ -1499,6 +1538,7 @@ export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boo
 
 /** Delete a slot (leaves CORRUPT_KEY intact) and the live-match record beside it. */
 export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermission, current?: () => boolean): void {
+  if (!canWriteSlot(slot, careerNamespace())) throw new Error(`Slot ${slot} is open in another tab. Close the other tab, then retry.`);
   const store = getStore();
   if (store) {
     if (!preserveRogueliteRewards(store, store.read(slot))) throw new Error(PENDING_PROFILE_REWARD);
@@ -1534,7 +1574,7 @@ function captureDeleteSnapshot(slot: number) {
   const keys = [...careerKeysForSlot(slot), saveMetaKey(slot), liveMatchKey(slot)];
   try {
     // Settle any pending save metadata so its own flush cannot invalidate this target.
-    store.flush();
+    if (canWriteSlot(slot, namespace)) store.flush();
     const values = new Map(keys.map(key => [key, store.storage.getItem(key)] as const));
     const original = values.get(slotKey(slot)) ?? values.get(LEGACY_SAVE_KEY) ?? null;
     const current = (): boolean => {
@@ -1583,7 +1623,7 @@ export function hasSave(slot: number = activeSlot): boolean {
   const store = getStore();
   if (!store) return false;
   try {
-    if (loadSlot(1).status === 'ok') store.migrateLegacy(isClassicSave);
+    if (canWriteSlot(1, careerNamespace()) && loadSlot(1).status === 'ok') store.migrateLegacy(isClassicSave);
     return store.read(slot) !== null;
   } catch { return true; } // unreadable is occupied, never a fresh developer career
 }
@@ -1854,7 +1894,7 @@ type PreparedSaveImport = {
   install: (classicArchive?: ClassicArchivePermission) => ImportResult;
 };
 
-function prepareSaveImport(text: string, slot: number): ImportResult | PreparedSaveImport {
+function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean = () => true): ImportResult | PreparedSaveImport {
   // Record shape is validated here; absent/malformed engine identities remain
   // eligible for matchday's week-start restart after the career is installed.
   const peeled = peelLiveMatchExport(text);
@@ -1874,7 +1914,7 @@ function prepareSaveImport(text: string, slot: number): ImportResult | PreparedS
   const installed = recovered === res.state ? res : { ...res, state: recovered };
   const store = getStore(), installation = stateInstallation(), namespace = careerNamespace(), sourceSlot = activeSlot;
   const source = installation ? getState() : undefined;
-  const current = () => getStore() === store && stateInstallation() === installation && careerNamespace() === namespace
+  const current = () => leaseValid() && getStore() === store && stateInstallation() === installation && careerNamespace() === namespace
     && activeSlot === sourceSlot && (!source || getState() === source);
   const {result: destinationStatus, raw: expectedOriginal} = captureSlot(slot);
   if (destinationStatus.status !== 'empty' && destinationStatus.status !== 'ok') return { ok: false, message: 'Destination needs recovery before replacement.' };
@@ -1922,8 +1962,8 @@ export function installImportedSave(text: string, slot: number): ImportResult {
 }
 
 /** Same validation and installation, with a native archive barrier only when needed. */
-export function installImportedSaveForPlayer(text: string, slot: number): ImportResult | Promise<ImportResult> {
-  const prepared = prepareSaveImport(text, slot);
+export function installImportedSaveForPlayer(text: string, slot: number, leaseValid: () => boolean = () => true): ImportResult | Promise<ImportResult> {
+  const prepared = prepareSaveImport(text, slot, leaseValid);
   if (!('install' in prepared)) return prepared;
   const pending = prepared.confirm();
   return pending ? pending.then(archive => archive ? prepared.install(archive) : { ok: false, message: CLASSIC_ARCHIVE_UNCONFIRMED }) : prepared.install();
@@ -1958,9 +1998,14 @@ function reportImportedSave(res: ImportResult, slot: number): GameState | null {
 // ── Autosave ────────────────────────────────────────────────────────────────
 
 /** The page events enableAutosave listens on; tests pass stand-ins (Node has neither). */
+type PageTransition = { isTrusted?: boolean; persisted?: boolean };
 interface PageEvents {
   doc?: { visibilityState?: string; addEventListener(type: string, fn: () => void): void; removeEventListener(type: string, fn: () => void): void };
-  win?: { addEventListener(type: string, fn: () => void): void; removeEventListener(type: string, fn: () => void): void };
+  win?: {
+    addEventListener(type: string, fn: (event?: PageTransition) => void): void;
+    removeEventListener(type: string, fn: (event?: PageTransition) => void): void;
+    location?: { reload(): void };
+  };
 }
 
 const WEEK_START_HOOK = 'autosave-week-start';
@@ -1989,13 +2034,37 @@ export function enableAutosave(page: PageEvents = {
   // last save is saved as the next week starts, before its first hook: a tab that dies mid-match
   // comes back at the week's start with the change, and the live-match record still matches it.
   registerTickHook(WEEK_START_HOOK, TICK_ORDER.weekStart, () => { if (getState() !== lastSaved) save(getState()); }, { trials: true });
-  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') saveIfDifferent(); };
+  let releasedForPagehide = false;
+  // Browsers differ in the order of window listeners at pagehide. Checkpoint
+  // the match and career in one callback while this page still owns the slot.
+  const checkpoint = (): void => {
+    if (releasedForPagehide) return;
+    try { bus.emit('match:save-progress', undefined); }
+    catch (error) { console.warn('nrl-sim: could not save match progress', error); }
+    saveIfDifferent();
+  };
+  const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') checkpoint(); };
+  const onPagehide = (event?: PageTransition): void => {
+    try { checkpoint(); }
+    finally {
+      flushSaveMeta();
+      if (event?.isTrusted) {
+        releaseAllSlotWriterLeases();
+        releasedForPagehide = true;
+      }
+    }
+  };
+  const onPageshow = (event?: PageTransition): void => {
+    if (event?.persisted && releasedForPagehide) page.win?.location?.reload();
+  };
   page.doc?.addEventListener('visibilitychange', onVisibility);
-  page.win?.addEventListener('pagehide', saveIfDifferent);
+  page.win?.addEventListener('pagehide', onPagehide);
+  page.win?.addEventListener('pageshow', onPageshow);
   return () => {
     offWeek();
     unregisterTickHook(WEEK_START_HOOK);
     page.doc?.removeEventListener('visibilitychange', onVisibility);
-    page.win?.removeEventListener('pagehide', saveIfDifferent);
+    page.win?.removeEventListener('pagehide', onPagehide);
+    page.win?.removeEventListener('pageshow', onPageshow);
   };
 }

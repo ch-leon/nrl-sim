@@ -13,7 +13,8 @@
 import type { Fixture, GameState } from '../core/state';
 import { type ControlInput, isControlInput } from '../match/league/controls';
 import { getActiveSlot } from '../core/save';
-import { browserStorage, inCareerNamespace, type StorageLike } from '../core/storage/local';
+import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
+import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
 import { callIsKickoff, isCoachCall } from '../match/league/calls';
@@ -206,6 +207,7 @@ function optionalControls(record: LiveMatchRecord): LiveMatchRecord {
 
 /** Write the record for `slot` (the active one, when omitted). False when storage is missing, full or blocked. */
 export function writeLiveMatch(r: LiveMatchRecord, slot: number = getActiveSlot()): boolean {
+  if (!canWriteSlot(slot, careerNamespace())) return false;
   if (!isLiveMatchRecord(r)) return false;
   try {
     const s = store();
@@ -219,6 +221,7 @@ export function writeLiveMatch(r: LiveMatchRecord, slot: number = getActiveSlot(
 }
 
 export function clearLiveMatch(slot: number = getActiveSlot()): void {
+  if (!canWriteSlot(slot, careerNamespace())) return;
   try {
     store()?.removeItem(liveMatchKey(slot));
   } catch {

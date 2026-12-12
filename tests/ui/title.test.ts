@@ -6,7 +6,7 @@ import { StubNode, stubDocument } from './stubDom';
 import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
-import { deleteSlot, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
+import { deleteSlot, listRetiredClassicSaves, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 
@@ -664,6 +664,33 @@ describe('Settings on the title', () => {
     expect(root.querySelector('[data-nrl-settings]')).toBe(settings);
     await Promise.resolve();
     expect(finished).not.toHaveBeenCalled();
+  });
+
+  it.each(['Cancel', 'Close'])('keeps a retired save after %s while its deletion waits for a lock', async action => {
+    writeSlot(1, classicCareer('Classic Club', 54));
+    const host = getRoot();
+    const root = host as unknown as StubNode;
+    void showTitleFlow(host);
+    root.querySelector('[data-nrl-settings]')!.click();
+    await vi.dynamicImportSettled();
+    const row = root.querySelector('.nrl-retired-save')!;
+    const click = (label: string) => row.all().find(node => node.tagName === 'BUTTON' && node.textContent === label)!.click();
+    let grant!: () => void;
+    let released!: Promise<unknown>;
+    vi.stubGlobal('navigator', { locks: {
+      request: (_key: string, _opts: LockOptions, callback: (lock: object) => unknown) => {
+        released = new Promise(resolve => { grant = () => resolve(callback({})); });
+        return released;
+      },
+    } });
+    click('Delete');
+    click('Delete permanently');
+    if (action === 'Cancel') click('Cancel');
+    else closeModal();
+    grant();
+    await released;
+    expect(listRetiredClassicSaves().map(save => save.clubName)).toEqual(['Classic Club']);
+    expect(localStorage.getItem(slotKey(1))).toBeTruthy();
   });
 
   it('exports the exact retired save from Settings after a League career takes its slot', async () => {
