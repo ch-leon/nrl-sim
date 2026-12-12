@@ -71,8 +71,6 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Full-time clock.** Skip shows the time at the final whistle, including matches that end in golden point. [#1464](https://github.com/ch-leon/nrl-sim/issues/1464)
-
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
@@ -141,6 +139,8 @@ What's in the game, with the PR that added each.
   ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
 
 - **Contract expiry warning at season change.** Before you confirm a new league season, see who will leave when their deals end and how many players will stay under contract. Open Contracts to renew players and keep their development, or continue and let their deals lapse. [Playtest report](https://github.com/ch-leon/nrl-sim/issues/1217)
+- **Full-time clock.** Skip shows the time at the final whistle, including matches that end in golden point. [#1464](https://github.com/ch-leon/nrl-sim/issues/1464)
+
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so
