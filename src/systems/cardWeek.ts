@@ -20,7 +20,7 @@ import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { saveIfChanged } from '../core/save';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, cardDefById, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
@@ -32,7 +32,8 @@ import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
 import { MICK_CARD } from '../data/mickDerby';
 import { mickProspect } from '../data/mickProspect';
 import { finnMarlowV1 } from '../content/career/finnMarlow.v1';
-import { OPENING_CARD_DEFS, OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
+import { cardFor, deckCards, deckVersion } from '../data/rogueliteDeck';
+import { OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
 import { fmtMoney } from '../utils/money';
@@ -153,7 +154,7 @@ function holdsSeparateCopies(kind: CardKind): boolean {
 }
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
-  const def = cardDefById(cardId);
+  const def = cardFor(state, cardId);
   if (def && (holdsSeparateCopies(def.kind) || def.kind === 'blueprint')) return 1;
   const held = state.cardWeek?.hand.find(h => h.cardId === cardId);
   const active = activeCard(state, cardId);
@@ -335,7 +336,8 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   club: GameState = reference, protectedId?: string): RogueliteOpening {
   const rng = makeRng((seed ^ 0x6ac1753d) >>> 0);
   const fixed = specialRecruitDraw(club);
-  const resolved = OPENING_CARD_DEFS.flatMap(def => {
+  const deck = deckVersion(club);
+  const resolved = deckCards(deck, 'founding').flatMap(def => {
     const card = resolveCard(reference, def, rng, fixed);
     return card ? [{ def, card }] : [];
   });
@@ -392,15 +394,16 @@ export function drawOffer(
   if (!cw) return { offer: null, rng: 0 };
   const rng = makeRng(cw.rng);
   if (kind === 'decree') {
-    const pool = [...DECREES];
+    const pool = [...deckCards(deckVersion(state), 'decree')];
     const cards: OfferedCard[] = [];
-    while (cards.length < size) {
+    while (cards.length < size && pool.length) {
       const [decree] = pool.splice(rng.int(0, pool.length - 1), 1);
       cards.push({ cardId: decree!.id, kind: 'decree' });
     }
     return { offer: { season: state.season, week: state.week, kind, cards, keptCardIds: [] }, rng: rng.state() };
   }
-  let left = CARDS.filter((c) => c.weight > 0 && !exclude.includes(c.id) && eligibleBeforeDice(state, c));
+  const deck = kind === 'match' ? deckVersion(state) : 0;
+  let left = deckCards(deck, 'match').filter((c) => c.weight > 0 && !exclude.includes(c.id) && eligibleBeforeDice(state, c));
   const signature = (cards: readonly OfferedCard[]): string => cards.map(c => c.cardId).sort().join(',');
   const repeats = new Set(waiting.map(o => signature(o.cards)));
   const cards: OfferedCard[] = [];
@@ -485,7 +488,7 @@ export function fillCardOffers(state: GameState, size?: number): GameState {
 export function plantCard(state: GameState, cardId: string): GameState | string {
   const cw = state.cardWeek;
   if (!cw) return 'This career has no card week.';
-  const def = CARDS.find(c => c.id === cardId);
+  const def = deckCards(deckVersion(state), 'match').find(c => c.id === cardId);
   if (!def) return 'No such card.';
   if (!eligibleBeforeDice(state, def)) return 'That card cannot be offered now.';
   const rng = makeRng(cw.rng);
@@ -692,7 +695,7 @@ function pickedCard(state: GameState, cw: CardWeekState, index: number, grant?: 
   if (!offer) return grant === undefined ? 'No pick is waiting.' : 'That pick is no longer waiting.';
   const card = offer.cards[index];
   if (!card) return 'There is no card there.';
-  const def = card.kind === 'blueprint' ? cardDefById(card.cardId) : undefined;
+  const def = card.kind === 'blueprint' ? cardFor(state, card.cardId) : undefined;
   const refusal = def?.kind === 'blueprint' ? blueprintRefusal(state, def) : recruitUpgradeRefusal(state, card);
   return refusal ?? { at, card };
 }
@@ -709,7 +712,7 @@ function takeCardResult(state: GameState, index: number, grant?: number): CardTa
 
 function takeAvailableCard(state: GameState, card: OfferedCard, spent: CardWeekState): CardTake | string {
   const cw = state.cardWeek!;
-  const def = cardDefById(card.cardId);
+  const def = cardFor(state, card.cardId);
   if (!def || def.kind !== card.kind) return 'That card is no longer in the deck.';
   if (def.kind === 'blueprint') {
     const refusal = blueprintRefusal(state, def);
@@ -764,7 +767,7 @@ export function playCard(state: GameState, index: number, targetId?: string): Ca
 
 function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targetId?: string): CardTake | string {
   const cw = state.cardWeek!;
-  const def = cardDefById(card.cardId);
+  const def = cardFor(state, card.cardId);
   if (!def || def.kind !== card.kind) return 'That card is no longer in the deck.';
   if (card.kind === 'blueprint') {
     if (def.kind !== 'blueprint') return 'That card is no longer in the deck.';
@@ -1259,7 +1262,7 @@ function cardSelectionKey(card: OfferedCard | undefined): string | undefined {
 }
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
-  const def = cardDefById(card.cardId);
+  const def = cardFor(state, card.cardId);
   if (!def) return [];
   const selectionKey = cardSelectionKey(card)!;
   const current = upgrade ? existingCardFace(state, def) : undefined;

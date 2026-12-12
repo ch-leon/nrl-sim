@@ -1,7 +1,8 @@
 import { BOARD } from '../../config';
 import { bus } from '../../core/events';
 import { getState, type CardHistoryEntry, type GameState } from '../../core/state';
-import { CARDS, CARD_WEEK, SIGNATURE_TRAIT, cardDefById, type CardDef } from '../../data/cards';
+import { cardFor, deckCards, deckVersion } from '../../data/rogueliteDeck';
+import { CARD_WEEK, SIGNATURE_TRAIT, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
@@ -41,7 +42,7 @@ function activeFaces(state: GameState): ActiveFace[] {
       const fromClubId = recruit && 'playerId' in recruit && 'fromClubId' in recruit ? recruit.fromClubId : undefined;
       const sourceId = fromClubId ?? (recruit?.cardId.startsWith('steal-player:') ? origin?.clubId : undefined);
       const source = sourceId && (state.league.clubs.find(c => c.id === sourceId)?.name ?? sourceId);
-      const def = recruit && cardDefById(recruit.cardId);
+      const def = recruit && cardFor(state, recruit.cardId);
       const originLine = source ? `From ${source}` : 'Joined from a card';
       const rating = overallRating(player);
       return [{
@@ -57,12 +58,12 @@ function activeFaces(state: GameState): ActiveFace[] {
     ...cw.cardTraits.flatMap(({ playerId, trait }) => {
       const player = players.get(playerId);
       const level = player && traitLevel(player.traits, trait);
-      const def = CARDS.find(card => card.kind === 'trait' && card.trait === trait);
+      const def = deckCards(deckVersion(state), 'match').find(card => card.kind === 'trait' && card.trait === trait);
       return player && level ? [{ def, level, text: `${TRAITS[trait].name} ${ROMAN[level]} on ${player.name}` }] : [];
     }),
     ...cw.active.flatMap(card => {
       if (activeCard(state, card.cardId) !== card) return [];
-      const def = cardDefById(card.cardId);
+      const def = cardFor(state, card.cardId);
       const level = card.level;
       if (card.kind === 'staff') {
         const discount = (1 - CARD_WEEK.STAFF_WAGE_FACTOR[card.level]) * 100;
@@ -88,14 +89,14 @@ function historyLine(state: GameState, entry: CardHistoryEntry): string {
     ? stage.kind === 'knockout' ? `${stage.name} · Round ${fixture.round}` : `Round ${fixture.round}`
     : `Week ${entry.week}`;
   const action = entry.action ?? (entry.cardId === 'pass' ? 'pass' : 'take');
-  const card = ['take', 'play', 'discard'].includes(action) ? ` ${cardDefById(entry.cardId)?.title ?? entry.cardId}` : '';
+  const card = ['take', 'play', 'discard'].includes(action) ? ` ${cardFor(state, entry.cardId)?.title ?? entry.cardId}` : '';
   return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}`;
 }
 
 function inPlayBoosters(state: GameState): { title: string; detail: string }[] {
   const labels = lineupBoosterLabels(state);
   return (state.cardWeek?.matchBoosters ?? []).flatMap(({ cardId, playerId, level }) => {
-    const card = cardDefById(cardId);
+    const card = cardFor(state, cardId);
     const player = state.squad.find(member => member.id === playerId);
     if (!card || !player) return [];
     return [{ title: `${card.title} ${ROMAN[level]}`, detail: `${player.name} · ${labels.get(playerId) ?? 'Next match'}` }];
@@ -226,7 +227,7 @@ export function openInPlaySheet(): HTMLElement | null {
       })
       : el('p', { text }));
     const sponsor = cw.sponsorDeal;
-    const sponsorDef = sponsor && cardDefById(sponsor.cardId);
+    const sponsorDef = sponsor && cardFor(state, sponsor.cardId);
     if (sponsor && sponsorDef?.kind === 'sponsor') {
       active.unshift(el('div', { attrs: { 'data-active-sponsor': '' } }, cardFace({
         family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
