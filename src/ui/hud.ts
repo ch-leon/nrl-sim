@@ -600,7 +600,11 @@ export function createHud(opts: HudOpts = {}): Hud {
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);
-    chipTop.textContent = list[0] ? `${list[0].title}${list[0].note ? ` · ${list[0].note}` : ''}` : '';
+    const decision = list[0];
+    if (task && decision?.note) {
+      chipTop.replaceChildren(el('span', { text:decision.title }),
+        el('span', { class:'nrl-mini-deadline', text:` · ${decision.note}` }));
+    } else chipTop.textContent = decision ? `${decision.title}${decision.note ? ` · ${decision.note}` : ''}` : '';
   }
 
   /** Progress and Stop while a multi-week advance runs; the usual controls after it. */

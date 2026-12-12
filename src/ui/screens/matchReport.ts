@@ -728,7 +728,8 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
   const payments = readIncome?.() ?? r.payments;
   const returnToImpact = navigation?.returnToImpact;
   const mission = miniMissionReport(r.miniMission, returnToImpact
-    ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); } }
+    ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); },
+      afterEnd: owns => { if (r.miniMission) r.miniMission = { ...r.miniMission, owns }; } }
     : backToClubThen);
   const scroll = el(
     'div',

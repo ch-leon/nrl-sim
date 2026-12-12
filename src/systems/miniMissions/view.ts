@@ -1,12 +1,13 @@
 // Read the current instruction once for every surface. Only the saved counters
 // and evidence can put a tick beside a goal. Never infer past play from today's team.
 import type { GameState } from '../../core/state';
-import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionProof, type MiniMissionResult, type MiniMissionRun,
+import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionPerson, type MiniMissionProof, type MiniMissionResult, type MiniMissionRun,
   type MiniMissionTerms } from '../../data/miniMissions';
 import { POSITION_GROUPS } from '../../data/player';
 import { TRAITS } from '../../data/traits';
 import { effectiveRating, LINEUP_SLOTS, positionFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';
+import { miniMissionRoster } from './participants';
 import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
 import { miniMissionVariant } from './variants';
@@ -22,8 +23,18 @@ const slotName = (slot: number) => LINEUP_SLOTS[slot] === 'winger' ? `wing ${slo
 const roles = (terms: MiniMissionTerms) => terms.kind === 'unhappyTalk'
   ? [...new Set(LINEUP_SLOTS.filter(p => POSITION_GROUPS[p] === terms.profile))] : [];
 
-export function miniMissionGoal(t: MiniMissionTerms): string {
-  const [first, other] = t.people;
+/** Renames follow the ID while the task is open. The signed terms, log and
+ * closed results keep their original names, including after a departure. */
+export function currentMiniMissionPeople(s: GameState, terms: MiniMissionTerms) {
+  return terms.people.map((who,i) => {
+    const player = s.squad.find(p => p.id === who.id)
+      ?? miniMissionRoster(s, terms, i)?.find(p => p.id === who.id);
+    return player && player.name !== who.name ? {...who, name:player.name} : who;
+  });
+}
+
+export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]): string {
+  const [first, other] = people;
   switch (t.kind) {
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
     case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} over two training weeks. Each lesson costs the pupil his weekly XP.`;
@@ -47,12 +58,12 @@ interface Instruction {
   spot?: Spot;
   checks?: string[];
 }
-function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelection): Instruction {
+function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelection, people: MiniMissionPerson[]): Instruction {
   const {terms: t, won, used} = run;
   const {starters, bench} = side;
   const vote = t.kind === 'tvFeature' ? t.votes[used] : undefined;
-  const a = vote ? t.people.find(p => p.id === vote.reserveId) : t.people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
-  const b = t.people[1];
+  const a = vote ? people.find(p => p.id === vote.reserveId) : people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
+  const b = people[1];
   const subject = a ? { subjectId:a.id } : {};
   const start = (slot: number, next: string, partnerId?: string): Instruction => ({
     ...subject, next, action:'swap', spot:{kind:'starter', slot}, ...(partnerId ? {partnerId} : {}),
@@ -112,8 +123,8 @@ export function miniMissionDateLabel(s: GameState, date: MiniMissionDate) {
   return `Week ${date.week}${opponent ? ` · ${date.home ? 'Home' : 'Away'} v ${opponent.name}` : ''}`;
 }
 
-function selections(s: GameState, t: MiniMissionTerms, plan: Instruction, selection: MiniMissionSelection | null) {
-  const people = t.people.map(person => {
+function selections(s: GameState, participants: MiniMissionPerson[], plan: Instruction, selection: MiniMissionSelection | null) {
+  const people = participants.map(person => {
     const player = s.squad.find(p => p.id === person.id);
     const slot = selection?.starters.indexOf(person.id) ?? -1;
     const position = slot >= 0 ? slotName(slot) : selection?.bench.includes(person.id) ? 'bench' : 'out of the side';
@@ -139,10 +150,11 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const choice = s.miniMissions.choices.find(c => c.runKey === t.runKey);
   const deadline = choice?.kind === 'junior' ? `Before ${choice.picksLeft} more pick${choice.picksLeft === 1 ? '' : 's'}`
     : choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
-  const plan: Instruction = run.phase === 'active' ? instruction(s,run, selection!)
+  const participants = run.phase === 'active' ? currentMiniMissionPeople(s,t) : t.people;
+  const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
     : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Review the player’s choice' }
     : { next:run.reason };
-  const {people, subject, comparison} = selections(s, t, plan, selection);
+  const {people, subject, comparison} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
     : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
   const start = (t.season === s.season ? s.competitions?.leagueCareer?.accepted : s.history.find(h => h.season === t.season)?.league)?.startInterval ?? 0;
@@ -155,7 +167,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   });
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
-  return { run, title, goal:miniMissionGoal(t), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
+  return { run, title, goal:miniMissionGoal(t,participants), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
     people, subject, comparison, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
     lostValue:selection?.irreversible ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, irreversible:!!selection?.irreversible,

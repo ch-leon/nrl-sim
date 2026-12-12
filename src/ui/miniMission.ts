@@ -8,7 +8,11 @@ import { findMiniMission, miniMissionView, trackedMiniMission, type MiniMissionP
 import { button, closeScreen, el, onDialogChange, onScreenChange } from './dom';
 import './miniMission.css';
 
-export interface MiniMissionOrigin { label: string; back: () => void }
+export interface MiniMissionOrigin {
+  label: string;
+  back: () => void;
+  afterEnd?: (owns: () => boolean) => void;
+}
 
 /** The new state is installed before a match save can succeed. Its report is
  * the only place to display an unconfirmed step and always says Pending. */
@@ -16,8 +20,7 @@ export function miniMissionPending() {
   return !!leagueIntervalStart() || !!pendingLeagueSaveProblem();
 }
 
-export function miniMissionOwner() {
-  const installation = stateInstallation();
+export function miniMissionOwner(installation = stateInstallation()) {
   const namespace = careerNamespace();
   const slot = getActiveSlot();
   return () => installation === stateInstallation() && namespace === careerNamespace() && slot === getActiveSlot();

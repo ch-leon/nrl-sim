@@ -1,12 +1,12 @@
 // An invitation stays in the Decisions dialog. Back restores the original
 // options, including an advance that was waiting on the ordinary replies.
 import { bus } from '../../core/events';
-import { getState } from '../../core/state';
-import { MINI_MISSIONS, type MiniMissionTerms } from '../../data/miniMissions';
+import { getState, type GameState } from '../../core/state';
+import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '../../data/miniMissions';
 import { TRAITS } from '../../data/traits';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
 import { miniMissionRoster } from '../../systems/miniMissions/participants';
-import { miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
+import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
 import type { MiniMissionPreview } from '../../systems/miniMissions/preview';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
@@ -14,14 +14,14 @@ import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
 import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
-function optionLabel(t: MiniMissionTerms) {
+function optionLabel(s: GameState, t: MiniMissionTerms) {
   const detail = t.kind === 'veteranMentor' ? TRAITS[t.skill].name : t.kind === 'councilClinics' ? t.position : '';
-  return [...t.people.map(p => p.name), detail, t.cost ? fmtMoney(t.cost) : 'Free'].filter(Boolean).join(' · ');
+  return [...currentMiniMissionPeople(s,t).map(p => p.name), detail, t.cost ? fmtMoney(t.cost) : 'Free'].filter(Boolean).join(' · ');
 }
 
-function previewPeople(terms: MiniMissionTerms, preview?: MiniMissionPreview) {
+function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], preview?: MiniMissionPreview) {
   const s = getState();
-  return terms.people.map((who,i) => {
+  return people.map((who,i) => {
     const quoted = preview?.people[i];
     const p = quoted?.before ?? miniMissionRoster(s, terms, i)?.find(p => p.id === who.id);
     const slot = preview?.starters.findIndex(p => p?.id === who.id) ?? -1;
@@ -89,13 +89,14 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     }, { class:'nrl-btn-primary' }) : undefined;
     go?.setAttribute('data-mini-confirm','');
     const choices = options.length > 1 ? options.map((option, i) => {
-      const choice = button(optionLabel(option), () => select(i), {class:'nrl-btn-outline'});
+      const choice = button(optionLabel(s,option), () => select(i), {class:'nrl-btn-outline'});
       choice.setAttribute('aria-pressed', String(i === index));
       choice.setAttribute('data-mini-option', String(i));
       return choice;
     }) : [];
+    const people = currentMiniMissionPeople(s,terms);
     const termsPanel = el('section',{class:'nrl-mini-panel'},
-      el('p',{text:miniMissionGoal(terms)}), ...choices, ...previewPeople(terms, preview));
+      el('p',{text:miniMissionGoal(terms,people)}), ...choices, ...previewPeople(terms,people,preview));
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });

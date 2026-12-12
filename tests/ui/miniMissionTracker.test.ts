@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
-import { loadSlot, saveIfChanged, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
-import { slotKey } from '../../src/core/storageKeys';
+import { loadSlot, saveIfChanged, pendingLeagueSaveProblem, retryPendingLeagueSave, setActiveSlot } from '../../src/core/save';
+import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { registerTickHook, type WeekRelease, advanceWeek } from '../../src/core/time';
 import { getState, loadState, newCardWeek, setState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -9,6 +9,7 @@ import { miniMissionRunKey, type MiniMissionKind, type MiniMissionRun, type Mini
 import { POSITION_GROUPS } from '../../src/data/player';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { LINEUP_SLOTS, placeAt } from '../../src/systems/lineup';
+import { renamePlayersPatch } from '../../src/systems/rename';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { reconcileMiniMissionRoster } from '../../src/systems/miniMissions/participants';
 import * as variants from '../../src/systems/miniMissions/variants';
@@ -111,6 +112,33 @@ describe('mini mission on the grounds', () => {
     }
   });
 
+  it('uses live names throughout the current task and keeps the signed names and saved facts intact', async () => {
+    const {player,starter} = await benchStory();
+    expect(playSlot()).toBe(true);
+    const before = structuredClone(getState().miniMissions.active!);
+    expect(before.log[0].reason).toContain(player.name);
+    const names = new Map([[player.id,'Lex Forward'],[starter.id,'Sam Starter']]);
+    setState(renamePlayersPatch(getState(),names)!);
+    expect(saveIfChanged(getState(),true)).toBe(true);
+    reload();
+    startHud();
+    expect(q('[data-mini-home]')?.textContent).toContain('Lex on bench');
+    tap('[data-mini-home]');
+    await untilOpen();
+    expect(q('[data-mini-next]')?.textContent).toContain('Start Lex Forward');
+    expect(q(`[data-mini-person="${player.id}"]`)?.getAttribute('aria-label')).toContain('Lex Forward');
+    expect(q(`[data-mini-person="${starter.id}"]`)?.textContent).toContain('Sam Starter');
+    expect(detail()?.textContent).toMatch(/Lex Forward \d+ v Sam Starter \d+/);
+    expect(detail()?.textContent).toContain('Start Lex Forward in three');
+    expect(q('[data-mini-log]')?.textContent).toContain(before.log[0].reason);
+    setState({squad:getState().squad.map(p => p.id === player.id ? {...p,injuredWeeks:5} : p)});
+    expect(q('[data-mini-next]')?.textContent).toContain('Lex Forward is injured');
+    tap('[data-mini-back]');
+    openSquadScreen('list');
+    expect(q('[data-mini-comparison]')?.textContent).toContain('Lex Forward');
+    expect(getState().miniMissions.active).toEqual(before);
+  });
+
   it('backs out to Squad if the player has left while looking at the task', async () => {
     const {player, starter} = await benchStory();
     openSquadScreen('list');
@@ -199,6 +227,7 @@ describe('mini mission on the grounds', () => {
     setState({ eventDeck: {...s.eventDeck, pending: [{id:'other', cardId:'fanDay', week:s.week, season:s.season, expiresAt:now() + 1}]} });
     startHud();
     expect(q('.nrl-decisions-chip-count')!.textContent).toBe('1 DECISION');
+    expect(q('.nrl-mini-deadline')?.textContent).toContain(decisionChipItems(getState())[0].note);
     expect(q('[data-mini-home]')?.hidden).toBe(false);
     for (const mode of ['cards', 'list', 'pitch'] as const) {
       openSquadScreen(mode);
@@ -332,6 +361,21 @@ async function invite() {
   return offered;
 }
 describe('one decision, one optional commitment', () => {
+  it('uses a renamed invitee on preview and keeps the original terms on confirmation', async () => {
+    const s = await invite();
+    const terms = structuredClone(s.miniMissions.invitation!.terms);
+    const id = terms.people[0]!.id;
+    setState(renamePlayersPatch(s,new Map([[id,'Alex Coach']]))!);
+    openDecisions();
+    tap('[data-mini-offer]');
+    await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+    expect(q('[data-mini-option="0"]')?.textContent).toContain('Alex Coach');
+    expect(q(`[data-mini-person="${id}"]`)?.textContent).toContain('Alex Coach');
+    expect(q('[data-mini-preview]')?.textContent).toContain('Alex Coach teaches');
+    tap('[data-mini-confirm]');
+    expect(reload().miniMissions.active?.terms).toEqual(terms);
+  });
+
   it('opens the invitation above ordinary replies, returns to the same decision, and saves only on confirmation', async () => {
     const s = await invite();
     expect(pendingDecisionCount(s)).toBe(1);
@@ -498,6 +542,59 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(fit, run)).toMatchObject({status:'Ready', projected:1, earned:0});
     expect(miniMissionView(fit, run).next).toContain('6');
   });
+
+  it('skips a known walkover in the forecast without spending a chance or losing the next date', async () => {
+    const {player, starter, slot} = await benchStory();
+    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
+    const s = getState();
+    const run = s.miniMissions.active!;
+    const games = regularMiniMissionGames(s).filter(f => f.slot! >= s.week);
+    const rivalId = games[0].homeId === s.clubId ? games[0].awayId : games[0].homeId;
+    setState({league:{...s.league, clubs:s.league.clubs.map(c => c.id === rivalId
+      ? {...c, squad:c.squad!.map(p => ({...p,injuredWeeks:5}))} : c)}});
+    const walkover = getState();
+    const view = miniMissionView(walkover,run);
+    expect(view).toMatchObject({status:'Paused', earned:0, projected:0, irreversible:false, spendsSpare:false});
+    expect(view.blocked).toMatch(/walkover/i);
+    expect(view.dates.map(d => d.fixtureId)).toEqual(games.slice(1,5).map(f => f.id));
+    const last = {...run,won:2,used:3};
+    expect(miniMissionView(walkover,last)).toMatchObject({status:'Paused', earned:2, projected:2, irreversible:false});
+    const lineup = placeAt(s.lineup,{kind:'starter',slot},player.id);
+    expect(miniMissionView({...walkover,lineup},last)).toMatchObject({status:'Paused', projected:2});
+    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher'} satisfies MiniMissionTerms;
+    expect(miniMissionView(walkover,{...run,terms:lesson})).toMatchObject({blocked:null, projected:1});
+    const clinic = {...header('councilClinics'),kind:'councilClinics',people:[person(player)],position:'hooker',
+      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}]} satisfies MiniMissionTerms;
+    const cardWeek = {...newCardWeek(16), starterLeft:0, weeklyFatigue:{[player.id]:10}};
+    expect(miniMissionView({...walkover,cardWeek},{...run,terms:clinic})).toMatchObject({status:'Ready', projected:1});
+    startHud();
+    expect(q('[data-mini-home]')?.textContent).toMatch(/walkover/i);
+    expect(q('[data-hud="next"]')?.hasAttribute('data-mini-risk')).toBe(false);
+    expect(playSlot()).toBe(false);
+    expect(getState().miniMissions.active).toMatchObject({won:0,used:0,log:[]});
+    expect(miniMissionView(getState(),run).dates).toEqual(view.dates);
+  });
+
+  it('requires one fit player at kickoff for our side and the competition minimum for the opponent', async () => {
+    const {player,slot} = await benchStory();
+    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
+    const s = getState();
+    const run = s.miniMissions.active!;
+    const hurt = s.squad.map(p => ({...p,injuredWeeks:3}));
+    const empty = miniMissionView({...s,squad:hurt},run);
+    expect(empty).toMatchObject({status:'Paused', projected:0, irreversible:false, spendsSpare:false});
+    expect(empty.blocked).toMatch(/no fit/i);
+    const lineup = placeAt(s.lineup,{kind:'starter',slot},player.id);
+    const squad = hurt.map(p => p.id === player.id ? {...p,injuredWeeks:1} : p);
+    const game = regularMiniMissionGames(s).find(f => f.slot === s.week)!;
+    const rivalId = game.homeId === s.clubId ? game.awayId : game.homeId;
+    const min = s.competitions!.instances.find(i => i.id === game.competitionId)!.definition.lineup.minSquad;
+    const withFit = (n: number) => ({...s,squad,lineup,league:{...s.league,clubs:s.league.clubs.map(c => c.id === rivalId
+      ? {...c,squad:c.squad!.map((p,i) => ({...p,injuredWeeks:i < n ? 0 : 1}))} : c)}});
+    // Our recovery is before kickoff. The rivals' recovery is after it.
+    expect(miniMissionView(withFit(min),run)).toMatchObject({status:'Ready', projected:1});
+    expect(miniMissionView(withFit(min-1),run)).toMatchObject({status:'Paused', projected:0});
+  });
 });
 
 describe('the saved weekly receipt', () => {
@@ -572,7 +669,7 @@ describe('the saved weekly receipt', () => {
     }
   });
 
-  it('opens the mission from Last match → Report and returns to the waiting Card Week pick', async () => {
+  it.each(['review','end','reload','slot','namespace'])('keeps Last match and its waiting pick owned by this career on %s', async action => {
     const s = await quietCareer();
     const volunteer = s.squad[0];
     setState({ cardWeek:{...newCardWeek(16), starterLeft:0} });
@@ -597,11 +694,27 @@ describe('the saved weekly receipt', () => {
       tap('[data-mini-report-link]');
       await untilOpen();
       expect(q('[data-mini-log]')!.words()).toContain(fact.reason);
+      if (action !== 'review') {
+        tap('[data-mini-end]');
+        tap('[data-confirm="yes"]');
+        expect(getState().miniMissions.results[0]).toMatchObject({phase:'ended',reviewed:true});
+        expect(q('[data-mini-status="Ended"]')).toBeTruthy();
+      }
       expect(q('[data-mini-back]')?.textContent).toContain('Last match');
       tap('[data-mini-back]');
+      if (action !== 'review' && action !== 'end') {
+        // Replacing the career before the queued return must dismiss that report.
+        if (action === 'slot') setActiveSlot(2);
+        else if (action === 'namespace') setCareerNamespace(DEV_TEST_PREFIX);
+        else reload();
+        await Promise.resolve();
+        expect(q('[data-last-match-impact]')).toBeNull();
+        return;
+      }
       await vi.waitFor(() => expect(q('[data-last-match-impact]')).toBeTruthy());
       expect(detail()).toBeNull();
       openReport();
+      if (action === 'end') expect(q('[data-mini-report-link]')?.textContent).toContain('Ended');
       tap('[data-mini-report-link]');
       closeModal(); // Back before the import resolves must cancel the late open.
       await vi.dynamicImportSettled();

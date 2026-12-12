@@ -12,7 +12,7 @@ import { weeklyRecovery } from '../weeklyFatigue';
 import { commitmentMatches, miniMissionFixtureFact, miniMissionTickFact } from './facts';
 import { requiredMiniMissionPeople } from './participants';
 import { miniMissionLastChance, stepMiniMission } from './progress';
-import { miniMissionDates } from './settle';
+import { miniMissionSchedule } from './settle';
 import { miniMissionVariant } from './variants';
 
 export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
@@ -20,7 +20,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const {unit, goals} = MINI_MISSIONS[t.kind];
   const bookings = miniMissionVariant(t.kind)?.commitments?.(s, run);
   const reservations = clubReservations(s);
-  const dates = miniMissionDates(s, run, s.week, bookings?.standDown, reservations);
+  const {dates,unplayed} = miniMissionSchedule(s, run, s.week, bookings?.standDown, reservations);
   const today = dates[0]?.week === s.week ? dates[0] : undefined;
   const slot = elapsedInterval(s);
   const away = new Set(reservations.filter(r => reservationCovers(r, s.week)).map(r => r.playerId));
@@ -48,10 +48,12 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
     : requiredMiniMissionPeople(t, won, used);
   const missing = current.find(p => unavailable.includes(p.id));
   const blocked = () => {
+    if (unplayed === 'forfeit') return 'No fit players · Forfeit';
+    if (unplayed === 'walkover') return 'Walkover · No game this week';
     if (missing) {
       const p = squad.find(p => p.id === missing.id);
       const reason = away.has(missing.id) ? 'away' : p?.injuredWeeks ? 'injured' : p?.suspendedWeeks ? 'suspended' : 'unavailable';
-      return `${missing.name} is ${reason}.`;
+      return `${p?.name ?? missing.name} is ${reason}.`;
     }
     if (!dates.length) return 'No eligible dates left this season.';
     return goals[won] === 'homeStart' ? 'Waiting for a home game.' : 'No eligible League game this week.';

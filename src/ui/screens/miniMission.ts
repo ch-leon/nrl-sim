@@ -1,5 +1,5 @@
 import { bus } from '../../core/events';
-import { getState } from '../../core/state';
+import { getState, stateInstallation } from '../../core/state';
 import { MINI_MISSIONS } from '../../data/miniMissions';
 import { captureMiniMissionAbandon, confirmMiniMission, reviewMiniMission } from '../../systems/miniMissionCommit';
 import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMissionView } from '../../systems/miniMissions/view';
@@ -66,11 +66,17 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${v.earned}/${v.target}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
         if (!current()) return;
+        // Confirm installs one new state. Only that exact write in the same
+        // slot and namespace can carry a waiting Last match report forward.
+        const ownsResult = miniMissionOwner(stateInstallation() + 1);
         ending = true;
         const result = confirmMiniMission(captured.preview);
         ending = false;
         if (result.ok) {
-          if (getState() === result.state && activeScreen() === sheet) openMiniMissionDetail(key,from);
+          if (activeScreen() !== sheet) return;
+          if (getState() !== result.state || !ownsResult()) { closeScreen(); return; }
+          from.afterEnd?.(ownsResult);
+          openMiniMissionDetail(key,from);
         } else notice.textContent = result.message;
       } });
   }
