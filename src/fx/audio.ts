@@ -1051,6 +1051,12 @@ export function initAudioUi(): () => void {
       button(said?.ok ? 'Done' : 'Cancel', importIdle, { class: 'nrl-settings-names-cancel nrl-btn-outline' }),
     );
   };
+  const importNotice = (message: string): HTMLElement => {
+    importIdle();
+    const note = el('span', { class: 'nrl-settings-ask nrl-attn', text: message, attrs: { role: 'status' } });
+    importRow.prepend(note);
+    return note;
+  };
   const importIdle = (): void => {
     importRow.replaceChildren(button('Import save…', () => {
       const s = getState();
@@ -1060,14 +1066,15 @@ export function initAudioUi(): () => void {
           void pickSaveFile().then((text) => {
             if (text === null) return;
             if (isClassicSave(text)) {
-              importIdle();
-              importRow.prepend(el('span', { class: 'nrl-settings-ask nrl-attn', text: CLASSIC_RETIRED_TEXT, attrs: { role: 'status' } }));
+              importNotice(CLASSIC_RETIRED_TEXT);
               return;
             }
             const done = (installed: Awaited<ReturnType<typeof importIntoSlotForPlayer>>) => {
               if (installed && typeof location !== 'undefined') setTimeout(() => location.reload(), 600);
             };
-            const res = importIntoSlotForPlayer(text, getActiveSlot());
+            const res = importIntoSlotForPlayer(text, getActiveSlot(), message => {
+              importNotice(message).scrollIntoView({ block: 'nearest' });
+            });
             if (res instanceof Promise) void res.then(done);
             else done(res);
           });
