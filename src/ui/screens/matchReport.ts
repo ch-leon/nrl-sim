@@ -19,7 +19,7 @@ import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
 import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/sponsors';
-import { CURRENCY_LABEL } from '../../systems/drills';
+import { CURRENCY_LABEL } from '../../data/facility';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
 import { SEASON_ROUNDS } from '../../config';
 import { FINALS_ROUNDS, PLAYER_ID, isFinalsRound, knockoutWinner } from '../../systems/fixtures';
