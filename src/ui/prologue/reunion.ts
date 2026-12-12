@@ -3,7 +3,7 @@ import { coachLine } from '../coachVoice';
 import { button, closeModal, el, openModal } from '../dom';
 
 /** The normal match sheet and clock start after this one pre-kick-off beat. */
-export function introduceReunion(story: Reunion, play: () => void): void {
+export function introduceReunion(story: Reunion, play: () => void, release: () => void): void {
   const start = button('Take the field ▸', () => { closeModal(); play(); }, { class: 'nrl-btn-primary' });
   start.setAttribute('data-nrl-reunion-play', '');
   const content = el('section', {
@@ -18,6 +18,6 @@ export function introduceReunion(story: Reunion, play: () => void): void {
     .gf-reunion button { min-height: 44px; }
   ` }), el('article', {}, el('small', { text: story.contest + '   /   The reunion' }),
     el('h2', { text: story.fixture }), coachLine(story.line), start));
-  openModal(content, { fullScreen: true });
+  openModal(content, { fullScreen: true, onRemove: release });
   start.focus();
 }

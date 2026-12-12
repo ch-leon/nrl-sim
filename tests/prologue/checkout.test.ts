@@ -57,6 +57,21 @@ it('records completion once on the second durable action, never on an early adva
   expect(JSON.stringify(events)).not.toMatch(/Sam|Bandits|Patch|runId|fixtureId|slot|playerId|firstFacility|seed/i);
 });
 
+it('offers a web checkout from a test club only with a destination and eligible storefront', () => {
+  stubDocument();
+  const offer = (country: 'AU' | 'US', url?: string) => buildPaywall({
+    reason: 'demo', country, storefront: 'ios', webCheckoutUrl: url,
+    club: { name: 'Bandits', ground: 'The Patch', jersey: 'data:', later: vi.fn(), replay: vi.fn() },
+  }, vi.fn()) as unknown as StubNode;
+  const stub = offer('US');
+  expect(stub.textContent).toContain('Test store · No charge.');
+  expect(stub.querySelector('[data-nrl-paywall-web]')).toBeNull();
+  expect(stub.querySelector('[data-nrl-paywall-webprice]')).toBeNull();
+  const url = 'https://example.invalid/checkout';
+  expect(offer('US', url).querySelector('[data-nrl-paywall-web]')).not.toBeNull();
+  expect(offer('AU', url).querySelector('[data-nrl-paywall-web]')).toBeNull();
+});
+
 it('retains the same slot through cancellation, offline failure, repeated taps, restore and a test purchase', async () => {
   const start = await localClub();
   initGameAnalytics(start, true);

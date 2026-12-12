@@ -68,11 +68,17 @@ function explore(tab: Tab, body: HTMLElement, week: ReapersWeek, day: number) {
     if (day > 3) body.append(line(week.matchUp));
     if (day === 5) body.append(line(week.drill.play.name + ' · ' + week.drill.when));
   } else {
-    body.append(heading('The playbook'), caption('Coach’s Office  /  Level 3'),
+    body.append(heading('The playbook'));
+    const rehearsed = day === 5 ? week.drill.play : undefined;
+    if (rehearsed) {
+      body.append(el('div', {attrs:{'data-nrl-gf-rehearsed':rehearsed.id}},
+        el('b', {class:'gf-comment', text:rehearsed.name + '  ✓ Rehearsed'}),
+        line(week.drill.when), line(rehearsed.blurb)));
+    }
+    body.append(caption('Coach’s Office  /  Level 3'),
       line(week.calls.map(c => CALL_LABEL[c]).join(' · ')), caption('Attack coach  /  Set plays'));
     for (const play of PLAY_LIST) {
-      body.append(el('div', {}, el('b', {text:play.name + (day === 5 && play.id === week.drill.play.id ? '  ✓ Rehearsed' : '')}),
-        line(play.blurb)));
+      if (play.id !== rehearsed?.id) body.append(el('div', {}, el('b', {text:play.name}), line(play.blurb)));
     }
   }
 }
@@ -169,8 +175,9 @@ function report(day: number, w: ReapersWeek): HTMLElement[] {
 }
 
 function teamTalk(w: ReapersWeek): HTMLElement[] {
+  const kicks = w.kicker === w.half ? ' and takes the kicks' : `. ${w.kicker.name} kicks`;
   return [heading('Grand Final night'), caption('Redcliffe v Southport  /  Nines'),
-    line(`${w.half.name} starts at ${w.energy}%. ${w.kicker.name} kicks. ${w.centre.name} at centre.`),
+    line(`${w.half.name} starts at ${w.energy}%${kicks}. ${w.centre.name} at centre.`),
     line(`${PRESET_LABEL[w.plan.attack]} attack · ${w.drill.play.name}. ${w.matchUp}`),
     coachLine('Have a look at the nine if you want. They’ve been waiting all week for this.')];
 }
@@ -248,7 +255,7 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
       const button = titleButton('', 'data-nrl-gf-choice-' + i, confirm);
       if (!day) button.setAttribute('data-nrl-radio-' + i, '');
       if (pick.player) button.append(portrait(pick.player));
-      button.append(el('span',{text:pick.label + '  ▸'}), el('small',{text:pick.note}));
+      button.append(el('span',{text:pick.label + '\u00a0▸'}), el('small',{text:pick.note}));
       options.append(button);
     }
     story.append(options);

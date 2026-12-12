@@ -8,7 +8,8 @@ import { ENTRY_CSS, nightPoster, titleButton, type ProloguePage } from './entry'
 
 const CSS = `
 .gf-result .gf-copy { overflow-y:auto; justify-content:safe center; gap:clamp(8px,2.25vh,18px); }
-.gf-result .gf-poster-copy { top:12%; }
+.gf-result .gf-poster-copy { top:12%; right:32%; }
+.gf-result .gf-poster-copy .gf-kicker { letter-spacing:.04em; }
 .gf-result .gf-board-score { font:400 clamp(32px,10cqi,80px)/1 'Archivo Black',sans-serif; letter-spacing:-.06em; }
 .gf-result .gf-board-score small { font:600 clamp(13px,4cqi,30px) Oswald,sans-serif; display:block; letter-spacing:.025em; margin-bottom:.3em; }
 .gf-result .gf-cup { position:absolute; width:25%; inset:8% 6% auto auto; height:30%; object-fit:contain; filter:drop-shadow(0 6px 0 #492216a6); z-index:1; }
@@ -31,7 +32,7 @@ export function showEnding(page:ProloguePage,run:Prologue) {
   const score = el('div',{class:'gf-board-score'}, el('small',{text:'REDCLIFFE   /   SOUTHPORT'}),
     el('div',{text:scored+' – '+conceded}));
   poster.querySelector('.gf-poster-copy')!.replaceChildren(
-    el('div',{class:'gf-kicker',text:'Premier League   /   Full time'}),score);
+    el('div',{class:'gf-kicker',text:'Premier   /   Full time'}),score);
   if (won) {
     poster.append(el('img',{class:'gf-cup',attrs:{src:encodeCanvas(drawPremierTrophy()),alt:'The premiership trophy'}}));
     for (let i=0; i<36; i++) {

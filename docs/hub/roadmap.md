@@ -7,7 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The Reapers week, live final and first Local decisions now reach the test store. Check the full journey and timing on a phone before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
+- **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The test build covers the Reapers week, live final, first Local decisions and one-off unlock. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
