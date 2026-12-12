@@ -47,6 +47,25 @@ rename. Nothing a player sees changes.
 - **Export and import** are unchanged: the file is the save JSON (plus the live match,
   as before). Meta is not exported; an import writes fresh meta like any save.
 
+### Verified replacement rollback (#1243)
+
+A failed verified import must not restore its old career over a different, readable
+career that appeared during the write. Rollback checks the career bytes as well as
+the parked-match record. An unchanged or missing match record does not establish
+ownership. A failed write queues no new metadata revision. A conflict also drops the previous
+writer’s pending revision for that slot. If the pair is ambiguous
+or the parked record is unreadable, the current and prior career bytes are written to
+and read back from the slot's recovery list before the conflict is reported and this
+page stops automatic writes until reload. If that recovery write cannot be verified,
+the page still stops writes and reports that recovery could not be verified. Known
+truncated or unreadable career readbacks continue through the existing restoration
+path.
+
+This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
+across tabs, so it cannot guarantee safety if another writer changes keys in the gap
+between ownership checks and writes. Full cross-tab coordination needs a separate
+journal or writer-coordination change.
+
 ## Native mirror (iOS app only) — docs/specs/ios.md Phase 2
 iOS may clear a web view's storage, so in the iOS app every save key also has a native
 copy. localStorage stays the working copy; nothing changes on the web or Android.

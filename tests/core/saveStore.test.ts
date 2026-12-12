@@ -101,6 +101,60 @@ describe('LocalSaveStore', () => {
     });
   });
 
+  it.each([false, true])('rechecks the destination when a late ownership check fails (paired %s)', async paired => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2);
+    const next = JSON.stringify({ clubName: 'Incoming' });
+    const newer = JSON.stringify({ clubName: 'Another tab' });
+    storage.map.set(key, 'previous');
+    storage.map.set(match, 'old match');
+    const current = (): boolean => {
+      if (storage.map.get(key) !== next) return true;
+      storage.map.set(key, newer);
+      if (paired) storage.map.set(match, 'newer match');
+      return false;
+    };
+    expect(() => store.write(2, next, metaFor(next, null, 'test'), paired ? null : undefined, true, current)).toThrow();
+    await settle();
+    expect(storage.map.get(key)).toBe(newer);
+    expect(storage.map.get(match)).toBe(paired ? 'newer match' : 'old match');
+    expect(store.storedMeta(2)).toBeNull();
+  });
+
+  it('does not pair a restored career with a different match when only the match changes', () => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2);
+    const next = JSON.stringify({ clubName: 'Incoming' });
+    storage.map.set(key, 'previous');
+    storage.map.set(match, 'old match');
+    const put = storage.setItem;
+    storage.setItem = (k, v) => {
+      put(k, v);
+      if (k === key && v === next) put(match, 'newer match');
+    };
+    expect(() => store.write(2, next, metaFor(next, null, 'test'), null, true)).toThrow();
+    expect(storage.map.get(key)).toBe(next);
+    expect(storage.map.get(match)).toBe('newer match');
+    expect(store.recovery(2)).toEqual(['previous', next]);
+  });
+
+  it('drops older queued metadata when verification discovers a competing career', async () => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2);
+    store.write(2, 'previous', metaFor('previous', null, 'test'));
+    const put = storage.setItem;
+    storage.setItem = (k, v) => {
+      put(k, v);
+      if (k === key) {
+        put(key, JSON.stringify({ clubName: 'Another tab' }));
+        put(saveMetaKey(2), 'newer metadata');
+      }
+    };
+    expect(() => store.write(2, 'next', metaFor('next', null, 'test'), null, true)).toThrow();
+    await settle();
+    expect(storage.map.get(saveMetaKey(2))).toBe('newer metadata');
+  });
+
   it('round-trips every corpus save byte for byte', () => {
     const files = import.meta.glob('../fixtures/saves/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
     expect(Object.keys(files).length).toBeGreaterThan(0);

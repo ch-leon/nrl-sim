@@ -23,6 +23,20 @@ export interface StorageLike {
   withVerifiedWrite?(write: (storage: StorageLike) => void): void;
 }
 
+export class SaveWriteConflictError extends Error {
+  constructor(readonly recovery: 'changed' | 'kept' | 'unverified') {
+    super(recovery === 'changed' ? 'The saved career changed. Reopen the slot before saving again.'
+      : recovery === 'kept' ? 'Save conflict. Recovery copies were kept. Reload before saving again.'
+      : 'Save conflict. Recovery could not be verified. Reload before saving again.');
+    this.name = 'SaveWriteConflictError';
+  }
+}
+
+/** Only used on failed verification. Preserve other writers' JSON, including future formats. */
+function isCompleteJson(raw: string): boolean {
+  try { JSON.parse(raw); return true; } catch { return false; }
+}
+
 /**
  * The browser's localStorage, or null where there is none (Node, SSR) or reading
  * it throws (storage blocked).
@@ -119,8 +133,14 @@ export class LocalSaveStore implements SyncSaveStore {
   write(slot: number, payload: string, meta: SaveMeta, parkedMatch?: string | null, verifyPayload = false, current?: () => boolean, expectedOriginal?: string | null): void {
     const apply = (storage: StorageLike) =>
       this.writeCareer(storage, slot, payload, parkedMatch, verifyPayload, current, expectedOriginal);
-    if ((verifyPayload || parkedMatch !== undefined) && this.storage.withVerifiedWrite) this.storage.withVerifiedWrite(apply);
-    else apply(this.storage);
+    try {
+      if ((verifyPayload || parkedMatch !== undefined) && this.storage.withVerifiedWrite) this.storage.withVerifiedWrite(apply);
+      else apply(this.storage);
+    } catch (error) {
+      // An earlier save in the same turn may still have a metadata flush queued.
+      if (error instanceof SaveWriteConflictError) this.pending.delete(slot);
+      throw error;
+    }
     this.pending.set(slot, meta);
     this.queueFlush();
   }
@@ -131,42 +151,75 @@ export class LocalSaveStore implements SyncSaveStore {
     const previous = slot === 1 || verifyPayload ? storage.getItem(key) : null;
     const legacy = slot === 1 ? storage.getItem(LEGACY_SAVE_KEY) : null;
     const matchKey = liveMatchKey(slot);
-    const ownsSidecar = (): boolean => parkedMatch === undefined || storage.getItem(matchKey) === parkedMatch;
+    const previousMatch = parkedMatch === undefined ? undefined : storage.getItem(matchKey);
+    const matchIntact = (): boolean => parkedMatch === undefined || storage.getItem(matchKey) === parkedMatch;
+    const conflict = (): SaveWriteConflictError => {
+      // The pair is ambiguous. Do not guess which career the match belongs to.
+      try {
+        if (previous !== null) this.keepCorrupt(previous, slot);
+        const latest = storage.getItem(key);
+        if (latest !== null && latest !== previous) this.keepCorrupt(latest, slot);
+        return new SaveWriteConflictError('kept');
+      } catch {
+        return new SaveWriteConflictError('unverified');
+      }
+    };
+
     const writePayload = (): void => {
       if (verifyPayload && expectedOriginal !== undefined && this.read(slot) !== expectedOriginal)
-        throw new Error('The destination changed before saving');
+        throw new SaveWriteConflictError('changed');
       if (current && !current()) throw new Error('The destination changed before saving');
-      storage.setItem(key, payload);
-      if (!verifyPayload) return;
+      if (!verifyPayload) return storage.setItem(key, payload);
+
+      let written = false;
+      let observed: string | null | undefined;
       try {
-        if (storage.getItem(key) !== payload || !ownsSidecar() || (current && !current())) throw new Error('Settled career was not stored');
+        storage.setItem(key, payload);
+        written = true;
+        observed = storage.getItem(key);
+        if (observed !== payload || !matchIntact() || (current && !current()))
+          throw new Error('Settled career was not stored');
+        // A match read or caller's ownership check can itself interleave a write.
+        if ((parkedMatch !== undefined || current) && (!matchIntact() || storage.getItem(key) !== payload))
+          throw new Error('The saved career changed during verification');
       } catch (error) {
-        // A replacement sidecar belongs to the other writer's career.
-        if (ownsSidecar()) {
-          if (previous === null) storage.removeItem(key);
-          else storage.setItem(key, previous);
-        }
+        let sameMatch: boolean;
+        try {
+          sameMatch = matchIntact();
+          // Take a fresh reading after any intervening storage operation or callback.
+          // For a career-only readback fault, keep the original single-read recovery.
+          if (!written || parkedMatch !== undefined || observed === payload) observed = storage.getItem(key);
+        } catch { throw conflict(); }
+        if (observed === previous) throw error;
+        if (observed === null || (observed !== undefined && observed !== payload && isCompleteJson(observed)))
+          throw new SaveWriteConflictError('changed');
+        if (!sameMatch) throw conflict();
+        // A failed setItem alone cannot establish ownership of different bytes.
+        if (!written && observed !== payload) throw error;
+        // Restore our write or a damaged readback. Never use an equal match as
+        // evidence that an independently written career belongs to this call.
+        if (previous === null) storage.removeItem(key);
+        else storage.setItem(key, previous);
         throw error;
       }
     };
     if (parkedMatch === undefined) {
       writePayload();
     } else {
-      // Install the small record first. If the larger checkpoint hits quota,
-      // restore the exact original record before reporting the import failure.
-      const old = storage.getItem(matchKey);
       try {
         if (parkedMatch === null) storage.removeItem(matchKey);
         else storage.setItem(matchKey, parkedMatch);
-        if (!ownsSidecar()) throw new Error('Parked match was not stored');
+        if (!matchIntact()) throw new Error('Parked match was not stored');
         writePayload();
       } catch (error) {
-        // Restore our staged sidecar, or a failed sidecar write while the old
-        // career is still present. Leave a competing replacement pair together.
-        if (ownsSidecar() || storage.getItem(key) === previous) {
-          if (old === null) storage.removeItem(matchKey);
-          else storage.setItem(matchKey, old);
-        }
+        if (error instanceof SaveWriteConflictError) throw error;
+        try {
+          // The old match belongs only beside the old career, including after rollback.
+          if (previousMatch !== parkedMatch && matchIntact() && storage.getItem(key) === previous) {
+            if (previousMatch == null) storage.removeItem(matchKey);
+            else storage.setItem(matchKey, previousMatch);
+          }
+        } catch { throw conflict(); }
         throw error;
       }
     }

@@ -49,7 +49,7 @@ import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, reti
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
-import { browserStorage, inCareerNamespace, LocalSaveStore, type StorageLike } from './storage/local';
+import { browserStorage, inCareerNamespace, LocalSaveStore, SaveWriteConflictError, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
 import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
@@ -877,6 +877,11 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
+    if (err instanceof SaveWriteConflictError) {
+      if (err.recovery !== 'changed') savesLocked = true;
+      bus.emit('ui:notify', { text: err.message, kind: 'danger' });
+      return false;
+    }
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
     return false;
   }
