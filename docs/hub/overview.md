@@ -24,8 +24,9 @@ local to each site, so switching addresses can show different clubs. See
 [deployment](../deployment.md) for the separate production release process
 and [Android test builds](../android-test-build.md) for the sideloadable APK.
 
-1. Turn the phone sideways. Choose **New club** in a free slot, complete the
-   club details and select **Next**, then **Start season**.
+1. Turn the phone sideways. On a fresh device, **New club** opens straight
+   away. If you see the slot list, choose **New club** in a free slot. Complete
+   the club details and select **Next**, then **Start season**.
 2. Review the eligible League entry and choose **Confirm league**. The regular
    new career starts in Local. Select **Carry on** at the expansion introduction
    to reach the grounds. The dock has Club, Squad, League, Build and Office.
@@ -40,8 +41,9 @@ can open a waiting pick or the hand while upright when play permits it.
 
 ## Development checks
 
-- On a dev build, tap the BIG COACH logo on the title slot screen five times
-  quickly to unlock Developer settings. `?labs=1` also opens them. The
+- On a dev build, select **Back** from the first **New club** step to reach the
+  slots. Tap the BIG COACH logo five times quickly to unlock Developer
+  settings. `?labs=1` also opens them. The
   [build flags](../../src/labs/flags.ts) disable these entry points for release.
   The [setup screen](../../src/ui/title.ts) controls which test options appear.
   With the Card Week experiment enabled, try a separate club with Card Week

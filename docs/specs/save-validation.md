@@ -16,6 +16,19 @@ can be offered for a new club. If it also contains League data, it stays
 occupied. The [fixture library](../../tests/fixtures/saves/README.md) includes
 readable Classic examples to test the underlying loader.
 
+## How to recover a copy
+
+On the [title](../../src/ui/title.ts), open the slot’s **⋯** menu. **Export
+original** downloads the occupied slot. **Export recovery copy** lists a
+numbered option for each preserved copy. From the first **New club** step,
+choose **Back** to reach the slots.
+
+Classic careers have a separate archive. Open [Settings](../../src/fx/audio.ts)
+and choose **Export** under **Retired Classic saves** when an archive is
+present. [Replacement](../../src/core/save.ts) archives the Classic original
+before overwriting the slot. Where iPhone archive confirmation is required,
+a failed confirmation leaves the original in place.
+
 ## Migration paths
 
 Load and import use `migrateState`. First check the source for fields from a
