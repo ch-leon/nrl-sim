@@ -32,12 +32,12 @@ type Pair = [MiniMissionPerson, MiniMissionPerson];
 export interface MiniMissionVote { reserveId: string; starterId: string; slot: number }
 
 /** People are snapshots in story order, with the event subject first where applicable.
- *  Slots on a pairing or a vote are zero-based LINEUP_SLOTS indices. */
+ *  Comparison, pairing and vote slots are zero-based LINEUP_SLOTS indices. */
 export interface MiniMissionHeader {
   ruleVersion: 1; season: number; clubId: string; eventId: string; runKey: string;
 }
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
-  | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot?: number }
+  | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot: number }
   | { kind: 'veteranMentor'; people: Pair; skill: 'offloadKing' | 'bigBoot' | 'finisher' }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }

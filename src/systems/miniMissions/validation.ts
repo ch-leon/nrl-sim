@@ -39,9 +39,15 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
   if (!unique(ids)) return false;
   const fields = (...extra: string[]) => exact(t, 'ruleVersion', 'kind', 'season', 'clubId', 'eventId', 'runKey', 'cost', 'people', ...extra);
   switch (t.kind) {
-    case 'unhappyTalk':
-      return ids.length === 2 && Object.values(POSITION_GROUPS).includes(t.profile) && (fields('profile')
-        || fields('profile','slot') && t.cost === 0 && t.slot !== undefined && role(t.slot) && POSITION_GROUPS[LINEUP_SLOTS[t.slot]] === t.profile);
+    case 'unhappyTalk': {
+      if (!fields('profile', 'slot') || ids.length !== 2 || t.cost !== 0 || !role(t.slot)
+        || POSITION_GROUPS[LINEUP_SLOTS[t.slot]] !== t.profile) return false;
+      // The offer binds both players even after a transfer or retirement.
+      const player = member(s, t.people[0].id);
+      const week = offerWeek(t);
+      return !!player && POSITION_GROUPS[player.position] === t.profile && miniMissionDiscoveryRoll(s, player.id) < .1
+        && ids.every(id => playedHere(s, id, week, week, t.season));
+    }
     case 'veteranMentor':
       return fields('skill') && ids.length === 2 && ['offloadKing', 'bigBoot', 'finisher'].includes(t.skill);
     case 'rivalUnsettled':
@@ -79,17 +85,16 @@ function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): bo
     }
     if (!player) return false;
     if (i !== 0 || t.kind !== 'unhappyTalk') return true;
-    return t.profile === POSITION_GROUPS[player.position] && (t.slot === undefined
-      || player.age <= 21 && miniMissionDiscoveryRoll(s,player.id) < .1 && !!discoveryUpgrade(player));
+    return player.age <= 21 && !!discoveryUpgrade(player);
   });
 }
 
 // The event is drawn inside the tick, before that week's interval is committed.
 // Its canonical ID still dates an accepted run after the pending card is gone.
-function offerSlot(t: MiniMissionTerms, start: number): number {
+function offerWeek(t: MiniMissionTerms): number {
   const prefix = `${t.kind}-s${t.season}w`;
   const week = Number(t.eventId.slice(prefix.length));
-  return count(week, 1) && t.eventId === prefix + week ? start + week : NaN;
+  return count(week, 1) && t.eventId === prefix + week ? week : NaN;
 }
 
 function validInvitation(s: GameState, invitation: MiniMissionInvitation): boolean {
@@ -100,7 +105,7 @@ function validInvitation(s: GameState, invitation: MiniMissionInvitation): boole
   const e = events[0];
   const start = s.competitions!.leagueCareer!.accepted!.startInterval;
   if (events.length !== 1 || !e || e.season !== s.season || e.cardId !== t.kind || !count(e.week, 1, s.week)
-    || start + e.week !== offeredAt || offerSlot(t, start) !== offeredAt
+    || start + e.week !== offeredAt || offerWeek(t) !== e.week
     || e.expiresAt !== offeredAt + EVENTS.ANSWER_WEEKS || e.expiresAt < elapsedInterval(s)) return false;
   if ('alternatives' in invitation && (!Array.isArray(invitation.alternatives) || !invitation.alternatives.length)) return false;
   const options = [t, ...(invitation.alternatives ?? [])];
@@ -143,7 +148,7 @@ function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture
 
 function validFactKey(s: GameState, t: MiniMissionTerms, row: MiniMissionLogEntry): boolean {
   const {slot,key} = row;
-  const discovery = t.kind === 'unhappyTalk' && t.slot !== undefined;
+  const discovery = t.kind === 'unhappyTalk';
   if ('opponent' in row && (!discovery || !text(row.opponent))) return false;
   if (MINI_MISSIONS[t.kind].unit !== 'league') return key === miniMissionTickKey(t.runKey, t.season, slot);
   if (discovery && row.proof === 'pause' && !row.opponent && key === miniMissionTickKey(t.runKey,t.season,slot)) {
@@ -169,7 +174,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   const season = t.season === s.season ? s.competitions!.leagueCareer!.accepted : s.history.find(h => h.season === t.season)?.league;
   const end = season && 'endingInterval' in season ? season.endingInterval : now;
   if (!season || s.eventDeck.pending.some(e => e.id === t.eventId && e.season === t.season)) return false;
-  const offeredAt = offerSlot(t, season.startInterval);
+  const offeredAt = season.startInterval + offerWeek(t);
   if (!count(r.acceptedAt, offeredAt, Math.min(end, offeredAt + EVENTS.ANSWER_WEEKS - 1))) return false;
   const m = s.miniMissions;
   if (t.season === s.season && t.kind === m.offered[m.offered.length - 1] && offeredAt !== m.lastOfferedAt) return false;
@@ -265,7 +270,7 @@ export function validMiniMissions(s: GameState): boolean {
   if (!discoveries.every(d => validDiscovery(s,d)) || !unique(discoveries.map(d => d.playerId))
     || !unique(discoveries.map(d => d.season))
     || live?.terms.kind === 'unhappyTalk' && discoveries.some(d => d.playerId === live.terms.people[0]!.id)
-    || m.results.some(r => r.phase === 'complete' && r.terms.kind === 'unhappyTalk' && r.terms.slot !== undefined
+    || m.results.some(r => r.phase === 'complete' && r.terms.kind === 'unhappyTalk'
       && !discoveries.some(d => d.runKey === r.terms.runKey))) return false;
   const latest = m.offered[m.offered.length - 1];
   if (live && live.terms.kind !== latest) return false;

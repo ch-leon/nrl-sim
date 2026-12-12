@@ -6,10 +6,10 @@ import { registerTickHook, type WeekRelease, advanceWeek } from '../../src/core/
 import { getState, loadState, newCardWeek, setState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { miniMissionRunKey, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
-import { POSITION_GROUPS } from '../../src/data/player';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { LINEUP_SLOTS, placeAt } from '../../src/systems/lineup';
 import { renamePlayersPatch } from '../../src/systems/rename';
+import { discovery } from '../../src/systems/miniMissions/discovery';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { reconcileMiniMissionRoster } from '../../src/systems/miniMissions/participants';
 import * as variants from '../../src/systems/miniMissions/variants';
@@ -28,6 +28,7 @@ import { openSquadScreen } from '../../src/ui/screens/squad';
 import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
 import { initFirstVisitHints } from '../../src/ui/tutorial';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { cash, draw, ezra } from '../helpers/miniMissionDiscovery';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -67,6 +68,9 @@ async function quietCareer() {
   await leagueCareer();
   while (getState().week < 8 || eventOpportunities(getState()).length ||
     !regularMiniMissionGames(getState()).some(f => f.slot === getState().week)) playSlot();
+  return silenceGrounds();
+}
+function silenceGrounds() {
   const s = getState();
   setState({ settings: { ...s.settings, weekSummary: false },
     eventDeck: { ...s.eventDeck, pending: [] }, clubLoop: { ...s.clubLoop, missions: { ...s.clubLoop.missions, offers: [] } } });
@@ -84,13 +88,14 @@ function track(terms: MiniMissionTerms) {
   reload();
 }
 async function benchStory() {
-  const s = await quietCareer();
-  const player = s.squad.find(p => s.lineup.bench.includes(p.id))!;
-  const profile = POSITION_GROUPS[player.position];
-  const slot = LINEUP_SLOTS.findIndex(pos => POSITION_GROUPS[pos] === profile);
-  const starter = s.squad.find(p => p.id === s.lineup.starters[slot])!;
-  track({ ...header('unhappyTalk'), kind: 'unhappyTalk', profile, people: [person(player), person(starter)] });
-  return { player, starter, slot };
+  // Weeks 5 and 6 supply the two real bench sheets. Start the tracker before
+  // consecutive League games in Weeks 8 and 9, followed by the Week 10 bye.
+  const s = await draw(151, 8);
+  const [terms] = discovery.options(s, header('unhappyTalk'));
+  if (terms?.kind !== 'unhappyTalk') throw Error('Expected a qualified reserve');
+  silenceGrounds();
+  track(terms);
+  return { player: ezra(s), starter: cash(s), slot: terms.slot };
 }
 
 describe('mini mission on the grounds', () => {
@@ -154,10 +159,8 @@ describe('mini mission on the grounds', () => {
   });
 
   it('shows the eligible roles for a wrong-position start, beside Decisions and the career path', async () => {
-    const s = await quietCareer();
-    const starter = s.squad.find(p => s.lineup.starters[LINEUP_SLOTS.indexOf('prop')] === p.id)!;
-    const player = s.squad.find(p => p.id !== starter.id && POSITION_GROUPS[p.position] === 'forwards')!;
-    track({...header('unhappyTalk'),kind:'unhappyTalk',profile:'forwards',people:[person(player),person(starter)]});
+    const {player, slot} = await benchStory();
+    const s = getState();
     setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('hooker')},player.id),
       eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
     const path = vi.fn();
@@ -172,7 +175,7 @@ describe('mini mission on the grounds', () => {
     await untilOpen();
     tap('[data-mini-swap]');
     tap(`[data-player="${player.id}"]`);
-    expect(getState().lineup.starters[LINEUP_SLOTS.indexOf('prop')]).toBe(player.id);
+    expect(getState().lineup.starters[slot]).toBe(player.id);
   });
 
   it('reaches the real task after a silent reload with no event, news or pending decision', async () => {
@@ -318,7 +321,10 @@ describe('mini mission on the grounds', () => {
     tap('[data-mini-home]');
     await untilOpen();
     expect(q('[data-mini-reveal]')?.textContent).toContain('2/3 → 3/3');
-    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+    const log = () => detail()!.querySelectorAll('[data-mini-log]').map(node => node.words());
+    const first = log();
+    expect(first.filter(text => text.includes('Counted ✓'))).toHaveLength(3);
+    expect(first.filter(text => text.includes('Paused'))).toEqual([expect.stringMatching(/Week 10.*Bye/)]);
     tap('[data-mini-back]');
     expect(reload().miniMissions.results[0].reviewed).toBe(true);
     expect(q('[data-mini-home]')).toBeNull();
@@ -326,7 +332,7 @@ describe('mini mission on the grounds', () => {
     tap('[data-mini-history]');
     await untilOpen();
     expect(q('[data-mini-reveal]')).toBeNull();
-    expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(3);
+    expect(log()).toEqual(first);
   });
 
   it('leaves an empty career and Card Week menu alone', async () => {
@@ -571,7 +577,8 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(q('[data-mini-home]')?.textContent).toMatch(/walkover/i);
     expect(q('[data-hud="next"]')?.hasAttribute('data-mini-risk')).toBe(false);
     expect(playSlot()).toBe(false);
-    expect(getState().miniMissions.active).toMatchObject({won:0,used:0,log:[]});
+    expect(getState().miniMissions.active).toMatchObject({won:0,used:0,
+      log:[{slot:s.week, proof:'pause', reason:expect.stringMatching(/walkover/i)}]});
     expect(miniMissionView(getState(),run).dates).toEqual(view.dates);
   });
 

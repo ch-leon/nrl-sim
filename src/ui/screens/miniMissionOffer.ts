@@ -101,7 +101,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
+      if (terms.kind === 'unhappyTalk') {
         const [kid,starter] = preview.people;
         const slot = view.spot?.kind === 'starter' ? view.spot.slot : terms.slot;
         const comparison = view.comparison ?? (view.occupantId === kid.before.id

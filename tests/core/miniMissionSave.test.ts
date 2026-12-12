@@ -33,7 +33,7 @@ const games = (s: GameState) => division(s).fixtures.filter(f => f.status === 'c
 let sample: GameState;
 async function career(): Promise<GameState> {
   if (!sample) {
-    await leagueCareer();
+    await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
     for (let i = 0; i < 8; i++) playSlot();
     sample = clone(getState());
     sample.eventDeck.pending = [];
@@ -45,16 +45,16 @@ async function career(): Promise<GameState> {
 }
 
 function terms(s: GameState, offeredAt = now(s)): MiniMissionTerms {
-  const [ezra, incumbent] = s.squad.filter(p => p.position === 'prop' || p.position === 'second-row');
+  const ezra = s.squad.find(p => p.catalogueId === 'v1-local-157');
+  const incumbent = s.squad.find(p => p.id === s.lineup.starters[7]);
   const week = offeredAt - s.competitions!.leagueCareer!.accepted!.startInterval;
   const eventId = `unhappyTalk-s${s.season}w${week}`;
   return { ruleVersion: 1, kind: 'unhappyTalk', clubId: s.clubId, season: s.season,
     eventId, runKey: JSON.stringify([s.season, s.clubId, eventId]), cost: 0,
-    people: [person(ezra!), person(incumbent!)], profile: 'forwards' };
+    people: [person(ezra!), person(incumbent!)], profile: 'forwards', slot: 7 };
 }
 
-function invite(s: GameState): GameState {
-  const t = terms(s);
+function invite(s: GameState, t = terms(s)): GameState {
   const offeredAt = now(s);
   s.eventDeck.pending = [{ id: t.eventId, cardId: t.kind, season: s.season, week: s.week - 1,
     expiresAt: offeredAt + 2, subjectId: t.people[0]!.id, subjectName: t.people[0]!.name }];
@@ -184,9 +184,16 @@ describe('mini mission save boundary (#1353)', () => {
   it('starts the next year cleanly after an old League close and retains only its result history', async () => {
     const closed = leagueFixture('next-season-choice');
     expect(closed.miniMissions).toEqual(empty(closed.season));
-    const t = terms(await career());
+    // The migrated roster has no eligible discovery. Use its own players for
+    // both the old result and the next year's first offer.
+    const coach = (s: GameState, week: number): MiniMissionTerms => {
+      const eventId = `specialistCoach-s${s.season}w${week}`;
+      return { ruleVersion: 1, kind: 'specialistCoach', clubId: s.clubId, season: s.season, eventId,
+        runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 8000, people: [person(s.squad.find(p => p.age <= 21)!)] };
+    };
+    const t = coach(closed, 8);
     closed.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
-      results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Ezra left', reviewed: false }] };
+      results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Abandoned', reviewed: false }] };
     const picked = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
     if (!picked.ok) throw Error(picked.message);
     const next = acceptLeagueEntry(closed, picked.preview);
@@ -194,14 +201,14 @@ describe('mini mission save boundary (#1353)', () => {
     expect(next.state.miniMissions).toEqual({ ...empty(2), results: closed.miniMissions.results });
     roundTrip(next.state);
     const forged = clone(next.state);
-    rekey(forged, 'unhappyTalk-s1w10');
+    rekey(forged, 'specialistCoach-s1w10');
     expect(validateInput({ ...forged }, SAVE_VERSION)).toMatch(/mini missions/);
 
     loadState(next.state);
     registerAllSystems();
     playSlot();
-    const firstDraw = invite(clone(getState()));
-    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'unhappyTalk-s2w1' } });
+    const firstDraw = invite(clone(getState()), coach(getState(), 1));
+    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'specialistCoach-s2w1' } });
     roundTrip(firstDraw);
   });
 

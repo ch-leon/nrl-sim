@@ -3,6 +3,7 @@ import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
 import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
+import type { MiniMissionTerms } from '../../src/data/miniMissions';
 import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
 import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
 import { challengeEntryPreview, currentIndividualChallenge } from '../../src/systems/individualChallenges';
@@ -11,11 +12,12 @@ import { signingFee } from '../../src/systems/freeagency';
 import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
-import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionBooking } from '../../src/systems/miniMissions/settle';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
+import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { discoveryUpgrade, potentialStars } from '../../src/systems/potential';
 import { setSpendPointsMyself, spendSquadPoint } from '../../src/systems/training';
@@ -153,6 +155,57 @@ describe('hidden talent profiles', () => {
 });
 
 describe('discovery protection', () => {
+  it('requires the comparison slot from the invitation through acceptance, progress and closure', async () => {
+    const terms = ({miniMissions:m}: GameState) => (m.invitation ?? m.active ?? m.results[0]).terms;
+    function check(state: GameState) {
+      expect(terms(state)).toMatchObject({kind:'unhappyTalk', profile:'forwards', slot:8});
+      expect(migrateState(clone(state)).ok).toBe(true);
+      const damaged = clone(state);
+      Reflect.deleteProperty(terms(damaged), 'slot');
+      expect(validMiniMissions(damaged)).toBe(false);
+      expect(migrateState(damaged)).toMatchObject({ok:false, reason:'corrupt'});
+    }
+    check(await draw());
+    check(accept());
+    start(ezra().id);
+    playSlot();
+    check(reload());
+    playSlot();
+    playSlot();
+    check(reload());
+    playSlot();
+    const completed = reload();
+    expect(completed.miniMissions.results[0]).toMatchObject({phase:'complete', won:3});
+    check(completed);
+    const noReceipt = clone(completed);
+    delete noReceipt.miniMissions.discoveries;
+    expect(migrateState(noReceipt).ok).toBe(false);
+  });
+
+  it('checks both participants and the frozen role even on an ended run without a discovery', async () => {
+    await draw();
+    const accepted = accept();
+    const abandon = captureMiniMissionAbandon(accepted.miniMissions.active!.terms.runKey);
+    if (!abandon.ok) throw Error(abandon.message);
+    expect(confirmMiniMission(abandon.preview).ok).toBe(true);
+    const ended = reload();
+    expect(ended.miniMissions.results[0]).toMatchObject({phase:'ended', used:0, log:[]});
+    const rival = ended.league.clubs.find(c => c.id !== ended.clubId && c.squad?.length)!.squad![0];
+    for (const change of [
+      (t: MiniMissionTerms) => Reflect.deleteProperty(t, 'slot'),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:6}),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:6, profile:'hooker'}),
+      (t: MiniMissionTerms) => { t.people[0]!.id = 'absent'; },
+      (t: MiniMissionTerms) => { t.people[1]!.id = 'absent'; },
+      (t: MiniMissionTerms) => { t.people[1] = { id:rival.id, name:rival.name }; },
+      (t: MiniMissionTerms) => { t.cost = 1; },
+    ]) {
+      const broken = clone(ended);
+      change(broken.miniMissions.results[0].terms);
+      expect(migrateState(broken).ok,String(change)).toBe(false);
+    }
+  });
+
   it('stops a bulk run before spending the last spare game and before the match that breaks the promise', async () => {
     await draw();
     accept();
