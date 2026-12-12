@@ -7,6 +7,8 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
+- **Club dock (ready to build).** The dock becomes SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in order; Leon approved the prototype on 12 December).
+
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The test build covers the Reapers week, live final, first Local decisions and one-off unlock. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
@@ -266,7 +268,7 @@ records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [#823](https://github.com/ch-leon/nrl-sim/issues/823) owns the career completion screen and score. Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),
