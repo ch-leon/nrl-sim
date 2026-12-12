@@ -4,7 +4,7 @@ import { AU_PACK } from '../../src/content/au';
 import * as calendar from '../../src/systems/competitionCalendar';
 import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
-import { getState, loadState, setState } from '../../src/core/state';
+import { getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -102,10 +102,7 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   until(25);
   play();
   // Reconstruct the pre-retune save with the original receipt, books and cash.
-  const { clubLoop, ...current } = structuredClone(getState());
-  const { camp: _camp, sponsors, ...loop } = clubLoop;
-  const { renewed: _renewed, ...deals } = sponsors;
-  const saved = { ...current, version: 62, clubLoop: { ...loop, sponsors: deals } };
+  const saved = structuredClone({ ...getState(), version: 62 });
   const year = saved.history[1]!;
   const receipt = year.league!.titlePrize!;
   const difference = 80_000 - receipt.amount;
@@ -115,7 +112,9 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   saved.money += difference;
   bytes.set(slotKey(1), JSON.stringify(saved));
   expect(validateInput(JSON.parse(bytes.get(slotKey(1))!), 62)).toBeNull();
-  expect(loadSlot()).toMatchObject({ status: 'ok', state: { money: saved.money, history: saved.history, finance: saved.finance } });
+  expect(loadSlot()).toMatchObject({
+    status: 'ok', state: { version: SAVE_VERSION, money: saved.money, history: saved.history, finance: saved.finance },
+  });
   receipt.amount = 50_000;
   expect(migrateState(saved).ok).toBe(false);
 });
