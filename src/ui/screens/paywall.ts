@@ -12,6 +12,7 @@
 // is never added. Styled with the SuperCOOKED tokens (--nrl-*) and dom.ts's buttons and
 // dialog frame only (SuperCOOKED 64: a reskin; the layout is as it was).
 
+import { track } from '../../analytics';
 import { button, closeModal, el, openModal } from '../dom';
 import { bus } from '../../core/events';
 import { BRAND, type Brand } from '../../brand';
@@ -190,7 +191,11 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
       if (rules.nativePurchase) {
         // The store supplies its own label for this button once it is wired.
         const buy = button(PAYWALL_TEXT.buy, status.act(async () => {
-          if (owns(await service.purchase(t.tier))) unlocked(PAYWALL_TEXT.unlocked);
+          const props = { entry: opts.reason, route: 'store' } as const;
+          track('purchase_tapped', props);
+          const result = await service.purchaseWithResult(t.tier);
+          track('purchase_result', { ...props, outcome: result.outcome });
+          if (owns(result.entitlements)) unlocked(PAYWALL_TEXT.unlocked);
           else status.say(PAYWALL_TEXT.notBought);
         }), { class: i === 0 ? 'nrl-btn-primary' : '' });
         buy.setAttribute('data-nrl-paywall-buy', t.tier);
@@ -212,8 +217,13 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     foot.append(login);
     if (webExtras && rules.externalLink !== 'none') {
       const web = button(PAYWALL_TEXT.buyWeb, () => {
+        const props = { entry: opts.reason, route: 'web_link' } as const;
+        track('purchase_tapped', props);
         if (opts.webCheckoutUrl) window.open(opts.webCheckoutUrl, '_blank', 'noopener');
-        else status.say(PAYWALL_TEXT.webNotOpen);
+        else {
+          track('purchase_result', { ...props, outcome: 'failed' });
+          status.say(PAYWALL_TEXT.webNotOpen);
+        }
       });
       web.setAttribute('data-nrl-paywall-web', rules.externalLink);
       foot.append(web);
@@ -259,7 +269,9 @@ function openDialog(content: HTMLElement): HTMLElement {
 
 /** Open the paywall as a dialog over the club (or the title screen). */
 export function openPaywall(opts: PaywallOptions): HTMLElement {
-  return openDialog(buildPaywall({ ...pageOptions(), ...opts }, closeModal));
+  const dialog = openDialog(buildPaywall({ ...pageOptions(), ...opts }, closeModal));
+  track('unlock_offer_viewed', { entry: opts.reason });
+  return dialog;
 }
 
 /** "Already bought? Log in" on its own (the title screen's entry). */
