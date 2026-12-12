@@ -522,10 +522,12 @@ function ensureSquadStyles(): void {
 export const SQUAD_CSS = `
 .nrl-camp-tools { display: flex; align-items: center; gap: 4px; }
 .nrl-camp-tools .nrl-camp { min-height: 44px; max-width: 7rem; padding: 2px 6px; white-space: normal; line-height: 1.1; }
-@media (max-width: 760px) {
-  .nrl-sq .nrl-camp-tools .nrl-camp { max-width: 80px; font-size: .75rem; }
+@media (max-width: 1000px) {
+  .nrl-sq .nrl-camp-tools .nrl-camp { width: 80px; font-size: .75rem; }
   .nrl-sq .nrl-camp-tools .nrl-squad-view-word { display: none; }
-  .nrl-lineup .nrl-camp-tools .nrl-squad-view > .nrl-btn { padding-inline: 5px; }
+  .nrl-sq .nrl-camp-tools .nrl-squad-view > .nrl-btn { padding-inline: 5px; min-width: 44px; }
+  .nrl-sq .nrl-screen-head:has(.nrl-camp) .nrl-sq-tabs > .nrl-btn { padding-inline: 6px; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools:has(.nrl-camp) > .nrl-btn { padding-inline: 4px; }
   .nrl-lineup .nrl-screen-head:has(.nrl-camp) .nrl-lineup-extras { margin-right: 2px; }
 }
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
