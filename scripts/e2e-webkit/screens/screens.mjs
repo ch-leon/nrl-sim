@@ -506,6 +506,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   });
   await page.keyboard.press('Escape');
   await step('squad-back', async () => {
+    await page.waitForFunction(() => location.hash !== '#nrl-back');
     const home = await page.locator(SHEET_EXIT).elementHandle();
     const url = page.url();
     await openNav(page, 'squad');

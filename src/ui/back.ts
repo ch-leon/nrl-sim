@@ -1,6 +1,5 @@
 // System Back, installed once before the title can open a dialog.
 import { activeScreen, closeModal, closeScreen, dialogOpen, onDialogChange, onScreenChange } from './dom';
-import { isIosSafari } from '../fx/pwa';
 import { APP_PLATFORM } from '../platform';
 
 type Action = () => void;
@@ -51,39 +50,31 @@ async function installAndroidBack(): Promise<void> {
 }
 
 function installBrowserBack(): void {
-  // Back lands on the original entry. A fresh push there replaces the forward
-  // entry, so even nested dialogs and repeated visits cost just one slot.
-  const sentinel = () => history.state?.nrlBack === true;
-  // On iOS Safari, traversing history on a tap to dismiss can break the next
-  // reload. Keep the slot for the next sheet or pass a real Back through.
-  // Android must retire it on close so Back at the root can leave the app.
-  const retireOnClose = !isIosSafari();
-  let armed = sentinel();
+  // A fragment is a same-document navigation. Back returns to the original
+  // URL, and setting it again replaces the forward entry, even for nested UI.
+  const marker = '#nrl-back';
+  const marked = () => window.location.hash === marker;
   let retiring = false;
   const reconcile = () => {
     if (retiring) return;
     if (topAction()) {
-      armed = true;
-      if (!sentinel()) history.pushState({ nrlBack: true }, '', window.location.href);
-    } else if (retireOnClose && sentinel()) {
+      if (!marked()) window.location.hash = marker;
+    } else if (marked()) {
       retiring = true;
       history.back();
     }
   };
-  window.addEventListener('popstate', () => {
+  window.addEventListener('hashchange', (event) => {
+    if (new URL(event.oldURL).hash !== marker) return;
     // A tap on Close already did the work. A new sheet may have opened since.
-    const popped = armed && !sentinel();
-    armed = sentinel();
-    if (!retiring && popped && !closeTopMost()) {
-      // Nothing open. Continue to the page the player came from.
+    if (!retiring && !closeTopMost()) {
+      // A reload may have restored the marker over an empty title screen.
       history.back();
       return;
     }
     retiring = false;
     reconcile();
   });
-  // A reload can restore the sentinel. Reuse it on the next open instead of
-  // starting a second navigation while WebKit is restoring the page.
   sync = reconcile;
   if (topAction()) reconcile();
 }
