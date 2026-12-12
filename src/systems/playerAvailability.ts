@@ -2,7 +2,7 @@
 import type { GameState } from '../core/state';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { MISSIONS, missionReservationId } from '../data/missions';
-import { CAMP_RULES } from '../data/playerAssignments';
+import { CAMP_RULES } from '../data/playerAssignmentRules';
 
 export type ClubRoster = Pick<GameState, 'season' | 'clubId' | 'competitions'> & Partial<Pick<GameState, 'week' | 'clubLoop'>>;
 /** One player's trip: the camp, a contest or a mission. It covers `week` to `lastWeek`, both counted. */
