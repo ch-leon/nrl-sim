@@ -8,7 +8,7 @@ import { overallRating, playerStars, positionLabel } from '../data/player';
 import { signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
 import { potentialStars } from '../systems/potential';
-import { LINEUP_SLOTS, POSITION_SHORT, positionFit, effectiveRating, resolveLineup } from '../systems/lineup';
+import { LINEUP_SLOTS, POSITION_SHORT, positionFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
 import { awayPlayerIds } from '../systems/playerAssignments';
 import { ordinal } from '../utils/ordinal';
 
@@ -31,10 +31,15 @@ export function growsToText(p: Player): string | null {
 }
 
 /** Today's starting side, worked out once for a whole list of fit lines. */
-export interface FitContext { squad: readonly Player[]; starters: readonly (Player | null)[] }
+export interface FitContext {
+  squad: readonly Player[];
+  starters: readonly (Player | null)[];
+  away: ReadonlySet<string>;
+}
 
 export function recruitFitContext(state: GameState): FitContext {
-  return { squad: state.squad, starters: resolveLineup(state.lineup, state.squad, awayPlayerIds(state)).starters };
+  const away = awayPlayerIds(state);
+  return { squad: state.squad, starters: resolveLineup(state.lineup, state.squad, away).starters, away };
 }
 
 /**
@@ -42,13 +47,13 @@ export function recruitFitContext(state: GameState): FitContext {
  * - `starts`: he beats today's starter at his best-fit slot (green).
  * - `grows`: 23 or under with a star to grow, and would not start (gold).
  * - `depth`: would not start, and ranks ahead of someone at his position (plain).
- * - `bench`: would not start and ranks last at his position (muted): he adds nothing there.
+ * - `bench`: unavailable today or ranks last at his position (muted).
  */
 export interface RecruitFit {
   kind: 'starts' | 'grows' | 'depth' | 'bench';
   /** "Starts: +7 on Brady at CE", "Grows to ★★★★ · depth now", "Depth: 4th prop", "Wouldn't start: 3rd winger". */
   text: string;
-  /** His rating at his best-fit slot less the starter's there; at or below 0 he would not start. */
+  /** Rating difference at the relevant slot. Only a 'starts' fit promises an immediate start. */
   gain: number;
   slot: Position;
   /** The starter he would beat there (null for an empty slot). */
@@ -72,16 +77,27 @@ export const positionWord = (pos: Position): string => positionLabel(pos).toLowe
 export function recruitFit(state: GameState, p: Player, ctx: FitContext = recruitFitContext(state)): RecruitFit {
   const best = Math.max(...LINEUP_SLOTS.map((pos) => positionFit(p.position, pos)));
   type At = { gain: number; slot: Position; over: Player | null; his: number; theirs: number };
-  let at: At | undefined;
-  for (const [i, pos] of LINEUP_SLOTS.entries()) {
-    if (positionFit(p.position, pos) !== best) continue;
+  const atSlot = (i: number): At => {
+    const pos = LINEUP_SLOTS[i]!;
     const over = ctx.starters[i] ?? null;
     const his = effectiveRating(p, pos);
     const theirs = over ? effectiveRating(over, pos) : 0;
-    if (!at || his - theirs > at.gain) at = { gain: his - theirs, slot: pos, over, his, theirs };
+    return { gain: his - theirs, slot: pos, over, his, theirs };
+  };
+  let at: At | undefined;
+  for (const [i, pos] of LINEUP_SLOTS.entries()) {
+    if (positionFit(p.position, pos) !== best) continue;
+    const candidate = atSlot(i);
+    if (!at || candidate.gain > at.gain) at = candidate;
   }
   if (!at) throw new Error('no lineup slot'); // a best fit always matches a slot
-  if (at.gain > 0) {
+  const absence = p.injuredWeeks > 0 ? 'Injured' : (p.suspendedWeeks ?? 0) > 0 ? 'Suspended' : ctx.away.has(p.id) ? 'Away' : null;
+  if (absence) return { kind: 'bench', text: `${absence} · unavailable now`, ...at };
+  // Signing changes the saved lineup. Today's temporary replacement can be
+  // in a different slot, so name the player at the projected slot only.
+  const placement = at.gain > 0 ? placeSigning(state.lineup, [...ctx.squad, p], p, ctx.away) : undefined;
+  if (placement?.where === 'nine' && placement.slot !== undefined) at = atSlot(placement.slot);
+  if (at.gain > 0 && placement?.where === 'nine') {
     const text = at.over ? `Starts: +${at.gain} on ${surname(at.over)} at ${POSITION_SHORT[at.slot]}` : `Starts: fills ${POSITION_SHORT[at.slot]}`;
     return { kind: 'starts', text, ...at };
   }
@@ -130,6 +146,6 @@ export function recruitPools(state: GameState): RecruitPools {
   const fee = new Map(all.map((p) => [p.id, signingFee(state, p)] as const));
   const canSign = all.filter((p) => recruitAffordable(state, p))
     .sort((a, b) => gain(b) - gain(a) || fee.get(a.id)! - fee.get(b.id)! || cmpId(a, b));
-  const upgrades = canSign.filter((p) => gain(p) > 0);
+  const upgrades = canSign.filter((p) => fits.get(p.id)!.kind === 'starts');
   return { upgrades, canSign, all, fits, pickId: upgrades[0]?.id ?? null };
 }
