@@ -422,7 +422,7 @@ function buildCareerPath(state: GameState, rank: number, path: NonNullable<Retur
     el('ol', { attrs: { role: 'list' } }, ...path.steps.map(step => el('li', {
       attrs: step.current ? { 'aria-current': 'step' } : {},
     }, el('strong', { text: step.name }), el('span', { text: step.detail })))),
-    el('p', { attrs: { 'data-career-path-next': '' }, text: path.next }),
+    ...(!path.seriesInPlay || !path.seriesLine ? [el('p', { attrs: { 'data-career-path-next': '' }, text: path.next })] : []),
     ...(path.seriesLine ? [el('p', { attrs: { 'data-champions-series-score': '' }, text: path.seriesLine })] : []),
     ...(path.prize ? [el('p', { class: 'nrl-league-path-prize', text: `Title prize this season · ${fmtMoney(path.prize.amount)}` })] : []),
     ...(titleReward ? [el('p', { class: 'nrl-league-path-prize', text: titleReward })] : []),

@@ -47,7 +47,8 @@ export function careerPath(state: GameState) {
     seriesLine = `${result.wins === 2 ? 'Won' : 'Lost'} ${tally} v ${rival}`;
   }
   if (!state.cardWeek) {
-    const detail = nextGame ? 'Series in progress' : invitation ? 'Invitation ready' : firstWinSeason !== undefined
+    const detail = nextGame ? (wins + losses > 0 ? 'Series in progress' : 'Series scheduled')
+      : invitation ? 'Invitation ready' : firstWinSeason !== undefined
       ? `First won in Season ${firstWinSeason}` : `Win ${premier.name} finals`;
     steps.push({ name: CHAMPIONS_SERIES_NAME, current: !!nextGame, detail });
   }
@@ -68,5 +69,5 @@ export function careerPath(state: GameState) {
   const prize = progress.phase === 'active' && instance.status !== 'completed' && hasFinals
     ? leagueTitlePrize(c.world, state.history.flatMap(h => h.season < state.season && h.premiership && h.league
       ? [h.league.leagueId] : []), division.id) : undefined;
-  return { steps, next, seriesLine, firstWinSeason, prize };
+  return { steps, next, seriesLine, seriesInPlay: !!nextGame, firstWinSeason, prize };
 }

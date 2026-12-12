@@ -265,7 +265,6 @@ export async function runLeagueSelection(browser) {
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
-      await page.locator('[data-home-career-path]').tap();
       const scoreboard = await path.locator('[data-champions-series-score]').innerText();
       assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 1 home'), 'The path omits the live fixture');
       assert(await page.getByText('Week 4 · Champions Series · Game 3 if needed', { exact: true }).count() === 1, 'Decider is not marked conditional');
