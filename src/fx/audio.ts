@@ -419,7 +419,7 @@ export class AudioEngine {
   private coaching = false;
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
-  constructor(ctx?: AudioContext) {
+  constructor(ctx?: AudioContext, private readonly preview?: { volume: number; muted: boolean }) {
     if (ctx) {
       this.ctx = ctx;
     } else {
@@ -428,7 +428,7 @@ export class AudioEngine {
     }
     if (this.ctx) {
       this.master = this.ctx.createGain();
-      this.master.gain.value = masterGainFor(getState().settings);
+      this.master.gain.value = masterGainFor(this.preview ?? getState().settings);
       // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
       this.limiter = this.ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
@@ -495,12 +495,12 @@ export class AudioEngine {
   /** Re-read settings and push master gain (also used after external changes). */
   applyMasterGain(): void {
     if (!this.ctx || !this.master) return;
-    const target = masterGainFor(getState().settings);
+    const target = masterGainFor(this.preview ?? getState().settings);
     this.master.gain.setValueAtTime(target, this.ctx.currentTime);
   }
 
   get commentaryVolume(): number {
-    return masterGainFor(getState().settings);
+    return masterGainFor(this.preview ?? getState().settings);
   }
 
   async loadCommentaryClip(url: string, signal: AbortSignal): Promise<AudioBuffer | null> {
@@ -541,7 +541,7 @@ export class AudioEngine {
   playSfx(name: SfxName, opts: { gain?: number; delay?: number; vary?: boolean } = {}): void {
     if (!this.ctx || !this.master) return;
     if (this.ctx.state !== 'running') return;
-    if (getState().settings.muted) return;
+    if ((this.preview ?? getState().settings).muted) return;
     const now = this.ctx.currentTime;
     // A skipped match lands the rest of its events in one go (N10.4): hundreds of the same few
     // sounds at one moment, each a fresh noise buffer, cost Skip ~200 ms of main thread at ×4

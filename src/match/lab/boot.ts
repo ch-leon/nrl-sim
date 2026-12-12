@@ -56,12 +56,13 @@ export function bootLab(): void {
     const home = labSheet(params.home, params.traits, params.tactics.home);
     const away = labSheet(params.away, params.traits, params.tactics.away);
     const Match = params.scrum === 'corner' ? CornerScrumMatch : LiveSim;
+    const scuffles = params.knobs?.['scuffle.on'] ? {mode:'occasional' as const} : undefined;
     const ctrl = new LabController(
       (h, a, seed, traits, tactics, legs, bench, weather, calls) =>
-        new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
+        new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
       params,
     );
-    const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
+    const data: LabSceneData = { home, away, controller: ctrl, ...(scuffles ? {scuffles} : {}), weather: params.weather ?? 'clear' };
     panel?.destroy();
     const styles = `${home.name}: ${tacticsLabel(home.tactics ?? DEFAULT_TACTICS)} · ${away.name}: ${tacticsLabel(away.tactics ?? DEFAULT_TACTICS)}${knobNote}`;
     panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify }, styles);

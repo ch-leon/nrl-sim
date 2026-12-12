@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Handbags** is available in Labs. In a watched match, drag, swing or brace before the whistle. Both players sit down, the winner’s side gets a lift and the original penalty stands. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
+
 - **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)

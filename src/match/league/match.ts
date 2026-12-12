@@ -23,6 +23,7 @@ export interface RunMatchOptions {
   length?: MatchLength;
   /** Coach calls by tick (#73): the match as the player called it. */
   calls?: CallInput[];
+  scuffles?: import('./scuffle').ScuffleRecord;
   controls?: ControlInput[] | undefined;
   /** Sides with an AI coach (N9.6). */
   aiCoach?: ('home' | 'away')[];
@@ -67,6 +68,7 @@ export class MatchRecorder {
       if (!ev) continue;
       out.push(ev);
       this.events.push(ev);
+      if (ev.kind === 'scuffle-win') this.momentum = applyMomentumEvent(this.momentum, 'big-hit', ev.teamId === this.ids.home);
       if (ev.kind === 'try' || ev.kind === 'big-hit' || ev.kind === 'error') this.momentum = applyMomentumEvent(this.momentum, ev.kind, ev.teamId === this.ids.home);
       else if (ev.kind === 'set-start') this.momentum = decayMomentum(this.momentum);
     }
@@ -106,6 +108,7 @@ export class MatchRecorder {
 /** Play a match to full time and report it. Same sheets and seed, same result. */
 export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchResult {
   const sim = new LiveSim(home, away, opts.seed, {
+    ...(opts.scuffles ? { scuffles:opts.scuffles } : {}),
     ...(opts.length ? { length: opts.length } : {}),
     ...(opts.weather ? { weather: opts.weather } : {}),
     ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}),

@@ -1,6 +1,10 @@
 // Labs: match controls (Leon, 30 Oct) and the card week (#846). Every experiment starts off.
 // `smallPrint` says when a switch takes effect; absent, it is the next match.
 export const EXPERIMENTS = [{
+  id: 'handbags',
+  label: 'Handbags',
+  note: 'Rare on-field scuffles. Drag to move, swing or brace until the whistle. Both players serve a sin bin.',
+}, {
   id: 'match-controls',
   label: 'Match controls',
   note: 'Retro Bowl style: swipe to pass, step and kick on your own sets. Results count.',
