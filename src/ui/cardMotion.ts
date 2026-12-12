@@ -56,9 +56,8 @@ export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box:
   return holder;
 }
 
-function playOverlay(layer: HTMLElement, animations: Animation[], onStop?: () => void): Playback {
+function playOverlay(layer: HTMLElement, animations: Animation[]): Playback {
   const skip = (): void => {
-    onStop?.();
     for (const animation of animations) animation.cancel();
     layer.remove();
   };
@@ -87,7 +86,6 @@ export function revealCards(
   const view = viewport.getBoundingClientRect();
   layer.style.setProperty('--card-motion-top', `${Math.max(0, view.top)}px`);
   layer.style.setProperty('--card-motion-bottom', `${Math.max(0, innerHeight - view.bottom)}px`);
-  const focusListeners = new AbortController();
   const animations: Animation[] = [];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const [index, { face, gold, staff }] of cards.entries()) {
@@ -109,9 +107,12 @@ export function revealCards(
     visibility.id = 'card-reveal-visibility';
     animations.push(visibility);
     // Focusing a face ends its reveal. The heading and other controls can take focus during the deal.
-    face.addEventListener('focus', () => {
-      if (visibility.playState !== 'finished') playback.skip();
-    }, { signal: focusListeners.signal });
+    const revealFocused = () => {
+      if (playback.active() && visibility.playState !== 'finished') playback.skip();
+    };
+    const unwatch = () => face.removeEventListener('focus', revealFocused);
+    face.addEventListener('focus', revealFocused);
+    void visibility.finished.then(unwatch, unwatch);
     if (mode !== 'turn') {
       animations.push(animateCardUi(back, 'card-deal', [{ transform: deckOffset(box), opacity: 0 }, { transform: 'none', opacity: 1 }],
         motion.deal, { delay, fill: 'backwards' }));
@@ -158,7 +159,7 @@ export function revealCards(
       );
     }
   }
-  const playback = playOverlay(layer, animations, () => focusListeners.abort());
+  const playback = playOverlay(layer, animations);
   return playback;
 }
 
@@ -300,6 +301,7 @@ export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[],
         el('span', { class: 'nrl-card-motion-fatigue-track' }, fill)));
       animations.push(fatigueBarMotion(fill, player.before, player.after, delay, duration));
     }
+    if (visible.length < players.length) lane.append(el('span', { text: `+${players.length - visible.length} more` }));
     if (ice) {
       const wash = el('div', { class: 'nrl-card-motion-wash' });
       lane.append(wash);

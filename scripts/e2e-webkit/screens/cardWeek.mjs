@@ -420,6 +420,11 @@ async function checkBoosterCard(page, out) {
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
   await fits(label, false);
+  const gap = await label.evaluate(node => {
+    const dot = node.closest('.nrl-pcard').querySelector('.nrl-pcard-fit');
+    return dot.getBoundingClientRect().top - node.getBoundingClientRect().bottom;
+  });
+  assert.ok(gap >= 0, `The booster label overlaps the fitness dot by ${-gap}px`);
   const player = page.locator(`[data-player-open="${id}"]`);
   assert.ok((await player.getAttribute('aria-label')).includes(effect));
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });

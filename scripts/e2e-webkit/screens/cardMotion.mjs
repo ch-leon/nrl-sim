@@ -105,7 +105,9 @@ export async function tapAndCaptureCardMotion(button, ids, { pause = false } = {
 async function checkRecoveryReceipt(page) {
   const expected = await page.evaluate(() => {
     const state = window.__nrlState();
-    const prop = state.squad.find(player => player.position === 'prop');
+    const prop = structuredClone(state.squad.find(player => player.position === 'prop'));
+    delete prop.catalogueId;
+    prop.deal.salary = 1; // The extra forwards still have to fit under the salary cap.
     const forwards = Array.from({ length: 30 - state.squad.length }, (_, index) => ({
       ...prop, id: `recovery-${index}`, name: `Reserve Prop ${index + 1}`,
     }));
@@ -114,7 +116,7 @@ async function checkRecoveryReceipt(page) {
     const root = document.documentElement;
     root.style.setProperty('--nrl-safe-t', '12px');
     root.style.setProperty('--nrl-safe-b', '12px');
-    return [...forwards].reverse().slice(0, 3).map(player => player.name);
+    return { shown: forwards.reverse().slice(0, 3).map(player => player.name), hidden: forwards.length - 3 };
   });
   await plantDuringDeal(page, 'iceBaths');
   await page.locator(`${pick} [data-card-id="iceBaths"]`).tap();
@@ -125,7 +127,9 @@ async function checkRecoveryReceipt(page) {
   const bounds = await receipt.boundingBox();
   assert.ok(bounds && bounds.y >= 12 && bounds.y + bounds.height <= page.viewportSize().height - 12);
   const names = receipt.locator('.nrl-card-motion-fatigue-player > span:first-child');
-  assert.deepEqual(await names.allTextContents(), expected);
+  assert.deepEqual(await names.allTextContents(), expected.shown);
+  assert.ok(expected.hidden > 0);
+  assert.equal(await receipt.getByText(`+${expected.hidden} more`, { exact: true }).count(), 1);
   assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.weeklyFatigue['recovery-0']), 30);
   // A real tap still hits the current pick's close button under the receipt.
   await page.locator(`${pick} .nrl-screen-x`).tap();
