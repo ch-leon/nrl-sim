@@ -18,7 +18,11 @@ export interface MiniMissionVariant {
   immediate?(s: GameState, terms: MiniMissionTerms): Exclude<ImmediateEffect, { kind: 'money' | 'signSubject' }>[];
 }
 
-const stories: Partial<Record<MiniMissionKind, MiniMissionVariant>> = { unhappyTalk: discovery };
+// Booking checks can load a story before the registry. Read its binding on
+// demand so startup never captures a partially initialized story.
 export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | undefined {
-  return stories[kind];
+  switch (kind) {
+    case 'unhappyTalk': return discovery;
+    default: return undefined;
+  }
 }
