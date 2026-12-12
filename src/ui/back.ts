@@ -59,7 +59,7 @@ function installBrowserBack(): void {
     if (retiring) return;
     if (topAction()) {
       armed = true;
-      if (!sentinel()) history.pushState({ nrlBack: true }, '');
+      if (!sentinel()) history.pushState({ nrlBack: true }, '', window.location.href);
     } else if (sentinel()) {
       retiring = true;
       history.back();

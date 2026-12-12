@@ -5,7 +5,7 @@ import { stubDocument } from './stubDom';
 
 it('reuses a restored entry and keeps a sheet opened during history cleanup', async () => {
   stubDocument();
-  const win = new EventTarget();
+  const win = Object.assign(new EventTarget(), { location: { href: 'https://game.test/?e2e' } });
   const history = { state: { nrlBack: true } as unknown, back: vi.fn(), pushState: vi.fn() };
   vi.stubGlobal('history', history);
   vi.stubGlobal('window', win);
@@ -23,7 +23,7 @@ it('reuses a restored entry and keeps a sheet opened during history cleanup', as
     history.state = null;
     win.dispatchEvent(new Event('popstate'));
     expect(activeScreen()).toBe(squad);
-    expect(history.pushState).toHaveBeenCalledOnce();
+    expect(history.pushState).toHaveBeenCalledWith({ nrlBack: true }, '', win.location.href);
     win.dispatchEvent(new Event('popstate'));
     expect(activeScreen()).toBeNull();
   } finally {
