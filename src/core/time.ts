@@ -518,15 +518,22 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   // Once published, a failed storage write leaves the old checkpoint and its match together.
   interval.published = true;
   const current = (): boolean => ownsInterval(interval);
-  if (final || interval.afterSaved || verifiedCupInterval(interval)) {
+  const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: settled },
+    () => stateInstallation() === interval.installation);
+  const verifiedMatch = !!interval.afterSaved || verifiedCupInterval(interval);
+  if (final || verifiedMatch) {
     try {
-      if (interval.afterSaved || verifiedCupInterval(interval)) saveSettledLeagueMatch(getState(), interval, interval.afterSaved ?? (() => {}));
+      if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {
+        interval.afterSaved?.();
+        publishFixtures();
+      });
       else saveIfChanged(getState());
     } catch (error) {
       console.error('nrl-sim: could not persist the settled League interval', error);
     }
   }
   try {
+    if (!verifiedMatch && current()) publishFixtures();
     if (income) {
       const { buildings, supporterSnags, sponsors, scarfSnags } = income;
       const total = { ...income.total };

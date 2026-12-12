@@ -274,7 +274,10 @@ export function buildFacility(defId: FacilityDefId, x: number, y: number): Place
   if (!isFacilityOpen(state, defId) || !validatePlotPlacement(state, defId, x, y).ok) return null;
   const price = buildPrice(state, FACILITY_CATALOG[defId], 1);
   const placed = addFacility(defId, x, y, 1, price);
-  if (placed) offerBuild(placed, price); // "built!"
+  if (placed) {
+    offerBuild(placed, price);
+    bus.emit('facility:built', undefined);
+  }
   return placed;
 }
 
