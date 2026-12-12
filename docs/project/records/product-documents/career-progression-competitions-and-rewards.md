@@ -6,6 +6,8 @@
 
 The [approved Champions Series rules](../../../specs/career-competitions.md#champions-series) supersede the Weeks 26–28 draft below. Confirming Premier after a Premier title schedules a preseason best-of-three inside the 25-week calendar, with original trial payments and a winner's banner. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
+Follow the [career path](../../../specs/career-competitions.md#following-the-career-path) from Club to League for the current goal, permanent league access, the annual Series invitation and the first Series result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
 ## Event discovery — live and verified
 
 Requested on 2026-11-20 after Leon missed Showground registration. [PR #752](https://github.com/ch-leon/nrl-sim/pull/752) is merged and deployed in <b>build 8f487ee</b>. Open <b>Club → Events · View all</b> for direct access to the current opportunities. The main card shows their nearest deadline/status; the full list explains booked, completed, locked, cancelled and missed entries. League still has the original event cards.
