@@ -1,4 +1,4 @@
-import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay } from '../systems/parkedLeagueFixture';
+import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
 import { migrateObservedProtection } from '../systems/cap';
@@ -49,7 +49,7 @@ import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, reti
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
-import { browserStorage, inCareerNamespace, LocalSaveStore, type StorageLike } from './storage/local';
+import { browserStorage, inCareerNamespace, LocalSaveStore, SaveWriteConflictError, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
 import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
@@ -928,6 +928,11 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
     console.warn('nrl-sim: save failed', err);
+    if (err instanceof SaveWriteConflictError) {
+      if (err.recovery !== 'changed') savesLocked = true;
+      bus.emit('ui:notify', { text: err.message, kind: 'danger' });
+      return false;
+    }
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
     return false;
   }
@@ -1230,7 +1235,9 @@ function classifySlot(store: LocalSaveStore, slot: number, raw: string, decoded:
   if (!res.ok) return { status: res.reason, outcome: res.outcome, message: res.message };
   if (res.state.competitions?.individualChallenges?.length) {
     const live = parseLiveMatch(store.storage.getItem(liveMatchKey(slot)));
-    if (inconsistentChallengeReplay(res.state,live))
+    // Another import can have staged a different club's match in this slot.
+    // Only the current fixture can conflict with this career's pending decision.
+    if (inconsistentChallengeReplay(res.state, live) && parkedLeagueFixture(res.state, live))
       return {status:'corrupt',outcome:'unrecoverable',message:CHALLENGE_REPLAY_PROBLEM};
   }
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && (careerNamespace() !== DEV_TEST_PREFIX || structuralPolicyProblem(res.state)))
