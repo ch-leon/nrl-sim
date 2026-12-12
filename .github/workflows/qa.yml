@@ -85,7 +85,7 @@ jobs:
           npx vite-node scripts/qa-individual-challenge-careers.ts
       - name: Skills Camp paired careers (AU/UK, difficulty, cover and spending)
         run: npx vite-node scripts/qa-player-assignments.ts
-      - name: Classic soak (3 seasons × 10 seeds, idle, managed, Hard, old saves)
+      - name: Classic soak (3 seasons × 10 seeds, idle, managed, idle Hard)
         run: |
           npm run soak -- --seasons 3 --seeds 10 --jobs "$(nproc)" 2>&1 | tee soak.log
           {
