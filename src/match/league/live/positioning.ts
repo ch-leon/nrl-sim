@@ -791,15 +791,15 @@ export abstract class LivePositioning extends LiveScrums {
 
   /** A short defender can use his normal available gas to get back promptly. */
   private targetRetreat(p: Player): boolean {
-    if (!this.onField(p)) return false;
-    const pending = this.retreatLine(p);
     const r = this.retreat;
-    const hold = r && p.side === r.side && r.markers.get(p) !== p.key
-      && this.phase.kind === 'ruck' && this.phase.handover && this.phase.stage !== 'dh';
+    if (!r || p.side !== r.side || !this.onField(p)) return false;
+    const pending = this.retreatLine(p);
+    const hold = this.phase.kind === 'ruck' && this.phase.handover && this.phase.stage !== 'dh'
+      && r.markers.get(p) !== p.key;
     if (pending === null && !hold) return false;
     // Pending men cross the legal line; eligible men keep their current depth.
     // Arrive steering stops short, so aim a body radius beyond the legal line.
-    p.target = { x: pending === null ? p.body.pos.x : pending + r!.dir * BODY_RADIUS, y: p.body.pos.y };
+    p.target = { x: pending === null ? p.body.pos.x : pending + r.dir * BODY_RADIUS, y: p.body.pos.y };
     p.through = false;
     // Once back, hold the line until the handover heel without burning gas.
     p.wantsSprint = pending !== null;
