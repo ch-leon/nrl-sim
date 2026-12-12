@@ -18,30 +18,35 @@ Today:
 
 In the prototype the same nine tasks took 27 taps, and every one was found from the dock or the top bar.
 
+
 ## The new layout
 
 ```
-top bar:   HARBOUR HAWKS · Week 5      $142,300  PRO 24  ELEC 12  SNAGS 62     [✉]  [⚙]
+top left:  resource strip, as today          top right:  [✉]  [⚙]
 grounds:   (nothing pinned)
-dock:      SQUAD · TRAINING · MATCHDAY · SEASON · CLUB                  [PLAY WEEK ▸]
+dock:      week · SQUAD · TRAINING · MATCHDAY · SEASON · CLUB      [PLAY WEEK ▸]
 ```
 
-There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:318`). Escape still closes.
+There is no new top bar. The resource strip stays top left (`src/ui/resourceStrip.ts`) and the week stays in the dock's status block; only the ✉ and ⚙ buttons are added, top right. The prototype's club name and week line in the top bar are mock-up only.
 
-| Tab | Holds (segments at the top of the sheet) | Comes from today |
+There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:328`). Escape still closes.
+
+| Tab | Segments at the top of the sheet | Comes from today |
 |---|---|---|
-| **SQUAD** | Players · Recruit | Squad list and Recruit. The ⋯ tray and the Training button go. The view switch (Pitch / Cards / List) loses Pitch, which is the Lineup. |
-| **TRAINING** | Drills · Kit bag | Drills screen, with the weekly focus chips at its top (from the ⋯ tray and the Training dialog). Kit bag screen. |
-| **MATCHDAY** | Lineup · Game plan · Plays | Lineup (today Squad's pitch view), the Plan sheet, the Plays sheet. Plays links to the Playbook; Coach calls opens from Game plan. |
-| **SEASON** | Events · Fixtures · Ladder · History | The Events list (today a modal from the grounds), Fixtures and Ladder (today LEAGUE), History (today an Office tile). |
-| **CLUB** | A tile sheet like today's Office: Build · Sponsors · Supporters · Finance · Staff & Board · Contracts · Kit & colours | Build (today a tab) and the business tiles of OFFICE. Tile status lines, locks and `shown` rules carry over. |
+| **SQUAD** | Players · Recruit | Squad list and Recruit. The ⋯ tray and the Training button go. The view switch (Pitch / Cards / List) loses Pitch, which is now MATCHDAY ▸ Lineup. The stat-points number badge on the tab stays. |
+| **TRAINING** | Drills · Kit bag | Drills screen, with the weekly focus buttons at its top (from the ⋯ tray and the Training dialog). Kit bag screen. |
+| **MATCHDAY** | Lineup · Game plan · Plays | Lineup (today Squad's pitch view). Game plan and Plays are today pop-ups (`openPlanSheet`, `openPlaysSheet`, `src/ui/screens/lineup.ts:768`, `:826`) and become screens. Game plan gets a "Coach calls ▸" link (new; it opens the Coach calls screen); Plays keeps its "Playbook ▸" link. |
+| **SEASON** | Events · Fixtures · Ladder · History | Events is the Missions screen (`src/ui/screens/missions.ts`: who's away, offers, the camp, contests, receipts), with the event list (`src/ui/eventOpportunities.ts`, today a pop-up from the grounds) at its top. Fixtures and Ladder (today LEAGUE). History (today an Office tile). |
+| **CLUB** | A tile sheet like today's Office: Build · Sponsors · Supporters · Finance · Staff & Board · Contracts · Kit & colours | Build (today a tab) plus the business tiles that are already in OFFICE. Status lines, locks, `shown` rules and the `FEATURES.cosmeticKits` flag on Kit & colours carry over. |
 
-Top bar, right-hand side:
+OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY links, History to SEASON, News to the ✉ inbox, and Guide, Settings and Save & quit to the ⚙ menu.
 
-- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. When a decision waits, the button turns into a red pill that reads `✉ 1 TO ANSWER`; otherwise it is a plain ✉ with no badge. Unread news alone shows no badge.
-- **⚙** opens a small menu: Guide, Settings, Save & quit. These leave OFFICE.
+Top right:
 
-Each tab may show the existing yellow dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer or finals start, CLUB when a sponsor is ready to sign. Dots never count and never pulse.
+- **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
+- **⚙** opens a small menu: Guide, Settings, Save & quit.
+
+Each tab can show the existing dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer or finals start, CLUB when a sponsor is ready to sign. Dots don't roll up into counts.
 
 ## Rules
 
@@ -51,39 +56,73 @@ Each tab may show the existing yellow dot (`setDot`) when something there wants 
    - Board chip → the goals block (rule 3).
    - Finals / Minor premiers card → the top of SEASON ▸ Fixtures, with SEASON's dot.
    - Roguelite academy goal → the goals block, under the board's goals.
-   The week-start motion, the resource strip and the Card Week hand tray stay; they are not chips.
-2. **A waiting decision changes PLAY WEEK.** While any decision is pending, the advance button turns red (`--alert`) and reads `ANSWER 1 FIRST ▸` (or `ANSWER 2 FIRST ▸`), with the first decision's title as its sub-line. Tapping it opens the decisions popup (`openDecisions`) directly, skipping today's "A decision is waiting" dialog. Decisions keep their defaults: the popup gets a plain "Play with the defaults" button that advances the week, and after the last answer its `then` button reads "Play week ▸". The other labels keep priority over this one: RESUME MATCH, CHOOSE LEAGUE and CONTEST. The closing-events reminder still runs first.
-3. **The board's goals sit where you'd look for them.** A "The board wants" block lists every objective with its state (On track / At risk / Off track) and opens to the detail line, at two places: the top of SEASON ▸ Ladder, and CLUB ▸ Staff & Board. The Staff & Board tile's status line names the worst goal ("Top 4 · at risk", in yellow when at risk or off track) instead of board patience. Card Week strikes and patience show in the same block.
-4. **One door per thing, plus shortcuts.** Each screen has one home in the dock. Existing shortcuts stay, but go to that home: a player's Gear row opens TRAINING ▸ Kit bag, a Build facility's "Open Drills" opens TRAINING ▸ Drills, the money slot opens CLUB ▸ Finance, a mission in News opens SEASON ▸ Events. `nav.open(id)` keeps working for every screen id so HUD links, the tutorial and `ui:openScreen` do not change.
-5. **Every mode gets the same dock.** In Card Week and in careers without the club loop (`clubLoopOn` false), TRAINING holds only the focus chips and an empty-state line, CLUB hides Sponsors and Supporters (as today), and the Card Week tray shows on the grounds and on SQUAD (today: Club and Squad). Roguelite keeps its opening flow on CHOOSE LEAGUE.
-6. **Copy.** Paths in game text change with the move: "Office ▸ Sponsors" becomes "Club ▸ Sponsors", "Squad ▸ ⋯ ▸ Missions" becomes "Season ▸ Events", and so on. Check the Guide (`src/ui/guide/pages.ts`), the tutorial (`src/ui/tutorial.ts`, `TUTORIAL_END_TEXT`), News lines, Build copy and the Developer settings wording ("Open every Office screen").
+   The resource strip, the week-start motion and the Card Week hand tray stay; they are not chips.
+2. **A decision that falls due turns PLAY WEEK red.** The red state is for decisions whose default this advance would take (`advanceAsk(...).due > 0`, `src/ui/decisions.ts:184`). Then the button reads `ANSWER 1 FIRST ▸` (or `ANSWER 2 FIRST ▸`), with the first due decision's title as its sub-line, and one tap opens the decisions popup (`openDecisions`), skipping today's "A decision is waiting" dialog. The popup's `then` button reads "Play week ▸", and it gets a second button with today's proceed wording ("Take the default and advance" / "Take the defaults and advance") so the defaults stay a choice.
+   - A decision with weeks left does not turn the button red. The button keeps today's small red count and today's ask on tap ("Advance, answer later"), and the ✉ pill shows it.
+   - Contests and the derby are not decisions here: RESUME MATCH, CHOOSE LEAGUE and CONTEST keep priority over the red state and behave as today. The closing-events reminder still runs first.
+   - The prototype opens the Inbox from the red button. The game opens the decisions popup instead, because it is the existing answer screen and saves a tap.
+3. **The board's goals sit where you'd look for them.** A "The board wants" block lists every objective that `boardChip` draws from, with its state (On track / At risk / Off track) and its detail line on tap. It sits at the top of SEASON ▸ Ladder (always open) and in CLUB ▸ Staff & Board. Card Week strikes and patience, and the Roguelite academy goal, go in the same block. The Staff & Board tile's status line names the worst goal ("Top 4 · at risk", attention style when at risk or off track) instead of board patience. While Staff & Board is locked (until round 4, `src/systems/screenUnlocks.ts:10`), the tile shows its lock reason as today, and the Ladder is the place to see the goals.
+4. **Every screen gets its own key, and one home.**
+   - Drills, Kit bag and Missions open today under the key `'squad'` (`drills.ts:245`, `kitBag.ts:175`, `missions.ts:533`). They get their own hidden keys, `drills`, `kitbag` and `missions`, so TRAINING and SEASON can claim them with `holds`. Game plan and Plays get `plan` and `plays`.
+   - Shortcuts stay but land on the new home: a player's Gear row opens TRAINING ▸ Kit bag; a Build facility's "Open Drills" opens TRAINING ▸ Drills; the money slot opens CLUB ▸ Finance; a mission in News opens SEASON ▸ Events.
+   - `nav.open(id)` and `ui:openScreen` keep working for every key, old and new.
+   - Internal ids: the CLUB tile sheet keeps the internal id `office` (and `[data-nav-more]`), because `club` is `HOME_ID`, the grounds. The tab's label is CLUB.
+5. **Every mode gets the same dock.**
+   - In Card Week and in careers without the club loop (`clubLoopOn` false), TRAINING holds only the focus buttons and a one-line note, and CLUB hides Sponsors and Supporters as today.
+   - The Card Week tray shows where it shows today: on the grounds and on the Squad and Lineup screens (`nav.ts:357`). Lineup now sits under MATCHDAY, so the tray follows it there.
+   - Roguelite keeps its opening flow on CHOOSE LEAGUE.
+6. **Analytics.** `DOCK_TABS` (`src/analytics/events.ts:12`) becomes `squad, training, matchday, season, club`. `club` now means the CLUB tile sheet (today it means the grounds), and going back to the grounds no longer sends `tab_viewed`. Note the change in the PR so dashboards aren't misread.
+7. **Copy.** Game text that names a path follows the move:
+   - "Office ▸ Sponsors" becomes "Club ▸ Sponsors".
+   - "Squad ▸ ⋯ ▸ Missions" becomes "Season ▸ Events".
+   - Check the Guide (`src/ui/guide/pages.ts`), the tutorial (`src/ui/tutorial.ts`: `TUTORIAL_END_TEXT`), News lines, Build copy, and the Developer settings wording ("Open every Office screen").
 
 ## Build order
 
 Three PRs, one per issue, in order. Each keeps every route working and leaves the game shippable.
 
 **[#1377](https://github.com/ch-leon/nrl-sim/issues/1377) · Dock tabs and their segments.**
-- Register SQUAD, TRAINING, MATCHDAY, SEASON in that order, plus CLUB as the tile sheet that replaces OFFICE. Drop the CLUB home button and the BUILD and LEAGUE tabs.
-- Add the segmented header to each tab's sheet, using the Squad / Recruit control (`squadTabs`) as the pattern, and `holds` so the right tab is marked for every screen id.
-- Remove the ⋯ tray and the Training button from Squad and Lineup.
-- In CLUB, Build becomes the first tile and Contracts joins it. Guide, Settings and Save & quit move to ⚙ in the top bar. News stays as a CLUB tile until [#1379](https://github.com/ch-leon/nrl-sim/issues/1379).
-- Analytics: `DOCK_TABS` becomes `squad, training, matchday, season, club`, and `dockTab()` maps screen ids to them.
-- Update the tests and e2e helpers that find tabs and tiles by selector (`[data-nav-home]`, `[data-nav-more]`, `[data-squad-more]`, `.nrl-squad-more-tray`, `[data-squad-training]`, `common.mjs` `squadMenu` and `SHEET_EXIT`), the Guide and tutorial copy, and `docs/specs/ui-broadcast-quiet.md` (Dock, 3d, 3i).
-- Done when: every screen that opened from the old dock opens from the new one; the tutorial reaches its end; no test or e2e script finds a tab or tile by an old selector; `check`, the webkit shards and QA are green.
+- Register SQUAD, TRAINING, MATCHDAY, SEASON and CLUB (the tile sheet, internal id `office`). Drop the CLUB home button and the BUILD and LEAGUE tabs.
+- Add the keys in rule 4, turn the Plan and Plays pop-ups into screens, and add the segmented header to each tab's sheet, using the Squad / Recruit control (`squadTabs`) as the pattern. Set `holds` so the right tab is marked for every key.
+- SEASON ▸ Events opens the Missions screen; the event list stays a pop-up from the grounds chip until #1378.
+- Remove the ⋯ tray and the Training button from Squad and Lineup. Move the focus buttons onto Drills.
+- In CLUB, Build becomes the first tile. Take Coach calls, Playbook and History out of OFFICE (rule 4's links and SEASON ▸ History replace them). Guide, Settings and Save & quit move to ⚙. News stays a tile until #1378.
+- Make the tutorial's Build step open CLUB and point at the Build tile (`tutorial.ts:72`, `:94`), and change its copy.
+- Analytics as in rule 6.
+- Update the tests and e2e scripts that find tabs, tiles or tray items by selector:
+  - selectors `[data-nav-home]`, `[data-nav-more]`, `[data-squad-more]`, `.nrl-squad-more-tray`, `[data-squad-training]`, `[data-plan]`, `[data-plays]`;
+  - `common.mjs` (`squadMenu`, `SHEET_EXIT`, the `'club'` helper);
+  - `e2e-season.mjs`, `e2e-analytics.mjs`, `tests/ui/nav.test.ts`, `tests/analytics/analytics.test.ts`.
+- Update `docs/specs/ui-broadcast-quiet.md`: the dock bullet (line 29) and sections 3c, 3d, 3e, 3h, 3i, 3k and 3l where they name the old tabs.
+- Done when:
+  - every screen that opened from the old dock or the ⋯ tray opens from the new dock;
+  - Missions opens from SEASON ▸ Events with nothing on offer;
+  - the tutorial reaches its end;
+  - no test or e2e script uses a removed selector;
+  - `check`, the webkit shards and QA are green.
 
 **[#1378](https://github.com/ch-leon/nrl-sim/issues/1378) · Clear grounds and the inbox.**
-- Remove `.nrl-hub-chips` and move each chip as in rule 1: Events into SEASON ▸ Events as a segment (not a modal), finals onto Fixtures, the dots on SEASON.
+- Remove `.nrl-hub-chips` and move each chip as in rule 1: the event list into the top of SEASON ▸ Events, finals onto Fixtures, the dots on SEASON.
 - Add the ✉ inbox (News with "Needs you" on top) and retire the News tile.
 - Add the PLAY WEEK decision state (rule 2).
-- Update the e2e scripts that tap `[data-decisions-chip]`, `[data-open-events]`, `[data-home-events]`, `[data-home-finals]` and `[data-academy-progress]`, and `ui-broadcast-quiet.md` 3a and `ui-supercooked.md` 20-club-home.
-- Done when: the grounds show no chip in any mode; with a decision pending, PLAY WEEK is red, reads ANSWER n FIRST and opens the decision in one tap, and "Play with the defaults" still advances; events, missions, contests and finals are all reachable from SEASON; checks green.
+- Update the tests and e2e scripts that tap `[data-decisions-chip]`, `[data-open-events]`, `[data-home-events]`, `[data-home-finals]` and `[data-academy-progress]`, and update `ui-broadcast-quiet.md` 3a and `ui-supercooked.md` 20-club-home.
+- Done when:
+  - the grounds show no chip in any mode;
+  - with a decision due this advance, PLAY WEEK is red, reads ANSWER n FIRST, opens the decision in one tap, and taking the defaults still advances;
+  - with a decision that has weeks left, PLAY WEEK is not red;
+  - events, missions, contests and finals are all reachable from SEASON;
+  - checks are green.
 
 **[#1379](https://github.com/ch-leon/nrl-sim/issues/1379) · Board goals block.**
 - Add the "The board wants" block on SEASON ▸ Ladder and CLUB ▸ Staff & Board (rule 3), with Card Week strikes and the Roguelite academy goal in it.
 - Change the Staff & Board tile's status line.
-- Done when: every objective shown by today's board chip shows in both places with the same state, the tile names the worst one, and checks are green.
+- Done when:
+  - every objective `boardChip` could show is on SEASON ▸ Ladder from round 1, with the same state;
+  - the same block is in Staff & Board once it unlocks;
+  - the unlocked tile names the worst goal;
+  - checks are green.
 
-Each PR updates `docs/hub/features.md` under **Recently added**, adds a line to this spec's delivery table, and puts landscape screenshots of the changed screens in the PR description (not in a commit).
+Each PR updates `docs/hub/features.md` under **Recently added**, fills in its row of the delivery table below, and puts landscape screenshots of the changed screens in the PR description (not in a commit).
 
 ## Delivery
 
@@ -93,9 +132,10 @@ Each PR updates `docs/hub/features.md` under **Recently added**, adds a line to 
 | [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | | Not started |
 | [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | | Not started |
 
-## Open questions
+## Calls made without Leon
 
-None blocking. Two calls made without asking Leon, easy to change after a play-test:
+None of these block the build, and each is easy to change after a play-test:
 
-- Contracts is a CLUB tile. In the prototype it was only a "Contract ending" filter on SQUAD ▸ Players; the filter should come too, but the full Contracts screen needs a home.
-- The red PLAY WEEK reads ANSWER 1 FIRST even though decisions have defaults, because "first" is what made Leon notice it. The popup's "Play with the defaults" keeps the old choice.
+- **Contracts stays a CLUB tile.** In the prototype, contracts were only a "Contract ending" filter on SQUAD ▸ Players. That filter should come too.
+- **Only a decision that falls due turns PLAY WEEK red.** A decision with weeks left only shows on the ✉ pill and the small count, so a long deadline doesn't cost two taps every week.
+- **The red button opens the decisions popup, not the Inbox.**
