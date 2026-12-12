@@ -5,6 +5,7 @@
 // soak have none and play them in place. A worker that fails or stays silent past a timeout is
 // dropped and everything it owed is played here; a post that throws plays that
 // request here. The same results either way, later.
+import matchWorkerUrl from './matchWorker.ts?worker&url';
 import { FIELD_LENGTH } from '../match/core/field';
 import { fieldWorkerName } from '../labs/fieldLength';
 import type { Snapshot } from '../match/core/snapshot';
@@ -72,11 +73,9 @@ function laneWorker(name: MatchLane): Lane {
   if (had && had.ctor !== Worker) abandonWorker(name, had);
   const live = lanes.get(name);
   if (live) return live;
-  // Keep literal URLs for Vite's worker bundling. Its options evaluator cannot
-  // resolve the runtime name, so @vite-ignore skips only static option evaluation.
-  const worker = name === 'skip'
-    ? new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-skip', FIELD_LENGTH) })
-    : new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-background', FIELD_LENGTH) });
+  const worker = new Worker(matchWorkerUrl, {
+    type: 'module', name: fieldWorkerName(`match-${name}`, FIELD_LENGTH),
+  });
   const s: Lane = { worker, ctor: Worker as unknown, queue: [] };
   worker.onmessage = (e: MessageEvent<MatchResult[]>) => {
     const p = s.queue.shift();
@@ -117,7 +116,7 @@ function replayWorker(): NonNullable<typeof replayLane> {
     stale.worker.terminate();
   }
   if (replayLane) return replayLane;
-  const worker = new Worker(new URL('./matchWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-replay', FIELD_LENGTH) });
+  const worker = new Worker(matchWorkerUrl, { type: 'module', name: fieldWorkerName('match-replay', FIELD_LENGTH) });
   const lane = { worker, ctor: Worker as unknown, pending: null as ((snaps: Snapshot[] | null) => void) | null };
   worker.onmessage = (e: MessageEvent<ReplayResponse>) => {
     if (!e.data || e.data.kind !== 'replay') return;
