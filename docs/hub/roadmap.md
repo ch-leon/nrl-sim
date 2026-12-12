@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
