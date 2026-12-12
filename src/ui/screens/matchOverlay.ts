@@ -1429,6 +1429,9 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const bannerSub = el('span', { class: 'nrl-mo-banner-sub' });
   const banner = el('div', { class: 'nrl-mo-banner', attrs: { role: 'status', 'aria-live': 'polite' } }, bannerHead, el('span', { class: 'nrl-mo-banner-text' }, bannerWho, bannerSub));
   banner.hidden = true;
+  // Let the golden-point banner make the call first. Keep the small reminder after it clears.
+  let reminder = '';
+  const showReminder = (): void => stakesText.set(!banner.hidden && reminder === bannerWho.textContent ? '' : reminder);
 
   root.append(board, tackleEl, stakesEl, statsSheet, banner, bar);
   mount(root);
@@ -1516,12 +1519,14 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   const hideBanner = (): void => {
     banner.hidden = true;
+    showReminder();
     banner.classList.remove('nrl-mo-banner-in');
     bannerWasTry = false;
     bannerTimer = null;
   };
   const holdBanner = (ms: number): void => {
     banner.hidden = false;
+    showReminder();
     if (bannerTimer) clearTimeout(bannerTimer);
     bannerTimer = setTimeout(hideBanner, ms);
   };
@@ -1642,7 +1647,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     setTackle(count, side, scrum = false, stakes = '', shot): void {
       const wasHidden = tackleEl.hidden;
       tackle.show(finalClock === null ? count : null, side ? ballWords(side, scrum, shot) : null);
-      stakesText.set(tackleEl.hidden ? '' : stakes);
+      const next = tackleEl.hidden ? '' : stakes;
+      if (next !== reminder) {
+        reminder = next;
+        showReminder();
+      }
       // The chip came or went: what hangs under it moves with it.
       if (tackleEl.hidden !== wasHidden) scheduleBoard();
     },
@@ -2186,6 +2195,10 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-replay, .nrl-mo-replay-tag {
   position: fixed; left: calc(16px + var(--nrl-safe-l)); top: calc(var(--nrl-mo-board, 60px) + 72px);
   z-index: 26; pointer-events: auto; min-height: 44px;
+}
+/* Leave the kicker's name clear under the score on a landscape phone. */
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-mo-replay { top: max(calc(var(--nrl-mo-board, 60px) + 72px), 50dvh); }
 }
 .nrl-btn.nrl-mo-replay { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border-radius: 12px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip); }
 .nrl-mo-replay-caption { display: flex; flex-direction: column; align-items: flex-start; padding: 5px 0; line-height: 1.05; }

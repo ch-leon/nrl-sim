@@ -725,7 +725,9 @@ The Lab shows the play-by-play and a **per-5-minute stats strip** with tackles, 
 offloads, errors, kicks and tries. In a watched match the replay button can recall
 a double, a change of lead, a repeat save or a defender scoring after saving a try.
 At most one aside from the hill plays per half. The final minute and golden point
-stay clear of banter. Rebuilding a match on resume restores this memory without
+stay clear of banter. A late field goal can level the scores, put a side one up
+or win it at the siren. In golden point, the small “Next score wins” reminder
+takes over when the opening banner clears. Rebuilding a match on resume restores this memory without
 offering old clips or announcing old scores. All of this uses completed plays and
 a deterministic text choice independent of the match draws. See [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284).
 

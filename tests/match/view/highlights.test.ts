@@ -98,6 +98,19 @@ describe('the replay call', () => {
     expect(calls.note(event('field-goal', 'good'), picture(0, 3, 10))?.line).toBe('Golden point winner!');
   });
 
+  it('calls the actual result of a late field goal, including a winner on the siren', () => {
+    const calls = new HighlightCalls(7);
+    const e = event('field-goal', 'good');
+    const p = picture(0);
+    expect(calls.note(e, p)?.line).toBe('10 all!');
+    e.side = 'away';
+    p.score!.away++;
+    expect(calls.note(e, p)?.line).toBe('One point in front!');
+    p.clock!.siren = true;
+    expect(calls.note(e, p)?.line).toBe('Wins it at the siren!');
+    expect(calls.note(event('held-up'), p)?.line).toBe('Right on the siren!');
+  });
+
   it('uses a repeatable aside at most once per half and leaves a tight finish alone', () => {
     function watch() {
       const calls = new HighlightCalls(4);

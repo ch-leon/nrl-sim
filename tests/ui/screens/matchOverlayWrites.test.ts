@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../stubDom';
 import { bus } from '../../../src/core/events';
 import {
+  BANNER_MS,
   HeldText,
   initLiveState,
   mountMatchOverlay,
@@ -308,6 +309,20 @@ describe('the stats sheet, open through the match (#602)', () => {
 });
 
 describe('calls around the score bug', () => {
+  it('hands the golden-point call from the opening banner to the smaller reminder', () => {
+    const o = mountLive();
+    const stakes = one('.nrl-mo-stakes');
+    o.setTackle!(0, 'home', false, 'Next score wins');
+    o.setClock(0, 'gp');
+    expect(one('.nrl-mo-banner-who').textContent).toBe('Next score wins');
+    expect(stakes.textContent).toBe('');
+    o.setTackle!(0, 'home', false, 'Next score wins');
+    expect(stakes.textContent).toBe('');
+    vi.advanceTimersByTime(BANNER_MS.try);
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+    expect(stakes.textContent).toBe('Next score wins');
+  });
+
   it('keeps the count still while the stakes change and replaces it for a shot at goal', () => {
     const o = mountLive();
     const tackle = one('.nrl-mo-tackle'), stakes = one('.nrl-mo-stakes');

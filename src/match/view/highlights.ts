@@ -6,6 +6,9 @@ import { variantIndex } from './commentary';
 import { saveKind } from './impact';
 import { surnameOf } from './popups';
 
+const lastMinute = (clock: NonNullable<Snapshot['clock']>): boolean =>
+  clock.half === 2 && clock.seconds >= (NINES.halfMinutes - 1) * 60;
+
 /** The side on the ball chip stays the kicking side while the ball is in flight. */
 export function finishCall(picture: Pick<Snapshot, 'clock' | 'score' | 'phase' | 'conversion'>, side: Side): string {
   const { clock, score, phase } = picture;
@@ -15,7 +18,7 @@ export function finishCall(picture: Pick<Snapshot, 'clock' | 'score' | 'phase' |
     if (score.home !== score.away) return '';
     return shot ? 'Kick to win' : 'Next score wins';
   }
-  if (clock.seconds < (NINES.halfMinutes - 1) * 60) return '';
+  if (!lastMinute(clock)) return '';
   const behind = side === 'home' ? score.away - score.home : score.home - score.away;
   if (shot) {
     const points = picture.conversion ? NINES.conversionPoints : PENALTY.goalPoints;
@@ -92,15 +95,20 @@ export class HighlightCalls {
     if (clock && clock.half > 2 && (kind === 'try' || kind === 'field-goal')) return { label, line: 'Golden point winner!' };
     const who = surnameOf(e.player) || 'He';
     if (kind === 'held-up' && snap.events.some(event => event.kind === 'handover')) return { label, line: 'On the last! Handover.' };
-    if (kind === 'held-up' && clock?.siren) return { label, line: 'Held up at the siren!' };
+    if (kind === 'held-up' && clock?.siren) return { label, line: 'Right on the siren!' };
+    if (kind === 'field-goal' && clock && lastMinute(clock) && snap.score && e.side) {
+      const them = e.side === 'home' ? 'away' : 'home';
+      const margin = snap.score[e.side] - snap.score[them];
+      if (margin === 0) return { label, line: `${snap.score.home} all!` };
+      if (margin === NINES.fieldGoalPoints) return { label, line: clock.siren ? 'Wins it at the siren!' : 'One point in front!' };
+    }
     if (previous && stopped) return { label, line: `${who} saves another!` };
     if (key && kind === 'try' && previous === 'saved') {
       this.saves.set(key, 'scored');
       return { label, line: `${who} saved one. Now he’s scored one!` };
     }
     if (memory && kind === 'try') return { label, line: memory };
-    if (clock && clock.half !== this.lastHalf && clock.half <= 2 && !clock.siren
-      && (clock.half === 1 || clock.seconds < (NINES.halfMinutes - 1) * 60)) {
+    if (clock && clock.half !== this.lastHalf && clock.half <= 2 && !clock.siren && !lastMinute(clock)) {
       const lines = HILL[kind];
       const pick = variantIndex(lines.length, this.seed, kind, e.tick, 0);
       this.lastLine = lines[pick] === this.lastLine ? lines[(pick + 1) % lines.length]! : lines[pick]!;
