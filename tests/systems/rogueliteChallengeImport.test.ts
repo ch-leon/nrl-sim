@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { __setStorage, __unlockSaves, importIntoSlotForPlayer, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __flushSaveMeta, __setStorage, __unlockSaves, importIntoSlotForPlayer, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { getState, loadState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -42,6 +42,7 @@ it('cannot replace a personal club or award progress from a weekly challenge fil
   const file = JSON.stringify({ ...state, version: 62, roguelite: { ...state.roguelite!, weeklyChallenge: weekly } });
   loadState(personal);
   expect(writeSlot(1, personal, null, true)).toBe(true);
+  __flushSaveMeta(); // Finish the personal club's pending metadata before measuring the import.
   const before = new Map(storage.map);
   storage.writes.length = 0;
   expect(installImportedSave(file, 1)).toMatchObject({ ok: false, message: expect.stringMatching(/weekly challenge/i) });
