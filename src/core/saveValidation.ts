@@ -1,6 +1,7 @@
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
+import { validSpecialistRecruit } from '../systems/rogueliteSpecialists';
 import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { validMatchIncome } from '../systems/matchIncome';
@@ -393,7 +394,7 @@ function isOfferedCard(c: unknown, version: number, deck: number): boolean {
   } else if (taught) return false;
   switch (def.kind) {
     case 'player': case 'dilemma':
-      return isPlayer(c.player) && integer(c.salary, 1)
+      return isPlayer(c.player) && integer(c.salary, 1) && validSpecialistRecruit(c.cardId, c.player, c.salary as number)
         && (!steal || c.cardId === `steal-player:${c.player.position}:${c.player.id}`)
         && (c.replacesId === undefined ? c.replacesName === undefined : text(c.replacesId) && text(c.replacesName));
     case 'staff': return text(c.name);
