@@ -1,13 +1,19 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { build } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 
 // Build just the page's worker client with the real Vite config. A standalone
 // worker asset would silently bundle a second copy of the simulation.
 it('shares the match simulation between the page and its web worker', async () => {
+  // Workbox generates its service worker even for a write:false build.
+  const outDir = mkdtempSync(join(tmpdir(), 'nrl-match-worker-'));
+  onTestFinished(() => rmSync(outDir, { recursive: true, force: true }));
   const result = await build({
     logLevel: 'silent',
     build: {
-      write: false, minify: false,
+      outDir, write: false, minify: false,
       rollupOptions: { input: 'src/systems/matchJobs.ts', preserveEntrySignatures: 'strict' },
     },
   });
