@@ -302,6 +302,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       await page.touchscreen.tap(point.x, point.y);
       // An idle dock alone can be the frame before resume starts. Wait for
       // the destination or a visible stop, handling the Cup prompt on the way.
+      const deadline = Date.now() + 120000; // Same budget as idle(), shared across the Cup prompt.
       const outcome = () => page.waitForFunction(({ trace, goal }) => {
         if (document.querySelector('[data-skip-events]')) return 'cup';
         if (document.querySelector('[data-advance-confirm], [data-advance-ask]')) return 'asked';
@@ -312,7 +313,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
         return [...document.querySelectorAll('.nrl-toast-text')].find(t =>
           visible(t) && t.textContent.startsWith('Stopped after') && !trace.before.includes(t.textContent)
         )?.textContent;
-      }, { trace, goal: from + 4 }, { timeout: 120000 }).then(result => result.jsonValue());
+      }, { trace, goal: from + 4 }, { timeout: Math.max(1, deadline - Date.now()) }).then(result => result.jsonValue());
       let result;
       try {
         result = await outcome();
@@ -333,6 +334,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
         }
         await trace.dispose();
       }
+      if (result === 'cup') out.push('Open Cup prompt still present after skipping');
       if (result === 'asked') out.push('Keep advancing asked again');
       const end = await week();
       const stopped = result.startsWith('Stopped after') ? result : '';
