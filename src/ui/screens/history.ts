@@ -5,6 +5,7 @@
 // Leaders beside it on a segmented control. Pure helpers are exported for node
 // tests; DOM open/init follow the fixtures.ts / hud.ts conventions (no Phaser).
 
+import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
@@ -295,6 +296,8 @@ function buildTrophies(state: GameState): HTMLElement {
       const rival = state.league.clubs.find(c => c.id === result.rivalId)?.name ?? result.rivalId;
       return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },
         el('h2', { text: `${CHAMPIONS_SERIES_NAME} winners` }),
+        ...(state.careerCompletion?.season === season
+          ? [el('strong', { text: `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` })] : []),
         el('p', { text: `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}` }));
     }),
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
@@ -317,9 +320,10 @@ function buildTrophies(state: GameState): HTMLElement {
 }
 
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */
-export function openHistoryScreen(): HTMLElement {
+export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   ensureHistoryStyles();
   const state = getState();
+  if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
   const views = { seasons: buildSeasonsTable, records: buildRecords, players: retiredPlayerRecords, trophies: buildTrophies };
   const render = (): void => { body.replaceChildren(views[historyView](state)); };
@@ -334,7 +338,12 @@ export function openHistoryScreen(): HTMLElement {
   const sheet = el('div', { class: 'nrl-screen nrl-history' },
     screenHead('History', { sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
     body);
-  return openScreen(sheet, undefined, 'history');
+  const opened = openScreen(sheet, undefined, 'history');
+  if (seriesSeason !== undefined) {
+    sheet.querySelector<HTMLElement>(`[data-champions-series-banner="${seriesSeason}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }
+  return opened;
 }
 
 /** The line at the top of a season's books: "Season 2 — finished 4th · W12 L10 D2 · PF 480 PA 400". */
@@ -391,14 +400,9 @@ export function openSeasonBooks(entry: SeasonHistoryEntry, opts: { back?: () => 
  * document (headless). Called once from main.ts. Returns unsubscribe.
  */
 export function initSeasonEndFeedback(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
-  return initSeasonReview(opts);
-}
-
-/** Latest history entry from state, if any. */
-export function latestHistoryEntry(state: GameState): SeasonHistoryEntry | undefined {
-  return state.history.length > 0
-    ? state.history[state.history.length - 1]
-    : undefined;
+  const offReview = initSeasonReview(opts);
+  const offCompletion = initCareerCelebration();
+  return () => { offReview(); offCompletion(); };
 }
 
 // ── Styles (History, a season's books and the season review) ─────────────────
