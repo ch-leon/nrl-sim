@@ -49,9 +49,9 @@ for scheduled reviews, release evidence and work that needs Leon's decision.
 What CI runs on every PR:
 
 ```bash
-npx tsc --noEmit -p tsconfig.vite.json
+npx tsc --noEmit -p tsconfig.tools.json
 npx vitest run
-npm run build  # checks the game, tests, scripts and Capacitor config before bundling
+npm run build  # checks the game and tests before bundling
 ```
 
 ## Cursor Cloud specific instructions
