@@ -1,0 +1,143 @@
+--- a/capture.ts
++++ b/capture.ts
+@@ -27,2 +27,2 @@
+-  first = 6903,
+-  last = 7049;
++  first = 7557,
++  last = 7731;
+@@ -32 +32 @@
+-  new Runner(n => new LiveSim(home, away, n, { weather: 'clear', energy: LEGS_ENERGY.fresh, calls: [] }), seed);
++  new Runner(n => new LiveSim(home, away, n, { touchJudges: true, weather: 'clear', energy: LEGS_ENERGY.fresh, calls: [] }), seed);
+@@ -312,0 +313,52 @@
++}
++
++// Find reproducible visual review points in the existing match lab. Keep the
++// playing conditions fixed. Only record play windows, never adjust play to fit.
++export function reviewCues() {
++  const runner = newRunner();
++  const base = surface(runner.cur, () => ({ x: 0, y: 0 }));
++  const simple = new Set(['idle', 'run', 'carry', 'guard', 'call', 'receive', 'catch', 'pass']);
++  type Window = { first: number; last: number; releases: number[]; arrivals: number[] };
++  let window: Window | undefined;
++  const open: Window[] = [];
++  const scenes: Record<string, number> = {};
++  const changes: { tick: number; phase: string; holder?: string; action: string; contact?: string }[] = [];
++  let previous = '';
++  while (!runner.finished) {
++    runner.step();
++    const s = runner.cur;
++    base.live.draw(runner.prev, s, 1);
++    const phase = s.phase?.kind ?? '';
++    const holder = s.ball.holder;
++    const f = s.ball.flight;
++    const c = s.contact;
++    const actor = holder ? base.scene.players[holder.side][holder.slot].pic : undefined;
++    const cast = [...base.scene.players.home, ...base.scene.players.away].map(a => a.pic);
++    const actions = cast.map(p => p.action);
++    const action = actor?.action ?? f?.via ?? 'loose';
++    for (const name of actions) scenes[name] ??= s.tick;
++    if (c) {
++      scenes['contact-' + (c.outcome ?? 'start')] ??= s.tick;
++      scenes['tacklers-' + c.defenders.length] ??= s.tick;
++    }
++    const key = [phase, actor?.who, action, c?.outcome, c?.defenders.length].join('/');
++    if (key !== previous) {
++      changes.push({
++        tick: s.tick, phase, ...(actor ? { holder: actor.who } : {}), action,
++        ...(c ? { contact: (c.outcome ?? 'start') + '/' + c.defenders.length } : {}),
++      });
++      previous = key;
++    }
++    if (!c && phase === 'play' && actions.every(a => simple.has(a)) && (holder || f?.via === 'pass')) {
++      if (!window) {
++        window = { first: s.tick, last: s.tick, releases: [], arrivals: [] };
++        open.push(window);
++      }
++      window.last = s.tick;
++      if (f?.startedTick === s.tick && f.via === 'pass' && f.source && f.receiver) {
++        window.releases.push(s.tick);
++        window.arrivals.push(f.arrivesTick);
++      }
++    } else window = undefined;
++  }
++  return { seed, home: DEFAULT_HOME, away: DEFAULT_AWAY, scenes, open: open.filter(w => w.releases.length > 0), changes };
+--- a/check-studio.mjs
++++ b/check-studio.mjs
+@@ -110 +110 @@
+-  await check('#timeline', 'max', '146');
++  await check('#timeline', 'max', '174');
+@@ -120,2 +120,2 @@
+-  const releases = [6913, 6933, 6952, 6975, 6998, 7014, 7031],
+-    arrivals = [6921, 6940, 6963, 6984, 7002, 7019, 7039];
++  const releases = [7565, 7597, 7620, 7642, 7670, 7690, 7711],
++    arrivals = [7574, 7606, 7630, 7652, 7678, 7699, 7720];
+@@ -139 +139 @@
+-      e.value = String(k - 6903);
++      e.value = String(k - 7557);
+@@ -144 +144 @@
+-  await download(1128, 520, 'lab-study-7039');
++  await download(1128, 520, 'lab-study-7720');
+@@ -155 +155 @@
+-  assert.deepEqual(await loc('#portrait-compare canvas').evaluateAll(cc => cc.map(c => c.width)), [16, 80]);
++  assert.deepEqual(await loc('#portrait-compare canvas').evaluateAll(cc => cc.map(c => c.width)), [48, 80]);
+--- a/check-touch.mjs
++++ b/check-touch.mjs
+@@ -44 +44 @@
+-    assert.equal(await txt('#when'), 'Tick 6913');
++    assert.equal(await txt('#when'), 'Tick 7565');
+@@ -46 +46 @@
+-    assert.equal(await txt('#when'), 'Tick 6913');
++    assert.equal(await txt('#when'), 'Tick 7565');
+--- a/page.html
++++ b/page.html
+@@ -7 +7 @@
+-<title>NRL Sim • Player study</title>
++<title>NRL Sim • Player study • 7b502fc</title>
+@@ -105 +105 @@
+-        <p>The current squad portrait crops an older player sprite. The larger portrait uses the same face and kit as the new runner.</p>
++        <p>Both portraits draw the same player and club colours. Compare the expression, hair and shirt at team-sheet size. Game reference 7b502fc.</p>
+@@ -108 +108 @@
+-        <article><strong>Current</strong><small>16 × 16</small><canvas aria-label="Current squad portrait"></canvas></article>
++        <article><strong>Current</strong><small>48 × 52</small><canvas aria-label="Current squad portrait"></canvas></article>
+--- a/record.mjs
++++ b/record.mjs
+@@ -20,0 +21,14 @@
++    // Vite supplies a worker URL to the browser. The recording is synchronous
++    // in Node, where that URL is never used and Vite does not run.
++    plugins: [{
++      name: 'node-recording',
++      setup(api) {
++        api.onResolve({ filter: /matchWorker[.]ts[?]worker&url$/ }, () => ({
++          path: 'match-worker-url',
++          namespace: 'offline',
++        }));
++        api.onLoad({ filter: /^match-worker-url$/, namespace: 'offline' }, () => ({
++          contents: 'export default "";',
++        }));
++      },
++    }],
+@@ -23 +37,5 @@
+-  const { capture, pictureMix } = await import(moduleUrl);
++  const { capture, pictureMix, reviewCues } = await import(moduleUrl);
++  if (process.argv[2] === "--cues") {
++    writeFileSync(process.argv[3] ?? "review-cues.json", JSON.stringify(reviewCues(), null, 2) + "\n");
++    return "";
++  }
+@@ -72 +90,2 @@
+-    writeFileSync(resolve(process.argv[2] ?? 'excerpt.json'), await record(process.argv[3]));
++    const result = await record(process.argv[3]);
++    if (result) writeFileSync(resolve(process.argv[2] ?? 'excerpt.json'), result);
+--- a/scales.ts
++++ b/scales.ts
+@@ -7,2 +7 @@
+-import { buildPortrait } from '../../src/art/portrait';
+-import { lookForPlayer } from '../../src/art/match/players';
++import { buildPortrait, mouthForPlayer } from '../../src/art/portrait';
+@@ -55 +54 @@
+-  return buildPortrait(lookForPlayer(player.id), strip.kit);
++  return buildPortrait(player.look, strip.kit, mouthForPlayer(player.id));
+--- a/verify.mjs
++++ b/verify.mjs
+@@ -127 +127 @@
+-    visible(currentPortrait(p, s), 'Old ' + label, [16, 16]);
++    visible(currentPortrait(p, s), 'Current ' + label, [48, 52]);
