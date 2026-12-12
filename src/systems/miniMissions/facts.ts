@@ -12,6 +12,11 @@ import type { MiniMissionFact } from './progress';
 /** A booking is evidence only for its own run, player and calendar round.
  * The story owners provide these from confirmed bookings or drill attendance. */
 interface Commitment { runKey: string; playerId: string; slot: number }
+
+export function commitmentMatches(record: Commitment | undefined, runKey: string, slot: number, playerId: string): boolean {
+  return record?.runKey === runKey && record.slot === slot && record.playerId === playerId;
+}
+
 export interface MiniMissionMatch {
   season: number; clubId: string; home: boolean; sheet: MiniMissionSheet; unavailable: string[];
   leave?: Commitment; crew?: Commitment; standDown?: Commitment; film?: Commitment;
@@ -83,7 +88,7 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
   const player = vote ? t.people.find(p => p.id === vote.reserveId) : t.people[t.kind === 'stormDamage' ? run.won : 0];
   if (!player) return fact('miss', 'Nobody was assigned to the working bee.');
   const { id, name } = player;
-  const signed = (record?: Commitment) => record?.runKey === t.runKey && record.slot === slot && record.playerId === id;
+  const signed = (record?: Commitment) => commitmentMatches(record, t.runKey, slot, id);
   const absent = !starters.includes(id) && !bench.includes(id);
   if (goal === 'homeStart' && !match.home) return fact('pause', 'Waiting for the first home game.');
   const authorised = goal === 'out' && signed(match.standDown) || goal === 'leave' && signed(match.leave);

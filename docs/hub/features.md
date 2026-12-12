@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. [Mini mission progress](../specs/club-mini-missions.md) now uses the settled week, with offers still switched off. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
+- **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. [Mini mission progress](../specs/club-mini-missions.md) uses the settled week and accounts for suspensions by games served. Offers remain switched off. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
 
 - **Club mini missions.** Save version 63 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
 

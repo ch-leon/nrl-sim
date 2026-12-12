@@ -302,6 +302,41 @@ describe('weekly costs and close', () => {
     expect(closed.miniMissions.choices).toEqual([]);
   });
 
+  it('pauses an injured volunteer at order 1 and clears only the unearned booking after reload', async () => {
+    const s = await regular();
+    const [a,b] = s.squad;
+    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: { [a.id]: 50 } } });
+    activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a), person(b)], position: 'prop',
+      prospects: [{id:'junior-a', name:'A'}, {id:'junior-b', name:'B'}] });
+    playSlot();
+    const prior = reload();
+    setState({ squad: prior.squad.map(p => p.id === b.id ? {...p, injuredWeeks: 1} : p),
+      cardWeek: {...prior.cardWeek!, weeklyFatigue: {[b.id]: 50}} });
+    expect(recoverWeeklyFatigue(getState()).cardWeek!.weeklyFatigue[b.id]).toBe(30);
+    const match = kickoff();
+    expect(getState().cardWeek!.weeklyFatigue[b.id]).toBe(30);
+    expect(getState().squad.find(p => p.id === b.id)!.injuredWeeks).toBe(0);
+    finishMatch(match);
+    const paused = reload();
+    expect(paused.miniMissions.active).toMatchObject({ won:1, used:1, terms:{people:[person(a)]},
+      log:[{proof:'clinic'}, {proof:'pause', reason:expect.stringContaining(b.name)}] });
+    expect(weeklyRecovery(paused).clinicLoss).toBe(0);
+    playSlot();
+    expect(reload().miniMissions.active).toMatchObject({won:1, used:2, log:[{proof:'clinic'}, {proof:'pause'}, {proof:'miss'}]});
+  });
+
+  it('spends a clinic chance for a fit volunteer with no fatigue, then requires a new booking', async () => {
+    const s = await regular();
+    const [a] = s.squad;
+    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: {} } });
+    activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a)], position: 'prop',
+      prospects: [{id:'junior-a', name:'A'}, {id:'junior-b', name:'B'}] });
+    playSlot();
+    const missed = reload();
+    expect(missed.miniMissions.active).toMatchObject({won:0, used:1, terms:{people:[]}, log:[{proof:'miss'}]});
+    expect(weeklyRecovery(missed).clinicLoss).toBe(0);
+  });
+
   it('charges only real clinic recovery using the same preview and banks the choice in Card Week', async () => {
     const s = await regular();
     const [a,b] = s.squad;
@@ -321,6 +356,56 @@ describe('weekly costs and close', () => {
 });
 
 describe('remaining opportunities', () => {
+  it('ends early when a bye leaves only one eligible bench date after a one-game ban', async () => {
+    const s = await regular();
+    const subject = resolveLineup(s.lineup, s.squad).bench[0]!;
+    activate({ ...header('specialistCoach'), kind: 'specialistCoach', people: [person(subject)] });
+    const state = clone(getState());
+    const run = state.miniMissions.active!;
+    const games = regularMiniMissionGames(state).sort((a,b) => a.slot! - b.slot!);
+    for (const game of games.slice(0, -2)) game.status = 'cancelled';
+    state.squad.find(p => p.id === subject.id)!.suspendedWeeks = 1;
+    const fromWeek = state.week + 1;
+    expect(games[games.length - 2].slot!).toBeGreaterThan(fromWeek);
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(1);
+    expect(settleMiniMissions(state, {}).miniMissions.results).toMatchObject([{phase: 'ended', used: 0, won: 0}]);
+
+    // A scheduled non-League game can serve a ban. A pending date, a rival's
+    // game and a second fixture in the same slot cannot serve additional games.
+    const trial = state.competitions!.instances.find(i => i.definition.format.kind === 'exhibition'
+      && i.fixtures.some(f => f.homeId === s.clubId || f.awayId === s.clubId))!;
+    const fixture = trial.fixtures.find(f => f.homeId === s.clubId || f.awayId === s.clubId)!;
+    trial.status = 'scheduled';
+    fixture.slot = fromWeek;
+    delete fixture.result;
+    fixture.status = 'pending';
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(1);
+    fixture.status = 'scheduled';
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(2);
+    state.squad.find(p => p.id === subject.id)!.suspendedWeeks = 2;
+    trial.fixtures.push({...fixture, id: 'same-date'}, {...fixture, id: 'rivals', slot: fromWeek + 1, homeId: 'x', awayId: 'y'});
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(1);
+  });
+
+  it('waits until after the ban is served to count the next eligible training tick', async () => {
+    const s = await regular();
+    const [teacher,pupil] = s.squad;
+    activate({ ...header('veteranMentor'), kind: 'veteranMentor', people: [person(teacher), person(pupil)], skill: 'finisher' });
+    const state = clone(getState());
+    const run = state.miniMissions.active!;
+    state.squad[0].suspendedWeeks = 1;
+    const end = state.competitions!.calendar!.slots.length;
+    const fromWeek = end - 2;
+    for (const game of regularMiniMissionGames(state)) game.status = 'cancelled';
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(0);
+    const game = regularMiniMissionGames(state)[0]!;
+    game.status = 'scheduled';
+    game.slot = end - 1;
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(1);
+    game.slot = fromWeek;
+    expect(miniMissionOpportunities(state, run, fromWeek)).toBe(2);
+  });
+
   it('moves the warning for a forced absence and closes when the calendar cannot cover the missing steps', async () => {
     const s = await regular();
     const subject = resolveLineup(s.lineup, s.squad).bench[0]!;
@@ -356,7 +441,13 @@ describe('remaining opportunities', () => {
     const state = clone(getState());
     state.squad[0].suspendedWeeks = 1;
     for (const game of regularMiniMissionGames(state).sort((a,b) => a.slot! - b.slot!).slice(3)) game.status = 'cancelled';
-    expect(miniMissionOpportunities(state, state.miniMissions.active!)).toBe(2);
+    const run = state.miniMissions.active!;
+    const booking = { runKey: run.terms.runKey, playerId: subject.id, slot: now(state) + 1 };
+    expect(miniMissionOpportunities(state, run)).toBe(2);
+    expect(miniMissionOpportunities(state, run, state.week, { ...booking, runKey: 'another' })).toBe(2);
+    expect(miniMissionOpportunities(state, run, state.week, { ...booking, slot: now(state) })).toBe(2);
+    expect(miniMissionOpportunities(state, run, state.week, { ...booking, playerId: 'another' })).toBe(2);
+    expect(miniMissionOpportunities(state, run, state.week, booking)).toBe(3);
   });
 
   it('requires a home match after two leave games, and pauses away games once back', async () => {

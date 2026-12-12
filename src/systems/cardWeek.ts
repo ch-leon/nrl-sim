@@ -1597,12 +1597,13 @@ export function pickBlocked(s: GameState): string | null {
 export function registerCardWeekSystem(): void {
   registerTickHook('card-week-recovery', TICK_ORDER.weekStart + 1, () => {
     const state = getState();
-    const { state: recovered, clinicLoss } = weeklyRecovery(state);
+    const { state: recovered, clinicLoss, clinicPaused } = weeklyRecovery(state);
     const run = state.miniMissions.active;
     if (state.cardWeek && run?.terms.kind === 'councilClinics') {
       const name = run.terms.people[run.won]?.name;
-      const fact = miniMissionTickFact(run, elapsedInterval(state), 'recovery', clinicLoss ? 'clinic' : 'miss',
-        clinicLoss ? `${name} gave up ${clinicLoss} recovery at the clinic.` : 'No new volunteer gave up recovery.');
+      const fact = miniMissionTickFact(run, elapsedInterval(state), 'recovery', clinicPaused ? 'pause' : clinicLoss ? 'clinic' : 'miss',
+        clinicPaused ? `${name} was unavailable for the clinic.`
+          : clinicLoss ? `${name} gave up ${clinicLoss} recovery at the clinic.` : 'No new volunteer gave up recovery.');
       if (!recordLeagueMiniMissionTick(state, fact)) return;
     }
     if (recovered !== state) setState({ cardWeek: recovered.cardWeek! });

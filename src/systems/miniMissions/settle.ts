@@ -5,9 +5,9 @@ import {
   type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
 import { wornGear } from '../gear';
-import { clubReservations, reservationCovers } from '../playerAvailability';
+import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
-import { acceptedMiniMissionMatch, miniMissionFixtureFact, regularMiniMissionGames, type MiniMissionMatch } from './facts';
+import { acceptedMiniMissionMatch, commitmentMatches, miniMissionFixtureFact, regularMiniMissionGames, type MiniMissionMatch } from './facts';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
 
 export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatch): MiniMissionSheet[] {
@@ -20,17 +20,22 @@ export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatc
 /** Count opportunities against the saved draw, using the first possible date
  * for each successive goal. A booking or unavoidable injury can move that date.
  * Between weeks the next recovery is at s.week. During settlement it is at +1. */
-export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, fromWeek = s.week): number {
+export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, fromWeek = s.week,
+  standDown?: MiniMissionMatch['standDown']): number {
   const t = run.terms;
   const calendar = s.competitions?.calendar;
   if (!calendar || calendar.status !== 'active' || s.season !== t.season || s.clubId !== t.clubId) return 0;
   const { unit, goals, budget } = MINI_MISSIONS[t.kind];
   const reservations = clubReservations(s);
   const recovery = injuryRecoveryPerWeek(s.facilities);
+  // Bans tick once after a club fixture. Recovery still ticks on byes.
+  const scheduled = scheduledClubFixtures(s, fromWeek);
+  const fixtureDates = new Set(scheduled.map(f => f.slot));
+  let served = 0;
   const available = (id: string, week: number) => {
     const p = s.squad.find(p => p.id === id);
     const before = week - fromWeek;
-    if (!p || p.junior || p.departed || (p.suspendedWeeks ?? 0) > before
+    if (!p || p.junior || p.departed || (p.suspendedWeeks ?? 0) > served
       || reservations.some(r => r.playerId === id && reservationCovers(r, week))) return false;
     const ticks = before + Number(unit === 'league');
     if (p.injuredWeeks <= ticks * recovery) return true;
@@ -39,9 +44,11 @@ export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, from
     const wearingIn = !gear.wornIn && fromWeek === s.week;
     return p.injuredWeeks <= ticks * recovery + Math.max(0, ticks - Number(wearingIn));
   };
-  const games = unit === 'league' ? regularMiniMissionGames(s).filter(f => f.status === 'scheduled' && !f.result) : [];
+  const regular = new Set(unit === 'league' ? regularMiniMissionGames(s) : []);
+  const games = scheduled.filter(f => regular.has(f));
   let count = 0;
   for (let week = fromWeek; week <= calendar.slots.length && count < budget - run.used; week++) {
+    if (fixtureDates.has(week - 1)) served++;
     if (unit === 'training') {
       if (t.people.every(p => available(p.id, week))) count++;
       continue;
@@ -53,7 +60,8 @@ export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, from
     if (goal === 'homeStart' && (game.homeId !== s.clubId || game.neutral)) continue;
     const id = t.kind === 'tvFeature' ? t.votes[run.used + count].reserveId
       : t.people[t.kind === 'stormDamage' ? run.won + count : 0]?.id;
-    if (goal !== 'leave' && id && !available(id, week)) continue;
+    const omission = goal === 'out' && id && commitmentMatches(standDown, t.runKey, elapsedInterval(s) + week - s.week, id);
+    if (goal !== 'leave' && !omission && id && !available(id, week)) continue;
     if ((goal === 'beside' || goal === 'pair') && !available(t.people[1]!.id, week)) continue;
     count++;
   }
@@ -85,6 +93,10 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     fact = facts.tick;
   }
   let progress = fact ? stepMiniMission(run, fact) : run;
+  // A clinic booking lasts one tick. Only credited volunteers carry over.
+  if (progress !== run && t.kind === 'councilClinics' && progress.won === run.won && t.people.length > run.won) {
+    progress = { ...progress, terms: { ...t, people: run.won ? [t.people[0]!] : [] } };
+  }
   if (progress.phase === 'active') {
     const gone = t.people.find(p => !s.squad.some(current => current.id === p.id));
     if (gone) progress = endMiniMission(progress, slot, `${gone.name} left the club.`);
