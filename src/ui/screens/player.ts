@@ -1,3 +1,4 @@
+import { recruitMemory } from '../../core/rogueliteMemories';
 import { careerActionClock } from '../../core/season';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
@@ -711,6 +712,10 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       el('div', { class: 'nrl-player-line', attrs }, el('b', { text: `${label}: ` }), text);
 
     if (tab === 'stats') {
+      if (ctx.kind === 'freeAgent' && state.roguelite) {
+        const memory = recruitMemory(state, p);
+        if (memory) panel.append(el('div', { class: 'nrl-player-line', attrs: { 'data-recruit-memory': '' }, text: memory }));
+      }
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
         const tile = statTile({ label: st.focus ? `${st.label} · Training` : st.label, value: st.value, ...(st.ceiling !== undefined ? { ceiling: st.ceiling } : {}), focus: st.focus === true });

@@ -1,8 +1,9 @@
 import { settleOldBoysDay } from './oldBoysDay';
 import { samePreparation } from '../data/roguelitePreparations';
-import { recordCard, withLastMatch } from './cardWeek';
+import { captureCardSession, recordCard, withLastMatch } from './cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
 import { sponsorMatchFacts } from './rogueliteSponsors';
+import { captureFinalStarters } from '../core/rogueliteMemories';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
 import { applySheetBoosters, coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
@@ -253,6 +254,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   }, youngStarters, sponsorMatchFacts(before, fixture, ownSheet, sim));
   if (applied === before) return () => {};
   if (context?.instance.definition.format.kind === 'league') {
+    if (knockout && before.roguelite) captureFinalStarters(before, applied, fixture, ownSheet, captureCardSession());
     const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }

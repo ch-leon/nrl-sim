@@ -44,6 +44,8 @@ export const LABS_KEY = 'nrl-sim-labs';
  */
 export const DEV_SETTINGS_UNLOCK_KEY = 'nrl-sim-dev-settings-unlocked';
 export const ROGUELITE_CARD_PREFIX = 'nrl-sim-roguelite-card:';
+/** Optional local-only returning-recruit trial. Never a card-library entry or part of a slot. */
+export const ROGUELITE_MEMORY_KEY = 'nrl-sim-roguelite-memories-v1';
 export const ACADEMY_CLUB_KEY = 'nrl-sim-roguelite-club:academy';
 export const ACADEMY_PIN_KEY = 'nrl-sim-roguelite-pin:academy';
 
