@@ -595,9 +595,10 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   `facility-<defId>-<level>` for levels 1–3, and decor. Boot paints only the placed
   facilities; any other is painted on first show (`ensureFacilityTexture`) or in idle
   slices (`paintFacilitiesWhenIdle`).
-- Building (`src/world/placement.ts`, `buildFeedback.ts`, `ghostPreview.ts`, `buildFx.ts`):
-  rules and money for build, move and demolish live in `placement.ts`; the rest is
-  presentation (tinted ghost, scaffolding, pop-in), skipped under `prefers-reduced-motion`.
+- Building uses `src/world/placement.ts` for build, move and upgrade commands.
+  `src/world/facilityOperations.ts` handles footprint checks, demolition and refunds.
+  `buildFeedback.ts`, `ghostPreview.ts` and `buildFx.ts` handle the tinted ghost,
+  scaffolding and pop-in. The animations respect `prefers-reduced-motion`.
 - Grounds life (`src/world/groundsLife.ts` plans, `src/scenes/groundsLife.ts` draws):
   a capped, seeded cast of players, staff and fans walking the grounds. Presentation only.
 - Kits (`src/art/match/kit.ts`, `kitClash.ts`): `GameState.kit` registers with
