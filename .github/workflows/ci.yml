@@ -31,6 +31,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Workbox pulls ESNext declarations into the Vite config. Keep them out
+      # of the game, tests and scripts checked by the production build.
+      - name: Typecheck Vite configuration
+        run: npx tsc --noEmit -p tsconfig.vite.json
       - name: Typecheck and build for production
         run: npm run build
       # The gzipped bundle against its line in scripts/perf-budget.json (warn.bundleGzKb).

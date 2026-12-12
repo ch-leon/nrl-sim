@@ -7,3 +7,6 @@ if (raw === '100' || raw === '80' || raw === '60') {
   const g = globalThis as { name?: string };
   if (!g.name?.includes('--field-')) g.name = `match-skip--field-${raw}`;
 }
+
+// Keep the script's locals out of the game's global scope.
+export {};
