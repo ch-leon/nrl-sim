@@ -226,13 +226,52 @@ describe('the dock at every text size (#344)', () => {
 import { beforeEach, afterEach, vi } from 'vitest';
 import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
-import { bus } from '../../src/core/events';
+import { bus, type Events } from '../../src/core/events';
 import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen } from '../../src/ui/dom';
 
 // #607: the dock never moves. A closed tab holds ▴'s room; the open tab's label carries the ▴ itself.
 describe('the tabs stay put when one opens (#607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
   afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
+  it('counts Club and Office taps even when the grounds are already visible', () => {
+    const nav = createNav();
+    nav.registerScreen('help', 'Guide', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const before = nav.generation();
+    body.querySelector('[data-screen="office"]')!.click();
+    const office = nav.generation();
+    expect(office).toBeGreaterThan(before);
+    body.querySelector('[data-screen="club"]')!.click();
+    expect(nav.generation()).toBeGreaterThan(office);
+    nav.destroy();
+  });
+
+  it('invalidates a pending screen on kickoff or a bye even with no screen or dialog open', () => {
+    const nav = createNav();
+    const before = nav.generation();
+    bus.emit('match:started', {} as Events['match:started']);
+    const kickoff = nav.generation();
+    expect(kickoff).toBeGreaterThan(before);
+    bus.emit('week:advanced', { week: 8, season: 1 });
+    const bye = nav.generation();
+    expect(bye).toBeGreaterThan(kickoff);
+    nav.destroy();
+    bus.emit('week:advanced', { week: 9, season: 1 });
+    bus.emit('match:started', {} as Events['match:started']);
+    expect(nav.generation()).toBe(bye);
+  });
+
+  it('counts dialog open and close transitions as navigation ownership changes', () => {
+    const nav = createNav();
+    const before = nav.generation();
+    openModal(el('div'));
+    const opened = nav.generation();
+    closeModal();
+    expect(opened).toBeGreaterThan(before);
+    expect(nav.generation()).toBeGreaterThan(opened);
+    nav.destroy();
+  });
+
   it("every tab but CLUB has ▴'s room from the start; ▴ itself is in the open tab's label only", () => {
     const nav = createNav();
     nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
