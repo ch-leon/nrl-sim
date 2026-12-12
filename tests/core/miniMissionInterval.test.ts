@@ -5,7 +5,7 @@ import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSav
 import { getState, loadState, newCardWeek, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
-import { advanceWeek, advanceWeeks, miniMissionSheetsForDraw, registerTickHook, weekHeld, withFastForward, type WeekRelease } from '../../src/core/time';
+import { advanceWeek, advanceWeeks, failedIntervalProblem, miniMissionSheetsForDraw, registerTickHook, weekHeld, withFastForward, type WeekRelease } from '../../src/core/time';
 import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionKind, type MiniMissionProof,
   type MiniMissionResult, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
 import { applyGear, grantClubGear, previewGear } from '../../src/systems/gear';
@@ -13,7 +13,7 @@ import { getCurrentFixture } from '../../src/systems/fixtures';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { resolveLineup } from '../../src/systems/lineup';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
-import { resumePlayerMatch } from '../../src/systems/matchday';
+import { MATCH_RESTARTED_TEXT, resumePlayerMatch } from '../../src/systems/matchday';
 import { endMiniMission, miniMissionLastChance, stepMiniMission } from '../../src/systems/miniMissions/progress';
 import { miniMissionFixtureFact, miniMissionKickoff, regularMiniMissionGames, type MiniMissionMatch } from '../../src/systems/miniMissions/facts';
 import { miniMissionOpportunities, settleMiniMissions } from '../../src/systems/miniMissions/settle';
@@ -98,13 +98,62 @@ describe('mini mission interval ownership', () => {
     const side = record.sheets!.home.clubId === s.clubId ? record.sheets!.home : record.sheets!.away;
     const roster = side.roster!;
     [roster[1], roster[2]] = [roster[2], roster[1]];
+    const expected = roster.map(p => p.id);
+    // The simulation matches distinct roles by position, even when the saved list is reordered.
+    [roster[0], roster[3]] = [roster[3], roster[0]];
     expect(writeLiveMatch(record)).toBe(true);
     reload();
     const resumed = kickoff();
+    expect(resumed.live.resumeAt).toBe(30);
     expect(own(resumed).roster).toEqual(roster);
     finishMatch(resumed);
-    expect(reload().miniMissions.sheets[0].starters).toEqual(roster.map(p => p.id));
+    expect(reload().miniMissions.sheets[0].starters).toEqual(expected);
   });
+
+  it.each(['captain', 'starter ID', 'bench ID', 'duplicate role', 'duplicate ID', 'unfieldable role', 'missing starter'])(
+    'restarts a parked Card Week match before playing or skipping it (%s)', async issue => {
+      const s = await regular();
+      setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
+      playSlot();
+      const previous = reload().miniMissions.sheets[0]!;
+      expect(previous.slot).toBe(s.week);
+      const parked = kickoff();
+      expect(parked.live.onProgress?.([{tick: 10, side: 'home', call: 'hit-up'}], 30, [])).toBe(true);
+      const record = readLiveMatch()!;
+      const side = record.sheets!.home.clubId === s.clubId ? record.sheets!.home : record.sheets!.away;
+      const roster = side.roster!;
+      if (issue === 'captain') delete side.captain;
+      if (issue === 'starter ID') delete roster[1].id;
+      if (issue === 'bench ID') delete side.bench![0].id;
+      if (issue === 'duplicate role') roster[1].position = roster[0].position;
+      if (issue === 'duplicate ID') roster[1].id = roster[0].id!;
+      if (issue === 'unfieldable role') roster[1].position = 'lock';
+      if (issue === 'missing starter') roster.splice(1, 1);
+      expect(writeLiveMatch(record)).toBe(true);
+      reload();
+      const warnings: string[] = [];
+      bus.on('ui:notify', ({text}) => { if (text === MATCH_RESTARTED_TEXT) warnings.push(text); });
+      const restarted = kickoff();
+      const restored = readLiveMatch()!;
+      if (issue === 'captain') finishMatch(restarted);
+      else bus.emit('match:finished', { fixture: restarted.fixture, skipped: true, result: {
+        homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
+        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+      } });
+      expect(failedIntervalProblem()).toBeNull();
+      expect(restarted.live.resumeAt).toBeUndefined();
+      expect(restarted.live.calls).toEqual([]);
+      expect(own(restarted)).toEqual(own(parked));
+      expect(restored).toMatchObject({ tick: 0, calls: [], seed: record.seed });
+      expect(warnings).toEqual([MATCH_RESTARTED_TEXT]);
+      expect(readLiveMatch()).toBeNull();
+      const after = reload();
+      expect(after.week).toBe(s.week + 2);
+      expect(after.miniMissions.sheets).toEqual([previous, expect.objectContaining({
+        slot: s.week + 1, fixtureId: record.fixtureId, captain: own(parked).captain,
+        starters: own(parked).roster!.map(p => p.id), bench: own(parked).bench!.map(p => p.id),
+      })]);
+    });
 
   it('rejects a wrong fixture, season, club, division, trial or rival sheet', async () => {
     const s = await regular();
@@ -157,11 +206,18 @@ describe('mini mission interval ownership', () => {
     expect(kinds).toEqual(new Set(['league', 'cup', 'knockout']));
   });
 
-  it('keeps gaps in a short nine including the first winger slot', async () => {
+  it.each([false, true])('keeps gaps in a short nine including the first winger slot (Card Week %s)', async cardWeek => {
     const s = await regular();
     const fit = s.lineup.starters.slice(2);
+    if (cardWeek) setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
     setState({ squad: s.squad.map(p => fit.includes(p.id) ? p : { ...p, injuredWeeks: 3 }) });
-    const match = kickoff();
+    let match = kickoff();
+    if (cardWeek) {
+      expect(match.live.onProgress?.([], 30, [])).toBe(true);
+      reload();
+      match = kickoff();
+      expect(match.live.resumeAt).toBe(30);
+    }
     expect(own(match).roster).toHaveLength(7);
     finishMatch(match);
     expect(reload().miniMissions.sheets[0]?.starters).toEqual([null, null, ...fit]);

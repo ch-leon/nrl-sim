@@ -388,13 +388,20 @@ export function registerPlayerMatchSystem(): void {
     // A live match the app was closed in the middle of (#73): this is the same match.
     const prior = readLiveMatch();
     const sameFixture = prior && belongsToFixture(prior,state,fixture) ? prior : null;
+    // Older replay records can lack IDs or a captain. A regular League match
+    // must be able to settle the very sheet it plays, even with offers off.
+    const freshMatch = miniMissionKickoff(matchState, fixture, player, picked, awayPlayers);
+    const recordedSheets = state.cardWeek ? sameFixture?.sheets : undefined;
+    const savedMatch = recordedSheets && miniMissionKickoff(matchState, fixture,
+      fixture.homeId === state.clubId ? recordedSheets.home : recordedSheets.away, picked, awayPlayers);
     // Never replay incompatible inputs, even a call queued at tick zero.
-    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed || !!sameFixture.sheets && !state.cardWeek);
+    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed
+      || (state.cardWeek ? !!freshMatch && !savedMatch : !!sameFixture.sheets));
     const resumed = stale ? null : sameFixture;
-    const savedSheets = state.cardWeek ? resumed?.sheets : undefined;
+    const savedSheets = stale ? undefined : recordedSheets;
     const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
-    const missionMatch = miniMissionKickoff(matchState, fixture, fixture.homeId === state.clubId ? home : away, picked, awayPlayers);
+    const missionMatch = savedSheets ? savedMatch : freshMatch;
     // The match on screen is the match (BAK-207; coach calls #73). The week
     // holds here; the result and the rest of the week come at full time, from
     // what the player watched (and called).

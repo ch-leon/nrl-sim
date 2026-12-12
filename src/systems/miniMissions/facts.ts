@@ -40,7 +40,8 @@ export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamShee
   const game = regularMiniMissionGames(s).find(f => f.id === fixture.id && f.competitionId === fixture.competitionId
     && f.status === 'scheduled' && !f.result && f.slot === fixture.slot && f.stageId === fixture.stageId
     && f.round === fixture.round && f.homeId === fixture.homeId && f.awayId === fixture.awayId);
-  if (!game || !own.roster || !own.captain || own.bench?.some(p => !p.id)) return;
+  if (!game || !own.roster || !own.captain || own.bench?.some(p => !p.id)
+    || (own.shortHanded ?? 0) !== LINEUP_SLOTS.length - own.roster.length) return;
   const starters: (string | null)[] = LINEUP_SLOTS.map(() => null);
   const loneWing = own.roster.filter(p => p.position === 'winger').length === 1;
   for (const player of own.roster) {
