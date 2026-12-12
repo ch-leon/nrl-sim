@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
@@ -37,11 +37,14 @@ async function career(): Promise<GameState> {
     await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
     const rhys = getState().squad.find(p => p.catalogueId === 'v1-local-157')!;
     commitLineup(placeAt(getState().lineup, {kind:'bench', index:0}, rhys.id));
-    for (let i = 0; i < 8; i++) playSlot();
+    // Play two qualifying games and two later games without drawing a story.
+    const cooldowns = Object.fromEntries(Object.keys(MINI_MISSIONS).map(kind => [kind, 10]));
+    setState({ eventDeck: { ...getState().eventDeck, cooldowns } });
+    for (let i = 0; i < 9; i++) playSlot();
     sample = clone(getState());
     sample.eventDeck.pending = [];
     for (const p of sample.squad.filter(p => p.position === 'prop' || p.position === 'second-row')) p.name = 'Ezra Goalby';
-    expect(games(sample).length).toBeGreaterThanOrEqual(3);
+    expect(games(sample).map(f => f.slot)).toEqual([5, 6, 8, 9]);
     expect(migrateState(sample)).toMatchObject({ ok: true });
   }
   return clone(sample);
@@ -92,7 +95,7 @@ function started(s: GameState): GameState {
 }
 
 function earned(s: GameState): GameState {
-  const eventId = 'missedCurfew-s1w4';
+  const eventId = 'missedCurfew-s1w5';
   const runKey = JSON.stringify([s.season, s.clubId, eventId]);
   const subject = person(s.squad[0]!);
   const t: MiniMissionTerms = { ruleVersion: 1, kind: 'missedCurfew', clubId: s.clubId, season: s.season,
@@ -291,13 +294,31 @@ describe('mini mission save boundary (#1353)', () => {
     expect(validMiniMissions(s)).toBe(false);
   });
 
+  it.each([1, 5])('rejects a Week %i discovery even after both saved sheets postdate the offer', async week => {
+    const s = started(await career());
+    rekey(s, `unhappyTalk-s1w${week}`);
+    s.miniMissions.lastOfferedAt = week;
+    s.miniMissions.active!.acceptedAt = week + 1;
+    expect(validMiniMissions(s)).toBe(false);
+    expect(migrateState(s).ok).toBe(false);
+  });
+
+  it('allows a discovery on the second regular game only if both games were played', async () => {
+    const s = started(await career());
+    rekey(s, 'unhappyTalk-s1w6');
+    s.miniMissions.lastOfferedAt = 6;
+    expect(validMiniMissions(s)).toBe(true);
+    games(s)[0]!.result!.decider = 'forfeit';
+    expect(validMiniMissions(s)).toBe(false);
+  });
+
   it('allows the second answer date with a later sheet on file', async () => {
     const s = invite(await career());
     const e = s.eventDeck.pending[0]!;
     e.week--;
     e.expiresAt--;
     s.miniMissions.lastOfferedAt = --s.miniMissions.invitation!.offeredAt;
-    rekey(s, 'unhappyTalk-s1w7');
+    rekey(s, 'unhappyTalk-s1w8');
     roundTrip(s);
   });
 
@@ -448,11 +469,11 @@ describe('rejects inconsistent v64 records', () => {
     ['a missing field', invite, (_, m) => { Reflect.deleteProperty(m, 'sheets'); }],
     ['a foreign event', invite, s => { s.eventDeck.pending[0]!.id = 'elsewhere'; }],
     ['an invitation with another source in every key', invite, s => rekey(s, 'homesick-s1w18')],
-    ['an accepted decision with another source in every key', started, s => rekey(s, 'homesick-s1w5')],
-    ['an accepted decision from a later season', started, s => rekey(s, 'unhappyTalk-s2w5')],
-    ['a non-canonical week', started, s => rekey(s, 'unhappyTalk-s1w05')],
-    ['an event after its acceptance', started, s => rekey(s, 'unhappyTalk-s1w6')],
-    ['an acceptance after the answer window', started, (s, m) => { rekey(s, 'unhappyTalk-s1w1'); m.lastOfferedAt = 1; }],
+    ['an accepted decision with another source in every key', started, s => rekey(s, 'homesick-s1w7')],
+    ['an accepted decision from a later season', started, s => rekey(s, 'unhappyTalk-s2w7')],
+    ['a non-canonical week', started, s => rekey(s, 'unhappyTalk-s1w07')],
+    ['an event after its acceptance', started, s => rekey(s, 'unhappyTalk-s1w8')],
+    ['an acceptance after the answer window', earned, (s, m) => { rekey(s, 'missedCurfew-s1w3'); m.lastOfferedAt = 3; }],
     ['a decision before week one', started, (s, m) => {
       rekey(s, 'unhappyTalk-s1w0');
       m.lastOfferedAt = m.active!.acceptedAt = 0;

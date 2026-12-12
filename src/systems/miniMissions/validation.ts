@@ -50,7 +50,7 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
       // The two saved sheets roll forward. Later games can already have the
       // youngster starting, even while the invitation is awaiting an answer.
       if (t.season !== s.season) return true;
-      if (s.miniMissions.sheets.length !== 2) return false;
+      if (s.miniMissions.sheets.length !== 2 || regularGames(s).filter(f => f.slot! <= week).length < 2) return false;
       const offeredAt = s.competitions!.leagueCareer!.accepted!.startInterval + week;
       const retained = s.miniMissions.sheets.filter(sheet => sheet.slot <= offeredAt);
       const starter = t.people[1].id;
