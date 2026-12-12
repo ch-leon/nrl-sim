@@ -124,6 +124,26 @@ schedule sends the new club to Redcliffe on seed 24 and brings the
 Reapers to the new ground on seed 50. Both ties are Week 7. See
 `tests/prologue/reunion.test.ts` for the saved-week and restart checks.
 
+## Playing it through (#1328)
+
+Start fresh in the commercial build. Ask the coach to play Grand Final Week,
+start their own club and tell you what they want to build next. Time the trip
+to the first offer, including reading and decisions. Record any extra time
+spent exploring separately. Try the other selection on a free replay, then
+return to the club you saved.
+
+Run `npm run e2e:webkit -- --prologue-only` for the two automated routes.
+The match shard builds a separate commercial copy and leaves ordinary tests
+on their usual settings. It saves screenshots and a timed `journey.json` in
+`e2e-output/webkit/grand-final-week/`. The test fixes each Saturday seed and
+the time used to seed club setup. The match engine and Cup draw decide the
+results. The test store takes no payment.
+
+Run `E2E_PROLOGUE_NORMAL=1 npm run e2e:webkit -- --prologue-only` for a
+real-time match with touch input. Automated timings omit human reading time.
+Only use `E2E_PROLOGUE_URL` with a separate commercial test server. The
+ordinary `E2E_URL` continues to select the default game's server.
+
 ## Delivery
 
 [Phase 1](https://github.com/ch-leon/nrl-sim/issues/1323) includes the first radio

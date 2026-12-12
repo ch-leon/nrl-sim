@@ -418,8 +418,10 @@ async function boot(): Promise<void> {
       g.scene.stop('Grounds');
       g.scene.start('Match', { home, away, fixture, live });
     };
-    if (reunion) introduceReunion(reunion, play);
-    else play();
+    if (reunion) {
+      holdClubNotices('prologue', true);
+      introduceReunion(reunion, play, () => holdClubNotices('prologue', false));
+    } else play();
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)
@@ -559,7 +561,13 @@ async function boot(): Promise<void> {
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  initPwa({ holdIosHint: whenTutorialDone }); // the install hint waits for the tutorial (#337 U4)
+  // Register the offline cache immediately. On the free first day Mick's
+  // tutorial only begins after unlock, so hold the install hint until then.
+  let firstDayHint: (() => void) | undefined;
+  initPwa({ holdIosHint: show => {
+    if (getState().prologue && demoBlocked()) firstDayHint = show;
+    else whenTutorialDone(show);
+  } });
 
   // A live match in progress when the app was closed (#73): the save is from the
   // week before it, so advancing again rebuilds the same match, which picks up
@@ -603,8 +611,13 @@ async function boot(): Promise<void> {
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
     if (state.prologue && demoBlocked(state)) {
       const release = holdFirstClubBackdrop();
-      try { await showFirstDay(); } finally { release(); }
-      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) startTutorial();
+      holdClubNotices('prologue', true);
+      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
+      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
+        startTutorial();
+        if (firstDayHint) whenTutorialDone(firstDayHint);
+        firstDayHint = undefined;
+      }
       return;
     }
     const installation = stateInstallation();

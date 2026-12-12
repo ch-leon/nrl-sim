@@ -169,8 +169,9 @@ function report(day: number, w: ReapersWeek): HTMLElement[] {
 }
 
 function teamTalk(w: ReapersWeek): HTMLElement[] {
+  const kicks = w.kicker === w.half ? ' and takes the kicks' : `. ${w.kicker.name} kicks`;
   return [heading('Grand Final night'), caption('Redcliffe v Southport  /  Nines'),
-    line(`${w.half.name} starts at ${w.energy}%. ${w.kicker.name} kicks. ${w.centre.name} at centre.`),
+    line(`${w.half.name} starts at ${w.energy}%${kicks}. ${w.centre.name} at centre.`),
     line(`${PRESET_LABEL[w.plan.attack]} attack · ${w.drill.play.name}. ${w.matchUp}`),
     coachLine('Have a look at the nine if you want. They’ve been waiting all week for this.')];
 }
@@ -248,7 +249,7 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
       const button = titleButton('', 'data-nrl-gf-choice-' + i, confirm);
       if (!day) button.setAttribute('data-nrl-radio-' + i, '');
       if (pick.player) button.append(portrait(pick.player));
-      button.append(el('span',{text:pick.label + '  ▸'}), el('small',{text:pick.note}));
+      button.append(el('span',{text:pick.label + '\u00a0▸'}), el('small',{text:pick.note}));
       options.append(button);
     }
     story.append(options);

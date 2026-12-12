@@ -83,6 +83,15 @@ describe('Saturday at Redcliffe (#1326)', () => {
     expect(play(2,0,'tap','draw','after-move').result).toEqual({scored:14,conceded:9,won:true});
   },60000);
 
+  it('plays a 5–5 final into golden point and honours the winning field goal', () => {
+    const { result, events } = play(30,29,'tap','away');
+    const extra = events.filter(e => e.kind === 'golden-point');
+    expect(extra).toHaveLength(1);
+    expect(extra[0]!.text).toContain('5 – 5');
+    expect(events.find(e => e.kind === 'full-time')?.detail).toBe('golden-point');
+    expect(result).toEqual({scored:5,conceded:6,won:false});
+  },60000);
+
   it('uses the home seed only after a level finish', () => {
     expect(finalResult(4,4).won).toBe(true);
     expect(finalResult(4,5).won).toBe(false);
