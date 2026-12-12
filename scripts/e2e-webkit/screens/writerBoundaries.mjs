@@ -16,7 +16,8 @@ export async function checkWriterBoundaries(page, report) {
     // No match is simulated here. Resolve Vite's worker URL as an inert asset
     // for esbuild, keeping the actual save and recovery functions in the test.
     plugins: [{ name: 'worker-url', setup(builder) {
-      builder.onResolve({ filter: /\?worker&url$/ }, () => ({ path: 'data:text/javascript,export default "about:blank"' }));
+      builder.onLoad({ filter: /matchWorker\.ts$/ }, ({ suffix }) =>
+        suffix === '?worker&url' ? { contents: 'export default "about:blank"' } : undefined);
     } }],
   });
   const url = 'https://career.test/';
