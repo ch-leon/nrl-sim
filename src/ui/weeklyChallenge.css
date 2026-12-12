@@ -1,0 +1,18 @@
+/* Keep the full result visible beside the keyboard-free copy controls. */
+.nrl-modal.nrl-weekly-result { width: min(480px, 90vw); }
+.nrl-weekly-result textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--nrl-raised);
+  color: var(--nrl-text);
+  border: 1px solid var(--nrl-line-2);
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.nrl-weekly-result [role="status"]:empty { display: none; }
+[data-weekly-challenge] .nrl-btn { min-height: 44px; height: auto; white-space: normal; }

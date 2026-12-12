@@ -26,6 +26,7 @@ import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '../data/rogueliteDeck';
 import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
+import { validWeeklyCareer } from '../data/weeklyChallenge';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
@@ -748,7 +749,7 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   // No global save-format bump. Membership of the additive catalogue is a
   // per-career pin, never inferred from a card, the profile or an old save.
   if (v.deckVersion !== undefined && (version < ROGUELITE_DECK_SAVE_VERSION || !validDeckVersion(v.deckVersion)
-    || v.mick !== undefined || (state.pack ?? 'au') !== 'au' || !oneOf(v.startingClub, ['local', 'academy']))) return false;
+    || v.mick !== undefined || v.weeklyChallenge !== undefined || (state.pack ?? 'au') !== 'au' || !oneOf(v.startingClub, ['local', 'academy']))) return false;
   const deck = v.deckVersion ?? 0;
   if (v.scoutUsed !== undefined && (!deck || v.scoutUsed !== true || v.opening.confirmed !== true)) return false;
   const opening = v.opening;
@@ -795,6 +796,7 @@ function validWagePromise(state: GameState, deck: number): boolean {
  * Untouched ordinary saves stay on their original write path. */
 export function validDeckForWrite(state: GameState): boolean {
   if (!validScoutRecords(state)) return false;
+  if (state.roguelite?.weeklyChallenge !== undefined && !validWeeklyCareer(state)) return false;
   const cw = state.cardWeek;
   const career = state.roguelite;
   if (cw?.preparation !== undefined && (career?.deckVersion === undefined || cw.preparation.season !== state.season)) return false;
@@ -947,6 +949,8 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (admission) return fail(admission);
   }
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
+    if (record(v.roguelite) && v.roguelite.weeklyChallenge !== undefined
+      && (version < ROGUELITE_DECK_SAVE_VERSION || !validWeeklyCareer(v as unknown as GameState))) return fail('weekly challenge');
     if (v.roguelite !== undefined && version >= ACADEMY_CLUB_SAVE_VERSION && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
     const problem = validateLeagueHistory(v as unknown as GameState, version);
     if (problem) return fail(problem);

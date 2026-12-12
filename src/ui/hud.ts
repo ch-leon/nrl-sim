@@ -25,6 +25,7 @@ import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
+import { weeklyClubCard } from './weeklyChallenge';
 import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
 import { eventOpportunities } from '../systems/eventOpportunities';
 import { eventAvailable } from '../systems/events';
@@ -445,6 +446,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   events.setAttribute('aria-haspopup', 'dialog');
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     missionDeadlines, eventsNames, eventsDetail);
+  let weeklyCard: HTMLElement | undefined;
   const opener = el('div', { class: 'nrl-home-events', attrs: { 'data-opening-record': '', role: 'status' } });
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
   const finalsCard = button('', () => opts.onNextMatch?.(), { class: 'nrl-home-events' });
@@ -552,7 +554,11 @@ export function createHud(opts: HudOpts = {}): Hud {
       boardEl.setAttribute('aria-label', label);
       boardEl.title = label;
     }
-    const record = !s.sacked && !advanceInProgress() && !activeScreen() ? openingRecord(s) : undefined;
+    const showStart = !s.sacked && !advanceInProgress() && !activeScreen();
+    weeklyCard?.remove();
+    weeklyCard = showStart && s.roguelite?.weeklyChallenge ? weeklyClubCard(s) : undefined;
+    if (weeklyCard) chips.insertBefore(weeklyCard, academy);
+    const record = showStart && !s.roguelite?.weeklyChallenge ? openingRecord(s) : undefined;
     if (record) {
       const perfect = record.wins === OPENING_GAMES;
       const title = perfect ? 'Perfect start · 5–0' : `League start · ${record.played}/${OPENING_GAMES}`;
@@ -561,7 +567,7 @@ export function createHud(opts: HudOpts = {}): Hud {
         el('span', { class: 'nrl-home-events-names', text: detail }));
       if (!opener.parentNode) chips.insertBefore(opener, academy);
     } else opener.remove();
-    const goal = !s.sacked && !advanceInProgress() && !activeScreen() && s.roguelite && academyGoalPinned() ? academyProgress(s) : null;
+    const goal = !s.sacked && !advanceInProgress() && !activeScreen() && s.roguelite && !s.roguelite.weeklyChallenge && academyGoalPinned() ? academyProgress(s) : null;
     academy.hidden = !goal;
     if (goal) {
       const details: HTMLElement[] = [];
@@ -582,7 +588,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && !record && !finals;
+    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && !record && !weeklyCard && !finals;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);

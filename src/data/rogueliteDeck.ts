@@ -15,7 +15,7 @@ export function validDeckVersion(value: unknown): value is number {
 
 export function hasVersionedDeck(state: DeckContext): boolean {
   const career = state.roguelite;
-  return !!career && !!career.opening && !career.mick && (state.pack ?? 'au') === 'au'
+  return !!career && !!career.opening && !career.mick && !career.weeklyChallenge && (state.pack ?? 'au') === 'au'
     && (career.startingClub === 'local' || career.startingClub === 'academy')
     && validDeckVersion(career.deckVersion);
 }
