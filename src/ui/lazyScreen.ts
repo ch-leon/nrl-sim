@@ -24,6 +24,8 @@ export interface LazyDeps {
   generation?(): number;
   /** Show the screen's "Loading…" state in its slot; returns what current() then reads. */
   loading(): unknown;
+  /** Remove this opener's loading screen if it is still current. */
+  removeLoading?(placeholder: unknown): void;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
 }
@@ -55,6 +57,10 @@ export function lazyOpener<M>(
     const owns = () => call === latest
       && deps.current() === (shown ? placeholder : before)
       && (generation === undefined || deps.generation?.() === generation);
+    const removeStalePlaceholder = () => {
+      const candidate = shown ? placeholder : before;
+      if (call === latest && deps.current() === candidate) deps.removeLoading?.(candidate);
+    };
     const timer = deps.setTimer(() => {
       if (!owns()) return;
       shown = true;
@@ -69,11 +75,15 @@ export function lazyOpener<M>(
       pending = null;
       deps.clearTimer(timer);
       if (owns()) failed(err);
+      else removeStalePlaceholder();
       return;
     }
     deps.clearTimer(timer);
     // Still where the tap left it: on the "Loading…" screen if that showed, else on whatever was open then.
-    if (!owns()) return;
+    if (!owns()) {
+      removeStalePlaceholder();
+      return;
+    }
     open(mod);
   };
 }
@@ -90,6 +100,10 @@ export function screenDeps(title: string, opts: { key: string; class?: string; g
       body.append(el('div', { class: 'nrl-screen-title', text: title }), el('p', { text: 'Loading…' }));
       openModal(body, { screen: true, key: opts.key, ...(opts.class ? { class: opts.class } : {}) });
       return activeScreen();
+    },
+    removeLoading: (placeholder) => {
+      const screen = activeScreen();
+      if (screen && screen === placeholder && screen.querySelector(`[data-lazy-loading="${opts.key}"]`)) closeScreen();
     },
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),

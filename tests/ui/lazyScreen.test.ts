@@ -3,7 +3,7 @@
 // (the Guide in the stand-in DOM, the Match Lab's boot) resolving through it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LOADING_DELAY_MS, closeLoading, lazyOpener, screenDeps, type LazyDeps } from '../../src/ui/lazyScreen';
-import { activeScreen, closeScreen } from '../../src/ui/dom';
+import { activeScreen, closeModal, closeScreen, dialogOpen, el, onDialogChange, openModal } from '../../src/ui/dom';
 import { StubNode } from './stubDom';
 
 /** A fake screen slot and a fake clock (vi's timers). */
@@ -253,8 +253,43 @@ function stubSlotDocument(): SlotNode {
 
 describe('the lazy screens resolve and render (#400)', () => {
   afterEach(() => {
+    closeModal();
     closeScreen();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([true, false])('removes only its stale placeholder after a dialog opens (success=%s)', async (succeeds) => {
+    vi.useFakeTimers();
+    stubSlotDocument();
+    let generation = 0;
+    const offDialog = onDialogChange(() => { generation++; });
+    const deps = screenDeps('Guide', { key: 'help', generation: () => generation });
+    const chunk = deferred<object>();
+    const load = vi.fn().mockReturnValueOnce(chunk.promise).mockResolvedValueOnce({});
+    const failed = vi.fn();
+    const opened = vi.fn();
+    const open = lazyOpener(load, opened, deps, failed);
+    const done = open();
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    expect(activeScreen()?.querySelector('[data-lazy-loading="help"]')).not.toBeNull();
+    const retryWhileLoading = open();
+
+    openModal(el('div'), { region: true });
+    expect(dialogOpen()).toBe(true);
+    if (succeeds) chunk.resolve({});
+    else chunk.reject(new Error('offline'));
+    await Promise.all([done, retryWhileLoading]);
+
+    expect(activeScreen()).toBeNull();
+    expect(dialogOpen()).toBe(true);
+    expect(failed).not.toHaveBeenCalled();
+
+    closeModal();
+    await open();
+    expect(opened).toHaveBeenCalledOnce();
+    expect(dialogOpen()).toBe(false);
+    offDialog();
   });
 
   it('the Guide: its chunk loads through the opener and its sheet opens, keyed help', async () => {
