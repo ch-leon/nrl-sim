@@ -51,6 +51,16 @@ describe('money tile runway (#351 H2)', () => {
   });
 });
 
+describe('runway-only reads (#1244)', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('uses the current null policy without constructing a Finance forecast', () => {
+    const forecast = vi.spyOn(finance, 'financeSummary');
+    expect(runwayWeeks(createNewGame('Runway Policy', 7))).toBeNull();
+    expect(forecast).not.toHaveBeenCalled();
+  });
+});
+
 describe('moneyTile (N12.5)', () => {
   it('a negative balance is in debt: the red tile says so beside the number', () => {
     expect(moneyTile(-4_200)).toEqual({ text: '-$4,200', inDebt: true });
@@ -284,6 +294,8 @@ import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 import { screenLockReason } from '../../src/systems/unlocks';
 import { tickContracts } from '../../src/systems/economy';
+import { runwayWeeks } from '../../src/systems/runway';
+import * as finance from '../../src/ui/screens/finance';
 
 describe('HUD refresh during a multi-week advance', () => {
   beforeEach(() => {

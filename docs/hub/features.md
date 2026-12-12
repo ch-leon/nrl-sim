@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
+
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
   the player who went out a News payoff. Camps and mentoring award training XP. The star
   asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid

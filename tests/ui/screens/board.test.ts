@@ -1,8 +1,12 @@
 // tests/ui/screens/board.test.ts — Staff & Board (3k): how each board objective
 // stands, read the way the board will at the season's end. Pure; no DOM.
-import { describe, it, expect } from 'vitest';
-import { objectiveCardText, objectiveStatus, OBJECTIVE_STATUS_LABEL } from '../../../src/ui/screens/board';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { buildObjectivesSection, objectiveCardText, objectiveStatus, OBJECTIVE_STATUS_LABEL } from '../../../src/ui/screens/board';
 import type { GameState, LadderRow, Objective } from '../../../src/core/state';
+import { getState, loadState } from '../../../src/core/state';
+import { createLegacyGame } from '../../helpers/legacyGame';
+import * as finance from '../../../src/ui/screens/finance';
+import { stubDocument } from '../stubDom';
 
 const row = (clubId: string, played = 2): LadderRow => ({ clubId, played, wins: 0, draws: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, points: 0 });
 const club = (ids: string[], played = 2): Pick<GameState, 'money' | 'facilities' | 'league' | 'clubId'> =>
@@ -38,5 +42,22 @@ describe('objectiveStatus (3k)', () => {
 
   it('every status has its chip', () => {
     expect(Object.values(OBJECTIVE_STATUS_LABEL)).toEqual(['On track', 'At risk', 'Pending', 'Met', 'Failed', 'Off track']);
+  });
+});
+
+describe('Board runway read (#1244)', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('renders the current objective status without building the Finance forecast', () => {
+    stubDocument();
+    createLegacyGame('Runway Board', 7);
+    const state = getState();
+    loadState({ ...state, objectives: [obj('solvent', 50_000)] });
+    const forecast = vi.spyOn(finance, 'financeSummary');
+
+    const board = buildObjectivesSection(getState());
+
+    expect(forecast).not.toHaveBeenCalled();
+    expect(board.textContent).toContain('On track');
   });
 });
