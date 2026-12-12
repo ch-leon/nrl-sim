@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Silver City match report trial.** When enabled, the derby report names the actual starting halfback. It mentions camp only when the saved result supports it. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
+
 - **Silver City cover preview trial.** With the separate cover trial enabled, a revealed recruit shows who could move to halfback if Finn goes to camp. There is no extra prompt when the signing leaves the same cover. [#1274](https://github.com/ch-leon/nrl-sim/issues/1274)
 
 - **Silver City camp warning trial.** A separate opt-in link shows who could cover Finn at halfback before the first reveal. The original opening stays available for the paired test. [#1273](https://github.com/ch-leon/nrl-sim/issues/1273)
