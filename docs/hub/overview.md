@@ -42,8 +42,8 @@ can open a waiting pick or the hand while upright when play permits it.
 ## Development checks
 
 - On a dev build, select **Back** from the first **New club** step to reach the
-  slots. Tap the BIG COACH logo five times quickly to unlock Developer
-  settings. `?labs=1` also opens them. The
+  slots. Tap the BIG COACH logo five times quickly or visit the site with
+  `?labs=1`. Then choose **Settings → Developer settings**. The
   [build flags](../../src/labs/flags.ts) disable these entry points for release.
   The [setup screen](../../src/ui/title.ts) controls which test options appear.
   With the Card Week experiment enabled, try a separate club with Card Week

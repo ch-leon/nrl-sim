@@ -433,7 +433,7 @@ export interface Events {
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData }; // no result until full time
   'match:event': MatchEvent;          // re-emitted during playback pacing
   'match:finished': { fixture: Fixture; result: MatchResult };
-  'match:parked': { tick: number }; // Save & exit: the week stays held; Advance Week resumes the match
+  'match:parked': { tick: number }; // Save & exit: the week stays held; Resume match continues play
   'board:sacked': { season: number; reason: string };
   'bankruptcy:warning': { balance: number; forcedSales?: string[] }; // after the week's forced sales (N12.5)
   'ui:notify': { text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
@@ -448,7 +448,9 @@ is saved (never a held week; QA finding 21) → 1) training gains → 2) injurie
 hand off to MatchScene) → 5) ladder update → 6) free agent pool refresh (every 4 weeks) →
 7) autosave → 8) emit `week:advanced`.
 
-**Held weeks.** The player's match holds the week at step 4: matchday calls
+### Held weeks and match recovery
+
+The player's match holds the week at step 4: matchday calls
 `ctx.hold()`, the later hooks wait, and at `match:finished` matchday applies the live
 sim's result and calls `resumeWeek()`, so the ladder, finals and season end see the
 match the player watched. Every hold needs its own `resumeWeek()`. With *Rival matches
@@ -456,7 +458,7 @@ played out* on (`settings.liveRivals`), the rival round plays in a Web Worker
 (`systems/rivalRound.ts`, `systems/matchWorker.ts`) and holds the week too. A small
 record beside the save slot (`systems/liveMatchRecord.ts`: seed, calls, plan changes,
 tick) lets a match killed mid-way resume within 2 seconds of match time; Save & exit
-parks the match and Advance Week resumes it. A held week is never written to the save.
+parks the match. Tap [**Resume match**](../src/ui/hud.ts) to continue. A held week is never written to the save.
 Export during a hold writes this week's week-start save plus the live-match record,
 never the half-ticked week, and refuses when that save is missing or from another week
 (`downloadSave`). Deleting the slot, starting a new game in it, or importing over it
@@ -484,7 +486,9 @@ identities via that fallback, using the existing save preservation/validation pa
 All record reads/writes retain normal/developer namespace isolation. Invalid
 record inputs cannot cross the boundary; they are never replayed.
 
-**Week advance.** Play Week advances one week. [Boot](../src/main.ts) also
+### Week advance
+
+Play Week advances one week. [Boot](../src/main.ts) also
 exposes the multi-week controls to test builds with `VITE_E2E_ADVANCE_PROBE=1`
 and the E2E hooks enabled. [Fast-forward](../src/core/advance.ts) calls
 `advanceWeek()` once per week, yields for painting and **Stop**, and checks
@@ -492,7 +496,7 @@ and the E2E hooks enabled. [Fast-forward](../src/core/advance.ts) calls
 In a browser a fast-forwarded match plays headless in the Worker
 (`systems/matchJobs.ts`); Node, tests and the soak play in place with the same result.
 
-**Finals** (weeks 25–27): after the ladder step of week 24/25/26 the fixtures system
+**AU Classic finals** (weeks 25–27). After the ladder step of week 24/25/26 the fixtures system
 appends the next knockout round (QF 1v8/2v7/3v6/4v5, SF re-seeded, GF). A final level
 at full time goes to golden point (N9.4); still level, the higher seed goes through. A
 league round level at full time plays the same golden point; still level, it is a draw.

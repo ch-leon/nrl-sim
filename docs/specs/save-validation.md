@@ -44,7 +44,7 @@ later format. Then follow the appropriate path in [save.ts](../../src/core/save.
 
 A [parked match](../../src/systems/liveMatchRecord.ts) has its own replay and
 engine checks. A readable career alone cannot establish that a match will
-resume at the saved tick. See [local persistence](../ARCHITECTURE.md#43-local-persistence-and-asynchronous-storage).
+resume at the saved tick. See [held weeks and match recovery](../ARCHITECTURE.md#held-weeks-and-match-recovery).
 
 ## Outcomes
 
