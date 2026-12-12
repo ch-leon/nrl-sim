@@ -504,6 +504,7 @@ export interface SponsorDeal {
   cardId: import('../data/cards').SponsorDealId;
   season: number;
   matchesLeft: number;
+  window?: import('../data/rogueliteSponsors').SponsorWindow;
   wins: number;
   payout: number;
 }
