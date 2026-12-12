@@ -18,6 +18,7 @@ import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { awayPlayerIds } from './playerAssignments';
 import { kickoffSquad } from './kickoffFitness';
+import { weekHeld } from '../core/time';
 import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
@@ -57,9 +58,10 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
 }
 
 // Scouting runs before recovery. Matchday supplies its actual, already healed roster.
+// A held week has already run recovery, so use the squad as it is (same as Lineup).
 export function kickoffRoster(state: GameState) {
   const away = awayPlayerIds(state);
-  const squad = kickoffSquad(state);
+  const squad = weekHeld() ? state.squad : kickoffSquad(state);
   if (!squad.some(p => isSelectable(p, away))) return [];
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
   return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away).roster ?? [];
