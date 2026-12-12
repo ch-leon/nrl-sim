@@ -43,7 +43,13 @@ export async function checkPendingImport(page, report) {
   await page.addInitScript(() => {
     const request = LockManager.prototype.request;
     LockManager.prototype.request = async function (...args) {
-      if (args[0].endsWith(':2')) await new Promise(resolve => { window.grantImport = resolve; });
+      if (args[0].endsWith(':2')) {
+        await new Promise(resolve => { window.grantImport = resolve; });
+        // A page can close before the browser releases its lock. Queue a
+        // no-op behind the owner so the real, non-queuing import below
+        // exercises the changed destination. Busy slots are tested separately.
+        await request.call(this, args[0], () => {});
+      }
       return request.apply(this, args);
     };
   });
