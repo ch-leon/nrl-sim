@@ -529,6 +529,39 @@ describe('List', () => {
     off();
   });
 
+  it.each(['before redraw', 'after redraw'])('ignores the old List Sign %s during a career replacement', (when) => {
+    const replacement = { ...getState(), clubName: 'Replacement Club' };
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    let stale: StubNode;
+    const off = bus.on('state:changed', (s) => {
+      if (s !== replacement || when !== 'before redraw') return;
+      expect(stale.isConnected).toBe(true);
+      stale.click();
+    });
+    store.set(RECRUIT_VIEW_KEY, 'list');
+    openRecruitScreen();
+    const id = rowIds()[0]!;
+    const rowAction = () => action(rows().find((row) => row.attrs['data-row-player'] === id)!);
+    stale = rowAction();
+    const player = replacement.freeAgents.find((p) => p.id === id)!;
+    loadState(replacement);
+    off();
+
+    expect(stale.isConnected).toBe(false);
+    if (when === 'after redraw') stale.click();
+    expect(getState().money).toBe(replacement.money);
+    expect(getState().squad).toHaveLength(replacement.squad.length);
+    expect(currentOffer()).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+
+    rowAction().click();
+    expect(getState().money).toBe(replacement.money - signingFee(replacement, player));
+    expect(getState().squad.map((p) => p.id)).toContain(id);
+    expect(currentOffer()?.kind).toBe('sign');
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
   it('marks out-of-reach rows in All with the short refusal and how far under the fit line', () => {
     store.set(RECRUIT_VIEW_KEY, 'list');
     tightBank();

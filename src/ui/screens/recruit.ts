@@ -938,8 +938,9 @@ export function openRecruitScreen(): void {
 
   const render = (): void => {
     const s = getState();
-    if (installation !== stateInstallation()) {
-      installation = stateInstallation();
+    const renderedInstallation = stateInstallation();
+    if (installation !== renderedInstallation) {
+      installation = renderedInstallation;
       selectedId = null;
       cancelSigningMotion();
     }
@@ -1107,7 +1108,10 @@ export function openRecruitScreen(): void {
         if (agent.id === selectedId) showDeal();
         continue;
       }
-      const action = button(refusal?.short ?? 'SIGN', () => signRecruit(agent.id), { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
+      const action = button(refusal?.short ?? 'SIGN', () => {
+        if (action.disabled || !action.isConnected || renderedInstallation !== stateInstallation()) return;
+        signRecruit(agent.id);
+      }, { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
       action.addEventListener('click', (e) => e.stopPropagation());
       action.disabled = refusal !== null;
       action.title = actionTitle;
