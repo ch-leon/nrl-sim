@@ -35,6 +35,13 @@ export async function checkCareerScore(page, source, shot, quit) {
   await result.waitFor();
   const text = await result.innerText();
   assert(['Career score 9740', '4 seasons', 'Honours +30', 'Normal +10'].every(part => text.includes(part)), text);
+  // Measure settled: mid pop-in the scaled modal reports its 44px buttons as about 43.6px.
+  await result.evaluate(card => {
+    const running = [];
+    for (let node = card.querySelector('button'); node; node = node.parentElement)
+      for (const a of node.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) running.push(a.finished.catch(() => {}));
+    return Promise.all(running);
+  });
   assert(await result.locator('button').evaluateAll(buttons => buttons.length === 2 && buttons.every(button => {
     const r = button.getBoundingClientRect();
     return r.height >= 44 && r.width >= 44 && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
