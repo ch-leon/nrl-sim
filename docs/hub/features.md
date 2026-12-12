@@ -77,6 +77,8 @@ What's in the game, with the PR that added each.
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
+
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
   Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).
@@ -177,6 +179,8 @@ What's in the game, with the PR that added each.
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
+
+- **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
 
