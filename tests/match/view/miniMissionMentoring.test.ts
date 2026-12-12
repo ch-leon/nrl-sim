@@ -3,7 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { runMatch } from '../../../src/match/league/match';
+import { TICK_S } from '../../../src/match/core/engine';
+import { LiveSim } from '../../../src/match/league/live';
+import { MatchRecorder, runMatch } from '../../../src/match/league/match';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import type { MatchResult, TeamSheet } from '../../../src/sim/events';
 import { playMatchJob, type MatchJob } from '../../../src/systems/matchJobs';
@@ -55,6 +57,29 @@ function sheet(id: string, observe = false) {
     lessons:players.flatMap(p => skills.map(skill => ({actorId:p.id!,pupil:p.name,teacher:'Sully Muddock',skill})))};
   return team;
 }
+
+it.each([
+  [2.5, 2, 10, 2, 40],
+  [2.5, 2, 40, 3, 10],
+  [2.5, 3, 10, 5, 10],
+  [2.25, 3, 40, 5, 10],
+])('times the first use on %s-minute halves in period %i at %is', (halfMinutes,period,seconds,minute,second) => {
+  class ClockSim extends LiveSim {
+    setClock() {
+      this.half = period;
+      this.clockTicks = Math.round(seconds / TICK_S);
+    }
+  }
+  const home = sheet('H',true), away = sheet('A');
+  const sim = new ClockSim(home,away,1,{length:{halves:2,halfMinutes},goldenPoint:true});
+  sim.setClock();
+  const snap = sim.snapshot();
+  const recorder = new MatchRecorder({home:'H',away:'A'},home.mission);
+  recorder.add([{kind:'kick',side:'home',tick:1200,text:'long kick',
+    missionPlay:{kind:'kick',skill:'bigBoot',actorId:'H0'}}],snap,sim.matchSeconds);
+  expect(recorder.missionEvidence).toMatchObject([{minute,second}]);
+  expect(snap.clock).toMatchObject({half:period,seconds,minute});
+});
 
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');

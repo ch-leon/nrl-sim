@@ -61,10 +61,12 @@ export class MatchRecorder {
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
-  add(es: readonly SimEvent[], snap: Snapshot): MatchEvent[] {
+  add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
-      if (e.missionPlay && this.mission && e.side) recordMissionPlay(this.missionEvidence,this.mission,this.ids[e.side],e,snap);
+      // Snapshot seconds restart each period. The live clock includes the length of every previous half.
+      if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
+        recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
       const ev = toMatchEvent(e, snap, this.ids);
       if (!ev) continue;
       out.push(ev);
@@ -126,8 +128,9 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     if (sim.tick >= MAX_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_TICKS} ticks`);
     sim.step();
     const es = sim.tickEvents;
-    if (es.length) rec.add(es, sim.snapshot());
-    rec.clock(sim.matchSeconds);
+    const seconds = sim.matchSeconds;
+    if (es.length) rec.add(es, sim.snapshot(), seconds);
+    rec.clock(seconds);
   }
   return rec.result(sim);
 }

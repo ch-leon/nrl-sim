@@ -1089,7 +1089,7 @@ export class LivePlayback {
     // The contract's events, recorded for the result and sent to the overlay and FX.
     const { missionEvidence } = this.recorder;
     const before = missionEvidence.length;
-    for (const ev of this.recorder.add(events, cur)) bus.emit('match:event', ev);
+    for (const ev of this.recorder.add(events, cur, this.sim.matchSeconds)) bus.emit('match:event', ev);
     if (!this.skipping && missionEvidence.length > before) {
       const fixture = this.opts.home.mission ?? this.opts.away.mission;
       if (fixture) for (const play of missionEvidence.slice(before)) {

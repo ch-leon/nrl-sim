@@ -9,14 +9,14 @@ import type { KickKind, MatchEvent, MatchEventKind, MissionEvidence, MissionFixt
 
 /** Only a player in the signed kick-off list can earn a first use. The match
  * contract drops some of these events, so collect before converting them. */
-export function recordMissionPlay(out: MissionEvidence[], fixture: MissionFixture, teamId: string, e: SimEvent, snap: Snapshot) {
+export function recordMissionPlay(out: MissionEvidence[], fixture: MissionFixture, teamId: string, e: SimEvent, matchSeconds: number) {
   const play = e.missionPlay;
-  if (!play || !snap.clock || e.recalled || teamId !== fixture.teamId || out.length >= fixture.lessons.length) return;
+  if (!play || e.recalled || teamId !== fixture.teamId || out.length >= fixture.lessons.length) return;
   const matches = (row: {actorId: string; skill:string}) => row.actorId === play.actorId && row.skill === play.skill;
   if (!fixture.lessons.some(matches) || out.some(matches)) return;
   const {competitionId,fixtureId,season,week} = fixture;
   out.push({...play,competitionId,fixtureId,season,week,teamId,tick:e.tick,
-    minute:snap.clock.minute,second:Math.floor(snap.clock.seconds % 60)});
+    minute:Math.floor(matchSeconds / 60),second:Math.floor(matchSeconds % 60)});
 }
 
 /** Sim event kinds that have a contract counterpart; the rest stay lab-only for now. */
