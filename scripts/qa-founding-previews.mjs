@@ -23,9 +23,17 @@ try {
   await page.evaluate(async () => {
     await import('/src/ui/fonts.ts');
     const { prepareLeagueCareer } = await import('/src/systems/leagueCareerSetup.ts');
-    const { loadState } = await import('/src/core/state.ts');
-    const { foundingCards, HALF, WING } = await import('/tests/helpers/foundingCards.ts');
+    const { loadState, getState } = await import('/src/core/state.ts');
+    const { foundingCards, confirmFoundingCards, HALF, WING } = await import('/tests/helpers/foundingCards.ts');
     const { openRogueliteOpening } = await import('/src/ui/screens/rogueliteOpening.ts');
+    const { closeModal, closeScreen } = await import('/src/ui/dom.ts');
+    const { openInPlaySheet } = await import('/src/ui/screens/cards.ts');
+    window.inspectOpening = () => {
+      closeModal();
+      loadState(confirmFoundingCards(getState()));
+      openInPlaySheet();
+    };
+    window.closeCards = closeScreen;
     window.silverCity = async (mickPreset, trial) => {
       history.replaceState({}, '', '?labs=1&derbyTrial=' + trial);
       loadState(await prepareLeagueCareer({ clubName: 'Local', seed: 7, roguelite: true, mickPreset }));
@@ -86,6 +94,24 @@ try {
         await page.evaluate(preset => window.silverCity(preset, 'warning'), preset);
         assert.ok((await page.locator('[data-derby-warning]').textContent()).includes(name));
         await inspect(label + '-' + preset + '-warning');
+        await page.evaluate(preset => window.silverCity(preset, 'cover'), preset);
+        assert.equal(await page.locator('[data-derby-warning]').count(), 0);
+        await tap('Skip');
+        const row = page.locator('[data-opening-pack-card="hookerSigning"]');
+        await row.scrollIntoViewIfNeeded();
+        const changed = preset === 'thin';
+        assert.equal((await row.textContent()).includes('Hayden Paewai'), changed);
+        await inspect(label + '-' + preset + '-signing');
+        if (width === 375 && size === 'normal') {
+          await page.evaluate(() => window.inspectOpening());
+          await page.locator('[data-opening-card="hookerSigning"]').tap();
+          await page.locator('[data-opening-play]').tap();
+          const review = await page.locator('[data-card-signing]').textContent();
+          assert.ok(review.includes('$8,000'));
+          assert.equal(review.includes('Hayden Paewai could cover Finn'), changed);
+          await tap('Cancel');
+          await page.evaluate(() => window.closeCards());
+        }
       }
       console.log('Passed', label);
     }
