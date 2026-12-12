@@ -5,7 +5,7 @@ import { bus } from '../../src/core/events';
 import { createNewGame, getState, loadState, setState, SAVE_VERSION } from '../../src/core/state';
 import {
   migrateState, MIGRATIONS, LAST_PRE_FINANCE_VERSION, __setStorage, __unlockSaves, installImportedSave,
-  loadCareer, loadSlot, exportOriginalSave, exportRecoverySaves, saveIfChanged, setActiveSlot,
+  loadCareer, loadSlot, exportOriginalSave, exportRecoverySaves, setActiveSlot,
 } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
@@ -76,7 +76,7 @@ describe('released v32 League rollovers', () => {
     expect(closed.history.map(({ season }) => season)).toEqual([1]);
     expect(closed.competitions!.leagueCareer).toMatchObject({ phase: 'next-season-choice', accepted: { leagueId } });
     expect(leagueCareerStateProblem(closed)).toBeNull();
-    expect(saveIfChanged(closed)).toBe(true);
+    // The final interval must have saved the choice without help from the test.
     expect(exportRecoverySaves(1)).toContain(original);
     const reloaded = loadCareer(1);
     if (reloaded.status !== 'ok') throw new Error(JSON.stringify(reloaded));
