@@ -14,7 +14,8 @@
 
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
-  capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSaveForPlayer, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, type SlotSummary,
+  capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
+  installImportedSaveForPlayer, pickSaveFile, retireClassicSaves, setActiveSlot, type DeleteSlotTarget, type SlotInspection, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -480,9 +481,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     };
 
     let settled = false;
+    let slotScreenGeneration = 0;
     const finish = (slot: number, choice: TitleChoice): void => {
       if (settled) return;
       settled = true;
+      slotScreenGeneration++;
       setActiveSlot(slot);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       resolve(choice);
@@ -500,7 +503,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       }
     };
 
-    const slotCard = (s: SlotSummary, isPrimary: boolean): HTMLElement => {
+    const slotCard = (s: SlotSummary, isPrimary: boolean, deleteTarget: DeleteSlotTarget | null): HTMLElement => {
+      const renderedGeneration = slotScreenGeneration;
       const lead = isPrimary ? 'nrl-title-btn-go' : 'nrl-title-btn-row';
       const card = mk('div', 'nrl-title-card');
       card.setAttribute(`data-nrl-slot-${s.slot}`, '');
@@ -560,6 +564,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const del = mkButton('Delete', `data-nrl-delete-${s.slot}`, 'nrl-title-btn-small');
         let armed = false;
         del.addEventListener('click', () => {
+          if (renderedGeneration !== slotScreenGeneration) return;
+          if (!deleteTarget?.current()) {
+            showSlots('This slot changed. Review the save and try again.');
+            return;
+          }
           if (!armed) {
             armed = true;
             del.textContent = 'Really delete?';
@@ -567,10 +576,14 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
             return;
           }
           try {
-            const result = deleteSlotForPlayer(s.slot);
+            const result = deleteSlotForPlayer(s.slot, deleteTarget, () => renderedGeneration === slotScreenGeneration);
             if (result instanceof Promise) {
               del.disabled = true;
-              void result.then(() => showSlots(), () => showSlots('Could not delete the slot. The original save was kept.'));
+              void result.then(() => {
+                if (renderedGeneration === slotScreenGeneration) showSlots();
+              }, () => {
+                if (renderedGeneration === slotScreenGeneration) showSlots('Could not delete the slot. The original save was kept.');
+              });
             } else showSlots();
           } catch {
             showSlots('Could not delete the slot. Check storage and try again.');
@@ -594,11 +607,12 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       return card;
     };
 
+    const inspectTitle = () => inspectSlots((st) => ladderStanding(st).rank);
+
     // One orange button on the slots screen (#613): Continue on the save written last
     // (SaveMeta.updatedAt; a tie, or saves from before meta, go to the lower slot). With
     // nothing to continue, New club on the first empty slot.
-    const primarySlot = (summaries: SlotSummary[]): number | undefined => {
-      const meta = listSlotMeta();
+    const primarySlot = ({ summaries, listings: meta }: SlotInspection): number | undefined => {
       const when = (slot: number): number => meta.find((m) => m.slot === slot)?.meta?.updatedAt ?? 0;
       const saved = summaries.filter((s) => s.status === 'ok' && !s.classic);
       if (saved.length) return saved.reduce((a, b) => (when(b.slot) > when(a.slot) ? b : a)).slot;
@@ -607,7 +621,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
 
     // A message for the player (a failed import or load, a repaired save): a toast over the title
     // (§6), danger unless it is good news, rather than a line under the slots.
-    const showSlots = (notice?: string, kind: 'danger' | 'info' = 'danger'): void => {
+    const showSlots = (notice?: string, kind: 'danger' | 'info' = 'danger', inspection = inspectTitle()): void => {
+      slotScreenGeneration++;
       main.replaceChildren();
       main.setAttribute('class', 'nrl-title-main nrl-title-main-slots');
       overlay.appendChild(build);
@@ -621,10 +636,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       main.appendChild(brand);
       const side = mk('div', 'nrl-title-side');
       const slots = mk('div', 'nrl-title-slots');
-      // Each season's ladder place for its card (mockup 11), the HUD's own standing.
-      const summaries = getSlotSummaries((st) => ladderStanding(st).rank);
-      const primary = primarySlot(summaries);
-      for (const s of summaries) slots.appendChild(slotCard(s, s.slot === primary));
+      const primary = primarySlot(inspection);
+      for (const s of inspection.summaries) slots.appendChild(slotCard(s, s.slot === primary, inspection.deleteTargets.get(s.slot) ?? null));
       side.appendChild(slots);
 
       const foot = mk('div', 'nrl-title-foot');
@@ -663,7 +676,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     };
 
     // A new club for slot `s.slot`, in two steps. A slot that holds a season asks before Start replaces it.
-    const showSetup = (s: SlotSummary): void => {
+    const showSetup = (slot: SlotSummary, summaries: readonly SlotSummary[] = getSlotSummaries()): void => {
+      slotScreenGeneration++;
+      const s = summaries.find((x) => x.slot === slot.slot) ?? slot;
       main.replaceChildren();
       main.setAttribute('class', 'nrl-title-main nrl-title-main-setup');
       let step: Step = 1;
@@ -828,7 +843,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const diffBox = mk('div', 'nrl-title-difs');
       diffBox.setAttribute('role', 'group');
       diffBox.setAttribute('aria-label', 'Difficulty');
-      const firstCareer = getSlotSummaries().every((x) => x.status === 'empty');
+      const firstCareer = summaries.every((x) => x.status === 'empty');
       const diffButtons = new Map<Difficulty, HTMLButtonElement>();
       for (const d of DIFFICULTIES) {
         const b = mkButton('', `data-nrl-difficulty-${d}`, 'nrl-title-pick nrl-title-dif');
@@ -1110,11 +1125,12 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     // Keep the Classic career before presenting its slot as available for a new club.
     const retired = retireClassicSaves();
     // Fresh install (all slots empty): go straight to setting up a club in slot 1.
-    const summaries = getSlotSummaries();
-    if (error) showSlots(error);
-    else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info');
-    else if (summaries.every((x) => x.status === 'empty')) showSetup(summaries[0]!);
-    else showSlots();
+    const inspection = inspectTitle();
+    const summaries = inspection.summaries;
+    if (error) showSlots(error, 'danger', inspection);
+    else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
+    else if (summaries.every((x) => x.status === 'empty')) showSetup(summaries[0]!, summaries);
+    else showSlots(undefined, 'danger', inspection);
 
     root.appendChild(overlay);
   });

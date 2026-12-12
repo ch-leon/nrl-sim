@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  __setStorage, __unlockSaves, capturePlayerSlot, CLASSIC_ARCHIVE_UNCONFIRMED, deleteSlotForPlayer, flushSaveMeta,
+  __setStorage, __unlockSaves, captureDeleteSlotTarget, capturePlayerSlot, CLASSIC_ARCHIVE_UNCONFIRMED, deleteSlotForPlayer, flushSaveMeta,
   getSlotSummaries, installImportedSave, installImportedSaveForPlayer, listRetiredClassicSaves, loadCareer,
   retireClassicSaves, setActiveSlot, writeSlot,
 } from '../../src/core/save';
 import { createNewGame } from '../../src/core/state';
 import { setMirroredStorage, type StorageLike } from '../../src/core/storage/local';
 import { fileForKey, startNativeMirror, type NativeFiles } from '../../src/core/storage/nativeMirror';
-import { LEGACY_SAVE_KEY, retiredSaveKey, slotKey } from '../../src/core/storageKeys';
+import { LEGACY_SAVE_KEY, liveMatchKey, retiredSaveKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { initLeague } from '../../src/systems/fixtures';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { beginNativeCheckpointBoot } from '../../src/core/storage/nativeCheckpoint';
@@ -264,5 +264,31 @@ describe('durable native Classic retirement before replacement', () => {
     await mirror.idle();
     expect(native.data.get(slotFile)).toBe(original);
     expect(native.writes).not.toContain('write ' + slotFile + '.gone');
+  });
+
+  it('cancels native delete when the rendered target changes during archive confirmation', async () => {
+    const { original, native, web, mirror, confirmation } = await setup('paused');
+    const targetMeta = 'captured metadata';
+    const targetMatch = 'captured parked match';
+    web.storage.setItem(saveMetaKey(slot), targetMeta);
+    web.storage.setItem(liveMatchKey(slot), targetMatch);
+    const target = captureDeleteSlotTarget(slot)!;
+    const removing = deleteSlotForPlayer(slot, target);
+    await confirmation.done;
+
+    const replacement = JSON.stringify(await leagueSlotState('Replacement during wait'));
+    const replacementMeta = 'replacement metadata';
+    const replacementMatch = 'replacement parked match';
+    web.storage.setItem(slotKey(slot), replacement);
+    web.storage.setItem(saveMetaKey(slot), replacementMeta);
+    web.storage.setItem(liveMatchKey(slot), replacementMatch);
+    native.archiveRelease.go();
+
+    await expect(removing).rejects.toThrow();
+    await mirror.idle();
+    expect(web.storage.getItem(slotKey(slot))).toBe(replacement);
+    expect(web.storage.getItem(saveMetaKey(slot))).toBe(replacementMeta);
+    expect(web.storage.getItem(liveMatchKey(slot))).toBe(replacementMatch);
+    expect(web.storage.getItem(slotKey(slot))).not.toBe(original);
   });
 });

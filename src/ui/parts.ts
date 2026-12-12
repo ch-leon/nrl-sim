@@ -39,7 +39,7 @@ export function statusDot(tone: Tone, label: string): HTMLElement {
   return el('span', { class: 'nrl-dot', attrs: { 'data-tone': tone, role: 'img', 'aria-label': label, title: label } });
 }
 
-/** Fitness's tone, on the Squad table's bands (recruit.ts fitColour): 85+ good, 65+ watch, else bad. */
+/** Fitness tone for the Squad list: 85+ good, 65+ watch, otherwise low. */
 export function fitnessTone(pct: number): Tone {
   return pct >= 85 ? 'pos' : pct >= 65 ? 'neg' : 'alert';
 }

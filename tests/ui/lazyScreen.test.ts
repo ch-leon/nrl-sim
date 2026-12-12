@@ -3,7 +3,7 @@
 // (the Guide in the stand-in DOM, the Match Lab's boot) resolving through it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LOADING_DELAY_MS, closeLoading, lazyOpener, screenDeps, type LazyDeps } from '../../src/ui/lazyScreen';
-import { activeScreen, closeScreen } from '../../src/ui/dom';
+import { activeScreen, closeModal, closeScreen, dialogOpen, el, onDialogChange, openModal } from '../../src/ui/dom';
 import { StubNode } from './stubDom';
 
 /** A fake screen slot and a fake clock (vi's timers). */
@@ -131,6 +131,98 @@ describe('lazyOpener', () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect(opens).toBe(1);
   });
+
+  it('navigation before and after the delay suppresses the placeholder and late open', async () => {
+    const deps = fakeDeps();
+    const chunk = deferred<object>();
+    const opens = vi.fn();
+    const open = lazyOpener(() => chunk.promise, opens, deps);
+    const done = open();
+    deps.slot.open = 'squad';
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    chunk.resolve({});
+    await done;
+    expect(deps.loadings).toBe(0);
+    expect(opens).not.toHaveBeenCalled();
+  });
+
+  it('leaving and returning to the same screen invalidates the pending open', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = { ...deps, generation: () => generation };
+    const chunk = deferred<object>();
+    const opens = vi.fn();
+    const open = lazyOpener(() => chunk.promise, opens, generationDeps);
+    const done = open();
+    deps.slot.open = 'squad';
+    generation++;
+    deps.slot.open = null;
+    generation++;
+    chunk.resolve({});
+    await done;
+    expect(opens).not.toHaveBeenCalled();
+  });
+
+  it('a modal transition suppresses a late error and still allows a retry', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = { ...deps, generation: () => generation };
+    const chunk = deferred<object>();
+    const failed = vi.fn();
+    const opens = vi.fn();
+    const load = vi.fn().mockReturnValueOnce(chunk.promise).mockResolvedValueOnce({});
+    const open = lazyOpener(load, opens, generationDeps, failed);
+    const done = open();
+    generation++; // A dialog opened and closed over the unchanged screen.
+    chunk.reject(new Error('offline'));
+    await done;
+    expect(failed).not.toHaveBeenCalled();
+    await open();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(opens).toHaveBeenCalledOnce();
+  });
+
+  it('keeps ownership after showing its own placeholder and opens when the chunk arrives', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = {
+      ...deps,
+      generation: () => generation,
+      loading: () => {
+        deps.loadings++;
+        deps.slot.open = 'loading';
+        generation++; // The placeholder changes the screen generation itself.
+        return deps.slot.open;
+      },
+    };
+    const chunk = deferred<object>();
+    const opens = vi.fn();
+    const open = lazyOpener(() => chunk.promise, opens, generationDeps);
+    const done = open();
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    chunk.resolve({});
+    await done;
+    expect(deps.loadings).toBe(1);
+    expect(opens).toHaveBeenCalledOnce();
+  });
+
+  it('an older failure cannot report over a newer navigation, and retry still works', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = { ...deps, generation: () => generation };
+    const chunk = deferred<object>();
+    const failed = vi.fn();
+    const load = vi.fn().mockReturnValueOnce(chunk.promise).mockResolvedValueOnce({});
+    const open = lazyOpener(load, vi.fn(), generationDeps, failed);
+    const old = open();
+    deps.slot.open = 'squad';
+    generation++;
+    chunk.reject(new Error('offline'));
+    await old;
+    expect(failed).not.toHaveBeenCalled();
+    await open();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });
 
 // ── The real chunks ──────────────────────────────────────────────────────────
@@ -161,8 +253,43 @@ function stubSlotDocument(): SlotNode {
 
 describe('the lazy screens resolve and render (#400)', () => {
   afterEach(() => {
+    closeModal();
     closeScreen();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([true, false])('removes only its stale placeholder after a dialog opens (success=%s)', async (succeeds) => {
+    vi.useFakeTimers();
+    stubSlotDocument();
+    let generation = 0;
+    const offDialog = onDialogChange(() => { generation++; });
+    const deps = screenDeps('Guide', { key: 'help', generation: () => generation });
+    const chunk = deferred<object>();
+    const load = vi.fn().mockReturnValueOnce(chunk.promise).mockResolvedValueOnce({});
+    const failed = vi.fn();
+    const opened = vi.fn();
+    const open = lazyOpener(load, opened, deps, failed);
+    const done = open();
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    expect(activeScreen()?.querySelector('[data-lazy-loading="help"]')).not.toBeNull();
+    const retryWhileLoading = open();
+
+    openModal(el('div'), { region: true });
+    expect(dialogOpen()).toBe(true);
+    if (succeeds) chunk.resolve({});
+    else chunk.reject(new Error('offline'));
+    await Promise.all([done, retryWhileLoading]);
+
+    expect(activeScreen()).toBeNull();
+    expect(dialogOpen()).toBe(true);
+    expect(failed).not.toHaveBeenCalled();
+
+    closeModal();
+    await open();
+    expect(opened).toHaveBeenCalledOnce();
+    expect(dialogOpen()).toBe(false);
+    offDialog();
   });
 
   it('the Guide: its chunk loads through the opener and its sheet opens, keyed help', async () => {

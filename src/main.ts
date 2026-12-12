@@ -72,6 +72,7 @@ import { openFixturesScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
+import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
 import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
@@ -347,7 +348,6 @@ async function boot(): Promise<void> {
     commitUndo();
     askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
-  const runwayWeeks = (s: GameState): number | null => financeSummary(s).runwayWeeks;
   const hud = createHud({
     onChooseLeague,
     onAdvanceWeek: advanceOneWeek,
@@ -477,10 +477,23 @@ async function boot(): Promise<void> {
   // Kit designer (#79), behind the cosmetic-kits flag.
   if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
   // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+  let guideAttempts = 0;
+  const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
+    if (guideAttempts++ > 0) {
+      // WebKit caches a failed module import for this document. Vite's preload
+      // link names the hashed chunk. Retry only that sibling on a fresh URL.
+      const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
+      const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+      const chunk = Array.from(links).find(({ href }) =>
+        href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
+      if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+    }
+    return import('./ui/guide/guide');
+  };
   const openGuide = lazyOpener(
-    () => import('./ui/guide/guide'),
+    loadGuide,
     (m) => void m.openGuideScreen(),
-    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal' }),
+    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
     () => {
       closeLoading('help');
       bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
