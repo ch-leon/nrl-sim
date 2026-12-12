@@ -31,6 +31,11 @@ export function saveMetaKey(slot: number): string {
   return `${SAVE_META_PREFIX}${slot}`;
 }
 
+/** Device-local progress counters; never exported in a career or sent to PostHog. */
+export function coachMilestonesKey(slot: number): string {
+  return `nrl-sim-coach-milestones-${slot}`;
+}
+
 export function liveMatchKey(slot: number): string {
   return `${LIVE_MATCH_PREFIX}${slot}`;
 }
