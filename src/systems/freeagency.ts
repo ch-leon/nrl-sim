@@ -126,22 +126,10 @@ export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Pla
   return level > 0 ? `one year's wage, Scout Office −${level * 10}%` : "one year's wage";
 }
 
-/**
- * Sign the free agent with `playerId` into the squad. Needs the cash for the
- * fee and room under this season's cap, and applies both or neither. The deal
- * covers the rest of this season at the annual salary. Nothing mutates on
- * failure.
- *
- * Reasons: 'not-found', 'squad-full', 'over-cap', 'insufficient-funds'.
- * On success emits 'player:signed' and a 'ui:notify' success, unless
- * `opts.toast` is false (the Recruit screen and the player page show the Undo
- * toast instead, #370). With `opts.intoLineup` (the coach's own tap, #416) a
- * man who out-rates a starter goes into the nine and `placed` says where;
- * without it (the soak, tests) the lineup is left alone.
- */
-export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean } = {}): SignResult {
-  if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing the squad.'};
-  const s = state;
+/** Pure signing candidate, shared by the Recruit screen and a confirmed
+ * Junior Scholarship. The full salary and the normal fee are always checked. */
+export function signedState(s: GameState, playerId: string, intoLineup = false):
+  { state: GameState; signed: Player; fee: number; placed?: SigningPlacement } | SignResult {
   const clock = careerActionClock(s);
   const agent = s.freeAgents.find((p) => p.id === playerId);
   if (!agent) return { ok: false, reason: 'not-found', message: 'That player is no longer available.' };
@@ -164,9 +152,32 @@ export function signPlayer(state: GameState, playerId: string, opts: { toast?: b
   const { junior: _junior, departed: _departed, ...rest } = agent;
   const signed = openClubSpell(signForRestOfSeason({ ...installPlayerHistory(rest, 'unsigned', clock), joinedSeason: clock.season }, clock.season, clock.week, clock.duration), s.clubId, clock, 'signing', fee);
   const squad = [...s.squad, signed];
-  const placed = opts.intoLineup ? placeSigning(s.lineup, squad, signed, awayPlayerIds(s)) : undefined;
+  const placed = intoLineup ? placeSigning(s.lineup, squad, signed, awayPlayerIds(s)) : undefined;
   const next = reconcileShortlist(bookPlayerMovement({ ...s, freeAgents: s.freeAgents.filter(p => p.id !== playerId), squad,
     ...(placed ? { lineup: placed.lineup } : {}) }, -fee, 'transfers', clock));
+  return { state: next, signed, fee, ...(placed ? { placed } : {}) };
+}
+
+/**
+ * Sign the free agent with `playerId` into the squad. Needs the cash for the
+ * fee and room under this season's cap, and applies both or neither. The deal
+ * covers the rest of this season at the annual salary. Nothing mutates on
+ * failure.
+ *
+ * Reasons: 'not-found', 'squad-full', 'over-cap', 'insufficient-funds'.
+ * On success emits 'player:signed' and a 'ui:notify' success, unless
+ * `opts.toast` is false (the Recruit screen and the player page show the Undo
+ * toast instead, #370). With `opts.intoLineup` (the coach's own tap, #416) a
+ * man who out-rates a starter goes into the nine and `placed` says where;
+ * without it (the soak, tests) the lineup is left alone.
+ */
+export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean } = {}): SignResult {
+  if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing the squad.'};
+  const result = signedState(state, playerId, opts.intoLineup);
+  if (!('state' in result)) return result;
+  const { state: next, signed, placed, fee } = result;
+  const { squad } = next;
+  const clock = careerActionClock(state);
   setState({ freeAgents: next.freeAgents, squad, money: next.money, finance: next.finance, playerPopulation: next.playerPopulation,
     ...(placed ? { lineup: placed.lineup } : {}) });
   bus.emit('money:changed', { delta: -fee, reason: `sign:${playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
