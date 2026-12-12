@@ -53,10 +53,12 @@ function installBrowserBack(): void {
   // Back lands on the original entry. A fresh push there replaces the forward
   // entry, so even nested dialogs and repeated visits cost just one slot.
   const sentinel = () => history.state?.nrlBack === true;
+  let armed = sentinel();
   let retiring = false;
   const reconcile = () => {
     if (retiring) return;
     if (topAction()) {
+      armed = true;
       if (!sentinel()) history.pushState({ nrlBack: true }, '');
     } else if (sentinel()) {
       retiring = true;
@@ -65,19 +67,21 @@ function installBrowserBack(): void {
   };
   window.addEventListener('popstate', () => {
     // A tap on Close already did the work. A new sheet may have opened since.
-    if (!retiring && !sentinel()) closeTopMost();
+    const popped = armed && !sentinel();
+    armed = sentinel();
+    if (!retiring && popped && !closeTopMost()) {
+      // Back from a reloaded title with no layer to close. Continue past the
+      // original game entry to the page the player came from.
+      history.back();
+      return;
+    }
     retiring = false;
     reconcile();
   });
-  // Reloading over a sheet restores its entry before the new title has loaded.
-  // Let WebKit finish that navigation before retiring the orphaned entry.
-  const start = () => {
-    sync = reconcile;
-    reconcile();
-  };
-  if (sentinel() && document.readyState !== 'complete') {
-    window.addEventListener('pageshow', () => setTimeout(start, 0), { once: true });
-  } else start();
+  // A reload can restore the sentinel. Reuse it on the next open instead of
+  // starting a second navigation while WebKit is restoring the page.
+  sync = reconcile;
+  if (topAction()) reconcile();
 }
 
 export function installBack(): void {
