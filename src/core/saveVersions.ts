@@ -39,3 +39,6 @@ export const FIXED_GROUNDS_SAVE_VERSION = 61;
 
 /** First save format for head-to-head individual challenge rules. */
 export const HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION = 62;
+
+/** First save format with the separate club decision mini missions (#1353). */
+export const MINI_MISSIONS_SAVE_VERSION = 63;

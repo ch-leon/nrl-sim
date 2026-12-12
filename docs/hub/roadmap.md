@@ -1,11 +1,13 @@
 # Roadmap
 
-Last updated: 2026-12-03
+Last updated: 2026-12-12
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
+
+- **[Club mini missions](../specs/club-mini-missions.md).** The save format is in place ([#1353](https://github.com/ch-leon/nrl-sim/issues/1353)). Recording settled team sheets and progress comes next ([#1355](https://github.com/ch-leon/nrl-sim/issues/1355)). The first planned story asks the coach to start a youngster three times in four games.
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
