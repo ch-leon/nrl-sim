@@ -480,7 +480,7 @@ async function boot(): Promise<void> {
   const openGuide = lazyOpener(
     () => import('./ui/guide/guide'),
     (m) => void m.openGuideScreen(),
-    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal' }),
+    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
     () => {
       closeLoading('help');
       bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });

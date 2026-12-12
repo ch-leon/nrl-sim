@@ -233,6 +233,19 @@ import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialo
 describe('the tabs stay put when one opens (#607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
   afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
+  it('counts Club and Office taps even when the grounds are already visible', () => {
+    const nav = createNav();
+    nav.registerScreen('help', 'Guide', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const before = nav.generation();
+    body.querySelector('[data-screen="office"]')!.click();
+    const office = nav.generation();
+    expect(office).toBeGreaterThan(before);
+    body.querySelector('[data-screen="club"]')!.click();
+    expect(nav.generation()).toBeGreaterThan(office);
+    nav.destroy();
+  });
+
   it("every tab but CLUB has ▴'s room from the start; ▴ itself is in the open tab's label only", () => {
     const nav = createNav();
     nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));

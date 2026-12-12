@@ -83,6 +83,8 @@ export interface Nav {
   /** Open directly, bypassing Office locks (the HUD, tutorial and warning links). */
   open(id: string): void;
   destroy(): void;
+  /** Monotonic count of screen navigation changes. */
+  generation(): number;
 }
 
 /** What the dock tells its owner. */
@@ -253,9 +255,11 @@ export function createNav(opts: NavOptions = {}): Nav {
   const counts = new Map<string, number>();
   // A dot's read-out label by screen id (#369); absent means no dot.
   const dots = new Map<string, string>();
+  let generation = 0;
 
   // CLUB: home, the grounds with nothing over them. Tapping it closes whatever sheet is up.
   const club = tabButton('Club', () => {
+    generation++; // Club and Office can be picked without changing the screen slot.
     setSheet(false);
     if (screenKey() !== HOME_ID) closeScreen();
     tray?.refresh();
@@ -276,6 +280,7 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   // Office over the grounds: one sheet at a time, so an open screen closes first.
   const more = tabButton(OFFICE_LABEL, () => {
+    generation++;
     if (!sheet.hidden) return setSheet(false);
     closeModal(); // a dialog left open (a decision) would sit over the tiles
     closeScreen();
@@ -468,6 +473,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   mount(dim);
   mount(sheet);
   const offScreen = onScreenChange((key) => {
+    generation++;
     setSheet(false);
     mark(key);
   });
@@ -485,6 +491,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     setBadge,
     setDot,
     open: (id) => pick(id, false),
+    generation: () => generation,
     destroy() {
       offScreen();
       tray?.destroy();

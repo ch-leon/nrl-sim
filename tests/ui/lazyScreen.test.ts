@@ -131,6 +131,55 @@ describe('lazyOpener', () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect(opens).toBe(1);
   });
+
+  it('navigation before and after the delay suppresses the placeholder and late open', async () => {
+    const deps = fakeDeps();
+    const chunk = deferred<object>();
+    const opens = vi.fn();
+    const open = lazyOpener(() => chunk.promise, opens, deps);
+    const done = open();
+    deps.slot.open = 'squad';
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    chunk.resolve({});
+    await done;
+    expect(deps.loadings).toBe(0);
+    expect(opens).not.toHaveBeenCalled();
+  });
+
+  it('leaving and returning to the same screen invalidates the pending open', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = { ...deps, generation: () => generation };
+    const chunk = deferred<object>();
+    const opens = vi.fn();
+    const open = lazyOpener(() => chunk.promise, opens, generationDeps);
+    const done = open();
+    deps.slot.open = 'squad';
+    generation++;
+    deps.slot.open = null;
+    generation++;
+    chunk.resolve({});
+    await done;
+    expect(opens).not.toHaveBeenCalled();
+  });
+
+  it('an older failure cannot report over a newer navigation, and retry still works', async () => {
+    const deps = fakeDeps();
+    let generation = 0;
+    const generationDeps = { ...deps, generation: () => generation };
+    const chunk = deferred<object>();
+    const failed = vi.fn();
+    const load = vi.fn().mockReturnValueOnce(chunk.promise).mockResolvedValueOnce({});
+    const open = lazyOpener(load, vi.fn(), generationDeps, failed);
+    const old = open();
+    deps.slot.open = 'squad';
+    generation++;
+    chunk.reject(new Error('offline'));
+    await old;
+    expect(failed).not.toHaveBeenCalled();
+    await open();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });
 
 // ── The real chunks ──────────────────────────────────────────────────────────
