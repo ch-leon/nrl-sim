@@ -1003,7 +1003,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       veteranRow.appendChild(veteran);
       const veteranLabel = mk('span', '');
       veteranRow.appendChild(veteranLabel);
-      foot.appendChild(veteranRow);
+      if (!run) foot.appendChild(veteranRow);
       // Card week (#846): a Labs test, offered on a League career only while its switch is on.
       const cardWeek = mk('input', '');
       cardWeek.type = 'checkbox';
@@ -1098,7 +1098,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         refreshVeteranLabel();
       });
       const refreshCardWeek = (): void => {
-        if (experimentOn('card-week')) {
+        if (!run && experimentOn('card-week')) {
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
@@ -1218,7 +1218,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME });
       };
-      const start = mkButton('Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
+      const start = mkButton(run ? 'See my grounds ▸' : 'Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
         if (!namesOk()) return;
         const {raw, result} = capturePlayerSlot(s.slot);
@@ -1251,6 +1251,10 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const { summaries } = inspection;
       if (error) showSlots(error, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
+      else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
+        history.replaceState(null, '', location.pathname + location.search);
+        showPrologue(summaries);
+      }
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
