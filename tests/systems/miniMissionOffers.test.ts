@@ -14,6 +14,10 @@ import { agePlayerPopulation } from '../../src/systems/aging';
 import { expirePlayerDeals } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
+import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
+import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
+import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
+import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
 import { writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { captureMissionPreview, confirmMission } from '../../src/systems/missionCommit';
 import { captureMiniMissionPreview, captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
@@ -501,6 +505,55 @@ describe('one candidate snapshot', () => {
     expect(confirmMiniMission(revised).ok).toBe(false);
     expect(getState().miniMissions.active).toBeNull();
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
+  });
+
+  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed start', async kind => {
+    // Test-only story terms allow an early draw before either registration deadline.
+    const s = await offered('unhappyTalk',kind === 'camp' ? 3 : 4);
+    const participantId = s.squad[1].id;
+    const other = s.squad[0].id;
+    const week = s.week + 1;
+    const eventId = invitation(s).terms.eventId;
+    const before = capture();
+    expect(before.dates.some(d => d.week === week)).toBe(true);
+    function book(state: GameState, id: string, cancel = false) {
+      const action = cancel ? {kind:'cancel' as const} : {kind:'book' as const,participantId:id,focus:null};
+      if (kind === 'challenge') return changeChallenge(state,'showground',action);
+      const camp = currentSkillsCamp(state)!;
+      return changeCampBooking(state,camp.id,camp.revision,action);
+    }
+    const reserved = book(s,participantId);
+    if (!reserved.ok) throw Error(reserved.message);
+    const conflict = previewMiniMission(reserved.state,eventId);
+    expect(conflict).toMatchObject({ok:false,reason:'unavailable',message:expect.stringContaining('Week '+week)});
+    expect(reserved.state.eventDeck.pending).toEqual(s.eventDeck.pending);
+    const cancelled = book(reserved.state,participantId,true);
+    if (!cancelled.ok) throw Error(cancelled.message);
+    expect(previewMiniMission(cancelled.state,eventId).ok).toBe(true);
+    const free = book(s,other);
+    if (!free.ok) throw Error(free.message);
+    expect(previewMiniMission(free.state,eventId).ok).toBe(true);
+
+    expect(confirmMiniMission(before).ok).toBe(true);
+    const active = getState();
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Give me three games.*Week [56]/)};
+    expect(book(active,participantId)).toMatchObject(refusal);
+    if (kind === 'camp') {
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Give me three games/);
+      expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
+    } else {
+      expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
+      expect(captureChallengeAction('showground',{kind:'book',participantId})).toMatchObject(refusal);
+    }
+    expect(book(active,other).ok).toBe(true);
+    // A cancelled League game leaves no commitment on that date.
+    const paused = clone(active);
+    regularMiniMissionGames(paused).find(f => f.slot === week)!.status = 'cancelled';
+    expect(projectCampDeparture(paused,{participantId},week).reason).toBeNull();
+    // A conflict rules out only the story. The ordinary decision still works.
+    setState(reserved.state);
+    expect(chooseEvent(eventId,1)).toBe(true);
+    expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
   });
 
   it('blocks a new away job only for a required player on a projected date', async () => {

@@ -5,12 +5,13 @@ import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
 import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { currentIndividualChallenge } from '../../src/systems/individualChallenges';
+import { challengeEntryPreview, currentIndividualChallenge } from '../../src/systems/individualChallenges';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { effectiveRating } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { miniMissionBooking } from '../../src/systems/miniMissions/settle';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
@@ -232,18 +233,48 @@ it('logs a quiet date without spending a start and preserves the opponent on a d
   ]});
 });
 
+async function showground(action: 'start' | 'finish' | {participantId:string}) {
+  const pick = captureChallengeAction('showground',typeof action === 'string' ? {kind:action} : {kind:'book',...action});
+  if (!pick.ok) throw Error(pick.message);
+  const result = await confirmChallengeAction(pick.selection);
+  if (!result.ok) throw Error(result.message);
+}
+
+it('protects the Week 14 start from a new Invitational booking after a Showground win', async () => {
+  const opening = await draw(151,5);
+  const winner = opening.squad.find(p => p.name === 'Kane Ashgrove')!;
+  await showground({participantId:winner.id});
+  playSlot();
+  await showground('start');
+  await showground('finish');
+  while (getState().week < 9) playSlot();
+  expect(currentIndividualChallenge(getState(),'showground')!.contest!.progress.result).toBe('won');
+  accept();
+  playSlot();
+  playSlot();
+  start(ezra().id);
+  playSlot();
+  playSlot();
+  const s = reload();
+  expect(s.week).toBe(13);
+  expect(active()).toMatchObject({earned:2,remaining:1});
+  const participantId = ezra().id;
+  expect(miniMissionBooking(s,participantId,[14])).toEqual({title:'Give me three games',week:14});
+  const blocked = {ok:false,reason:'ineligible',message:expect.stringMatching(/Give me three games.*Week 14/)};
+  expect(challengeEntryPreview(s,'invitational',participantId)).toMatchObject(blocked);
+  expect(captureChallengeAction('invitational',{kind:'book',participantId})).toMatchObject(blocked);
+  expect(challengeEntryPreview(s,'invitational',winner.id).ok).toBe(true);
+  expect(getState()).toBe(s);
+  playSlot();
+  playSlot();
+  expect(reload().miniMissions.discoveries?.[0]).toMatchObject({playerId:participantId,week:14});
+});
 
 describe('development receipts before a discovery', () => {
   it.each(['camp','challenge'] as const)('replays an earlier auto-spent %s award with its original ceilings', async kind => {
     await draw(151,4);
     setSpendPointsMyself(false);
     const participantId = ezra().id;
-    const challenge = async (action: 'book' | 'start' | 'finish') => {
-      const pick = captureChallengeAction('showground',action === 'book' ? {kind:'book',participantId} : {kind:action});
-      if (!pick.ok) throw Error(pick.message);
-      const result = await confirmChallengeAction(pick.selection);
-      if (!result.ok) throw Error(result.message);
-    };
     if (kind === 'camp') {
       const camp = currentSkillsCamp(getState())!;
       const booked = changeCampBooking(getState(),camp.id,camp.revision,{kind:'book',participantId,focus:'balanced'});
@@ -251,11 +282,11 @@ describe('development receipts before a discovery', () => {
       setState(booked.state);
     }
     playSlot();
-    if (kind === 'challenge') await challenge('book');
+    if (kind === 'challenge') await showground({participantId});
     playSlot();
     if (kind === 'challenge') {
-      await challenge('start');
-      await challenge('finish');
+      await showground('start');
+      await showground('finish');
       playSlot();
     }
     const receipt = (s:GameState) => kind === 'camp' ? currentSkillsCamp(s)!.award! : currentIndividualChallenge(s,'showground')!.award!.xp;

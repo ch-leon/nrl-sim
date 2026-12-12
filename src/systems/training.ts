@@ -11,7 +11,7 @@ import { currentDecree } from './cardBonuses';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { clubLoopOn } from './clubLoop';
 import { wornGear } from './gear';
-import { awayPlayerIds } from './playerAssignments';
+import { awayPlayerIds } from './playerAvailability';
 import { bus } from '../core/events';
 import { getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';

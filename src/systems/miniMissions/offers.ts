@@ -5,7 +5,6 @@ import {
   MINI_MISSIONS, MINI_MISSION_OFFER_LIMIT, miniMissionRunKey, type MiniMissionDraw,
   type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
-import { isMissionReservationId } from '../../data/missions';
 import { traitLevel } from '../../data/traits';
 import { makeRng } from '../../utils/rng';
 import { rivalStars } from '../events';
@@ -44,13 +43,12 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
   if (terms.cost > 0 && s.money < terms.cost) return 'The club cannot afford this commitment.';
   const required = requiredMiniMissionPeople(terms);
   const bookings = clubReservations(s);
-  const trip = bookings.find(r => isMissionReservationId(r.id));
   const immediate = terms.kind === 'specialistCoach' || terms.kind === 'missedCurfew' || terms.kind === 'preseasonCamp';
   for (const [index, who] of terms.people.entries()) {
     const player = miniMissionRoster(s, terms, index)?.find(p => p.id === who.id);
     if (!player || player.departed || player.junior) return `${who.name} is no longer available.`;
-    if (required.includes(who) && (!isFieldable(player) || bookings.some(r =>
-      r.playerId === who.id && (r !== trip || immediate) && reservationCovers(r, fromWeek)))) return `${who.name} is unavailable.`;
+    if (required.includes(who) && (!isFieldable(player) || immediate && bookings.some(r =>
+      r.playerId === who.id && reservationCovers(r, fromWeek)))) return `${who.name} is unavailable.`;
   }
   const problem = variant.problem(s, terms, fromWeek);
   if (problem) return problem;
@@ -62,11 +60,13 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
   }
   const run: MiniMissionRun = { terms, acceptedAt: s.competitions!.calendar!.elapsedIntervals + fromWeek - s.week,
     phase: 'active', won: 0, used: 0, log: [] };
-  // Check the same dates as a coach who starts the story first. Including
-  // the job in the projection would silently postpone a conflicting step.
-  const dates = miniMissionDates(roster, run, fromWeek, undefined, bookings.filter(r => r !== trip));
-  const clash = trip && miniMissionBookedDate(run, dates, trip.playerId, week => reservationCovers(trip, week));
-  if (clash) return `${trip.title} clashes with this commitment in Week ${clash.week}.`;
+  // Project as if the coach started the story first. Counting a camp,
+  // contest or away job as an absence here would hide a double booking.
+  const dates = miniMissionDates(roster, run, fromWeek, undefined, []);
+  for (const booking of bookings) {
+    const clash = miniMissionBookedDate(run, dates, booking.playerId, week => reservationCovers(booking, week));
+    if (clash) return `${booking.title} clashes with this commitment in Week ${clash.week}.`;
+  }
   if (dates.length < MINI_MISSIONS[terms.kind].goals.length) return 'Too few eligible dates remain this season.';
   return { run, dates };
 }

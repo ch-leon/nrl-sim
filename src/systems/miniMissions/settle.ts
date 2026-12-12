@@ -104,7 +104,7 @@ export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, from
 /** A job can use a bye or somebody else's week. A named partner is needed
  * only for the lesson, vote or shift that actually calls for that player. */
 export function miniMissionBooking(s: GameState, playerId: string, weeks: readonly number[]) {
-  const run = s.miniMissions.active;
+  const run = s.miniMissions?.active;
   if (!run || !requiredMiniMissionPeople(run.terms, run.won, run.used).some(p => p.id === playerId)) return;
   const date = miniMissionBookedDate(run, miniMissionDates(s, run), playerId, week => weeks.includes(week));
   return date ? { title: MINI_MISSIONS[run.terms.kind].title, week: date.week } : undefined;
