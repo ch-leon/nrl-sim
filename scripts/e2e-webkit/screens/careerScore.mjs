@@ -34,7 +34,7 @@ export async function checkCareerScore(page, source, shot, quit) {
   const result = page.locator('[data-career-result]');
   await result.waitFor();
   const text = await result.innerText();
-  assert(['Career score 9740', '4 seasons', 'Honours +30', 'Normal +10'].every(part => text.includes(part)), text);
+  assert(['Career score 11,300', 'Won 2–0 against', 'Season 4, Week 3', 'Sweep +50', 'Honours +150', 'Normal +100'].every(part => text.includes(part)), text);
   // Measure settled: mid pop-in the scaled modal reports its 44px buttons as about 43.6px.
   await result.evaluate(card => {
     const running = [];
@@ -54,11 +54,11 @@ export async function checkCareerScore(page, source, shot, quit) {
     await page.reload();
   }
   const slot = page.locator('[data-nrl-slot-1]');
-  assert((await slot.innerText()).includes('Score 9740'), 'Slot lost its score');
+  assert((await slot.innerText()).includes('Score 11,300'), 'Slot lost its score');
   await resume();
   assert(!(await result.count()), 'Reload repeated the celebration');
   await openNav(page, 'history');
   await page.getByRole('button', { name: 'Trophies', exact: true }).tap();
-  assert((await page.locator('[data-champions-series-banner="4"]').innerText()).includes('Career score 9740'),
+  assert((await page.locator('[data-champions-series-banner="4"]').innerText()).includes('Career score 11,300'),
     'History lost its score');
 }

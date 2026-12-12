@@ -1,7 +1,6 @@
 import { bus } from '../core/events';
 import { advanceInProgress } from '../core/advance';
 import { getState, stateInstallation } from '../core/state';
-import { careerScore } from '../systems/careerScore';
 import { gearDef } from '../data/gear';
 import { animateCardUi, cardMotionAvailable } from './cardMotion';
 import { gearIcon } from './clubLoop';
@@ -62,8 +61,10 @@ export function initCareerCelebration(): () => void {
     whenNoMatch(() => {
       const state = getState();
       if (installation !== stateInstallation() || state.careerCompletion !== completion) return;
-      const result = careerScore(state, completion.season);
+      const result = completion;
+      const rival = state.league.clubs.find(club => club.id === result.rivalId)?.name ?? result.rivalId;
       const difficulty = result.difficulty[0].toUpperCase() + result.difficulty.slice(1);
+      const points = (value: number) => value.toLocaleString('en-AU');
       const keep = button('Keep playing', closeModal, { class: 'nrl-btn-primary' });
       const quit = button('Back to title', () => {
         closeModal();
@@ -74,8 +75,9 @@ export function initCareerCelebration(): () => void {
         el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '', 'aria-hidden': 'true' } }),
         el('p', { class: 'nrl-season-moment-kicker', text: 'Champions Series winners' }),
         el('h2', { text: 'Career complete!', attrs: { id: 'career-title' } }),
-        el('strong', { text: `Career score ${completion.score}` }),
-        el('p', { text: `${result.seasons} seasons · ${result.base} points` }),
+        el('p', { text: `Won 2–${result.seriesLosses} against ${rival} · Season ${result.season}, Week ${result.week}` }),
+        el('strong', { text: `Career score ${points(result.score)}` }),
+        el('p', { text: `Season score ${points(result.base)} · Sweep +${result.sweep}` }),
         el('p', { text: `Honours +${result.honours} · ${difficulty} +${result.bonus}` }),
         el('div', { class: 'nrl-career-honours' },
           el('span', { text: `New league titles ${result.titles}` }),

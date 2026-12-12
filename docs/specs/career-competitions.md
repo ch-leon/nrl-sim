@@ -332,9 +332,24 @@ After the normal rollover, play Game 1 at home in Week 1, Game 2 away in Week 3 
 
 Played Games 1 and 2 earn the normal trial payment for both clubs, in Weeks 1 and 4 respectively. Game 2's kickoff promise and result persist while payment is deferred to Week 4 settlement. The decider pays zero, adds no match XP and leaves the usual injury rules in play. Forfeits and cancellations pay zero. The title adds the Champions Series banner in History. The result is available immediately from the Series instance and remains in Season Review after old fixtures are pruned. There is no additional cash, reputation, capacity or recruitment award.
 
-The second win locks in the [career score](https://github.com/ch-leon/nrl-sim/issues/823) with that week's settlement. Count the current preseason as season N. Start with 10,000 − 100 × (N − 1), with no floor so long careers stay distinct. Add 10 per new highest league title and 5 per Open Cup, Break the Line or Invitational win in earlier seasons, capped at 60 combined. Easy adds 0, Normal 10 and Hard 20. A four-season climb with three league titles on Normal scores 9,740.
+### Career completion and score
 
-Show the breakdown once after the match. Keep playing resumes the ordinary calendar and board rules. Back to title saves and exits. Further wins add banners while History and the slot retain the original score. Losing leaves the club free to qualify again. Saves before v63 start without a score, even if a past Series was won.
+Approved 12 December 2026 in [#823](https://github.com/ch-leon/nrl-sim/issues/823). The first official Series win completes the scored career. Save the opponent, Series result, season, week and score breakdown in the same verified write as the winning week's settlement. Show the result once after full time and stop a multi-week advance at that week. The earliest finish is Season 4, Week 3. A Series loss leaves the club free to qualify again.
+
+| Component | Points |
+| --- | ---: |
+| Season 5 par | 10,000 |
+| Per season earlier or later | +1,000 or −1,000 |
+| 2–0 sweep | +50 |
+| Each finals title at a new highest league | +50, up to +150 |
+| First Open Cup win | +100 |
+| First Break the Line win | +50 |
+| First Invitational win | +100 |
+| Starting difficulty | Easy +0, Normal +100, Hard +200 |
+
+Bonuses total at most 650 points, so an earlier season always scores higher. League titles and optional honours use saved evidence from seasons before the finish. Repeat and lower-league titles still appear in History. The time score has no floor. A Season 4 sweep on Normal with three league titles and no optional honours scores 11,300.
+
+Keep Playing resumes the ordinary career in Week 4 after a sweep or Week 5 after a decider. Game 2's existing Week 4 payment remains due after a sweep. Back to Title returns to the same slot and saved score. History and the save-slot card show the first score even after more titles or a later sacking. Recruitment, trial payouts and board rules follow their existing contracts. Save v63 backfills the earliest official Series win from validated older saves. It shows the migrated score in History and on the slot without reopening the celebration.
 
 The first cut retains existing Nines lineup/injury rules. Reject ineligible
 rosters before match construction; do not use the cheap rival generator to

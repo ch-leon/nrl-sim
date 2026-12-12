@@ -34,6 +34,7 @@ import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules'
 import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
+import { backfillCareerCompletion } from '../systems/careerScore';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
@@ -680,8 +681,10 @@ function migrateChecked(raw: unknown): MigrateResult {
     const problem = leagueCareerStateProblem(state);
     // #837: a trip answered at the league choice. Kept only if the repaired career passes every check.
     const trip = problem ? repairClosedSeasonTrip(state) : null;
-    const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
-      ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
+    const finishLoading = (loaded: GameState): GameState => {
+      if (loaded.cardWeek) return { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) };
+      return version < CAREER_SCORE_SAVE_VERSION ? backfillCareerCompletion(loaded) : loaded;
+    };
     const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
     // Check the declared format before allowing the fields introduced by these migrations.
     // The trip repair can make a previous save valid in its original format.
@@ -696,10 +699,10 @@ function migrateChecked(raw: unknown): MigrateResult {
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
     }
-    if (repairedTrip) return { ok: true, outcome: 'repaired', state: identifyOffers(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
+    if (repairedTrip) return { ok: true, outcome: 'repaired', state: finishLoading(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
     return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
       reason: 'corrupt', message: problem.message }
-      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: identifyOffers(state), repairs };
+      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: finishLoading(state), repairs };
   }
   const inputProblem = validateInput(cur, version);
   if (inputProblem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: inputProblem };

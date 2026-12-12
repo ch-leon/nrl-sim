@@ -297,7 +297,7 @@ function buildTrophies(state: GameState): HTMLElement {
       return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },
         el('h2', { text: `${CHAMPIONS_SERIES_NAME} winners` }),
         ...(state.careerCompletion?.season === season
-          ? [el('strong', { text: `Career score ${state.careerCompletion.score}` })] : []),
+          ? [el('strong', { text: `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` })] : []),
         el('p', { text: `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}` }));
     }),
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },

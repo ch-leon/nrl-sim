@@ -126,7 +126,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   } else if (run.stop.kind === 'demo') {
     const { season, week } = getState();
     bus.emit('commercial:demoEnded', { season, week });
-  } else {
+  } else if (run.stop.kind !== 'career-complete') {
     const weeks = run.weeksPlayed === 1 ? '1 week' : `${run.weeksPlayed} weeks`;
     bus.emit('ui:notify', {
       text: `Stopped after ${weeks}: ${run.stop.text}`,
@@ -219,6 +219,8 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       if (pending) return {weeksPlayed, stop: {kind: 'stopped', text:pending}};
 
       const after = getState();
+      if (after.careerCompletion && !before.careerCompletion)
+        return {weeksPlayed, stop: {kind: 'career-complete', text: 'Champions Series won.'}};
       const nextDecision = challengeAdvanceProblem(after);
       if (nextDecision) return {weeksPlayed,stop:{kind:'challenge-decision',text:nextDecision}};
       if (after.sacked) return { weeksPlayed, stop: { kind: 'target', text: 'The board has sacked you.' } };

@@ -1,5 +1,5 @@
 import { bus } from '../../src/core/events';
-import { getSlotSummaries, importSave } from '../../src/core/save';
+import { getSlotSummaries, importSave, loadSlot } from '../../src/core/save';
 import { SAVE_VERSION, type GameState } from '../../src/core/state';
 import { describe, expect, it } from 'vitest';
 import { generateLeagueCareerUIFixtures, runLeagueCareerQA } from '../../src/qa/leagueCareer';
@@ -51,10 +51,15 @@ it('creates normal annual UI saves for earned access, staying, moving down and r
 it('settles and reloads both a sweep and a 2–1 Champions Series on the standard calendar', async () => {
   const snapshots = new Map<string, GameState>();
   const completions: GameState['careerCompletion'][] = [];
+  const savedCompletions: GameState['careerCompletion'][] = [];
   const result = await generateLeagueCareerUIFixtures({
     pack: 'au', seed: 573, seasons: 5, titleRewards: true, snapshot: (name, state) => {
-      if (name === 'initial-gate') bus.on('career:completed', result => completions.push(result));
-      if (name === 'season-6-accepted') expect(getSlotSummaries()[0]?.careerScore).toBe(9740);
+      if (name === 'initial-gate') bus.on('career:completed', result => {
+        completions.push(result);
+        const saved = loadSlot(1);
+        savedCompletions.push(saved.status === 'ok' ? saved.state.careerCompletion : undefined);
+      });
+      if (name === 'season-6-accepted') expect(getSlotSummaries()[0]?.careerScore).toBe(11300);
       snapshots.set(name, state);
     },
   });
@@ -65,14 +70,20 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(beforeDecider.week).toBe(4);
   expect(afterDecider.week).toBe(5);
   const accepted = snapshots.get('season-6-accepted')!;
-  const completion = { season: 4, score: 9740 };
-  expect(completions).toEqual([completion]);
-  expect(snapshots.get('season-4-series-week-3')?.careerCompletion).toEqual(completion);
-  expect(accepted.careerCompletion).toEqual(completion);
+  const completion = { season: 4, week: 3, seriesLosses: 0, score: 11300 };
+  expect(completions).toEqual([expect.objectContaining(completion)]);
+  expect(savedCompletions).toEqual(completions);
+  expect(snapshots.get('season-4-series-week-3')?.careerCompletion).toMatchObject(completion);
+  expect(accepted.careerCompletion).toMatchObject(completion);
   const old = importSave(JSON.stringify({ ...accepted, version: 62, careerCompletion: undefined }));
   expect(old).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
-  expect(old.ok && old.state.careerCompletion).toBeUndefined();
-  expect(importSave(JSON.stringify({ ...accepted, careerCompletion: { ...completion, score: 1 } })).ok).toBe(false);
+  expect(old.ok && old.state.careerCompletion).toEqual(accepted.careerCompletion);
+  const activeSweep = snapshots.get('season-4-series-week-3')!;
+  const migratedSweep = importSave(JSON.stringify({ ...activeSweep, version: 62, careerCompletion: undefined }));
+  expect(migratedSweep).toMatchObject({ ok: true, state: {
+    week: 4, careerCompletion: completion, matchIncome: activeSweep.matchIncome,
+  } });
+  expect(importSave(JSON.stringify({ ...accepted, careerCompletion: { ...accepted.careerCompletion, score: 1 } })).ok).toBe(false);
   expect(accepted.history[3]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 0 });
   expect(accepted.history[4]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 1 });
   expect(accepted.competitions?.instances.every(i => i.season >= 5)).toBe(true);
@@ -86,4 +97,19 @@ it('carries a lost Champions Series into the next season without completing', as
   const continued = snapshots.get('season-5-accepted')!;
   expect(continued.history[3].league?.championsSeries).toMatchObject({ wins: 0, losses: 2 });
   expect(continued.careerCompletion).toBeUndefined();
+}, 180_000);
+
+it('stops a multi-week advance on the first 2–1 Series win and resumes at Week 5', async () => {
+  const snapshots = new Map<string, GameState>();
+  const result = await generateLeagueCareerUIFixtures({
+    pack: 'au', seed: 573, seasons: 4, titleRewards: true, firstSeriesDecider: true,
+    snapshot: (name, state) => { snapshots.set(name, state); },
+  });
+  expect(result.problems).toEqual([]);
+  const before = snapshots.get('season-4-series-week-3')!;
+  const after = snapshots.get('season-4-series-week-4')!;
+  expect(before.careerCompletion).toBeUndefined();
+  expect(after.week).toBe(5);
+  expect(after.careerCompletion).toMatchObject({ season: 4, week: 4, seriesLosses: 1, sweep: 0, score: 11250 });
+  expect(snapshots.get('season-5-accepted')!.careerCompletion).toEqual(after.careerCompletion);
 }, 180_000);

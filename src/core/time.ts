@@ -519,10 +519,20 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   // Once published, a failed storage write leaves the old checkpoint and its match together.
   interval.published = true;
   const current = (): boolean => ownsInterval(interval);
-  if (final || interval.afterSaved || verifiedCupInterval(interval)) {
+  const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
+  if (final || interval.afterSaved || completion || verifiedCupInterval(interval)) {
     try {
-      if (interval.afterSaved || verifiedCupInterval(interval)) saveSettledLeagueMatch(getState(), interval, interval.afterSaved ?? (() => {}));
-      else saveIfChanged(getState());
+      if (interval.afterSaved || completion || verifiedCupInterval(interval)) {
+        const installation = stateInstallation();
+        const afterSaved = interval.afterSaved ?? (() => {});
+        saveSettledLeagueMatch(getState(), interval, completion ? () => {
+          try { afterSaved(); }
+          finally {
+            const stillCompleted = () => stateInstallation() === installation && getState().careerCompletion === completion;
+            if (stillCompleted()) bus.emitSettled('career:completed', completion, stillCompleted);
+          }
+        } : afterSaved);
+      } else saveIfChanged(getState());
     } catch (error) {
       console.error('nrl-sim: could not persist the settled League interval', error);
     }
@@ -575,8 +585,6 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
           ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
       }
     }
-    if (!interval.source.careerCompletion && next.careerCompletion && current())
-      bus.emitSettled('career:completed', next.careerCompletion, current);
     if (minor.celebration && current()) bus.emitSettled('season:minorPremier', minor.celebration, current);
   } finally {
     if (current()) {
@@ -693,7 +701,9 @@ export function advanceWeeks(n: number): void {
     for (let i = 0; i < n; i++) {
       if (retryPendingLeagueSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
       if (demoStops()) return; // once, not once per week left (#362)
+      const before = getState();
       advanceWeek();
+      if (!before.careerCompletion && getState().careerCompletion) return;
     }
   });
 }

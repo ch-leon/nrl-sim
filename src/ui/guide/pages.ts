@@ -154,9 +154,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Career score',
         bullets: [
-          'Start with 10,000 points. Take off 100 for each season after your first, including the season you win the Series.',
-          'Add 10 for each title at a new highest league. Repeats and titles after stepping down earn no points. Add 5 per Open Cup, Break the Line or Invitational win. Honours add up to 60 points in total.',
-          'Add 0 on Easy, 10 on Normal or 20 on Hard. Your first Series win locks in the score. Keep playing to add trophies to History.',
+          'Season 5 is par at 10,000 points. Add 1,000 per season earlier or take off 1,000 per season later. A 2–0 sweep adds 50.',
+          'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup, Break the Line and Invitational wins add 100, 50 and 100 respectively.',
+          'Starting difficulty adds 0 on Easy, 100 on Normal or 200 on Hard. The first Series win locks the score in History and on your save slot.',
+          'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 trial payment is still due after a sweep. Back to Title keeps the save ready to continue.',
         ],
       },
       {

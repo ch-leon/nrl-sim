@@ -8,6 +8,7 @@ import { initialPlayerPopulation, installPlayerHistory } from '../systems/player
 import type { TeamTactics } from '../match/league/presets';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
+import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { CAREER_SCORE_SAVE_VERSION } from './saveVersions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
@@ -595,7 +596,7 @@ export interface GameState {
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];
-  careerCompletion?: { season: number; score: number };
+  careerCompletion?: CareerCompletion;
   boardPatience: number; // 0..BOARD.MAX_PATIENCE; zero = sacked (#47)
   objectives: Objective[]; // this season's board objectives (#47)
   sacked?: SackedInfo;
