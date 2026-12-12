@@ -11,7 +11,7 @@
 // slot's meta sees the queued one at once.
 
 import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
-import { metaFor, newDeviceId, parseMeta } from './meta';
+import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
 
 /** Only the subset of the Web Storage API we use; tests pass a Map-backed fake. */
@@ -185,12 +185,15 @@ export class LocalSaveStore implements SyncSaveStore {
     try { this.storage.removeItem(saveMetaKey(slot)); } catch { /* best effort */ }
   }
 
+  listing(slot: number, payload: string | null, source?: unknown): SlotListing {
+    const facts = source === undefined ? undefined : factsFromSource(source);
+    const meta = payload === null ? null : metaFor(payload, this.storedMeta(slot), this.deviceId(), facts);
+    return { slot, present: payload !== null, meta };
+  }
+
   list(): SlotListing[] {
     const out: SlotListing[] = [];
-    for (let slot = 1; slot <= this.slots; slot++) {
-      const payload = this.read(slot);
-      out.push({ slot, present: payload !== null, meta: payload === null ? null : metaFor(payload, this.storedMeta(slot), this.deviceId()) });
-    }
+    for (let slot = 1; slot <= this.slots; slot++) out.push(this.listing(slot, this.read(slot)));
     return out;
   }
 

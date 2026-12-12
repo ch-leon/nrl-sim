@@ -6,7 +6,7 @@ import { StubNode, stubDocument } from './stubDom';
 import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
-import { deleteSlot, slotKey, writeSlot } from '../../src/core/save';
+import { deleteSlot, loadCareer, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 
@@ -18,6 +18,7 @@ function classicCareer(name: string, seed: number): GameState {
 import { bus } from '../../src/core/events';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import * as board from '../../src/systems/board';
 import { __setLabs, setExperiment } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -29,6 +30,36 @@ describe('the build label (#350 T1)', () => {
     const i = TITLE_CSS.indexOf('@media (max-width: 600px) and (orientation: landscape)');
     expect(i).toBeGreaterThan(0);
     expect(TITLE_CSS.slice(i, TITLE_CSS.indexOf('\n}', i))).toContain('.nrl-title-build { position: static;');
+  });
+});
+
+describe('one title slot inspection per paint (#1248)', () => {
+  beforeEach(() => { stubLocalStorage(); stubDocument(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('loads current bytes when the slot changes after painting Continue', async () => {
+    writeSlot(1, await leagueSlotState('As displayed'));
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement);
+    const replacement = JSON.stringify(await leagueSlotState('Updated elsewhere'));
+    localStorage.setItem(slotKey(1), replacement);
+    root.querySelector('[data-nrl-continue-1]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Updated elsewhere' } });
+    expect(localStorage.getItem(slotKey(1)) === replacement).toBe(true);
+  });
+
+  it('computes and displays each saved club’s ladder place in the first slots paint', async () => {
+    const state = await leagueSlotState('Title FC');
+    for (const slot of [1, 2, 3]) writeSlot(slot, { ...structuredClone(state), clubName: `Title ${slot}` });
+    let rank = 0;
+    const standing = vi.spyOn(board, 'ladderStanding').mockImplementation(() => ({ rank: ++rank } as ReturnType<typeof board.ladderStanding>));
+    const root = new StubNode('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    expect(standing).toHaveBeenCalledTimes(3);
+    expect(root.querySelectorAll('.nrl-title-when').map((el) => el.textContent)).toEqual([
+      'Season 1 · Week 1 · 1st', 'Season 1 · Week 1 · 2nd', 'Season 1 · Week 1 · 3rd',
+    ]);
   });
 });
 
