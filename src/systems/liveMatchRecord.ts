@@ -19,6 +19,8 @@ import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
 import { callIsKickoff, isCoachCall } from '../match/league/calls';
 import { isRestartLane } from '../match/league/kickoff';
+import { deckCardById, deckVersion, validDeckVersion } from '../data/rogueliteDeck';
+import { isStrategy, needsNominee } from '../data/rogueliteDecrees';
 import { POSITIONS } from '../data/player';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { TRAIT_IDS } from '../data/traits';
@@ -124,6 +126,25 @@ function isRosterEntry(x: unknown): boolean {
       object(t) && TRAIT_IDS.some(id => id === t.id) && numberIn(t.level, 1, 3) && Number.isInteger(t.level)));
 }
 
+function isSavedStrategy(x: unknown): boolean {
+  return object(x) && validDeckVersion(x.version) && text(x.decreeId) && isStrategy(x.decreeId)
+    && deckCardById(x.version, x.decreeId)?.kind === 'decree'
+    && (needsNominee(x.decreeId) ? text(x.nomineeId) : x.nomineeId === undefined);
+}
+
+/** Fixture IDs and seeds can coincide across slots. An expanded sheet also needs its own career's cards. */
+export function savedCardsBelong(record: LiveMatchRecord, state: GameState): boolean {
+  if (!record.sheets) return true;
+  for (const sheet of [record.sheets.home, record.sheets.away]) {
+    const cards = sheet.rogueliteCards;
+    if (!cards) continue;
+    const decree = state.cardWeek?.decree;
+    if (sheet.clubId !== state.clubId || cards.version !== deckVersion(state)
+      || !decree || decree.season !== state.season || decree.id !== cards.decreeId || decree.playerId !== cards.nomineeId) return false;
+  }
+  return true;
+}
+
 function isSavedSheet(x: unknown, clubId: string): boolean {
   return object(x) && x.clubId === clubId && text(x.name)
     && ['attack', 'defense', 'kicking', 'fitness'].every(k => numberIn(x[k], 1, 100))
@@ -132,6 +153,7 @@ function isSavedSheet(x: unknown, clubId: string): boolean {
     && (x.bench === undefined || Array.isArray(x.bench) && x.bench.length <= BENCH.size && x.bench.every(isRosterEntry))
     && (x.tactics === undefined || object(x.tactics) && isAttackPreset(x.tactics.attack as string) && isDefencePreset(x.tactics.defence as string))
     && (x.cardWeekPairings === undefined || x.cardWeekPairings === true)
+    && (x.rogueliteCards === undefined || isSavedStrategy(x.rogueliteCards))
     && (x.rotation === undefined || isRotation(x.rotation))
     && (x.kicker === undefined || text(x.kicker)) && (x.captain === undefined || text(x.captain))
     && (x.plays === undefined || Array.isArray(x.plays) && x.plays.every(isPlayId))
@@ -173,10 +195,10 @@ function recoveryRecord(x: unknown): LiveMatchRecord | null {
 }
 
 /** Matchday and pre-resume controls compare the complete saved fixture identity. */
-export function belongsToFixture(record: LiveMatchRecord, state: Pick<GameState,'season'|'week'>, fixture: Fixture): boolean {
+export function belongsToFixture(record: LiveMatchRecord, state: GameState, fixture: Fixture): boolean {
   return record.season === state.season && record.week === state.week && record.round === fixture.round
     && record.homeId === fixture.homeId && record.awayId === fixture.awayId && record.competitionId === fixture.competitionId
-    && record.fixtureId === fixture.id && record.slot === fixture.slot;
+    && record.fixtureId === fixture.id && record.slot === fixture.slot && savedCardsBelong(record, state);
 }
 
 /** Shared recovery boundary for the active match and non-active save-slot checks. */
