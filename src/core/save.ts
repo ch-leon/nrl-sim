@@ -769,16 +769,26 @@ export function getSlotSummaries(place?: (state: GameState) => number): SlotSumm
   return summarise(place, true);
 }
 
+/** Bind the title's Delete buttons after any promotion of the legacy key. */
+export function inspectSlots(place?: (state: GameState) => number) {
+  const deleteTargets = new Map<number, DeleteSlotTarget | null>();
+  const summaries = summarise(place, true, deleteTargets);
+  return { summaries, deleteTargets };
+}
+
 /**
  * `player`: as the player sees the slots (#819). A Classic career alone in its slot is an
  * empty slot; one sharing it with League data is shown occupied, `classic`, never continued.
  * Otherwise exactly main's summaries (the commercial first-run record uses those).
  */
-function summarise(place: ((state: GameState) => number) | undefined, player: boolean): SlotSummary[] {
+function summarise(place: ((state: GameState) => number) | undefined, player: boolean,
+  deleteTargets?: Map<number, DeleteSlotTarget | null>): SlotSummary[] {
   const store = getStore();
   const out: SlotSummary[] = [];
-  if (loadSlot(1).status === 'ok') store?.migrateLegacy(isClassicSave);
+  const first = captureSlot(1);
+  if (first.result.status === 'ok') store?.migrateLegacy(raw => raw !== first.raw || isClassicSave(raw));
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
+    deleteTargets?.set(slot, captureDeleteSlotTarget(slot));
     const { result, raw } = player ? capturePlayerSlot(slot) : captureSlot(slot);
     if (result.status === 'empty') {
       out.push({ slot, status: 'empty' });

@@ -14,7 +14,7 @@
 
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
-  captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, installImportedSaveForPlayer, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, SLOT_COUNT, type DeleteSlotTarget, type SlotSummary,
+  capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots, installImportedSaveForPlayer, listSlotMeta, pickSaveFile, retireClassicSaves, setActiveSlot, type DeleteSlotTarget, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -634,12 +634,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       main.appendChild(brand);
       const side = mk('div', 'nrl-title-side');
       const slots = mk('div', 'nrl-title-slots');
-      // Bind each rendered summary to bytes captured before the summary read. If
-      // a career changes between these reads, the first Delete tap will refresh.
-      const deleteTargets = new Map<number, DeleteSlotTarget | null>();
-      for (let slot = 1; slot <= SLOT_COUNT; slot++) deleteTargets.set(slot, captureDeleteSlotTarget(slot));
-      // Each season's ladder place for its card (mockup 11), the HUD's own standing.
-      const summaries = getSlotSummaries((st) => ladderStanding(st).rank);
+      const { summaries, deleteTargets } = inspectSlots((st) => ladderStanding(st).rank);
       const primary = primarySlot(summaries);
       for (const s of summaries) slots.appendChild(slotCard(s, s.slot === primary, deleteTargets.get(s.slot) ?? null));
       side.appendChild(slots);
