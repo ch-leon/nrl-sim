@@ -36,8 +36,10 @@ export const LOCAL_CSS = `
 .gf-local-offer .nrl-paywall-tier { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; gap: 5px; align-items: center; }
 .gf-local-offer .nrl-paywall-tier > :is(.nrl-paywall-tier-line, .nrl-paywall-webprice, .nrl-btn) { grid-column: 1 / -1; }
 .gf-local-offer .nrl-paywall-price { grid-area: 1 / 2; margin: 0; }
-.gf-local-offer .nrl-paywall-note { color: var(--nrl-text-2); }
-.gf-local-offer .nrl-paywall-note { text-align: center; }
+.gf-local-offer .nrl-paywall-note { color: var(--nrl-text-2); text-align: center; }
+.gf-local-offer .nrl-paywall-club .nrl-btn { margin-left: auto; flex-shrink: 0; }
+.gf-local-offer .nrl-paywall-club img { flex-shrink: 0; }
+.gf-local-offer .nrl-paywall-tier > :nth-last-child(2) { margin-bottom: 0; }
 /* Let the coach see the empty ground before the buttons become interactive. */
 .gf-local-arrival {
   animation: gf-local-hello var(--nrl-dur-sheet) var(--nrl-ease-out) backwards;
@@ -48,8 +50,10 @@ export const LOCAL_CSS = `
   .gf-local-panel { padding: 6px 10px; }
   .gf-local-offer .nrl-paywall-tier { padding: 6px 8px; }
   .gf-local-offer .nrl-paywall { gap: 4px; }
-  .gf-local-offer .nrl-paywall-brand { font-size: 1.45rem; }
-  .gf-local-offer .nrl-paywall-club img { width: 50px; }
+  .gf-local-offer .nrl-paywall-brand { font-size: 1.2rem; }
+  .gf-local-offer .nrl-paywall-club { gap: 6px; }
+  .gf-local-offer .nrl-paywall-club .nrl-paywall-lead { line-height: 1.2; }
+  .gf-local-offer .nrl-paywall-club img { width: 40px; }
   .gf-local .gf-local-choice { gap: 5px; padding: 6px; }
   .gf-local-controls { flex-wrap: wrap; gap: 5px; }
   .gf-local-actions { flex: 1; }

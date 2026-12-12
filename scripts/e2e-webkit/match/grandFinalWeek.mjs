@@ -236,6 +236,11 @@ export async function runGrandFinalWeek(browser) {
       assert.ok(waiting.money < start.money);
       assert.equal(waiting.week, 1);
       await snap('14-offer');
+      const later = page.locator('[data-nrl-paywall-later]');
+      assert.ok(await later.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      }), 'Later should be visible without a scroll');
       await nrl('paywall-later');
       await nrl('continue-1');
       await visible('[data-nrl-paywall]');

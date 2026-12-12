@@ -170,7 +170,9 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     bus.emit('ui:notify', { text, kind: 'success' });
   };
   // Web wording only where the rules allow it, and never on the web, where everything is.
-  const webExtras = storefront !== 'web' && rules.webCheckout;
+  const testClub = !!opts.club && prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
+  // A test club with no checkout URL has no second web price or shop to visit.
+  const webExtras = storefront !== 'web' && rules.webCheckout && (!testClub || !!opts.webCheckoutUrl);
 
   const root = el('div', {
     class: 'nrl-paywall',
@@ -239,15 +241,15 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
       replay.setAttribute('data-nrl-paywall-replay', '');
       const later = button('Later', club.later);
       later.setAttribute('data-nrl-paywall-later', '');
-      foot.append(replay, later);
-      const test = prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
+      foot.append(replay);
       root.replaceChildren(
         el('div', { class: 'nrl-paywall-club' },
           el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
           el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} from the Local League to premiership glory. Build up ${club.ground}. Face your old club.` }))),
+            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} to a premiership. Build up ${club.ground}. Face your old club.` })),
+          later),
         el('div', { class: 'nrl-paywall-tiers' }, ...cards),
-        el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (test ? 'Test store · No charge.' : 'Your club is saved.') }),
+        el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testClub ? 'Test store · No charge.' : 'Your club is saved.') }),
         status.el, foot,
       );
       return;
