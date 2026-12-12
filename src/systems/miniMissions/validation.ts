@@ -104,13 +104,14 @@ function regularGames(s: GameState): CompetitionFixture[] {
     && instance.definition.stages.some(stage => stage.id === f.stageId && stage.kind === 'league')) ?? [];
 }
 
-// A transfer after kick-off cannot invalidate a genuine selection. Only consult
-// other rosters when the player has actually left this club.
-function playedHere(s: GameState, id: string): boolean {
-  if (s.squad.some(p => p.id === id)) return true;
-  const departed = s.freeAgents.find(p => p.id === id) ?? s.playerPopulation.retired.find(p => p.id === id)
-    ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
-  return !!departed?.clubHistory?.spells.some(spell => spell.clubId === s.clubId);
+// Club spells use season-local weeks. Include both endpoints because a player
+// can sign before kick-off or leave after the match in the same week.
+function playedHere(s: GameState, id: string, week: number): boolean {
+  const player = s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
+    ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
+  return !!player?.clubHistory?.spells.some(({ clubId, start, end }) => clubId === s.clubId
+    && (start.season < s.season || start.season === s.season && start.week <= week)
+    && (!end || end.season > s.season || end.season === s.season && end.week >= week));
 }
 
 function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture, start: number): boolean {
@@ -119,7 +120,7 @@ function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture
     || !Array.isArray(sheet.bench) || sheet.bench.length > BENCH.size) return false;
   const ids = [...sheet.starters.filter(id => id !== null), ...sheet.bench];
   return f.competitionId === sheet.competitionId && f.id === sheet.fixtureId && unique(ids)
-    && ids.every(id => text(id) && playedHere(s, id));
+    && ids.every(id => text(id) && playedHere(s, id, f.slot!));
 }
 
 function validFactKey(s: GameState, t: MiniMissionTerms, slot: number, key: string): boolean {
@@ -202,10 +203,14 @@ export function validMiniMissions(s: GameState): boolean {
   }
   if (!m.results.every((r, i) => validRun(s, r, false, now) && (!i || r.closedAt <= m.results[i - 1]!.acceptedAt))) return false;
   const live = m.invitation ?? m.active;
-  if (live && (live.terms.kind !== m.offered[m.offered.length - 1] || m.lastOfferedAt === null
-    || (m.results[0] && m.lastOfferedAt < m.results[0].closedAt))) return false;
-  const terms = [...m.results.map(r => r.terms), ...(live ? [live.terms] : [])];
+  const latest = m.offered[m.offered.length - 1];
+  if (live && live.terms.kind !== latest) return false;
+  const previous = m.results[0];
+  if (previous && previous.terms.kind !== latest && m.lastOfferedAt !== null && m.lastOfferedAt < previous.closedAt) return false;
+  // Results are newest first. Declines can leave gaps in the offer order.
+  const terms = [...(live ? [live.terms] : []), ...m.results.map(r => r.terms)];
+  const order = terms.filter(t => t.season === s.season).map(t => m.offered.indexOf(t.kind));
   return unique(terms.map(t => t.runKey)) && unique(terms.map(t => [t.season, t.kind].join(':')))
-    && terms.every(t => t.season < s.season || m.offered.includes(t.kind))
+    && order.every((index, i) => index >= 0 && (!i || index < order[i - 1]!))
     && m.choices.every(choice => validChoice(s, choice, now)) && unique(m.choices.map(c => c.runKey));
 }

@@ -9,7 +9,7 @@ import { slotKey } from '../../src/core/storageKeys';
 import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { cardById } from '../../src/data/events';
-import { releasedState } from '../../src/systems/freeagency';
+import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -242,6 +242,30 @@ describe('mini mission save boundary (#1353)', () => {
     }
   });
 
+  it('rejects a first-time week 19 signing on the sheets for weeks 17 and 18', () => {
+    const s = leagueFixture('week-19');
+    s.miniMissions.sheets = sheets(s, games(s).slice(-2));
+    loadState(s);
+    const id = 'career-person:1';
+    expect(signPlayer(getState(), id).ok).toBe(true);
+    const signed = clone(getState());
+    roundTrip(signed);
+    for (const sheet of signed.miniMissions.sheets) sheet.starters[5] = id;
+    expect(validateInput({ ...signed }, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(migrateState(signed).ok).toBe(false);
+  });
+
+  it('includes the week a player left but excludes later fixtures', () => {
+    const s = leagueFixture('week-19');
+    s.miniMissions.sheets = sheets(s, games(s).slice(-2));
+    const departed = releasedState(s, s.lineup.starters[5]!);
+    if (!('state' in departed)) throw Error('Release refused');
+    departed.released.clubHistory!.spells[0]!.end = { season: 1, week: 17 };
+    expect(validMiniMissions(departed.state)).toBe(false);
+    departed.state.miniMissions.sheets[1]!.starters[5] = null;
+    expect(validMiniMissions(departed.state)).toBe(true);
+  });
+
   it('does not displace a played sheet for a subsequent forfeit', () => {
     const s = leagueFixture('week-19');
     const fixtures = games(s);
@@ -287,6 +311,18 @@ describe('mini mission save boundary (#1353)', () => {
     s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'unhappyTalk'],
       results: s.miniMissions.results, choices: s.miniMissions.choices };
     roundTrip(s);
+  });
+
+  it('orders completed stories by offer, allowing a new decline on the closing date', async () => {
+    const s = earned(await career());
+    const m = s.miniMissions;
+    m.results.push({ terms: terms(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
+      log: [], reason: 'Abandoned', reviewed: true });
+    m.offered = ['unhappyTalk', 'missedCurfew', 'homesick'];
+    m.lastOfferedAt = now(s);
+    roundTrip(s);
+    m.offered = ['missedCurfew', 'unhappyTalk', 'homesick'];
+    expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
   });
 
   it('keeps two named junior options outside the Card Week hand with a pick countdown', async () => {
@@ -444,6 +480,7 @@ describe('rejects inconsistent v63 records', () => {
     ['a duplicated run', earned, (_, m) => { m.results.push(m.results[0]!); }],
     ['a duplicated entitlement', earned, (_, m) => { m.choices.push(m.choices[0]!); }],
     ['a foreign claim', earned, (_, m) => { m.choices[0]!.runKey = 'other'; }],
+    ['a later decline before the last result', earned, (_, m) => { m.offered.push('homesick'); m.lastOfferedAt = 1; }],
     ['a completed run accepted before its offer', earned, (_, m) => { m.lastOfferedAt = m.results[0]!.acceptedAt + 1; }],
     ['a missing player shared by a curfew claim and its result', earned, (_, m) => {
       m.results[0]!.terms.people[0]!.id = 'absent';
