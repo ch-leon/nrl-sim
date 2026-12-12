@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Roguelite playtest controls.** Testing links can enable individual recruitment experiments. Release builds keep the regular Roguelite start and can resume saved clubs. [Playtest guide](../status/2026-12-roguelite-playtests.md) [#1271](https://github.com/ch-leon/nrl-sim/issues/1271)
+
 - **Weekly Local challenge trial.** In a testing build, choose an empty slot and tap Local to try the same eight cards and fixtures as another coach. After five League games, preview the record and positions signed before copying. Personal collections stay separate. [#1280](https://github.com/ch-leon/nrl-sim/issues/1280)
 
 - **Familiar recruits trial.** With the trial enabled, a returning Roguelite recruit can recall a verified League finals start for a previous club. Clear that history on this device from In play. [#1279](https://github.com/ch-leon/nrl-sim/issues/1279)

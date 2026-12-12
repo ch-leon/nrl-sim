@@ -132,16 +132,21 @@ describe('Roguelite in new League careers (#1313)', () => {
 
   it('offers Roguelite in a release build with developer tests disabled, even with old Labs preferences', async () => {
     __setLabs({ visible: true, on: { 'card-week': true }, hintsSeen: [] });
+    vi.stubGlobal('location', { search: '?labs=1&weeklyTrial=1&scoutTrial=1&memoryTrial=1&derbyTrial=warning,cover,recap' });
     vi.stubEnv('VITE_RELEASE', '1');
     const { choice, choose, get } = title();
     get('nrl-next').click();
+    expect(get('nrl-management').checked).toBe(true);
     choose('roguelite');
+    get('starting-local').click();
+    expect(get('start-weekly')).toBeNull();
     expect(get('nrl-card-week')).toBeNull();
     expect(get('nrl-mick-preset')).toBeNull();
     get('nrl-start').click();
     const result = await choice;
     expect(result).toMatchObject({ mode: 'new', roguelite: true, startingClub: 'local' });
     expect(result.mickPreset).toBeUndefined();
+    expect(result.weeklyChallenge).toBeUndefined();
     expect(result.cardWeek).toBeUndefined();
   });
 

@@ -46,6 +46,7 @@ afterEach(() => {
   __setLabs(null);
   __setStorage(null);
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -119,6 +120,19 @@ it('isolates weekly saves even when every personal trial is on or a write tries 
   expect(importSave(JSON.stringify(forged)).ok).toBe(false);
   expect(writeSlot(1, forged)).toBe(false);
   expect(storage.getItem(slotKey(1))).toBeNull();
+  expect(writeSlot(1, weekly)).toBe(true);
+  expect(loadSlot(1).status).toBe('ok');
+});
+
+it('allows an existing week to resume on release but never creates a trial, even with a stale setup action', async () => {
+  const weekly = enter(await prepareLeagueCareer(request));
+  const normal = enter(await prepareLeagueCareer({ seed: 28, clubName: 'Personal', roguelite: true }));
+  vi.stubGlobal('location', { search: '?labs=1&weeklyTrial=1&memoryTrial=1&scoutTrial=1' });
+  vi.stubEnv('VITE_RELEASE', '1');
+  expect(await startLeagueCareer(request)).toMatchObject({ ok: false });
+  expect(storage.getItem(slotKey(1))).toBeNull();
+  expect([hasVersionedDeck(normal), memoryTrial(normal), scoutTrialOn(normal)]).toEqual([true, false, false]);
+  expect(reload(weekly).roguelite!.weeklyChallenge).toEqual(weekly.roguelite!.weeklyChallenge);
   expect(writeSlot(1, weekly)).toBe(true);
   expect(loadSlot(1).status).toBe('ok');
 });
