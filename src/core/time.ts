@@ -32,7 +32,7 @@ import { fmtMoney } from '../utils/money';
 import { sponsorUnlockNotices } from '../systems/sponsors';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
-import { getActiveSlot, saveIfChanged, saveSettledLeagueMatch, retryPendingLeagueSave } from './save';
+import { getActiveSlot, saveIfChanged, saveSettledLeagueMatch, retryPendingAdvanceSave } from './save';
 
 // ── Public hook contracts ──────────────────────────────────────────────────
 
@@ -282,7 +282,7 @@ function runIntervalWork(interval: LeagueInterval | undefined, work: () => void)
  *    subscribers read fully-settled state.
  */
 export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
-  if (retryPendingLeagueSave()) return;
+  if (retryPendingAdvanceSave()) return;
   if (getState().sacked) return; // game over (#47): the save stays, time stops
   if (failedIntervalProblem()) return;
   if (weekHeld() || (leagueInterval && ownsInterval(leagueInterval))) return;
@@ -700,10 +700,10 @@ function readSeasonOutcome(): { ladderPosition: number; premiership: boolean } {
  * The flag is restored in finally so a thrown hook never leaves it stuck.
  */
 export function advanceWeeks(n: number): void {
-  if (n <= 0 || retryPendingLeagueSave() || structuralAdvanceProblem(getState())) return;
+  if (n <= 0 || retryPendingAdvanceSave() || structuralAdvanceProblem(getState())) return;
   withFastForward(() => {
     for (let i = 0; i < n; i++) {
-      if (retryPendingLeagueSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
+      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
       if (demoStops()) return; // once, not once per week left (#362)
       const before = getState();
       advanceWeek();

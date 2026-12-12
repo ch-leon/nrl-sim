@@ -561,7 +561,7 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // Move and credit existing facilities only after the source career has passed validation.
   { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
   { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
-  // No retroactive score. An old career can complete on its next Series win.
+  // Once the old League save passes validation, backfill its first saved Series win.
   { from: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, to: CAREER_SCORE_SAVE_VERSION, run: old => old },
 ];
 
@@ -1059,6 +1059,16 @@ export function retryPendingLeagueSave(): string | null {
   const pending = currentPendingSave();
   if (!pending) return null;
   return saveIfChanged(pending.state) && stateInstallation() === pending.installation ? null : PENDING_LEAGUE_SAVE;
+}
+
+/** An Advance tap that saves the first Series win must stop at the celebration. */
+export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'; text: string } | null {
+  const pending = currentPendingSave();
+  if (!pending) return null;
+  const completesCareer = !pending.source.careerCompletion && !!pending.state.careerCompletion;
+  const problem = retryPendingLeagueSave();
+  if (problem) return { kind: 'stopped', text: problem };
+  return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
 /**

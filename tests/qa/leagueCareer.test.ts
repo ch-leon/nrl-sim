@@ -1,6 +1,8 @@
 import { bus } from '../../src/core/events';
-import { getSlotSummaries, importSave, loadSlot } from '../../src/core/save';
-import { SAVE_VERSION, type GameState } from '../../src/core/state';
+import { advanceUntil } from '../../src/core/advance';
+import { advanceWeek, advanceWeeks } from '../../src/core/time';
+import { __setStorage, getSlotSummaries, importSave, loadCareer, loadSlot, saveSettledLeagueMatch, slotKey } from '../../src/core/save';
+import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { describe, expect, it } from 'vitest';
 import { generateLeagueCareerUIFixtures, runLeagueCareerQA } from '../../src/qa/leagueCareer';
 
@@ -87,6 +89,39 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(accepted.history[3]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 0 });
   expect(accepted.history[4]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 1 });
   expect(accepted.competitions?.instances.every(i => i.season >= 5)).toBe(true);
+
+  const source = snapshots.get('season-4-before-series-game-2')!;
+  for (const resume of ['single', 'multiple', 'batch'] as const) {
+    const key = slotKey(1);
+    const checkpoint = JSON.stringify(source);
+    const bytes = new Map([[key, checkpoint]]);
+    let fail = true, confirmed = 0;
+    __setStorage({
+      getItem: k => bytes.get(k) ?? null,
+      setItem(k, value) {
+        if (fail && k === key && value.includes('"careerCompletion"')) throw Error('quota');
+        bytes.set(k, value);
+      },
+      removeItem: k => { bytes.delete(k); },
+    });
+    try {
+      expect(loadCareer(1).status).toBe('ok');
+      loadState(activeSweep);
+      expect(saveSettledLeagueMatch(activeSweep, { source, slot: 1, namespace: null }, () => { confirmed++; })).toBe(false);
+      expect(bytes.get(key)).toBe(checkpoint);
+      expect(confirmed).toBe(0);
+      fail = false;
+      if (resume === 'single') advanceWeek();
+      else if (resume === 'batch') advanceWeeks(2);
+      else expect(await advanceUntil({ kind: 'weeks', weeks: 2 })).toMatchObject({
+        weeksPlayed: 0, stop: { kind: 'career-complete' },
+      });
+      expect(confirmed).toBe(1);
+      expect(getState().week, resume).toBe(4);
+      expect(getState().matchIncome).toEqual(activeSweep.matchIncome);
+      expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { week: 4, careerCompletion: completion } });
+    } finally { __setStorage(null); }
+  }
 }, 180_000);
 
 it('carries a lost Champions Series into the next season without completing', async () => {
