@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep } from '../common.mjs';
+import { tapAndCaptureCardMotion } from './cardMotion.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
@@ -412,9 +413,8 @@ async function checkBoosterCard(page, out) {
   assert.equal(await handTarget.locator('.nrl-card-target-level').textContent(), effect);
   await fits(handTarget, true);
   await handTarget.tap();
-  await page.locator('[data-card-confirm]').tap();
-  const stamp = page.locator('.nrl-card-motion-stamp').filter({ hasText: effect });
-  assert.equal(await stamp.textContent(), effect);
+  const [stamp] = await tapAndCaptureCardMotion(page.locator('[data-card-confirm]'), ['card-effect-tag']);
+  assert.equal(stamp?.text, effect);
   await page.locator(`${HAND} .nrl-screen-x`).tap();
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);

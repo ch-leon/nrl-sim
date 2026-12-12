@@ -74,6 +74,34 @@ async function checkScrollSkip(page) {
   assert.equal(await page.locator(`${pick} [aria-pressed="true"][data-card-select]`).count(), 0);
 }
 
+// Capture the transient animations in the same click dispatch as the game's handler.
+export async function tapAndCaptureCardMotion(button, ids, { pause = false } = {}) {
+  const target = await button.elementHandle();
+  try {
+    await target.evaluate((node, { ids, pause }) => {
+      node.addEventListener('click', event => {
+        const animations = document.getAnimations().filter(animation => ids.includes(animation.id));
+        node.cardMotionCapture = {
+          trusted: event.isTrusted,
+          motions: animations.map(animation => {
+            if (pause) {
+              animation.pause();
+              animation.currentTime = 0;
+            }
+            return { id: animation.id, frames: animation.effect.getKeyframes(), text: animation.effect.target.textContent };
+          }),
+        };
+      }, { once: true });
+    }, { ids, pause });
+    await target.tap();
+    const capture = await target.evaluate(node => node.cardMotionCapture);
+    assert.ok(capture?.trusted, 'The animation capture ran on the trusted tap');
+    return capture.motions;
+  } finally {
+    await target.dispose();
+  }
+}
+
 async function checkRecoveryReceipt(page) {
   const expected = await page.evaluate(() => {
     const state = window.__nrlState();
@@ -90,9 +118,10 @@ async function checkRecoveryReceipt(page) {
   });
   await plantDuringDeal(page, 'iceBaths');
   await page.locator(`${pick} [data-card-id="iceBaths"]`).tap();
-  await page.getByRole('button', { name: 'Play Ice baths now' }).tap();
+  const play = page.getByRole('button', { name: 'Play Ice baths now' });
+  const motions = await tapAndCaptureCardMotion(play, ['card-fatigue-receipt'], { pause: true });
+  assert.deepEqual(motions.map(motion => motion.id), ['card-fatigue-receipt']);
   const receipt = page.locator('.nrl-card-motion-fatigue');
-  assert.ok(await pauseMotion(page, 'card-fatigue-receipt', 0));
   const bounds = await receipt.boundingBox();
   assert.ok(bounds && bounds.y >= 12 && bounds.y + bounds.height <= page.viewportSize().height - 12);
   const names = receipt.locator('.nrl-card-motion-fatigue-player > span:first-child');
@@ -116,12 +145,10 @@ async function checkTakeAndUpgrade(page) {
   ]) {
     await plantDuringDeal(page, 'cashInjection');
     await page.locator(`${pick} [data-card-id="cashInjection"]`).tap();
-    await page.getByRole('button', { name: `${action} Cash injection` }).tap();
+    const choice = page.getByRole('button', { name: `${action} Cash injection` });
+    const motions = await tapAndCaptureCardMotion(choice, [animation, other]);
+    assert.deepEqual(motions.map(motion => motion.id), [animation]);
     assert.deepEqual(await cashInHand(), [level]);
-    assert.deepEqual(await page.evaluate(([animation, other]) => {
-      const current = document.getAnimations().map(anim => anim.id);
-      return [current.includes(animation), current.includes(other)];
-    }, [animation, other]), [true, false]);
     await ends(animation);
   }
 }
@@ -198,16 +225,10 @@ export async function runCardMotion(browser) {
       assert.ok(selected?.height >= 44);
       assert.ok(await play.isEnabled());
       if (!reduced) await page.screenshot({ path: join(out, `${width}x${height}-larger-target.png`) });
-      await play.tap();
-      const result = await page.evaluate(() => {
-        const animation = document.getAnimations().find(animation => animation.id === 'card-onto-player');
-        animation?.pause();
-        return { active: !!animation, frames: animation?.effect.getKeyframes(),
-          fatigue: Object.values(window.__nrlState().cardWeek.weeklyFatigue) };
-      });
-      assert.deepEqual(result.fatigue.filter(Boolean), []);
-      assert.equal(result.active, true);
-      assert.equal(result.frames.some(frame => 'transform' in frame), !reduced);
+      const [motion] = await tapAndCaptureCardMotion(play, ['card-onto-player']);
+      assert.ok(motion);
+      assert.equal(motion.frames.some(frame => 'transform' in frame), !reduced);
+      assert.deepEqual(await page.evaluate(() => Object.values(window.__nrlState().cardWeek.weeklyFatigue).filter(Boolean)), []);
       assert.equal(await play.count(), 0);
       assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.length), initial.hand);
       if (!reduced) {
