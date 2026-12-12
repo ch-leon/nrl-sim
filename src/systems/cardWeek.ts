@@ -15,10 +15,11 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // stream (state.cardWeek.rng): drawing never moves rngSeed or the events deck.
 // Cash and board patience use the existing event effects. Signing fees book
 // to Transfers; cash cards and rerolls book to Events.
-import { getState, setState, type ActiveCard, type CardHistoryEntry, type CardOffer, type CardStrike, type CardWeekState, type StaffMember, type Fixture, type GameState, type LastMatchImpact, type OfferedCard, type Player, type Position } from '../core/state';
+import { getState, setState, stateInstallation, type ActiveCard, type CardHistoryEntry, type CardOffer, type CardStrike, type CardWeekState, type StaffMember, type Fixture, type GameState, type LastMatchImpact, type OfferedCard, type Player, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
-import { saveIfChanged } from '../core/save';
+import { getActiveSlot, saveIfChanged } from '../core/save';
+import { careerNamespace } from '../core/storage/local';
 import { careerActionClock, elapsedInterval } from '../core/season';
 import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
@@ -32,7 +33,7 @@ import { BOARD, SQUAD_CAP, STAT_MAX } from '../config';
 import { MICK_CARD } from '../data/mickDerby';
 import { mickProspect } from '../data/mickProspect';
 import { finnMarlowV1 } from '../content/career/finnMarlow.v1';
-import { cardFor, deckCards, deckVersion } from '../data/rogueliteDeck';
+import { cardFor, deckCards, deckVersion, drawWeights, expansionAllowed, hasVersionedDeck } from '../data/rogueliteDeck';
 import { OPENING_PACK_SIZE, type RogueliteOpening } from '../data/roguelite';
 import { makeRng, type Rng } from '../utils/rng';
 import { rivalPlayer, RIVAL_POSITION_MIN, withDerivedStrength } from './rivals';
@@ -136,6 +137,7 @@ const TRAINING_NO_TARGET = 'No available squad player can improve this stat.';
 
 /** A recruit or hire stops being active when they leave. Cash records its last payout. */
 export function activeCard(state: GameState, cardId: string): ActiveCard | undefined {
+  if (!expansionAllowed(deckVersion(state), cardId)) return undefined;
   return state.cardWeek?.active.find(card => {
     if (card.cardId !== cardId) return false;
     switch (card.kind) {
@@ -341,9 +343,10 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
     const card = resolveCard(reference, def, rng, fixed);
     return card ? [{ def, card }] : [];
   });
+  const weights = drawWeights(deck, resolved.map(({ def }) => def));
   const pack: OfferedCard[] = [];
   const draw = (pool: typeof resolved): void => {
-    const def = pickWeighted(pool.map(entry => entry.def), rng);
+    const def = pickWeighted(pool.map(entry => entry.def), rng, weights);
     const at = resolved.findIndex(entry => entry.def === def);
     if (at < 0) throw new Error('The opening card pool is incomplete.');
     pack.push(resolved.splice(at, 1)[0]!.card);
@@ -369,12 +372,13 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
 }
 
 /** Weighted pick; null when nothing is left. */
-function pickWeighted(cards: readonly CardDef[], rng: Rng): CardDef | null {
-  const total = cards.reduce((t, c) => t + c.weight, 0);
+function pickWeighted(cards: readonly CardDef[], rng: Rng, weights?: ReadonlyMap<CardDef, number>): CardDef | null {
+  const weight = (card: CardDef): number => weights?.get(card) ?? card.weight;
+  const total = cards.reduce((t, c) => t + weight(c), 0);
   if (total <= 0) return null;
   let roll = rng.next() * total;
   for (const c of cards) {
-    roll -= c.weight;
+    roll -= weight(c);
     if (roll < 0) return c;
   }
   return cards[cards.length - 1] ?? null;
@@ -404,12 +408,13 @@ export function drawOffer(
   }
   const deck = kind === 'match' ? deckVersion(state) : 0;
   let left = deckCards(deck, 'match').filter((c) => c.weight > 0 && !exclude.includes(c.id) && eligibleBeforeDice(state, c));
+  const weights = drawWeights(deck, left);
   const signature = (cards: readonly OfferedCard[]): string => cards.map(c => c.cardId).sort().join(',');
   const repeats = new Set(waiting.map(o => signature(o.cards)));
   const cards: OfferedCard[] = [];
   const fixed = specialRecruitDraw(state, waiting.flatMap(offer => offer.cards));
   const drawNext = (): void => {
-    const def = pickWeighted(left, rng)!;
+    const def = pickWeighted(left, rng, weights)!;
     left = left.filter((c) => c !== def);
     const card = resolveCard(state, def, rng, fixed, excludePlays);
     if (card) cards.push(card);
@@ -695,6 +700,8 @@ function pickedCard(state: GameState, cw: CardWeekState, index: number, grant?: 
   if (!offer) return grant === undefined ? 'No pick is waiting.' : 'That pick is no longer waiting.';
   const card = offer.cards[index];
   if (!card) return 'There is no card there.';
+  const deck = offer.kind === 'starter' || card.staffSource ? 0 : deckVersion(state);
+  if (!expansionAllowed(deck, card.cardId, offer.kind === 'decree' ? 'decree' : 'match')) return 'That card is no longer in the deck.';
   const def = card.kind === 'blueprint' ? cardFor(state, card.cardId) : undefined;
   const refusal = def?.kind === 'blueprint' ? blueprintRefusal(state, def) : recruitUpgradeRefusal(state, card);
   return refusal ?? { at, card };
@@ -758,6 +765,7 @@ export function playCard(state: GameState, index: number, targetId?: string): Ca
   if (!cw) return 'This career has no card week.';
   const held = cw.hand[index];
   if (!held) return 'There is no card there.';
+  if (!expansionAllowed(deckVersion(state), held.cardId, 'match')) return 'That card is no longer in the deck.';
   const existing = activeCard(state, held.cardId);
   if (existing?.level === 3) return 'That card is already Level III.';
   const level = Math.max(held.level, (existing?.level ?? 0) + 1) as TraitLevel;
@@ -995,6 +1003,7 @@ export function discardCard(state: GameState, index: number): GameState | string
   if (!cw) return 'This career has no card week.';
   const held = cw.hand[index];
   if (!held) return 'There is no card there.';
+  if (!expansionAllowed(deckVersion(state), held.cardId, 'match')) return 'That card is no longer in the deck.';
   return { ...state, cardWeek: {
     ...cw, hand: cw.hand.filter((_, i) => i !== index), history: recordCard(cw, state, held.cardId, 'discard'),
   } };
@@ -1263,7 +1272,7 @@ function cardSelectionKey(card: OfferedCard | undefined): string | undefined {
 
 function cardFaceView(state: GameState, card: OfferedCard, index: number, level: TraitLevel, upgrade: boolean): CardFaceView[] {
   const def = cardFor(state, card.cardId);
-  if (!def) return [];
+  if (!def || def.kind !== card.kind) return [];
   const selectionKey = cardSelectionKey(card)!;
   const current = upgrade ? existingCardFace(state, def) : undefined;
   const staffSource = card.staffSource;
@@ -1399,6 +1408,10 @@ function openingFaceForClub(state: GameState, card: OfferedCard,
 }
 
 export function openingCardView(state: GameState, card: OfferedCard, index: number): CardFaceView {
+  if (!expansionAllowed(deckVersion(state), card.cardId, 'founding') || cardFor(state, card.cardId)?.kind !== card.kind) {
+    return { index, cardId: card.cardId, kind: card.kind, title: 'Card unavailable', family: 'Special', type: 'Unavailable',
+      effect: '', price: 0, tier: 'common', level: 1, upgrade: false, hint: '', refusal: 'That card is no longer in the deck.' };
+  }
   const face = openingFaceForClub(state, card);
   const current = activeCard(state, card.cardId);
   const held = state.cardWeek?.hand.find(h => h.cardId === card.cardId);
@@ -1422,7 +1435,8 @@ export function openingCardAction(state: GameState, cardId: string, action: 'tak
   const cw = state.cardWeek;
   if (!opening?.confirmed || !cw || !opening.remaining.includes(cardId)) return 'That opening card is no longer available.';
   const card = [...opening.pack, ...opening.library].find(entry => entry.cardId === cardId);
-  if (!card) return 'That opening card is no longer available.';
+  if (!card || !expansionAllowed(deckVersion(state), cardId, opening.picks.includes(cardId) ? 'library' : 'founding')
+    || cardFor(state, cardId)?.kind !== card.kind) return 'That opening card is no longer available.';
   const face = openingFaceForClub(state, card);
   const spent = { ...cw, history: recordCard(cw, state, cardId, action) };
   const result = action === 'discard' ? { state: { ...state, cardWeek: spent }, money: [], news: [] }
@@ -1451,12 +1465,23 @@ export function activeCardStaff(state: GameState): StaffMember[] {
 
 // ── Store glue ───────────────────────────────────────────────────────────────
 
+/** A modal can outlive a reload or slot change, even when both saves have
+ * the same seed, grant, card ID and player. Bind callbacks to the installed run. */
+export function captureCardSession(): () => boolean {
+  const slot = getActiveSlot(), installation = stateInstallation(), namespace = careerNamespace();
+  const pin = getState().roguelite?.deckVersion;
+  return () => slot === getActiveSlot() && installation === stateInstallation()
+    && namespace === careerNamespace() && pin === getState().roguelite?.deckVersion;
+}
+
+const CARD_SAVE_FAILED = 'The change could not be saved. The card and money are still yours.';
+
 /** Publish the pick, squad and any payment together. */
 function commit(t: CardTake): boolean {
   const s = t.money.reduce((state, m) => m.booked ? state
     : bookPlayerMovement(state, m.amount, 'events', careerActionClock(state)), t.state);
-  const recruitment = !!t.joined && hasFixedRecruitIntake(s);
-  if (recruitment && !saveIfChanged(s, true)) return false;
+  const saveFirst = hasVersionedDeck(s) || (!!t.joined && hasFixedRecruitIntake(s));
+  if (saveFirst && !saveIfChanged(s, true)) return false;
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
@@ -1467,7 +1492,7 @@ function commit(t: CardTake): boolean {
   for (const m of t.money) bus.emit('money:changed', {
     delta: m.amount, reason: m.reason, balance: s.money, booked: true, stamp: careerActionClock(s),
   });
-  if (!recruitment) saveIfChanged(getState());
+  if (!saveFirst) saveIfChanged(getState());
   return true;
 }
 
@@ -1480,7 +1505,7 @@ export function chooseCard(index: number, grant?: number, expected?: string): Ca
     return { ok: false, reason: 'That card has changed. Check the current pick.' };
   const out = pickBlocked(s) ?? takeCardResult(s, index, grant);
   if (typeof out === 'string') return { ok: false, reason: out };
-  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
+  if (!commit(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   return { ok: true, outcome: out.news.map(n => n.text).join(' ') };
 }
 
@@ -1494,7 +1519,7 @@ export function playChosenCard(source: 'pick' | 'hand', index: number, targetId?
   }
   const out = pickBlocked(s) ?? (source === 'pick' ? playPickCard(s, index, targetId, grant) : playCard(s, index, targetId));
   if (typeof out === 'string') return { ok: false, reason: out };
-  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
+  if (!commit(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   for (const n of out.news) bus.emit('ui:notify', n);
   return { ok: true, outcome: out.news.map((n) => n.text).join(' ') };
 }
@@ -1503,17 +1528,24 @@ export function useOpeningCard(cardId: string, action: 'take' | 'play' | 'discar
   const state = getState();
   const out = pickBlocked(state) ?? openingCardAction(state, cardId, action, targetId);
   if (typeof out === 'string') return { ok: false, reason: out };
-  if (!commit(out)) return { ok: false, reason: 'The recruit could not be saved. The card and money are still yours.' };
+  if (!commit(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   for (const note of out.news) bus.emit('ui:notify', note);
   return { ok: true, outcome: out.news.map(note => note.text).join(' ') };
+}
+
+function commitCardWeek(next: GameState, paid = false): boolean {
+  const saveFirst = hasVersionedDeck(next);
+  if (saveFirst && !saveIfChanged(next, true)) return false;
+  setState({ cardWeek: next.cardWeek!, ...(paid ? { money: next.money, finance: next.finance } : {}) });
+  if (!saveFirst) saveIfChanged(getState());
+  return true;
 }
 
 export function discardHeldCard(index: number): CardActionResult {
   const s = getState();
   const out = pickBlocked(s) ?? discardCard(s, index);
   if (typeof out === 'string') return { ok: false, reason: out };
-  setState({ cardWeek: out.cardWeek! });
-  saveIfChanged(getState());
+  if (!commitCardWeek(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   return { ok: true, outcome: 'Card discarded.' };
 }
 
@@ -1565,8 +1597,7 @@ export function rerollPick(grant?: number): CardActionResult {
   const s = getState();
   const result = rerollCard(s, grant);
   if (typeof result === 'string') return { ok: false, reason: result };
-  setState({ cardWeek: result.cardWeek!, money: result.money, finance: result.finance });
-  saveIfChanged(getState());
+  if (!commitCardWeek(result, true)) return { ok: false, reason: CARD_SAVE_FAILED };
   const cost = rerollCost(s);
   bus.emit('money:changed', { delta: -cost, reason: REROLL_REASON, balance: result.money, booked: true, stamp: careerActionClock(s) });
   return { ok: true, outcome: `Pick rerolled for ${fmtMoney(cost)}.` };
@@ -1579,8 +1610,7 @@ export function passPick(grant?: number): { ok: true } | { ok: false; reason: st
   if (blocked) return { ok: false, reason: blocked };
   const out = passCard(s, grant);
   if (typeof out === 'string') return { ok: false, reason: out };
-  setState({ cardWeek: out.cardWeek! });
-  saveIfChanged(getState());
+  if (!commitCardWeek(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   return { ok: true };
 }
 

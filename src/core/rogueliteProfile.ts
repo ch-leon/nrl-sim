@@ -1,7 +1,7 @@
 import { MICK_CARD, mickCardEarned } from '../data/mickDerby';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import type { RogueliteCareer } from '../data/roguelite';
-import { deckCards, deckVersion, openingIdFor } from '../data/rogueliteDeck';
+import { deckCards, deckVersion, hasVersionedDeck, openingIdFor } from '../data/rogueliteDeck';
 import { browserStorage, careerNamespace, type StorageLike } from './storage/local';
 import type { GameState } from './state';
 import { ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX } from './storageKeys';
@@ -54,6 +54,8 @@ export function pinAcademyGoal(pinned: boolean): boolean {
 /** Only called on accepted save bytes or a validated load. The receipt survives a profile write failure. */
 export function reconcileRogueliteProfile(state: GameState, storage: StorageLike | null): boolean {
   if (!state.roguelite || careerNamespace() !== null) return true;
+  if (state.roguelite.deckVersion !== undefined && (!hasVersionedDeck(state) || !state.cardWeek
+    || !state.competitions?.leagueCareer || (state.roguelite.libraryEarned && !state.history.some(row => row.league)))) return false;
   const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage, state.competitions?.individualChallenges);
   if (state.roguelite.startingClub !== 'local' || !state.history.some(row => row.review?.academy?.met)) return librarySaved;
   if (!storage) return false;

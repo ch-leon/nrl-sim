@@ -61,3 +61,34 @@ export function openingIdFor(version: number, id: string, library = false): bool
   return entry ? expansionAllowed(version, id, library ? 'library' : 'founding')
     : OPENING_CARD_DEFS.some(def => def.id === id);
 }
+
+// The envelope for a growing group comes from its original definitions,
+// rather than growing every time another name is added. Eligibility is
+// resolved first. A group can't gain weight when few choices are left.
+function drawGroup(card: CardDef): string {
+  return card.kind === 'staff' && typeof card.role === 'object' ? 'attackCoach' : card.kind;
+}
+
+function totals(cards: readonly CardDef[]): Map<string, number> {
+  const sums = new Map<string, number>();
+  for (const card of cards) {
+    const group = drawGroup(card);
+    sums.set(group, (sums.get(group) ?? 0) + card.weight);
+  }
+  return sums;
+}
+
+const groupBudget = totals(CARDS);
+export function drawWeights(version: number, pool: readonly CardDef[]): ReadonlyMap<CardDef, number> | undefined {
+  // The base path uses the literal weights and exactly the same arithmetic.
+  if (!version) return undefined;
+  const sums = totals(pool);
+  const weights = new Map<CardDef, number>();
+  for (const card of pool) {
+    const group = drawGroup(card);
+    const budget = groupBudget.get(group);
+    const total = sums.get(group)!;
+    weights.set(card, budget && total > budget ? card.weight * budget / total : card.weight);
+  }
+  return weights;
+}

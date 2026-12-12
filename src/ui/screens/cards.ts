@@ -8,7 +8,7 @@ import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
+import { captureCardSession, activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
@@ -128,6 +128,7 @@ function staffCards(state: GameState): HTMLElement {
 }
 
 export function openInPlaySheet(): HTMLElement | null {
+  const currentSession = captureCardSession();
   if (!getState().cardWeek) return null;
   ensureCardStyles();
   if (!document.getElementById('nrl-in-play-styles')) {
@@ -146,6 +147,7 @@ export function openInPlaySheet(): HTMLElement | null {
   let problem = '';
 
   const render = (): void => {
+    if (!currentSession()) return;
     const state = getState();
     const cw = state.cardWeek;
     if (!cw) return;
@@ -176,6 +178,7 @@ export function openInPlaySheet(): HTMLElement | null {
         const refusal = blocked ?? face.refusal;
         const large = cardFacts(face, refusal);
         const act = (action: 'play' | 'take' | 'discard', player?: string): boolean => {
+          if (!currentSession()) return false;
           const before = getState();
           const source = cardSnapshot(large);
           const held = before.cardWeek?.hand.findIndex(card => card.cardId === face.cardId) ?? -1;

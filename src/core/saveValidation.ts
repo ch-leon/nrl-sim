@@ -21,7 +21,7 @@ import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '../data/rogueliteDeck';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -279,7 +279,7 @@ function isActiveCard(v: unknown, version: number, deck: number): boolean {
     case 'player': case 'dilemma': case 'trait': return deckCardById(deck, v.cardId)?.kind === v.kind && text(v.playerId)
       && (v.fromClubId === undefined || v.kind === 'player' && v.cardId.startsWith('steal-player:') && text(v.fromClubId));
     case 'cash': return deckCardById(deck, v.cardId)?.kind === 'cash';
-    case 'buff': return cardDate(v) && (v.playerId === undefined || text(v.playerId));
+    case 'buff': return expansionAllowed(0, v.cardId) && cardDate(v) && (v.playerId === undefined || text(v.playerId));
     case 'decree': return cardDate(v) && deckCardById(deck, v.cardId)?.kind === 'decree' && v.level === 1 && v.playerId === undefined;
     default: return false;
   }
@@ -689,7 +689,7 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
   }
   // No global save-format bump. Membership of the additive catalogue is a
   // per-career pin, never inferred from a card, the profile or an old save.
-  if (v.deckVersion !== undefined && (version < 62 || !validDeckVersion(v.deckVersion)
+  if (v.deckVersion !== undefined && (version < ROGUELITE_DECK_SAVE_VERSION || !validDeckVersion(v.deckVersion)
     || v.mick !== undefined || (state.pack ?? 'au') !== 'au' || !oneOf(v.startingClub, ['local', 'academy']))) return false;
   const deck = v.deckVersion ?? 0;
   const opening = v.opening;
@@ -709,6 +709,24 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
     || !state.history.some(entry => record(entry) && record(entry.league)))) return false;
   return opening.confirmed === true || (opening.confirmed === false && opening.remaining.length === 0
     && state.competitions.leagueCareer.phase === 'initial-choice');
+}
+
+/** Validate deck membership before writing a run as well as on import.
+ * Untouched ordinary saves stay on their original write path. */
+export function validDeckForWrite(state: GameState): boolean {
+  const cw = state.cardWeek;
+  const career = state.roguelite;
+  if (career?.deckVersion !== undefined) {
+    return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
+      && isCardWeek(cw, state.version, career.deckVersion);
+  }
+  const base = (c: { cardId: string }): boolean => expansionAllowed(0, c.cardId);
+  if (career && (!career.opening.pack.every(base) || !career.opening.library.every(base))) return false;
+  if (!cw) return true;
+  return cw.offers.every(o => o.cards.every(base) && o.keptCardIds.every(id => expansionAllowed(0, id)))
+    && cw.hand.every(h => base(h) && base(h.offered)) && cw.active.every(base) && cw.history.every(base)
+    && (!cw.sponsorDeal || base(cw.sponsorDeal)) && (!cw.sponsorResult || base(cw.sponsorResult))
+    && (!cw.decree || expansionAllowed(0, cw.decree.id));
 }
 
 export function validateInput(v: Record<string, unknown>, version: number, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): string | null {
