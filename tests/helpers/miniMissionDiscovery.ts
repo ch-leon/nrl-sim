@@ -19,7 +19,7 @@ export function reload() {
   return saved.state;
 }
 
-export async function draw(seed = 151) {
+export async function draw(seed = 151, week = 9) {
   await leagueCareer(seed);
   const s = getState();
   const seller = s.league.clubs.find(c => c.squad?.some(p => p.catalogueId === 'v1-local-037'))!;
@@ -33,7 +33,7 @@ export async function draw(seed = 151) {
     expect([seller.id, fee]).toEqual(['rival-scorpions',14100]);
     expect([effectiveRating(kid,'second-row'), effectiveRating(cash(),'second-row'), potentialStars(kid)]).toEqual([35,43,3.5]);
   }
-  while (getState().week < 9) playSlot();
+  while (getState().week < week) playSlot();
   return reload();
 }
 

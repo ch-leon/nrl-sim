@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
-import { getState, type GameState } from '../../src/core/state';
+import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
+import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
+import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
+import { currentIndividualChallenge } from '../../src/systems/individualChallenges';
+import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { effectiveRating } from '../../src/systems/lineup';
-import { confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { discoveryUpgrade, potentialStars } from '../../src/systems/potential';
-import { spendSquadPoint } from '../../src/systems/training';
+import { setSpendPointsMyself, spendSquadPoint } from '../../src/systems/training';
 import { playSlot } from '../helpers/clubLoopCareer';
 import { accept, active, cash, draw, event, ezra, preview, reload, start } from '../helpers/miniMissionDiscovery';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -226,4 +230,63 @@ it('logs a quiet date without spending a start and preserves the opponent on a d
     {slot:9,proof:'start',opponent:'Bundaberg Cane Cutters'},
     {slot:10,proof:'pause',reason:expect.stringMatching(/bye|quiet|no League game/i)},
   ]});
+});
+
+
+describe('development receipts before a discovery', () => {
+  it.each(['camp','challenge'] as const)('replays an earlier auto-spent %s award with its original ceilings', async kind => {
+    await draw(151,4);
+    setSpendPointsMyself(false);
+    const participantId = ezra().id;
+    const challenge = async (action: 'book' | 'start' | 'finish') => {
+      const pick = captureChallengeAction('showground',action === 'book' ? {kind:'book',participantId} : {kind:action});
+      if (!pick.ok) throw Error(pick.message);
+      const result = await confirmChallengeAction(pick.selection);
+      if (!result.ok) throw Error(result.message);
+    };
+    if (kind === 'camp') {
+      const camp = currentSkillsCamp(getState())!;
+      const booked = changeCampBooking(getState(),camp.id,camp.revision,{kind:'book',participantId,focus:'balanced'});
+      if (!booked.ok) throw Error(booked.message);
+      setState(booked.state);
+    }
+    playSlot();
+    if (kind === 'challenge') await challenge('book');
+    playSlot();
+    if (kind === 'challenge') {
+      await challenge('start');
+      await challenge('finish');
+      playSlot();
+    }
+    const receipt = (s:GameState) => kind === 'camp' ? currentSkillsCamp(s)!.award! : currentIndividualChallenge(s,'showground')!.award!.xp;
+    const earlier = receipt(reload());
+    expect(earlier.mode).toBe('auto');
+    expect(earlier.statGains).toEqual(kind === 'camp' ? {speed:1} : {strength:1,speed:1});
+    setSpendPointsMyself(true);
+    // Showground takes the Week 6 bench away. The next natural invitation
+    // comes later in that career, once two more real sheets are on file.
+    while (getState().week < (kind === 'camp' ? 9 : 14)) playSlot();
+    const terms = getState().miniMissions.invitation!.terms;
+    expect(terms.people[0]?.id).toBe(participantId);
+    const quote = captureMiniMissionPreview(terms.eventId);
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmMiniMission(quote.preview).ok).toBe(true);
+    start(participantId);
+    while (getState().week <= quote.preview.dates[2].week) playSlot();
+    const s = reload();
+    expect(s.miniMissions.discoveries).toHaveLength(1);
+    expect(receipt(s)).toEqual(earlier);
+    const d = s.miniMissions.discoveries![0];
+    expect(awardReplayCeilings(s,ezra(),d.season,d.week)).toEqual(d.before.ceilings);
+    expect(awardReplayCeilings(s,ezra(),d.season,d.week+1)).toEqual(ezra().ceilings);
+    expect(awardReplayCeilings(s,ezra(),d.season+1,1)).toEqual(ezra().ceilings);
+    expect(awardReplayCeilings(s,cash(),d.season,d.week)).toEqual(cash().ceilings);
+    expect(migrateState(clone(s)).ok).toBe(true);
+    const forged = clone(s);
+    receipt(forged).statGains = {footyIQ:earlier.pointsSpent};
+    expect(migrateState(forged).ok).toBe(false);
+    for (const bad of [42,[null],[{playerId:participantId,season:1,week:12,before:{}}]]) {
+      expect(migrateState({...s,miniMissions:{...s.miniMissions,discoveries:bad}}).ok).toBe(false);
+    }
+  });
 });

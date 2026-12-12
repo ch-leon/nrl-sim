@@ -787,8 +787,6 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   for (const key of ['coachCalls', 'liveRivals', 'keyMoments', 'weekSummary', 'teamLetters', 'spendPointsMyself']) if (v.settings[key] !== undefined && typeof v.settings[key] !== 'boolean') return fail(`settings.${key}`);
   if ((v.settings.playbackSpeed !== undefined && !oneOf(v.settings.playbackSpeed, [1, 2, 4, 8])) || (v.settings.textSize !== undefined && !oneOf(v.settings.textSize, ['normal', 'large', 'larger'])) || (v.settings.hintsSeen !== undefined && !strings(v.settings.hintsSeen))) return fail('settings preferences');
   if (!Array.isArray(v.history) || !v.history.every(record)) return fail('history');
-  const assignmentProblem = assignmentOwnerProblem(v as unknown as GameState) ?? individualChallengeOwnerProblem(v as unknown as GameState,runningChallenge);
-  if (assignmentProblem) return fail(assignmentProblem);
   if (version >= MISSIONS_SAVE_VERSION) {
     const missions = clubLoopMissionsProblem(v as unknown as GameState);
     if (missions) return fail(missions);
@@ -852,6 +850,9 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (progress.phase === 'next-season-choice' && (v as unknown as GameState).matchIncome.some(r => r.season === v.season && !r.receipt)) return fail('league career unsettled income');
   }
   if (version < MINI_MISSIONS_SAVE_VERSION ? 'miniMissions' in v : !validMiniMissions(v as unknown as GameState)) return fail('mini missions');
+  // Replaying a past development award may read a discovery's original ceilings. Validate that proof first.
+  const assignmentProblem = assignmentOwnerProblem(v as unknown as GameState) ?? individualChallengeOwnerProblem(v as unknown as GameState,runningChallenge);
+  if (assignmentProblem) return fail(assignmentProblem);
   if (version >= 28) {
     if (!isCapAccount(v.capAccount)) return fail('cap');
     const deals = (list: unknown, required: boolean): boolean => Array.isArray(list) && list.every(p => record(p) && (p.deal === undefined ? !required : isDeal(p.deal)));
