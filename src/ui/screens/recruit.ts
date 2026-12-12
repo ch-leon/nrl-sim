@@ -1008,7 +1008,7 @@ export function openRecruitScreen(): void {
     const agents = lists[view].map((p) => ({ p, fee: signingFee(s, p), ovr: overallRating(p), fit: pools.fits.get(p.id)! }));
     // A Bush Bus recruit first (#998), then the scouts' new faces (#994), then the sort picked.
     agents.sort((a, b) => Number(finds.has(b.p.id)) - Number(finds.has(a.p.id)) || Number(fresh.has(b.p.id)) - Number(fresh.has(a.p.id))
-      || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : recruitSort === 'gain' ? b.fit.gain - a.fit.gain || a.fee - b.fee : 0)
+      || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : recruitSort === 'gain' ? b.fit.rankingGain - a.fit.rankingGain || a.fee - b.fee : 0)
       || b.ovr - a.ovr || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
     const label = RECRUIT_GROUPS.find((g) => g.id === group)!.label.toLowerCase();
     if (agents.length === 0) list.append(el('div', { class: 'nrl-screen-empty', text:

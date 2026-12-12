@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
-import { createNewGame, getState, setState, type Player } from '../../src/core/state';
+import { createNewGame, getState, setState, type Player, type Position } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { RECRUIT_VIEW_KEY } from '../../src/core/storageKeys';
 import { SQUAD_CAP } from '../../src/config';
 import { POSITION_GROUPS, overallRating, playerCardTier } from '../../src/data/player';
 import { commitment, publishedCap, salaryDemand } from '../../src/systems/cap';
 import { signingFee } from '../../src/systems/freeagency';
+import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitUndo, currentOffer, undoNow } from '../../src/systems/undo';
@@ -276,6 +277,31 @@ describe('the sign bar', () => {
 });
 
 describe('List', () => {
+  it('keeps original-gain ordering in both Cards and List when the projected fit changes', () => {
+    const player = (id: string, position: Position, rating: number): Player => ({
+      ...getState().squad[0]!, id, name: `Joe ${id}`, position, age: 25, wage: 100,
+      junior: false, injuredWeeks: 0, suspendedWeeks: 0, traits: [], ceilings: {},
+      deal: { salary: 1_000, startSeason: 1, endSeason: 1 },
+      stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating },
+    });
+    const s = getState();
+    const agents = [player('b-centre', 'centre', 65), player('a-wing', 'winger', 65)];
+    const squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, i === 1 ? 85 : i === 3 ? 35 : 50));
+    squad[1] = { ...squad[1]!, injuredWeeks: 1 };
+    const cover = player('bench-prop', 'prop', 44);
+    squad.push(cover);
+    const lineup = { ...s.lineup, starters: LINEUP_SLOTS.map((_, i) => `s${i}`), bench: [cover.id] };
+    setState({ squad, lineup, freeAgents: agents,
+      playerPopulation: { ...s.playerPopulation, shortlistIds: agents.map((p) => p.id) }, money: 1e9 });
+
+    expect(signingFee(getState(), agents[0]!)).toBe(signingFee(getState(), agents[1]!));
+    expect(recruitPools(getState()).pickId).toBe('a-wing');
+    openRecruitScreen();
+    expect(cardIds()).toEqual(['a-wing', 'b-centre']);
+    layout('list').click();
+    expect(rowIds()).toEqual(['a-wing', 'b-centre']);
+  });
+
   it('Cards is the default, a coach who picked List keeps it, and both show the same players', () => {
     store.set(RECRUIT_VIEW_KEY, 'unknown');
     openRecruitScreen();
