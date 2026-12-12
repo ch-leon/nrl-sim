@@ -86,15 +86,22 @@ A drill spends currency to lift one stat for up to three players. The catalogue 
 action that saves a session is `src/systems/drillCommit.ts`. The Drills screen
 (#965, On screen below) is the way in.
 
-| Unlocked by | Drill | Session cost | Each chosen player gets |
+| Unlocked by | Drill | Local session cost | Each chosen player gets |
 | --- | --- | --- | --- |
-| Training Paddock | Chase the Ute | 8 Electrolytes | Speed +0.50 |
-| Training Paddock | Hot Potato | 4 Electrolytes and 4 Smarts | Handling +0.50 |
-| Weights Room | Milk Crate Max-Out | 8 Electrolytes | Strength +0.50 |
-| Team Gym | The Stairwell of Regret | 8 Electrolytes | Stamina +0.50 |
-| Video Room | Pause It There, Gaz | 8 Smarts | Footy IQ +0.50 |
-| Coach's Office | Punt It Past the Bins | 8 Smarts | Kicking +0.50 |
-| Physio Centre | Ice baths | 8 Electrolytes | Back from injury one week sooner |
+| Training Paddock | Chase the Ute | 8 Protein | Speed +0.50 |
+| Training Paddock | Hot Potato | 4 Protein and 4 Electrolytes | Handling +0.50 |
+| Weights Room | Milk Crate Max-Out | 8 Protein | Strength +0.50 |
+| Team Gym | The Stairwell of Regret | 8 Protein | Stamina +0.50 |
+| Video Room | Pause It There, Gaz | 8 Electrolytes | Footy IQ +0.50 |
+| Coach's Office | Punt It Past the Bins | 8 Electrolytes | Kicking +0.50 |
+| Physio Centre | Ice baths | 8 Protein | Back from injury one week sooner |
+
+The playing league sets the price. Multiply each currency by 1.25 in the
+Championship or 1.5 in Premier and round each up. An 8 becomes 10 or 12.
+Hot Potato costs 5 or 6 of each currency. Apply the same rule to sponsor
+prices. Dazza's 6 Protein becomes 8 or 9 and the Ice baths perk goes from
+4 to 5 or 6. The crossed-out price is the full price in that league.
+Reports without a club use Local prices.
 
 - A drill unlocks while any copy of its building is placed, at any level, and locks
   again when the last copy goes. Price and effect are the same at every level. The
@@ -171,7 +178,7 @@ each time picking the drill whose three best-placed players gain most.
 
 Seed 541, season 1:
 
-| Setup | Weekly Electrolytes / Smarts | Sessions | Drill points (full rate) | XP points |
+| Setup | Weekly Protein / Electrolytes | Sessions | Drill points (full rate) | XP points |
 | --- | ---: | ---: | ---: | ---: |
 | No drills | 0 / 0 | 0 | 0 | 101 |
 | One level-1 Paddock | 4 / 0 | 12 | 18.00 (18) | 101 |
