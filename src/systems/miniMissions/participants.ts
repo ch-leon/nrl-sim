@@ -1,4 +1,5 @@
-import type { GameState } from '../../core/state';
+import type { GameState, Player } from '../../core/state';
+import type { RetiredPlayerRecord } from '../../data/playerCareer';
 import {
   MINI_MISSION_HISTORY_LIMIT, type MiniMissionPerson, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
@@ -7,6 +8,13 @@ import { endMiniMission } from './progress';
 export function miniMissionMember(s: GameState, id: string) {
   return s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
     ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
+}
+
+// Only a snapshot in the retirement registry stops ageing. Extra fields on a
+// live player cannot change the season their current age belongs to.
+export function miniMissionAgeAt(s: GameState, player: Player | RetiredPlayerRecord, season: number): number {
+  const retired = s.playerPopulation.retired.find(record => record === player);
+  return player.age - ((retired?.retiredAt.season ?? s.season) - season);
 }
 
 // Club spells use season-local weeks. Include both endpoints because a player

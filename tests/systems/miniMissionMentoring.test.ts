@@ -14,6 +14,7 @@ import { lessonFixture, firstLessonUses, validLessonPlay, withLessonUses } from 
 import { traitLevel, withTrait } from '../../src/data/traits';
 import { chooseEvent, eventChoiceProblem } from '../../src/systems/events';
 import { captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { closeMiniMission } from '../../src/systems/miniMissions/participants';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
@@ -120,6 +121,8 @@ describe('Pass it on (#1359)', () => {
       for (const change of [
         (v: typeof s) => { teacher(v).age = 29; },
         (v: typeof s) => { pupil(v).age = 22; },
+        (v: typeof s) => { Object.assign(teacher(v),{age:29,retiredAt:{season:0,week:1}}); },
+        (v: typeof s) => { Object.assign(pupil(v),{age:25,retiredAt:{season:5,week:1}}); },
         (v: typeof s) => { teacher(v).traits = []; },
         (v: typeof s) => { Object.assign(v.miniMissions.results[0].terms,{teacherLevel:3}); },
         (v: typeof s) => {
@@ -286,13 +289,20 @@ describe('Pass it on (#1359)', () => {
     expect(archived(lesson.people[0].id)).toBe(false);
     expect(archived('unknown')).toBe(false);
     const original = move(opponent.roster![0].id!);
+    const overtime = {minute:6,second:0,tick:10000};
+    // A regular game can still reach golden point after its draw rolls off.
+    const regular = regularMiniMissionGames(settled).find(f => !f.id.endsWith(':f0'))!;
+    expect(validLessonPlay(older,settled.miniMissions.lessons![0],{...original,...overtime,
+      competitionId:regular.competitionId,fixtureId:regular.id,week:regular.slot!})).toBe(true);
     for (const change of [
+      overtime,
+      {fixtureId:original.competitionId + ':f99'},
       {competitionId:'bogus',fixtureId:'bogus'},
       {competitionId:original.competitionId.replace(':s1:',':s2:'),fixtureId:original.fixtureId.replace(':s1:',':s2:')},
       {fixtureId:original.fixtureId + '0'},
       {fixtureId:original.fixtureId.replace(':i',':i1')},
     ]) {
-      expect.soft(validLessonPlay(older,settled.miniMissions.lessons![0],{...original,...change})).toBe(false);
+      expect.soft(validLessonPlay(older,settled.miniMissions.lessons![0],{...original,...change}),JSON.stringify(change)).toBe(false);
     }
   });
 

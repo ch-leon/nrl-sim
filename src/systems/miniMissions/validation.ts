@@ -15,7 +15,7 @@ import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
 import { miniMissionDiscoveryRoll } from './discovery';
 import { regularMiniMissionGames } from './facts';
-import { clubsAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
+import { clubsAt, miniMissionAgeAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import {
   LESSON_MAX_PUPIL_AGE, LESSON_MIN_TEACHER_AGE, type LessonSkill,
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, MINI_MISSION_OFFER_LIMIT, TEACHABLE_TRAITS, type MiniMissionLesson,
@@ -36,15 +36,12 @@ const allowed = (s: GameState, kind: MiniMissionKind) => typeof kind === 'string
   && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind)
   && MINI_MISSIONS[kind].mode === (s.cardWeek ? 'cardWeek' : 'league');
 
-// Live players age each season. A retired player's snapshot stops at retirement.
 // Signed names survive renames and the veteran may since have improved the skill.
 function lessonParticipants(s: GameState, season: number, teacherId: string, pupilId: string, skill: LessonSkill, level = 1) {
   const teacher = miniMissionMember(s,teacherId);
   const pupil = miniMissionMember(s,pupilId);
-  const ageAtLesson = (p: NonNullable<typeof teacher>) =>
-    p.age - (('retiredAt' in p ? p.retiredAt.season : s.season) - season);
-  return !!teacher && ageAtLesson(teacher) >= LESSON_MIN_TEACHER_AGE && traitLevel(teacher.traits,skill) >= level
-    && !!pupil && count(ageAtLesson(pupil),1,LESSON_MAX_PUPIL_AGE) && !!TRAITS[skill].fit?.includes(pupil.position);
+  return !!teacher && miniMissionAgeAt(s,teacher,season) >= LESSON_MIN_TEACHER_AGE && traitLevel(teacher.traits,skill) >= level
+    && !!pupil && count(miniMissionAgeAt(s,pupil,season),1,LESSON_MAX_PUPIL_AGE) && !!TRAITS[skill].fit?.includes(pupil.position);
 }
 
 function validTerms(s: GameState, t: MiniMissionTerms): boolean {

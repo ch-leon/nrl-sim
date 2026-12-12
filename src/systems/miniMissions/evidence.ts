@@ -2,6 +2,7 @@
 // aggregate stat can establish it. A player can wait several seasons for one.
 import type { Fixture, GameState } from '../../core/state';
 import { competitionFixtureId, competitionInstanceId } from '../../data/competition';
+import { divisionTrialDefinitionId } from '../../data/divisions';
 import type { MiniMissionLesson } from '../../data/miniMissions';
 import { TRAITS, hasTrait } from '../../data/traits';
 import { MAX_MATCH_TICKS, TICK_S } from '../../match/core/engine';
@@ -33,14 +34,15 @@ const fields = ['actorId','teamId','fixtureId','competitionId','season','week','
 
 // The full draw rolls off after two seasons. Trial, Cup, League, finals and
 // Series fixtures all use the same stable season and ordinal identities.
-function archivedFixture({competitionId,fixtureId,season}: MissionEvidence): boolean {
+function archivedDefinitionId({competitionId,fixtureId,season}: MissionEvidence): string | undefined {
   const parts = /^(.+):s[0-9]+:i([0-9]+)$/.exec(competitionId);
-  if (!parts || !id(parts[1])) return false;
+  if (!parts || !id(parts[1])) return;
   const instance = Number(parts[2]);
   const fixture = Number(fixtureId.slice(competitionId.length + 2));
-  return integer(instance,0) && integer(fixture,0)
-    && competitionId === competitionInstanceId(parts[1],season,instance)
-    && fixtureId === competitionFixtureId(competitionId,fixture);
+  if (!integer(instance,0) || !integer(fixture,0)
+    || competitionId !== competitionInstanceId(parts[1],season,instance)
+    || fixtureId !== competitionFixtureId(competitionId,fixture)) return;
+  return parts[1];
 }
 
 /** Worker replies and saved plays have the same exact shape. A bad reply must
@@ -62,14 +64,24 @@ export function validLessonPlay(s: GameState, lesson: MiniMissionLesson, play: M
   const {season,week} = play;
   const instance = s.competitions?.instances.find(i => i.id === play.competitionId && i.season === season);
   const game = instance?.fixtures.find(f => f.id === play.fixtureId);
-  if (season < s.season - 1 && !archivedFixture(play)) return false;
-  if ((instance || season >= s.season - 1) && (!game || game.slot !== week || game.status !== 'completed' || !game.result
-    || game.result.decider === 'forfeit' || game.homeId !== s.clubId && game.awayId !== s.clubId)) return false;
+  let extra: boolean;
+  if (!instance && season < s.season - 1) {
+    const definition = archivedDefinitionId(play);
+    if (!definition) return false;
+    // Each trial is its own one-game exhibition, even after the draw is gone.
+    const profile = s.competitions?.world?.profile;
+    const trial = profile && definition === divisionTrialDefinitionId(profile.id);
+    if (trial && play.fixtureId !== competitionFixtureId(play.competitionId,0)) return false;
+    extra = !trial;
+  } else {
+    if (!game || game.slot !== week || game.status !== 'completed' || !game.result
+      || game.result.decider === 'forfeit' || game.homeId !== s.clubId && game.awayId !== s.clubId) return false;
+    const stage = instance?.definition.stages.find(st => st.id === game.stageId)?.kind;
+    extra = stage === 'league' || stage === 'knockout' || stage === 'series';
+  }
   const sheet = s.miniMissions.sheets.find(f => f.competitionId === play.competitionId && f.fixtureId === play.fixtureId);
   const selected = (id: string) => !sheet || sheet.starters.includes(id) || sheet.bench.includes(id);
   if (!selected(play.actorId)) return false;
-  const stage = instance?.definition.stages.find(st => st.id === game?.stageId)?.kind;
-  const extra = !game || stage === 'league' || stage === 'knockout' || stage === 'series';
   const elapsed = play.minute * 60 + play.second;
   // Dead time stops the clock. It can trail the tick, but can never lead it.
   if (elapsed > play.tick * TICK_S || elapsed > (2 * NINES.halfMinutes + (extra ? NINES.goldenPointMinutes : 0)) * 60
