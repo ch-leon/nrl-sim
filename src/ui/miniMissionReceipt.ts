@@ -62,6 +62,21 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   if (!run) return;
   const v = miniMissionView(s,run);
   const progress = `${v.earned}/${v.target}`;
+  if (run.terms.kind === 'unhappyTalk' && run.terms.slot !== undefined) {
+    const who = v.people[0];
+    const update = (note: string) => ({key:run.terms.runKey, text:`${run.phase === 'ended' ? 'Ended · ' : ''}${progress} · ${note}`});
+    if (v.outcome) return update(v.outcome);
+    if (v.absent) return update(`Paused · ${v.blocked} ${miniMissionTime(v)}.`);
+    if (v.last?.proof === 'pause') return update(v.last.reason);
+    if (v.remaining === 1) return update('Last chance next game.');
+    if (v.last?.proof === 'miss') {
+      const bench = m.sheets.find(sheet => sheet.slot === v.last?.slot)?.bench.includes(who.id);
+      if (bench && v.remaining === 2) return update(`Bench this week. ${who.name.split(' ')[0]} needs both remaining starts.`);
+      return update(`${v.last.reason} No spare game left.`);
+    }
+    if (v.earned === 1 && v.remaining === 3) return update('First start down. You can still rest him once.');
+    return update(`${miniMissionTime(v)} · ${v.instruction}`);
+  }
   const what = v.outcome ? v.status : v.last?.proof === 'pause' ? 'Paused' : v.last?.proof === 'miss' ? 'Missed' : 'Counted';
   return { key:run.terms.runKey, text:`${what} · ${progress} · ${v.next}` };
 }

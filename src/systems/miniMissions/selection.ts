@@ -71,7 +71,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const final = miniMissionLastChance(run, dates.length);
   return {
     dates, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
-    blocked: paused ? blocked() : null, projected: next.won, final, proof: fact?.proof,
+    blocked: paused ? blocked() : null, absent: !!missing, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),
   };

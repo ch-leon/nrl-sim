@@ -30,7 +30,8 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const rolled = expireSeasonDecree(source);
   let next: GameState = {
     ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
-    miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results },
+    miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results,
+      ...(rolled.miniMissions.discoveries ? { discoveries: rolled.miniMissions.discoveries } : {}) },
     league: { ...source.league, clubs, fixtures: [], ladder: competitionLadder(instance) },
     ...(rolled.roguelite?.startingClub === 'local' ? { roguelite: { ...rolled.roguelite, academyStarts: [] } } : {}),
     ...(rolled.cardWeek ? { cardWeek: { ...rolled.cardWeek, strikes: { season, count: 0, lossRun: 0, log: [] } } } : {}),

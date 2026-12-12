@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { advanceUntil } from '../../src/core/advance';
+import { migrateState } from '../../src/core/save';
+import { getState, type GameState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { chooseEvent } from '../../src/systems/events';
+import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { effectiveRating } from '../../src/systems/lineup';
+import { confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
+import { discovery } from '../../src/systems/miniMissions/discovery';
+import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
+import { transferBetweenClubs } from '../../src/systems/playerTransfers';
+import { discoveryUpgrade, potentialStars } from '../../src/systems/potential';
+import { spendSquadPoint } from '../../src/systems/training';
+import { playSlot } from '../helpers/clubLoopCareer';
+import { accept, active, cash, draw, event, ezra, preview, reload, start } from '../helpers/miniMissionDiscovery';
+import { clone, installCupTestHooks } from '../helpers/openCupCareer';
+
+installCupTestHooks();
+beforeEach(() => setCareerNamespace(null));
+
+describe('Give me three games (#1358)', () => {
+  it('draws the fit youngster on two real benches, even with healthy morale, opposite the regular second row', async () => {
+    const s = await draw();
+    expect(miniMissionDiscoveryRoll(s,ezra().id)).toBeCloseTo(.012706);
+    expect(ezra().morale).toBeGreaterThanOrEqual(45);
+    expect(s.miniMissions.sheets.map(f => [f.slot,f.bench.includes(ezra().id),f.starters[8] === cash().id]))
+      .toEqual([[6,true,true],[8,true,true]]);
+    expect(s.miniMissions.invitation?.terms).toMatchObject({kind:'unhappyTalk', profile:'forwards', cost:0,
+      people:[{id:ezra().id},{id:cash().id}]});
+    expect(s.eventDeck.pending.find(e => e.id === event)).toMatchObject({subjectId:ezra().id,subjectName:ezra().name});
+    const first = active(accept());
+    expect(first).toMatchObject({earned:0,remaining:4,positions:['prop','second-row'],spendsSpare:true});
+    expect(first.comparison).toContain('Cash Trylingham 42');
+    expect(first.reward).toMatch(/permanent ability and potential/i);
+  });
+
+  it('requires the last two actual sheets, a regular incumbent, room for the full reward and the live gap', async () => {
+    const s = await draw();
+    const t = s.miniMissions.invitation!.terms;
+    const options = (state: GameState) => discovery.options(state,t).filter(option => option.people[0]?.id === ezra(s).id);
+    expect(options(s)).toMatchObject([{slot:8}]);
+    for (const change of [
+      (v: GameState) => { ezra(v).age = 22; },
+      (v: GameState) => { ezra(v).injuredWeeks = 1; },
+      (v: GameState) => { v.squad = v.squad.map(p => p === ezra(v) ? {...p,ceilings:{...p.ceilings,footyIQ:81}} : p); },
+      (v: GameState) => { v.miniMissions.sheets[0].bench = []; },
+      (v: GameState) => { v.miniMissions.sheets[0].slot--; },
+      (v: GameState) => { v.miniMissions.sheets[1].fixtureId = 'missing'; },
+      (v: GameState) => { v.miniMissions.sheets[0].starters.fill(null); },
+      (v: GameState) => { ezra(v).stats = {...ezra(v).stats, strength:62, footyIQ:57, stamina:54}; },
+    ]) {
+      const v = clone(s);
+      change(v);
+      expect(options(v),String(change)).toEqual([]);
+    }
+  });
+
+  it('re-quotes a stat spend and bases the reward on the actual bars at completion', async () => {
+    await draw();
+    const old = preview();
+    expect(spendSquadPoint(ezra().id,'footyIQ')).toBe(true);
+    expect(confirmMiniMission(old)).toMatchObject({ok:false,reason:'changed'});
+    accept();
+    expect(spendSquadPoint(ezra().id,'footyIQ')).toBe(true);
+    const unspent = ezra().unspentPoints!;
+    start(ezra().id);
+    while (getState().week <= 12) playSlot();
+    const s = reload();
+    expect(s.miniMissions.discoveries?.[0]?.before.stats.footyIQ).toBe(37);
+    expect(ezra(s).stats.footyIQ).toBe(55);
+    expect(ezra(s).unspentPoints).toBeGreaterThanOrEqual(unspent);
+  });
+
+  it('does not pick Ezra when his career roll fails, even when another reserve qualifies', async () => {
+    const s = await draw(105);
+    expect(miniMissionDiscoveryRoll(s,ezra().id)).toBeCloseTo(.889,2);
+    expect(s.miniMissions.invitation?.terms.people[0]?.id).not.toBe(ezra().id);
+    expect(s.miniMissions.invitation?.terms.people[0]?.name).toBe('Rafe Penhallow');
+  });
+
+  it.each([0,1])('keeps ordinary answer %i and drops the invitation without starting', async choice => {
+    const s = await draw();
+    const quote = preview();
+    expect(chooseEvent(event,choice)).toBe(true);
+    expect(ezra().morale).toBe(ezra(s).morale + (choice ? 5 : 12));
+    expect(getState().miniMissions).toMatchObject({active:null, invitation:null, offered:['unhappyTalk']});
+    expect(confirmMiniMission(quote).ok).toBe(false);
+  });
+
+  it.each([true,false])('settles only accepted starts and saves the exact reward once (fix final selection = %s)', async fix => {
+    await draw();
+    const initial = accept();
+    const original = clone(ezra());
+    start(ezra().id);
+    playSlot();
+    expect(active(reload())).toMatchObject({earned:1,remaining:3,status:'Paused'});
+    playSlot();
+    start(cash().id);
+    expect(active().spendsSpare).toBe(true);
+    playSlot();
+    expect(active(reload())).toMatchObject({earned:1,remaining:2,irreversible:true});
+    start(ezra().id);
+    playSlot();
+    expect(active(reload())).toMatchObject({earned:2,remaining:1,status:'Paused'});
+    playSlot();
+    start(cash().id);
+    expect(active()).toMatchObject({earned:2,remaining:1,irreversible:true});
+    if (fix) {
+      start(ezra().id);
+      expect(active()).toMatchObject({projected:3,irreversible:false});
+    }
+    playSlot();
+    const s = reload();
+    const result = s.miniMissions.results[0]!;
+    expect(result).toMatchObject({phase:fix ? 'complete':'ended',won:fix ? 3:2,used:4});
+    expect(result.log.filter(e => e.proof === 'start').map(e => e.slot)).toEqual(fix ? [9,12,14] : [9,12]);
+    expect(s.miniMissions.active).toBeNull();
+    expect(ezra().unspentPoints).toBeGreaterThanOrEqual(original.unspentPoints!);
+    expect(ezra().stats).toEqual(fix ? {...original.stats,strength:46,stamina:47,footyIQ:53} : original.stats);
+    expect(ezra().ceilings).toEqual(fix ? {...original.ceilings,strength:76,stamina:66,footyIQ:78} : original.ceilings);
+    expect([effectiveRating(ezra(),'second-row'),potentialStars(ezra())]).toEqual(fix ? [43,4.5] : [35,3.5]);
+    expect(ezra(initial)).toEqual(original);
+    expect(migrateState(clone(s)).ok).toBe(true);
+    expect(ezra(reload())).toEqual(ezra(s));
+    expect(result.reason).toMatch(fix ? /hidden talent uncovered/i : /bench.*start/i);
+  });
+});
+
+describe('hidden talent profiles', () => {
+  it('keeps gains on the three shown bars for each role, without rounding or clamping', async () => {
+    const stats = {speed:30,handling:30,footyIQ:30.5,stamina:30,kicking:30,strength:30};
+    const ceilings = {speed:60,handling:60,footyIQ:60,stamina:60,kicking:60,strength:60};
+    for (const [position,a,b,c] of [['lock','footyIQ','stamina','strength'],['halfback','kicking','footyIQ','handling'],
+      ['centre','speed','handling','strength'],['hooker','handling','footyIQ','stamina']] as const) {
+      const player = {stats, ceilings, position};
+      expect(discoveryUpgrade(player)).toEqual({
+        stats:{...stats,[a]:stats[a]+18,[b]:stats[b]+12,[c]:stats[c]+6},
+        ceilings:{...ceilings,[a]:80,[b]:72,[c]:68},
+      });
+      expect(discoveryUpgrade({...player,ceilings:{...ceilings,[a]:81}})).toBeNull();
+      expect(discoveryUpgrade({...player,ceilings:{...ceilings,[a]:80}})?.ceilings[a]).toBe(100);
+      expect(discoveryUpgrade({...player,stats:{...stats,[a]:83}})).toBeNull();
+    }
+  });
+});
+
+describe('discovery protection', () => {
+  it('stops a bulk run before spending the last spare game and before the match that breaks the promise', async () => {
+    await draw();
+    accept();
+    const advance = () => advanceUntil({kind:'weeks',weeks:4},async () => {});
+    expect(await advance()).toMatchObject({weeksPlayed:0,stop:{kind:'mini-mission',text:expect.stringMatching(/spare/i)}});
+    playSlot();
+    playSlot();
+    expect(active().irreversible).toBe(true);
+    expect(await advance()).toMatchObject({weeksPlayed:0,stop:{kind:'mini-mission',text:expect.stringMatching(/ends/i)}});
+    playSlot();
+    expect(reload().miniMissions.results[0]).toMatchObject({phase:'ended',won:0,used:2});
+  });
+
+  it('waives only the reviewed match and stops again at the next risk after a bye', async () => {
+    await draw();
+    const s = accept();
+    const approval = miniMissionRisk(s,true);
+    expect(approval).toBeDefined();
+    const run = () => advanceUntil({kind:'weeks',weeks:4},async () => {},new Set(),undefined,approval);
+    expect(await run()).toMatchObject({weeksPlayed:2,stop:{kind:'mini-mission',text:expect.stringMatching(/ends/i)}});
+    expect(active()).toMatchObject({earned:0,remaining:3,irreversible:true});
+    expect(await run()).toMatchObject({weeksPlayed:0,stop:{kind:'mini-mission'}});
+  });
+
+  it('retains the permanent source into next season alongside the dated opponents', async () => {
+    await draw();
+    accept();
+    start(ezra().id);
+    while (getState().competitions!.leagueCareer!.phase === 'active') playSlot();
+    const closed = reload();
+    const pick = previewLeagueEntry(closed,closed.competitions!.leagueCareer!.accepted!.leagueId);
+    if (!pick.ok) throw Error(pick.message);
+    const next = acceptLeagueEntry(closed,pick.preview);
+    if (!next.ok) throw Error(next.message);
+    expect(next.state.miniMissions.discoveries).toHaveLength(1);
+    expect(next.state.miniMissions.discoveries).toEqual(closed.miniMissions.discoveries);
+    expect(next.state.miniMissions.results[0].log[0].opponent).toBe('Bundaberg Cane Cutters');
+    expect(migrateState(clone(next.state)).ok).toBe(true);
+  });
+
+  it('keeps the source through a sale and return, with an independent copy of the bars before the reward', async () => {
+    await draw();
+    const terms = accept().miniMissions.active!.terms;
+    start(ezra().id,7);
+    const before = clone(ezra());
+    while (getState().week <= 12) playSlot();
+    const s = reload();
+    const proof = s.miniMissions.discoveries?.[0];
+    expect(proof).toMatchObject({playerId:ezra().id, season:1,week:12, slot:8,runKey:terms.runKey,
+      before:{position:'lock',stats:before.stats,ceilings:before.ceilings}});
+    expect(s.miniMissions.results[0].log.filter(r => r.proof === 'start')).toHaveLength(3);
+    const sold = transferBetweenClubs(s, s.clubId, 'rival-scorpions', ezra().id, 100);
+    if (!sold.ok) throw Error(sold.message);
+    expect(migrateState(sold.state).ok).toBe(true);
+    const bought = transferBetweenClubs(sold.state,'rival-scorpions',s.clubId,ezra().id,100);
+    if (!bought.ok) throw Error(bought.message);
+    expect(migrateState(bought.state).ok).toBe(true);
+    expect(ezra(bought.state).ceilings).toEqual(ezra().ceilings);
+    expect(bought.state.miniMissions.discoveries).toEqual([proof]);
+    for (const bad of [[],[proof!, proof!],[{...proof!,playerId:cash().id}],[{...proof!,week:9}],
+      [{...proof!,before:{...proof!.before,ceilings:ezra().ceilings}}]]) {
+      expect(migrateState({...s,miniMissions:{...s.miniMissions,discoveries:bad}}).ok).toBe(false);
+    }
+    const older = {...s,version:63};
+    expect(migrateState(older).ok).toBe(false);
+  });
+});
+
+it('logs a quiet date without spending a start and preserves the opponent on a dated receipt', async () => {
+  await draw();
+  accept();
+  start(ezra().id);
+  playSlot();
+  playSlot();
+  const s = reload();
+  expect(s.miniMissions.active).toMatchObject({won:1, used:1,log:[
+    {slot:9,proof:'start',opponent:'Bundaberg Cane Cutters'},
+    {slot:10,proof:'pause',reason:expect.stringMatching(/bye|quiet|no League game/i)},
+  ]});
+});

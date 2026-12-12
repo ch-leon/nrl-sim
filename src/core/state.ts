@@ -49,7 +49,7 @@ export interface PlayerStats {
 /** Event-derived individual tallies (GitHub #46). */
 export interface StatTally { games: number; tries: number; tackles: number; lineBreaks: number; sinBins?: number }
 
-/** Only the four shown stats have ceilings. Written once at creation/load. */
+/** Only the four shown stats have ceilings. Fixed at creation/load except for hidden talent (#1358). */
 export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
 
 export interface Player {

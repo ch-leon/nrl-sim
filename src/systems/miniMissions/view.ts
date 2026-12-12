@@ -83,7 +83,7 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
       const incumbent = starters.indexOf(b!.id);
       const current = starters.indexOf(a!.id);
       const slot = valid.includes(LINEUP_SLOTS[current]) ? current : valid.includes(LINEUP_SLOTS[incumbent])
-        ? incumbent : LINEUP_SLOTS.findIndex(p => valid.includes(p));
+        ? incumbent : t.slot ?? LINEUP_SLOTS.findIndex(p => valid.includes(p));
       return start(slot, `Start ${a!.name} at ${valid.join(' or ')}`, b!.id);
     }
     case 'lesson': return { ...subject, partnerId:b!.id, next:`${b!.name} gives up ${side.lessonXp} XP for this lesson` };
@@ -162,15 +162,16 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const entries = log.map(row => {
     const week = row.slot - start;
     const game = fixtures.find(f => row.key === miniMissionFixtureKey(t.runKey, f.competitionId, f.id));
-    const opponent = game && s.league.clubs.find(c => c.id === (game.homeId === s.clubId ? game.awayId : game.homeId));
-    return { ...row, week, stamp:`S${t.season} · Week ${week}${opponent ? ` v ${opponent.name}` : ''}` };
+    const opponent = row.opponent ?? (game && s.league.clubs.find(c => c.id === (game.homeId === s.clubId ? game.awayId : game.homeId))?.name);
+    return { ...row, week, stamp:`S${t.season} · Week ${week}${opponent ? ` v ${opponent}` : ''}` };
   });
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
   return { run, title, goal:miniMissionGoal(t,participants), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
     people, subject, comparison, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
+    selectionKey:selection && [selection.starters, selection.bench, selection.captain],
     lostValue:selection?.irreversible ? reward : undefined,
-    projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, irreversible:!!selection?.irreversible,
+    projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,
     action:plan.action, spot, log:entries, last:entries[entries.length - 1], outcome:run.phase === 'active' ? undefined : run.reason,
     closedWeek:run.phase === 'active' ? undefined : run.closedAt - start,

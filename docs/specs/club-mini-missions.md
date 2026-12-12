@@ -1,6 +1,6 @@
 # Club mini missions
 
-[Issue #1353](https://github.com/ch-leon/nrl-sim/issues/1353) adds the save format on 12 December 2026. The game offers no mini missions yet. Existing decisions, their ordinary replies and the four [away jobs](club-loop-stage-3a.md) still work as before.
+[Issue #1353](https://github.com/ch-leon/nrl-sim/issues/1353) adds the save format on 12 December 2026. Existing decisions, their ordinary replies and the four [away jobs](club-loop-stage-3a.md) still work as before.
 
 A mini mission is a commitment a coach can choose when answering a club decision. For example, *Give me three games* asks the coach to start a particular youngster three times in four available League games. One story can run at a time. The away job keeps its own slot in `clubLoop.missions`.
 
@@ -18,7 +18,7 @@ The [version-one definitions](../../src/data/miniMissions.ts) list all eleven so
 
 ## How the week counts
 
-[Issue #1355](https://github.com/ch-leon/nrl-sim/issues/1355) adds settlement on 13 December 2026. Even with offers off, the club now records its last two played regular-season games. The calendar identifies the club’s division, season and stage. Trials, byes, finals, Cup games, walkovers and forfeits leave both sheets alone.
+[Issue #1355](https://github.com/ch-leon/nrl-sim/issues/1355) adds settlement on 13 December 2026. The club records its last two played regular-season games. The calendar identifies the club’s division, season and stage. Trials, byes, finals, Cup games, walkovers and forfeits leave both sheets alone.
 
 The order matters. A player can miss training through injury and recover in time to play.
 
@@ -29,13 +29,13 @@ The order matters. A player can miss training through injury and recover in time
 
 On a Card Week reload, the saved kick-off sheet takes priority. If a regular League match has no usable captain, player IDs or formation in that record, it restarts from kick-off with a fresh sheet and the same seed. The restart clears the saved calls and plan changes for that fixture. A valid short side resumes with its gaps intact.
 
-A voluntary miss uses one opportunity. A forced absence pauses the count. Idle dates add no match log. The remaining dates come from the actual draw, including known bookings, recovery and suspensions. Injury recovery continues on byes. A ban counts down once after a club fixture, including a trial, Cup game or final. A pending draw cannot serve a ban. A ban counts as the agreed curfew omission only when it came from the same incident. A return from leave needs a home game after both absences. A run ends with a reason as soon as the required steps cannot fit. The last eligible date can still complete the run. Closing the season clears pending choices and invitations, keeps the outcomes and leaves the next year’s team sheets empty on entry.
+A voluntary miss uses one opportunity. A forced absence pauses the count. Idle dates never supply match evidence. A story can record a separate weekly pause to explain the gap. The remaining dates come from the actual draw, including known bookings, recovery and suspensions. Injury recovery continues on byes. A ban counts down once after a club fixture, including a trial, Cup game or final. A pending draw cannot serve a ban. A ban counts as the agreed curfew omission only when it came from the same incident. A return from leave needs a home game after both absences. A run ends with a reason as soon as the required steps cannot fit. The last eligible date can still complete the run. Closing the season clears pending choices and invitations, keeps the outcomes and leaves the next year’s team sheets empty on entry.
 
 The [proof checks](../../src/systems/miniMissions/facts.ts) cover all eleven stories. A booking or film session must belong to this run, player and date. A drill alone never advances a captain’s mission. Story-specific bookings, selection controls, rewards and presentation will arrive with their individual stories.
 
 ## Invitations and commitments
 
-[Issue #1356](https://github.com/ch-leon/nrl-sim/issues/1356) adds the draw and save rules on 13 December 2026. The [story list](../../src/systems/miniMissions/variants.ts) is empty in the game. The [tests](../../tests/systems/miniMissionOffers.test.ts) supply temporary stories to check the rules on real decisions.
+[Issue #1356](https://github.com/ch-leon/nrl-sim/issues/1356) adds the draw and save rules on 13 December 2026. The [story list](../../src/systems/miniMissions/variants.ts) enables each route when its reward is ready. The [tests](../../tests/systems/miniMissionOffers.test.ts) supply temporary stories to check the rules on real decisions.
 
 A week must pass the usual 40% draw, two-week gap and two-pending-card limit. The card keeps its cooldown, calendar window and other requirements. Sponsor callbacks and the season trip keep their own paths. A running story or an unanswered invitation leaves the ordinary deck in control. Card Week can offer only the existing council clinic.
 
@@ -49,7 +49,7 @@ A successful start consumes the decision, applies its immediate effects and save
 
 ## Decision review and weekly progress
 
-[Issue #1357](https://github.com/ch-leon/nrl-sim/issues/1357) adds the shared screens on 13 December 2026. The [tracker tests](../../tests/ui/miniMissionTracker.test.ts) exercise them with saved commitments and a test invitation. No story is enabled in the live deck yet.
+[Issue #1357](https://github.com/ch-leon/nrl-sim/issues/1357) adds the shared screens on 13 December 2026. The [tracker tests](../../tests/ui/miniMissionTracker.test.ts) exercise them with saved commitments and a test invitation.
 
 An invitation counts as one Decision. **View mini mission** opens the people, alternatives, goal, dates and terms inside that decision. Back returns to the original replies and Later. Starting requires the priced confirmation. If the quote changes, the coach must check the new terms and confirm again. An active mission adds no Decision.
 
@@ -65,6 +65,27 @@ At full time, a recorded sheet, lesson or recovery tick can show **Pending save*
 
 The detail shows the cost already paid, dated evidence and reason for the outcome. The first look at a completed run shows the change in its earned count. A successful review save clears the reminder. A failed write leaves it on the grounds. Missions and History keep the log available after review and reload. Ending early asks for confirmation and keeps the original charge.
 
+## Give me three games
+
+[Issue #1358](https://github.com/ch-leon/nrl-sim/issues/1358) enables the first story in standard League on 13 December 2026.
+
+**A word in the sheds** can feature a fit player aged 21 or younger who was on the bench for the last two played regular games. His morale can be healthy. The career’s saved schedule seed and his permanent ID fix his one-in-ten chance. The [selection check](../../src/systems/miniMissions/discovery.ts) compares him with a regular who started both games and rates at least five points higher in his latest slot. When several qualify, the preview shows the smallest eligible gap and keeps the captain in on a tie. The coach can still start the youngster anywhere in the same group. The card keeps both ordinary replies and its normal default. Declining or letting it lapse uses this season’s one offer.
+
+The coach pays no cash. Three starts in the next four available regular games unlock the reward. The original two bench games give zero credit. A loss counts. A bench appearance, a start in the wrong group or leaving him out while fit uses a chance. The second miss ends it immediately. A bye, Cup match, walkover, forfeit or forced absence explains the pause in the dated log. An injury after kick-off leaves the start intact. The tracker counts only the dates left in the actual draw. Play Week shows the last spare game inline and asks before a missed start would end the run. The multi-week advance also stops before spending the last spare. A single review includes any pending decisions and closing entries. Fix line-up opens Swap. Proceeding covers only that selection and fixture.
+
+The profile freezes at offer time. It needs room for every gain up to 100. The preview gives a clue and promises the permanent ability and potential change. The table lists the gains to ability and ceiling in order.
+
+| Group | Valid Nines starts | +18 and +20 | +12 and +12 | +6 and +8 |
+| --- | --- | --- | --- | --- |
+| Forwards, including locks | Prop or second row | Footy IQ | Stamina | Strength |
+| Halves | Five-eighth or halfback | Kicking | Footy IQ | Handling |
+| Outside backs | Fullback, either wing or centre | Speed | Handling | Strength |
+| Hookers | Hooker | Handling | Footy IQ | Stamina |
+
+The third start applies the [upgrade](../../src/systems/potential.ts) to the player’s actual values, retaining ordinary XP, spent gains and banked points. This is the exception to fixed potential. The club keeps the offer slot, name snapshots, dated opponents and before-and-after bars. A separate receipt under `miniMissions.discoveries` stores the source run, player, season, week, comparison slot and pre-award stats and ceilings. The receipt follows the player ID across transfers, annual entry and the twelve-result history limit. The original version 64 record without receipts still loads. Earlier formats refuse the entire mini mission record. Only the qualifying settlement awards the upgrade.
+
+In the [Australian example](../../tests/systems/miniMissionDiscovery.test.ts), Ezra Goalby at second row goes from 35 to 43 and potential from 3½ to 4½ stars with no ordinary points spent. Strength rises from 40 to 46 with a 68 to 76 ceiling, Stamina from 35 to 47 with a 54 to 66 ceiling and Footy IQ from 35 to 53 with a 58 to 78 ceiling. Speed stays at 43. Cash Trylingham starts at 43 and is rated 42 by the Week 9 invitation. The next League dates are Weeks 9, 11, 12 and 14.
+
 ## Next steps
 
-[*Give me three games*](https://github.com/ch-leon/nrl-sim/issues/1358) will add the first playable offer, the last-chance advance confirmation and the player's actual reward. Each story supplies its own bookings, choices and reward details as those rules become playable.
+[Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) will add the veteran’s two-week lesson.

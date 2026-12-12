@@ -17,8 +17,8 @@ export function stepMiniMission(run: Progress, fact: MiniMissionFact): Progress 
   const { unit, goals, budget } = MINI_MISSIONS[run.terms.kind];
   if (run.phase !== 'active' || unit !== fact.unit || fact.slot <= (run.log[run.log.length - 1]?.slot ?? run.acceptedAt)
     || run.log.some(row => row.key === fact.key)) return run;
-  const { key, slot, proof, reason } = fact;
-  const logged = { ...run, log: [...run.log, { key, slot, proof, reason }] };
+  const { key, slot, proof, reason, opponent } = fact;
+  const logged = { ...run, log: [...run.log, { key, slot, proof, reason, ...(opponent ? {opponent} : {}) }] };
   if (proof === 'pause') return logged;
   const used = run.used + 1;
   const won = run.won + Number(goals[run.won] === proof);

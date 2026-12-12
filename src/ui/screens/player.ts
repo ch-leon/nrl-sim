@@ -851,6 +851,11 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       );
     }
 
+    const talent = state.miniMissions?.discoveries?.find(d => d.playerId === p.id);
+    if (talent && (tab === 'stats' || tab === 'record')) {
+      panel.append(line('Hidden talent', `Give me three games · Season ${talent.season} · Week ${talent.week} · ${m.potential}`,
+        {'data-mini-talent':p.id}));
+    }
     const mission = ctx.kind === 'squad' && activeMiniMission(state);
     if (mission && mission.people.some(person => person.id === p.id && person.relevant)) {
       // The mission replaces the screen under this modal. Rebuild that

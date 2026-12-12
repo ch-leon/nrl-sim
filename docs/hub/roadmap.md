@@ -7,7 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
-- **[Club mini missions](../specs/club-mini-missions.md).** The save format, settled team sheets, invitations and [weekly tracker](https://github.com/ch-leon/nrl-sim/issues/1357) are in place. The first playable story, [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358), comes next. It asks the coach to start a youngster three times in four games.
+- **[Club mini missions](../specs/club-mini-missions.md).** [Give me three games](https://github.com/ch-leon/nrl-sim/issues/1358) is playable in standard League. Three starts in four available games can uncover a young reserve’s hidden talent. [Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) is next.
 - **Club dock (ready to build).** The dock becomes SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in order; Leon approved the prototype on 12 December).
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:

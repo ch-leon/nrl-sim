@@ -1,5 +1,5 @@
 // #1356. These dice depend only on the career seed and the named person or draw.
-import type { GameState, Player, Position } from '../../core/state';
+import type { GameState } from '../../core/state';
 import type { EventCardDef } from '../../data/events';
 import {
   MINI_MISSIONS, MINI_MISSION_OFFER_LIMIT, miniMissionRunKey, type MiniMissionDraw,
@@ -9,25 +9,15 @@ import { isMissionReservationId } from '../../data/missions';
 import { traitLevel } from '../../data/traits';
 import { makeRng } from '../../utils/rng';
 import { rivalStars } from '../events';
-import { effectiveRating, isFieldable } from '../lineup';
+import { isFieldable } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
 import { hashString } from '../rivals';
+import { discovered } from './discovery';
 import { miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import { miniMissionBookedDate, miniMissionDates } from './settle';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
 
-export function miniMissionDiscoveryRoll(s: GameState, playerId: string): number {
-  return makeRng(hashString(`discovery:${s.competitions!.leagueCareer!.scheduleSeed}:${playerId}`)).next();
-}
-
-function discovered(s: GameState, id: string): boolean {
-  const sheets = s.miniMissions.sheets;
-  return sheets.length === 2 && sheets.every(sheet => sheet.bench.includes(id)) && miniMissionDiscoveryRoll(s, id) < 0.1;
-}
-
-export function miniMissionDiscoveryCandidate(s: GameState, player: Player, starter: Player, position: Position, gap: number): boolean {
-  return discovered(s, player.id) && effectiveRating(starter, position) - effectiveRating(player, position) >= gap;
-}
+export { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll } from './discovery';
 
 /** Keep the ordinary filters, without reducing the pool to the youngest, oldest
  * or most unhappy. Only the discovery story can waive the grievance threshold. */

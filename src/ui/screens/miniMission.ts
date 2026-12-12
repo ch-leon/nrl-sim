@@ -1,6 +1,10 @@
 import { bus } from '../../core/events';
 import { getState, stateInstallation } from '../../core/state';
-import { MINI_MISSIONS } from '../../data/miniMissions';
+import { activePack } from '../../content';
+import { playerStars, positionLabel, shownStats } from '../../data/player';
+import { effectiveRating, LINEUP_SLOTS } from '../../systems/lineup';
+import { discoveryUpgrade, potentialStars } from '../../systems/potential';
+import { MINI_MISSIONS, type MiniMissionDiscovery } from '../../data/miniMissions';
 import { captureMiniMissionAbandon, confirmMiniMission, reviewMiniMission } from '../../systems/miniMissionCommit';
 import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMissionView } from '../../systems/miniMissions/view';
 import { fmtMoney } from '../../utils/money';
@@ -23,6 +27,28 @@ const destinations: Partial<Record<MiniMissionAction, Destination>> = {
   captain:{label:'Choose captain', open:(runKey,from) => openLineupScreen({runKey,from,captain:true})},
   drills:{label:'Open Drills', open:(key,from) => openDrillsScreen(() => openMiniMissionDetail(key,from), 'pauseItThereGaz', 'Mission')},
 };
+
+function discoveryBars(d: MiniMissionDiscovery) {
+  const {before} = d;
+  const after = {...before, ...discoveryUpgrade(before)!};
+  const role = LINEUP_SLOTS[d.slot];
+  const stars = (value: number) => String(value).replace('.5','½');
+  const change = (a: number,b: number) => `${stars(a)} → ${stars(b)}`;
+  const bar = (a: number,b: number) => {
+    const cell = el('span',{class:'nrl-mini-bar',text:`${+a.toFixed(2)} → ${+b.toFixed(2)}`});
+    cell.style.setProperty('--before',`${a}%`);
+    cell.style.setProperty('--after',`${b}%`);
+    return cell;
+  };
+  const grid = el('div',{class:'nrl-mini-bars'}, ...['Stat','Ability','Ceiling'].map(text => el('strong',{text})));
+  for (const key of shownStats(before.position)) {
+    const label = key === 'footyIQ' ? activePack().vocab.iqStat : positionLabel(key);
+    grid.append(el('span',{text:label}),bar(before.stats[key],after.stats[key]),bar(before.ceilings[key]!,after.ceilings[key]!));
+  }
+  return el('section',{class:'nrl-mini-panel',attrs:{'data-mini-discovery':d.playerId}},
+    el('strong',{class:'nrl-mini-reward', text:`${positionLabel(role)} ${effectiveRating(before,role)} → ${effectiveRating(after,role)} · Potential ${change(potentialStars(before),potentialStars(after))} ★`}),
+    el('span',{text:`Ability ${change(playerStars(before),playerStars(after))} ★ · Permanent gains`}),grid);
+}
 
 function missionLog(v: MiniMissionView) {
   return el('section', {class:'nrl-mini-panel'}, el('h3',{text:'Mission log'}),
@@ -62,7 +88,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!current()) return;
     const captured = captureMiniMissionAbandon(key);
     if (!captured.ok) { notice.textContent = captured.message; return; }
-    const cost = v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
+    const cost = v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
     confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${v.earned}/${v.target}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
         if (!current()) return;
@@ -123,7 +149,8 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       } : undefined;
       return miniPerson(s,p,p.player,p.player ? active ? p.position : 'View player' : 'Left the club',inspect);
     }));
-    const plan = el('div',{class:'nrl-mini-stack'}, status, people,
+    const talent = s.miniMissions.discoveries?.find(d => d.runKey === key);
+    const plan = el('div',{class:'nrl-mini-stack'}, status, ...(talent ? [discoveryBars(talent)] : []), people,
       el('section',{class:'nrl-mini-panel'}, el('p',{text:v.goal}),
         el('p',{text:v.cost ? `${fmtMoney(v.cost)} paid` : 'No cash paid', attrs:{'data-mini-cost':''}}),
         el('div',{class:'nrl-mini-steps'}, ...v.steps.map((label,i) =>

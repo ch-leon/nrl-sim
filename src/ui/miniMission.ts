@@ -58,6 +58,10 @@ export function miniMissionCount(v: MiniMissionView) {
 }
 
 export function miniMissionTime(v: MiniMissionView) {
+  if (v.absent && v.run.terms.kind === 'unhappyTalk' && v.run.terms.slot !== undefined) {
+    const needed = v.target - v.earned;
+    return `${needed} start${needed === 1 ? '' : 's'} still needed`;
+  }
   const unit = v.unit === 'league' ? 'game' : 'week';
   return `${v.remaining} ${unit}${v.remaining === 1 ? '' : 's'} left`;
 }

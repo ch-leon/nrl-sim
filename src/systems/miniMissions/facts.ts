@@ -102,9 +102,14 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
   const missed = () => fact('miss', position ? `${name} started at ${position} without meeting the commitment.`
     : bench.includes(id) ? `${name} was on the bench.` : `${name} was left out.`);
   switch (goal) {
-    case 'start':
-      return position && (t.kind !== 'unhappyTalk' || POSITION_GROUPS[position] === t.profile)
-        ? fact(goal, `${name} started at ${position}.`) : missed();
+    case 'start': {
+      if (position && (t.kind !== 'unhappyTalk' || POSITION_GROUPS[position] === t.profile))
+        return fact(goal, `${name} started at ${position}.`);
+      const miss = missed();
+      if (t.kind !== 'unhappyTalk') return miss;
+      const roles = [...new Set(LINEUP_SLOTS.filter(role => POSITION_GROUPS[role] === t.profile))];
+      return { ...miss, reason:`${miss.reason} He needed a start at ${roles.join(' or ')}.` };
+    }
     case 'beside':
       return position === 'second-row' && partnerPosition === 'prop'
         ? fact(goal, `${name} started alongside ${partner!.name}.`) : missed();

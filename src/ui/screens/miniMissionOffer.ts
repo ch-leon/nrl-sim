@@ -30,7 +30,8 @@ function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], pre
     const gear = quoted?.gear?.item.name;
     const after = quoted?.after;
     const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
-    const line = [current, p?.position, quoted && `Rated ${Math.round(quoted.rating)}`, gear, change].filter(Boolean).join(' · ');
+    const rating = terms.kind === 'unhappyTalk' ? undefined : quoted && `Rated ${Math.round(quoted.rating)}`;
+    const line = [current, p?.position, rating, gear, change].filter(Boolean).join(' · ');
     return miniPerson(s, who, p, line);
   });
 }
@@ -70,7 +71,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const terms = options[index];
     const {title, unit} = MINI_MISSIONS[terms.kind];
     const notice = el('p',{class:'nrl-mini-alert', text:message, attrs:{role:'status'}});
-    const go = preview ? button(`Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
+    const go = preview ? button(terms.kind === 'unhappyTalk' ? 'Start mission' : `Start · ${preview.cost ? fmtMoney(preview.cost) : 'Free'}`, () => {
       if (!current() || !go?.isConnected) return;
       committing = true;
       const answer = confirmMiniMission(preview);
@@ -100,13 +101,24 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (view.reward) termsPanel.append(el('p',{class:'nrl-mini-reward', text:view.reward}));
-      if (view.comparison) termsPanel.append(el('p',{text:view.comparison}));
-      details.append(el('h3',{text:preview.cost ? `${fmtMoney(preview.cost)} now · ${fmtMoney(preview.balanceAfter)} left` : 'No cash cost'}),
-        el('p',{text:view.instruction}),
-        ...preview.immediate.map(effect => el('p',{text:effect.text})),
-        ...(terms.kind === 'rivalUnsettled' ? [el('p',{text:`Cap after signing · ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`})] : []),
-        miniDates(s,preview.dates,unit));
+      if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
+        const [kid,starter] = preview.people;
+        const role = LINEUP_SLOTS[terms.slot];
+        const comparison = `${starter.before.name} ${starter.ratings[terms.slot]} → ${kid.before.name} ${kid.ratings[terms.slot]} at ${role}`;
+        termsPanel.prepend(el('strong',{text:comparison,attrs:{'data-mini-sacrifice':''}}));
+        details.append(el('p',{class:'nrl-mini-reward',text:view.reward!}),
+          el('p',{text:preview.dates.length === 3 ? 'No cash cost. Only three games left. He must start them all.'
+            : 'No cash cost. A second missed start ends it. Injuries pause the count.'}),
+          miniDates(s,preview.dates,unit));
+      } else {
+        if (view.reward) termsPanel.append(el('p',{class:'nrl-mini-reward', text:view.reward}));
+        if (view.comparison) termsPanel.append(el('p',{text:view.comparison}));
+        details.append(el('h3',{text:preview.cost ? `${fmtMoney(preview.cost)} now · ${fmtMoney(preview.balanceAfter)} left` : 'No cash cost'}),
+          el('p',{text:view.instruction}),
+          ...preview.immediate.map(effect => el('p',{text:effect.text})),
+          ...(terms.kind === 'rivalUnsettled' ? [el('p',{text:`Cap after signing · ${fmtMoney(preview.committed)} of ${fmtMoney(preview.cap)}`})] : []),
+          miniDates(s,preview.dates,unit));
+      }
     }
     body.replaceChildren(miniHeader(title, 'Back', back, go), notice,
       el('div', {class:'nrl-mini-grid'}, termsPanel, ...(preview ? [details] : [])));

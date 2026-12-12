@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getState, setState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { advanceUntilAsked, askBeforeAdvance, decisionViews, openDecisions } from '../../src/ui/decisions';
+import { closeModal, closeScreen } from '../../src/ui/dom';
+import { miniMissionTime } from '../../src/ui/miniMission';
+import { miniMissionWeekUpdate } from '../../src/ui/miniMissionReceipt';
+import { openMiniMissionDetail } from '../../src/ui/screens/miniMission';
+import { playSlot } from '../helpers/clubLoopCareer';
+import { accept, active, cash, draw, event, ezra, reload, start } from '../helpers/miniMissionDiscovery';
+import { installCupTestHooks } from '../helpers/openCupCareer';
+import { StubNode, stubDocument } from './stubDom';
+
+installCupTestHooks();
+const q = (sel: string) => (document.body as unknown as StubNode).querySelector(sel);
+beforeEach(() => {
+  setCareerNamespace(null);
+  stubDocument();
+  vi.stubGlobal('Element',StubNode);
+  vi.stubGlobal('HTMLElement',StubNode);
+  vi.stubGlobal('requestAnimationFrame',() => 1);
+  vi.stubGlobal('cancelAnimationFrame',() => {});
+});
+afterEach(() => { closeModal(); closeScreen(); });
+
+it('explains the grievance, previews the real cost and clue, and reveals the three changes only on completion', async () => {
+  const s = await draw();
+  const card = decisionViews(s).find(v => v.id === event)!;
+  expect(card.text).toMatch(/Ezra Goalby.*bench/);
+  expect(card.defaultLabel).toBe('Ask a senior to check in');
+  openDecisions();
+  q('[data-mini-offer]')!.click();
+  await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
+  const words = q('[data-mini-preview]')!.words();
+  expect(words).toContain('Cash Trylingham 42');
+  expect(words).toContain('Ezra Goalby 35');
+  expect(words).toContain('permanent ability and potential');
+  expect(words).not.toContain('35 → 53');
+  q('[data-mini-confirm]')!.click();
+  start(ezra().id);
+  while (getState().week < 13) playSlot();
+  const result = reload().miniMissions.results[0];
+  openMiniMissionDetail(result.terms.runKey);
+  const bars = q('[data-mini-discovery]')!.words();
+  for (const pair of ['40 → 46','68 → 76','35 → 47','54 → 66','35 → 53','58 → 78','35 → 43','3½ → 4½']) expect(bars).toContain(pair);
+  expect(q('[data-mini-detail]')!.querySelectorAll('[data-mini-log]').filter(n => n.words().includes('Counted ✓')).every(n => /Week \d+ v /.test(n.words()))).toBe(true);
+  q(`[data-mini-person="${ezra().id}"]`)!.click();
+  expect(q('[data-mini-talent]')!.words()).toMatch(/Give me three games.*Week 12/);
+  closeModal();
+  closeScreen();
+  reload();
+  openMiniMissionDetail(result.terms.runKey);
+  expect(q('[data-mini-reveal]')).toBeNull();
+  expect(q('[data-mini-discovery]')!.words()).toEqual(bars);
+});
+
+it('warns inline on single Play, asks on bulk and never reuses consent on an edited selection', async () => {
+  await draw();
+  accept();
+  const single = vi.fn();
+  askBeforeAdvance(1,single);
+  expect(single).toHaveBeenCalledOnce();
+  const bulk = vi.fn(async () => ({weeksPlayed:4,stop:{kind:'target' as const,text:'Done'}}));
+  advanceUntilAsked({kind:'weeks',weeks:4},bulk);
+  expect(q('[data-mini-warning]')!.words()).toMatch(/spare/i);
+  expect(bulk).not.toHaveBeenCalled();
+  const stale = q('[data-mini-continue]')!;
+  start(ezra().id);
+  stale.click();
+  expect(bulk).not.toHaveBeenCalled();
+  closeModal();
+  playSlot();
+  playSlot();
+  start(cash().id);
+  playSlot();
+  const play = vi.fn();
+  askBeforeAdvance(1,play);
+  expect(q('[data-mini-warning]')!.words()).toMatch(/Ezra Goalby.*bench.*ends/i);
+  q('[data-mini-fix]')!.click();
+  await vi.waitFor(() => expect(q('[data-mini-edit]')).toBeTruthy());
+  q(`[data-player="${ezra().id}"]`)!.click();
+  expect(getState().lineup.starters[8]).toEqual(ezra().id);
+  expect(play).not.toHaveBeenCalled();
+});
+
+
+it('combines decisions and expiring events with the risk without committing a reply or a purchase', async () => {
+  await draw();
+  const s = accept();
+  const now = s.competitions!.calendar!.elapsedIntervals;
+  setState({clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,out:null,
+    offers:[{missionId:'roundabout',offeredAt:now-2,lapsesAfter:now,why:'random'}]}},
+    eventDeck:{...s.eventDeck,pending:[{id:'radioGaffe-s1w8',cardId:'radioGaffe',season:1,week:8,
+      subjectId:cash().id,subjectName:cash().name,expiresAt:9}]}});
+  const before = getState();
+  const proceed = vi.fn();
+  askBeforeAdvance(4,proceed);
+  const review = q('[data-advance-ask]')!;
+  expect(review.words()).toContain('Open the New Roundabout');
+  expect(review.querySelector('[data-mini-warning]')!.words()).toMatch(/spare/i);
+  expect(review.querySelector('[data-ask-answer]')).toBeTruthy();
+  expect(review.querySelector('[data-review-events]')).toBeTruthy();
+  expect(review.querySelector('[data-mini-fix]')).toBeTruthy();
+  const go = review.querySelector('[data-mini-continue]')!;
+  go.click();
+  go.click();
+  expect(getState()).toBe(before);
+  expect(proceed).toHaveBeenCalledOnce();
+  const [ack,risk] = proceed.mock.calls[0]!;
+  expect([...ack]).toContain(`1:${s.clubId}:mission:roundabout:${now-2}`);
+  expect(risk.source).toBe(before);
+});
+
+it('reports how many starts are still needed as each chance is used or paused', async () => {
+  await draw();
+  accept();
+  start(ezra().id);
+  playSlot();
+  expect(miniMissionWeekUpdate(getState(),8)?.text).toMatch(/1\/3.*First start.*rest him once/i);
+  playSlot();
+  start(cash().id);
+  playSlot();
+  expect(miniMissionWeekUpdate(getState(),10)?.text).toMatch(/1\/3.*bench.*Ezra.*both/i);
+  const s = getState();
+  setState({squad:s.squad.map(p => p.id === ezra().id ? {...p,injuredWeeks:4}:p)});
+  expect(active().blocked).toMatch(/injured/i);
+  expect(miniMissionTime(active())).toMatch(/2 starts.*needed/);
+});

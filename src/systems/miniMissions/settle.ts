@@ -11,6 +11,7 @@ import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participa
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
 import { acceptedMiniMissionMatch, commitmentMatches, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
+import { uncoverTalent } from './discovery';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
 
 export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatch): MiniMissionSheet[] {
@@ -143,6 +144,20 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
+    if (t.kind === 'unhappyTalk' && t.slot !== undefined) {
+      const view = leagueSeasonView(s);
+      const game = view?.fixtures.find(f => f.slot === s.week
+        && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
+      if (fact && game) {
+        const id = game.fixture.homeId === s.clubId ? game.fixture.awayId : game.fixture.homeId;
+        const opponent = s.league.clubs.find(c => c.id === id)?.name;
+        if (opponent) fact = { ...fact, opponent };
+      } else if (!game || game.instance !== view?.instance || game.stageKind !== 'league' || game.decider === 'forfeit') {
+        const reason = game?.decider === 'forfeit' ? 'Walkover or forfeit. No game played.'
+          : game ? `${game.instance.definition.name} · No League game.` : 'Bye · No League game.';
+        fact = { unit, slot, key:miniMissionTickKey(t.runKey,t.season,slot), proof:'pause', reason };
+      }
+    }
   } else if (facts.tick?.key === miniMissionTickKey(t.runKey, t.season, slot) && facts.tick.slot === slot) {
     fact = facts.tick;
   }
@@ -163,11 +178,14 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     }
   }
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
+  if (progress.phase === 'complete' && t.kind === 'unhappyTalk' && t.slot !== undefined)
+    progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
   const results = [progress, ...m.results].slice(0, MINI_MISSION_HISTORY_LIMIT);
   // The completed run is the receipt. A pending choice never occupies the active slot.
   if (progress.phase === 'complete' && !final) {
     if (t.kind === 'missedCurfew') choices.push({ kind: 'curfew', runKey: t.runKey, playerId: t.people[0].id, expiresAt: slot + 1 });
     if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
-  return { ...s, miniMissions: { ...next, active: null, results } };
+  const settled = { ...s, miniMissions: { ...next, active: null, results } };
+  return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;
 }

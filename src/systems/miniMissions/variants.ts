@@ -2,6 +2,7 @@
 import type { GameState } from '../../core/state';
 import type { ImmediateEffect } from '../../data/events';
 import type { MiniMissionHeader, MiniMissionKind, MiniMissionRun, MiniMissionTerms } from '../../data/miniMissions';
+import { discovery } from './discovery';
 import type { MiniMissionMatch } from './facts';
 
 export interface MiniMissionVariant {
@@ -17,7 +18,7 @@ export interface MiniMissionVariant {
   immediate?(s: GameState, terms: MiniMissionTerms): Exclude<ImmediateEffect, { kind: 'money' | 'signSubject' }>[];
 }
 
-const stories: Partial<Record<MiniMissionKind, MiniMissionVariant>> = {};
+const stories: Partial<Record<MiniMissionKind, MiniMissionVariant>> = { unhappyTalk: discovery };
 export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | undefined {
   return stories[kind];
 }

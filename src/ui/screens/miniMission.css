@@ -37,3 +37,14 @@
   .nrl-mini-head { margin-bottom: 3px; }
   .nrl-mini-panel { padding: 5px 8px; gap: 3px; }
 }
+
+.nrl-mini-bars {
+  display: grid; gap: 5px 8px; grid-template-columns: 1fr 1.2fr 1.2fr;
+  font-size: .75rem; font-variant-numeric: tabular-nums;
+}
+.nrl-mini-bars strong { color: var(--nrl-text-2); }
+.nrl-mini-bar { padding-bottom: 5px; position: relative; }
+.nrl-mini-bar::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 4px; border-radius: 3px;
+  background: linear-gradient(to right, var(--nrl-muted) var(--before), var(--nrl-pos) var(--before) var(--after), var(--nrl-line) var(--after));
+}

@@ -1,5 +1,5 @@
 // Version-one decision stories (#1353). Definitions do not put a card in the draw.
-import type { Position, TraitLevel } from '../core/state';
+import type { Player, Position, TraitLevel } from '../core/state';
 import type { PositionGroup } from './player';
 
 export const MINI_MISSIONS = {
@@ -37,7 +37,7 @@ export interface MiniMissionHeader {
   ruleVersion: 1; season: number; clubId: string; eventId: string; runKey: string;
 }
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
-  | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup }
+  | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot?: number }
   | { kind: 'veteranMentor'; people: Pair; skill: 'offloadKing' | 'bigBoot' | 'finisher' }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }
@@ -58,7 +58,7 @@ export interface MiniMissionInvitation {
   alternatives?: MiniMissionTerms[];
 }
 export type MiniMissionDraw = Pick<MiniMissionsState, 'offered' | 'lastOfferedAt' | 'eligibleDrawsPassed' | 'invitation'>;
-export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string }
+export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string; opponent?: string }
 interface MiniMissionProgress {
   terms: MiniMissionTerms; acceptedAt: number; won: number; used: number; log: MiniMissionLogEntry[];
 }
@@ -74,7 +74,14 @@ export type MiniMissionChoice =
 export interface MiniMissionSheet {
   slot: number; competitionId: string; fixtureId: string; starters: (string | null)[]; bench: string[]; captain: string;
 }
+/** Permanent receipt, keyed to the person even after a transfer or history pruning.
+ * The immutable opening bars let rule v1 reproduce the exact gain after later XP. */
+export interface MiniMissionDiscovery {
+  playerId: string; runKey: string; season: number; week: number; slot: number;
+  before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
+}
 export interface MiniMissionsState {
+  discoveries?: MiniMissionDiscovery[];
   season: number; offered: MiniMissionKind[]; lastOfferedAt: number | null; eligibleDrawsPassed: number;
   sheets: MiniMissionSheet[]; // oldest first, at most two
   invitation: MiniMissionInvitation | null;

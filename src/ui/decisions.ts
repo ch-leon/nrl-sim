@@ -36,7 +36,10 @@ import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
-import { remindClosingEvents } from './eventOpportunities';
+import { openEvents, remindClosingEvents } from './eventOpportunities';
+import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
+import { missionHeldProblem } from '../systems/missionCommit';
+import { openLineupScreen } from './screens/lineup';
 import { loadMiniMission, miniMissionOwner } from './miniMission';
 
 // ── View-model (pure) ─────────────────────────────────────────────────────────
@@ -94,6 +97,8 @@ export function decisionViews(state: GameState): DecisionView[] {
     const ctx = { subjectName: ev.subjectName, clubName: state.clubName, vars: eventTextVars(state, ev) };
     const rival = state.league.clubs.find(club => club.id === ev.rivalId)?.squad?.find(player => player.id === ev.subjectId);
     const subject = state.squad.find(player => player.id === ev.subjectId);
+    const invitation = state.miniMissions?.invitation?.terms;
+    const discovery = invitation?.kind === 'unhappyTalk' && invitation.eventId === ev.id;
     const deal = rival && contractActionView(state, rival).deal;
     const fit = rival ? recruitFit(state, rival).text : undefined;
     const contract = deal ? [fit, `${fmtMoney(deal.salary)}/season through S${deal.endSeason}`,
@@ -105,7 +110,9 @@ export function decisionViews(state: GameState): DecisionView[] {
     out.push({
       id: ev.id,
       title: card.title,
-      text: fillText(card.text, ctx),
+      text: discovery
+        ? `${subject?.name ?? ev.subjectName} has spent two games on the bench. “Give me three starts, coach.” Either ordinary answer closes his offer.`
+        : fillText(card.text, ctx),
       stamp: `S${ev.season} · Week ${ev.week}`,
       advancesLeft: Math.min(untilExpiry, untilKickoff),
       ...(untilKickoff <= untilExpiry ? { kickoffDeadline: true } : {}),
@@ -320,35 +327,79 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
  * weeks would take by default, and offers Answer now (the decisions popup, then
  * Keep advancing) or going ahead, which takes the defaults that fall due.
  */
-export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlySet<string>) => void, acknowledged: ReadonlySet<string> = new Set()): void {
+export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlySet<string>, risk?: MiniMissionRisk) => void,
+  acknowledged: ReadonlySet<string> = new Set(), bulk = span > 1): void {
   if (openRequiredChallenge()) return;
-  const closing = demoBlocked() ? [] : closingEventOpportunities(getState(), span, acknowledged);
-  if (closing.length) {
-    remindClosingEvents(closing, () => askBeforeAdvance(span, proceed, new Set([...acknowledged, ...closing.map(e => e.key)])));
+  const source = getState();
+  const owns = miniMissionOwner();
+  const blocked = demoBlocked();
+  const risk = blocked ? undefined : miniMissionRisk(source,bulk);
+  const closing = blocked ? [] : closingEventOpportunities(source,span,acknowledged);
+  const confirmed = () => new Set([...acknowledged, ...closing.map(e => e.key)]);
+  const recheck = () => askBeforeAdvance(span,proceed,acknowledged,bulk);
+  if (closing.length && !risk) {
+    remindClosingEvents(closing, () => askBeforeAdvance(span,proceed,confirmed(),bulk));
     return;
   }
-  const ask = demoBlocked() ? null : advanceAsk(getState(), span);
-  if (!ask) {
+  const ask = blocked ? null : advanceAsk(source, span);
+  if (!ask && !risk) {
     proceed(acknowledged);
     return;
   }
   const list = el('ul', { class: 'nrl-ask-list' });
-  for (const r of ask.rows) {
+  if (risk) list.append(el('li',{class:'nrl-ask-row nrl-ask-due',attrs:{'data-mini-warning':risk.irreversible ? 'ends':'spare'}},
+    el('span',{class:'nrl-ask-title',text:risk.text}),el('span',{class:'nrl-ask-note',text:risk.fix})));
+  for (const r of ask?.rows ?? []) {
     list.append(el('li', { class: `nrl-ask-row${r.due ? ' nrl-ask-due' : ''}`, attrs: { 'data-ask-row': r.id } },
       el('span', { class: 'nrl-ask-title', text: r.title }), el('span', { class: 'nrl-ask-note', text: r.note })));
   }
-  const answer = button('Answer now', () => openDecisions({ then: { label: 'Keep advancing', run: () => askBeforeAdvance(span, proceed, acknowledged) } }), { class: 'nrl-ask-answer nrl-btn-primary' });
-  answer.setAttribute('data-ask-answer', '');
-  // The confirm look (01): the way that doesn't answer is the outline button on the left, Answer now the primary on the right.
-  const go = button(ask.proceed, () => { closeModal(); proceed(acknowledged); }, { class: 'nrl-ask-proceed nrl-btn-outline' });
-  go.setAttribute('data-ask-proceed', '');
-  const n = ask.rows.length;
-  const content = el('div', { class: 'nrl-ask', attrs: { 'data-advance-ask': '' } },
-    el('h2', { text: n === 1 ? 'A decision is waiting' : `${n} decisions are waiting` }),
-    list,
-    ...(ask.question ? [el('p', { class: 'nrl-decisions-note', text: ask.question, attrs: { 'data-ask-question': '' } })] : []),
-    el('div', { class: 'nrl-decisions-actions' }, go, answer));
-  openModal(content, { class: 'nrl-decisions-modal', region: true, closeButton: true });
+  for (const e of closing) list.append(el('li',{class:'nrl-ask-row nrl-ask-due', attrs:{'data-ask-row':e.key}},
+    el('strong',{text:e.name}),el('span',{class:'nrl-ask-note',text:`${e.detail} · Continue without entering`})));
+  const more: HTMLElement[] = [];
+  if (ask) {
+    const answer = button('Answer now', () => openDecisions({then:{label:'Keep advancing',run:recheck}}),
+      {class:risk ? 'nrl-ask-answer nrl-btn-outline' : 'nrl-ask-answer nrl-btn-primary'});
+    answer.setAttribute('data-ask-answer','');
+    more.push(answer);
+  }
+  if (closing.length) {
+    const events = button('Review events',() => { closeModal(); if (owns()) openEvents(); });
+    events.setAttribute('data-review-events','');
+    more.push(events);
+  }
+  const labels = risk ? [bulk ? 'Continue once' : 'Play anyway', ask?.due ? 'take defaults' : ''].filter(Boolean).join(' · ') : ask!.proceed;
+  const go = button(labels, () => {
+    if (!go.isConnected) return;
+    closeModal();
+    if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return;
+    const fresh = miniMissionRisk(getState(),bulk);
+    if (source !== getState() || risk?.key !== fresh?.key) {
+      if (fresh) recheck();
+      return;
+    }
+    if (risk) {
+      if (!missionHeldProblem()) proceed(confirmed(),risk);
+    } else proceed(acknowledged);
+  }, {class:'nrl-ask-proceed nrl-btn-outline'});
+  go.setAttribute('data-ask-proceed','');
+  const actions = el('div',{class:'nrl-decisions-actions'},go,...more);
+  if (risk) {
+    go.setAttribute('data-mini-continue','');
+    const fix = button('Fix line-up', () => {
+      if (!fix.isConnected) return;
+      closeModal();
+      if (owns() && !missionHeldProblem() && getState().miniMissions.active?.terms.runKey === risk.runKey)
+        openLineupScreen({runKey:risk.runKey});
+    }, {class:'nrl-btn-primary'});
+    fix.setAttribute('data-mini-fix','');
+    actions.append(fix);
+  }
+  const heading = risk?.title ?? (ask!.rows.length === 1 ? 'A decision is waiting' : `${ask!.rows.length} decisions are waiting`);
+  const question = ask?.question ?? longAdvanceQuestion(span);
+  if (risk && question) list.append(el('li',{class:'nrl-decisions-note',text:question, attrs:{'data-ask-question':''}}));
+  const content = el('div', { class:'nrl-ask', attrs:{'data-advance-ask':''} }, el('h2',{text:heading}),list,
+    ...(!risk && question ? [el('p',{class:'nrl-decisions-note', text:question, attrs:{'data-ask-question':''}})] : []), actions);
+  openModal(content, { class:risk ? 'nrl-decisions-modal nrl-mini-review' : 'nrl-decisions-modal', region:true, closeButton:true });
 }
 
 /**
@@ -358,25 +409,25 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
  * the badge and News say the card is there. Errors in the run are posted, as
  * the HUD does for its own runs.
  */
-export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget, acknowledged?: ReadonlySet<string>) => Promise<AdvanceRun>, opts: { confirmed?: boolean; acknowledged?: ReadonlySet<string> } = {}): void {
+export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget, acknowledged?: ReadonlySet<string>, risk?: MiniMissionRisk) => Promise<AdvanceRun>, opts: { confirmed?: boolean; acknowledged?: ReadonlySet<string> } = {}): void {
   if (openRequiredChallenge()) return;
   const span = targetSpan(target, getState().week, getState().preseason);
   // With a card waiting, the ask below puts this question instead (one dialog, not two).
-  const question = pendingDecisionCount(getState()) === 0 && !opts.confirmed && !demoBlocked() ? longAdvanceQuestion(span) : null;
+  const question = pendingDecisionCount(getState()) === 0 && !opts.confirmed && !demoBlocked() && !miniMissionRisk(getState(),true) ? longAdvanceQuestion(span) : null;
   if (question) {
     confirmLongAdvance(question, () => advanceUntilAsked(target, run, { ...opts, confirmed: true }));
     return;
   }
-  askBeforeAdvance(span, (acknowledged) => {
+  askBeforeAdvance(span, (acknowledged, risk) => {
     const startSeason = getState().season;
-    run(target, acknowledged).then((r) => {
+    run(target, acknowledged, risk).then((r) => {
       if (r.stop.kind === 'challenge-decision') { if (!dialogOpen()) openRequiredChallenge(); return; }
-      if (r.stop.kind !== 'decision' && r.stop.kind !== 'event-deadline') return;
+      if (r.stop.kind !== 'decision' && r.stop.kind !== 'event-deadline' && r.stop.kind !== 'mini-mission') return;
       const s = getState();
       const rest = remainingTarget(target, { weeksPlayed: r.weeksPlayed, week: s.week, startSeason, season: s.season,
         seasonClosed: s.competitions?.leagueCareer?.phase === 'next-season-choice' });
       if (!rest || activeScreen() || dialogOpen()) return;
-      if (r.stop.kind === 'event-deadline') {
+      if (r.stop.kind !== 'decision' || miniMissionRisk(s,true)) {
         advanceUntilAsked(rest, run, { confirmed: true, acknowledged });
         return;
       }
@@ -385,7 +436,7 @@ export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget,
       console.error(err);
       bus.emit('ui:notify', { text: ADVANCE_FAILED_TEXT, kind: 'danger' });
     });
-  }, opts.acknowledged);
+  }, opts.acknowledged, true);
 }
 
 /** #350 H3: one slip on the ▾ menu must not play out a season. The confirm dialog (01): the question's first sentence is the title, the rest its line. */
