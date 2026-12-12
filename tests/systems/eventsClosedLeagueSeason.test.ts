@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preparePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadCareer, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { elapsedInterval } from '../../src/core/season';
 import { createNewGame, getState, loadState, setState, type GameState } from '../../src/core/state';
@@ -246,11 +246,13 @@ describe('the deck at the League choice (#837)', () => {
     expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
     expected.clubLoop = migratedClubLoop(stuck);
     bytes.set(saveKey, previousRaw);
-    expect(loadSlot(slot)).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
+    const reopened = loadCareer(slot);
+    expect(reopened).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
     expect(exportRecoverySaves(slot)).toContain(previousRaw);
 
     // The repaired career chooses its league and plays on.
-    loadState(repaired);
+    if (reopened.status !== 'ok') throw new Error('not reopened');
+    loadState(reopened.state);
     expect(confirmNextLeague()).toMatchObject({ season: 2, week: 1 });
     expect(reload(bytes, getState())).toMatchObject({ status: 'ok', outcome: 'valid' });
   }, 60000);

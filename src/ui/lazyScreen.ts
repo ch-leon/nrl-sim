@@ -20,8 +20,12 @@ export const LOADING_DELAY_MS = 150;
 export interface LazyDeps {
   /** The open screen (any value compared by identity), or null. */
   current(): unknown;
+  /** Changes whenever navigation moves, including away and back to the same screen. */
+  generation?(): number;
   /** Show the screen's "Loading…" state in its slot; returns what current() then reads. */
   loading(): unknown;
+  /** Remove this opener's loading screen if it is still current. */
+  removeLoading?(placeholder: unknown): void;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
 }
@@ -47,12 +51,22 @@ export function lazyOpener<M>(
     }
     const call = ++latest;
     const before = deps.current();
+    let generation = deps.generation?.();
     let placeholder: unknown = null;
     let shown = false;
+    const owns = () => call === latest
+      && deps.current() === (shown ? placeholder : before)
+      && (generation === undefined || deps.generation?.() === generation);
+    const removeStalePlaceholder = () => {
+      const candidate = shown ? placeholder : before;
+      if (call === latest && deps.current() === candidate) deps.removeLoading?.(candidate);
+    };
     const timer = deps.setTimer(() => {
-      if (call !== latest) return;
+      if (!owns()) return;
       shown = true;
       placeholder = deps.loading();
+      // Showing our own placeholder is a screen change; it remains owned by this call.
+      generation = deps.generation?.();
     }, LOADING_DELAY_MS);
     pending ??= load();
     try {
@@ -60,13 +74,16 @@ export function lazyOpener<M>(
     } catch (err) {
       pending = null;
       deps.clearTimer(timer);
-      if (call === latest) failed(err);
+      if (owns()) failed(err);
+      else removeStalePlaceholder();
       return;
     }
     deps.clearTimer(timer);
-    if (call !== latest) return;
     // Still where the tap left it: on the "Loading…" screen if that showed, else on whatever was open then.
-    if (deps.current() !== (shown ? placeholder : before)) return;
+    if (!owns()) {
+      removeStalePlaceholder();
+      return;
+    }
     open(mod);
   };
 }
@@ -74,14 +91,19 @@ export function lazyOpener<M>(
 /**
  * The DOM's deps: the screen slot, a title-and-"Loading…" sheet keyed like the real one, and real timers.
  */
-export function screenDeps(title: string, opts: { key: string; class?: string }): LazyDeps {
+export function screenDeps(title: string, opts: { key: string; class?: string; generation?: () => number }): LazyDeps {
   return {
     current: () => activeScreen(),
+    ...(opts.generation ? { generation: opts.generation } : {}),
     loading: () => {
       const body = el('div', { class: 'nrl-lazy-loading', attrs: { 'data-lazy-loading': opts.key, 'aria-busy': 'true' } });
       body.append(el('div', { class: 'nrl-screen-title', text: title }), el('p', { text: 'Loading…' }));
       openModal(body, { screen: true, key: opts.key, ...(opts.class ? { class: opts.class } : {}) });
       return activeScreen();
+    },
+    removeLoading: (placeholder) => {
+      const screen = activeScreen();
+      if (screen && screen === placeholder && screen.querySelector(`[data-lazy-loading="${opts.key}"]`)) closeScreen();
     },
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),

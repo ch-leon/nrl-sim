@@ -4,8 +4,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // Renders the available free agents as a table, filtered by position group, each with
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports. Also exports the
-// pieces the squad screens share: their stylesheet, the trait chips, the fitness
-// bar and the ▾ menu button.
+// pieces the squad screens share: their stylesheet, trait chips and the ▾ menu button.
 
 import { el, button, closeModal, ensureStyles, guardDoubleTap, hintScroll, openModal, openScreen, segmented } from '../dom';
 import { getState, type GameState, type Player, type TraitInstance } from '../../core/state';
@@ -37,6 +36,7 @@ import { captureRefreshPreview, confirmRefresh, refreshHeldProblem } from '../..
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
 import { cardFace, ensureCardPartStyles, type CardPrice } from '../cards';
+import { anchoredMenu } from '../anchoredMenu';
 
 // ── Shared screen styling ───────────────────────────────────────────────────
 // Injected once alongside the base kit CSS (which holds the sheet, the
@@ -137,11 +137,6 @@ const SCREEN_CSS = `
 .nrl-row-dim { color: var(--nrl-text-2); font-size: 0.75rem; }
 .nrl-row-attn { color: var(--nrl-accent); }
 .nrl-row-bad { color: var(--nrl-neg); }
-/* Fitness: a 72×5 bar and the %, green 85+, amber 65+, else red. */
-.nrl-fit { display: flex; align-items: center; gap: 8px; }
-.nrl-fit-bar { flex: 0 0 auto; width: 72px; height: 5px; border-radius: 3px; background: var(--nrl-button); overflow: hidden; }
-.nrl-fit-bar > span { display: block; height: 100%; }
-.nrl-fit-pct { font-family: var(--nrl-f-num); font-size: 0.75rem; }
 /* 3d Squad: # · PLAYER · POS · OVR · FITNESS · TO, then wage and morale where the sheet has room.
    OVR is rem, not px (#600): "4½★ 76" is 47px at Normal and grows with Settings › Text size. The track is
    3.25rem for the text (room for a wider ★ from a fallback font) and the gap after it; the name gives up the room. */
@@ -254,6 +249,8 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* The ▾ menus (sort, training): a tray under their button, over the table. */
 .nrl-pop {
   position: absolute;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 5;
   display: grid;
   gap: 4px;
@@ -423,21 +420,6 @@ export function fitChips(list: HTMLElement): void {
   }
 }
 
-/** Fitness colour (Broadcast Quiet): 85+ green, 65+ amber, else red. */
-export function fitColour(pct: number): string {
-  return pct >= 85 ? 'var(--nrl-fit-good)' : pct >= 65 ? 'var(--nrl-fit-ok)' : 'var(--nrl-fit-bad)';
-}
-
-/** The 72×5 fitness bar and its %, or OUT for a man who is hurt. */
-export function fitnessCell(pct: number, injured: boolean, title: string): HTMLElement {
-  const fill = el('span');
-  fill.style.width = `${pct}%`;
-  fill.style.background = fitColour(pct);
-  return el('span', { class: 'nrl-fit', attrs: { title } },
-    el('span', { class: 'nrl-fit-bar' }, fill),
-    el('span', { class: `nrl-fit-pct${injured ? ' nrl-row-bad' : ''}`, text: injured ? 'OUT' : `${pct}%` }));
-}
-
 /** The short position code a table shows: "FB", "SR". */
 export function posShort(pos: string): string {
   return POSITION_SHORT[pos as keyof typeof POSITION_SHORT] ?? positionLabel(pos);
@@ -506,32 +488,19 @@ export function popMenu<T extends string>(opts: {
   trayClass?: string;
   itemAttr?: string;
   title?: string;
-}): { button: HTMLButtonElement; refresh: () => void } {
-  let tray: HTMLElement | null = null;
-  const btn = button('', () => (tray ? close() : open()));
+}): { button: HTMLButtonElement; refresh: () => void; dispose: () => void } {
+  const btn = button('', () => (lifetime.isOpen ? lifetime.close() : open()));
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
   if (opts.title) btn.title = opts.title;
   const refresh = (): void => { btn.textContent = `${opts.label()} ▾`; };
-  const outside = (e: Event): void => {
-    if (tray && e.target instanceof Node && !tray.contains(e.target) && !btn.contains(e.target)) close();
-  };
-  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') close(); };
-  function close(): void {
-    tray?.remove();
-    tray = null;
-    btn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', outside, true);
-    document.removeEventListener('keydown', onKey);
-  }
+  const lifetime = anchoredMenu(btn);
   function open(): void {
-    const host = btn.closest('.nrl-screen') as HTMLElement | null;
-    if (!host) return;
     const cur = opts.current();
     const t = el('div', { class: `nrl-pop${opts.trayClass ? ` ${opts.trayClass}` : ''}`, attrs: { role: 'menu' } });
     t.style.gridTemplateColumns = `repeat(${opts.cols ?? 1}, minmax(0, auto))`;
     for (const it of opts.items) {
-      const b = button(it.label, () => { close(); opts.onPick(it.id); refresh(); });
+      const b = button(it.label, () => { lifetime.close(true); opts.onPick(it.id); refresh(); });
       b.setAttribute('role', 'menuitemradio');
       b.setAttribute('aria-checked', String(it.id === cur));
       if (opts.itemAttr) b.setAttribute(opts.itemAttr, it.id);
@@ -540,18 +509,10 @@ export function popMenu<T extends string>(opts: {
       t.append(b);
     }
     if (opts.note) t.append(el('div', { class: 'nrl-pop-note', text: opts.note() }));
-    const hr = host.getBoundingClientRect();
-    const br = btn.getBoundingClientRect();
-    t.style.top = `${Math.round(br.bottom - hr.top + 4)}px`;
-    t.style.right = `${Math.max(14, Math.round(hr.right - br.right))}px`;
-    host.append(t);
-    tray = t;
-    btn.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('keydown', onKey);
+    lifetime.open(t);
   }
   refresh();
-  return { button: btn, refresh };
+  return { button: btn, refresh, dispose: () => lifetime.dispose() };
 }
 
 // ── Recruit screen ──────────────────────────────────────────────────────────
@@ -1008,7 +969,7 @@ export function openRecruitScreen(): void {
     const agents = lists[view].map((p) => ({ p, fee: signingFee(s, p), ovr: overallRating(p), fit: pools.fits.get(p.id)! }));
     // A Bush Bus recruit first (#998), then the scouts' new faces (#994), then the sort picked.
     agents.sort((a, b) => Number(finds.has(b.p.id)) - Number(finds.has(a.p.id)) || Number(fresh.has(b.p.id)) - Number(fresh.has(a.p.id))
-      || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : recruitSort === 'gain' ? b.fit.gain - a.fit.gain || a.fee - b.fee : 0)
+      || (recruitSort === 'fee' ? a.fee - b.fee : recruitSort === 'age' ? a.p.age - b.p.age : recruitSort === 'gain' ? b.fit.rankingGain - a.fit.rankingGain || a.fee - b.fee : 0)
       || b.ovr - a.ovr || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
     const label = RECRUIT_GROUPS.find((g) => g.id === group)!.label.toLowerCase();
     if (agents.length === 0) list.append(el('div', { class: 'nrl-screen-empty', text:
@@ -1180,7 +1141,10 @@ export function openRecruitScreen(): void {
   }
   setLayout();
   // openScreen closes any other open screen (running its teardown) first.
-  openScreen(screen, onRecruitClosed, 'recruit');
+  openScreen(screen, () => {
+    sort.dispose();
+    onRecruitClosed();
+  }, 'recruit');
   render();
   const off = bus.on('state:changed', render);
   turned?.observe(list);

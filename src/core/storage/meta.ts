@@ -25,6 +25,11 @@ export function factsOf(payload: string): SaveFacts {
   } catch {
     return { saveVersion: 0 };
   }
+  return factsFromSource(raw);
+}
+
+/** Metadata describes the stored source, even when migration changes the version. */
+export function factsFromSource(raw: unknown): SaveFacts {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { saveVersion: 0 };
   const r = raw as Record<string, unknown>;
   return {
@@ -56,11 +61,11 @@ export function nextMeta(prev: SaveMeta | null, payload: string, facts: SaveFact
  * covers every save from before meta, and a meta write that failed after its
  * slot write landed. The revision never goes backwards.
  */
-export function metaFor(payload: string, kept: SaveMeta | null, deviceId: string): SaveMeta {
+export function metaFor(payload: string, kept: SaveMeta | null, deviceId: string, knownFacts?: SaveFacts): SaveMeta {
   const checksum = checksumOf(payload);
   if (kept && kept.checksum === checksum) return kept;
   return {
-    ...factsOf(payload),
+    ...(knownFacts ?? factsOf(payload)),
     updatedAt: 0,
     deviceId,
     checksum,

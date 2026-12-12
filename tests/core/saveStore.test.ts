@@ -1,7 +1,7 @@
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __flushSaveMeta, __setStorage, getSlotMeta, getSlotSummaries, hasSave, listSlotMeta, load, save,
+  __flushSaveMeta, __setStorage, getSlotMeta, getSlotSummaries, hasSave, listSlotMeta, load, loadCareer, save,
   setActiveSlot, SLOT_COUNT, deleteSlot, writeSlot, type StorageLike,
 } from '../../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
@@ -99,6 +99,114 @@ describe('LocalSaveStore', () => {
       await settle();
       expect(storage.map).toEqual(before);
     });
+  });
+
+  it.each([false, true])('rechecks the destination when a late ownership check fails (paired %s)', async paired => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2);
+    const next = JSON.stringify({ clubName: 'Incoming' });
+    const newer = JSON.stringify({ clubName: 'Another tab' });
+    storage.map.set(key, 'previous');
+    storage.map.set(match, 'old match');
+    const current = (): boolean => {
+      if (storage.map.get(key) !== next) return true;
+      storage.map.set(key, newer);
+      if (paired) storage.map.set(match, 'newer match');
+      return false;
+    };
+    expect(() => store.write(2, next, metaFor(next, null, 'test'), paired ? null : undefined, true, current)).toThrow();
+    await settle();
+    expect(storage.map.get(key)).toBe(newer);
+    expect(storage.map.get(match)).toBe(paired ? 'newer match' : 'old match');
+    expect(store.storedMeta(2)).toBeNull();
+  });
+
+  it('does not pair a restored career with a different match when only the match changes', () => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2);
+    const next = JSON.stringify({ clubName: 'Incoming' });
+    storage.map.set(key, 'previous');
+    storage.map.set(match, 'old match');
+    const put = storage.setItem;
+    storage.setItem = (k, v) => {
+      put(k, v);
+      if (k === key && v === next) put(match, 'newer match');
+    };
+    expect(() => store.write(2, next, metaFor(next, null, 'test'), null, true)).toThrow();
+    expect(storage.map.get(key)).toBe(next);
+    expect(storage.map.get(match)).toBe('newer match');
+    expect(store.recovery(2)).toEqual(['previous', next]);
+  });
+
+  it.each(['new match', null])('restores the pair if the newly written career cannot be read (match %s)', async staged => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2);
+    storage.map.set(key, 'previous');
+    storage.map.set(match, 'old match');
+    const before = new Map(storage.map);
+    const read = storage.getItem;
+    storage.getItem = k => {
+      if (k === key && read(k) === 'incoming') throw Error('Career unreadable');
+      return read(k);
+    };
+    expect(() => store.write(2, 'incoming', metaFor('incoming', null, 'test'), staged, true)).toThrow();
+    await settle();
+    expect(storage.map).toEqual(before);
+  });
+
+  it('restores the old parked match if the staged match was truncated', async () => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const match = liveMatchKey(2);
+    storage.map.set(slotKey(2), 'previous');
+    storage.map.set(match, 'old match');
+    const before = new Map(storage.map);
+    const put = storage.setItem;
+    const incoming = JSON.stringify({ id: 'incoming' });
+    storage.setItem = (k, v) => put(k, k === match && v === incoming ? v.slice(0, -1) : v);
+    expect(() => store.write(2, 'next', metaFor('next', null, 'test'), incoming, true)).toThrow();
+    await settle();
+    expect(storage.map).toEqual(before);
+  });
+
+  it.each([true, false])('drops stale metadata when a competing career arrives during match staging (different match %s)', async different => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2), match = liveMatchKey(2), revision = saveMetaKey(2);
+    const newer = JSON.stringify({ clubName: 'Another tab' });
+    const staged = JSON.stringify({ id: 'staged' });
+    const theirs = different ? JSON.stringify({ id: 'theirs' }) : staged;
+    store.write(2, 'previous', metaFor('previous', null, 'test'));
+    storage.map.set(match, 'old match');
+    const put = storage.setItem;
+    storage.setItem = (k, v) => {
+      put(k, v);
+      if (k === match && v === staged) {
+        put(key, newer);
+        if (different) put(match, theirs);
+        put(revision, 'newer metadata');
+      }
+    };
+    expect(() => store.write(2, 'next', metaFor('next', null, 'test'), staged, true, undefined, 'previous')).toThrow();
+    await settle();
+    expect(storage.map.get(key)).toBe(newer);
+    expect(storage.map.get(match)).toBe(theirs);
+    expect(storage.map.get(revision)).toBe('newer metadata');
+  });
+
+  it('drops older queued metadata when verification discovers a competing career', async () => {
+    const store = new LocalSaveStore(storage, SLOT_COUNT);
+    const key = slotKey(2);
+    store.write(2, 'previous', metaFor('previous', null, 'test'));
+    const put = storage.setItem;
+    storage.setItem = (k, v) => {
+      put(k, v);
+      if (k === key) {
+        put(key, JSON.stringify({ clubName: 'Another tab' }));
+        put(saveMetaKey(2), 'newer metadata');
+      }
+    };
+    expect(() => store.write(2, 'next', metaFor('next', null, 'test'), null, true)).toThrow();
+    await settle();
+    expect(storage.map.get(saveMetaKey(2))).toBe('newer metadata');
   });
 
   it('round-trips every corpus save byte for byte', () => {
@@ -199,14 +307,15 @@ describe('save meta (sidecar, not inside the save)', () => {
   });
 
   it('deviceId is made once and kept across reloads', async () => {
-    save(createNewGame('Device', 6));
+    const career = await leagueSlotState('Device');
+    save(career);
     await settle();
     const id = storage.map.get(DEVICE_ID_KEY)!;
     expect(id).toMatch(/^[0-9a-f]{32}$/);
     __setStorage(null);
     __setStorage(storage); // a reload: same storage, fresh page
-    expect(load()).not.toBeNull(); // boot approves the occupied slot before autosave
-    save(createNewGame('Device', 6));
+    expect(loadCareer()).toMatchObject({ status: 'ok' }); // boot deliberately opens the occupied slot before autosave
+    save(career);
     await settle();
     expect(storage.map.get(DEVICE_ID_KEY)).toBe(id);
     expect(metaIn(1)?.deviceId).toBe(id);
@@ -222,7 +331,7 @@ describe('save meta (sidecar, not inside the save)', () => {
       meta: { updatedAt: 0, revision: 0, checksum: checksumOf(raw), saveVersion: SAVE_VERSION, club: 'Old Save', season: s.season, week: s.week },
     });
     setActiveSlot(2);
-    expect(load()).toEqual(s);
+    expect(loadCareer(2)).toMatchObject({ status: 'ok', state: s });
     save(s);
     await settle();
     expect(metaIn(2)).toMatchObject({ revision: 1, checksum: checksumOf(raw) });
@@ -259,10 +368,10 @@ describe('a page with today\'s keys (slots and legacy key, no meta)', () => {
     // Legacy → slot 1 still migrates, through the adapter.
     expect(storage.map.get(slotKey(1))).toBe(JSON.stringify(legacy));
     expect(storage.map.has(LEGACY_SAVE_KEY)).toBe(false);
-    expect(load()).toEqual(legacy);
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: legacy });
     save({ ...legacy, money: 1 });
     setActiveSlot(2);
-    expect(load()).toEqual(two);
+    expect(loadCareer(2)).toMatchObject({ status: 'ok', state: two });
     save({ ...two, money: 2 });
     await settle();
     expect(metaIn(1)).toMatchObject({ revision: 1, club: 'Legacy' });

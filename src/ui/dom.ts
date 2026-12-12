@@ -546,6 +546,10 @@ export function hintScroll(box: HTMLElement): () => void {
 let openModalEl: HTMLElement | null = null;
 /** The open dialog's `onRemove` (#617): runs when closeModal takes it down, by any route. */
 let openModalRemoved: (() => void) | null = null;
+const dialogListeners = new Set<() => void>();
+function emitDialogChange(): void {
+  for (const fn of dialogListeners) fn();
+}
 /**
  * Whether a dialog has closed since the last frame was drawn (#606). One opened now takes its
  * place before the dim is seen to go (◂ back from a rival's player closes his page, then opens
@@ -599,6 +603,7 @@ export function openModal(
       opts.onRemove?.();
     };
     root.appendChild(content);
+    emitDialogChange();
     return content;
   }
   const framed = opts.screen === true || opts.region === true;
@@ -641,12 +646,19 @@ export function openModal(
   openModalEl = backdrop;
   openModalRemoved = opts.onRemove ?? null;
   getRoot().appendChild(backdrop);
+  emitDialogChange();
   return backdrop;
 }
 
 /** Whether a dialog (not a screen) is open. */
 export function dialogOpen(): boolean {
   return openModalEl !== null && openModalEl.isConnected;
+}
+
+/** Call `fn` whenever a dialog opens or closes; screens have their own change events. */
+export function onDialogChange(fn: () => void): () => void {
+  dialogListeners.add(fn);
+  return () => dialogListeners.delete(fn);
 }
 
 /** Close the currently open (dialog) modal, if any. Screens use closeScreen(). */
@@ -660,6 +672,7 @@ export function closeModal(): void {
     openModalEl = null;
     const removed = openModalRemoved;
     openModalRemoved = null;
+    emitDialogChange();
     removed?.();
   }
 }
