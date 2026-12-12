@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as save from '../../src/core/save';
 import { getState, loadState } from '../../src/core/state';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { derbyTrial } from '../../src/ui/derbyTrial';
 import { closeModal } from '../../src/ui/dom';
 import { openRogueliteOpening } from '../../src/ui/screens/rogueliteOpening';
 import { stubDocument, type StubNode } from './stubDom';
@@ -9,6 +10,7 @@ import { stubDocument, type StubNode } from './stubDom';
 afterEach(() => {
   closeModal();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -19,6 +21,26 @@ function mount(search: string) {
   const tap = (label: string) => screen.all().find(n => n.tagName === 'BUTTON' && n.textContent === label)!.click();
   return { screen, tap };
 }
+
+it('keeps all three development cues off in a release build even on a resumed Silver City save', async () => {
+  stubDocument();
+  const state = await prepareLeagueCareer({ ...options, mickPreset: 'thin' });
+  const saved = JSON.stringify(state);
+  const imported = save.importSave(saved);
+  if (!imported.ok) throw Error(imported.message);
+  vi.stubEnv('VITE_RELEASE', '1');
+  loadState(imported.state);
+  const search = '?labs=1&derbyTrial=warning,cover,recap';
+  const { screen, tap } = mount(search);
+  expect([derbyTrial('warning'), derbyTrial('cover'), derbyTrial('recap')]).toEqual([false, false, false]);
+  expect(screen.querySelector('[data-derby-warning]')).toBeNull();
+  tap('Reveal all');
+  tap('Skip');
+  expect(screen.querySelector('[data-derby-cover]')).toBeNull();
+  expect(screen.querySelectorAll('[data-opening-pack-card]')).toHaveLength(8);
+  vi.stubEnv('VITE_RELEASE', '0');
+  expect([derbyTrial('warning'), derbyTrial('cover'), derbyTrial('recap')]).toEqual([true, true, true]);
+});
 
 it('keeps the spoken control unchanged and shows the opt-in warning before the first flip only', async () => {
   stubDocument();
