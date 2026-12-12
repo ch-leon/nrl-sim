@@ -19,7 +19,7 @@ describe('career path', () => {
     const [local, championship] = leagues;
     const before = JSON.stringify(state);
     expect(careerPath(state)).toMatchObject({
-      next: `Win ${local!.name} finals to unlock ${championship!.name}.`,
+      next: `Win the ${local!.name} finals title to unlock ${championship!.name} permanently.`,
       prize: { amount: 40_000, reason: 'first-title' },
       steps: [
         { detail: 'Current league', current: true },

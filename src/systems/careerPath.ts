@@ -62,7 +62,7 @@ export function careerPath(state: GameState) {
   else if (firstWinSeason !== undefined) next = 'Champions Series won. View the result in History.';
   else if (earned) next = `${earned.name} unlocked. Choose it at season end.`;
   else if (!hasFinals) next = 'No finals this season.';
-  else next = higher ? `Win ${division.name} finals to unlock ${higher.name}.`
+  else next = higher ? `Win the ${division.name} finals title to unlock ${higher.name} permanently.`
     : state.cardWeek ? `Win ${division.name} finals.` : `Win ${division.name} finals to earn a Series invitation.`;
 
   const prize = progress.phase === 'active' && instance.status !== 'completed' && hasFinals
