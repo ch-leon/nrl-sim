@@ -71,6 +71,10 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Match recovery.** If Skip fails, you can keep watching or save and exit.
+  A failed simulation stops its week before the game can save a missing result.
+  Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).
+
 - **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)

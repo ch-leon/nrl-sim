@@ -26,7 +26,7 @@ import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
 import { runMatch } from '../match/league/match';
 import { rivalEdge } from '../match/league/spread';
-import { canUseWorker, playMatchesInWorker } from './matchJobs';
+import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
 import { applyMatchStats, recordMatchAward } from './stats';
@@ -407,7 +407,7 @@ export function registerPlayerMatchSystem(): void {
       };
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
-      if (release.fail) {
+      if (release.checkpointed) {
         const installation = stateInstallation();
         bus.bindLeaguePlayback(fixture, () => stateInstallation() === installation);
       }
@@ -418,7 +418,7 @@ export function registerPlayerMatchSystem(): void {
         if (done !== fixture || !sameFixtureIdentity(done, fixture) || getState().season !== state.season || getState().week !== state.week) return;
         off();
         parked = null;
-        if (release.fail) {
+        if (release.checkpointed) {
           try { release.applyResult(() => applyPlayerResult(fixture, home, away, result, true)()); }
           catch (error) { release.fail(error); return; }
           // A grouped rival hold may still fail. Retire the match only after the
@@ -479,10 +479,13 @@ export function registerPlayerMatchSystem(): void {
     // headless, in the Worker; the week waits for it, so the page keeps painting.
     if (ctx.fastForward && ctx.hold && canUseWorker()) {
       const release = ctx.hold();
-      void playMatchesInWorker([{ home, away, opts: matchOpts }], PLAYER_WORKER_TIMEOUT_MS)
-        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? runMatch(home, away, matchOpts))()))
+      const job = { home, away, opts: matchOpts };
+      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS)
+        .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? playMatchFallback(job))()))
         .catch((err: unknown) => {
-          if (release.fail) release.fail(err);
+          // An uncheckpointed developer calendar has its own forfeit rule when
+          // committing a returned score fails. A failed simulation has no score.
+          if (release.checkpointed || err instanceof MatchFallbackError) release.fail(err);
           else console.error('the fast-forwarded match failed to land', err);
         })
         .finally(release);
