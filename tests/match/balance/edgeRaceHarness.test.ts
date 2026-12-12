@@ -51,6 +51,11 @@ describe('the pooled edge-race sample', () => {
     expect(() => assertEdgeRace([{ ...first!, onMean: NaN }, ...rest])).toThrow();
   });
 
+  it.each(['offMean', 'onMean'] as const)('rejects negative %s even when the pooled gain exceeds the margin', (key) => {
+    const [first, ...rest] = complete().map((part) => ({ ...part, onMean: 5 }));
+    expect(() => assertEdgeRace([{ ...first!, [key]: -1 }, ...rest])).toThrow(/negative/);
+  });
+
   it('fails when a complete sample falls below the margin', () => {
     expect(() => assertEdgeRace(complete().map((part) => ({ ...part, onMean: part.offMean })))).toThrow();
   });

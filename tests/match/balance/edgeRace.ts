@@ -86,8 +86,11 @@ export function assertEdgeRacePart(value: unknown, seedStart: number, seeds: num
   if (part.offN !== seeds * 2 || part.onN !== seeds * 2) {
     throw new Error(`${label} tracked ${part.offN}/${part.onN} matches, expected ${seeds * 2} each way`);
   }
-  if (!Number.isFinite(part.offMean) || !Number.isFinite(part.onMean)) {
-    throw new Error(`${label} reported non-finite bust means`);
+  for (const mean of [part.offMean, part.onMean]) {
+    if (typeof mean !== 'number' || !Number.isFinite(mean)) {
+      throw new Error(`${label} reported non-finite bust means`);
+    }
+    if (mean < 0) throw new Error(`${label} reported a negative bust mean`);
   }
 }
 
