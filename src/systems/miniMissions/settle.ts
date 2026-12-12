@@ -25,12 +25,11 @@ export type MiniMissionDate = { week: number; fixtureId?: string; competitionId?
  * for each successive goal. A booking or unavoidable injury can move that date.
  * Between weeks the next recovery is at s.week. During settlement it is at +1. */
 export function miniMissionDates(s: GameState, run: MiniMissionRun, fromWeek = s.week,
-  standDown?: MiniMissionMatch['standDown']): MiniMissionDate[] {
+  standDown?: MiniMissionMatch['standDown'], reservations = clubReservations(s)): MiniMissionDate[] {
   const t = run.terms;
   const calendar = s.competitions?.calendar;
   if (!calendar || calendar.status !== 'active' || s.season !== t.season || s.clubId !== t.clubId) return [];
   const { unit, goals, budget } = MINI_MISSIONS[t.kind];
-  const reservations = clubReservations(s);
   const recovery = injuryRecoveryPerWeek(s.facilities);
   // Bans tick once after a club fixture. Recovery still ticks on byes.
   const scheduled = scheduledClubFixtures(s, fromWeek);
@@ -87,14 +86,19 @@ export function miniMissionOpportunities(s: GameState, run: MiniMissionRun, from
 export function miniMissionBooking(s: GameState, playerId: string, weeks: readonly number[]) {
   const run = s.miniMissions.active;
   if (!run || !requiredMiniMissionPeople(run.terms, run.won, run.used).some(p => p.id === playerId)) return;
+  const date = miniMissionBookedDate(run, miniMissionDates(s, run), playerId, week => weeks.includes(week));
+  return date ? { title: MINI_MISSIONS[run.terms.kind].title, week: date.week } : undefined;
+}
+
+export function miniMissionBookedDate(run: MiniMissionRun, dates: readonly MiniMissionDate[], playerId: string,
+  away: (week: number) => boolean) {
   const t = run.terms;
-  const date = miniMissionDates(s, run).find(({ week }, i) => {
-    if (!weeks.includes(week)) return false;
+  return dates.find(({ week }, i) => {
+    if (!away(week)) return false;
     if (t.kind === 'tvFeature') return t.votes[run.used + i].reserveId === playerId;
     if (t.kind === 'stormDamage' || t.kind === 'councilClinics') return t.people[run.won + i]?.id === playerId;
     return requiredMiniMissionPeople(t, run.won + i, run.used + i).some(p => p.id === playerId);
   });
-  return date ? { title: MINI_MISSIONS[t.kind].title, week: date.week } : undefined;
 }
 
 interface IntervalFacts { match?: MiniMissionMatch; tick?: MiniMissionFact; draw?: MiniMissionDraw }

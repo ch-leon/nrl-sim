@@ -450,6 +450,41 @@ describe('one candidate snapshot', () => {
     expect(ordinary.state.miniMissions.active).toEqual(saved.miniMissions.active);
   });
 
+  it('keeps the same League dates when a player leaves on a bye before accepting', async () => {
+    const s = await offered('unhappyTalk', 6);
+    const before = capture();
+    expect(before.dates[0].week).toBe(8);
+    const trip = captureMissionPreview('roundabout', s.squad[1].id);
+    if (!trip.ok) throw Error(trip.message);
+    expect(confirmMission(trip.preview).ok).toBe(true);
+    const overlap = clone(getState());
+    overlap.clubLoop.missions.out = { ...overlap.clubLoop.missions.out!, missionId: 'bushBus', weeksToGo: 2,
+      ask: 'forwards', smartsPaid: 16 };
+    expect(previewMiniMission(overlap, before.eventId)).toMatchObject({ ok: false, reason: 'unavailable',
+      message: expect.stringContaining('Week 8') });
+    const after = capture();
+    expect(after.dates).toEqual(before.dates);
+    expect(confirmMiniMission(after).ok).toBe(true);
+    const saved = reload();
+    expect(saved.clubLoop.missions.out?.playerId).toBe(s.squad[1].id);
+    expect(saved.miniMissions.active?.terms).toEqual(before.terms);
+    playSlot();
+    expect(getState().clubLoop.missions.out).toBeNull();
+    expect(getState().miniMissions.active?.used).toBe(0);
+  });
+
+  it('still requires the player for an immediate Workhorse session on a bye', async () => {
+    const s = await offered('specialistCoach', 6);
+    const before = capture();
+    expect(before.dates[0].week).toBe(8);
+    const trip = captureMissionPreview('roundabout', s.squad[1].id);
+    if (!trip.ok) throw Error(trip.message);
+    expect(confirmMission(trip.preview).ok).toBe(true);
+    expect(previewMiniMission(getState(), before.eventId)).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(getState().money).toBe(s.money);
+    expect(invitation().terms).toEqual(before.terms);
+  });
+
   it('blocks a new away job only for a required player on a projected date', async () => {
     const s = await offered('unhappyTalk', 4);
     expect(confirmMiniMission(capture()).ok).toBe(true);
