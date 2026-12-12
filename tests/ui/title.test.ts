@@ -6,7 +6,7 @@ import { StubNode, stubDocument } from './stubDom';
 import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY } from '../../src/config';
-import { deleteSlot, loadCareer, slotKey, writeSlot } from '../../src/core/save';
+import { deleteSlot, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 
@@ -435,6 +435,26 @@ describe('League setup destination', () => {
       mode: 'new', careerMode: 'league', destination: { slot: 1, expectedOriginal: JSON.stringify(original) },
     });
     expect(localStorage.getItem(slotKey(1))).toBe(JSON.stringify(original));
+  });
+
+  it.each([false, true])('arms Delete on the first tap after refreshing a legacy save (duplicate %s)', async duplicate => {
+    writeSlot(1, await leagueSlotState('Original'));
+    const root = new StubNode('div');
+    void showTitleFlow(root as unknown as HTMLElement);
+    const button = () => root.querySelector('[data-nrl-delete-1]')!;
+    button().click();
+    const next = JSON.stringify(await leagueSlotState('Replacement'));
+    if (duplicate) localStorage.setItem(slotKey(1), next);
+    else localStorage.removeItem(slotKey(1));
+    localStorage.setItem(SAVE_KEY, next);
+    button().click(); // stale confirmation refreshes the card and settles legacy storage
+    expect(root.querySelector('[data-nrl-slot-label-1]')!.textContent).toBe('Replacement');
+    expect(localStorage.getItem(slotKey(1))).toBe(next);
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    button().click();
+    expect(button().hasAttribute('data-armed')).toBe(true);
+    button().click();
+    expect(localStorage.getItem(slotKey(1))).toBeNull();
   });
 
   it('shows a Classic save as an empty slot, says so once, deletes nothing, and a League career replaces it', async () => {

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { __setStorage, importSave, inspectSlots, retireClassicSaves, SLOT_COUNT, writeSlot } from '../../src/core/save';
-import { SAVE_VERSION } from '../../src/core/state';
-import { slotKey, saveMetaKey } from '../../src/core/storageKeys';
+import { __setStorage, deleteSlotForPlayer, importSave, inspectSlots, retireClassicSaves, SLOT_COUNT, writeSlot } from '../../src/core/save';
+import { initLeague } from '../../src/systems/fixtures';
+import { createNewGame, SAVE_VERSION } from '../../src/core/state';
+import { LEGACY_SAVE_KEY, liveMatchKey, slotKey, saveMetaKey } from '../../src/core/storageKeys';
 import { LocalSaveStore, type StorageLike } from '../../src/core/storage/local';
 import { metaFor } from '../../src/core/storage/meta';
 
@@ -94,6 +95,49 @@ describe('title slot inspection (#1248)', () => {
       expect(inspectSlots().summaries).toHaveLength(SLOT_COUNT);
     });
     expect(reads).toBeLessThanOrEqual(2 * SLOT_COUNT);
+  });
+
+  it.each(['legacy', 'metadata', 'match'] as const)('rejects a changed %s behind a Classic card during inspection', field => {
+    seedThree(false);
+    const classic = createNewGame('Classic Club', 54);
+    classic.league = initLeague(classic);
+    storage.map.set(slotKey(1), JSON.stringify(classic));
+    storage.map.set(LEGACY_SAVE_KEY, payloads[0]!);
+    storage.map.set(liveMatchKey(1), 'previous checkpoint');
+    storage.map.set(saveMetaKey(1), 'previous metadata');
+    const key = { legacy: LEGACY_SAVE_KEY, metadata: saveMetaKey(1), match: liveMatchKey(1) }[field];
+    const newer = field === 'legacy' ? payloads[2]! : 'newer ' + field;
+    const get = storage.getItem;
+    storage.getItem = k => {
+      if (k === slotKey(2)) storage.map.set(key, newer);
+      return get(k);
+    };
+    const view = inspectSlots();
+    expect(view.summaries[0]).toMatchObject({ classic: true });
+    expect(() => deleteSlotForPlayer(1, view.deleteTargets.get(1) ?? null)).toThrow(/changed/);
+    expect(storage.map.get(key)).toBe(newer);
+    expect(storage.map.has(slotKey(1))).toBe(true);
+  });
+
+  it('never promotes a different legacy career on the strength of an earlier classification', () => {
+    seedThree(false);
+    storage.map.delete(slotKey(1));
+    storage.map.set(LEGACY_SAVE_KEY, payloads[0]!);
+    const future = JSON.stringify({ version: SAVE_VERSION + 1 });
+    const get = storage.getItem;
+    let swapped = false;
+    storage.getItem = k => {
+      const raw = get(k);
+      if (k === LEGACY_SAVE_KEY && !swapped) {
+        swapped = true;
+        storage.map.set(LEGACY_SAVE_KEY, future);
+      }
+      return raw;
+    };
+    const view = inspectSlots();
+    expect(storage.map.get(LEGACY_SAVE_KEY)).toBe(future);
+    expect(storage.map.has(slotKey(1))).toBe(false);
+    expect(view.deleteTargets.get(1)?.current()).not.toBe(true);
   });
 
   it('never authorizes deleting a replacement that arrived during inspection', () => {

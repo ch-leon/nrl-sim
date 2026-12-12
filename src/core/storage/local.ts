@@ -248,21 +248,22 @@ export class LocalSaveStore implements SyncSaveStore {
    * A legacy payload `skip` accepts is left exactly where it is (save.ts passes
    * isClassicSave: a Classic save is neither migrated nor removed, #819).
    */
-  migrateLegacy(skip: (legacy: string) => boolean = () => false): void {
+  migrateLegacy(skip: (legacy: string) => boolean = () => false): boolean {
     try {
       const legacy = this.storage.getItem(LEGACY_SAVE_KEY);
-      if (legacy === null || skip(legacy)) return;
+      if (legacy === null || skip(legacy)) return false;
       const slot1 = this.storage.getItem(slotKey(1));
       if (slot1 === null) {
         this.storage.setItem(slotKey(1), legacy);
-        if (this.storage.getItem(slotKey(1)) !== legacy) return;
-        this.storage.removeItem(LEGACY_SAVE_KEY);
-      } else if (slot1 === legacy) {
-        this.storage.removeItem(LEGACY_SAVE_KEY);
-      }
-      // else: slot 1 holds different data — keep the legacy key rather than risk it.
+        if (this.storage.getItem(slotKey(1)) !== legacy) return false;
+      } else if (slot1 !== legacy) return false;
+      // A replacement arriving during readback must stay under the legacy key.
+      if (this.storage.getItem(LEGACY_SAVE_KEY) !== legacy) return false;
+      this.storage.removeItem(LEGACY_SAVE_KEY);
+      return true;
     } catch (err) {
       console.warn('nrl-sim: legacy save migration failed, legacy save kept', err);
+      return false;
     }
   }
 
