@@ -8,7 +8,7 @@ import { commitment, publishedCap } from '../../systems/cap';
 import { captureCardSession, openingCardView, type CardFaceView } from '../../systems/cardWeek';
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
 import { partnershipHint } from '../foundingPartnerships';
-import { derbyWarning } from '../../systems/silverCityTrial';
+import { derbySigning, derbyWarning } from '../../systems/silverCityTrial';
 import { derbyTrial } from '../derbyTrial';
 import { fmtMoney } from '../../utils/money';
 import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
@@ -162,9 +162,12 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         ? miniCard(openingMiniView(openingCardView(state, card, index)))
         : cardBack('mini'));
     });
+    const current = pack[revealed - 1];
+    const cover = current && derbySigning(state, current.cardId, revealed, derbyTrial('cover'));
     const pairs = foundingPartnerships(state, revealed);
     const relevant = pairs.filter(route => route.steps.some(s => s.cardId === pack[revealed - 1]?.cardId));
     scroll.append(el('div', { class: 'nrl-opening-reveal' }, progress, stage,
+      ...(cover ? [el('p', { class: 'nrl-opening-derby', text: cover, attrs: { 'data-derby-cover': '' } })] : []),
       ...partnershipHint(all ? [...relevant, ...pairs.filter(pair => !relevant.includes(pair))] : relevant)), slots);
     const next = cardAction(all ? 'View opening pack' : 'Reveal next card', () => {
       if (all) show('pack');
@@ -186,6 +189,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
     const pairs = foundingPartnerships(state, pack.length);
     pack.forEach((card, index) => {
       const face = openingCardView(state, card, index);
+      const cover = derbySigning(state, card.cardId, pack.length, derbyTrial('cover'));
       const view = openingMiniView(face);
       const mini = miniCard(view);
       const tier = face.specialist ? face.tier : mini.getAttribute('data-tier');
@@ -203,6 +207,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
             el('p', { text: face.specialist.role }),
             ...(face.floor ? [el('p', { text: face.floor.line })] : []),
           ] : []),
+          ...(cover ? [el('p', { text: cover, attrs: { 'data-derby-cover': '' } })] : []),
           ...(face.refusal ? [cardProblem(face.refusal)] : [])),
         ...partnershipHint(pairs, card.cardId)));
     });

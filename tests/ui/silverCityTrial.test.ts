@@ -41,3 +41,23 @@ it('keeps the spoken control unchanged and shows the opt-in warning before the f
   expect(screen.isConnected).toBe(false);
   expect(mount('?derbyTrial=warning').screen.querySelector('[data-derby-warning]')).toBeNull();
 });
+
+it('allows the cover preview independently of the warning, without a save or a booking', async () => {
+  stubDocument();
+  const state = await prepareLeagueCareer({ ...options, mickPreset: 'thin' });
+  loadState(state);
+  const write = vi.spyOn(save, 'saveIfChanged');
+  const { screen, tap } = mount('?derbyTrial=cover');
+  expect(screen.querySelector('[data-derby-cover]')).toBeNull();
+  expect(screen.querySelector('[data-derby-warning]')).toBeNull();
+  const index = state.roguelite!.opening.pack.findIndex(c => c.cardId === 'hookerSigning');
+  for (let n = 0; n <= index; n++) tap('Reveal next card');
+  expect(screen.querySelector('[data-derby-cover]')!.textContent).toContain('Hayden Paewai');
+  tap('Skip');
+  const row = screen.querySelector('[data-opening-pack-card="hookerSigning"]')!;
+  expect(row.textContent).toContain('Hayden Paewai');
+  expect(row.textContent).toContain('$8,000');
+  expect(write).not.toHaveBeenCalled();
+  expect(getState()).toBe(state);
+  expect(mount('?derbyTrial=warning').screen.querySelector('[data-derby-cover]')).toBeNull();
+});
