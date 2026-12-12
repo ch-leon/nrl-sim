@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Roguelite report on small phones.** The result and round wrap inside the report. Player of the Match scrolls with the result, leaving room to read the derby and partnership lines at larger text sizes. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
+
 - **Silver City match report trial.** When enabled, the derby report names the actual starting halfback. It mentions camp only when the saved result supports it. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
 
 - **Silver City cover preview trial.** With the separate cover trial enabled, a revealed recruit shows who could move to halfback if Finn goes to camp. There is no extra prompt when the signing leaves the same cover. [#1274](https://github.com/ch-leon/nrl-sim/issues/1274)

@@ -100,19 +100,44 @@ await checkPhone('recruitment-reports', async (page, out) => {
         if (play.outcome === 'breakdown') assert.ok((await plays.textContent()).includes(play.passer.name + ' cannot complete'));
       }
     }
-    for (const [width, height] of [[375, 667], [667, 375]]) {
+    for (const [width, height, larger] of [[375, 667], [667, 375], [320, 568, true], [568, 320, true]]) {
       await page.setViewportSize({ width, height });
+      await page.evaluate(large => {
+        document.documentElement.dataset.textSize = large ? 'larger' : 'normal';
+        document.documentElement.style.setProperty('--nrl-text-scale', large ? '1.3' : '1');
+      }, !!larger);
+      const fits = await page.locator('.nrl-rp-head').evaluate(header => {
+        const column = header.parentElement.getBoundingClientRect();
+        const pill = header.querySelector('.nrl-rp-tag');
+        const bounds = pill.getBoundingClientRect();
+        return header.scrollWidth <= header.clientWidth + 1 && bounds.right <= column.right + 1
+          && bounds.left >= column.left - 1 && pill.scrollWidth <= pill.clientWidth + 1;
+      });
+      assert.ok(fits, name + ' ' + width + ' result and round must fit');
       await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
       const visible = await target.evaluate(node => {
         const scroll = node.closest('.nrl-rp-scroll');
         const pane = scroll.getBoundingClientRect();
         const box = node.getBoundingClientRect();
-        return box.top >= pane.top - 1 && box.bottom <= pane.bottom + 1
+        const exit = document.querySelector('.nrl-rp-back').getBoundingClientRect();
+        return exit.height >= 44 && exit.bottom <= innerHeight && exit.top >= pane.bottom - 1
+          && box.top >= pane.top - 1 && box.bottom <= pane.bottom + 1
           && box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
       });
       assert.equal(visible, true, name + ' ' + width + ' report line must fit');
       await page.screenshot({ path: out + '/' + name + '-' + width + '.png' });
     }
+    await page.evaluate(() => {
+      document.documentElement.removeAttribute('data-text-size');
+      document.documentElement.style.removeProperty('--nrl-text-scale');
+    });
     console.log('Verified', name, record.recap);
   }
+  // Keep the trial query and Card Week, switch away from the Roguelite career.
+  const control = JSON.parse(bytes('derby-ready'));
+  delete control.state.roguelite;
+  delete control.kickoff.state.roguelite;
+  await page.evaluate(record => window.viewResult(record, false), control);
+  assert.equal(await page.locator('.nrl-rp-head').count(), 1);
+  assert.equal(await page.locator('[data-roguelite-report], [data-derby-recap]').count(), 0);
 });
