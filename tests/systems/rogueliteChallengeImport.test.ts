@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { __setStorage, __unlockSaves, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, importIntoSlotForPlayer, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { getState, loadState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -45,6 +45,9 @@ it('cannot replace a personal club or award progress from a weekly challenge fil
   const before = new Map(storage.map);
   storage.writes.length = 0;
   expect(installImportedSave(file, 1)).toMatchObject({ ok: false, message: expect.stringMatching(/weekly challenge/i) });
+  const inline = vi.fn();
+  expect(await importIntoSlotForPlayer(file, 1, inline)).toBeNull();
+  expect(inline).toHaveBeenCalledWith(expect.stringMatching(/weekly challenge/i));
   expect(storage.map).toEqual(before);
   expect(storage.writes).toEqual([]);
   expect(getState()).toBe(personal);
@@ -77,6 +80,8 @@ it('still imports the same unversioned Local club without a weekly identity', as
   const state = await local();
   expect(state.roguelite!.deckVersion).toBeUndefined();
   const file = JSON.stringify({ ...state, version: 62 });
-  expect(installImportedSave(file, 2).ok).toBe(true);
+  const inline = vi.fn();
+  expect(await importIntoSlotForPlayer(file, 2, inline)).toBeTruthy();
+  expect(inline).not.toHaveBeenCalled();
   expect(loadSlot(2)).toMatchObject({ status: 'ok', state: { clubName: 'Weekly Wanderers' } });
 });

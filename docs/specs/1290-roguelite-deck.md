@@ -206,7 +206,11 @@ The coach can still pass or choose another Decree. Both cases are covered in
 
 The weekly trial shares the unversioned Local deck. With its rules absent,
 a weekly identity must stop both import and direct saves before a slot or
-profile changes. Explain where to open the file. A compatible challenge build
+profile changes. Explain where to open the file on the title screen and
+beside the import control in Settings. On an 844 × 390 screen, the Settings
+sheet covered the usual notification after a refused import. Keep this
+message in the sheet until the player makes another choice.
+A compatible challenge build
 validates that identity and can import the club into an empty slot. The name
 of the club, date and draw alone never make an ordinary career a challenge.
 

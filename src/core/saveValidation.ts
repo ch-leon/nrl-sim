@@ -727,6 +727,8 @@ function validAcademyCareer(state: GameState): boolean {
   return true;
 }
 
+export const WEEKLY_IMPORT_NOTICE = 'This is a weekly challenge. Open it in an empty slot on the challenge build.';
+
 // A weekly trial uses the original Local deck but has separate progression.
 // Builds without its rules must never install it as a personal career.
 function hasWeeklyChallenge(career: unknown): boolean {
@@ -825,7 +827,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (!finiteTree(v)) return fail('non-finite number');
   if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
   if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
-  if (hasWeeklyChallenge(v.roguelite)) return 'This is a weekly challenge. Open it in an empty slot on the challenge build.';
+  if (hasWeeklyChallenge(v.roguelite)) return WEEKLY_IMPORT_NOTICE;
   if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
   if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season, version)) return fail('club loop');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
