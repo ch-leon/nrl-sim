@@ -3,7 +3,8 @@
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '../../data/miniMissions';
-import { TRAITS } from '../../data/traits';
+import { lessonXp, xpText } from '../../systems/training';
+import { ROMAN, TRAITS } from '../../data/traits';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
 import { miniMissionRoster } from '../../systems/miniMissions/participants';
 import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
@@ -15,6 +16,10 @@ import { miniMissionOwner } from '../miniMission';
 import { miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
+  if (t.kind === 'veteranMentor' && t.teacherLevel) {
+    const p = s.squad.find(p => p.id === t.people[1].id);
+    if (p) return `${p.name} · ${TRAITS[t.skill].name} I · ${xpText(lessonXp(s,p))} XP/week`;
+  }
   const detail = t.kind === 'veteranMentor' ? TRAITS[t.skill].name : t.kind === 'councilClinics' ? t.position : '';
   return [...currentMiniMissionPeople(s,t).map(p => p.name), detail, t.cost ? fmtMoney(t.cost) : 'Free'].filter(Boolean).join(' · ');
 }
@@ -31,7 +36,9 @@ function previewPeople(terms: MiniMissionTerms, people: MiniMissionPerson[], pre
     const after = quoted?.after;
     const change = after && p && after.morale !== p.morale ? `Morale ${p.morale} → ${after.morale}` : undefined;
     const rating = terms.kind === 'unhappyTalk' ? undefined : quoted && `Rated ${Math.round(quoted.rating)}`;
-    const line = [current, p?.position, rating, gear, change].filter(Boolean).join(' · ');
+    const role = terms.kind === 'veteranMentor' && terms.teacherLevel
+      ? i ? 'Pupil' : `Mentor · ${TRAITS[terms.skill].name} ${ROMAN[terms.teacherLevel]}` : undefined;
+    const line = [role, current, p?.position, rating, gear, change].filter(Boolean).join(' · ');
     return miniPerson(s, who, p, line);
   });
 }
@@ -101,7 +108,17 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
+      if (terms.kind === 'veteranMentor' && terms.teacherLevel && preview.lesson) {
+        const {weeklyXp,totalXp,level,ordinaryLevel} = preview.lesson;
+        const missed = ordinaryLevel > level ? ` Without lessons he’d reach level ${ordinaryLevel}.` : '';
+        const name = people[1].name;
+        details.append(el('h3',{text:`${fmtMoney(preview.cost)} now · ${fmtMoney(preview.balanceAfter)} left`}),
+          el('strong',{attrs:{'data-mini-lesson-xp':''},text:`${name} gives up ${xpText(weeklyXp)} XP this week, ${xpText(totalXp)} XP over two at this rate.${missed}`}),
+          el('p',{text:'Banked points, drills and match XP stay. The young group misses 20 base XP and the mentor misses +5 morale.'}),
+          el('p',{class:'nrl-mini-reward',text:view.reward!}), miniDates(s,preview.dates,unit));
+        if (invitation.otherMentors) termsPanel.prepend(el('p',{text:'Back to Decisions to change mentor.'}));
+        if (choices.length) termsPanel.prepend(el('h3',{text:'Choose a pupil and skill'}));
+      } else if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
         const [kid,starter] = preview.people;
         const slot = view.spot?.kind === 'starter' ? view.spot.slot : terms.slot;
         const comparison = view.comparison ?? (view.occupantId === kid.before.id

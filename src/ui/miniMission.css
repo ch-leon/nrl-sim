@@ -145,3 +145,6 @@
      a flex item beneath the action bar, squeezing the warning out. */
   .nrl-mini-review > .nrl-modal-scroll.nrl-toast-reserve::after { display: none; }
 }
+.nrl-event-story [data-mini-mentor] { max-width: 100%; min-height: 44px; height: auto; white-space: normal; line-height: 1.15; margin-top: 4px; }
+.nrl-event-story .nrl-mini-alert:empty { display: none; }
+[data-taught-by] { font: 700 .8125rem/1.25 var(--nrl-f-body); color: var(--nrl-pos); overflow-wrap: anywhere; }

@@ -12,6 +12,7 @@ import { bus } from '../core/events';
 import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
 import type { MiniMissionDraw } from '../data/miniMissions';
+import { lessonConflict } from './miniMissions/mentoring';
 import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers';
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
@@ -513,6 +514,10 @@ export function eventChoiceProblem(state: GameState, event: PendingEvent, effect
   const upgrades = effects.filter(effect => effect.kind === 'playerTrait');
   if (upgrades.length) {
     if (!player || !isSelectable(player, reservedIds(state))) return 'The player is unavailable for the session.';
+    for (const upgrade of upgrades) {
+      const conflict = lessonConflict(state,player.id,upgrade.trait);
+      if (conflict) return conflict;
+    }
     const capped = upgrades.find(effect => traitLevel(player.traits, effect.trait) === 3);
     if (capped) return `${player.name} already has ${TRAITS[capped.trait].name} III.`;
   }
@@ -562,6 +567,8 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         break;
       }
       case 'playerTrait':
+        failed ??= lessonConflict(s,ctx.subjectId,e.trait);
+        if (failed) break;
         updateSubject((p) => ({
           ...p, traits: withTrait(p.traits, e.trait, Math.min(3, traitLevel(p.traits, e.trait) + 1) as TraitLevel),
         }));

@@ -41,6 +41,7 @@ import { openEvents, remindClosingEvents } from './eventOpportunities';
 import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { missionHeldProblem } from '../systems/missionCommit';
 import { openLineupScreen } from './screens/lineup';
+import { selectMiniMissionMentor } from '../systems/miniMissionCommit';
 import { loadMiniMission, miniMissionOwner } from './miniMission';
 
 // ── View-model (pure) ─────────────────────────────────────────────────────────
@@ -113,7 +114,9 @@ export function decisionViews(state: GameState): DecisionView[] {
       title: card.title,
       text: discovery
         ? `${subject?.name ?? ev.subjectName} has spent two games on the bench. “Give me three starts, coach.” Either ordinary answer closes his offer.`
-        : fillText(card.text, ctx),
+        : invitation?.kind === 'veteranMentor' && invitation.eventId === ev.id
+          ? `${subject?.name ?? ev.subjectName} can take the young group, give the team talk or teach one youngster a match skill.`
+          : fillText(card.text, ctx),
       stamp: `S${ev.season} · Week ${ev.week}`,
       advancesLeft: Math.min(untilExpiry, untilKickoff),
       ...(untilKickoff <= untilExpiry ? { kickoffDeadline: true } : {}),
@@ -223,15 +226,16 @@ export function keepAdvancingLabel(rest: AdvanceTarget): string {
 
 /** One decision: the story and deadline beside the choice cards. */
 export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void, count = 'Decision',
-  reviewOffer?: () => void): HTMLElement {
+  reviewOffer?: () => void, refresh?: () => void): HTMLElement {
   ensureCardPartStyles();
   const card = el('div', { class: 'nrl-event-card', attrs: { 'data-event-id': view.id } });
+  const description = el('p', { class: 'nrl-event-text', text: view.text });
   const story = el('div', { class: 'nrl-event-story' },
     el('p', { class: 'nrl-decisions-count', text: count }),
     el('div', { class: 'nrl-event-head' },
       el('div', { class: 'nrl-event-title', text: view.title }),
       el('div', { class: 'nrl-event-meta', text: `${view.stamp} · ${deadlineText(view)}` })),
-    el('p', { class: 'nrl-event-text', text: view.text }),
+    description,
   );
   const cardId = getState().eventDeck.pending.find((ev) => ev.id === view.id)?.cardId;
   const comment = cardId ? EVENT_COMMENTS[cardId] : undefined;
@@ -245,6 +249,23 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
     }, { class:'nrl-btn-primary' });
     offer.setAttribute('data-mini-offer','');
     choices.append(offer);
+    const others = getState().miniMissions.invitation?.otherMentors;
+    if (others && refresh) {
+      const notice = el('p',{class:'nrl-mini-alert',attrs:{role:'status'}});
+      for (const id of new Set(others.map(t => t.people[0].id))) {
+        const player = getState().squad.find(p => p.id === id);
+        if (!player) continue;
+        const change = button(`Switch mentor to ${player.name}`, () => {
+          if (!owns() || !change.isConnected) return;
+          const problem = selectMiniMissionMentor(view.id,id);
+          if (problem) notice.textContent = problem;
+          else refresh();
+        },{class:'nrl-btn-outline'});
+        change.setAttribute('data-mini-mentor',id);
+        story.insertBefore(change,description);
+      }
+      story.insertBefore(notice,description);
+    }
   }
   for (const c of view.choices) {
     const facts: CardFact[][] = [];
@@ -314,7 +335,7 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
         if (content.isConnected && content.querySelector('[data-event-id]')?.getAttribute('data-event-id') === v.id
           && getState().miniMissions.invitation?.terms.eventId === v.id) module.showMiniMissionOffer(content, v.id, render);
       });
-    }));
+    }, render));
   };
   if (pendingDecisionCount(getState()) === 0 && !opts.then) return null;
   const node = openModal(content, { class: 'nrl-decisions-modal nrl-choice-modal', region: true, closeButton: true });

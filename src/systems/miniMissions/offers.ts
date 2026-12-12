@@ -3,7 +3,7 @@ import type { GameState } from '../../core/state';
 import type { EventCardDef } from '../../data/events';
 import {
   MINI_MISSIONS, MINI_MISSION_OFFER_LIMIT, miniMissionRunKey, type MiniMissionDraw,
-  type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms,
+  type LessonTerms, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
 import { traitLevel } from '../../data/traits';
 import { makeRng } from '../../utils/rng';
@@ -109,11 +109,14 @@ export function chooseMiniMission(s: GameState, now: number, candidates: Candida
     : candidates.find(c => c.card === ordinary);
   if (!selected) return { offered, lastOfferedAt, eligibleDrawsPassed: eligibleDrawsPassed + 1, invitation: null };
   let options = selected.options;
+  let otherMentors: LessonTerms[] = [];
   if (selected.card.subject) {
     const id = rng.pick([...new Set(options.map(t => t.people[0]!.id))]);
+    otherMentors = options.filter((t): t is LessonTerms => t.kind === 'veteranMentor' && !!t.teacherLevel && t.people[0].id !== id);
     options = options.filter(t => t.people[0]!.id === id);
   }
   const [terms, ...alternatives] = structuredClone(options);
   return { offered: [...offered, terms.kind], lastOfferedAt: now, eligibleDrawsPassed: 0,
-    invitation: { terms, offeredAt: now, ...(alternatives.length ? { alternatives } : {}) } };
+    invitation: { terms, offeredAt: now, ...(alternatives.length ? { alternatives } : {}),
+      ...(otherMentors.length ? {otherMentors:structuredClone(otherMentors)} : {}) } };
 }

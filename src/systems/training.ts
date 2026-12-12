@@ -261,6 +261,17 @@ export function lessonXp(s: GameState, pupil: Player): number {
   return adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
 }
 
+/** Ordinary training at today's rates, with no assumed drill or match gains. */
+export function lessonPrice(s: GameState, pupil: Player, sessions = 2) {
+  const weeklyXp = lessonXp(s,pupil);
+  const level = pupil.level ?? 1;
+  const totalXp = weeklyXp * sessions;
+  const ordinaryLevel = level + Math.floor(((pupil.xp ?? 0) + totalXp) / PROGRESSION.XP_PER_LEVEL);
+  return {weeklyXp, totalXp, level, ordinaryLevel};
+}
+
+export const xpText = (xp: number) => String(+xp.toFixed(3));
+
 /** Return only the pupil whose normal award this owned training tick replaces. */
 function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefined {
   const run = s.miniMissions.active;
@@ -276,8 +287,8 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
   }
   const pupil = s.squad.find(p => p.id === run.terms.people[1]!.id)!;
   const xp = lessonXp(s, pupil);
-  const fact = miniMissionTickFact(run, elapsedInterval(s), 'training', 'lesson', `${pupil.name} gave up ${xp} XP for the lesson.`);
-  return recordLeagueMiniMissionTick(s, fact) ? pupil.id : undefined;
+  const fact = miniMissionTickFact(run, elapsedInterval(s), 'training', 'lesson', `${pupil.name} gave up ${xpText(xp)} XP for the lesson.`);
+  return recordLeagueMiniMissionTick(s, { ...fact, xp }) ? pupil.id : undefined;
 }
 
 // The pre-match forecast uses the same training as the live hook. Only the

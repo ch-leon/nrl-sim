@@ -9,6 +9,7 @@ import { commitment, publishedCap } from '../cap';
 import { applyEffects, bookDecision, consumeDecision, eventAvailable, resolveEvent, type Applied } from '../events';
 import { wornGear } from '../gear';
 import { effectiveRating, LINEUP_SLOTS, resolveLineup } from '../lineup';
+import { lessonPrice } from '../training';
 import { awayPlayerIds } from '../playerAvailability';
 import { miniMissionSelection } from './offers';
 import { closeMiniMission, miniMissionRoster } from './participants';
@@ -68,6 +69,7 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
       ratings: LINEUP_SLOTS.map(position => effectiveRating(before, position)) };
   });
   const preview = structuredClone({
+    ...(terms.kind === 'veteranMentor' ? { lesson:lessonPrice(s,people[1].before) } : {}),
     action: 'start' as const, eventId, option, options, terms, people, dates: selection.dates,
     starters: lineup.starters, bench: lineup.bench, cost: terms.cost, balanceAfter: after.money,
     cap: publishedCap(after.capAccount), committed: commitment(after.squad, s.season), immediate: applied.news,

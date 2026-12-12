@@ -16,7 +16,8 @@ import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
 import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
-import { recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
+import { firstLessonUses, lessonFixture } from './miniMissions/evidence';
+import { recordLeagueLessonUses, recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
@@ -250,6 +251,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   }, youngStarters);
   if (applied === before) return () => {};
   if (missionMatch) recordLeagueMiniMissionMatch(applied, missionMatch);
+  if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.missionEvidence));
   if (context?.instance.definition.format.kind === 'league') {
     const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
@@ -365,6 +367,8 @@ export function registerPlayerMatchSystem(): void {
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
     // Rival tactics read the same pre-booster squad as before. Only our saved sheet carries the boosts.
     applySheetBoosters(player, state);
+    const mission = lessonFixture(matchState, fixture, player);
+    if (mission) player.mission = mission;
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);

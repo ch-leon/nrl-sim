@@ -40,9 +40,11 @@ export function reconcileMiniMissionRoster(s: GameState): GameState {
   if (invitation) {
     const options = [invitation.terms, ...(invitation.alternatives ?? [])];
     const valid = options.filter(t => t.people.every((p, i) => miniMissionRoster(s, t, i)?.some(current => current.id === p.id)));
-    if (valid.length !== options.length) {
+    const otherMentors = invitation.otherMentors?.filter(t => t.people.every(p => s.squad.some(player => player.id === p.id)));
+    if (valid.length !== options.length || otherMentors?.length !== invitation.otherMentors?.length) {
       const [terms, ...alternatives] = valid;
-      invitation = terms ? { terms, offeredAt: invitation.offeredAt, ...(alternatives.length ? { alternatives } : {}) } : null;
+      invitation = terms ? { terms, offeredAt: invitation.offeredAt, ...(alternatives.length ? { alternatives } : {}),
+        ...(otherMentors?.length ? {otherMentors} : {}) } : null;
     }
   }
   const next = choices.length === m.choices.length && invitation === m.invitation ? s

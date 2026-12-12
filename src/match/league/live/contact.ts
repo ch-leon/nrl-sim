@@ -333,6 +333,7 @@ export abstract class LiveContact extends LivePenalties {
       case 'broken':
         this.rememberSignature(c);
         this.emit('break-tackle', `${c.name} busts through ${t.name}`, c, credit);
+        if (tr.credit.broken?.id === 'finisher') this.tagFinish('break-tackle',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
         this.lock(t, 'down', 16, add(t.body.pos, scale(back, -1.2)));
@@ -342,6 +343,7 @@ export abstract class LiveContact extends LivePenalties {
       case 'fend':
         this.rememberSignature(c);
         this.emit('fend', `${c.name} palms off ${t.name}`, c, credit);
+        if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
         c.pose = 'fend';
@@ -369,6 +371,11 @@ export abstract class LiveContact extends LivePenalties {
           c.busyUntil = this.tick + LIVE.contactTicks + LIVE.downTicks + 10;
           const flight = this.ball;
           if (flight.kind === 'flight') {
+            const receiverId = this.players[r]!.id;
+            if (this.observing === c.side && tr.credit.offload?.id === 'offloadKing' && c.id && receiverId
+              && flight.receiver === r && flight.via === 'pass' && !this.events.some(e => e.detail === 'forward-pass' || e.recalled)) {
+              this.lessonPass = {ball:flight, actorId:c.id, receiverId, side:c.side};
+            }
             event.contact = this.visualContact = { ...this.contactInfo(c, [t]),
               outcome: 'offload', resolvedTick: this.tick, releaseTick: c.poseUntil,
               offload: { to: { ...flight.to }, arrivesTick: flight.t0 + flight.ticks } };

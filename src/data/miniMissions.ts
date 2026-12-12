@@ -28,6 +28,8 @@ export const miniMissionFixtureKey = (runKey: string, competitionId: string, fix
 export const miniMissionTickKey = (runKey: string, season: number, slot: number) => JSON.stringify([runKey, season, slot]);
 
 export interface MiniMissionPerson { id: string; name: string }
+export const TEACHABLE_TRAITS = ['offloadKing', 'bigBoot', 'finisher'] as const;
+export type LessonSkill = typeof TEACHABLE_TRAITS[number];
 type Pair = [MiniMissionPerson, MiniMissionPerson];
 export interface MiniMissionVote { reserveId: string; starterId: string; slot: number }
 
@@ -38,7 +40,7 @@ export interface MiniMissionHeader {
 }
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot?: number }
-  | { kind: 'veteranMentor'; people: Pair; skill: 'offloadKing' | 'bigBoot' | 'finisher' }
+  | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel?: TraitLevel }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: 'hothead' | 'gambler' | 'razzleDazzle'; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
@@ -56,9 +58,11 @@ export interface MiniMissionInvitation {
   terms: MiniMissionTerms; offeredAt: number;
   /** Other choices on this same decision, in the order offered. */
   alternatives?: MiniMissionTerms[];
+  /** Frozen choices belonging to other teachers, never selectable until the card changes subject. */
+  otherMentors?: LessonTerms[];
 }
 export type MiniMissionDraw = Pick<MiniMissionsState, 'offered' | 'lastOfferedAt' | 'eligibleDrawsPassed' | 'invitation'>;
-export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string; opponent?: string }
+export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string; opponent?: string; xp?: number }
 interface MiniMissionProgress {
   terms: MiniMissionTerms; acceptedAt: number; won: number; used: number; log: MiniMissionLogEntry[];
 }
@@ -80,8 +84,16 @@ export interface MiniMissionDiscovery {
   playerId: string; runKey: string; season: number; week: number; slot: number;
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
+export type LessonTerms = Extract<MiniMissionTerms, {kind: 'veteranMentor'}>;
+/** Independent of the twelve most recent stories. Both names are signed snapshots. */
+export interface MiniMissionLesson {
+  runKey: string; season: number; week: number; teacher: MiniMissionPerson; pupil: MiniMissionPerson;
+  skill: LessonSkill; xp: number;
+  firstUse?: import('../sim/events').MissionEvidence & { opponent: string };
+}
 export interface MiniMissionsState {
   discoveries?: MiniMissionDiscovery[];
+  lessons?: MiniMissionLesson[];
   season: number; offered: MiniMissionKind[]; lastOfferedAt: number | null; eligibleDrawsPassed: number;
   sheets: MiniMissionSheet[]; // oldest first, at most two
   invitation: MiniMissionInvitation | null;

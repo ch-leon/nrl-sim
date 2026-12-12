@@ -38,7 +38,7 @@ import { SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
-import { Commentator, lineKey, type PlayHit } from './commentary';
+import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
@@ -372,7 +372,7 @@ export class LivePlayback {
     const { home, away } = opts;
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
-    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId });
+    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId },home.mission ?? away.mission);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
@@ -1037,6 +1037,7 @@ export class LivePlayback {
     const cur = this.runner.cur;
     this.duels.sync(this.runner.history);
     for (const sim of events) {
+      if (sim.kind === 'offload-caught') continue; // Receipt only, never a second offload animation.
       // A line break the view calls half (#638) reads and plays as a plain line; the recorded events below are the sim's own.
       const e = shownBreak(sim, cur);
       const duel = this.duels.result(sim);
@@ -1086,7 +1087,16 @@ export class LivePlayback {
       }
     }
     // The contract's events, recorded for the result and sent to the overlay and FX.
+    const { missionEvidence } = this.recorder;
+    const before = missionEvidence.length;
     for (const ev of this.recorder.add(events, cur)) bus.emit('match:event', ev);
+    if (!this.skipping && missionEvidence.length > before) {
+      const fixture = this.opts.home.mission ?? this.opts.away.mission;
+      if (fixture) for (const play of missionEvidence.slice(before)) {
+        const line = lessonCommentary(fixture, play);
+        if (line) this.opts.overlay?.lesson?.(line);
+      }
+    }
     // The whistle (audio; the contract has no penalty event). Not through a skipped or resumed stretch.
     if (!this.skipping) for (const e of events) if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
     if (!this.skipping) for (const e of events) if (e.kind === 'goal-line-stand' && e.side) {

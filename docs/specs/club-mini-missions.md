@@ -86,6 +86,30 @@ The third start applies the [upgrade](../../src/systems/potential.ts) to the pla
 
 In the [Australian example](../../tests/systems/miniMissionDiscovery.test.ts), Ezra Goalby at second row goes from 35 to 43 and potential from 3½ to 4½ stars with no ordinary points spent. Strength rises from 40 to 46 with a 68 to 76 ceiling, Stamina from 35 to 47 with a 54 to 66 ceiling and Footy IQ from 35 to 53 with a 58 to 78 ceiling. Speed stays at 43. Cash Trylingham starts at 43 and is rated 42 by the Week 9 invitation. The next League dates are Weeks 9, 11, 12 and 14.
 
+## Pass it on
+
+[Issue #1359](https://github.com/ch-leon/nrl-sim/issues/1359) adds the second standard League story on 13 December 2026.
+
+**The old head offers a hand** can feature a fit veteran aged 30 or older. A fit first-grader aged 21 or younger needs a matching position and room to learn the skill. The veteran can teach a skill he already has even if it usually suits another position. The [trait definitions](../../src/data/traits.ts) match Offload King to forwards including hookers, Big Boot to halves and Finisher to outside backs. Both ordinary replies and the default team talk stay available.
+
+When several veterans qualify, **Switch mentor** saves the new subject for the story and its ordinary replies. The draw, expiry and price stay fixed. **View mini mission** compares that veteran’s available pupil and skill combinations. The preview shows the teacher’s actual level, the pupil’s expected weekly XP at today’s rate and any level the usual training would reach.
+
+The club pays $3,000 once. The young group gives up the ordinary 20 base XP and the mentor gives up +5 morale. Both players can still play. Each training week, including pre-season, the pupil forgoes just the normal weekly award. If either partner cannot train the lesson pauses and normal training rules apply. A competing award for that same skill asks the coach to end the lesson first. Ending early or losing a participant keeps spent cash and earlier sacrifices on the record.
+
+The second settled session grants level I once. In the [Australian example](../../tests/systems/miniMissionMentoring.test.ts), Sully Muddock has Offload King II. Toby Wexbury starts on 75 XP. Two sessions cost 15 XP each, so he learns Offload King I while still at level 1. Ordinary training would put him on 5 XP at level 2. Workhorse increases the cost. Drill gains, banked points and match XP stay intact.
+
+**Traits** names the teacher. **Record** keeps the lesson even when a teacher retires or no match ever uses the skill. The optional `miniMissions.lessons` list keeps the two signed names and IDs, source run, skill, season, week and total XP across annual entry and beyond the twelve latest results. Earlier version 64 saves can omit the list.
+
+### First match use
+
+A later fixture, including a trial or Cup match, can add a single `firstUse` to the lesson. At kick-off the pupil must be on the sheet with that skill. The [match recorder](../../src/match/league/match.ts) keeps at most one play per waiting player and skill, separate from ordinary stats. The simulator supplies stable IDs at the decisive moment.
+
+- **Offload King** needs a credited release and a catch by the intended teammate.
+- **Big Boot** needs the modifier on a long kick that actually leaves the boot.
+- **Finisher** needs a credited step, fend or tackle break against an identified defender.
+
+The [accepted result](../../src/systems/miniMissions/evidence.ts) must match the competition, fixture, season, week and team. The record includes the play, tick, match clock and opponent. Missing proof leaves the credit open for a later match. Live commentary, Report and Record use the same first play. [Watching, Skip, worker playback and resuming](../../tests/match/view/miniMissionMentoring.test.ts) produce the same evidence. A resumed match reconstructs earlier plays silently from the saved inputs.
+
 ## Next steps
 
-[Pass it on](https://github.com/ch-leon/nrl-sim/issues/1359) will add the veteran’s two-week lesson.
+[Make me a prop](https://github.com/ch-leon/nrl-sim/issues/1360) will add a rival recruit’s change of position.

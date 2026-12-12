@@ -11,6 +11,7 @@ import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participa
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
 import { acceptedMiniMissionMatch, commitmentMatches, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
+import { teachLesson, lessonOutcome } from './mentoring';
 import { uncoverTalent } from './discovery';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
 
@@ -180,6 +181,8 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
   if (progress.phase === 'complete' && t.kind === 'unhappyTalk' && t.slot !== undefined)
     progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
+  if (progress.phase === 'complete' && t.kind === 'veteranMentor' && t.teacherLevel)
+    progress = { ...progress, reason:lessonOutcome(t) };
   const results = [progress, ...m.results].slice(0, MINI_MISSION_HISTORY_LIMIT);
   // The completed run is the receipt. A pending choice never occupies the active slot.
   if (progress.phase === 'complete' && !final) {
@@ -187,5 +190,6 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
   const settled = { ...s, miniMissions: { ...next, active: null, results } };
+  if (t.kind === 'veteranMentor') return teachLesson(settled,progress);
   return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;
 }

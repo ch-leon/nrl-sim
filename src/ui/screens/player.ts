@@ -45,7 +45,8 @@ import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
-import { focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
+import { firstUseText } from '../../systems/miniMissions/evidence';
+import { xpText, focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
 import { LINEUP_SLOTS, commitLineup, resolveLineup, setCaptain, setKicker, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialText } from '../../systems/potential';
@@ -659,6 +660,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       return;
     }
     const m = playerPageModel(p, ctx, state);
+    const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
     const kit = kitFor(ctx, state);
     const trip = nextReservation(clubReservations(state),p.id);
     // Away at a contest or on a mission: his points wait till he's back (the camp never held them).
@@ -771,6 +773,9 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       }
     } else if (tab === 'traits') {
       ensureCardPartStyles();
+      for (const lesson of lessons) panel.append(el('span',{
+        text:`${TRAITS[lesson.skill].name} I · Taught by ${lesson.teacher.name}`,attrs:{'data-taught-by':lesson.teacher.id},
+      }));
       panel.append(m.traits.length > 0
         ? el('div', { class: 'nrl-player-traits' }, ...m.traits.map((t) => {
           const trait = cardFace({
@@ -838,6 +843,9 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
       const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
       panel.append(
+        ...lessons.map(l => line(`${TRAITS[l.skill].name} I`,
+          `S${l.season} · Week ${l.week} · Taught by ${l.teacher.name} · ${xpText(l.xp)} XP forgone`
+            + (l.firstUse ? ` · ${firstUseText(l.firstUse)}` : ''), {'data-lesson-history':l.skill})),
         line('Level', m.xp.replace(/^Level /, ''), { 'data-xp': '' }),
         el('div', { class: 'nrl-player-line', attrs: { 'data-potential': '' }, text: m.potential }),
         ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),

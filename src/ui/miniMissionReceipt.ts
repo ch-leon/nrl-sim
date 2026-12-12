@@ -6,7 +6,7 @@ import { getState, type Fixture, type GameState } from '../core/state';
 import { pendingMiniMissionKey } from '../core/time';
 import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
 import { button, el } from './dom';
-import { miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
+import { lessonProgress, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
 
 export interface MissionFixture { runKey: string; key: string; owns: () => boolean }
 export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | undefined {
@@ -62,6 +62,10 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
   if (!run) return;
   const v = miniMissionView(s,run);
   const progress = `${v.earned}/${v.target}`;
+  if (run.terms.kind === 'veteranMentor' && run.terms.teacherLevel) {
+    const note = v.outcome ?? (v.last?.proof === 'pause' ? v.last.reason : v.next);
+    return {key:run.terms.runKey, text:`${lessonProgress(v)} · ${note}`};
+  }
   if (run.terms.kind === 'unhappyTalk' && run.terms.slot !== undefined) {
     const who = v.people[0];
     const update = (note: string) => ({key:run.terms.runKey, text:`${run.phase === 'ended' ? 'Ended · ' : ''}${progress} · ${note}`});

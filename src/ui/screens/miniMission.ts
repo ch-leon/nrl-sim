@@ -9,7 +9,7 @@ import { captureMiniMissionAbandon, confirmMiniMission, reviewMiniMission } from
 import { findMiniMission, miniMissionView, type MiniMissionAction, type MiniMissionView } from '../../systems/miniMissions/view';
 import { fmtMoney } from '../../utils/money';
 import { activeScreen, button, closeScreen, dialogOpen, el, openScreen } from '../dom';
-import { miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
+import { lessonProgress, miniMissionForecast, miniMissionOwner, miniMissionPending, miniMissionTime, type MiniMissionOrigin } from '../miniMission';
 import { confirmDialog } from '../parts';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
@@ -124,7 +124,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (go) go.setAttribute(`data-mini-${v.action}`,'');
     const status = el('section', {class:'nrl-mini-panel nrl-mini-progress'},
       el('div',{class:'nrl-mini-title'},
-        el('strong',{text:`${v.earned}/${v.target} earned`, attrs:{'data-mini-earned':''}}),
+        el('strong',{text:v.unit === 'training' ? lessonProgress(v) : `${v.earned}/${v.target} earned`, attrs:{'data-mini-earned':''}}),
         el('span',{text:v.status, attrs:{'data-mini-status':v.status}})),
       el('p',{class:'nrl-mini-next', text:v.next, attrs:{'data-mini-next':''}}));
     if (active) {

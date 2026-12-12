@@ -1,4 +1,5 @@
 // Shared access points. Load portraits, offer review and actions only on demand.
+import { xpText } from '../systems/training';
 import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem } from '../core/save';
 import { getState, stateInstallation, type GameState } from '../core/state';
@@ -57,6 +58,10 @@ export function miniMissionCount(v: MiniMissionView) {
   return `${v.earned}/${v.target}`;
 }
 
+export function lessonProgress(v: MiniMissionView) {
+  return `${miniMissionCount(v)} sessions · ${xpText(v.forgoneXp)} XP forgone`;
+}
+
 export function miniMissionTime(v: MiniMissionView) {
   if (v.absent && v.run.terms.kind === 'unhappyTalk' && v.run.terms.slot !== undefined) {
     const needed = v.target - v.earned;
@@ -100,14 +105,14 @@ export function miniMissionHome(v: MiniMissionView) {
   const {run} = v;
   const key = run.terms.runKey;
   const active = run.phase === 'active';
-  const when = v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
+  const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
   const label = [v.title, miniMissionCount(v), v.next, v.subject?.position, active && miniMissionTime(v), active && v.deadline].filter(Boolean).join('. ');
   const task = button('', () => { if (task.isConnected) openMiniMission(key); }, {class:'nrl-mini-home'});
   task.setAttribute('data-mini-home','');
   task.setAttribute('aria-label', label);
   task.append(el('span', {class:'nrl-mini-heading', text:v.title}),
     el('span', {class:'nrl-mini-due', text:[miniMissionCount(v), active && when, active && v.deadline.replace('By Week ', 'W')].filter(Boolean).join(' · ')}),
-    el('span', {text:shortNext(v)}));
+    el('span', {text:v.unit === 'training' && active && !v.blocked ? `${v.next} · View lesson` : shortNext(v)}));
   return task;
 }
 

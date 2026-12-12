@@ -10,6 +10,7 @@ import { regularMiniMissionGames } from './facts';
 import { miniMissionRoster } from './participants';
 import { miniMissionSelectionView, type MiniMissionSelection } from './selection';
 import type { MiniMissionDate } from './settle';
+import { xpText } from '../training';
 import { miniMissionVariant } from './variants';
 
 export type MiniMissionProgress = MiniMissionRun | MiniMissionResult;
@@ -37,7 +38,7 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
   const [first, other] = people;
   switch (t.kind) {
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
-    case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} over two training weeks. Each lesson costs the pupil his weekly XP.`;
+    case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} I over two training weeks. Both can still play. An absence pauses the lesson.`;
     case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then give him two starts at prop in the four games.`;
     case 'missedCurfew': return `${first!.name} sits out one game, takes the bench next, then starts.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
@@ -86,7 +87,7 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
         ? incumbent : t.slot ?? LINEUP_SLOTS.findIndex(p => valid.includes(p));
       return start(slot, `Start ${a!.name} at ${valid.join(' or ')}`, b!.id);
     }
-    case 'lesson': return { ...subject, partnerId:b!.id, next:`${b!.name} gives up ${side.lessonXp} XP for this lesson` };
+    case 'lesson': return { ...subject, partnerId:b!.id, next:side.blocked ? 'No weekly XP given up while paused.' : `${b!.name} gives up ${xpText(side.lessonXp)} XP for this lesson` };
     case 'beside': {
       const second = LINEUP_SLOTS.indexOf('second-row');
       const next = `${a!.name} at second-row with ${b!.name} at prop`;
@@ -169,6 +170,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
   return { run, title, goal:miniMissionGoal(t,participants), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
+    forgoneXp:log.reduce((sum,row) => sum + (row.xp ?? 0),0),
     people, subject, comparison, occupantId, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
     selectionKey:selection && [selection.starters, selection.bench, selection.captain],
     lostValue:selection?.irreversible ? reward : undefined,

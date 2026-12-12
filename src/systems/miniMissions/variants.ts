@@ -2,6 +2,7 @@
 import type { GameState } from '../../core/state';
 import type { ImmediateEffect } from '../../data/events';
 import type { MiniMissionHeader, MiniMissionKind, MiniMissionRun, MiniMissionTerms } from '../../data/miniMissions';
+import { mentoring } from './mentoring';
 import { discovery } from './discovery';
 import type { MiniMissionMatch } from './facts';
 
@@ -23,6 +24,7 @@ export interface MiniMissionVariant {
 export function miniMissionVariant(kind: MiniMissionKind): MiniMissionVariant | undefined {
   switch (kind) {
     case 'unhappyTalk': return discovery;
+    case 'veteranMentor': return mentoring;
     default: return undefined;
   }
 }

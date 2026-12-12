@@ -85,3 +85,28 @@ export function confirmMiniMission(preview: Preview): Confirmation {
   if (getState() === candidate) publishDecision(fresh.booked);
   return { ok: true, state: candidate, preview: fresh.preview };
 }
+
+/** Changing the decision's subject is an explicit saved action, separate from
+ * browsing pupils. Keep the original draw, deadline, fee and available pairs. */
+export function selectMiniMissionMentor(eventId: string, id: string): string | null {
+  const held = missionHeldProblem();
+  if (held) return held.message;
+  commitUndo();
+  const s = getState();
+  const {invitation} = s.miniMissions;
+  const unavailable = 'This mentor is no longer available.';
+  if (s.sacked || !invitation?.otherMentors || invitation.terms.kind !== 'veteranMentor'
+    || invitation.terms.eventId !== eventId || !validMiniMissions(s)) return unavailable;
+  const [terms,...alternatives] = invitation.otherMentors.filter(t => t.people[0].id === id);
+  if (!terms) return unavailable;
+  const others = [...invitation.otherMentors.filter(t => t.people[0].id !== id),invitation.terms];
+  for (const t of invitation.alternatives ?? []) if (t.kind === 'veteranMentor') others.push(t);
+  const pending = s.eventDeck.pending.map(e => e.id === eventId ? {...e,subjectId:id,subjectName:terms.people[0].name} : e);
+  const next = { ...s,eventDeck:{...s.eventDeck,pending}, miniMissions:{...s.miniMissions,invitation:{
+    terms,offeredAt:invitation.offeredAt,otherMentors:others,...(alternatives.length ? {alternatives} : {}),
+  }} };
+  if (![terms,...alternatives].some(t => quoteMiniMission(next,eventId,t).ok)) return unavailable;
+  if (!saveIfChanged(next,true) || getState() !== s) return 'Couldn’t save the new mentor. Nothing changed.';
+  setState({eventDeck:next.eventDeck,miniMissions:next.miniMissions});
+  return null;
+}
