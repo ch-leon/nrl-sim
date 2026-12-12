@@ -769,16 +769,26 @@ export function getSlotSummaries(place?: (state: GameState) => number): SlotSumm
   return summarise(place, true);
 }
 
+/** Bind the title's Delete buttons after any promotion of the legacy key. */
+export function inspectSlots(place?: (state: GameState) => number) {
+  const deleteTargets = new Map<number, DeleteSlotTarget | null>();
+  const summaries = summarise(place, true, deleteTargets);
+  return { summaries, deleteTargets };
+}
+
 /**
  * `player`: as the player sees the slots (#819). A Classic career alone in its slot is an
  * empty slot; one sharing it with League data is shown occupied, `classic`, never continued.
  * Otherwise exactly main's summaries (the commercial first-run record uses those).
  */
-function summarise(place: ((state: GameState) => number) | undefined, player: boolean): SlotSummary[] {
+function summarise(place: ((state: GameState) => number) | undefined, player: boolean,
+  deleteTargets?: Map<number, DeleteSlotTarget | null>): SlotSummary[] {
   const store = getStore();
   const out: SlotSummary[] = [];
-  if (loadSlot(1).status === 'ok') store?.migrateLegacy(isClassicSave);
+  const first = captureSlot(1);
+  if (first.result.status === 'ok') store?.migrateLegacy(raw => raw !== first.raw || isClassicSave(raw));
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
+    deleteTargets?.set(slot, captureDeleteSlotTarget(slot));
     const { result, raw } = player ? capturePlayerSlot(slot) : captureSlot(slot);
     if (result.status === 'empty') {
       out.push({ slot, status: 'empty' });
@@ -1421,12 +1431,14 @@ export function deleteRetiredClassicSave({ slot, raw }: RetiredClassicSave): boo
 }
 
 /** Delete a slot (leaves CORRUPT_KEY intact) and the live-match record beside it. */
-export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermission): void {
+export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermission, current?: () => boolean): void {
   const store = getStore();
   if (store) {
     if (!preserveRogueliteRewards(store, store.read(slot))) throw new Error(PENDING_PROFILE_REWARD);
     if (retireClassicSlot(store.storage, slot) && nativeClassicProtectionRequired()
       && !archivePermissionMatches(classicArchive, store, slot)) throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
+    // Profile retries and Classic retirement can touch storage after confirmation.
+    if (current && !current()) throw new Error('The slot changed. Review it and try deleting again.');
     store.remove(slot);
     setApproval(store, slot, null);
     // The record lives in localStorage next to the slot. Drop it there, and on the
@@ -1436,17 +1448,49 @@ export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermissi
   clearLiveMatch(slot);
 }
 
+/** Exact storage state authorized by the player's delete confirmation. */
+export interface DeleteSlotTarget {
+  readonly slot: number;
+  /** True only while the captured career, namespace, metadata and parked record are unchanged. */
+  readonly current: () => boolean;
+}
+
+/** Capture the bytes currently represented by a rendered slot card, without parsing or repairing them. */
+export function captureDeleteSlotTarget(slot: number): DeleteSlotTarget | null {
+  const store = getStore();
+  if (!store) return null;
+  const namespace = careerNamespace();
+  const keys = [...careerKeysForSlot(slot), saveMetaKey(slot), liveMatchKey(slot)];
+  try {
+    // Settle any pending save metadata so its own flush cannot invalidate this target.
+    store.flush();
+    const values = keys.map(key => [key, store.storage.getItem(key)] as const);
+    const current = (): boolean => {
+      if (getStore() !== store || careerNamespace() !== namespace) return false;
+      try { return values.every(([key, raw]) => store.storage.getItem(key) === raw); }
+      catch { return false; }
+    };
+    return { slot, current };
+  } catch {
+    return null;
+  }
+}
+
 /** General slot deletion preserves Classic archives, unlike intentional Delete in the archive list. */
-export function deleteSlotForPlayer(slot: number): void | Promise<void> {
+export function deleteSlotForPlayer(slot: number, target = captureDeleteSlotTarget(slot), owns: () => boolean = () => true): void | Promise<void> {
+  const current = () => target?.slot === slot && owns() && target.current();
+  if (!current())
+    throw new Error('The slot changed. Review it and try deleting again.');
   const store = getStore();
   const hasClassic = store && nativeClassicProtectionRequired() && careerKeysForSlot(slot).some(key => {
     const raw = store.storage.getItem(key);
     return raw !== null && isClassicSave(raw);
   });
-  if (!hasClassic || !store) return deleteSlot(slot);
-  return prepareNativeClassicArchive(store, slot, () => true).then(archive => {
-    if (!archive || !archive.current()) throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
-    deleteSlot(slot, archive);
+  if (!hasClassic || !store) return deleteSlot(slot, undefined, current);
+  return prepareNativeClassicArchive(store, slot, current).then(archive => {
+    if (!archive) throw new Error(CLASSIC_ARCHIVE_UNCONFIRMED);
+    if (!archive.current() || !current()) throw new Error('The slot changed. Review it and try deleting again.');
+    deleteSlot(slot, archive, current);
   });
 }
 
