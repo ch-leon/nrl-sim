@@ -1,25 +1,9 @@
 // CHROMIUM_PATH=/path/to/chromium node scripts/qa-founding-previews.mjs
 // Exercise opening screens in isolation, using real candidates and the game's fonts.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { checkPhone } from './qa-recruitment-browser.mjs';
 
-const out = 'e2e-output/founding-previews';
-mkdirSync(out, { recursive: true });
-const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [process.cwd(), realpathSync('node_modules/@fontsource')] } }, cacheDir: out + '/cache' });
-await server.listen();
-let browser;
-try {
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
-  const page = await browser.newPage({ hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
-  const url = server.resolvedUrls.local[0] + 'qa';
-  const body = readFileSync('index.html', 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  await page.route(url, route => route.fulfill({ body, contentType: 'text/html' }));
-  await page.goto(url);
+await checkPhone('founding-previews', async (page, out) => {
   await page.evaluate(async () => {
     await import('/src/ui/fonts.ts');
     const { prepareLeagueCareer } = await import('/src/systems/leagueCareerSetup.ts');
@@ -116,8 +100,4 @@ try {
       console.log('Passed', label);
     }
   }
-  assert.deepEqual(errors, []);
-} finally {
-  await browser?.close();
-  await server.close();
-}
+});
