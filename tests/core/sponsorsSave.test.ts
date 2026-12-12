@@ -263,11 +263,11 @@ describe('the record survives the save boundary', () => {
   });
 });
 
-it('upgrades v62 signed deals for free and rejects future and unsigned renewals', async () => {
+it.each([62, 63])('upgrades v%i signed deals for free and rejects future and unsigned renewals', async (version) => {
   const s = await career();
   const { camp: _camp, ...loop } = s.clubLoop;
   const { renewed: _renewed, ...sponsors } = loop.sponsors;
-  const old = { ...s, version: 62, clubLoop: { ...loop, sponsors: { ...sponsors, signed: ['dazzasUtes'] } } };
+  const old = { ...s, version, clubLoop: { ...loop, sponsors: { ...sponsors, signed: ['dazzasUtes'] } } };
   expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, clubLoop: {
     camp: { season: s.season, used: 0, startedAt: null }, sponsors: { renewed: { dazzasUtes: s.season } },
   } } });

@@ -71,7 +71,11 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
@@ -743,4 +747,5 @@ Newest first; merge dates in UTC.
 - On small screens, dock tabs stay readable beside long opponents, Lineup keeps the fitness count and plan in view, and long player names leave room for History and Contracts actions.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
+- Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
 - Renew named sponsors with Snags each season and spend Protein on a Squad camp for two League or finals matches.
