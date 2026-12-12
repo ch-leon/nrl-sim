@@ -7,7 +7,6 @@ import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, registerTickHook, type WeekRelease } from '../../src/core/time';
 import { EVENT_CARDS } from '../../src/data/events';
 import { type MiniMissionKind, type MiniMissionTerms } from '../../src/data/miniMissions';
-import { POSITION_GROUPS } from '../../src/data/player';
 import { traitLevel } from '../../src/data/traits';
 import { chooseEvent, eventsTick, rivalStars } from '../../src/systems/events';
 import { agePlayerPopulation } from '../../src/systems/aging';
@@ -16,6 +15,7 @@ import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
 import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
 import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
+import { placeAt } from '../../src/systems/lineup';
 import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
 import { writeLiveMatch } from '../../src/systems/liveMatchRecord';
@@ -51,7 +51,7 @@ function stories(...kinds: MiniMissionKind[]) {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
-        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: POSITION_GROUPS[b.position] }];
+        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
         case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
         case 'missedCurfew': return [{ ...base, kind, cost: 0, people: [person(b)], from: 'hothead', level: 1 }];
@@ -67,8 +67,19 @@ function stories(...kinds: MiniMissionKind[]) {
   });
 }
 
-async function ready(week = 1) {
-  await leagueCareer();
+// Seed 51 gives Rhys Bootle the real discovery flag and room for all three
+// gains. Keep the test subject second in the squad for the shared draw checks.
+async function discoveryCareer() {
+  await leagueCareer(51);
+  const squad = [...getState().squad];
+  const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
+  [squad[1], squad[rhys]] = [squad[rhys], squad[1]];
+  setState({ squad, lineup: placeAt(getState().lineup, {kind:'bench', index:0}, squad[1].id) });
+}
+
+async function ready(kind?: MiniMissionKind, week = 1) {
+  if (kind === 'unhappyTalk') await discoveryCareer();
+  else await leagueCareer();
   while (getState().week < week) playSlot();
   const s = getState();
   setState({ money: 150000, squad: s.squad.map((p,i) => i === 1 ? { ...p, age: 20, traits: [], morale: 33 }
@@ -76,8 +87,8 @@ async function ready(week = 1) {
     miniMissions: { ...s.miniMissions, eligibleDrawsPassed: 2 } });
   return getState();
 }
-async function offered(kind: MiniMissionKind = 'unhappyTalk', week = 1) {
-  const prepared = await ready(week);
+async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' ? 6 : 1) {
+  const prepared = await ready(kind, week);
   if (kind === 'veteranMentor') setState({squad:finisherSquad(prepared)});
   stories(kind);
   playSlot();
@@ -93,8 +104,10 @@ function capture(option = 0) {
 
 describe('existing weekly draw', () => {
   it('leaves the ordinary draw alone with no complete variants, a failed chance or a blocked deck', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
+    const emptyRegistry = stories();
     const ordinary = eventsTick(s);
+    emptyRegistry.mockRestore();
     expect(ordinary.drawn).toBeTruthy();
     expect(ordinary.miniMissionDraw).toBeUndefined();
     const scan = stories('unhappyTalk');
@@ -114,7 +127,7 @@ describe('existing weekly draw', () => {
   });
 
   it('does not widen ordinary eligibility for a happy player or an over-age trainee', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk', 'specialistCoach');
     s.squad[1].morale = 65;
     s.squad[1].age = 23;
@@ -123,7 +136,7 @@ describe('existing weekly draw', () => {
   });
 
   it('counts only eligible misses, honours a natural hit, then guarantees the third eligible draw', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk');
     const league = s.competitions!.leagueCareer!;
     while (miniMissionPreference(league.scheduleSeed, s.season, s.week)) league.scheduleSeed++;
@@ -144,7 +157,7 @@ describe('existing weekly draw', () => {
   });
 
   it('prefers a limited pre-season offer, obeys the three-slot gap, four-offer cap and one per kind', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk','preseasonCamp');
     expect(eventsTick(s).drawn?.cardId).toBe('preseasonCamp');
     s.week = 4;
@@ -210,10 +223,10 @@ describe('invitation ownership and ordinary choices', () => {
   });
 
   it('persists a staged invitation only on settlement and drops it atomically when the default fires', async () => {
-    await ready();
+    const draw = await ready('unhappyTalk', 6);
     stories('unhappyTalk');
     registerTickHook('observe-draw',59, () => {
-      if (getState().week === 1) {
+      if (getState().week === draw.week) {
         expect(getState().eventDeck.pending.some(p => p.cardId === 'unhappyTalk')).toBe(true);
         expect(getState().miniMissions.invitation).toBeNull();
       }
@@ -378,7 +391,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('refuses a held interval and a parked match, even without a camp', async () => {
-    const s = await offered('unhappyTalk',4);
+    const s = await offered('unhappyTalk', 8);
     const preview = capture();
     let hold: WeekRelease | undefined;
     registerTickHook('interrupt',0,ctx => { hold = ctx.hold!(); });
@@ -418,8 +431,8 @@ describe('one candidate snapshot', () => {
   });
 
   it('projects the future division draw and keeps a concurrent away job with a different player', async () => {
-    await leagueCareer();
-    while (getState().week < 5) playSlot();
+    await discoveryCareer();
+    while (getState().week < 8) playSlot();
     const s = getState();
     stories('unhappyTalk');
     const player = s.squad[1];
@@ -492,7 +505,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('rechecks a current walkover for the quote and refuses a doomed three-start offer', async () => {
-    const s = await offered('unhappyTalk',4);
+    const s = await offered('unhappyTalk', 8);
     const quote = capture();
     const remaining = regularMiniMissionGames(s).filter(f => f.slot! >= s.week).sort((a,b) => a.slot! - b.slot!);
     expect(quote.dates[0].week).toBe(s.week);
@@ -509,9 +522,9 @@ describe('one candidate snapshot', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
-  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed start', async kind => {
-    // Test-only story terms allow an early draw before either registration deadline.
-    const s = await offered('unhappyTalk',kind === 'camp' ? 3 : 4);
+  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed bench appearance', async kind => {
+    // The specialist can arrive before the camp and challenge deadlines.
+    const s = await offered('specialistCoach',kind === 'camp' ? 3 : 4);
     const participantId = s.squad[1].id;
     const other = s.squad[0].id;
     const week = s.week + 1;
@@ -538,10 +551,10 @@ describe('one candidate snapshot', () => {
 
     expect(confirmMiniMission(before).ok).toBe(true);
     const active = getState();
-    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Give me three games.*Week [56]/)};
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Two weeks on the stairs.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
     if (kind === 'camp') {
-      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Give me three games/);
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Two weeks on the stairs/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
     } else {
       expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
@@ -559,7 +572,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('blocks a new away job only for a required player on a projected date', async () => {
-    const s = await offered('unhappyTalk', 4);
+    const s = await offered('unhappyTalk', 8);
     expect(confirmMiniMission(capture()).ok).toBe(true);
     const state = getState();
     expect(missionPlayerBlock(state, 'roundabout', s.squad[1])).toMatchObject({ reason: 'booked', week: state.week });
@@ -579,7 +592,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('does not count an already played game or pending dates towards a fresh invitation', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk');
     const games = regularMiniMissionGames(s).sort((a,b) => a.slot! - b.slot!);
     for (const f of games.slice(3)) f.status = 'pending';

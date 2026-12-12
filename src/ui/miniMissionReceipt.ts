@@ -66,7 +66,7 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
     const note = v.outcome ?? (v.last?.proof === 'pause' ? v.last.reason : v.next);
     return {key:run.terms.runKey, text:`${lessonProgress(v)} · ${note}`};
   }
-  if (run.terms.kind === 'unhappyTalk' && run.terms.slot !== undefined) {
+  if (run.terms.kind === 'unhappyTalk') {
     const who = v.people[0];
     const update = (note: string) => ({key:run.terms.runKey, text:`${run.phase === 'ended' ? 'Ended · ' : ''}${progress} · ${note}`});
     if (v.outcome) return update(v.outcome);

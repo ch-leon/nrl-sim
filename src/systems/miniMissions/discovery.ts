@@ -68,7 +68,7 @@ export const discovery: MiniMissionVariant = {
     return options;
   },
   problem(s,t) {
-    if (t.kind !== 'unhappyTalk' || t.slot === undefined || s.cardWeek) return 'This selection is no longer available.';
+    if (t.kind !== 'unhappyTalk' || s.cardWeek) return 'This selection is no longer available.';
     const [kid,starter] = t.people.map(who => s.squad.find(p => p.id === who.id));
     return kid && starter && qualified(s,kid,starter,t.slot) ? null : 'The bench run, starter or rating gap has changed.';
   },
@@ -81,7 +81,7 @@ export const discovery: MiniMissionVariant = {
  * Keep its source with the person independently of the twelve recent results. */
 export function uncoverTalent(s: GameState, result: MiniMissionResult): GameState {
   const {terms:t} = result;
-  if (result.phase !== 'complete' || t.kind !== 'unhappyTalk' || t.slot === undefined) return s;
+  if (result.phase !== 'complete' || t.kind !== 'unhappyTalk') return s;
   const player = s.squad.find(p => p.id === t.people[0].id);
   const discoveries = s.miniMissions.discoveries ?? [];
   if (!player || discoveries.some(d => d.playerId === player.id || d.runKey === t.runKey)) return s;

@@ -118,7 +118,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           el('p',{class:'nrl-mini-reward',text:view.reward!}), miniDates(s,preview.dates,unit));
         if (invitation.otherMentors) termsPanel.prepend(el('p',{text:'Back to Decisions to change mentor.'}));
         if (choices.length) termsPanel.prepend(el('h3',{text:'Choose a pupil and skill'}));
-      } else if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
+      } else if (terms.kind === 'unhappyTalk') {
         const [kid,starter] = preview.people;
         const slot = view.spot?.kind === 'starter' ? view.spot.slot : terms.slot;
         const comparison = view.comparison ?? (view.occupantId === kid.before.id

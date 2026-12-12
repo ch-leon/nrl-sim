@@ -84,7 +84,7 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
       const incumbent = starters.indexOf(b!.id);
       const current = starters.indexOf(a!.id);
       const slot = valid.includes(LINEUP_SLOTS[current]) ? current : valid.includes(LINEUP_SLOTS[incumbent])
-        ? incumbent : t.slot ?? LINEUP_SLOTS.findIndex(p => valid.includes(p));
+        ? incumbent : t.slot;
       return start(slot, `Start ${a!.name} at ${valid.join(' or ')}`, b!.id);
     }
     case 'lesson': return { ...subject, partnerId:b!.id, next:side.blocked ? 'No weekly XP given up while paused.' : `${b!.name} gives up ${xpText(side.lessonXp)} XP for this lesson` };

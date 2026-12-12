@@ -548,7 +548,7 @@ function run(kind: MiniMissionKind): MiniMissionRun {
   const vote = {reserveId: a.id, starterId: b.id, slot: 8};
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
-    unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards'},
+    unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
     veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'bigBoot',teacherLevel:2,cost:3000},
     rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival'},
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', level:1},

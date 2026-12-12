@@ -145,7 +145,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
-    if (t.kind === 'unhappyTalk' && t.slot !== undefined) {
+    if (t.kind === 'unhappyTalk') {
       const view = leagueSeasonView(s);
       const game = view?.fixtures.find(f => f.slot === s.week
         && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
@@ -179,7 +179,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     }
   }
   if (progress.phase === 'active') return { ...s, miniMissions: { ...next, active: progress } };
-  if (progress.phase === 'complete' && t.kind === 'unhappyTalk' && t.slot !== undefined)
+  if (progress.phase === 'complete' && t.kind === 'unhappyTalk')
     progress = { ...progress, reason:`Hidden talent uncovered · ${t.people[0].name}` };
   if (progress.phase === 'complete' && t.kind === 'veteranMentor')
     progress = { ...progress, reason:lessonOutcome(t) };

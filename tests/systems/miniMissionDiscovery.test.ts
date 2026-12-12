@@ -3,6 +3,7 @@ import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
 import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
+import type { MiniMissionTerms } from '../../src/data/miniMissions';
 import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
 import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
 import { challengeEntryPreview, currentIndividualChallenge } from '../../src/systems/individualChallenges';
@@ -11,11 +12,13 @@ import { signingFee } from '../../src/systems/freeagency';
 import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
-import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
+import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionBooking } from '../../src/systems/miniMissions/settle';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
+import { validMiniMissions } from '../../src/systems/miniMissions/validation';
+import { archiveRetirees } from '../../src/systems/playerCareer';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { discoveryUpgrade, potentialStars } from '../../src/systems/potential';
 import { setSpendPointsMyself, spendSquadPoint } from '../../src/systems/training';
@@ -153,6 +156,144 @@ describe('hidden talent profiles', () => {
 });
 
 describe('discovery protection', () => {
+  it('requires the comparison slot from the invitation through acceptance, progress and closure', async () => {
+    const terms = ({miniMissions:m}: GameState) => (m.invitation ?? m.active ?? m.results[0]).terms;
+    function check(state: GameState) {
+      expect(terms(state)).toMatchObject({kind:'unhappyTalk', profile:'forwards', slot:8});
+      expect(migrateState(clone(state)).ok).toBe(true);
+      const damaged = clone(state);
+      Reflect.deleteProperty(terms(damaged), 'slot');
+      expect(validMiniMissions(damaged)).toBe(false);
+      expect(migrateState(damaged)).toMatchObject({ok:false, reason:'corrupt'});
+    }
+    check(await draw());
+    check(accept());
+    start(ezra().id);
+    playSlot();
+    check(reload());
+    playSlot();
+    playSlot();
+    check(reload());
+    playSlot();
+    const completed = reload();
+    expect(completed.miniMissions.results[0]).toMatchObject({phase:'complete', won:3});
+    check(completed);
+    const noReceipt = clone(completed);
+    delete noReceipt.miniMissions.discoveries;
+    expect(migrateState(noReceipt).ok).toBe(false);
+  });
+
+  it.each([0,1])('rejects a current-season discovery with only %i saved sheets', async count => {
+    const offered = await draw();
+    const accepted = accept();
+    start(ezra().id);
+    playSlot();
+    const progressed = reload();
+    while (getState().week <= 12) playSlot();
+    const completed = reload();
+    expect(completed.miniMissions.results[0].phase).toBe('complete');
+    for (const state of [offered, accepted, progressed, completed]) {
+      expect(state.miniMissions.sheets).toHaveLength(2);
+      const damaged = clone(state);
+      const m = damaged.miniMissions;
+      m.sheets = m.sheets.slice(2 - count);
+      expect(validMiniMissions(damaged)).toBe(false);
+      expect(migrateState(clone(damaged)).ok).toBe(false);
+      Object.assign((m.invitation ?? m.active ?? m.results[0]).terms, {slot:7});
+      expect(migrateState(damaged).ok).toBe(false);
+    }
+  });
+
+  it('checks the slot, incumbent and bench against only the sheets retained from the offer', async () => {
+    const offered = await draw();
+    const accepted = accept();
+    start(ezra().id);
+    playSlot();
+    const progressed = reload();
+    expect(progressed.miniMissions.sheets.map(f => f.slot)).toEqual([8,9]);
+    const harley = offered.squad.find(p => p.name === 'Harley Fonoti')!;
+    for (const state of [offered, accepted, progressed]) {
+      expect(migrateState(clone(state)).ok).toBe(true);
+      for (const change of [
+        (t: MiniMissionTerms) => Object.assign(t, {slot:7}),
+        (t: MiniMissionTerms) => { t.people[1] = {id:harley.id, name:harley.name}; },
+      ]) {
+        const broken = clone(state);
+        const m = broken.miniMissions;
+        change((m.invitation ?? m.active!).terms);
+        expect(migrateState(broken).ok,String(change)).toBe(false);
+      }
+      for (const sheet of state.miniMissions.sheets.filter(f => f.slot <= 8)) {
+        const broken = clone(state);
+        const original = broken.miniMissions.sheets.find(f => f.slot === sheet.slot)!;
+        original.bench = original.bench.filter(id => id !== ezra(state).id);
+        expect(migrateState(broken).ok).toBe(false);
+      }
+    }
+    // Cash could play any starting role in the earlier game, but had to start.
+    const moved = clone(offered);
+    const first = moved.miniMissions.sheets[0].starters;
+    [first[7],first[8]] = [first[8],first[7]];
+    expect(first[7]).toBe(cash(moved).id);
+    expect(migrateState(clone(moved)).ok).toBe(true);
+    first[7] = null;
+    expect(validMiniMissions(moved)).toBe(false);
+    expect(migrateState(moved).ok).toBe(false);
+  });
+
+  it('keeps a delayed invitation when the next match changes the starting side', async () => {
+    await draw();
+    start(ezra().id);
+    playSlot();
+    const delayed = reload();
+    expect(delayed.miniMissions.invitation).toMatchObject({offeredAt:8});
+    expect(delayed.miniMissions.sheets[1].starters[8]).toBe(ezra().id);
+    expect(migrateState(clone(delayed)).ok).toBe(true);
+  });
+
+  it('rejects an over-age subject after the two original bench sheets have rolled off', async () => {
+    await draw();
+    accept();
+    while (getState().week <= 11) playSlot();
+    const ended = reload();
+    expect(ended.miniMissions.sheets.map(f => f.slot)).toEqual([9,11]);
+    expect(ended.miniMissions.results[0].phase).toBe('ended');
+    const mick = ended.squad.find(p => p.name === 'Mick Barrow')!;
+    expect(mick.age).toBe(28);
+    expect(miniMissionDiscoveryRoll(ended,mick.id)).toBeLessThan(.1);
+    const forged = clone(ended);
+    forged.miniMissions.results[0].terms.people[0] = {id:mick.id,name:mick.name};
+    expect(migrateState(clone(forged)).ok).toBe(false);
+    Object.assign(forged.squad.find(p => p.id === mick.id)!, {retiredAt:{season:8,week:1}});
+    expect(validMiniMissions(forged)).toBe(false);
+    expect(migrateState(forged).ok).toBe(false);
+  });
+
+  it('checks both participants and the frozen role even on an ended run without a discovery', async () => {
+    await draw();
+    const accepted = accept();
+    const abandon = captureMiniMissionAbandon(accepted.miniMissions.active!.terms.runKey);
+    if (!abandon.ok) throw Error(abandon.message);
+    expect(confirmMiniMission(abandon.preview).ok).toBe(true);
+    const ended = reload();
+    expect(ended.miniMissions.results[0]).toMatchObject({phase:'ended', used:0, log:[]});
+    const rival = ended.league.clubs.find(c => c.id !== ended.clubId && c.squad?.length)!.squad![0];
+    for (const change of [
+      (t: MiniMissionTerms) => Reflect.deleteProperty(t, 'slot'),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:7}),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:6}),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:6, profile:'hooker'}),
+      (t: MiniMissionTerms) => { t.people[0]!.id = 'absent'; },
+      (t: MiniMissionTerms) => { t.people[1]!.id = 'absent'; },
+      (t: MiniMissionTerms) => { t.people[1] = { id:rival.id, name:rival.name }; },
+      (t: MiniMissionTerms) => { t.cost = 1; },
+    ]) {
+      const broken = clone(ended);
+      change(broken.miniMissions.results[0].terms);
+      expect(migrateState(broken).ok,String(change)).toBe(false);
+    }
+  });
+
   it('stops a bulk run before spending the last spare game and before the match that breaks the promise', async () => {
     await draw();
     accept();
@@ -191,6 +332,18 @@ describe('discovery protection', () => {
     expect(next.state.miniMissions.discoveries).toEqual(closed.miniMissions.discoveries);
     expect(next.state.miniMissions.results[0].log[0].opponent).toBe('Bundaberg Cane Cutters');
     expect(migrateState(clone(next.state)).ok).toBe(true);
+    const older = clone(next.state);
+    const subject = ezra(older);
+    subject.age = 22; // 21 in the offer season
+    expect(validMiniMissions(older)).toBe(true);
+    // A player who already retired at 22 in the offer season was too old.
+    const retired = archiveRetirees({...older, squad:older.squad.filter(p => p.id !== subject.id)},
+      [subject], {season:1, week:13});
+    expect(validMiniMissions(retired)).toBe(false);
+    retired.playerPopulation.retired.find(p => p.id === subject.id)!.age = 21;
+    expect(validMiniMissions(retired)).toBe(true);
+    subject.age = 23;
+    expect(validMiniMissions(older)).toBe(false);
   });
 
   it('keeps the source through a sale and return, with an independent copy of the bars before the reward', async () => {
