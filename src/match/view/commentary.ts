@@ -94,6 +94,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   touch: ['Into touch.', 'The ball runs into touch.', 'Out it goes — a play-the-ball 10 m in.'],
   'dead-ball:20m': ['Dead ball — a 20-metre restart.', 'It runs dead. Restart from the 20.', 'Dead ball. Tap on the 20.'],
   'dead-ball:grounded': ['{player} grounds it in-goal.', '{player} touches it down in-goal.', '{player} plays it safe in-goal.'],
+  'dead-ball:forced': ['{player} grounds it. Forced drop-out!', 'Grubber grounded. {other} force a drop-out!', 'Drop-out! {player} can’t get it out.'],
   'dead-ball:drop-out': ['Dead in-goal — goal-line drop-out.', 'It goes dead in-goal. Drop-out.', 'Dead in-goal off a defender: drop-out.'],
   'dead-ball:held': ['{player} is held up in his own in-goal.', "{player} can't get it out — drop-out.", 'Held in-goal: goal-line drop-out.'],
   'dead-ball': ['Dead ball.', 'The ball goes dead.', "That's dead."],
@@ -285,7 +286,7 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success',
-  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
+  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
   'golden-point', 'half-time:lead', 'half-time:level', 'full-time:win', 'full-time:draw', 'full-time:golden-point',
 ]);
@@ -372,6 +373,7 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
     case 'touch':
       return d === 'kick' || d === 'penalty' || d === 'bundled' ? `touch:${d}` : 'touch';
     case 'dead-ball':
+      if (d === 'drop-out' && e.player) return 'dead-ball:forced';
       if (d === 'held' || d === 'drop-out') return `dead-ball:${d}`;
       return e.player ? 'dead-ball:grounded' : d === '20m' ? 'dead-ball:20m' : 'dead-ball';
     case 'loose':

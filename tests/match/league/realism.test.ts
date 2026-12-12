@@ -78,7 +78,13 @@ describe('desperate defence on the default field', () => {
   it('awards the attack a drop-out when the defence wins a grubber race', () => {
     const sim = new Finish();
     expect(sim.race()).toMatchObject({ kind: 'restart', from: 'goal-line', kicking: 'away' });
-    expect(sim.tickEvents[sim.tickEvents.length - 1]).toMatchObject({ kind: 'dead-ball', detail: 'drop-out' });
+    const forced = sim.tickEvents[sim.tickEvents.length - 1]!;
+    expect(forced).toMatchObject({ kind: 'dead-ball', detail: 'drop-out' });
+    expect(lineKey(forced, false)).toBe('dead-ball:forced');
+    expect(new Commentator(1, { home: 'H', away: 'A' }).said(forced)[0])
+      .toMatchObject({ important: true, text: expect.stringMatching(/drop-out/i) });
+    expect(popupFor(forced)).toMatchObject({ word: 'DROP-OUT!', sub: 'FORCED IN-GOAL' });
+    expect(lineKey({ tick: 1, kind: 'dead-ball', detail: 'drop-out', text: '' }, false)).toBe('dead-ball:drop-out');
     expect(countEvents([{ kind: 'kick', detail: 'grubber', side: 'home', tick: 1, text: '' }, ...sim.tickEvents]))
       .toMatchObject({ grubberDropouts: 1, grubberTurnovers: 0 });
     for (let i = 0; i < LIVE.restartMaxTicks + LIVE.kickContactTicks + 5; i++) {
