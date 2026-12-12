@@ -6,8 +6,6 @@
 
 The [approved Champions Series rules](../../../specs/career-competitions.md#champions-series) supersede the Weeks 26–28 draft below. Confirming Premier after a Premier title schedules a preseason best-of-three inside the 25-week calendar, with original trial payments and a winner's banner. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
-Follow the [career path](../../../specs/career-competitions.md#following-the-career-path) from Club to League for the current goal, permanent league access, the annual Series invitation and the first Series result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
-
 ## Event discovery — live and verified
 
 Requested on 2026-11-20 after Leon missed Showground registration. [PR #752](https://github.com/ch-leon/nrl-sim/pull/752) is merged and deployed in <b>build 8f487ee</b>. Open <b>Club → Events · View all</b> for direct access to the current opportunities. The main card shows their nearest deadline/status; the full list explains booked, completed, locked, cancelled and missed entries. League still has the original event cards.
@@ -15,6 +13,10 @@ Requested on 2026-11-20 after Leon missed Showground registration. [PR #752](htt
 Last entry weeks: <b>Skills Camp 4, Showground 5, Open Cup 6, qualified Invitational 13</b> (Invitational opens Week 9). Play Week and fast-forward warn before closing an unentered opportunity; a later-opening Invitational stops the run while entry is still possible. <b>Review events</b> leaves the clock unchanged. <b>Continue without entering</b> deliberately skips for that advance/run, without permanently suppressing reminders. Booked, declined and completed entries do not prompt. A missed window stays closed this season and shows its next seasonal opportunity. Dates, rewards and saves are unchanged.
 
 On short phones, the home cards scroll clear of the dock and install hint so Events, decisions and board warnings remain reachable. Building placement hides the cards. Independent Claude review, required CI (5,445 tests; 264 screens checks) and full QA (74 phone and 74 desktop steps, zero errors/layout failures) passed. All nine public journeys passed: six event-reminder journeys plus three genuine challenge journeys, with zero errors. Three fresh title checks confirmed build 8f487ee before and after testing. [Release approval and evidence](https://github.com/ch-leon/nrl-sim/pull/752#issuecomment-7022080481). Full mechanics: [Big Mick’s Break the Line — rules, coaching and rewards](big-micks-break-the-line-rules-coaching-and-rewards.md).
+
+## League Career path
+
+Follow the [career path](../../../specs/career-competitions.md#following-the-career-path) from Club to League for the current goal, permanent league access, the annual Series invitation and the first Series result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
 
 ## Individual challenges — delivered and verified
 
