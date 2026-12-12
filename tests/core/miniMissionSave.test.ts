@@ -3,13 +3,14 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, getState, newCardWeek, resetForNewSeason, SAVE_VERSION, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
+import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { cardById } from '../../src/data/events';
 import { releasedState } from '../../src/systems/freeagency';
-import { asOldSave } from '../../src/qa/soak';
+import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -44,8 +45,9 @@ async function career(): Promise<GameState> {
 }
 
 function terms(s: GameState, offeredAt = now(s)): MiniMissionTerms {
-  const [ezra, incumbent] = s.squad.filter(p => p.name === 'Ezra Goalby');
-  const eventId = `unhappyTalk-s1w${offeredAt}`;
+  const [ezra, incumbent] = s.squad.filter(p => p.position === 'prop' || p.position === 'second-row');
+  const week = offeredAt - s.competitions!.leagueCareer!.accepted!.startInterval;
+  const eventId = `unhappyTalk-s${s.season}w${week}`;
   return { ruleVersion: 1, kind: 'unhappyTalk', clubId: s.clubId, season: s.season,
     eventId, runKey: JSON.stringify([s.season, s.clubId, eventId]), cost: 0,
     people: [person(ezra!), person(incumbent!)], profile: 'forwards' };
@@ -56,8 +58,15 @@ function invite(s: GameState): GameState {
   const offeredAt = now(s);
   s.eventDeck.pending = [{ id: t.eventId, cardId: t.kind, season: s.season, week: s.week - 1,
     expiresAt: offeredAt + 2, subjectId: t.people[0]!.id, subjectName: t.people[0]!.name }];
-  s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: offeredAt, invitation: { terms: t, offeredAt } };
+  s.miniMissions = { ...empty(s.season), results: s.miniMissions.results,
+    offered: [t.kind], lastOfferedAt: offeredAt, invitation: { terms: t, offeredAt } };
   return s;
+}
+
+function sheets(s: GameState, fixtures: ReturnType<typeof games>) {
+  const start = s.competitions!.leagueCareer!.accepted!.startInterval;
+  return fixtures.map(f => ({ slot: start + f.slot!, competitionId: f.competitionId, fixtureId: f.id,
+    starters: [...s.lineup.starters], bench: [...s.lineup.bench], captain: s.lineup.starters[0]! }));
 }
 
 function started(s: GameState): GameState {
@@ -65,8 +74,7 @@ function started(s: GameState): GameState {
   const acceptedAt = first!.slot! - 1;
   const t = terms(s, acceptedAt);
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt,
-    sheets: [first!, second!].map(f => ({ slot: f.slot!, competitionId: f.competitionId, fixtureId: f.id,
-      starters: [...s.lineup.starters], bench: [...s.lineup.bench], captain: s.lineup.starters[0]! })),
+    sheets: sheets(s, [first!, second!]),
     active: { terms: t, acceptedAt, phase: 'active', won: 1, used: 2,
       log: [first!, second!].map((f, i) => ({ slot: f.slot!, key: JSON.stringify([t.runKey, f.competitionId, f.id]),
         proof: i ? 'miss' : 'start', reason: i ? 'Bench' : 'Started at prop' })) } };
@@ -101,6 +109,27 @@ function clinic(s: GameState): GameState {
     results: [{ terms: t, acceptedAt: 6, phase: 'complete', won: 2, used: 2, log, closedAt: 8, reason: 'Visited', reviewed: false }],
     choices: [{ kind: 'junior', runKey, picksLeft: 2 }] };
   return s;
+}
+
+// Rewrite every derived key together, isolating the decision's own identity.
+function rekey(s: GameState, eventId: string) {
+  const m = s.miniMissions;
+  const t = (m.invitation ?? m.active ?? m.results[0]!).terms;
+  t.eventId = eventId;
+  t.runKey = miniMissionRunKey(t.season, t.clubId, eventId);
+  if (m.invitation) s.eventDeck.pending[0]!.id = eventId;
+  for (const row of (m.active ?? m.results[0])?.log ?? []) {
+    const [, ...parts] = JSON.parse(row.key);
+    row.key = JSON.stringify([t.runKey, ...parts]);
+  }
+  for (const choice of m.choices) choice.runKey = t.runKey;
+}
+
+function leagueFixture(name: 'week-19' | 'next-season-choice') {
+  const raw = JSON.parse(readFileSync(new URL(`../fixtures/saves/league-career/v32-au-${name}.json`, import.meta.url), 'utf8'));
+  const migrated = migrateState(raw);
+  if (!migrated.ok) throw Error(migrated.message);
+  return migrated.state;
 }
 
 function roundTrip(s: GameState) {
@@ -150,10 +179,7 @@ describe('mini mission save boundary (#1353)', () => {
   });
 
   it('starts the next year cleanly after an old League close and retains only its result history', async () => {
-    const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8'));
-    const migrated = migrateState(raw);
-    if (!migrated.ok) throw Error(migrated.message);
-    const closed = migrated.state;
+    const closed = leagueFixture('next-season-choice');
     expect(closed.miniMissions).toEqual(empty(closed.season));
     const t = terms(await career());
     closed.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
@@ -164,6 +190,16 @@ describe('mini mission save boundary (#1353)', () => {
     if (!next.ok) throw Error(next.message);
     expect(next.state.miniMissions).toEqual({ ...empty(2), results: closed.miniMissions.results });
     roundTrip(next.state);
+    const forged = clone(next.state);
+    rekey(forged, 'unhappyTalk-s1w10');
+    expect(validateInput({ ...forged }, SAVE_VERSION)).toMatch(/mini missions/);
+
+    loadState(next.state);
+    registerAllSystems();
+    playSlot();
+    const firstDraw = invite(clone(getState()));
+    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'unhappyTalk-s2w1' } });
+    roundTrip(firstDraw);
   });
 
   it('keeps the original v37 Card Week hand and gives it an empty track', () => {
@@ -193,8 +229,55 @@ describe('mini mission save boundary (#1353)', () => {
     roundTrip(s);
   });
 
+  it.each(['week-19', 'next-season-choice'] as const)('requires only the latest played regular sheets after migration at %s', name => {
+    const s = leagueFixture(name);
+    const fixtures = games(s).filter(f => f.stageId === 'regular');
+    for (const recent of [[], fixtures.slice(-1), fixtures.slice(-2)]) {
+      s.miniMissions.sheets = sheets(s, recent);
+      roundTrip(s);
+    }
+    for (const stale of [fixtures.slice(0, 2), fixtures.slice(-2, -1), [fixtures[0]!, fixtures[fixtures.length - 1]!]]) {
+      s.miniMissions.sheets = sheets(s, stale);
+      expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
+    }
+  });
+
+  it('does not displace a played sheet for a subsequent forfeit', () => {
+    const s = leagueFixture('week-19');
+    const fixtures = games(s);
+    fixtures[fixtures.length - 1]!.result!.decider = 'forfeit';
+    s.miniMissions.sheets = sheets(s, fixtures.slice(-3, -1));
+    expect(validMiniMissions(s)).toBe(true);
+    s.miniMissions.sheets = sheets(s, fixtures.slice(-2));
+    expect(validMiniMissions(s)).toBe(false);
+  });
+
+  it('allows the second answer date, including a decision first drawn in week one', async () => {
+    const s = invite(await career());
+    const e = s.eventDeck.pending[0]!;
+    e.week--;
+    e.expiresAt--;
+    s.miniMissions.lastOfferedAt = --s.miniMissions.invitation!.offeredAt;
+    rekey(s, 'unhappyTalk-s1w7');
+    roundTrip(s);
+    const active = started(await career());
+    rekey(active, 'unhappyTalk-s1w1');
+    active.miniMissions.lastOfferedAt = 1;
+    active.miniMissions.active!.acceptedAt = 2;
+    roundTrip(active);
+  });
+
   it('keeps a completed run with an unclaimed, timed curfew choice', async () => {
     roundTrip(earned(await career()));
+  });
+
+  it('keeps curfew history after the player leaves once the choice has cleared', async () => {
+    const s = earned(await career());
+    const departed = releasedState(s, s.miniMissions.results[0]!.terms.people[0]!.id);
+    if (!('state' in departed)) throw Error('Release refused');
+    expect(validateInput({ ...departed.state }, SAVE_VERSION)).toMatch(/mini missions/);
+    departed.state.miniMissions.choices = [];
+    roundTrip(departed.state);
   });
 
   it('frees the slot for another invitation without consuming the earned choice', async () => {
@@ -208,6 +291,14 @@ describe('mini mission save boundary (#1353)', () => {
 
   it('keeps two named junior options outside the Card Week hand with a pick countdown', async () => {
     roundTrip(clinic(await career()));
+  });
+
+  it('retains earned junior choices when a listed face becomes unavailable', async () => {
+    const s = clinic(await career());
+    const t = s.miniMissions.results[0]!.terms;
+    if (t.kind !== 'councilClinics') throw Error('Expected clinic');
+    t.prospects[0] = person(s.squad[2]!);
+    roundTrip(s);
   });
 
   it('keeps name snapshots for a departed player without requiring current squad membership', async () => {
@@ -297,6 +388,20 @@ describe('rejects inconsistent v63 records', () => {
     ['a forged run key', invite, (_, m) => { m.invitation!.terms.runKey = 'fake'; }],
     ['a missing field', invite, (_, m) => { Reflect.deleteProperty(m, 'sheets'); }],
     ['a foreign event', invite, s => { s.eventDeck.pending[0]!.id = 'elsewhere'; }],
+    ['an invitation with another source in every key', invite, s => rekey(s, 'homesick-s1w18')],
+    ['an accepted decision with another source in every key', started, s => rekey(s, 'homesick-s1w5')],
+    ['an accepted decision from a later season', started, s => rekey(s, 'unhappyTalk-s2w5')],
+    ['a non-canonical week', started, s => rekey(s, 'unhappyTalk-s1w05')],
+    ['an event after its acceptance', started, s => rekey(s, 'unhappyTalk-s1w6')],
+    ['an acceptance after the answer window', started, (s, m) => { rekey(s, 'unhappyTalk-s1w1'); m.lastOfferedAt = 1; }],
+    ['a decision before week one', started, (s, m) => {
+      rekey(s, 'unhappyTalk-s1w0');
+      m.lastOfferedAt = m.active!.acceptedAt = 0;
+    }],
+    ['a mismatched pending week', invite, s => { s.eventDeck.pending[0]!.week--; }],
+    ['a mismatched offer slot', invite, (_, m) => { m.lastOfferedAt = --m.invitation!.offeredAt; }],
+    ['a mismatched answer deadline', invite, s => { s.eventDeck.pending[0]!.expiresAt++; }],
+    ['an offer before any completed week', invite, (s, m) => { s.eventDeck.pending = []; m.invitation = null; m.lastOfferedAt = 0; }],
     ['a different source', invite, s => { s.eventDeck.pending[0]!.cardId = 'homesick'; }],
     ['a same-name substitute subject', invite, (s, m) => { s.eventDeck.pending[0]!.subjectId = m.invitation!.terms.people[1]!.id; }],
     ['a lapsed decision', invite, s => { s.eventDeck.pending[0]!.expiresAt = now(s); }],
@@ -339,6 +444,11 @@ describe('rejects inconsistent v63 records', () => {
     ['a duplicated run', earned, (_, m) => { m.results.push(m.results[0]!); }],
     ['a duplicated entitlement', earned, (_, m) => { m.choices.push(m.choices[0]!); }],
     ['a foreign claim', earned, (_, m) => { m.choices[0]!.runKey = 'other'; }],
+    ['a completed run accepted before its offer', earned, (_, m) => { m.lastOfferedAt = m.results[0]!.acceptedAt + 1; }],
+    ['a missing player shared by a curfew claim and its result', earned, (_, m) => {
+      m.results[0]!.terms.people[0]!.id = 'absent';
+      Object.assign(m.choices[0]!, { playerId: 'absent' });
+    }],
     ['a foreign player on the choice', earned, (_, m) => { Object.assign(m.choices[0]!, { playerId: 'other' }); }],
     ['an invalid deadline', earned, (_, m) => { Object.assign(m.choices[0]!, { expiresAt: 0 }); }],
     ['an incompatible choice', earned, (_, m) => { Object.assign(m.choices[0]!, { kind: 'junior' }); }],

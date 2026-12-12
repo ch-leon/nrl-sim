@@ -1,5 +1,7 @@
 // #1353. Called after the save boundary has checked the calendar, rosters and deck.
 // Check every nested field here before trusting its declared TypeScript type.
+import { EVENTS } from '../../config';
+import type { CompetitionFixture } from '../../data/competition';
 import type { GameState } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import { POSITION_GROUPS, POSITIONS } from '../../data/player';
@@ -69,26 +71,37 @@ function livePeople(s: GameState, t: MiniMissionTerms, pending: boolean): boolea
   });
 }
 
+// The event is drawn inside the tick, before that week's interval is committed.
+// Its canonical ID still dates an accepted run after the pending card is gone.
+function offerSlot(t: MiniMissionTerms, start: number): number {
+  const prefix = `${t.kind}-s${t.season}w`;
+  const week = Number(t.eventId.slice(prefix.length));
+  return count(week, 1) && t.eventId === prefix + week ? start + week : NaN;
+}
+
 function validInvitation(s: GameState, invitation: MiniMissionInvitation): boolean {
   if (!exact(invitation, 'terms', 'offeredAt')) return false;
   const { terms: t, offeredAt } = invitation;
   if (!validTerms(s, t) || t.season !== s.season || !livePeople(s, t, true) || offeredAt !== s.miniMissions.lastOfferedAt) return false;
   const events = s.eventDeck.pending.filter(e => e.id === t.eventId);
   const e = events[0];
+  const start = s.competitions!.leagueCareer!.accepted!.startInterval;
   if (events.length !== 1 || !e || e.season !== s.season || e.cardId !== t.kind || !count(e.week, 1, s.week)
-    || !count(e.expiresAt, elapsedInterval(s)) || e.expiresAt <= offeredAt) return false;
+    || start + e.week !== offeredAt || offerSlot(t, start) !== offeredAt
+    || e.expiresAt !== offeredAt + EVENTS.ANSWER_WEEKS || e.expiresAt < elapsedInterval(s)) return false;
   if (t.kind === 'rivalUnsettled' && (t.rivalId !== e.rivalId || t.cost !== e.fee)) return false;
   return ['tvFeature', 'preseasonCamp', 'stormDamage', 'councilClinics'].includes(t.kind)
     ? e.subjectId === undefined : e.subjectId === t.people[0]?.id;
 }
 
-/** A date on this season's player division, excluding trials, finals and forfeits. */
-function regularAt(s: GameState, slot: number) {
+/** Only settled regular games in the player's own division count. */
+function regularGames(s: GameState): CompetitionFixture[] {
   const accepted = s.competitions!.leagueCareer!.accepted!;
   const instance = s.competitions!.instances.find(i => i.id === accepted.quote.definitionInstanceId);
-  return instance?.fixtures.find(f => f.slot === slot - accepted.startInterval && f.status === 'completed'
+  const settled = s.competitions!.calendar!.elapsedIntervals - accepted.startInterval;
+  return instance?.fixtures.filter(f => f.slot !== undefined && f.slot <= settled && f.status === 'completed'
     && f.result && f.result.decider !== 'forfeit' && (f.homeId === s.clubId || f.awayId === s.clubId)
-    && instance.definition.stages.some(stage => stage.id === f.stageId && stage.kind === 'league'));
+    && instance.definition.stages.some(stage => stage.id === f.stageId && stage.kind === 'league')) ?? [];
 }
 
 // A transfer after kick-off cannot invalidate a genuine selection. Only consult
@@ -100,20 +113,20 @@ function playedHere(s: GameState, id: string): boolean {
   return !!departed?.clubHistory?.spells.some(spell => spell.clubId === s.clubId);
 }
 
-function validSheet(s: GameState, sheet: MiniMissionSheet, after: number, now: number): boolean {
-  if (!exact(sheet, 'slot', 'competitionId', 'fixtureId', 'starters', 'bench', 'captain') || !count(sheet.slot, after + 1, now)
+function validSheet(s: GameState, sheet: MiniMissionSheet, f: CompetitionFixture, start: number): boolean {
+  if (!exact(sheet, 'slot', 'competitionId', 'fixtureId', 'starters', 'bench', 'captain') || sheet.slot !== start + f.slot!
     || !Array.isArray(sheet.starters) || sheet.starters.length !== LINEUP_SLOTS.length || !text(sheet.captain) || !sheet.starters.includes(sheet.captain)
     || !Array.isArray(sheet.bench) || sheet.bench.length > BENCH.size) return false;
   const ids = [...sheet.starters.filter(id => id !== null), ...sheet.bench];
-  const f = regularAt(s, sheet.slot);
-  return !!f && f.competitionId === sheet.competitionId && f.id === sheet.fixtureId && unique(ids)
+  return f.competitionId === sheet.competitionId && f.id === sheet.fixtureId && unique(ids)
     && ids.every(id => text(id) && playedHere(s, id));
 }
 
 function validFactKey(s: GameState, t: MiniMissionTerms, slot: number, key: string): boolean {
   if (MINI_MISSIONS[t.kind].unit !== 'league') return key === miniMissionTickKey(t.runKey, t.season, slot);
   if (t.season === s.season) {
-    const f = regularAt(s, slot);
+    const week = slot - s.competitions!.leagueCareer!.accepted!.startInterval;
+    const f = regularGames(s).find(game => game.slot === week);
     return !!f && key === miniMissionFixtureKey(t.runKey, f.competitionId, f.id);
   }
   // The full fixture list is pruned. Its division identity survives in the season record.
@@ -130,7 +143,11 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   const t = r.terms;
   const season = t.season === s.season ? s.competitions!.leagueCareer!.accepted : s.history.find(h => h.season === t.season)?.league;
   const end = season && 'endingInterval' in season ? season.endingInterval : now;
-  if (!season || !count(r.acceptedAt, season.startInterval, end) || s.eventDeck.pending.some(e => e.id === t.eventId && e.season === t.season)) return false;
+  if (!season || s.eventDeck.pending.some(e => e.id === t.eventId && e.season === t.season)) return false;
+  const offeredAt = offerSlot(t, season.startInterval);
+  if (!count(r.acceptedAt, offeredAt, Math.min(end, offeredAt + EVENTS.ANSWER_WEEKS - 1))) return false;
+  const m = s.miniMissions;
+  if (t.season === s.season && t.kind === m.offered[m.offered.length - 1] && offeredAt !== m.lastOfferedAt) return false;
   const { goals, budget } = MINI_MISSIONS[t.kind];
   let won = 0, used = 0, last = r.acceptedAt;
   const possible = () => won < goals.length && goals.length - won <= budget - used;
@@ -147,8 +164,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   }
   if (won !== r.won || used !== r.used) return false;
   if ((t.kind === 'councilClinics' || t.kind === 'stormDamage') && won > t.people.length) return false;
-  if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, false)
-    && s.miniMissions.lastOfferedAt !== null && s.miniMissions.lastOfferedAt <= r.acceptedAt;
+  if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, false);
   return !active && count(r.closedAt, last, end) && text(r.reason) && typeof r.reviewed === 'boolean'
     && (r.phase === 'complete' ? won === goals.length && last === r.closedAt : r.phase === 'ended' && won < goals.length);
 }
@@ -159,7 +175,7 @@ function validChoice(s: GameState, choice: MiniMissionChoice, now: number): bool
   if (!owner || owner.phase !== 'complete' || owner.terms.season !== s.season) return false;
   if (choice.kind === 'curfew') return exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
     && owner.terms.kind === 'missedCurfew' && owner.terms.people[0].id === choice.playerId
-    && choice.expiresAt === owner.closedAt + 1 && now < choice.expiresAt;
+    && s.squad.some(p => p.id === choice.playerId) && choice.expiresAt === owner.closedAt + 1 && now < choice.expiresAt;
   return choice.kind === 'junior' && exact(choice, 'kind', 'runKey', 'picksLeft')
     && owner.terms.kind === 'councilClinics' && count(choice.picksLeft, 1, 2);
 }
@@ -175,11 +191,15 @@ export function validMiniMissions(s: GameState): boolean {
     && !m.eligibleDrawsPassed && !m.offered.length && !m.sheets.length && !m.results.length && !m.choices.length;
   const now = s.competitions!.calendar!.elapsedIntervals;
   const start = league.accepted.startInterval;
-  if (m.offered.length ? m.lastOfferedAt === null || !count(m.lastOfferedAt, start, now) : m.lastOfferedAt !== null) return false;
+  if (m.offered.length ? m.lastOfferedAt === null || !count(m.lastOfferedAt, start + 1, now) : m.lastOfferedAt !== null) return false;
   if (league.phase !== 'active' && (m.active !== null || m.invitation !== null || m.choices.length)) return false;
   if (m.invitation !== null && (m.active !== null || !validInvitation(s, m.invitation))) return false;
   if (m.active !== null && !validRun(s, m.active, true, now)) return false;
-  if (!m.sheets.every((sheet, i) => validSheet(s, sheet, i ? m.sheets[i - 1]!.slot : start, now))) return false;
+  // Older saves have no sheets. Record only the newest games played since migration.
+  if (m.sheets.length) {
+    const latest = regularGames(s).sort((a, b) => a.slot! - b.slot!).slice(-m.sheets.length);
+    if (latest.length !== m.sheets.length || !m.sheets.every((sheet, i) => validSheet(s, sheet, latest[i]!, start))) return false;
+  }
   if (!m.results.every((r, i) => validRun(s, r, false, now) && (!i || r.closedAt <= m.results[i - 1]!.acceptedAt))) return false;
   const live = m.invitation ?? m.active;
   if (live && (live.terms.kind !== m.offered[m.offered.length - 1] || m.lastOfferedAt === null
