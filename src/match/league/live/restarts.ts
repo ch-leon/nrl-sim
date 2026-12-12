@@ -6,6 +6,7 @@ import { bounceFlight, kickFlight, landed, rollFlight, type BallState } from '..
 import type { ConversionSnap, QuickTapSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, scale, type Vec } from '../../core/vec';
 import { FIVE_EIGHTH, FULLBACK, KICKER } from '../roles';
+import { KICK_CONTEST } from '../kickContest';
 import { SECOND_KICKER } from '../lastTackle';
 import { CHASE } from '../chase';
 import { FATIGUE, tiredness } from '../fatigue';
@@ -422,7 +423,7 @@ export abstract class LiveRestarts extends LivePlay {
       this.endHalf();
       return true;
     }
-    if (raced) {
+    if (raced && KICK_CONTEST.grubber.forceDropOut > 0) {
       this.emit('dead-ball', `${p.name} grounds the grubber — forced drop-out!`, p);
       this.events[this.events.length - 1]!.detail = 'drop-out';
       this.startDropOut(p.side);

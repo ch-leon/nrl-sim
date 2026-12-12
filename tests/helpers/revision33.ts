@@ -4,7 +4,7 @@ import { applyTuning } from '../../src/match/league/tuning';
 
 export function revision33Odds() {
   return applyTuning({
-    'goalLineStand.announceSet': 3,
+    'goalLineStand.announceSet': 3, 'kickContest.grubber.forceDropOut': 0,
     'secondKicker.rotation': 0, 'lastTackle.ownFortyLong': 0, 'lastTackle.repeatGrubber': 1,
     'lastTackle.zones.redZone.run': 0.18, 'lastTackle.zones.redZone.pass': 0.18,
     'touch.fortyTwenty': 0.08, 'touch.fortyTwentyLandM': 26,

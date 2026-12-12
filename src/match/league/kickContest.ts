@@ -31,6 +31,8 @@ export const KICK_CONTEST = {
     kickChase: 0.03,
   },
   grubber: {
+    /** Defence wins the in-goal race: drop-out (1) or the former 20 m tap (0). */
+    forceDropOut: 1,
     /** In the in-goal, the nearest attacker and defender race for it if the attacker is within this. */
     raceM: 14,
     /** The bounce: either man's arrival is this many seconds early or late, evenly (one draw). */
