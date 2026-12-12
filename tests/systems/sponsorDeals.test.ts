@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, loadCareer, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
@@ -367,7 +367,7 @@ describe('sponsor deals', () => {
     const previous = JSON.parse(raw) as GameState;
     expect(previous.cardWeek!.hand[0]!.offered.kind).toBe('booster');
     localStorage.setItem(slotKey(1), raw);
-    const old = loadSlot(1);
+    const old = loadCareer(1);
     if (old.status !== 'ok') throw Error(JSON.stringify(old));
     expect(old.state).toEqual(asCurrent(previous));
 

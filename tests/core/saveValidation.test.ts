@@ -154,7 +154,7 @@ describe('preservation gates', () => {
     // A round-based career is Classic, so the player's slot list shows the slot empty (#819).
     expect(getSlotSummaries()[0]).toEqual({ slot: 1, status: 'empty' });
     if (result.status === 'ok') expect(result.repairs[0]?.notification).toBe(REPAIR_NOTICE);
-    if (result.status === 'ok') expect(writeSlot(1, result.state)).toBe(true);
+    if (result.status === 'ok') expect(writeSlot(1, result.state, raw)).toBe(true);
     expect(JSON.parse(bytes.get(slotKey(1))!).lineup.captain).toBe(null);
     expect(exportRecoverySaves(1)).toContain(raw);
   });
@@ -213,7 +213,9 @@ it('never runs nested validation during autosave, and refuses externally changed
     expect(boundary).not.toHaveBeenCalled(); expect(current).not.toHaveBeenCalled();
     expect(loadSlot()).toMatchObject({ status: 'ok' });
     expect(boundary).toHaveBeenCalled();
-    save(s); expect(bytes.get(slotKey(1))).toBe(JSON.stringify(s));
+    save(s); expect(bytes.get(slotKey(1))).toBe(changed); // inspection cannot approve B for the old session
+    expect(writeSlot(1, s, changed)).toBe(true); // explicit replacement is scoped to the captured B bytes
+    expect(bytes.get(slotKey(1))).toBe(JSON.stringify(s));
   } finally { off(); }
 });
 
