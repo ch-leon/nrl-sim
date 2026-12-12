@@ -76,7 +76,7 @@ export class PopupLayer {
     text.setAlpha(p.muted ? 0.72 : 1).setVisible(true);
     const main: Live = {
       text, side, slot, born: this.now, ms: p.ms, lift: BASE_LIFT + stacked * 18, clear: null, lines: lines.length,
-      punch: !!p.punch && !reducedMotion(), muted: !!p.muted, save: p.save,
+      punch: !!p.punch && !reducedMotion(), muted: !!p.muted, save: !!p.save,
     };
     this.live.push(main);
     // The trait line is a second text so it can carry its own colour.
