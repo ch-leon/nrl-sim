@@ -24,6 +24,7 @@ import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
+import { skipFromPill } from './e2e-webkit/common.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -34,7 +35,7 @@ const DIST = join(process.env.E2E_OUT ?? 'e2e-output', 'dist-analytics');
 const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
 const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
-const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'app_build', 'platform', 'app_env']);
+const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'fixture_type', 'time_to_kickoff', 'finish_method', 'app_build', 'platform', 'app_env']);
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  ✗ ${m}`); };
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -78,7 +79,7 @@ async function open(browser, { blockHost = false, blockChunk = false } = {}) {
   // This one run reads as a person's browser (see the top of this file): not under
   // automation, and (Chromium) not HeadlessChrome, which PostHog's own bot filter drops.
   const ctx = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
+    viewport: { width: 1280, height: 720 }, hasTouch: true,
     ...(WEBKIT ? {} : { userAgent: CHROME_UA }),
   });
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
@@ -155,11 +156,28 @@ async function main() {
       await page.click('.nrl-nav [data-screen="squad"]');
       for (let i = 0; i < 40 && !(seen.events.some((e) => e.event === 'tab_viewed') && seen.events.some((e) => e.event === 'career_started')); i++) await wait(500);
       if (seen.chunk !== 1) fail(`SDK chunk fetched ${seen.chunk} times after the title`); else ok('SDK chunk fetched once, after the title');
+      await page.click('.nrl-nav [data-screen="club"]');
+      await page.click('.nrl-dock [data-hud="advance"]');
+      const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
+      const match = page.locator('.nrl-mo-controls [data-skip-pill]');
+      for (let i = 0; i < 5; i++) {
+        await match.or(prompts).first().waitFor({ timeout: 30_000 });
+        if (await match.isVisible()) break;
+        await prompts.first().click();
+      }
+      await skipFromPill(page);
+      await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 });
+      for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'match_finished'); i++) await wait(500);
+      const kickoff = seen.events.filter(e => e.event === 'first_kickoff');
+      const finished = seen.events.filter(e => e.event === 'match_finished');
+      if (kickoff.length !== 1 || kickoff[0].properties.fixture_type !== 'trial') fail('first trial did not count once');
+      if (finished.length !== 1 || finished[0].properties.finish_method !== 'skip_to_full_time') fail('Skip did not count one skipped result');
+      else ok('Play Week and Skip record one trial start and its actual finish method');
       const names = seen.events.map((e) => e.event);
       for (const want of ['career_started', 'tab_viewed']) {
         if (names.includes(want)) ok(`${want} sent to ${EU}`); else fail(`${want} not sent (saw: ${names.join(', ') || 'nothing'})`);
       }
-      const extra = names.filter((n) => !['career_started', 'tab_viewed', '$exception'].includes(n));
+      const extra = names.filter((n) => !['career_started', 'first_kickoff', 'match_finished', 'tab_viewed', '$exception'].includes(n));
       if (extra.length) fail(`events that are not on the list: ${extra.join(', ')}`); else ok('no events beyond curated events and $exception');
       const exceptions = seen.events.filter((e) => e.event === '$exception');
       if (exceptions.length !== 2) fail(`expected 2 queued exceptions, saw ${exceptions.length}`);
@@ -204,6 +222,7 @@ async function main() {
       await wait(5000);
       if (seen.posthog.length) fail('DNT sent requests'); else ok('DNT sends no curated events or exceptions');
       if ((await phStorage(page)).length) fail('DNT left PostHog storage');
+      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-coach-milestones-')))) fail('DNT wrote a coach milestone');
       await ctx.close();
     }
 
