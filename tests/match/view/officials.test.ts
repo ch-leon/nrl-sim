@@ -75,6 +75,10 @@ describe('the referee (#642)', () => {
           const q = a.players.find((r) => r.side === p.side && r.slot === p.slot)!;
           return Math.hypot(p.x - q.x, p.y - q.y) > 4;
         }).length;
+        // bindScrum also places a lone late arrival when formation times out
+        // (seed 52, tick 746). Only the transition onto the marks is a cut.
+        if (placed > 0 && b.phase?.kind === 'scrum' && b.players.some(p => p.pose === 'scrumBind')
+          && !a.players.some(p => p.pose === 'scrumBind')) continue;
         if (placed < 6) worst = step;
       }
     }

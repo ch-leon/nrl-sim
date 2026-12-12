@@ -127,8 +127,8 @@ describe('tracked counter measurements', () => {
     expect(first.pointsShare!.se).toBe(0);
   });
   it('opts into matrix and per-side tables, leaving the legacy report unchanged', () => {
-    // Seed 3: a one-minute draw (seed 2 before the weighted receiver, #649).
-    const result = measureCell(cellsOf(plan({}))[0]!, 1, 1, 3);
+    // Seed 3 is a one-minute draw on revision 33. Keep that draw for the matrix formatting check.
+    const result = measureCell(cellsOf({ ...plan({}), base: BEFORE_RUNNING_LINES })[0]!, 1, 1, 3);
     const input = { plan: plan({}), meta: {}, results: [result] };
     const legacy = reportMarkdown(input);
     const { pointsShare: _share, trackedCounts: _tracked, opponentCounts: _opponent, ...old } = result;
