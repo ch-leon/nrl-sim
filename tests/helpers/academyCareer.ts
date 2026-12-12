@@ -4,7 +4,7 @@ import { competitionLadder, fixtureBridge, recoverUnfinishableCompetitions } fro
 import { currentDivision, prepareDivisionFinals } from '../../src/systems/divisionCareer';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 
-export function academySeasonFixture(state: GameState, reachesFinals = true, secondJuniorStarts = 6, leaveFinalsScheduled = false): GameState {
+export function academySeasonFixture(state: GameState, reachesFinals = true, secondJuniorStarts = 6, leaveFinalsScheduled: boolean | 'semi-final' = false): GameState {
   let next = recoverUnfinishableCompetitions(structuredClone(state));
   const finalsSlots = next.competitions!.instances.find(i => i.definition.format.kind === 'league')!
     .definition.stages.find(stage => stage.kind === 'knockout')!.slotIds!;
@@ -43,7 +43,7 @@ export function academySeasonFixture(state: GameState, reachesFinals = true, sec
     next.week = finalsSlots[round - 1]!;
     calendar.elapsedIntervals = next.week - 1;
     next = prepareDivisionFinals(next);
-    if (round === 2 && leaveFinalsScheduled) break;
+    if (leaveFinalsScheduled === 'semi-final' || (round === 2 && leaveFinalsScheduled)) break;
     for (const instance of next.competitions!.instances) {
       if (instance.definition.format.kind !== 'league') continue;
       const fixtures = instance.fixtures.filter(f => f.stageId === 'finals' && f.round === round);

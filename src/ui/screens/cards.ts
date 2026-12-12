@@ -1,4 +1,5 @@
 import { getActiveSlot } from '../../core/save';
+import { clearRecruitMemories, memoryTrial } from '../../core/rogueliteMemories';
 import { BOARD } from '../../config';
 import { bus } from '../../core/events';
 import { getState, type CardHistoryEntry, type GameState } from '../../core/state';
@@ -165,7 +166,10 @@ export function openInPlaySheet(): HTMLElement | null {
   let problem = '';
 
   const render = (): void => {
-    if (!currentSession()) return;
+    if (!currentSession()) {
+      content.querySelector('[data-memory-tools]')?.remove();
+      return;
+    }
     const state = getState();
     const cw = state.cardWeek;
     if (!cw) return;
@@ -298,6 +302,28 @@ export function openInPlaySheet(): HTMLElement | null {
     const history = el('details', { class: 'nrl-in-play-panel' }, el('summary', { text: 'History' }),
       cw.history.length ? el('ul', {}, ...[...cw.history].reverse().map(entry => el('li', { text: historyLine(state, entry) })))
         : el('p', { text: 'No card activity yet.' }));
+    if (memoryTrial(state)) {
+      let armed = false;
+      const feedback = el('p', { attrs: { role: 'status' } });
+      const clear = button('Clear recruit memories', () => {
+        if (!currentSession() || state !== getState()) return;
+        if (!armed) {
+          armed = true;
+          clear.textContent = 'Clear memories from all careers?';
+          return;
+        }
+        if (clearRecruitMemories(state)) {
+          render();
+          const notice = content.querySelector('[data-memory-status]');
+          if (notice) notice.textContent = 'Recruit memories cleared on this device.';
+        } else feedback.textContent = 'Could not clear recruit memories. Check device storage.';
+      }, { class: 'nrl-btn-outline' });
+      feedback.setAttribute('data-memory-status', '');
+      clear.setAttribute('data-clear-recruit-memories', '');
+      history.append(el('div', { attrs: { 'data-memory-tools': '' } },
+        el('p', { text: 'This trial remembers League final starters on this device. Clearing leaves saves and cards alone.' }),
+        clear, feedback));
+    }
     history.open = historyOpen;
     history.addEventListener('toggle', () => { historyOpen = history.open; });
     content.append(left, el('aside', { class: 'nrl-in-play-side' },

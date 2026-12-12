@@ -178,6 +178,7 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
     facts.push(hasPlayerFrame ? [wage] : [player.name, POSITION_SHORT[player.position], String(player.rating), wage]);
   }
   if (detail) facts.push([detail]);
+  if (face.recruitMemory) facts.push([face.recruitMemory]);
   for (const { text, tone } of faceLines(face)) {
     facts.push([tone === 'pos' || tone === 'neg'
       ? { kind: 'pill', text, tone: tone === 'pos' ? 'positive' : 'caution' }
