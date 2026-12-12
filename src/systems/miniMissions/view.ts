@@ -133,12 +133,13 @@ function selections(s: GameState, participants: MiniMissionPerson[], plan: Instr
   });
   const subject = people.find(p => p.id === plan.subjectId);
   const target = plan.spot?.kind === 'starter' ? plan.spot.slot : undefined;
-  const occupant = target === undefined ? undefined : s.squad.find(p => p.id === selection?.starters[target]);
+  const occupant = target === undefined ? undefined : selection?.squad.find(p => p.id === selection.starters[target]);
+  const projected = selection?.squad.find(p => p.id === subject?.id);
   const role = target !== undefined ? LINEUP_SLOTS[target] : undefined;
-  const comparison = subject?.player && role && occupant && occupant.id !== subject.id
-    ? `${subject.name} ${effectiveRating(subject.player, role)} v ${occupant.name} ${effectiveRating(occupant, role)} at ${slotName(target!)}`
+  const comparison = projected && role && occupant && occupant.id !== projected.id
+    ? `${projected.name} ${effectiveRating(projected, role)} v ${occupant.name} ${effectiveRating(occupant, role)} at ${slotName(target!)}`
     : null;
-  return { people, subject, comparison };
+  return { people, subject, comparison, occupantId:occupant?.id };
 }
 
 export function miniMissionView(s: GameState, run: MiniMissionProgress) {
@@ -154,7 +155,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
     : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Review the player’s choice' }
     : { next:run.reason };
-  const {people, subject, comparison} = selections(s, participants, plan, selection);
+  const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'
     : selection?.final ? 'Final chance' : selection && selection.projected > earned ? 'Ready' : 'Needs a change';
   const start = (t.season === s.season ? s.competitions?.leagueCareer?.accepted : s.history.find(h => h.season === t.season)?.league)?.startInterval ?? 0;
@@ -168,7 +169,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
   return { run, title, goal:miniMissionGoal(t,participants), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
-    people, subject, comparison, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
+    people, subject, comparison, occupantId, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
     selectionKey:selection && [selection.starters, selection.bench, selection.captain],
     lostValue:selection?.irreversible ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, absent:!!selection?.absent, irreversible:!!selection?.irreversible,

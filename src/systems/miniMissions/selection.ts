@@ -7,7 +7,7 @@ import { kickerAndCaptain } from '../../match/league/sheets';
 import { getCurrentFixture } from '../fixtures';
 import { isSelectable, LINEUP_SLOTS, resolveLineup, statsAt } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
-import { injuryRecoveryPerWeek, injuryTick, lessonXp } from '../training';
+import { lessonXp, recoveredSquad, trainedSquad } from '../training';
 import { weeklyRecovery } from '../weeklyFatigue';
 import { commitmentMatches, miniMissionFixtureFact, miniMissionTickFact } from './facts';
 import { requiredMiniMissionPeople } from './participants';
@@ -24,11 +24,9 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const today = dates[0]?.week === s.week ? dates[0] : undefined;
   const slot = elapsedInterval(s);
   const away = new Set(reservations.filter(r => reservationCovers(r, s.week)).map(r => r.playerId));
-  const recovery = injuryRecoveryPerWeek(s.facilities);
-  const squad = unit === 'league' ? s.squad.map(p => {
-    if (!p.injuredWeeks) return p;
-    return { ...p, injuredWeeks:injuryTick(s,p,recovery).injuredWeeks };
-  }) : s.squad;
+  // Automatic point spending and veteran decline can change the order of
+  // the injury replacements. Resolve the team after both pre-match ticks.
+  const squad = unit === 'league' ? recoveredSquad(s,trainedSquad(s,away)).squad : s.squad;
   const returning = today?.fixtureId ? squad.filter((p,i) =>
     s.squad[i].injuredWeeks > 0 && !p.junior && !p.departed && isSelectable(p,away)) : [];
   const fixture = returning.length ? getCurrentFixture(s,s.clubId) : undefined;
@@ -70,7 +68,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const miss = !paused && next.won === won;
   const final = miniMissionLastChance(run, dates.length);
   return {
-    dates, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
+    dates, squad, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
     blocked: paused ? blocked() : null, absent: !!missing, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),

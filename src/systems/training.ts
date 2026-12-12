@@ -280,16 +280,22 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
   return recordLeagueMiniMissionTick(s, fact) ? pupil.id : undefined;
 }
 
-/** Weekly hook (10), before injury recovery (20). */
-export function applyTraining(state: GameState): GameState {
-  const away = awayPlayerIds(state);
-  const pupilId = lessonPupil(state, away);
+// The pre-match forecast uses the same training as the live hook. Only the
+// live interval can record a lesson and replace a pupil's weekly award.
+export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilId?: string): Player[] {
   const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', spendsPointsMyself(state), {
+  const facilities = xpBonusFacilities(state);
+  const manual = spendsPointsMyself(state);
+  return state.squad.map(p => trainWeek(p, facilities, state.training?.focus ?? 'balanced', manual, {
     skipXp: away.has(p.id) || p.id === pupilId,
     xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
   }));
-  setState({ squad });
+}
+
+/** Weekly hook (10), before injury recovery (20). */
+export function applyTraining(state: GameState): GameState {
+  const away = awayPlayerIds(state);
+  setState({ squad:trainedSquad(state, away, lessonPupil(state,away)) });
   return getState();
 }
 
@@ -317,19 +323,22 @@ export function injuryTick(state: GameState, p: Player, recovery: number) {
   return { injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)), tape };
 }
 
-export function applyInjuries(state: GameState): GameState {
-  const recovery = injuryRecoveryPerWeek(state.facilities);
-
-  let changed = false;
+export function recoveredSquad(state: GameState, players = state.squad) {
   const gearNews: string[] = [];
-  const squad = state.squad.map((p) => {
+  if (!players.some(p => p.injuredWeeks > 0)) return { squad:players, gearNews };
+  const recovery = injuryRecoveryPerWeek(state.facilities);
+  const squad = players.map((p) => {
     if (p.injuredWeeks <= 0) return p;
-    changed = true;
     const { injuredWeeks, tape } = injuryTick(state, p, recovery);
     if (tape && p.injuredWeeks > recovery) gearNews.push(`${tape.name} got ${p.name} a week back.`);
     return { ...p, injuredWeeks };
   });
-  if (changed) setState({ squad });
+  return { squad, gearNews };
+}
+
+export function applyInjuries(state: GameState): GameState {
+  const { squad, gearNews } = recoveredSquad(state);
+  if (squad !== state.squad) setState({ squad });
   if (getState().squad === squad) {
     for (const text of gearNews) bus.emit('ui:notify', { text, kind: 'info', from: 'coach' });
   }

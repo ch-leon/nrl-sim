@@ -7,9 +7,10 @@ import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
 import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
 import { challengeEntryPreview, currentIndividualChallenge } from '../../src/systems/individualChallenges';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
+import { signingFee } from '../../src/systems/freeagency';
 import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { effectiveRating } from '../../src/systems/lineup';
+import { commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionBooking } from '../../src/systems/miniMissions/settle';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
@@ -320,4 +321,34 @@ describe('development receipts before a discovery', () => {
       expect(migrateState({...s,miniMissions:{...s.miniMissions,discoveries:bad}}).ok).toBe(false);
     }
   });
+});
+
+
+it('forecasts automatic spending before two injury replacements compete for the required start', async () => {
+  await draw();
+  accept();
+  playSlot();
+  playSlot();
+  const s = getState();
+  const seller = s.league.clubs.find(c => c.id === 'rival-mariners')!;
+  const lenny = seller.squad!.find(p => p.name === 'Lenny Scrumworth')!;
+  const sale = transferBetweenClubs(s,seller.id,s.clubId,lenny.id,signingFee(s,lenny));
+  if (!sale.ok) throw Error(sale.message);
+  setState(sale.state);
+  commitLineup(placeAt(getState().lineup,{kind:'bench',index:1},lenny.id));
+  const injured = [getState().lineup.starters[6],getState().lineup.starters[8]];
+  setState({squad:getState().squad.map(p => injured.includes(p.id) ? {...p,injuredWeeks:3} : p)});
+  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  setSpendPointsMyself(false);
+  const before = clone(getState());
+  expect(migrateState(before).ok).toBe(true);
+  expect(ezra().unspentPoints).toBe(3);
+  expect(active()).toMatchObject({subject:{position:'hooker'},projected:0,irreversible:true});
+  expect(miniMissionRisk(getState(),false)?.text).toMatch(/Ezra Goalby.*hooker.*ends/i);
+  expect(getState()).toEqual(before);
+  playSlot();
+  const saved = reload();
+  expect(saved.miniMissions.sheets[1].starters[6]).toBe(ezra().id);
+  expect(saved.miniMissions.sheets[1].starters[8]).toBe(lenny.id);
+  expect(saved.miniMissions.results[0]).toMatchObject({phase:'ended',won:0,used:2});
 });

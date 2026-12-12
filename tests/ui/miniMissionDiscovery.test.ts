@@ -209,3 +209,20 @@ it('does not release a match already in progress through either warning action',
   expect(play).not.toHaveBeenCalled();
   expect(q('[data-mini-edit]')).toBeNull();
 });
+
+
+it.each(['other','youngster'] as const)('quotes the current selection after a pre-offer swap (%s)', async which => {
+  const s = await draw();
+  const harley = s.squad.find(p => p.name === 'Harley Fonoti')!;
+  start(which === 'other' ? harley.id : ezra().id);
+  openDecisions();
+  q('[data-mini-offer]')!.click();
+  await vi.waitFor(() => expect(q('[data-mini-sacrifice]')).toBeTruthy());
+  const cost = q('[data-mini-sacrifice]')!.words();
+  if (which === 'other') {
+    expect(cost).toContain('Harley Fonoti 32');
+    expect(cost).toContain('Ezra Goalby 35');
+  } else expect(cost).toMatch(/Ezra Goalby.*already starting.*second-row/i);
+  expect(cost).not.toContain('Cash Trylingham');
+  expect(q('[data-mini-preview]')!.words()).toMatch(/Regular.*Cash Trylingham 42/i);
+});

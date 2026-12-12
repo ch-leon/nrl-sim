@@ -103,9 +103,14 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
       if (terms.kind === 'unhappyTalk' && terms.slot !== undefined) {
         const [kid,starter] = preview.people;
-        const role = LINEUP_SLOTS[terms.slot];
-        const comparison = `${starter.before.name} ${starter.ratings[terms.slot]} → ${kid.before.name} ${kid.ratings[terms.slot]} at ${role}`;
+        const slot = view.spot?.kind === 'starter' ? view.spot.slot : terms.slot;
+        const comparison = view.comparison ?? (view.occupantId === kid.before.id
+          ? `${kid.before.name} is already starting at ${view.subject!.position}.`
+          : `${kid.before.name} can fill the open ${LINEUP_SLOTS[slot]} spot.`);
         termsPanel.prepend(el('strong',{text:comparison,attrs:{'data-mini-sacrifice':''}}));
+        if (view.occupantId !== starter.before.id || slot !== terms.slot)
+          termsPanel.append(el('p',{text:`Regular at ${LINEUP_SLOTS[terms.slot]} · ${starter.before.name} ${starter.ratings[terms.slot]}`}));
+
         details.append(el('p',{class:'nrl-mini-reward',text:view.reward!}),
           el('p',{text:preview.dates.length === 3 ? 'No cash cost. Only three games left. He must start them all.'
             : 'No cash cost. A second missed start ends it. Injuries pause the count.'}),
