@@ -660,7 +660,7 @@ export class MatchScene extends Phaser.Scene {
       setFullTimeExit(() => this.exitToGrounds());
       // A phone may kill the app in the background: keep where the match is (#73).
       document.addEventListener('visibilitychange', this.onHidden);
-      window.addEventListener('pagehide', this.onHidden);
+      window.addEventListener('pagehide', this.onHidden, true);
     }
   }
 
@@ -1905,7 +1905,7 @@ export class MatchScene extends Phaser.Scene {
   private teardown(): void {
     this.buildToken++;
     document.removeEventListener('visibilitychange', this.onHidden);
-    window.removeEventListener('pagehide', this.onHidden);
+    window.removeEventListener('pagehide', this.onHidden, true);
     this.scale.off('resize', this.onResize);
     if (this.built) this.camController.destroy();
     bus.off('match:finished', this.onFinished);

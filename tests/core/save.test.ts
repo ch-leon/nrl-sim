@@ -3,12 +3,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   save, load, clearSave, hasSave, enableAutosave, writeSlot,
   SAVE_KEY, CORRUPT_KEY, __setStorage, slotKey, setActiveSlot, getSlotSummaries, deleteSlot,
-  migrateState, exportSave, importSave, importIntoSlot, MIGRATIONS,
+  migrateState, exportSave, importSave, importIntoSlot, MIGRATIONS, loadCareer,
   type StorageLike,
 } from '../../src/core/save';
 import { showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
+import { installLocks } from '../helpers/writerLocks';
+import { acquireSlotWriterSession } from '../../src/core/storage/writerSession';
 
 function classicCareer(name: string, seed: number): GameState {
   const state = createNewGame(name, seed);
@@ -493,6 +495,19 @@ describe('load: legacy and future saves', () => {
     expect(storage.map.get(slotKey(1))).toBe(raw);
     expect(storage.map.has(SAVE_KEY)).toBe(false);
     expect(load()).toEqual({ ...s, version: SAVE_VERSION });
+  });
+
+  it('leaves legacy bytes during unlocked title inspection and promotes them on locked Continue', async () => {
+    const raw = JSON.stringify(await leagueSlotState('Locked legacy'));
+    storage.map.set(SAVE_KEY, raw);
+    installLocks();
+    expect(getSlotSummaries()[0]).toMatchObject({ status: 'ok', clubName: 'Locked legacy' });
+    expect(storage.map.get(SAVE_KEY)).toBe(raw);
+    expect(storage.map.has(slotKey(1))).toBe(false);
+    expect(await acquireSlotWriterSession(1, null)).toBe('acquired');
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Locked legacy' } });
+    expect(storage.map.get(slotKey(1))).toBe(raw);
+    expect(storage.map.has(SAVE_KEY)).toBe(false);
   });
 
   it('adds the ladder place the caller reads, and leaves it off at 0 or when the read throws (SuperCOOKED 11)', async () => {

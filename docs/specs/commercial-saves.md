@@ -62,9 +62,32 @@ truncated or unreadable career readbacks continue through the existing restorati
 path.
 
 This remains a synchronous best-effort transaction. Web Storage has no compare-and-swap
-across tabs, so it cannot guarantee safety if another writer changes keys in the gap
-between ownership checks and writes. Full cross-tab coordination needs a separate
-journal or writer-coordination change.
+across tabs, so its byte checks alone cannot exclude another writer between checks.
+
+### Same-slot browser coordination (#1256)
+
+When a career is open in another tab, the title card explains how to retry.
+The other slots remain available. Close the first tab and try again to read
+the latest saved career and its parked match.
+
+On browsers with Web Locks, the game takes an exclusive lock for the career
+namespace and slot before loading or creating a career. It holds the lock for
+the session. Starting setup, importing and confirming deletion each use a short
+lock. Import checks that the chosen slot is still empty after acquiring it.
+Title inspection leaves legacy and recovery writes to the locked load. Existing
+byte checks, recovery copies and verified rollback still apply.
+
+Both tabs must run the updated game in the same storage partition. Older
+clients and browsers without Web Locks retain the previous byte checks and can
+still race. The browser releases a closed tab's lock, including after a crash.
+A crash between writes can still interrupt a multi-key save. The iOS native
+mirror copies accepted local writes asynchronously, one key at a time. These
+locks cannot coordinate separate native processes.
+
+On a trusted `pagehide` the active match saves first. Autosave then saves any
+changed career, flushes pending metadata and releases the lock synchronously.
+A page restored from the back-forward cache reloads before resuming. Switching
+to a different tab alone keeps ownership.
 
 ## Native mirror (iOS app only) — docs/specs/ios.md Phase 2
 iOS may clear a web view's storage, so in the iOS app every save key also has a native

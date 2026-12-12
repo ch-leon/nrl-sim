@@ -30,6 +30,8 @@ import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
+import { careerNamespace } from '../core/storage/local';
+import { withSlotWriter } from '../core/storage/writerSession';
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -1162,13 +1164,20 @@ function renderRetiredSaves(section: HTMLElement, onDelete?: () => void): void {
       actions.replaceChildren(button('Export', () => downloadRetiredClassicSave(archive), outline),
         button('Delete', () => {
           actions.replaceChildren(button('Delete permanently', () => {
-            if (deleteRetiredClassicSave(archive)) {
-              renderRetiredSaves(section, onDelete);
-              onDelete?.();
-            } else {
+            void withSlotWriter(archive.slot, careerNamespace(), () => deleteRetiredClassicSave(archive)).then((lease) => {
+              if (lease.status === 'acquired' || lease.status === 'unsupported') {
+                if (lease.value) {
+                  renderRetiredSaves(section, onDelete);
+                  onDelete?.();
+                  return;
+                }
+              } else if (lease.status === 'busy') {
+                status.textContent = 'This slot is open in another tab. Close the other tab, then retry.';
+                return;
+              }
               showActions();
               status.textContent = 'Could not delete this save. Try again.';
-            }
+            });
           }, outline), button('Cancel', showActions, outline));
         }, outline));
     };
