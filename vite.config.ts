@@ -90,6 +90,27 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
+    // Vite normally bundles workers separately. On the web, emit this one in
+    // the page's graph so Rollup shares the simulation and hashes its URL.
+    // Dev and the obfuscated native build keep Vite's standard worker URL.
+    !native && {
+      name: 'nrl-shared-match-worker',
+      apply: 'build',
+      enforce: 'pre',
+      resolveId(source, importer) {
+        if (source === './matchWorker.ts?worker&url' && importer?.endsWith('/src/systems/matchJobs.ts')) {
+          return '\0nrl-match-worker-url';
+        }
+      },
+      load(id) {
+        if (id !== '\0nrl-match-worker-url') return;
+        const ref = this.emitFile({
+          type: 'chunk', name: 'matchWorker',
+          id: fileURLToPath(new URL('./src/systems/matchWorker.ts', import.meta.url)),
+        });
+        return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+      },
+    },
     {
       name: 'nrl-phaser-flags',
       apply: 'build',

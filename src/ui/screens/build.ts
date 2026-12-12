@@ -16,6 +16,7 @@
 
 import { el, button, openModal, closeModal, closeScreen, openScreen, screenHead, segmented, ensureStyles, guardDoubleTap } from '../dom';
 import {
+  CURRENCY_LABEL,
   FACILITY_CATALOG,
   LEVEL_MULT,
   SPECIAL_MAGNITUDE,
@@ -45,7 +46,7 @@ import { openCoachCallsScreen } from './coachCalls';
 import { drillDef, drillsFor } from '../../data/drills';
 import { openDrillsScreen } from './drills';
 import { clubLoopOn } from '../../systems/clubLoop';
-import { CURRENCY_LABEL, drillClub, drillPriceView } from '../../systems/drills';
+import { drillClub, drillPriceView } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
 import { SIGN_SPACES } from '../../data/sponsors';

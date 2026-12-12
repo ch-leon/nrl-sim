@@ -12,7 +12,7 @@ import { bus } from '../../core/events';
 import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
-import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
+import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { gearDef, type GearId } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
@@ -29,7 +29,6 @@ import {
 } from '../../systems/missions';
 import { sponsorStepsPreview } from '../../systems/sponsors';
 import { fmtSupporters } from '../../systems/supporters';
-import { CURRENCY_LABEL } from '../../systems/drills';
 import { clubReservations } from '../../systems/playerAvailability';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';

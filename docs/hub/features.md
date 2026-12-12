@@ -79,6 +79,8 @@ What's in the game, with the PR that added each.
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
 
+- **Smaller web download.** Background matches, Skip and try replays share the game's match engine, including when playing offline. [#1265](https://github.com/ch-leon/nrl-sim/issues/1265)
+
 - **Club decisions.** The offside replay has a one-fixture suspension risk, and karaoke gives
   the player who went out a News payoff. Camps and mentoring award training XP. The star
   asks for a cash bonus, and rival offers show the inherited contract and lineup fit. Paid
