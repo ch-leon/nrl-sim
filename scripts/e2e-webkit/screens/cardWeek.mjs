@@ -413,13 +413,27 @@ async function checkBoosterCard(page, out) {
   await fits(handTarget, true);
   await handTarget.tap();
   await page.locator('[data-card-confirm]').tap();
+  const stamp = page.locator('.nrl-card-motion-stamp').filter({ hasText: effect });
+  assert.equal(await stamp.textContent(), effect);
   await page.locator(`${HAND} .nrl-screen-x`).tap();
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
   await fits(label, false);
-  assert.ok((await page.locator(`[data-player-open="${id}"]`).getAttribute('aria-label')).includes(effect));
+  const player = page.locator(`[data-player-open="${id}"]`);
+  assert.ok((await player.getAttribute('aria-label')).includes(effect));
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });
+
+  await openNav(page, 'club');
+  await page.evaluate(id => { window.__nrlState().squad.find(p => p.id === id).suspendedWeeks = 1; }, id);
+  await openNav(page, 'lineup');
+  const unavailable = await label.textContent();
+  assert.match(unavailable, /^Speed booster · unavailable for .+ v .+$/);
+  const spoken = await player.getAttribute('aria-label');
+  assert.ok(spoken.includes(unavailable));
+  assert.doesNotMatch(spoken, /Next match\./);
+  assert.doesNotMatch(await label.evaluate(node => getComputedStyle(node, '::before').content), /Next match/);
+  await page.evaluate(id => { window.__nrlState().squad.find(p => p.id === id).suspendedWeeks = 0; }, id);
   log('ok Booster pick, hand, target rows and Lineup at both phone sizes at Larger text');
 }
 

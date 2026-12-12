@@ -56,8 +56,9 @@ export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box:
   return holder;
 }
 
-function playOverlay(layer: HTMLElement, animations: Animation[]): Playback {
+function playOverlay(layer: HTMLElement, animations: Animation[], onStop?: () => void): Playback {
   const skip = (): void => {
+    onStop?.();
     for (const animation of animations) animation.cancel();
     layer.remove();
   };
@@ -72,6 +73,7 @@ function flash(layer: HTMLElement, box: DOMRect, name: string, delay: number, du
 }
 
 function deckOffset(box: DOMRect): string {
+  // The width difference is the vertical scrollbar. Allow more padding for unusually wide scrollbars.
   const pad = Math.max(12, (innerWidth - document.documentElement.clientWidth) / 2);
   return `translate(${Math.max(0, innerWidth - pad - box.right)}px, ${-box.top}px) rotate(14deg)`;
 }
@@ -85,6 +87,7 @@ export function revealCards(
   const view = viewport.getBoundingClientRect();
   layer.style.setProperty('--card-motion-top', `${Math.max(0, view.top)}px`);
   layer.style.setProperty('--card-motion-bottom', `${Math.max(0, innerHeight - view.bottom)}px`);
+  const focusListeners = new AbortController();
   const animations: Animation[] = [];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const [index, { face, gold, staff }] of cards.entries()) {
@@ -105,6 +108,10 @@ export function revealCards(
       { duration, fill: 'backwards' });
     visibility.id = 'card-reveal-visibility';
     animations.push(visibility);
+    // Focusing a face ends its reveal. The heading and other controls can take focus during the deal.
+    face.addEventListener('focus', () => {
+      if (visibility.playState !== 'finished') playback.skip();
+    }, { signal: focusListeners.signal });
     if (mode !== 'turn') {
       animations.push(animateCardUi(back, 'card-deal', [{ transform: deckOffset(box), opacity: 0 }, { transform: 'none', opacity: 1 }],
         motion.deal, { delay, fill: 'backwards' }));
@@ -151,7 +158,8 @@ export function revealCards(
       );
     }
   }
-  return playOverlay(layer, animations);
+  const playback = playOverlay(layer, animations, () => focusListeners.abort());
+  return playback;
 }
 
 function travel(from: DOMRect, to: DOMRect, scale: number, lift = 0): string {
@@ -264,6 +272,7 @@ export function fatigueBarMotion(fill: HTMLElement, before: number, after: numbe
 }
 
 interface FatigueChange { name: string; before: number; after: number }
+const RECOVERY_ROWS_PER_LANE = 3;
 
 /** Draw the real recovery values even when the coach plays the card away from Squad. */
 export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[], ice: boolean): void {
@@ -281,7 +290,10 @@ export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[],
     grid.append(lane);
     const delay = ice ? index * motion.laneGap : 0;
     const duration = ice ? motion.wash : motion.recovery;
-    for (const player of players) {
+    // This receipt clears by itself. Show the most fatigued players when a lane would need scrolling.
+    const visible = players.length > RECOVERY_ROWS_PER_LANE
+      ? [...players].sort((a, b) => b.before - a.before).slice(0, RECOVERY_ROWS_PER_LANE) : players;
+    for (const player of visible) {
       const fill = el('span', { attrs: { style: `width:${100 * player.after / WEEKLY_FATIGUE.MAX}%` } });
       lane.append(el('div', { class: 'nrl-card-motion-fatigue-player' },
         el('span', { text: player.name }), el('span', { text: String(player.after) }),

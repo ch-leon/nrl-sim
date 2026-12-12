@@ -216,6 +216,8 @@ What's in the game, with the PR that added each.
 
 - **80m field by default.** Matches are played on an 80m field (it was 100m). Developer settings › Experiments still offers 100m and 60m; a browser that had chosen 80m or 60m keeps it. No balance numbers changed.
 - **Recruit.** Switch between the Shortlist and All free agents above the list. Position filters keep the current view, and Recruit shows when the Scout Office opens in Build. [PR #1091](https://github.com/ch-leon/nrl-sim/pull/1091)
+- **Card Week keyboard and recovery.** Focusing a card finishes the reveal, recovery shows up to three players per pitch lane, and booster labels state the fixture once. [#1139](https://github.com/ch-leon/nrl-sim/issues/1139)
+
 - **Card Week motion.** Cards deal, turn and move into the hand or onto a player. Upgrades, staff cards and fatigue recovery get their own effects. Tap to skip a reveal. Reduced motion uses fades. [PR #1138](https://github.com/ch-leon/nrl-sim/pull/1138)
 - **Card Week.** Pick a player on the Squad pitch and check the effect before playing a card. Review a recruit’s fee, contract and lineup spot before signing, and see each player’s fatigue cost before a Cup tie. [PR #1136](https://github.com/ch-leon/nrl-sim/pull/1136)
 
