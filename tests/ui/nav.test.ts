@@ -226,7 +226,7 @@ describe('the dock at every text size (#344)', () => {
 import { beforeEach, afterEach, vi } from 'vitest';
 import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
-import { bus } from '../../src/core/events';
+import { bus, type Events } from '../../src/core/events';
 import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen } from '../../src/ui/dom';
 
 // #607: the dock never moves. A closed tab holds ▴'s room; the open tab's label carries the ▴ itself.
@@ -244,6 +244,21 @@ describe('the tabs stay put when one opens (#607)', () => {
     body.querySelector('[data-screen="club"]')!.click();
     expect(nav.generation()).toBeGreaterThan(office);
     nav.destroy();
+  });
+
+  it('invalidates a pending screen on kickoff or a bye even with no screen or dialog open', () => {
+    const nav = createNav();
+    const before = nav.generation();
+    bus.emit('match:started', {} as Events['match:started']);
+    const kickoff = nav.generation();
+    expect(kickoff).toBeGreaterThan(before);
+    bus.emit('week:advanced', { week: 8, season: 1 });
+    const bye = nav.generation();
+    expect(bye).toBeGreaterThan(kickoff);
+    nav.destroy();
+    bus.emit('week:advanced', { week: 9, season: 1 });
+    bus.emit('match:started', {} as Events['match:started']);
+    expect(nav.generation()).toBe(bye);
   });
 
   it('counts dialog open and close transitions as navigation ownership changes', () => {

@@ -478,7 +478,12 @@ export function createNav(opts: NavOptions = {}): Nav {
     setSheet(false);
     mark(key);
   });
-  const offDialog = onDialogChange(() => { generation++; });
+  // Playing or resuming a match and advancing through a bye need not open
+  // a screen or dialog. Both supersede any load started on the old Grounds.
+  const moved = () => { generation++; };
+  const offDialog = onDialogChange(moved);
+  const offKickoff = bus.on('match:started', moved);
+  const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     if (!sheet.hidden) setSheet(false);
@@ -497,6 +502,8 @@ export function createNav(opts: NavOptions = {}): Nav {
     destroy() {
       offScreen();
       offDialog();
+      offKickoff();
+      offWeek();
       tray?.destroy();
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
