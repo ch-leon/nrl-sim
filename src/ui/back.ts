@@ -69,8 +69,15 @@ function installBrowserBack(): void {
     retiring = false;
     reconcile();
   });
-  sync = reconcile;
-  reconcile();
+  // Reloading over a sheet restores its entry before the new title has loaded.
+  // Let WebKit finish that navigation before retiring the orphaned entry.
+  const start = () => {
+    sync = reconcile;
+    reconcile();
+  };
+  if (sentinel() && document.readyState !== 'complete') {
+    window.addEventListener('pageshow', () => setTimeout(start, 0), { once: true });
+  } else start();
 }
 
 export function installBack(): void {
