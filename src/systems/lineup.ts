@@ -82,12 +82,6 @@ export function isSelectable(p: Pick<Player, 'id' | 'injuredWeeks' | 'suspendedW
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const byOverall = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || cmp(a.id, b.id);
 
-/** The best man in `pool` for `slot` by effective rating (then overall, then id, so it is deterministic). */
-function bestFor(pool: readonly Player[], slot: number): Player | undefined {
-  const pos = LINEUP_SLOTS[slot]!;
-  return [...pool].sort((a, b) => effectiveRating(b, pos) - effectiveRating(a, pos) || byOverall(a, b))[0];
-}
-
 /**
  * Today's best side: every fit man is tried in every slot, and the pairings
  * are taken best effective rating first until the nine are filled, so a
@@ -148,9 +142,9 @@ export interface Resolved extends Selection {
 /**
  * The side for today from the saved lineup and the squad as it stands. A
  * starter who is temporarily unavailable is replaced for this match only;
- * one who has left the club is replaced in the saved lineup too. A slot is
- * filled by the best man for it from the bench, then from the rest of the
- * squad. The bench is the coach's men who are fit and not now starting,
+ * one who has left the club is replaced in the saved lineup too. Cover is
+ * picked across all open slots by effective rating, with the coach’s bench
+ * winning ties. The bench is the coach's men who are fit and not now starting,
  * topped up from the rest by overall.
  */
 export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: LineupAvailability): Resolved {
@@ -184,12 +178,22 @@ export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: L
   let cleanBench: string[] = [];
   for (const id of lineup.bench) if (byId.has(id) && !clean.includes(id) && !cleanBench.includes(id)) cleanBench.push(id);
   const benchPool = cleanBench.map((id) => byId.get(id)!).filter(free);
+  // Assign the strongest pairings first, then report fills in slot order.
+  if (empties.length) {
+    const pairs = squad.filter(free).flatMap((p) => empties.map(({ slot }) => ({
+      p, slot, eff: effectiveRating(p, LINEUP_SLOTS[slot]!), onBench: cleanBench.includes(p.id),
+    })));
+    pairs.sort((a, b) => b.eff - a.eff || Number(b.onBench) - Number(a.onBench) || byOverall(a.p, b.p) || a.slot - b.slot);
+    for (const { p, slot } of pairs) {
+      if (starters[slot] !== null || used.has(p.id)) continue;
+      starters[slot] = p;
+      used.add(p.id);
+    }
+  }
   const fills: Fill[] = [];
   for (const e of empties) {
-    const pick = bestFor(benchPool.filter(free), e.slot) ?? bestFor(squad.filter(free), e.slot);
+    const pick = starters[e.slot];
     if (!pick) continue;
-    used.add(pick.id);
-    starters[e.slot] = pick;
     fills.push({ slot: e.slot, position: LINEUP_SLOTS[e.slot]!, player: pick, out: e.out, why: e.why });
     if (e.why === 'gone' || e.why === 'empty') {
       clean[e.slot] = pick.id;

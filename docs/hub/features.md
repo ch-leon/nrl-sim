@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Matchday cover.** Your club and rivals now compare bench players and reserves across all open starting spots. The best rating at the position wins, with bench players winning ties ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
