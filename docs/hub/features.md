@@ -89,6 +89,8 @@ What's in the game, with the PR that added each.
 - **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
+- **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
+
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
 - **Saving in the background.** Switching apps and then closing the page skips a second save if nothing has changed. Any edits between the two events still save. [#1249](https://github.com/ch-leon/nrl-sim/issues/1249)

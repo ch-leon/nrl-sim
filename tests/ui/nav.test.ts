@@ -229,6 +229,24 @@ import { stubDocument, StubNode } from './stubDom';
 import { bus, type Events } from '../../src/core/events';
 import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen } from '../../src/ui/dom';
 
+describe('Club navigation under a required region dialog', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); });
+  afterEach(() => { closeModal(); closeScreen(); vi.unstubAllGlobals(); });
+  it('closes the screen but leaves the decision dialog for the player to answer', () => {
+    const nav = createNav();
+    nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
+    nav.open('squad');
+    const decision = openModal(el('div'), { class: 'nrl-decisions-modal', region: true });
+
+    (document.body as unknown as StubNode).querySelector('[data-nav-home]')!.click();
+
+    expect(activeScreen()).toBeNull();
+    expect(dialogOpen()).toBe(true);
+    expect(decision.isConnected).toBe(true);
+    nav.destroy();
+  });
+});
+
 // #607: the dock never moves. A closed tab holds ▴'s room; the open tab's label carries the ▴ itself.
 describe('the tabs stay put when one opens (#607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
