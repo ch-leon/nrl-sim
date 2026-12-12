@@ -68,11 +68,17 @@ function explore(tab: Tab, body: HTMLElement, week: ReapersWeek, day: number) {
     if (day > 3) body.append(line(week.matchUp));
     if (day === 5) body.append(line(week.drill.play.name + ' · ' + week.drill.when));
   } else {
-    body.append(heading('The playbook'), caption('Coach’s Office  /  Level 3'),
+    body.append(heading('The playbook'));
+    const rehearsed = day === 5 ? week.drill.play : undefined;
+    if (rehearsed) {
+      body.append(el('div', {attrs:{'data-nrl-gf-rehearsed':rehearsed.id}},
+        el('b', {class:'gf-comment', text:rehearsed.name + '  ✓ Rehearsed'}),
+        line(week.drill.when), line(rehearsed.blurb)));
+    }
+    body.append(caption('Coach’s Office  /  Level 3'),
       line(week.calls.map(c => CALL_LABEL[c]).join(' · ')), caption('Attack coach  /  Set plays'));
     for (const play of PLAY_LIST) {
-      body.append(el('div', {}, el('b', {text:play.name + (day === 5 && play.id === week.drill.play.id ? '  ✓ Rehearsed' : '')}),
-        line(play.blurb)));
+      if (play.id !== rehearsed?.id) body.append(el('div', {}, el('b', {text:play.name}), line(play.blurb)));
     }
   }
 }

@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Grand Final Week on a small screen.** See what’s free before starting. The team sheet names your kicker, the trophy sits clear of the score and the new club gets a quiet moment before the first decision. [#1328](https://github.com/ch-leon/nrl-sim/issues/1328) · [Demo](../specs/demo-prologue.md)
+- **Grand Final Week on a small screen.** See what’s free before starting. Friday’s play leads the playbook on Saturday, the trophy sits clear of the score and the new club gets a quiet moment before the first decision. [#1328](https://github.com/ch-leon/nrl-sim/issues/1328) · [Demo](../specs/demo-prologue.md)
 
 - **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
 

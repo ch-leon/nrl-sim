@@ -130,7 +130,10 @@ export async function runGrandFinalWeek(browser) {
       await snap('04-nine');
       await gf('return');
       await gf('playbook');
-      assert.match(await page.locator('.gf-story').innerText(), /✓ Rehearsed/);
+      const rehearsed = page.locator('[data-nrl-gf-rehearsed]');
+      assert.equal(await rehearsed.getAttribute('data-nrl-gf-rehearsed'), option ? 'block-play' : 'second-man');
+      assert.ok(await rehearsed.locator('b').evaluate(title => title.getBoundingClientRect().bottom <
+        document.querySelector('.gf-story').getBoundingClientRect().bottom), 'The chosen play needs a scroll');
       await snap('04-playbook');
       await gf('return');
       await gf('kickoff');
