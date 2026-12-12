@@ -16,6 +16,7 @@ import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { autoPick, LINEUP_SLOTS, resolveLineup } from './lineup';
 import { newStaffMember } from './staff';
 import { ACADEMY_SQUAD, type RogueliteCareer } from '../data/roguelite';
+import { WEEKLY_EMPTY_SLOT, WEEKLY_VERSIONS, weeklyKey, weeklyOpeningId, weeklySeed } from '../data/weeklyChallenge';
 import { LATEST_DECK_VERSION, validDeckVersion } from '../data/rogueliteDeck';
 import { randomName } from '../data/names';
 import { clearLiveMatch } from './liveMatchRecord';
@@ -31,6 +32,8 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   pinnedPlaytest?: boolean;
   /** Replay a released catalogue for the balance harness. Zero is the unversioned control. */
   deckVersionForQA?: number;
+  /** Only the dedicated Local weekly action requests a shared start. */
+  weeklyChallenge?: true;
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
@@ -38,6 +41,15 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
 export interface LeagueCareerDestination { slot: number; expectedOriginal: string | null }
 
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
+  const weekly = options.weeklyChallenge ? { week: weeklyKey(new Date()), openingId: '', ...WEEKLY_VERSIONS } : undefined;
+  if (weekly) {
+    if (!options.roguelite || options.startingClub !== 'local' || options.mickPreset || options.pinnedPlaytest
+      || options.cardWeek || options.pack === 'uk' || options.deckVersionForQA !== undefined || careerNamespace() !== null)
+      throw new Error('Weekly challenges require a new Local Roguelite club.');
+    // Discard every personal setup override before allocating players or drawing.
+    options = { clubName: 'Weekly Wanderers', groundName: 'Weekly Oval', difficulty: 'normal', pack: 'au',
+      roguelite: true, startingClub: 'local', seed: weeklySeed(weekly.week) };
+  }
   const preset = options.roguelite ? options.mickPreset : undefined;
   const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;
   const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
@@ -132,18 +144,19 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     }
     let career = candidate;
     if (options.roguelite) {
-      const pin = !scenario && id === 'au' && options.deckVersionForQA !== 0;
+      const pin = !weekly && !scenario && id === 'au' && options.deckVersionForQA !== 0;
       const deck = pin ? options.deckVersionForQA ?? LATEST_DECK_VERSION : 0;
       if (!validDeckVersion(deck)) throw new Error('Unknown Roguelite deck.');
       // Pin the context before any candidates (including reservations) are resolved.
       const roguelite: RogueliteCareer = {
-        startingClub, ...(pin ? { deckVersion: deck } : {}),
+        startingClub, ...(weekly ? { weeklyChallenge: weekly } : {}), ...(pin ? { deckVersion: deck } : {}),
         opening: { pack: [], library: [], remaining: [], picks: [], confirmed: false },
         ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
         ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}),
       };
       career = { ...candidate, roguelite, cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } };
-      roguelite.opening = drawRogueliteOpening({ ...reference, roguelite }, seed, openingLibrary(undefined, deck), career, participantId);
+      roguelite.opening = drawRogueliteOpening({ ...reference, roguelite }, seed, weekly ? [] : openingLibrary(undefined, deck), career, participantId);
+      if (weekly) weekly.openingId = weeklyOpeningId(career);
     } else if (options.cardWeek) career = startCardWeek(candidate, cardWeek!);
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);
@@ -157,6 +170,7 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const installation = stateInstallation();
   const source = installation ? getState() : null;
   const { slot, expectedOriginal } = destination;
+  if (options.weeklyChallenge && expectedOriginal !== null) return { ok: false, message: WEEKLY_EMPTY_SLOT };
   const ownsDestination = () => stateInstallation() === installation
     && (!source || getState() === source) && slot === getActiveSlot() && careerNamespace() === null;
   const changed = { ok: false as const, message: 'The career or save slot changed. Choose the slot again.' };

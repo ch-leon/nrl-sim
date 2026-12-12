@@ -180,10 +180,12 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   function renderPack(state: GameState): void {
     const { pack } = state.roguelite!.opening;
     label.textContent = `New club · Pack · ${pack.length} of ${pack.length} revealed`;
-    heading.textContent = 'Your opening pack';
+    heading.textContent = state.roguelite!.weeklyChallenge ? 'Weekly challenge' : 'Your opening pack';
     header.append(el('p', {
       class: 'nrl-opening-pack-note',
-      text: 'All cards in this pack are yours to play or move into your hand from Cards.',
+      text: state.roguelite!.weeklyChallenge
+        ? 'Everyone gets these 8 cards. Your library stays separate. Compare your first 5 League games.'
+        : 'All cards in this pack are yours to play or move into your hand from Cards.',
     }));
     const list = el('ul', { class: 'nrl-opening-pack' });
     const pairs = foundingPartnerships(state, pack.length);
@@ -212,8 +214,10 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         ...partnershipHint(pairs, card.cardId)));
     });
     scroll.append(list);
-    const library = cardAction('Bring cards from your library', () => show('library'), null, true);
-    library.setAttribute('data-opening-library', '');
+    const weekly = state.roguelite!.weeklyChallenge;
+    const library = weekly ? cardAction('Confirm weekly cards', () => update(), null, true)
+      : cardAction('Bring cards from your library', () => show('library'), null, true);
+    library.setAttribute(weekly ? 'data-opening-confirm' : 'data-opening-library', '');
     footer.append(capMeter(state), el('p', { text: `Cash ${fmtMoney(state.money)}` }),
       el('div', { class: 'nrl-opening-actions' },
         button('Back', () => show('reveal')), library));

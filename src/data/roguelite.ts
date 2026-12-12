@@ -50,6 +50,8 @@ export interface RogueliteCareer {
   deckVersion?: number;
   /** The one targeted scout redraw was successfully saved in season one. */
   scoutUsed?: true;
+  /** #1280. Explicit comparison save, isolated from personal progression. */
+  weeklyChallenge?: import('./weeklyChallenge').WeeklyChallenge;
   /** Earlier seasons have no reliable actual-starter evidence. */
   academyStartsFromSeason?: number;
   academyStarts?: AcademyStart[];

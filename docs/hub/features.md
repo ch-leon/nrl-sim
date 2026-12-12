@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Weekly Local challenge trial.** In a testing build, choose an empty slot and tap Local to try the same eight cards and fixtures as another coach. After five League games, preview the record and positions signed before copying. Personal collections stay separate. [#1280](https://github.com/ch-leon/nrl-sim/issues/1280)
+
 - **Familiar recruits trial.** With the trial enabled, a returning Roguelite recruit can recall a verified League finals start for a previous club. Clear that history on this device from In play. [#1279](https://github.com/ch-leon/nrl-sim/issues/1279)
 
 - **First-five scouting trial.** An opt-in Local or Academy test lets a coach pay club cash to search for a recruit at the same position or rarity once. The other cards and remaining keeps stay put. [#1277](https://github.com/ch-leon/nrl-sim/issues/1277)

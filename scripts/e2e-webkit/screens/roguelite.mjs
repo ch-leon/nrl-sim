@@ -55,6 +55,74 @@ async function checkSponsorCards(page, out) {
   await page.setViewportSize({ width: 844, height: 390 });
 }
 
+function stageSeason(beforeFinal) {
+  const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
+  try {
+    const source = join(folder, 'before.json');
+    const destination = join(folder, 'finals.json');
+    writeFileSync(source, beforeFinal);
+    const scenario = spawnSync(process.execPath,
+      ['node_modules/vite-node/vite-node.mjs', '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
+      { encoding: 'utf8' });
+    assert.equal(scenario.status, 0, scenario.stderr);
+    return readFileSync(destination, 'utf8');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+// The first two slots are personal careers. Use the remaining empty slot,
+// with an already-earned collection on this device, for a separate opening.
+async function checkWeeklyChallenge(page, out) {
+  await page.goto(BASE + '&labs=1&weeklyTrial=1');
+  const personal = await page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+  await page.locator('[data-nrl-new-3]').tap();
+  await setupStep(page);
+  const weekly = page.locator('[data-start-weekly]');
+  assert.equal(await weekly.count(), 0);
+  await page.locator('[data-nrl-roguelite]').check();
+  await page.locator('[data-starting-local]').tap();
+  await weekly.tap();
+  await skipOpeningReveal(page);
+  assert.equal(await page.locator('[data-opening-library]').count(), 0);
+  assert.equal(await page.locator(PACK).count(), 8);
+  await page.locator('[data-opening-confirm]').tap();
+  await confirmStartingLeague(page);
+  await page.locator('[data-expansion-work]').tap();
+  await page.locator('.nrl-tutorial-skip').tap();
+  await page.locator('[data-screen="club"]').tap();
+  const challenge = page.locator('[data-weekly-challenge]');
+  assert.match(await challenge.textContent(), /League games 0\/5/);
+  assert.equal(await page.locator('[data-opening-record]').count(), 0);
+  const opening = await page.evaluate(() => window.__nrlState().roguelite);
+  assert.deepEqual(opening.opening.library, []);
+  const staged = stageSeason(await page.evaluate(() => JSON.stringify(window.__nrlState())));
+  await page.addInitScript(save => {
+    if (sessionStorage.getItem('e2e-weekly-staged')) return;
+    localStorage.setItem('nrl-sim-save-slot-3', save);
+    localStorage.removeItem('nrl-sim-save-meta-3');
+    sessionStorage.setItem('e2e-weekly-staged', '1');
+  }, staged);
+  // Resuming works without the trial switch or the original setup options.
+  await page.goto(BASE);
+  await page.locator('[data-nrl-continue-3]').tap();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.locator('[data-weekly-view]').tap();
+  const preview = page.locator('[data-weekly-preview]');
+  const text = await preview.inputValue();
+  assert.ok(text.includes(opening.weeklyChallenge.week));
+  assert.ok(text.includes(opening.weeklyChallenge.openingId));
+  assert.ok(await preview.evaluate(box => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1));
+  assert.match(text, /W5 L0 D0\nSignings · None$/);
+  const copy = page.locator('[data-weekly-copy]');
+  assert.ok((await copy.boundingBox()).height >= 44);
+  await page.screenshot({ path: join(out, 'weekly-preview.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  assert.equal(await preview.count(), 0);
+  assert.ok(personal);
+  assert.equal(await page.evaluate(save => localStorage.getItem('nrl-sim-save-slot-1') === save, personal), true);
+}
+
 export async function runRoguelite(browser) {
   await checkRogueliteStart(browser);
   const context = await browser.newContext({
@@ -118,20 +186,7 @@ export async function runRoguelite(browser) {
     const out = join(OUT_ROOT, 'webkit', 'roguelite');
     mkdirSync(out, { recursive: true });
     await checkSponsorCards(page, out);
-    const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
-    let staged;
-    try {
-      const source = join(folder, 'before.json');
-      const destination = join(folder, 'finals.json');
-      writeFileSync(source, beforeFinal);
-      const scenario = spawnSync(process.execPath,
-        ['node_modules/vite-node/vite-node.mjs', '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
-        { encoding: 'utf8' });
-      assert.equal(scenario.status, 0, scenario.stderr);
-      staged = readFileSync(destination, 'utf8');
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
+    const staged = stageSeason(beforeFinal);
     await page.addInitScript(save => {
       const marker = 'e2e-academy-season-staged';
       if (sessionStorage.getItem(marker)) return;
@@ -177,6 +232,7 @@ export async function runRoguelite(browser) {
       const state = window.__nrlState();
       return [state.roguelite.startingClub, state.squad.length, state.staff[0].role];
     }), ['academy', 17, 'assistantCoach']);
+    await checkWeeklyChallenge(page, out);
     assert.deepEqual(problems, []);
   } finally {
     await context.close();

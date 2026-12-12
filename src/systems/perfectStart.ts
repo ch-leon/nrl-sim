@@ -1,6 +1,7 @@
 // #1278. Read only the saved draw. No tick hook, sponsor or extra save data.
 import type { GameState } from '../core/state';
 import type { CompetitionFixture } from '../data/competition';
+import { comparableWeek } from '../data/weeklyChallenge';
 import { hasVersionedDeck } from '../data/rogueliteDeck';
 import { ownLeague, ownsFixture } from './sponsorFixture';
 
@@ -16,7 +17,7 @@ export interface OpeningRecord {
 /** The official opening record, including recorded forfeits. Never promote
  * game six into the opening five when a result or fixture has gone missing. */
 export function openingRecord(state: GameState): OpeningRecord | undefined {
-  if (!hasVersionedDeck(state) || !state.cardWeek || !state.roguelite?.opening.confirmed
+  if ((!hasVersionedDeck(state) && !comparableWeek(state)) || !state.cardWeek || !state.roguelite?.opening.confirmed
     || state.season !== 1 || state.competitions?.leagueCareer?.phase === 'initial-choice') return;
   const league = ownLeague(state);
   const stage = league?.definition.stages.find(s => s.kind === 'league');

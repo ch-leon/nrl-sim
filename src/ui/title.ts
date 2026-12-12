@@ -41,7 +41,8 @@ import { ordinal } from './hud';
 import { academyClubUnlocked, academyGoalPinned, pinAcademyGoal } from '../core/rogueliteProfile';
 import { CARD_WEEK } from '../data/cards';
 import { ACADEMY_REQUIREMENT, OPENING_PACK_SIZE, OPENING_LIBRARY_PICKS, type StartingClubId } from '../data/roguelite';
-import { experimentOn } from '../labs/flags';
+import { experimentOn, releaseBuild } from '../labs/flags';
+import { WEEKLY_EMPTY_SLOT } from '../data/weeklyChallenge';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { watchLogoTaps } from '../labs/logoUnlock';
 import { careerNamespace } from '../core/storage/local';
@@ -54,6 +55,7 @@ export type TitleChoice = {
   /** Card week (#846, Labs): only a League career takes it, and only with the Labs switch on. */
   cardWeek?: boolean;
   roguelite?: boolean;
+  weeklyChallenge?: true;
   startingClub?: StartingClubId;
   mickPreset?: import('../data/mickDerby').MickPreset;
   difficulty?: Difficulty;
@@ -1293,6 +1295,39 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         go.appendChild(no);
       });
       go.appendChild(start);
+
+      // This separate action becomes available only after explicitly choosing
+      // Local. The ordinary Start button never carries a weekly preference.
+      const trial = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+      if (!releaseBuild() && trial.get('labs') === '1' && trial.get('weeklyTrial') === '1' && careerNamespace() === null) {
+        const weekly = mkButton('Start weekly challenge', 'data-start-weekly', 'nrl-title-btn-go');
+        const note = mk('p', '', s.status === 'empty'
+          ? 'Same Local squad, draw and 8 cards for everyone. Normal difficulty, no library or unlocks. New opening every Monday at 00:00 UTC.'
+          : WEEKLY_EMPTY_SLOT);
+        weekly.disabled = s.status !== 'empty';
+        const local = () => currentSetup() && setup.parentNode === main && roguelite.checked && !cardWeek.checked
+          && startingClub === 'local' && mickPreset.value === 'local' && careerNamespace() === null;
+        const clearWeekly = () => { weekly.remove(); note.remove(); };
+        for (const option of [management, roguelite, cardWeek, mickPreset]) option.addEventListener('change', clearWeekly);
+        academyClub.addEventListener('click', clearWeekly);
+        localClub.addEventListener('click', () => {
+          clearWeekly();
+          if (!local()) return;
+          clubs.insertBefore(note, goal);
+          clubs.insertBefore(weekly, goal);
+          if (startPanel.clientHeight) {
+            const extra = weekly.getBoundingClientRect().bottom - startPanel.getBoundingClientRect().bottom;
+            if (extra > 0) startPanel.scrollTop += extra + 4;
+          }
+        });
+        weekly.addEventListener('click', () => {
+          if (!local() || weekly.parentNode !== clubs || step !== 2 || s.status !== 'empty') return;
+          const { raw, result } = capturePlayerSlot(s.slot);
+          if (raw !== null || result.status !== 'empty') return showSlots(WEEKLY_EMPTY_SLOT);
+          void finish(s.slot, { mode: 'new', careerMode: 'league', destination: { slot: s.slot, expectedOriginal: null },
+            roguelite: true, startingClub: 'local', weeklyChallenge: true });
+        });
+      }
       refreshCardWeek();
     };
 
