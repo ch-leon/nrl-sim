@@ -34,7 +34,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
-import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
+import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
@@ -591,16 +591,19 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     stopWait?.();
     offState();
     offOwner();
-    // A dock tap may have moved focus already. Otherwise fall back to the
-    // selected tab when the card that opened this page has gone away.
-    const active = document.activeElement;
-    if (returnToOwner && invoker?.isConnected && invoker !== document.body) {
+    const doc = document;
+    if (returnToOwner && invoker?.isConnected && invoker !== doc.body) {
       invoker.focus({ preventScroll: true });
-    } else if (!active?.isConnected || active === document.body) {
-      const tab = document.querySelector<HTMLElement>('.nrl-nav [aria-current="page"]')
-        ?? document.querySelector<HTMLElement>('.nrl-nav [data-nav-home]');
-      tab?.focus({ preventScroll: true });
     }
+    // openScreen removes this dialog before detaching the old card and
+    // marking the new tab. Let that finish before choosing a fallback.
+    queueMicrotask(() => {
+      const active = doc.activeElement;
+      if (dialogOpen() || (active?.isConnected && active !== doc.body)) return;
+      const tab = doc.querySelector<HTMLElement>('.nrl-nav [aria-current="page"]')
+        ?? doc.querySelector<HTMLElement>('.nrl-nav [data-nav-home]');
+      tab?.focus({ preventScroll: true });
+    });
     opts.onClose?.(returnToOwner);
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.

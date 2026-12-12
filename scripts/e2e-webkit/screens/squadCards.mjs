@@ -234,13 +234,16 @@ export async function runSquadDialog(browser) {
     assert.equal(state.focusControl, true, `${cause}: focus was not returned to a connected control`);
     return state;
   };
-  const openPlayer = async () => {
-    await page.locator(dockSquad).tap();
+  const openPlayer = async (keyboard = false) => {
+    if (!(await page.locator(squad).count())) await page.locator(dockSquad).tap();
     await page.locator(view('cards')).tap();
     const first = page.locator(`${squad} [data-squad-card]`).first();
     await first.waitFor();
     const id = await first.getAttribute('data-squad-card');
-    await first.tap();
+    if (keyboard) {
+      await first.focus();
+      await page.keyboard.press('Enter');
+    } else await first.tap();
     await page.locator(`.nrl-player-modal [data-player-page="${id}"]`).waitFor();
   };
   try {
@@ -255,15 +258,27 @@ export async function runSquadDialog(browser) {
 
     await openPlayer();
     await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
-    await assertGone('different tab', 'fixtures', true);
+    const switched = await assertGone('different tab', 'fixtures', true);
+    assert.equal(switched.focus, 'fixtures', 'focus stayed on the previous dock tab');
 
-    await openPlayer();
-    await page.locator('.nrl-player-modal .nrl-back').tap();
-    await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
-    assert.equal(await page.locator(squad).count(), 1, 'Back closed Squad along with the player dialog');
-    assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.isConnected &&
-      document.activeElement.matches('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')),
-    true, 'Back did not restore focus to a connected control');
+    // Keyboard focus stays on the card until openScreen removes the outgoing
+    // Squad. Activation without pointer focus must use the new dock selection.
+    await openPlayer(true);
+    await page.locator('.nrl-nav [data-screen="fixtures"]').evaluate(button => button.click());
+    const league = await assertGone('keyboard navigation', 'fixtures', true);
+    assert.equal(league.focus, 'fixtures', 'focus did not follow the new League tab');
+
+    for (const keyboard of [false, true]) {
+      await openPlayer(keyboard);
+      await page.locator('.nrl-player-modal .nrl-back').tap();
+      await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
+      assert.equal(await page.locator(squad).count(), 1, 'Back closed Squad along with the player dialog');
+      assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.isConnected &&
+        document.activeElement.matches('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')),
+      true, 'Back did not restore focus to a connected control');
+      if (keyboard) assert.ok(await page.locator('[data-squad-card]').first().evaluate(card => card === document.activeElement),
+        'Back did not return to the opening card');
+    }
     console.log('ok Squad player dialog follows its source screen and Back restores focus');
   } catch (error) {
     failures.push(error.message);
