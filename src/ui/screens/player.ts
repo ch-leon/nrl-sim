@@ -559,7 +559,9 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  * signing closes it). `onClose` runs once. Back and backdrop taps can return
  * to the rival squad, while navigation and replacement keep the new destination.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: (returnToOwner: boolean) => void; spend?: boolean } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
+  onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
+} = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
@@ -851,9 +853,13 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
 
     const mission = ctx.kind === 'squad' && activeMiniMission(state);
     if (mission && mission.people.some(person => person.id === p.id && person.relevant)) {
+      // The mission replaces the screen under this modal. Rebuild that
+      // screen first, even when a sale means the player can no longer open.
+      const restoreSquad = opts.restoreSquad ?? openSquadScreen;
       const link = miniMissionComparison(mission, { label:'Player', back:() => {
-        const player = getState().squad.find(person => person.id === p.id);
-        if (player) openPlayerPage(player, ctx);
+        restoreSquad();
+        const live = findPlayer(p.id,ctx,getState());
+        if (live) openPlayerPage(live,ctx,{restoreSquad});
       } });
       link.setAttribute('data-mini-marker', p.id);
       panel.prepend(link);

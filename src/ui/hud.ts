@@ -538,6 +538,12 @@ export function createHud(opts: HudOpts = {}): Hud {
     advanceSub.toggleAttribute('data-mini-risk',!!risk);
     advanceBtn.title = [nextMatchChip(s)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
     const task = showEvents && mission && miniMissionHome(mission);
+    // Finals and the Champions Series keep their live prompt. The ordinary
+    // long-term goal can fold down to its shortcut on the shortest phones.
+    const compactPath = !!task && path && !finals && !path.seriesInPlay && s.competitions?.leagueCareer?.phase === 'active';
+    finalsCard.toggleAttribute('data-mini-compact-path',!!compactPath);
+    if (compactPath && path) finalsCard.setAttribute('aria-label',`Career path · ${path.next}`);
+    else finalsCard.removeAttribute('aria-label');
     events.hidden = !task && opportunities.length === 0 && missions.length === 0;
     if (task) {
       if (!miniHub.isConnected) chips.insertBefore(miniHub, events);

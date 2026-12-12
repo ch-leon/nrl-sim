@@ -63,6 +63,7 @@ export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
   if (v.irreversible) return `Play now and the mission ends at ${v.earned}/${v.target}.`;
   if (v.spendsSpare) return `Stays at ${v.earned}/${v.target} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
+  if (v.subject?.fitByKickoff) return `Projected ${v.projected}/${v.target} · Fit by kickoff`;
   return `Projected ${v.projected}/${v.target} after ${v.unit === 'league' ? 'the game' : v.unit}`;
 }
 
@@ -73,6 +74,10 @@ function shortNext(v: MiniMissionView) {
     const name = v.subject.name.split(' ')[0];
     if (v.projected > v.earned) return `${name} starting · Ready`;
     if (v.subject.position === 'bench') return `${name} on bench · ${v.irreversible ? 'Must start' : 'Start him'}`;
+    if (v.subject.starting && v.positions.length) {
+      const roles = v.positions.map(p => p === 'second-row' ? 'second row' : p === 'winger' ? 'wing' : p);
+      return `${name} to ${roles.length === 3 ? `${roles[0]}, ${roles[1]} or ${roles[2]}` : roles.join(' or ')}`;
+    }
     return `${name} needs a start · Open Swap`;
   }
   return v.next;

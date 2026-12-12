@@ -310,6 +310,13 @@ export function weeksUntilFit(injuredWeeks: number, facilities: readonly PlacedF
   return injuredWeeks <= 0 ? 0 : Math.ceil(injuredWeeks / injuryRecoveryPerWeek(facilities));
 }
 
+/** The same deterministic recovery runs before kickoff and in the selection forecast. */
+export function injuryTick(state: GameState, p: Player, recovery: number) {
+  const worn = wornGear(state, p.id);
+  const tape = worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : undefined;
+  return { injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)), tape };
+}
+
 export function applyInjuries(state: GameState): GameState {
   const recovery = injuryRecoveryPerWeek(state.facilities);
 
@@ -318,12 +325,8 @@ export function applyInjuries(state: GameState): GameState {
   const squad = state.squad.map((p) => {
     if (p.injuredWeeks <= 0) return p;
     changed = true;
-    const worn = wornGear(state, p.id);
-    const tape = worn?.wornIn === true && worn.item.id === 'strappingTape';
-    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(tape));
-    if (tape && p.injuredWeeks > recovery) {
-      gearNews.push(`${worn.item.name} got ${p.name} a week back.`);
-    }
+    const { injuredWeeks, tape } = injuryTick(state, p, recovery);
+    if (tape && p.injuredWeeks > recovery) gearNews.push(`${tape.name} got ${p.name} a week back.`);
     return { ...p, injuredWeeks };
   });
   if (changed) setState({ squad });

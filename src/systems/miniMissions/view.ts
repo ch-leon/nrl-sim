@@ -118,7 +118,7 @@ function selections(s: GameState, t: MiniMissionTerms, plan: Instruction, select
     const slot = selection?.starters.indexOf(person.id) ?? -1;
     const position = slot >= 0 ? slotName(slot) : selection?.bench.includes(person.id) ? 'bench' : 'out of the side';
     const relevant = [plan.subjectId, plan.partnerId].includes(person.id);
-    return { ...person, player, relevant, position };
+    return { ...person, player, relevant, position, starting:slot >= 0, fitByKickoff:!!selection?.fitByKickoff.includes(person.id) };
   });
   const subject = people.find(p => p.id === plan.subjectId);
   const target = plan.spot?.kind === 'starter' ? plan.spot.slot : undefined;
@@ -156,7 +156,7 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress) {
   const spot = plan.spot ?? (subject && spotOf(s.lineup, subject.id)) ?? undefined;
   const reward = selection ? miniMissionVariant(t.kind)?.reward?.(s,t) : undefined;
   return { run, title, goal:miniMissionGoal(t), unit, stage:goals[earned], steps:goals.map(goal => steps[goal]), earned, target,
-    people, subject, comparison, dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
+    people, subject, comparison, positions:roles(t), dates, remaining:dates.length, deadline, status, choice, reward, cost:t.cost,
     lostValue:selection?.irreversible ? reward : undefined,
     projected:selection?.projected ?? earned, blocked:selection?.blocked ?? null, irreversible:!!selection?.irreversible,
     spendsSpare:!!selection?.spendsSpare, next:selection?.blocked ?? plan.next, instruction:plan.next, checks:plan.checks,

@@ -283,6 +283,7 @@ function squadPlayerCard(
   state: GameState, p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
   contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
+  onSelect: () => void,
 ): HTMLElement {
   const availability = availabilityNote(p);
   const chip = availability ?? (trip ? tripShort(trip) : contract);
@@ -299,7 +300,7 @@ function squadPlayerCard(
     description: [positionLabel(p.position), fitness, side, availability, contract,
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
-  }, { onSelect: () => openPlayerPage(p, { kind: 'squad' }) });
+  }, { onSelect });
   card.setAttribute('data-squad-card', p.id);
   card.removeAttribute('aria-pressed');
   card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, pointBadge?.title, 'Open player page'].filter(Boolean).join('. '));
@@ -325,6 +326,7 @@ function squadPlayerCard(
  */
 function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const cards = view === 'cards';
+  const restoreSquad = () => openSquadRoster(view, pointsOnly);
   ensureScreenStyles();
   ensurePartsStyles();
   if (cards) ensureCardPartStyles();
@@ -352,7 +354,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
     list.replaceChildren();
     const s = getState();
     const mission = activeMiniMission(s);
-    if (mission) list.append(miniMissionComparison(mission, { label:'Squad', back:() => openSquadRoster(view, pointsOnly) }));
+    if (mission) list.append(miniMissionComparison(mission, { label:'Squad', back:restoreSquad }));
     const eligible = playersWithSpendablePoints(s);
     const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
     if (pointsOnly) {
@@ -406,8 +408,9 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
         const portrait = portraitDataUrl(p, kit);
         const banked = pointsByPlayer.get(p.id);
         const pointBadge = banked ? squadPointBadge(banked) : null;
+        const inspect = () => openPlayerPage(p,{kind:'squad'},{restoreSquad});
         if (cards) {
-          const card = squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge);
+          const card = squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
           markMiniMission(card, p.id, mission);
           grid.append(card);
           continue;
@@ -436,7 +439,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
             statusDot(injured ? 'alert' : fitnessTone(pct), injured ? 'Injured' : `Fitness ${pct}%`),
             el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
-        ], () => openPlayerPage(p, { kind: 'squad' }));
+        ], inspect);
         if (absence || gear || pointBadge) {
           const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
           row.setAttribute('aria-label', `${label}. Open player page.`);

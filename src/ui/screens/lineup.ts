@@ -36,6 +36,7 @@ import {
 } from '../../systems/lineup';
 import { showSquadPoints, squadMoreControl, squadPointBadge, squadPointsButton, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
+import { missionHeldProblem } from '../../systems/missionCommit';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { ensureScreenStyles } from './recruit';
 import { PLAYS_BY_ID } from '../../data/plays';
@@ -392,16 +393,24 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     render();
   };
 
+  /** A mission can name its player for this exact fixture when the next
+   * recovery tick clears the injury. The saved injury still runs its course. */
+  const fitByKickoff = (id: string): boolean => !!mission && mission.action === 'swap'
+    && mission.subject?.id === id && mission.subject.fitByKickoff && !!mission.spot
+    && sameSpot(swapping,mission.spot) && !missionHeldProblem();
+
   /** A tap on a candidate in the swap panel: into the spot being swapped. */
-  const tapPlayer = (p: Player): void => {
+  const tapPlayer = (id: string): void => {
     const s = getState();
+    const p = s.squad.find(person => person.id === id);
+    if (!p || !swapping) return;
     const away = awayPlayerIds(s);
     if (away.has(p.id)) {
       const absence = reservationText(clubReservations(s), p.id);
       toast(`${p.name} · ${absence ?? 'Away from the club'}`, 'danger');
       return;
     }
-    if (p.injuredWeeks > 0) {
+    if (p.injuredWeeks > 0 && !fitByKickoff(id)) {
       toast(`${p.name} is injured — out ${p.injuredWeeks}w.`, 'danger');
       return;
     }
@@ -410,7 +419,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       return;
     }
     const lineup = s.lineup;
-    if (!swapping) return;
     const next = placeAt(lineup, swapping, p.id, away);
     swapping = null;
     if (next !== lineup) commitLineup(next);
@@ -509,7 +517,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       cancel();
       if (held || heldOpen || (pressed && Date.now() - pressed >= LONG_PRESS_MS)) { held = false; heldOpen = false; return; }
       if (spot && (choosing || swapping)) { swapSpot(spot); return; }
-      openPlayerPage(p, { kind: 'squad' });
+      openPlayerPage(p, { kind: 'squad' }, {restoreSquad:openLineupScreen});
     });
     return c;
   };
@@ -614,11 +622,13 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         const where = spotOf(lineup, p.id);
         const trip = nextReservation(trips,p.id);
         const isAway = away.has(p.id);
-        const injured = p.injuredWeeks > 0;
+        const recovered = p.injuredWeeks > 0 && fitByKickoff(p.id);
+        const injured = p.injuredWeeks > 0 && !recovered;
         const banned = (p.suspendedWeeks ?? 0) > 0;
         const fit = slotPos ? swapFit(positionFit(p.position, slotPos)) : null;
         const gear = wornGear(s, p.id);
-        const row = el('button', { class: 'nrl-lineup-row nrl-swap-row', attrs: { type: 'button', 'data-player': p.id }, onClick: () => tapPlayer(p) },
+        const row = el('button', { class: 'nrl-lineup-row nrl-swap-row', attrs: { type: 'button', 'data-player': p.id },
+          onClick: () => { if (row.isConnected && sameSpot(swapping,target)) tapPlayer(p.id); } },
           el('img', { class: 'nrl-swap-face', attrs: { src: portraitDataUrl(p, kit()), alt: '', width: '28', height: '32' } }),
           el('span', { class: 'nrl-lineup-row-id' },
             el('span', { class: 'nrl-lineup-row-name' }, ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), shortName(p.name)),
@@ -626,6 +636,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },
             isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
+              : recovered ? statusPill('Fit by kickoff','pos')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
                 : statusPill(POSITION_SHORT[p.position], 'muted'),
             el('span', { class: 'nrl-lineup-where', text: swapFrom(where), attrs: isAway ? { 'data-away': '' } : {} })));

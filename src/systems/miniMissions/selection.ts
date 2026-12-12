@@ -4,10 +4,10 @@ import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionRun } from '../../data/miniMissions';
 import { kickerAndCaptain } from '../../match/league/sheets';
-import { wornGear } from '../gear';
+import { getCurrentFixture } from '../fixtures';
 import { isSelectable, LINEUP_SLOTS, resolveLineup, statsAt } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
-import { injuryRecoveryPerWeek, lessonXp } from '../training';
+import { injuryRecoveryPerWeek, injuryTick, lessonXp } from '../training';
 import { weeklyRecovery } from '../weeklyFatigue';
 import { commitmentMatches, miniMissionFixtureFact, miniMissionTickFact } from './facts';
 import { requiredMiniMissionPeople } from './participants';
@@ -27,10 +27,13 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const recovery = injuryRecoveryPerWeek(s.facilities);
   const squad = unit === 'league' ? s.squad.map(p => {
     if (!p.injuredWeeks) return p;
-    const gear = wornGear(s, p.id);
-    const tape = gear?.wornIn && gear.item.id === 'strappingTape';
-    return { ...p, injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)) };
+    return { ...p, injuredWeeks:injuryTick(s,p,recovery).injuredWeeks };
   }) : s.squad;
+  const returning = today?.fixtureId ? squad.filter((p,i) =>
+    s.squad[i].injuredWeeks > 0 && !p.junior && !p.departed && isSelectable(p,away)) : [];
+  const fixture = returning.length ? getCurrentFixture(s,s.clubId) : undefined;
+  const fitByKickoff = fixture && fixture.id === today?.fixtureId && fixture.competitionId === today?.competitionId
+    ? returning.map(p => p.id) : [];
   const side = resolveLineup(s.lineup, squad, away);
   const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i]) }] : []);
   const captain = kickerAndCaptain(nine, side).captain;
@@ -65,7 +68,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const miss = !paused && next.won === won;
   const final = miniMissionLastChance(run, dates.length);
   return {
-    dates, starters, bench, captain, film, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
+    dates, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
     blocked: paused ? blocked() : null, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),

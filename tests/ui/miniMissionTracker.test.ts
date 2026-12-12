@@ -10,6 +10,7 @@ import { POSITION_GROUPS } from '../../src/data/player';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { LINEUP_SLOTS, placeAt } from '../../src/systems/lineup';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
+import { reconcileMiniMissionRoster } from '../../src/systems/miniMissions/participants';
 import * as variants from '../../src/systems/miniMissions/variants';
 import { decisionChipItems, openDecisions, pendingDecisionCount } from '../../src/ui/decisions';
 import { closeModal, closeScreen } from '../../src/ui/dom';
@@ -42,8 +43,8 @@ const detail = () => q('[data-mini-detail]');
 const untilOpen = () => vi.waitFor(() => expect(detail()).toBeTruthy());
 const now = () => getState().competitions!.calendar!.elapsedIntervals;
 const person = ({id, name}: Player) => ({id, name});
-const startHud = () => {
-  hud = createHud({ onEvents: openEvents, onDecisions: openDecisions, decisions: decisionChipItems, onAdvanceWeek: () => {} });
+const startHud = (onNextMatch?: () => void) => {
+  hud = createHud({ ...(onNextMatch ? {onNextMatch} : {}), onEvents: openEvents, onDecisions: openDecisions, decisions: decisionChipItems, onAdvanceWeek: () => {} });
 };
 function reload() {
   const slot = loadSlot(1);
@@ -54,6 +55,7 @@ function reload() {
 beforeEach(() => {
   setCareerNamespace(null);
   stubDocument();
+  vi.stubGlobal('Element', StubNode);
   vi.stubGlobal('HTMLElement', StubNode);
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -91,6 +93,60 @@ async function benchStory() {
 }
 
 describe('mini mission on the grounds', () => {
+  it('restores the original Squad view after the Player → mission → Player round trip', async () => {
+    const {player} = await benchStory();
+    for (const view of ['list','cards','pitch'] as const) {
+      openSquadScreen(view);
+      const opener = `[${view === 'cards' ? 'data-squad-card' : 'data-player-open'}="${player.id}"]`;
+      tap(opener);
+      q('[data-player-page]')!.querySelector('[data-mini-comparison]')!.click();
+      await untilOpen();
+      tap('[data-mini-back]');
+      const page = q(`[data-player-page="${player.id}"]`)!;
+      expect(page).toBeTruthy();
+      page.querySelector('[data-back]')!.click();
+      expect(q('[data-player-page]')).toBeNull();
+      expect(detail()).toBeNull();
+      expect(q(opener)).toBeTruthy();
+    }
+  });
+
+  it('backs out to Squad if the player has left while looking at the task', async () => {
+    const {player, starter} = await benchStory();
+    openSquadScreen('list');
+    tap(`[data-player-open="${player.id}"]`);
+    q('[data-player-page]')!.querySelector('[data-mini-comparison]')!.click();
+    await untilOpen();
+    const s = getState();
+    setState(reconcileMiniMissionRoster({ ...s,squad:s.squad.filter(p => p.id !== player.id) }));
+    tap('[data-mini-back]');
+    expect(detail()).toBeNull();
+    expect(q('[data-player-page]')).toBeNull();
+    expect(q(`[data-player-open="${starter.id}"]`)).toBeTruthy();
+  });
+
+  it('shows the eligible roles for a wrong-position start, beside Decisions and the career path', async () => {
+    const s = await quietCareer();
+    const starter = s.squad.find(p => s.lineup.starters[LINEUP_SLOTS.indexOf('prop')] === p.id)!;
+    const player = s.squad.find(p => p.id !== starter.id && POSITION_GROUPS[p.position] === 'forwards')!;
+    track({...header('unhappyTalk'),kind:'unhappyTalk',profile:'forwards',people:[person(player),person(starter)]});
+    setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('hooker')},player.id),
+      eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
+    const path = vi.fn();
+    startHud(path);
+    expect(q('[data-mini-home]')!.textContent).toContain('to prop or second row');
+    expect(q('[data-decisions-chip]')!.hidden).toBe(false);
+    expect(q('[data-home-career-path]')!.hidden).toBe(false);
+    expect(q('[data-home-career-path]')!.hasAttribute('data-mini-compact-path')).toBe(true);
+    tap('[data-home-career-path]');
+    expect(path).toHaveBeenCalledOnce();
+    tap('[data-mini-home]');
+    await untilOpen();
+    tap('[data-mini-swap]');
+    tap(`[data-player="${player.id}"]`);
+    expect(getState().lineup.starters[LINEUP_SLOTS.indexOf('prop')]).toBe(player.id);
+  });
+
   it('reaches the real task after a silent reload with no event, news or pending decision', async () => {
     const {player, starter, slot} = await benchStory();
     const s = getState();
@@ -327,6 +383,68 @@ describe('one decision, one optional commitment', () => {
 });
 
 describe('selection forecast uses the same rules as settlement', () => {
+  it('allows the final start only when recovery before this kickoff is guaranteed, then saves the actual sheet', async () => {
+    const {player,starter,slot} = await benchStory();
+    const role = {kind:'starter',slot} as const;
+    setState({lineup:placeAt(getState().lineup,role,player.id)});
+    playSlot();
+    playSlot();
+    setState({lineup:placeAt(getState().lineup,role,starter.id)});
+    while (getState().miniMissions.active!.used < 3) playSlot();
+    const s = getState();
+    expect(s.miniMissions.active).toMatchObject({won:2, used:3});
+    expect(s.lineup.bench).toContain(player.id);
+    setState({squad:s.squad.map(p => p.id === player.id ? {...p,injuredWeeks:1} : p)});
+    startHud();
+    expect(q('[data-mini-home]')!.textContent).toContain('Final chance');
+    tap('[data-mini-home]');
+    await untilOpen();
+    tap('[data-mini-swap]');
+    const row = `[data-player="${player.id}"]`;
+    expect(q(row)?.textContent).toContain('Fit by kickoff');
+    tap(row);
+    expect(getState().lineup.starters[slot]).toBe(player.id);
+    expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 3/3');
+    expect(q('[data-mini-comparison]')?.textContent).toContain('Fit by kickoff');
+    closeScreen();
+    const saved = reload();
+    expect(saved.lineup.starters[slot]).toBe(player.id);
+    expect(saved.squad.find(p => p.id === player.id)?.injuredWeeks).toBe(1);
+    expect(saved.miniMissions.active?.won).toBe(2);
+    expect(playSlot()).toBe(true);
+    const result = reload();
+    expect(result.miniMissions.results[0]).toMatchObject({phase:'complete',won:3,used:4});
+    const {sheets} = result.miniMissions;
+    expect(sheets[sheets.length - 1].starters[slot]).toBe(player.id);
+  });
+
+  it('keeps injury, suspension and away restrictions, and never allows unrelated early returns', async () => {
+    const {player,starter,slot} = await benchStory();
+    const s = getState();
+    const other = s.squad.find(p => p.id !== player.id && p.id !== starter.id)!;
+    startHud();
+    tap('[data-mini-home]');
+    await untilOpen();
+    tap('[data-mini-swap]');
+    const row = `[data-player="${player.id}"]`;
+    const roster = (injuredWeeks: number,suspendedWeeks=0) => s.squad.map(p =>
+      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:1} : p);
+    setState({squad:roster(6)});
+    expect(q(row)?.hasAttribute('data-injured')).toBe(true);
+    tap(row);
+    setState({squad:roster(1,1)});
+    expect(q(row)?.textContent).not.toContain('Fit by kickoff');
+    tap(row);
+    setState({squad:roster(1),clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,out:{
+      missionId:'roundabout',playerId:player.id,playerName:player.name,season:s.season,leftAt:now(),weeksToGo:1,ask:null,smartsPaid:0,
+    }}}});
+    expect(q(row)?.hasAttribute('data-away')).toBe(true);
+    tap(row);
+    setState({clubLoop:s.clubLoop});
+    tap(`[data-player="${other.id}"]`);
+    expect(getState().lineup.starters[slot]).toBe(starter.id);
+  });
+
   it('moves to the new player and role when a staged assignment changes', async () => {
     const {player,starter} = await benchStory();
     const {miniMissionView} = await import('../../src/systems/miniMissions/view');
