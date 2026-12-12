@@ -148,8 +148,22 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: `A League career’s year is ${INITIAL_CALENDAR.length} calendar weeks: ${INITIAL_TRIAL_SLOTS.length} pre-season trials (try a lineup, earn a small match payment, no ladder points), ${LOCAL.regularRounds} league rounds, then finals for the top ${LOCAL.finalsSize}, with quiet weeks between. Play Week runs one week: training and injuries, income, any scheduled match and the rivals’, the ladder, the free-agent pool (it refreshes every 4 weeks), then an autosave.`,
       },
       {
+        heading: 'Career path',
+        text: 'From Club, tap Career path to open League. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
+        link: 'ladder',
+      },
+      {
         heading: 'Champions Series',
-        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to earn a banner in History.',
+        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
+      },
+      {
+        heading: 'Career score',
+        bullets: [
+          'Season 5 is par at 10,000 points. Add 1,000 per season earlier or take off 1,000 per season later. A 2–0 sweep adds 50.',
+          'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup, Break the Line and Invitational wins add 100, 50 and 100 respectively.',
+          'Starting difficulty adds 0 on Easy, 100 on Normal or 200 on Hard. The first Series win locks the score in History and on your save slot.',
+          'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 trial payment is still due after a sweep. Back to Title keeps the save ready to continue.',
+        ],
       },
       {
         heading: 'Advancing further',

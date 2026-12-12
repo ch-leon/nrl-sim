@@ -1,14 +1,9 @@
 // src/analytics/events.ts — the only events analytics may send, and their only properties (#450).
 //
-// Pure, no SDK. The agreed list (#450 "Key events, no free text and no personal
-// data"): a new career, a match finished (result and difficulty only), a season
-// finished, a view of one of the dock's five tabs, push turned on or off, a pop-up
-// shown, clicked or dismissed, and an email sign-up done. Every property is an
-// enum, a boolean or a slug: no names (players, clubs, coaches, grounds), no save,
-// no money, no free text, no email address. sanitize() is the gate: index.ts runs
-// every event through it before queueing, and the SDK's before_send runs it again,
-// so an event or a property not listed here never leaves the page.
+// Each property is a fixed category, boolean or validated popup slug. Both the queue
+// and the SDK validate the payload. Save keys, fixture IDs and payment data stay local.
 
+import type { PurchaseOutcome } from '../commercial/entitlements';
 import type { Difficulty } from '../config';
 import { APP_PLATFORMS, type AppPlatform } from '../platform';
 import { APP_ENVS, type AppEnv } from './appEnv';
@@ -17,12 +12,36 @@ import { APP_ENVS, type AppEnv } from './appEnv';
 export const DOCK_TABS = ['club', 'squad', 'league', 'build', 'office'] as const;
 export type DockTab = (typeof DOCK_TABS)[number];
 
+export const FIXTURE_TYPES = ['trial', 'league', 'finals', 'cup', 'series'] as const;
+export type FixtureType = (typeof FIXTURE_TYPES)[number];
+export const FINISH_METHODS = ['watched', 'skip_to_full_time', 'fast_forward', 'forfeit'] as const;
+export type FinishMethod = (typeof FINISH_METHODS)[number];
+export const KICKOFF_DELAYS = ['under_1m', '1_to_5m', '5_to_15m', '15_to_60m', '1h_plus'] as const;
+export type KickoffDelay = (typeof KICKOFF_DELAYS)[number];
+export type OfferReason = 'demo' | 'title';
+type OfferProps = { entry: OfferReason };
+type CheckoutProps = OfferProps & { route: 'store' | 'web_link' };
+
 export type MatchOutcome = 'win' | 'loss' | 'draw';
 
 /** Every event and its properties. */
 export interface EventProps {
   career_started: { difficulty: Difficulty };
-  match_finished: { result: MatchOutcome; difficulty: Difficulty };
+  first_kickoff: { fixture_type: FixtureType; time_to_kickoff: KickoffDelay };
+  second_fixture_started: { fixture_type: FixtureType };
+  match_finished: { result: MatchOutcome; difficulty: Difficulty; fixture_type: FixtureType; finish_method: FinishMethod };
+  first_live_call: { fixture_type: FixtureType };
+  first_call_payoff: { fixture_type: FixtureType };
+  halftime_plan_shown: { fixture_type: FixtureType };
+  halftime_plan_changed: { fixture_type: FixtureType };
+  first_signing: Record<string, never>;
+  first_starting_nine_change: Record<string, never>;
+  first_facility_built: Record<string, never>;
+  career_returned_later_day: Record<string, never>;
+  demo_completed: Record<string, never>;
+  unlock_offer_viewed: OfferProps;
+  purchase_tapped: CheckoutProps;
+  purchase_result: CheckoutProps & { outcome: PurchaseOutcome };
   season_finished: Record<string, never>;
   tab_viewed: { tab: DockTab };
   push_opt_in_changed: { enabled: boolean };
@@ -48,9 +67,27 @@ const bool: Check = (v) => typeof v === 'boolean';
 const slug: Check = (v) => typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(v);
 const DIFFICULTY = oneOf('easy', 'normal', 'hard');
 
+const fixture = { fixture_type: oneOf(...FIXTURE_TYPES) };
+const offer = { entry: oneOf('demo', 'title') };
+const checkout = { ...offer, route: oneOf('store', 'web_link') };
+
 const SCHEMA: { [K in EventName]: { [P in keyof EventProps[K]]-?: Check } } = {
   career_started: { difficulty: DIFFICULTY },
-  match_finished: { result: oneOf('win', 'loss', 'draw'), difficulty: DIFFICULTY },
+  first_kickoff: { ...fixture, time_to_kickoff: oneOf(...KICKOFF_DELAYS) },
+  second_fixture_started: fixture,
+  match_finished: { ...fixture, result: oneOf('win', 'loss', 'draw'), difficulty: DIFFICULTY, finish_method: oneOf(...FINISH_METHODS) },
+  first_live_call: fixture,
+  first_call_payoff: fixture,
+  halftime_plan_shown: fixture,
+  halftime_plan_changed: fixture,
+  first_signing: {},
+  first_starting_nine_change: {},
+  first_facility_built: {},
+  career_returned_later_day: {},
+  demo_completed: {},
+  unlock_offer_viewed: offer,
+  purchase_tapped: checkout,
+  purchase_result: { ...checkout, outcome: oneOf('confirmed', 'cancelled', 'failed', 'test', 'already_owned', 'unverified') },
   season_finished: {},
   tab_viewed: { tab: oneOf(...DOCK_TABS) },
   push_opt_in_changed: { enabled: bool },

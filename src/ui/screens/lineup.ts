@@ -520,7 +520,7 @@ export function openLineupScreen(): void {
     if (today.changed) {
       // Subscribe first (openLineupScreen): a short bench topped up from a reserve used to
       // commit and return here before any listener was attached, leaving the pitch blank.
-      if (commitLineup(today.lineup)) return; // state:changed renders again
+      if (commitLineup(today.lineup, 'repair')) return; // state:changed renders again
       // Commit refused (a camp replay, or an away man): still draw today's side.
     }
     pointsByPlayer = new Map(playersWithSpendablePoints(s).map(p => [p.id, p.unspentPoints ?? 0]));
