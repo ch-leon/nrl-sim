@@ -35,7 +35,8 @@ import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules'
 import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { backfillCareerCompletion } from '../systems/careerScore';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
@@ -46,7 +47,7 @@ import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
-import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
+import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
@@ -561,6 +562,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // Move and credit existing facilities only after the source career has passed validation.
   { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
   { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
+  // Once the old League save passes validation, backfill its first saved Series win.
+  { from: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, to: CAREER_SCORE_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -618,6 +621,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   // Pre-finance careers are kept and are not converted. v28 and later migrate.
   if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
+  if (version < CAREER_SCORE_SAVE_VERSION && 'careerCompletion' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a career score from a later format.'};
   if (version < MICK_DERBY_SAVE_VERSION && cur.roguelite && typeof cur.roguelite === 'object' && 'mick' in cur.roguelite)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid derby camp data for this save format.'};
   if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
@@ -677,8 +682,10 @@ function migrateChecked(raw: unknown): MigrateResult {
     const problem = leagueCareerStateProblem(state);
     // #837: a trip answered at the league choice. Kept only if the repaired career passes every check.
     const trip = problem ? repairClosedSeasonTrip(state) : null;
-    const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
-      ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
+    const finishLoading = (loaded: GameState): GameState => {
+      if (loaded.cardWeek) return { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) };
+      return version < CAREER_SCORE_SAVE_VERSION ? backfillCareerCompletion(loaded) : loaded;
+    };
     const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
     // Check the declared format before allowing the fields introduced by these migrations.
     // The trip repair can make a previous save valid in its original format.
@@ -693,10 +700,10 @@ function migrateChecked(raw: unknown): MigrateResult {
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
     }
-    if (repairedTrip) return { ok: true, outcome: 'repaired', state: identifyOffers(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
+    if (repairedTrip) return { ok: true, outcome: 'repaired', state: finishLoading(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
     return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
       reason: 'corrupt', message: problem.message }
-      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: identifyOffers(state), repairs };
+      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: finishLoading(state), repairs };
   }
   const inputProblem = validateInput(cur, version);
   if (inputProblem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: inputProblem };
@@ -754,6 +761,7 @@ export function setActiveSlot(slot: number): void {
 export type SlotStatus = 'empty' | 'ok' | 'future' | 'corrupt';
 
 export interface SlotSummary {
+  careerScore?: number;
   slot: number;
   status: SlotStatus;
   clubName?: string;
@@ -829,6 +837,7 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
     out.push({
       slot, status: 'ok',
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
+      ...(result.state.careerCompletion ? { careerScore: result.state.careerCompletion.score } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
       ...(!classic && result.state.roguelite ? { roguelite: true as const } : {}),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
@@ -868,9 +877,20 @@ function slotPlace(state: GameState, place?: (state: GameState) => number): { la
 
 // ── save / load / clear ──────────────────────────────────────────────────────
 
+/** A replacement career must never inherit the previous coach's local counters. */
+function forgetCoachMilestones(store: LocalSaveStore | null, slot: number): void {
+  try {
+    const key = coachMilestonesKey(slot);
+    if (store && store.storage.getItem(key) !== null) store.storage.removeItem(key);
+  } catch { /* Optional local counters. */ }
+}
+
 /** Write `state` to `slot`. Returns false (after warning + ui:notify) on failure. */
 export function writeSlot(slot: number, state: GameState, expectedOriginal?: string | null, verifyPayload = false, classicArchive?: ClassicArchivePermission): boolean {
-  return persistSlot(getStore(), slot, state, expectedOriginal, {verifyPayload, replace: expectedOriginal !== undefined, classicArchive});
+  const store = getStore();
+  const written = persistSlot(store, slot, state, expectedOriginal, {verifyPayload, replace: expectedOriginal !== undefined, classicArchive});
+  if (written) forgetCoachMilestones(store, slot);
+  return written;
 }
 
 const PENDING_PROFILE_REWARD = 'The roguelite reward could not be saved. Free up storage and try again before replacing this career.';
@@ -1050,6 +1070,16 @@ export function retryPendingLeagueSave(): string | null {
   const pending = currentPendingSave();
   if (!pending) return null;
   return saveIfChanged(pending.state) && stateInstallation() === pending.installation ? null : PENDING_LEAGUE_SAVE;
+}
+
+/** An Advance tap that saves the first Series win must stop at the celebration. */
+export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'; text: string } | null {
+  const pending = currentPendingSave();
+  if (!pending) return null;
+  const completesCareer = !pending.source.careerCompletion && !!pending.state.careerCompletion;
+  const problem = retryPendingLeagueSave();
+  if (problem) return { kind: 'stopped', text: problem };
+  return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
 /**
@@ -1561,6 +1591,7 @@ export function deleteSlot(slot: number, classicArchive?: ClassicArchivePermissi
     if (current && !current()) throw new Error('The slot changed. Review it and try deleting again.');
     store.remove(slot);
     setApproval(store, slot, null);
+    forgetCoachMilestones(store, slot);
     // The record lives in localStorage next to the slot. Drop it there, and on the
     // injected store too when a test is not using the real localStorage.
     store.removeLiveMatch(slot);
@@ -1956,6 +1987,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
         const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
         if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
           return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
+        forgetCoachMilestones(store, slot);
         return installed;
       }
       if (!writeSlot(slot, installed.state, expectedOriginal, false, classicArchive)) return { ok: false, message: '' };
