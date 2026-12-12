@@ -209,6 +209,13 @@ read. The dummy takes a share of the existing carry roll after the pass decision
 Coach calls, manual controls and scripted plays use their usual paths.
 `live.dummyChance:0` restores the previous carry. See tuning §5.
 
+**Projected running lines** (Lab prototype, `runningLines.on:1`). On an ordinary
+carry, the runner weighs going straight or aiming for a nearby seam. He estimates
+his route with his current pace and turn rate and projects defenders along their
+current motion. He switches if the route gives him enough room to avoid contact
+and more clearance than his usual running line. Pass decisions and contact use
+the existing rules. See tuning §2.
+
 ### 4.3 Catch (kicks) — *first slice implemented (lab feedback round 2)*
 A kick hangs for its flight time (2√(2·peak/g): a 12 m kick ≈ 3.1 s, a bomb ≈ 4 s), so
 chasers and catchers can get under it. **Whoever is nearest the landing point within

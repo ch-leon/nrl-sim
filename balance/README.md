@@ -177,6 +177,15 @@ the period ended. An unfinished passage means the harness reached its tick limit
 use the matchup as written and are left unscaled for shorter or longer scenarios. The
 `goalLine` field in `results*.jsonl` is absent in older runs and when the mechanic is off.
 
+**Clean breaks** use the match viewer's definition at the moment of the break.
+An unbeaten defender within 16 m makes it a half break. Set
+`"matchSamples": true` in the plan to keep the raw clean breaks, line breaks,
+tries and points per seed and orientation in `results*.jsonl`. The samples also
+record how often the fullback was the nearby unbeaten cover (`fullbackClose`),
+whether he was first to engage the runner after a line break (`fullbackFirst`),
+and how often the same carrier gained another 10 m downfield before an
+engagement or the end of his carry (`clearRun10`).
+
 ## Watchability (#648)
 
 Under each scenario's table the report has a second one, for whether the matches

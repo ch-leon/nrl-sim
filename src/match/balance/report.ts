@@ -119,6 +119,7 @@ export function reportMarkdown(r: ReportInput): string {
       out.push('');
     }
     const columns: CountKey[] = [...COLUMNS];
+    if (base.counts.cleanBreaks) columns.splice(columns.indexOf('lineBreaks') + 1, 0, 'cleanBreaks');
     if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
     if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'possession', 'elapsedSeconds');
     // Ball-watching (#1203): shown once any row has a lapse, so the baseline's zeros sit beside them.
