@@ -34,7 +34,9 @@ export const WEEK_CSS = `
 .gf-picks .nrl-title-btn { display:flex; flex-direction:column; min-width:0; align-items:flex-start; text-align:left;
   align-self:stretch; justify-content:center; white-space:normal; gap:4px; font-size:1.05rem; line-height:1.14;
   padding:12px; box-shadow:inset 0 0 0 1px #364665; background:${C.raised}; }
-.gf-picks .nrl-title-btn:hover { box-shadow:inset 0 0 0 2px ${C.accent}; }
+@media (hover: hover) and (pointer: fine) {
+  .gf-picks .nrl-title-btn:hover { box-shadow:inset 0 0 0 2px ${C.accent}; }
+}
 .gf-picks .nrl-title-btn span { color:${C.accent}; }
 .gf-picks small, .gf-caption { color:${C.text2}; font:400 .8rem/1.3 Inter,sans-serif; letter-spacing:0; text-transform:none; }
 .gf-picks .gf-portrait { height:48px; }
