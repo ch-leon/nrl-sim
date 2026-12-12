@@ -21,6 +21,17 @@ export function removePlayer(playerId: string): boolean {
   return releasePlayer(getState(), playerId).ok;
 }
 
+export function newFacility(seed: number, defId: FacilityDefId, x: number, y: number,
+  level: 1 | 2 | 3, constructionSpend: number): { facility: PlacedFacility; rngSeed: number } {
+  // Deterministic instance id derived from (and advancing) the state RNG.
+  const rng = makeRng(seed);
+  const id = `f_${rng.state().toString(36)}_${rng.int(0, 1e6)}`;
+  const rngSeed = rng.state();
+
+  const facility: PlacedFacility = { id, defId, level, x, y, constructionSpend };
+  return { facility, rngSeed };
+}
+
 /**
  * Place a facility at (x, y). Validates non-negative origin and footprint
  * within the grid; constructs a deterministic instance id from the state RNG
@@ -43,12 +54,7 @@ export function addFacility(
   if (x < 0 || y < 0) return null;
   if (x + w > GRID_W || y + h > GRID_H) return null;
 
-  // Deterministic instance id derived from (and advancing) the state RNG.
-  const rng = makeRng(s.rngSeed);
-  const id = `f_${rng.state().toString(36)}_${rng.int(0, 1e6)}`;
-  const rngSeed = rng.state();
-
-  const facility: PlacedFacility = { id, defId, level, x, y, constructionSpend: purchaseCost ?? 0 };
+  const { facility, rngSeed } = newFacility(s.rngSeed, defId, x, y, level, purchaseCost ?? 0);
   setState({ facilities: [...s.facilities, facility], rngSeed, money: s.money - (purchaseCost ?? 0) });
   if (purchaseCost !== undefined) bus.emit('money:changed', { delta: -purchaseCost, reason: `build:${defId}`, balance: s.money - purchaseCost });
   bus.emit('facility:placed', facility);
