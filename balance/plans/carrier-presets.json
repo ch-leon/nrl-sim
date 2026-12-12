@@ -6,7 +6,9 @@
   "matchSamples": true,
   "base": {
     "lapse.on": 1,
-    "lapse.chance": 0.35
+    "lapse.chance": 0.35,
+    "runningLines.on": 0,
+    "live.fullbackEarlyPull": 0.6
   },
   "scenarios": [
     {
@@ -102,11 +104,7 @@
   ],
   "variants": [
     {
-      "name": "baseline",
-      "tuning": {
-        "runningLines.on": 0,
-        "live.fullbackEarlyPull": 0.6
-      }
+      "name": "baseline"
     },
     {
       "name": "lines 0.25",

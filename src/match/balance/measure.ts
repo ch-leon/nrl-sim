@@ -59,10 +59,12 @@ export class BalanceSim extends LiveSim {
       const step = this.events.find((e) => e.kind === 'step' && e.duel?.winner.who === runner.key)?.duel?.loser;
       const engager = contact ?? step;
       const fullback = this.players[run.fullback]!;
-      if (engager || this.phase.kind === 'tackle') {
-        if (engager ? engager.side === fullback.side && engager.slot === fullback.slot : this.phase.kind === 'tackle' && this.phase.tackler === run.fullback) {
-          this.breakRuns.fullbackFirst++;
-        }
+      const tackle = this.phase.kind === 'tackle' ? this.phase : null;
+      if (engager || tackle) {
+        const fullbackFirst = engager
+          ? engager.side === fullback.side && engager.slot === fullback.slot
+          : tackle?.tackler === run.fullback;
+        if (fullbackFirst) this.breakRuns.fullbackFirst++;
         this.breakRun = null;
       } else if (this.holderIndex !== run.carrier || runner.catchTick !== run.catchTick || this.phase.kind !== 'play') {
         this.breakRun = null;
@@ -215,6 +217,17 @@ export interface WatchStats {
   taps?: TapSamples;
 }
 
+export interface MatchSample extends BreakRunCounts, Record<FlowKey, number> {
+  seed: number;
+  flipped: boolean;
+  cleanBreaks: number;
+  lineBreaks: number;
+  tries: number;
+  points: number;
+  homeMargin: number;
+  offloads: number;
+}
+
 export interface CellResult {
   cardWeekDraft?: { info: DraftFixture['info']; conditions?: string; samples: DraftSample[] };
   variant: string;
@@ -224,7 +237,7 @@ export interface CellResult {
   minutes: number;
   counts: Record<CountKey, Stat>;
   /** Raw totals for each seed and fixture orientation. */
-  matchSamples?: ({ seed: number; flipped: boolean } & Pick<Record<CountKey, number>, 'cleanBreaks' | 'lineBreaks' | 'tries' | 'points'> & BreakRunCounts & Record<FlowKey, number> & { homeMargin: number; offloads: number })[];
+  matchSamples?: MatchSample[];
   /** Mean wrestle length, seconds. */
   wrestleSecs: number;
   /** Home side's share of matches won / drawn on points, in the matchup as written. */
@@ -735,7 +748,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     const nineSum = { home: 0, away: 0 };
     const edge = scenarioEdge(cell.scenario.home, cell.scenario.away);
     const perSeed: Record<CountKey, number>[] = [];
-    const matchSamples: NonNullable<CellResult['matchSamples']> = [];
+    const matchSamples: MatchSample[] = [];
     const trackedPerMatch: SideCounts[] = [];
     const wingerMatches: { tries: number; lineBreaks: number }[] = [];
     const opponentPerMatch: SideCounts[] = [];

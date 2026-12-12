@@ -216,6 +216,16 @@ current motion. He switches if the route gives him enough room to avoid contact
 and more clearance than his usual running line. Pass decisions and contact use
 the existing rules. See tuning §2.
 
+**Early fullback positioning** (12 December 2026, Lab trial). On tackles 1–3
+in ordinary play the uncommitted fullback can hold closer to midfield.
+`live.fullbackEarlyPull` defaults to 0.60. At 0.25 a ball 20 m off centre
+draws him 5 m across instead of 12 m. Depth, pursuit, kick cover and the
+16 m clean-break threshold stay the same. In 1,600 paired Normal fixtures
+on revision 32 this raised clean breaks from 0.33 to 0.98 per game with
+projected lines on. Carries gaining another 10 m clear rose from 0.63 to
+0.99. Keep both changes opt-in while checking close finishes and offloads
+on revision 33. See the [validation plans](../../balance/README.md).
+
 ### 4.3 Catch (kicks) — *first slice implemented (lab feedback round 2)*
 A kick hangs for its flight time (2√(2·peak/g): a 12 m kick ≈ 3.1 s, a bomb ≈ 4 s), so
 chasers and catchers can get under it. **Whoever is nearest the landing point within

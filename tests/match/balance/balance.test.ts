@@ -273,7 +273,18 @@ describe('measuring and reporting', () => {
     const cell = { variant: { name: 'baseline', tuning: {} }, scenario: written };
     const home = measureCell(cell, 2, 4);
     const away = measureCell({ ...cell, scenario: { name: 'grind away', track: 'away' as const, home: written.away, away: written.home } }, 2, 4);
-    const both = measureCell({ ...cell, scenario: { ...written, bothWays: true } }, 2, 4);
+    const both = measureCell({ ...cell, scenario: { ...written, bothWays: true } }, 2, 4, 1, undefined, true);
+    expect(home.matchSamples).toBeUndefined();
+    expect(both.matchSamples?.map(s => [s.seed, s.flipped])).toEqual([[1, false], [1, true], [2, false], [2, true]]);
+    for (const sample of both.matchSamples!) {
+      expect(sample.cleanBreaks + sample.fullbackClose).toBeLessThanOrEqual(sample.lineBreaks);
+      expect(sample.clearRun10).toBeLessThanOrEqual(sample.lineBreaks);
+      expect(sample.fullbackFirst).toBeLessThanOrEqual(sample.lineBreaks);
+      expect(Math.abs(sample.homeMargin)).toBeLessThanOrEqual(sample.points);
+    }
+    const report = reportMarkdown({ plan: plan(), meta: {}, results: [both] });
+    expect(report).toContain('Breaks and finishes');
+    expect(report).toContain('| baseline | 4 |');
     const pooled = (home.trackedWin! * home.trackedSeeds! + away.trackedWin! * away.trackedSeeds!) / (home.trackedSeeds! + away.trackedSeeds!);
     expect(both.trackedSeeds).toBe(4);
     expect(both.seeds).toBe(2);

@@ -184,7 +184,16 @@ tries and points per seed and orientation in `results*.jsonl`. The samples also
 record how often the fullback was the nearby unbeaten cover (`fullbackClose`),
 whether he was first to engage the runner after a line break (`fullbackFirst`),
 and how often the same carrier gained another 10 m downfield before an
-engagement or the end of his carry (`clearRun10`).
+engagement or the end of his carry (`clearRun10`). The extra report table
+combines both orientations. It shows the mean absolute final margin and the
+share within six points with a minute left. Raw samples include the signed
+home margin, offloads and score progression metrics. Try origins still use
+the written orientation.
+
+Run `balance/plans/carrier-cover.json` to compare the usual game with projected
+running lines at four early fullback settings. `balance/plans/carrier-presets.json`
+checks the 0.25 setting against the usual game in six flat preset matchups.
+Both plans keep ball-watching on at 0.35 and use the normal contact rules.
 
 ## Watchability (#648)
 
