@@ -145,37 +145,38 @@ function roundTrip(s: GameState) {
 }
 
 describe('mini mission save boundary (#1353)', () => {
-  it('writes v63 with a fresh track on new careers and resets its season on a Classic rollover', async () => {
+  it('writes v64 with a fresh track on new careers and resets its season on a Classic rollover', async () => {
     expect(createNewGame('New', 14).miniMissions).toEqual(empty());
     resetForNewSeason();
     expect(getState().miniMissions).toEqual(empty(2));
     const played = await career();
     expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
     expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
-    expect(SAVE_VERSION).toBe(63);
+    expect(SAVE_VERSION).toBe(64);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
+    expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
   });
 
-  it('migrates a v62 League decision without inventing an invitation or reconstructing past starts', async () => {
+  it.each([62, 63])('migrates a v%i League decision without inventing an invitation or reconstructing past starts', async version => {
     const { miniMissions: _track, ...prior } = invite(await career());
-    const raw = JSON.stringify({ ...prior, version: 62 });
+    const raw = JSON.stringify({ ...prior, version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
-    expect(installed.state).toEqual({ ...prior, version: 63, miniMissions: empty() });
+    expect(installed.state).toEqual({ ...prior, version: 64, miniMissions: empty() });
     expect(exportRecoverySaves(2)).toContain(raw);
     roundTrip(installed.state);
   });
 
-  it('migrates a non-League v62 save through the general path', () => {
+  it.each([62, 63])('migrates a non-League v%i save through the general path', version => {
     const { miniMissions: _track, ...prior } = createNewGame('Old', 10);
-    const old = { ...prior, season: 4, version: 62 };
+    const old = { ...prior, season: 4, version };
     const bytes = JSON.stringify(old);
-    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 63, miniMissions: empty(4) } });
+    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 64, miniMissions: empty(4) } });
     expect(JSON.stringify(old)).toBe(bytes);
   });
 
-  it('keeps v62 QA fixtures free of the new marker', () => {
-    const old = asOldSave(createNewGame('QA', 16), 62);
+  it.each([62, 63])('keeps v%i QA fixtures free of the new marker', version => {
+    const old = asOldSave(createNewGame('QA', 16), version);
     expect(old).not.toHaveProperty('miniMissions');
     expect(migrateState(old)).toMatchObject({ ok: true, state: { miniMissions: empty() } });
   });
@@ -395,14 +396,14 @@ describe('mini mission save boundary (#1353)', () => {
     }
   });
 
-  it('refuses a future field under a v62 stamp on both paths without touching the input or destination', async () => {
+  it.each([62, 63])('refuses a future field under a v%i stamp on both paths without touching the input or destination', async version => {
     const s = invite(await career());
     const kept = exportSave(s);
     bytes.set(slotKey(1), kept);
     for (const state of [s, createNewGame('Classic', 12)]) {
-      const forged = { ...state, version: 62 };
+      const forged = { ...state, version };
       const original = JSON.stringify(forged);
-      expect(validateInput(forged, 62)).toMatch(/mini missions/);
+      expect(validateInput(forged, version)).toMatch(/mini missions/);
       expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });
       expect(installImportedSave(original, 1).ok).toBe(false);
       bytes.set(slotKey(2), original);
@@ -413,7 +414,7 @@ describe('mini mission save boundary (#1353)', () => {
   });
 });
 
-describe('rejects inconsistent v63 records', () => {
+describe('rejects inconsistent v64 records', () => {
   it('requires the entire branch and reserves non-empty records for League careers', async () => {
     const { miniMissions: _track, ...s } = await career();
     expect(migrateState(s)).toMatchObject({ ok: false, reason: 'corrupt' });
