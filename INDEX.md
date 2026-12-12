@@ -546,3 +546,4 @@ Every balance run, newest last. Each folder has the plan, the raw results and `r
 | 20261212-105853-standard | standard | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-105853-standard/report.md) |
 | 20261212-110740-even-validation | even validation | 459cac54 | HEAD | [report](runs/20261212-110740-even-validation/report.md) |
 | 20261212-110743-even-validation | even validation | 459cac54 (uncommitted changes) | match-realism | [report](runs/20261212-110743-even-validation/report.md) |
+| 20261212-123558-standard | standard | 7b502fc | main | [report](runs/20261212-123558-standard/report.md) |
