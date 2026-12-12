@@ -182,16 +182,16 @@ describe('storage error handling', () => {
 });
 
 describe('enableAutosave', () => {
-  it('persists on week:advanced and unsub stops further autosaves', () => {
+  it('persists on week:advanced but cannot recreate an externally deleted slot', () => {
     const s = createNewGame('AS', 1);
     const unsub = enableAutosave();
 
     bus.emit('week:advanced', { week: 2, season: 1 });
     expect(storage.map.has(slotKey(1))).toBe(true);
-    // Autosave captures live getState() — clear and re-emit to prove it re-saves.
+    // A stale active session must not recreate a slot deleted by another owner.
     storage.map.delete(slotKey(1));
     bus.emit('week:advanced', { week: 3, season: 1 });
-    expect(storage.map.has(slotKey(1))).toBe(true);
+    expect(storage.map.has(slotKey(1))).toBe(false);
 
     unsub();
     storage.map.delete(slotKey(1));

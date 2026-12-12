@@ -3,9 +3,9 @@
 // preset through the game's own routes, and the browser-local screen override.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __setStorage, __unlockSaves, __flushSaveMeta, getSlotMeta, load, save, setActiveSlot, getActiveSlot,
+  __setStorage, __unlockSaves, __flushSaveMeta, getSlotMeta, load, loadCareer, save, setActiveSlot, getActiveSlot,
 } from '../../src/core/save';
-import { createNewGame, getState, hasCareer, setState, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame, getState, hasCareer, loadState, setState, SAVE_VERSION } from '../../src/core/state';
 import { careerNamespace, setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY, LABS_KEY, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
 import { checksumOf, parseMeta } from '../../src/core/storage/meta';
@@ -23,6 +23,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { attackCoach } from '../../src/systems/staff';
 import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
 import { PLAYS_BY_ID } from '../../src/data/plays';
+import { leagueSlotState } from '../helpers/leagueSlot';
 import { devMarkerText } from '../../src/labs/marker';
 import { unlockDevSettings } from './unlock';
 
@@ -68,6 +69,7 @@ function bootPlaytestPage(): void {
   } else {
     const s = load();
     expect(s).not.toBeNull();
+    loadState(s!);
   }
 }
 
@@ -156,9 +158,10 @@ describe('setting up the playtest career', () => {
   it('with an unsaved change, backs up the save with its meta and a first device id, and nothing lands after', async () => {
     // A save from before meta, on a browser with no device id yet: the setup's save makes both.
     setActiveSlot(2);
-    createNewGame('Leon Real Club', 42);
-    storage.setItem(slotKey(2), JSON.stringify(getState()));
-    expect(load()).not.toBeNull(); // normal boot validates and approves the occupied slot
+    const career = await leagueSlotState('Leon Real Club');
+    loadState(career);
+    storage.setItem(slotKey(2), JSON.stringify(career));
+    expect(loadCareer(2)).toMatchObject({ status: 'ok' }); // normal boot deliberately opens and approves the occupied slot
     setState({ money: getState().money + 1 });
     expect(enterTestCareer(deps()).ok).toBe(true);
     await new Promise((r) => setTimeout(r, 0)); // every deferred write has had its turn
@@ -262,6 +265,7 @@ describe('the playtest career', () => {
     bootPlaytestPage();
     setState({ money: 99 });
     save(getState());
+    setState({ money: 0 }); // A reload must read the saved 99 instead of reusing memory.
     setCareerNamespace(null);
     bootPlaytestPage(); // the reload
     expect(getState().clubName).toBe('Playtest XIII');
