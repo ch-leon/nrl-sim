@@ -126,7 +126,7 @@ What's in the game, with the PR that added each.
   counts the cash down and flies it into the Squad tab, with Undo. Out-of-reach players in
   All say how far off they are. List view remains available. Injured, suspended and away
   prospects stay discoverable, and the fit line explains why they cannot start today.
-  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [#1246](https://github.com/ch-leon/nrl-sim/issues/1246), [spec](../specs/recruit-redesign.md))
+  ([PR #1199](https://github.com/ch-leon/nrl-sim/pull/1199), [#1246](https://github.com/ch-leon/nrl-sim/issues/1246), [#1255](https://github.com/ch-leon/nrl-sim/pull/1255), [spec](../specs/recruit-redesign.md))
 
 - **Clearer player development.** Stats shows the player’s level, XP and how to earn a stat point. The weekly summary links level-ups with rating changes or points to spend, and the in-game Guide explains the current XP and training rules. [PR #1191](https://github.com/ch-leon/nrl-sim/pull/1191)
 

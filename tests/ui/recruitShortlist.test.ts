@@ -123,6 +123,27 @@ describe('recruitPools: Upgrades, Can sign and All', () => {
     expect(recruitFit(s, p)).toMatchObject({ kind: 'starts', gain: 15, over: { id: pick.displaced } });
   });
 
+  it.each([65, 80])('keeps the original gain tie with a %i centre while showing the actual displaced winger', rating => {
+    const winger = player('a-wing', 'winger', 65);
+    const centre = player('b-centre', 'centre', rating);
+    const s = state([centre, winger]);
+    s.squad[3] = player('s3', 'centre', rating - 30);
+    if (rating === 65) expect(signingFee(s, centre)).toBe(signingFee(s, winger));
+    s.squad[1] = { ...player('s1', 'winger', 85), injuredWeeks: 1 };
+    const cover = player('bench-prop', 'prop', 44);
+    s.squad.push(cover);
+    s.lineup.starters = LINEUP_SLOTS.map((_, i) => `s${i}`);
+    s.lineup.bench = [cover.id];
+
+    const pools = recruitPools(s);
+    expect(placeSigning(s.lineup, [...s.squad, winger], winger).where).toBe('nine');
+    expect(placeSigning(s.lineup, [...s.squad, centre], centre).where).toBe('nine');
+    expect(pools.fits.get(winger.id)).toMatchObject({ kind: 'starts', gain: 15, over: { id: 's2' } });
+    expect(pools.fits.get(winger.id)?.rankingGain).toBe(30);
+    expect(pools.fits.get(centre.id)).toMatchObject({ kind: 'starts', gain: 30, rankingGain: 30 });
+    expect(pools.pickId).toBe(winger.id);
+  });
+
   it('can still recommend filling a genuinely empty position', () => {
     const p = player('open', 'centre', 65);
     const s = state([p]);

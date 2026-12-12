@@ -39,7 +39,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - The run-on summary line (`sub`) goes. Its tooltip facts move to the gauges' titles. The bank is in the resource strip.
 
 **2. Which players**
-- **Upgrades** is the new default. It lists players you can sign right now (`recruitAffordable` in `src/ui/recruitShortlist.ts`) whose signing projection places them in the nine ahead of someone in your current 13. Injured, suspended and away prospects show why they are unavailable. They and bench-only signings remain discoverable in Can sign and All. For paired positions, the fit line names the player in the projected signing slot. Biggest gain first.
+- **Upgrades** is the new default. It lists players you can sign right now (`recruitAffordable` in `src/ui/recruitShortlist.ts`) whose signing projection places them in the nine ahead of someone in your current 13. Injured, suspended and away prospects show why they are unavailable. They and bench-only signings remain discoverable in Can sign and All. For paired positions, the fit line names the player in the projected signing slot; Coach's Pick ordering keeps the original best-fit gain. Biggest gain first.
 - **Can sign** lists everyone `recruitAffordable` allows.
 - **All** lists the whole discovered pool, as today's full view.
 - **The Shortlist view goes.** Upgrades replaces it.
