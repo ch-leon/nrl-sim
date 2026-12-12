@@ -112,7 +112,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   // ── The set ──
   handover: ['Tackled on the last — handover to {other}.', 'Handover. {other} take over.', 'Five tackles done — {other} ball.'],
   'six-again': ['Six again! {other} get a fresh set.', 'Six again — the ref calls it on {team}.', 'The ref waves six again.'],
-  'goal-line-stand': ['Third straight set on the line for {team}.', '{team} begin their third set on the line.', 'Third set. {other} are still holding the line.'],
+  'goal-line-stand': ['Another set on the line for {team}.', '{other} have to defend their line again!', 'Repeat set! Can {other} hold on?'],
   'quick-ptb': ['Quick play-the-ball from {player}.', '{player} wins the ruck and plays it fast.', '{player} plays it quickly.'],
   'slow-ptb': ['Slow play-the-ball — the defence is set.', '{player} is slow to his feet.', 'The defence wins the ruck. Slow ball.'],
   dart: ['{player} darts from dummy-half.', '{player} goes himself from dummy-half.', 'Out of dummy-half goes {player}.'],
@@ -140,6 +140,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   tackle: ['{player} wraps him up.', '{player} makes the tackle.', 'Held. {player} brings him down.', '{player} stops him in his tracks.'],
   // A Wrecking Ball drives on through it (§3); the tackler holds on.
   'tackle:drive': ['{player} hangs on as he drives through.', 'He drives on, but {player} holds him.', '{player} is carried back but holds on.'],
+  'tackle:ankle-tap': ['Ankle tap by {player}!', '{player} clips his heels!', '{player} trips him up short!'],
   'tackle:try-saver': ['Try-saver from {player}!', '{player} stops him short!', '{player} dives low and saves it!'],
   'cover-miss': ['{player} dives and misses.', '{player} cannot hang on.', 'He gets past {player}!'],
   // Ball-watching (#1203): {player} is the defender caught out; the start is the lab's alone.
@@ -284,7 +285,7 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success',
-  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
+  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
   'golden-point', 'half-time:lead', 'half-time:level', 'full-time:win', 'full-time:draw', 'full-time:golden-point',
 ]);
@@ -390,6 +391,7 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
     case 'fresh-impact':
       return d === 'tackle' ? 'fresh-impact:tackle' : 'fresh-impact:carry';
     case 'tackle':
+      if (d === 'ankle-tap') return 'tackle:ankle-tap';
       return d === 'try-saver' ? 'tackle:try-saver' : e.trait ? 'tackle:drive' : 'tackle';
     case 'penalty':
       if (e.recalled) return 'penalty:recalled';

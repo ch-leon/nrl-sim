@@ -416,3 +416,19 @@ The unsharded command is unchanged. Pool all seven JSON files and enforce the
 complete 140-case guard before reporting an acceptance result; individual shards
 are not a complete soak. `tests/qa/shard.test.ts` verifies exact partition coverage
 and preserves case objects and their order within each shard.
+
+### Match realism sample
+
+Run `npm run balance -- --plan balance/plans/realism.json --jobs 3`. Repeat on the
+changed engine with `--previous balance/runs/<first-run>` to print the before/after
+table. When comparing to a revision without this plan, copy the plan and the
+measurement files in `src/match/balance/{measure,report,watch}.ts` to that checkout
+first. The harness runs 500 even games and 150 each with the stronger team at home
+and away. It uses the default field and match clock.
+
+The kick, run and pass shares cover all final plays. Drop goals count as kicks.
+The five `last*` kick counts exclude drop goals and early kicks. A pass requires
+two different holders on the last play. Bomb left and right are flight targets
+in the outer thirds of the field. `multiKickerSides` counts sides using at least
+two different kicking slots. Ankle taps are a subset of try-savers. `savesOrHolds`
+is the fraction of games with at least one try-saver or held-up ball.

@@ -62,6 +62,7 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'run-down': { word: 'RUN DOWN!', tone: 'defence', big: true },
   // Held up over the line (#652): over the first man in the tackle.
   'held-up': { word: 'HELD UP!', tone: 'defence', big: true },
+  'tackle:ankle-tap': { word: 'ANKLE TAP!', tone: 'defence', big: true },
   'tackle:try-saver': { word: 'TRY-SAVER!', tone: 'defence', big: true },
   'cover-miss': { word: 'MISSED!', tone: 'bad' },
   // Ball-watching (#1203): over the defender, once the runner is past him in his channel; the start shows nothing.
@@ -143,7 +144,8 @@ export function surnameOf(name: string | undefined): string {
  */
 export function popupFor(e: SimEvent): Popup | null {
   if (e.kind === 'line-break' && e.detail === 'half') return null;
-  if (e.kind === 'goal-line-stand') return { word: 'THIRD SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
+  if (e.kind === 'goal-line-stand') return { word: 'REPEAT SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
+  if (e.kind === 'dead-ball' && e.detail === 'drop-out') return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
   const w = WORDS[`${e.kind}:${e.detail}`] ?? WORDS[e.kind] ?? (e.trait && e.kind === 'tackle' ? { word: 'DRIVE!', tone: 'attack' as const } : undefined);
   if (!w) return null;
   // A kick at goal that misses reads as a miss, whichever kind it was.
@@ -221,6 +223,14 @@ export interface PopupView {
   top: number;
   width: number;
   height: number;
+}
+
+// Allow for the score bar plus the tackle and finish chips on short phones.
+// At Larger text they reach 98 CSS px. The usual edge margin keeps the gap.
+export function popupSafeView(view: PopupView, zoom: number): PopupView {
+  if (zoom <= 0 || view.height * zoom > 450) return view;
+  const inset = Math.min(100 / zoom, view.height / 3);
+  return { ...view, top: view.top + inset, height: view.height - inset };
 }
 
 /** World px a pop-up's text occupies at this zoom (it is drawn at 1/zoom so it stays screen-sized). */
