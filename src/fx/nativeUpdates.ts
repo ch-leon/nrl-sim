@@ -94,19 +94,28 @@ export async function checkPlay(show: Offer): Promise<void> {
   // Google Play exposes version codes, not the new build's marketing version.
   const versions = { installed: Number(info.currentVersionCode), version: Number(info.availableVersionCode) };
   const restart = () => show({ ...versions, restart: true, accept: () => AppUpdate.completeFlexibleUpdate() });
+  // Listen until a flexible download ends. A restarted app must also pick up one still in progress.
+  const watch = () => AppUpdate.addListener('onFlexibleUpdateStateChange', ({ installStatus }) => {
+    if ([Status.DOWNLOADED, Status.FAILED, Status.CANCELED].includes(installStatus)) {
+      void listener.then(l => l.remove()).catch(() => {});
+      if (installStatus === Status.DOWNLOADED) restart();
+    }
+  });
+  let listener: ReturnType<typeof watch>;
   if (info.installStatus === Status.DOWNLOADED) return restart();
+  if (info.installStatus === Status.PENDING || info.installStatus === Status.DOWNLOADING) {
+    listener = watch();
+    await listener;
+    return;
+  }
   if (info.updateAvailability !== AppUpdateAvailability.UPDATE_AVAILABLE || !info.flexibleUpdateAllowed) return;
   const accept = async () => {
-    const listener = await AppUpdate.addListener('onFlexibleUpdateStateChange', ({ installStatus }) => {
-      if ([Status.DOWNLOADED, Status.FAILED, Status.CANCELED].includes(installStatus)) {
-        void listener.remove().catch(() => {});
-        if (installStatus === Status.DOWNLOADED) restart();
-      }
-    });
+    listener = watch();
+    const started = await listener;
     try {
       const result = await AppUpdate.startFlexibleUpdate();
-      if (result.code !== AppUpdateResultCode.OK) await listener.remove();
-    } catch { await listener.remove(); }
+      if (result.code !== AppUpdateResultCode.OK) await started.remove();
+    } catch { await started.remove(); }
   };
   show({ ...versions, accept });
 }

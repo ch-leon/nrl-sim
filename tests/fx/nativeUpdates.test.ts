@@ -95,4 +95,23 @@ describe('native updates', () => {
     await checkPlay(show);
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ version: 10, restart: true }));
   });
+
+  it('shows Restart when a download already in progress at launch finishes', async () => {
+    vi.mocked(AppUpdate.getAppUpdateInfo).mockResolvedValueOnce({
+      currentVersionCode: '9', availableVersionCode: '10', currentVersionName: APP_VERSION,
+      installStatus: FlexibleUpdateInstallStatus.DOWNLOADING,
+      updateAvailability: AppUpdateAvailability.UPDATE_IN_PROGRESS, flexibleUpdateAllowed: false,
+    });
+    const remove = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(AppUpdate.addListener).mockClear().mockResolvedValue({ remove });
+    const show = vi.fn();
+    await checkPlay(show);
+    expect(show).not.toHaveBeenCalled();
+    expect(AppUpdate.addListener).toHaveBeenCalledOnce();
+    vi.mocked(AppUpdate.addListener).mock.calls[0][1]({ installStatus: FlexibleUpdateInstallStatus.DOWNLOADED,
+      bytesDownloaded: 100, totalBytesToDownload: 100 });
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ version: 10, restart: true }));
+    await Promise.resolve();
+    expect(remove).toHaveBeenCalled();
+  });
 });
