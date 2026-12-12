@@ -33,7 +33,7 @@ import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
-import { el, button, mount, openModal, closeModal, activeScreen, dialogOpen, getRoot } from '../dom';
+import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
 import { MATCH_ACTIVE_CLASS, injectOverlayStyles, matchColours, statTable, teamCodes } from './matchOverlay';
 import { fmtPotmShort } from './potm';
@@ -545,7 +545,9 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {
       openMatchReport(r, opts, readIncome, {
         label: () => 'Back to last match ▸', run: closeModal,
-        returnToImpact: () => queueMicrotask(() => { if (!dialogOpen() && !activeScreen()) openImpact(); }),
+        returnToImpact: () => queueMicrotask(() => {
+          if (!dialogOpen() && !activeScreen() && (!r.miniMission || r.miniMission.owns())) openImpact();
+        }),
       });
     });
   };
@@ -724,7 +726,10 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
-  const mission = miniMissionReport(r.miniMission, backToClubThen);
+  const returnToImpact = navigation?.returnToImpact;
+  const mission = miniMissionReport(r.miniMission, returnToImpact
+    ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); } }
+    : backToClubThen);
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },

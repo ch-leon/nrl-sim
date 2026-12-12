@@ -6,7 +6,7 @@ import { getState, type Fixture, type GameState } from '../core/state';
 import { pendingMiniMissionKey } from '../core/time';
 import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
 import { button, el } from './dom';
-import { miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission } from './miniMission';
+import { miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
 
 export interface MissionFixture { runKey: string; key: string; owns: () => boolean }
 export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | undefined {
@@ -16,7 +16,7 @@ export function miniMissionFixture(s: GameState, f: Fixture): MissionFixture | u
   return {runKey:run.terms.runKey, key, owns:miniMissionOwner()};
 }
 
-export function miniMissionReport(fixture: MissionFixture | undefined, leave: (then: () => void) => void) {
+export function miniMissionReport(fixture: MissionFixture | undefined, route: MiniMissionOrigin | ((then: () => void) => void)) {
   if (!fixture || !fixture.owns()) return;
   const {runKey, key, owns} = fixture;
   const row = el('div',{attrs:{'data-mini-report':'', role:'status'}, text:'Mini mission · Pending save'});
@@ -33,7 +33,11 @@ export function miniMissionReport(fixture: MissionFixture | undefined, leave: (t
     const v = miniMissionView(s,run);
     const label = `${fact.reason.replace(/\.$/, '')} · ${v.earned}/${v.target} · ${v.outcome ? v.status : miniMissionTime(v)}`;
     const link = button(label, () => {
-      if (owns() && row.isConnected) leave(() => { if (owns()) openMiniMission(runKey); });
+      if (!owns() || !row.isConnected) return;
+      // Leave a live match first. From a dialog on the grounds, keep it open
+      // until the detail screen loads so its own Back action cannot race us.
+      if (typeof route === 'function') route(() => { if (owns()) openMiniMission(runKey); });
+      else openMiniMission(runKey, route);
     }, { class:'nrl-mini-link' });
     link.setAttribute('data-mini-report-link','');
     row.replaceChildren(link);

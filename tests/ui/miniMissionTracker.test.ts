@@ -572,6 +572,49 @@ describe('the saved weekly receipt', () => {
     }
   });
 
+  it('opens the mission from Last match → Report and returns to the waiting Card Week pick', async () => {
+    const s = await quietCareer();
+    const volunteer = s.squad[0];
+    setState({ cardWeek:{...newCardWeek(16), starterLeft:0} });
+    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
+      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
+    const stop = initMatchReport();
+    body().classList.add(MATCH_ACTIVE_CLASS);
+    try {
+      expect(playSlot()).toBe(true);
+      expect(q('[data-back-to-club]')?.textContent).toContain('Pick cards');
+      const offers = structuredClone(getState().cardWeek!.offers);
+      tap('[data-back-to-club]');
+      // In the stub DOM there is no match scene to unmount the full-time card.
+      q('.nrl-mo-ft')!.remove();
+      body().classList.remove(MATCH_ACTIVE_CLASS);
+      const openReport = () => q('[data-last-match-impact]')!.all()
+        .find(n => n.tagName === 'BUTTON' && n.textContent === 'Report')!.click();
+      openReport();
+      const fact = getState().miniMissions.active!.log[0];
+      expect(fact.proof).toBe('miss');
+      expect(q('[data-mini-report-link]')?.textContent).toContain(fact.reason.replace(/\.$/,''));
+      tap('[data-mini-report-link]');
+      await untilOpen();
+      expect(q('[data-mini-log]')!.words()).toContain(fact.reason);
+      expect(q('[data-mini-back]')?.textContent).toContain('Last match');
+      tap('[data-mini-back]');
+      await vi.waitFor(() => expect(q('[data-last-match-impact]')).toBeTruthy());
+      expect(detail()).toBeNull();
+      openReport();
+      tap('[data-mini-report-link]');
+      closeModal(); // Back before the import resolves must cancel the late open.
+      await vi.dynamicImportSettled();
+      expect(detail()).toBeNull();
+      expect(getState().cardWeek!.offers).toEqual(offers);
+      tap('[data-impact-pick]');
+      expect(q('[data-card-pick]')).toBeTruthy();
+    } finally {
+      body().classList.remove(MATCH_ACTIVE_CLASS);
+      stop();
+    }
+  });
+
   it('combines two advances into one League receipt with the latest score and new action', async () => {
     const {player,slot} = await benchStory();
     const s = getState();
