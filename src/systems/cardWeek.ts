@@ -63,6 +63,7 @@ import { matchIncomeTier } from './matchIncome';
 import { cardPairingLines, traitPairingLine } from './cardPairings';
 import { traitMult } from './training';
 import { boosterMatch, boosterStatLine, boosterTargets, preparationPreview, type PreparationPreview } from './matchBoosters';
+import { SCOUT_TRIAL_MATCHES, scoutFixture, scoutTrialOn } from './scoutTrial';
 import { specialRecruitDraw } from './specialRecruitment';
 import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
 import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
@@ -535,6 +536,8 @@ export function plantCard(state: GameState, cardId: string): GameState | string 
     ...(current ?? { season: state.season, week: state.week, kind: 'match', grant: cw.grants + 1, keptCardIds: [] }),
     cards: [card, ...rest].slice(0, current?.cards.length ?? CARD_WEEK.PICKS.match.show),
   };
+  // A forced QA card is no longer the earned match pick.
+  delete offer.scoutFixtureId;
   return { ...state, cardWeek: {
     ...cw, rng: rng.state(), owed: current ? cw.owed : 1,
     grants: cw.grants + (current ? 0 : 1), offers: [offer, ...cw.offers.slice(1)],
@@ -1160,9 +1163,12 @@ export function cardWeekTick(state: GameState): GameState {
     : { staff, cards: offer.cards, rng };
   const expireAt = cw.owed >= CARD_WEEK.MAX_OWED ? cw.offers.findIndex(o => o.kind === 'match') : -1;
   const waiting = cw.offers.filter((_, i) => i !== expireAt);
+  const trial = !decree && playedOnField && cw.grants < SCOUT_TRIAL_MATCHES && scoutTrialOn(state)
+    && scoutFixture(state, state.week) === fixture.id;
   return { ...next, staff: supplied.staff, cardWeek: {
     ...settled, rng: supplied.rng, owed: cw.owed + Number(expireAt < 0), grants: cw.grants + 1,
-    offers: [...waiting, { ...offer, cards: supplied.cards, grant: cw.grants + 1 }],
+    offers: [...waiting, { ...offer, cards: supplied.cards, grant: cw.grants + 1,
+      ...(trial ? { scoutFixtureId: fixture.id } : {}) }],
     history: expireAt >= 0 ? recordCard(cw, state, 'expired', 'expire') : cw.history,
   } };
 }
@@ -1735,7 +1741,12 @@ export function rerollRefusal(state: GameState, offer: CardOffer | undefined): s
   return state.money < rerollCost(state) ? 'The club cannot afford a reroll.' : null;
 }
 
-const REROLL_REASON = 'card: reroll';
+export const REROLL_REASON = 'card: reroll';
+
+export function rerollReceipt(state: GameState) {
+  const count = (rerollCost(state) - CARD_WEEK.REROLL_BASE) / CARD_WEEK.REROLL_STEP + 1;
+  return { season: state.season, week: state.week, count };
+}
 
 export function rerollCard(state: GameState, grant?: number): GameState | string {
   const cw = state.cardWeek;
@@ -1755,7 +1766,7 @@ export function rerollCard(state: GameState, grant?: number): GameState | string
       ...offer.keptCardIds.flatMap(id => coachedPlayFromCardId(id) ?? [])],
   });
   if (!draw.offer) return 'There are no eligible cards to draw.';
-  const rerolls = { season: state.season, week: state.week, count: (cost - CARD_WEEK.REROLL_BASE) / CARD_WEEK.REROLL_STEP + 1 };
+  const rerolls = rerollReceipt(state);
   const { fromClubId: _legacySource, ...waiting } = offer;
   const rerolled = { ...waiting, cards: pinned.length ? retainStaffCards(offer.cards, draw.offer.cards) : draw.offer.cards };
   return { ...paid, cardWeek: {

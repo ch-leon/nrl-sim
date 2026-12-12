@@ -8,6 +8,7 @@ import { CARD_RECOVERY, CARD_WEEK, holdsSeparateCopies, type CardKind } from '..
 import { overallRating } from '../data/player';
 import { ROMAN, TRAITS } from '../data/traits';
 import { captureCardSession, rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, playPickCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
+import { cancelScout, canScout, confirmScout, previewScout, type ScoutFilter, type ScoutPreview } from '../systems/rogueliteScouting';
 import { POSITION_SHORT } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
@@ -227,7 +228,8 @@ export function cardProblem(reason: string): HTMLElement {
   return el('p', { class: 'nrl-card-refusal', text: reason });
 }
 
-type Step = { kind: 'cards' } | { kind: 'pass' } | { kind: 'discard' };
+type Step = { kind: 'cards' } | { kind: 'pass' } | { kind: 'discard' }
+  | { kind: 'scout'; preview: ScoutPreview; filter?: ScoutFilter };
 
 function matchOnScreen(): boolean {
   return typeof document !== 'undefined' && !!document.body?.classList.contains(MATCH_ACTIVE_CLASS);
@@ -288,7 +290,9 @@ export function openCardPick(grant?: number): HTMLElement | null {
   });
 
   const reset = (): void => { scroll.scrollTop = 0; };
+  const cancelTrial = (): void => { if (step.kind === 'scout') cancelScout(step.preview); };
   const back = (): void => {
+    cancelTrial();
     step = { kind: 'cards' };
     problem = '';
     render();
@@ -371,6 +375,52 @@ export function openCardPick(grant?: number): HTMLElement | null {
       header.append(close);
       heading.focus({ preventScroll: true });
     };
+    if (step.kind === 'scout') {
+      const { preview, filter } = step;
+      const { name, rarity, position, fee, nextFee, cashLeft, problems } = preview;
+      heading.textContent = 'Scout one recruit';
+      const choice = (kind: ScoutFilter) => kind === 'position' ? 'Keep position' : 'Keep rarity';
+      const constraint = (kind: ScoutFilter) => kind === 'position' ? `Another ${position} of any rarity.` : `Another ${rarity} recruit in any position.`;
+      const review = el('div', { class: 'nrl-card-targets', attrs: { 'data-scout-review': '' } },
+        el('strong', { text: `Give up ${name} (${rarity} ${position})?` }),
+        el('p', { text: 'One scout redraw in season one, on picks from your first five League games. Other cards and keeps stay put.' }),
+        el('p', { text: `Pay ${fmtMoney(fee)} from club cash${cashLeft >= 0 ? ` · ${fmtMoney(cashLeft)} left` : ''}. Next reroll this week ${fmtMoney(nextFee)}.` }));
+      const cancel = cardAction('Cancel', back);
+      cancel.setAttribute('data-scout-cancel', '');
+      const controls = el('div', { class: 'nrl-pick-actions' }, cancel);
+      if (!filter) {
+        for (const option of ['position', 'rarity'] as const) {
+          const select = cardAction(choice(option), () => {
+            if (!currentSession()) return;
+            step = { kind: 'scout', preview, filter: option };
+            reset();
+            render();
+          }, problems[option]);
+          select.setAttribute('data-scout-filter', option);
+          review.append(select, problems[option] ? cardProblem(problems[option]!) : el('span', { text: constraint(option) }));
+        }
+      } else {
+        review.append(el('strong', { text: `${choice(filter)} · ${constraint(filter)}` }));
+        const confirm = cardAction(`Confirm ${fmtMoney(fee)}`, () => {
+          if (!currentSession()) return;
+          const result = confirmScout(preview, filter);
+          cancelTrial();
+          step = { kind: 'cards' };
+          problem = result.ok ? '' : result.reason;
+          outcome = result.ok ? result.outcome : '';
+          reset();
+          render();
+          if (selected !== undefined) screen.querySelector<HTMLElement>(`[data-card-select="${selected}"]`)?.focus();
+        }, blocked, true);
+        confirm.setAttribute('data-scout-confirm', '');
+        controls.append(confirm);
+      }
+      scroll.append(review);
+      bar.hidden = false;
+      bar.append(controls);
+      finishHeader();
+      return;
+    }
     if (step.kind === 'discard') {
       scroll.append(el('p', { text: 'Choose a card to discard.' }));
       if (blocked) scroll.append(cardProblem(blocked));
@@ -490,6 +540,20 @@ export function openCardPick(grant?: number): HTMLElement | null {
         : [el('span', { class: 'nrl-card-hint', text: noSelection })]));
       for (const reason of reasons) if (reason) detail.append(cardProblem(reason));
       actions.replaceChildren();
+      if (face && canScout(state, displayed, face.index)) {
+        const scout = cardAction('Scout', () => {
+          if (!currentSession()) return;
+          const preview = previewScout(displayed, face.index);
+          if (!preview) { problem = 'That pick changed. Check the current cards.'; render(); return; }
+          step = { kind: 'scout', preview };
+          problem = '';
+          outcome = '';
+          reset();
+          render();
+        }, blocked);
+        scout.setAttribute('data-card-scout', String(face.index));
+        actions.append(scout);
+      }
       if (full) {
         const manage = cardAction('Discard a card', () => { step = { kind: 'discard' }; reset(); render(); }, blocked);
         manage.setAttribute('data-card-make-room', '');
@@ -585,7 +649,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
   };
 
-  openModal(screen, { fullScreen: true, onRemove: skipReveal });
+  openModal(screen, { fullScreen: true, onRemove: () => { skipReveal(); cancelTrial(); } });
   render();
   return screen;
 }

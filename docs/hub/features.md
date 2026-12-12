@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **First-five scouting trial.** An opt-in Local or Academy test lets a coach pay club cash to search for a recruit at the same position or rarity once. The other cards and remaining keeps stay put. [#1277](https://github.com/ch-leon/nrl-sim/issues/1277)
+
 - **Roguelite report on small phones.** The result and round wrap inside the report. Player of the Match scrolls with the result, leaving room to read the derby and partnership lines at larger text sizes. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
 
 - **Silver City match report trial.** When enabled, the derby report names the actual starting halfback. It mentions camp only when the saved result supports it. [#1275](https://github.com/ch-leon/nrl-sim/issues/1275)
