@@ -1136,9 +1136,9 @@ describe('a League week with the card week on', () => {
     // Revision 28 passes immediately on ordinary scrum exits.
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
     // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
-    // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
-    [577, 'e1a760fdbffaba2b0d17240c6b34b7b6087e4df5864cdfa8511d04e37ac292b5'],
-    [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
+    // Revision 34 changes the matches in both careers through projected runs and fullback positioning.
+    [577, '21886ee0f7209f54509670594ef7176cf440794b629ca0e246514dc99b9ccf1b'],
+    [911, '4784f725b6d43fe7e8df928e88ec9912a4321e42ab26863282d9249d739b10ee'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

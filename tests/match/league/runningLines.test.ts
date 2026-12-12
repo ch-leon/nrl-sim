@@ -65,10 +65,10 @@ class CoverSim extends LiveSim {
 it('only changes the free fullback’s lateral target on the first three tackles', () => {
   const target = (tackles: number) => new CoverSim(labSheet('rival-reapers'), labSheet('rival-wolves'), 1).coverTarget(tackles);
   const usual = [0, 1, 2, 3, 4].map(target);
-  expect(usual[0]?.y).toBe(46);
-  const restore = applyTuning({ 'live.fullbackEarlyPull': 0.25 });
+  expect(usual[0]?.y).toBe(39);
+  const restore = applyTuning({ 'live.fullbackEarlyPull': 0.6 });
   try {
-    for (const i of [0, 1, 2]) expect(target(i)).toEqual({ ...usual[i], y: 39 });
+    for (const i of [0, 1, 2]) expect(target(i)).toEqual({ ...usual[i], y: 46 });
     for (const i of [3, 4]) expect(target(i)).toEqual(usual[i]);
   } finally {
     restore();

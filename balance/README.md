@@ -190,9 +190,9 @@ share within six points with a minute left. Raw samples include the signed
 home margin, offloads and score progression metrics. Try origins still use
 the written orientation.
 
-Run `balance/plans/carrier-cover.json` to compare the usual game with projected
+Run `balance/plans/carrier-cover.json` to compare the revision 33 baseline with projected
 running lines at four early fullback settings. `balance/plans/carrier-presets.json`
-checks the 0.25 setting against the usual game in six flat preset matchups.
+checks the revision 34 defaults against revision 33 in six flat preset matchups.
 Both plans keep ball-watching on at 0.35 and use the normal contact rules.
 
 ## Watchability (#648)

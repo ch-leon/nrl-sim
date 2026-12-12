@@ -34,7 +34,7 @@ export function gapTarget(carrier: Vec, dir: 1 | -1, defenders: readonly Vec[]):
 }
 
 export const RUNNING_LINES = {
-  on: 0,
+  on: 1,
   lookaheadS: 1.2,
   minGainM: 0.5,
 };
