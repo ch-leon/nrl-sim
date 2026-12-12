@@ -8,6 +8,7 @@ import { effectiveRating, isFieldable, LINEUP_SLOTS } from '../lineup';
 import { discoveryUpgrade } from '../potential';
 import { hashString } from '../rivals';
 import { regularMiniMissionGames } from './facts';
+import { miniMissionBars } from './participants';
 import type { MiniMissionVariant } from './variants';
 
 export function miniMissionDiscoveryRoll(s: GameState, playerId: string): number {
@@ -87,7 +88,7 @@ export function uncoverTalent(s: GameState, result: MiniMissionResult): GameStat
   if (!player || discoveries.some(d => d.playerId === player.id || d.runKey === t.runKey)) return s;
   const upgrade = discoveryUpgrade(player);
   if (!upgrade) return s;
-  const before = { position:player.position, stats:{...player.stats}, ceilings:{...player.ceilings} };
+  const before = miniMissionBars(player);
   const proof = { playerId:player.id, runKey:t.runKey, season:s.season, week:s.week, slot:t.slot, before };
   return { ...s, squad:s.squad.map(p => p === player ? {...p,...upgrade} : p),
     miniMissions:{ ...s.miniMissions, discoveries:[...discoveries, proof] } };

@@ -5,11 +5,13 @@ import { canonicalLeagueJson } from '../../data/leagueCareer';
 import type { ConversionTerms, MiniMissionDraw, MiniMissionResult, MiniMissionRun, MiniMissionSheet } from '../../data/miniMissions';
 import { POSITION_GROUPS } from '../../data/player';
 import { fmtMoney } from '../../utils/money';
+import type { SignedTerm } from '../cap';
 import { rivalStar, rivalStars } from '../events';
 import { effectiveRating, isFieldable, LINEUP_SLOTS, resolveLineup } from '../lineup';
 import { awayPlayerIds } from '../playerAvailability';
 import { regularMiniMissionGames } from './facts';
 import { availableGain } from './headroom';
+import { miniMissionBars } from './participants';
 import type { MiniMissionVariant } from './variants';
 
 const person = ({id,name}: Player) => ({id,name});
@@ -31,11 +33,18 @@ export function canLearnProp(p: Player): p is Player & Pick<ConversionTerms,'pos
   return gain.strength >= PROP_GAINS.strength && gain.stamina >= PROP_GAINS.stamina;
 }
 
+// A player can carry extra contract metadata. Only the signed amounts
+// and dates belong to the mission quote, including a queued term.
+export function conversionAgreement(deal: ConversionTerms['deal']) {
+  const term = ({salary,startSeason,endSeason}: SignedTerm) => ({salary,startSeason,endSeason});
+  return {...term(deal),...(deal.renewal ? {renewal:term(deal.renewal)} : {})};
+}
+
 /** A rival can train again before the player answers the decision. */
 export function conversionAvailable(s: GameState, t: ConversionTerms) {
   const recruit = s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
   return !!recruit && recruit.position === t.position && canLearnProp(recruit)
-    && canonicalLeagueJson(recruit.deal) === canonicalLeagueJson(t.deal);
+    && canonicalLeagueJson(conversionAgreement(recruit.deal)) === canonicalLeagueJson(t.deal);
 }
 
 function teachers(s: GameState) {
@@ -60,7 +69,7 @@ export const conversion: MiniMissionVariant = {
     for (const {player,club,fee} of rivalStars(s)) {
       if (!isFieldable(player) || !canLearnProp(player)) continue;
       for (const teacher of starters) choices.push({...base,kind:'rivalUnsettled',people:[person(player),person(teacher)],
-        rivalId:club.id, cost:fee, position:player.position, deal:structuredClone(player.deal)});
+        rivalId:club.id, cost:fee, position:player.position, deal:conversionAgreement(player.deal)});
     }
     return choices;
   },
@@ -68,7 +77,7 @@ export const conversion: MiniMissionVariant = {
     if (s.cardWeek || t.kind !== 'rivalUnsettled') return 'This signing is no longer available.';
     const recruit = s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
     if (!recruit || recruit.position !== t.position || !canLearnProp(recruit)) return 'The recruit no longer has room for both gains.';
-    if (canonicalLeagueJson(recruit.deal) !== canonicalLeagueJson(t.deal)) return 'The player’s agreement has changed.';
+    if (canonicalLeagueJson(conversionAgreement(recruit.deal)) !== canonicalLeagueJson(t.deal)) return 'The player’s agreement has changed.';
     return teachers(s).some(p => p.id === t.people[1].id) ? null : 'Choose a fit forward in your starting nine.';
   },
   reward(s,t) {
@@ -102,7 +111,7 @@ export function learnProp(s: GameState, result: MiniMissionResult): GameState {
   const p = s.squad.find(player => player.id === t.people[0].id);
   if (!p || p.learnedProp) return s;
   const {stats,rating} = propUpgrade(p);
-  const before = {position:p.position,stats:{...p.stats},ceilings:{...p.ceilings}};
+  const before = miniMissionBars(p);
   const learnedProp = {runKey:t.runKey,season:s.season,week:s.week,teacher:t.people[1],rivalId:t.rivalId,before};
   const reason = `${t.people[0].name} learned prop from ${t.people[1].name}. Full fit · ${effectiveRating(p,'prop')} → ${rating} · ${propGainText(p)}.`;
   return {...s,squad:s.squad.map(player => player === p ? {...player,stats,learnedProp} : player),

@@ -5,6 +5,13 @@ import {
 } from '../../data/miniMissions';
 import { endMiniMission } from './progress';
 
+// Older player records may carry unrelated fields. Freeze only the six
+// supported stats while leaving the original player intact.
+export function miniMissionBars({position,stats,ceilings}: Player) {
+  const {speed,strength,stamina,handling,kicking,footyIQ} = stats;
+  return {position,stats:{speed,strength,stamina,handling,kicking,footyIQ},ceilings:{...ceilings}};
+}
+
 export function miniMissionMember(s: GameState, id: string) {
   return s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
     ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);

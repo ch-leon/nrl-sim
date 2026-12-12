@@ -347,6 +347,21 @@ describe('discovery protection', () => {
     expect(validMiniMissions(older)).toBe(false);
   });
 
+  it('keeps extra legacy stats on the player and freezes only the six stats in the discovery', async () => {
+    await draw();
+    const s = accept();
+    Object.assign(ezra().stats,{legacy:1});
+    expect(migrateState(clone(s)).ok).toBe(true);
+    start(ezra().id);
+    while (getState().week < 13) playSlot();
+    const done = reload();
+    expect(ezra(done).stats).toMatchObject({legacy:1});
+    expect(done.miniMissions.discoveries![0].before.stats).not.toHaveProperty('legacy');
+    const bad = clone(done);
+    Object.assign(bad.miniMissions.discoveries![0].before.stats,{legacy:1});
+    expect(migrateState(bad).ok).toBe(false);
+  });
+
   it('keeps the source through a sale and return, with an independent copy of the bars before the reward', async () => {
     await draw();
     const terms = accept().miniMissions.active!.terms;

@@ -362,6 +362,53 @@ describe('real eligibility and the signed agreement', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
+  it.each(['zero salary','zero renewal','extra fields'])('keeps an ordinary deal with %s playable through the transfer', async shape => {
+    const initial = await opening();
+    const candidate = initial.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === hunterId())!;
+    if (shape === 'zero salary') candidate.deal!.salary = 0;
+    else candidate.deal = renewedAgreement(candidate.deal,1,shape === 'zero renewal' ? 0 : 15900);
+    const promised = clone(candidate.deal!);
+    if (shape === 'extra fields') {
+      Object.assign(candidate.deal!,{legacy:'kept'});
+      Object.assign(candidate.deal!.renewal!,{source:'old agreement'});
+    }
+    expect(migrateState(clone(initial)).ok).toBe(true);
+    playSlot();
+    const offered = reload();
+    const invite = offered.miniMissions.invitation!;
+    for (const t of [invite.terms,...invite.alternatives ?? []]) {
+      if (t.kind !== 'rivalUnsettled') throw Error('Expected transfer');
+      expect(t.deal).toEqual(promised);
+    }
+    const saved = accept();
+    expect(hunter(saved).deal).toEqual(candidate.deal);
+    expect(saved.money).toBe(offered.money - invite.terms.cost);
+    for (const edit of [{salary:-1},{legacy:'invalid on the receipt'}]) {
+      const bad = clone(saved);
+      const t = bad.miniMissions.active!.terms;
+      if (t.kind !== 'rivalUnsettled') throw Error('Expected transfer');
+      Object.assign(t.deal,edit);
+      expect(migrateState(bad).ok).toBe(false);
+    }
+  });
+
+  it('keeps legacy player stats out of the strict learned position receipt', async () => {
+    await draw();
+    const signed = accept();
+    Object.assign(hunter().stats,{legacy:1});
+    expect(migrateState(clone(signed)).ok).toBe(true);
+    start(hunterId(),'second-row');
+    game();
+    start(hunterId(),'prop');
+    game();
+    const done = game();
+    expect(hunter(done).stats).toMatchObject({legacy:1});
+    expect(hunter(done).learnedProp!.before.stats).not.toHaveProperty('legacy');
+    const bad = clone(done);
+    Object.assign(hunter(bad).learnedProp!.before.stats,{legacy:1});
+    expect(migrateState(bad).ok).toBe(false);
+  });
+
   it('rejects missing or corrupt signed terms and a change to the current salary without a transfer', async () => {
     const s = await draw();
     const old = quote();

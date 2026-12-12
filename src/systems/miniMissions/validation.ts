@@ -15,7 +15,7 @@ import { normaliseContractForAction } from '../cap';
 import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
-import { conversionAvailable } from './conversion';
+import { conversionAgreement, conversionAvailable } from './conversion';
 import { miniMissionDiscoveryRoll } from './discovery';
 import { regularMiniMissionGames } from './facts';
 import { clubsAt, miniMissionAgeAt, miniMissionMember, miniMissionRoster, requiredMiniMissionPeople } from './participants';
@@ -49,7 +49,7 @@ function lessonParticipants(s: GameState, season: number, teacherId: string, pup
 
 function conversionDeal(t: ConversionTerms) {
   const deal = t.deal;
-  const term = (value: typeof deal) => record(value) && count(value.salary,1) && count(value.startSeason,1)
+  const term = (value: typeof deal) => record(value) && count(value.salary) && count(value.startSeason,1)
     && count(value.endSeason,value.startSeason,value.startSeason + 2);
   return term(deal) && count(t.season,deal.startSeason,deal.endSeason)
     && exact(deal,'salary','startSeason','endSeason',...('renewal' in deal ? ['renewal'] : []))
@@ -302,7 +302,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
     if (!spell.end && promised && clock.season <= promised.endSeason) {
       const deal = 'deal' in player && normaliseContractForAction(player,clock).deal;
       if (!deal || deal.salary !== promised.salary || deal.startSeason !== promised.startSeason
-        || deal.endSeason !== promised.endSeason || promised.renewal && canonicalLeagueJson(deal.renewal) !== canonicalLeagueJson(promised.renewal)) return false;
+        || deal.endSeason !== promised.endSeason || promised.renewal && canonicalLeagueJson(conversionAgreement(deal).renewal) !== canonicalLeagueJson(promised.renewal)) return false;
     }
     if ((r.phase === 'complete') !== (player.learnedProp?.runKey === t.runKey)) return false;
   }
