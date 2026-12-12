@@ -246,6 +246,17 @@ describe('the tabs stay put when one opens (#607)', () => {
     nav.destroy();
   });
 
+  it('counts dialog open and close transitions as navigation ownership changes', () => {
+    const nav = createNav();
+    const before = nav.generation();
+    openModal(el('div'));
+    const opened = nav.generation();
+    closeModal();
+    expect(opened).toBeGreaterThan(before);
+    expect(nav.generation()).toBeGreaterThan(opened);
+    nav.destroy();
+  });
+
   it("every tab but CLUB has ▴'s room from the start; ▴ itself is in the open tab's label only", () => {
     const nav = createNav();
     nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));

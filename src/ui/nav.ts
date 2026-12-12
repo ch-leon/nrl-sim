@@ -25,6 +25,7 @@ import {
   screenKey,
   setScreenKey,
   onScreenChange,
+  onDialogChange,
   sheetLeaving,
   dialogOpen,
 } from './dom';
@@ -477,6 +478,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     setSheet(false);
     mark(key);
   });
+  const offDialog = onDialogChange(() => { generation++; });
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     if (!sheet.hidden) setSheet(false);
@@ -494,6 +496,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     generation: () => generation,
     destroy() {
       offScreen();
+      offDialog();
       tray?.destroy();
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
