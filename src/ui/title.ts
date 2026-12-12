@@ -31,7 +31,7 @@ import { PLAYER_ID } from '../systems/fixtures';
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillParentLine, fillWordmark } from './wordmark';
-import { commercialEnabled } from '../commercial/flags';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
 import { getEntitlementService } from '../commercial/entitlements';
 import { showPrologueEntry } from './prologue/entry';
@@ -701,6 +701,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     // Play without holding a career slot. The coach chooses a destination only
     // after the final. A return to the title always inspects the slots afresh.
     const showPrologue = (slots: readonly SlotSummary[]): void => {
+      if (!COMMERCIAL_AVAILABLE) return;
       const progress = readPrologue();
       if (!progress.ok) return showSlots(progress.message);
       const previous = progress.run;

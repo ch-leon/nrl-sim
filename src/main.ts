@@ -86,7 +86,7 @@ import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
-import { commercialEnabled } from './commercial/flags';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
 import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
@@ -609,7 +609,7 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
-    if (state.prologue && demoBlocked(state)) {
+    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
       const release = holdFirstClubBackdrop();
       holdClubNotices('prologue', true);
       try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
