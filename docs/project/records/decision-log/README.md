@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **12 December 2026 · Approved for implementation.** [Grand Final Week](../../../specs/demo-prologue.md#the-local-club-and-unlock-1327) gives new coaches a Premier final and two real Local decisions before the one-off unlock. The goal is to show what a club can become before asking a coach to invest in their own. This supersedes the Week 3 limit in [#362](https://github.com/ch-leon/nrl-sim/issues/362) for new prologue careers. Price, distribution and cross-buy remain open. [#1321](https://github.com/ch-leon/nrl-sim/issues/1321) · [#1327](https://github.com/ch-leon/nrl-sim/issues/1327)
+
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
 Status and edit dates below are the values returned at import.

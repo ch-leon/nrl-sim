@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
+
 - **Saturday under lights.** Coach a live Nines Grand Final with the Reapers side you picked. Make the calls at full speed, get Mick’s read at half-time and take his phone call after the board’s verdict. [#1326](https://github.com/ch-leon/nrl-sim/issues/1326)
 
 - **Handbags** is available in Labs. In a watched match, drag, swing or brace before the whistle. Both players sit down, the winner’s side gets a lift and the original penalty stands. [#329](https://github.com/ch-leon/nrl-sim/issues/329)

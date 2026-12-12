@@ -89,6 +89,41 @@ A win earns the cup and a choice to leave. A loss earns a sacking. Neither
 writes a League result or a game-over flag. Only taking the licence can open
 setup, and a replay always returns to Careers.
 
+## The Local club and unlock (#1327)
+
+The coach keeps their name and sets the club name, ground and colours. Use
+the ordinary AU Local selection and the chosen difficulty. Start with the
+normal squad, budget, board and league access. The Reapers stay in Premier.
+The old club's wealth, players, equipment, sanctions and trophies stay there.
+
+The grounds open first. The coach can start with a facility or a signing.
+`firstChoices` prices all unlocked starter buildings at valid sites, checks
+the actual unsigned shortlist and cap, and reserves enough cash for the
+cheapest viable second action. The signing goes through the same fee,
+lineup, player history and books as Recruit. Construction uses an open plot
+and the normal price. Each action writes and verifies the entire slot before
+the UI announces it. The durable receipts are the two instance IDs. Moving
+on or removing a building later cannot award another first day.
+
+On commercial builds every advance waits for ownership. The first offer
+appears after both saves, even if that means recovering on reload. Later
+returns to Careers. Replay opens the isolated prologue. The existing store
+rules decide which prices, links and tiers to show. A test purchase costs
+nothing. Restore, login and a successful unlock keep the same club in place
+and take the tutorial to Play Week. Only older demos retain the Week 3
+allowance. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
+
+Mick recognises the first competitive fixture against `rival-reapers`, home
+or away, in News and before live kick-off. A saved live match skips the
+introduction on resume, including at tick zero. The settled result stamps
+the season, competition and fixture on the career, including fast-forward.
+A forfeit cannot consume the meeting. Use the current rival roster.
+
+For a repeatable reunion from Local, enter the Open Cup in Week 6. The AU
+schedule sends the new club to Redcliffe on seed 24 and brings the
+Reapers to the new ground on seed 50. Both ties are Week 7. See
+`tests/prologue/reunion.test.ts` for the saved-week and restart checks.
+
 ## Delivery
 
 [Phase 1](https://github.com/ch-leon/nrl-sim/issues/1323) includes the first radio
