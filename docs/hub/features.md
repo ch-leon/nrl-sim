@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Live matches.** Ball carriers look for gaps between moving defenders. On the first three tackles the fullback holds closer to the middle, giving wide runners more room before cover arrives. [PR #1262](https://github.com/ch-leon/nrl-sim/pull/1262)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
