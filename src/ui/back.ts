@@ -27,7 +27,7 @@ export function setMatchBack(action: Action | null): void {
 
 /**
  * Give Back a custom action while the owner element stays in the page. The newest
- * attached layer wins. Pass a no-op to keep a dialog that must not be dismissed.
+ * attached, visible layer wins. Pass a no-op to keep a dialog that must not be dismissed.
  */
 export function setBackLayer(owner: Element, action: Action): void {
   layers.push({ owner, action });
@@ -36,8 +36,10 @@ export function setBackLayer(owner: Element, action: Action): void {
 
 function topLayer(): Action | null {
   for (let i = layers.length - 1; i >= 0; i--) {
-    if (layers[i]!.owner.isConnected) return layers[i]!.action;
-    layers.splice(i, 1);
+    const { owner, action } = layers[i]!;
+    if (!owner.isConnected) layers.splice(i, 1);
+    // A hidden overlay (such as challenge help) stays registered but waits.
+    else if (!owner.hasAttribute('hidden')) return action;
   }
   return null;
 }

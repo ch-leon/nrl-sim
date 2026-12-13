@@ -54,6 +54,23 @@ it('keeps a dialog that Back must not dismiss', () => {
   expect(backdrop.isConnected).toBe(true);
 });
 
+it('skips a hidden overlay until it is shown again', () => {
+  const shell = el('div');
+  openModal(shell);
+  const help = el('div');
+  help.setAttribute('hidden', '');
+  shell.append(help);
+  const dismiss = vi.fn(() => help.setAttribute('hidden', ''));
+  setBackLayer(help, dismiss);
+  help.removeAttribute('hidden');
+  expect(closeTopMost()).toBe(true);
+  expect(dismiss).toHaveBeenCalledOnce();
+  expect(dialogOpen()).toBe(true);
+  expect(closeTopMost()).toBe(true);
+  expect(dismiss).toHaveBeenCalledOnce();
+  expect(dialogOpen()).toBe(false);
+});
+
 it('forgets a layer once its element leaves the page', () => {
   const backdrop = openModal(el('div'));
   setBackLayer(backdrop, () => {});
