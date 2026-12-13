@@ -22,7 +22,7 @@ interface Live {
   /** A breakdown (#825): the word stays, dimmer. */
   muted: boolean;
   save?: boolean;
-  /** Large-player try shouts alone are moved aside when they cross the scorer. */
+  /** Try shouts also clear the scorer when the edge of the view hasn't clamped them. */
   tryGrounding?: boolean;
   /** A trait line moves with the pop-up it belongs to. */
   parent?: Live;
@@ -139,7 +139,7 @@ export class PopupLayer {
       const localH = (l.text.height > 0 ? l.text.height : Math.max(1, l.lines) * LINE_H) + 4;
       const textH = localH / Math.max(zoom, 1e-3);
       const largeTry = clearPlayers && l.tryGrounding === true;
-      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || largeTry ? at : undefined, largeTry) : raw;
+      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save || clearPlayers ? at : undefined, largeTry) : raw;
       l.text.setPosition(pos.x, pos.y).setScale(pop / zoom).setAlpha(alpha);
       if (view) placed.push({ x: pos.x, y: pos.y, h: textH });
     }

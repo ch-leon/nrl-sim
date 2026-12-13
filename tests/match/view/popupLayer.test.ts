@@ -51,6 +51,17 @@ describe('PopupLayer recycling', () => {
     expect(texts[0]!.lines).toEqual(['OFFLOAD!', 'SMITH']);
   });
 
+  it.each(['TRY!', 'BONUS TRY!'])('clears an unclamped %s in the large-player view only', word => {
+    const { layer, texts } = makeLayer();
+    const at = () => ({ x: 420, y: 240 });
+    const view = { left: 0, top: 0, width: 844, height: 390 };
+    layer.show(pop(word), 'home', 1);
+    layer.update(16, 1, at, view);
+    expect(texts[0]!.x).toBe(at().x);
+    layer.update(16, 1, at, view, true);
+    expect(Math.abs(texts[0]!.x - at().x)).toBeGreaterThanOrEqual(92);
+  });
+
   it('leaves no live entry whose parent has gone when the pool is full', () => {
     const { layer: l } = makeLayer();
     l.show(pop('TRY', 'DANCING FEET'), 'home', 1); // a shout and its trait line: two texts
