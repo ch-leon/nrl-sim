@@ -23,6 +23,10 @@ export const LIVE_MATCH_PREFIX = 'nrl-live-match-';
 /** Set once the iOS "Add to Home Screen" hint has shown (BAK-204). */
 export const IOS_INSTALL_HINT_KEY = 'nrlsim.iosInstallHintShown';
 
+/** Store prompts are device preferences, independent of the current career. */
+export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
+export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
+
 export function slotKey(slot: number): string {
   return `${SAVE_SLOT_PREFIX}${slot}`;
 }
@@ -92,3 +96,6 @@ export function retiredSaveKey(slot: number): string {
 export function retiredNoticeKey(slot: number): string {
   return `${RETIRED_NOTICE_PREFIX}${slot}`;
 }
+
+/** Latest release seen on this device, shared across careers. */
+export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';

@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 What's in the game, with the PR that added each.
 
@@ -71,13 +71,31 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
+
+- **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
+
+- Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
+
+- **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
+
+- **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
+
+- **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
+
+- **Rival recruitment.** The Guide explains how League rivals recruit at the start of a new season. The browser season report counts recorded signings at that point, including seasons with none. [#1507](https://github.com/ch-leon/nrl-sim/issues/1507)
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
-- **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 
+
+- **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
+
+- **App updates.** iPhone and Android players can update from a small banner or choose Later to skip that version. [#1187](https://github.com/ch-leon/nrl-sim/issues/1187)
+
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
 
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
@@ -96,6 +114,7 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+- **League save checks.** A current League save gets one input validation pass on admission, with the same checks for damage, required repairs and weeks in progress. [#1435](https://github.com/ch-leon/nrl-sim/issues/1435)
 - **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Opening a career in two tabs.** If a career is already open, the second tab stays on the title screen. Close the first tab and retry, or play another career. This works in browsers with Web Locks when both tabs have the update. [Save storage](../specs/commercial-saves.md#same-slot-browser-coordination-1256) · [#1256](https://github.com/ch-leon/nrl-sim/issues/1256)
@@ -140,6 +159,8 @@ What's in the game, with the PR that added each.
   ([#1208](https://github.com/ch-leon/nrl-sim/pull/1208), [spec](../specs/1203-ball-watching.md))
 
 - **Contract expiry warning at season change.** Before you confirm a new league season, see who will leave when their deals end and how many players will stay under contract. Open Contracts to renew players and keep their development, or continue and let their deals lapse. [Playtest report](https://github.com/ch-leon/nrl-sim/issues/1217)
+- **Full-time clock.** Skip shows the time at the final whistle, including matches that end in golden point. [#1464](https://github.com/ch-leon/nrl-sim/issues/1464)
+
 - **Golden point in every league round.** A league match level at full time now plays four
   minutes of golden point, next score wins, as finals already did. Still level after that, it's
   a draw and a point each. Rival-v-rival league results settle level scores the same way, so
@@ -148,6 +169,7 @@ What's in the game, with the PR that added each.
 
 - **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
 - **Title save slots.** The title reads each career once to display its details, rank and Continue button. Continue, Delete, Import and New club check the current save again. [#1248](https://github.com/ch-leon/nrl-sim/issues/1248) · [Title layout](../specs/ui-supercooked.md#app-phase-5) · [PR #1261](https://github.com/ch-leon/nrl-sim/pull/1261)
+- **Signing from Recruit Cards.** The signing and Undo are ready as soon as you tap **Sign**. Leave Recruit or reload during the animation and the recruit is already in your squad. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today
   who would start, biggest gain first, with Coach's pick on the best. Can sign and All sit
   beside it with their counts, under a two-row header with cap room and squad gauges. Every
@@ -179,6 +201,8 @@ What's in the game, with the PR that added each.
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
+
+- **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
 
@@ -342,6 +366,8 @@ What's in the game, with the PR that added each.
 - **Supporters in place of reputation.** The coach now reads a head count of supporters wherever the game used to show reputation: the Guide ("Supporters and the board"), the season review ("Supporters 1,200 → 1,530"), News choices and outcomes ("+30 supporters"), the match report and Open Cup entry, the season news line, the board's sacked summary, and the Grandstand and Razzle coach lock reasons ("Needs 1,800 supporters. You have 1,590."). A new club has 1,200; one old reputation point is 30 supporters, the same count that already sets the home crowd. Wording only: the save, crowds, board objectives, free agents and unlocks are unchanged, in every career, Card Week included. Spec: `docs/specs/club-loop-stage-2.md` (Supporters). [#983](https://github.com/ch-leon/nrl-sim/issues/983)
 
 - **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read commentary through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
+
+- **Starting and continuing without sound.** If the browser cannot set up Web Audio, you can start a club, choose a league, save and continue without sound effects. [#1467](https://github.com/ch-leon/nrl-sim/issues/1467)
 
 - **Academy Club.** Qualify for Local League finals in a roguelite career with two players aged 21 or under who each start six regular-season matches. Pin the goal on the new club screen and follow it on Club home. The unlocked club starts future careers with an Assistant Coach, two young starters and thin veteran cover. [PR](https://github.com/ch-leon/nrl-sim/pull/956).
 
@@ -537,6 +563,8 @@ What's in the game, with the PR that added each.
 - **Real players and funded transfers** ([PR #716](https://github.com/ch-leon/nrl-sim/pull/716)): review the actual buyer, fee and unchanged deal before selling; the same player joins that club. Sale and event recruitment fees appear under Transfers in Finance. Market refreshes reveal existing unsigned players, club spells remain readable, and History includes retired people. Annual births are bounded. Emergency scholarships only replace unavoidable expiry/retirement vacancies below 13; injuries and bans no longer manufacture extra players. Save v30 retains supported v28/v29 careers.
 
 - **Played-match income and upfront investments** ([PR #695](https://github.com/ch-leon/nrl-sim/pull/695)): base, venue and small result payments settle once with the fixture; byes and waiting pay nothing. Rival wallets pay for signings/releases. Staff appointment fees and Grandstand 30k/60k/90k purchases are upfront, with refunds based on recorded spend. v29 records kickoff promises and receipts; v28 loads without retroactive income.
+
+- **Short-handed play near touch.** Empty lineup spots and players walking to or serving time in the sin bin give runners the same room as an empty sideline. Players rejoin normal contact as soon as they return to the field. A match parked under earlier rules restarts from kick-off with the same fixture. The career stays intact. [#1460](https://github.com/ch-leon/nrl-sim/issues/1460)
 
 - **Whistle cleanup:** a player still in the sin bin fades from his seat with his side at half-time and full time, and returns with the restart. The fade finishes completely; retained tackle artwork, carrier markers, bin cards and gas/fatigue bars clear for the break picture and restore on replay ([PR #706](https://github.com/ch-leon/nrl-sim/pull/706), merged 17 November).
 
@@ -750,3 +778,6 @@ Newest first; merge dates in UTC.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
 - Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
+- Finance sells one salary cap upgrade per season from the Championship onwards. Drills cost 25% more in the Championship and 50% more in Premier, rounded up.
+
+- Renew named sponsors with Snags each season and spend Protein on a Squad camp for two League or finals matches.
