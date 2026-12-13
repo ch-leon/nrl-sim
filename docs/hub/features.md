@@ -71,17 +71,32 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
+
 - **Try chibi players in a League match.** On a test build, add `?artTrial=88` or `?artTrial=44` before opening your club and play a scheduled match. Both use the normal camera, teams and controls. Reopen without the option to restore the usual players. [Instructions and replay](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) · [#1515](https://github.com/ch-leon/nrl-sim/issues/1515)
 
 - **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
 
 - Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
 
+- **Roguelite decks.** New Local and Academy careers remember their starting card catalogue. Loading an older career keeps its original pack, offers and library eligibility. [#1290](https://github.com/ch-leon/nrl-sim/issues/1290)
+
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
+
+- **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
+
+- **Rival recruitment.** The Guide explains how League rivals recruit at the start of a new season. The browser season report counts recorded signings at that point, including seasons with none. [#1507](https://github.com/ch-leon/nrl-sim/issues/1507)
+
+- **Watch the last line of defence.** Tap Replay for a try-saver, a hold over the line, a 40/20 or a field goal. See who gets under the ball when a runner crosses the line. The defending fans roar, the same bloke can save another and every so often the hill chips in. In the last minute the scoreboard tells you what would draw level or take the lead, including the five-point bonus try. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
+
+- **Goal-line defence and the last tackle.** Watch for a fullback clipping the runner’s heels, a pack holding the ball up, or the crowd rising when the defence faces another set inside 20 m. The five-eighth and fullback can take the last kick. A well-chased grubber can force a drop-out. Look for more 40/20s and sin bins too.
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
+
+
+- **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
@@ -473,7 +488,7 @@ What's in the game, with the PR that added each.
 
 - **Impact interchanges.** A tired player jogs toward his bench while his replacement gets a short burst on a carry or extra grip on a tackle. Watch for **FRESH LEGS** on the first two involvements. Ported from [draft PR #785](https://github.com/ch-leon/nrl-sim/pull/785).
 
-- **Goal-line stands.** Repeat sets starting inside the opposition 20 draw the defence in toward the ruck and cost it more legs. The attack looks for a short forward drive, a wide shift or a kick into the corner. The third straight set gets a banner, commentary and a crowd swell. Ported from [draft PR #784](https://github.com/ch-leon/nrl-sim/pull/784).
+- **Goal-line stands.** Repeat sets starting inside the opposition 20 draw the defence in toward the ruck and cost it more legs. The attack looks for a short forward drive, a wide shift or a kick into the corner. The second straight set gets a banner, commentary and a crowd swell. Ported from [draft PR #784](https://github.com/ch-leon/nrl-sim/pull/784).
 
 - At a penalty or 20 m restart, a captain can call a quick tap while defenders are still getting back. The taker nudges it with his boot and regathers, with **QUICK TAP!** on the pitch. Short defenders have to reach the 10 m line before tackling. Ported from [draft PR #783](https://github.com/ch-leon/nrl-sim/pull/783).
 
@@ -773,3 +788,6 @@ Newest first; merge dates in UTC.
 - **Retired Classic saves.** Settings keeps every retired save available to export or delete, even after you start a League career in the same slot. Importing a Classic file shows the retirement message.
 - Loading a career keeps its Open Cup prizes and winning squads intact. Saves can now also record a competition salary-cap award for a future season.
 - Facility upgrades now add one unit a week, supporters give one Snag per 400, and first Championship and Premier titles pay $50,000 and $75,000. Past prizes stay on the books.
+- Finance sells one salary cap upgrade per season from the Championship onwards. Drills cost 25% more in the Championship and 50% more in Premier, rounded up.
+
+- Renew named sponsors with Snags each season and spend Protein on a Squad camp for two League or finals matches.
