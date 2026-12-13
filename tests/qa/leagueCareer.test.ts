@@ -90,13 +90,14 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
     version: SAVE_VERSION, careerCompletion: completion, miniMissions: { season: 6, results: [], sheets: [], active: null },
   } });
   expect(scored.ok && scored.state.careerCompletion).toEqual(accepted.careerCompletion);
-  const old = importSave(JSON.stringify({ ...accepted, version: 62, careerCompletion: undefined, miniMissions: undefined }));
+  const acceptedV62 = { ...accepted, version: 62, careerCompletion: undefined, miniMissions: undefined };
+  const old = importSave(JSON.stringify(acceptedV62));
   expect(old).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
   expect(old.ok && old.state.careerCompletion).toEqual(accepted.careerCompletion);
   // A saved demo career can predate the permanent score. The title needs
   // both receipts so a Series win never offers the Local licence again.
   const prologue = { runId: 'a'.repeat(32), formerClubId: 'rival-reapers', ending: 'champion' } as const;
-  const former = JSON.stringify({ ...accepted, version: 62, careerCompletion: undefined, prologue });
+  const former = JSON.stringify({ ...acceptedV62, prologue });
   const slots = new Map([[slotKey(1), former]]);
   __setStorage({
     getItem: k => slots.get(k) ?? null,
