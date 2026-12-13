@@ -136,6 +136,8 @@ export async function runLabReplay(browser) {
     await page.getByRole('button', { name: '▶', exact: true }).click();
     await page.waitForFunction(() => window.__lab.ctrl.runner.playing && window.__lab.ctrl.tick >= 495);
     await page.getByRole('button', { name: '❚❚', exact: true }).click();
+    // The click can land between frames: let the scene paint the stopped frame (two animation frames), then hold it.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     const paused = await current();
     assert.equal(paused.playback.playing, false, 'pause button stops the runner');
     await page.waitForTimeout(400);

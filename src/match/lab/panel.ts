@@ -141,7 +141,8 @@ export class LabPanel {
       this.sync();
     }, { class: 'nrl-lab-mini' });
     // sync runs every frame; keep this text node stable across calls.
-    this.playLabel = this.playBtn.firstChild as Text;
+    const label = this.playBtn.firstChild;
+    this.playLabel = label instanceof Text ? label : this.playBtn.appendChild(document.createTextNode(this.playBtn.textContent ?? ''));
     const step = button('⏭', () => {
       ctrl.step();
       this.sync();
