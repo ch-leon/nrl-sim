@@ -1142,7 +1142,10 @@ describe('a League week with the card week on', () => {
     // #1361 adds eligible curfew players to the draw. Seed 577 now draws rival first in Week 11
     // and mentor in Week 17. The delayed team talk changes attack for games 10, 14 and 15.
     // All 19 results and both random streams match the previous career.
-    [577, '50f656e81f423a7665f8f2c3d43869139d072297698b9753ce5581a7fd07e295'],
+    // With conditioning (#1362), Week 11 brings the fitness coach and Week 17 the rival.
+    // Without the mentor team talk only home attack in games 14 and 15 changes (43 to 42).
+    // All 19 results and random streams match. Omitting #1362 restores the previous fingerprint.
+    [577, '97b51c1ec70ded49631d025df8ff4ce752723083abb5d4433d1be1bba303a42a'],
     [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
