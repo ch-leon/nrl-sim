@@ -245,6 +245,8 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   // Play the Lab sides through the real Match scene without a career fixture.
   // Catch each call on the smallest phone, before a following play can replace it.
   if (labSheets) {
+    // The reload after the Lab dropped its knobs: replay these runs on the pre-lines tuning again.
+    await page.evaluate(() => window.__nrlTune({ 'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6 }));
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => {
       document.documentElement.setAttribute('data-text-size', 'larger');
