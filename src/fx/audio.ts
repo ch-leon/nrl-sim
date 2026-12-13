@@ -439,7 +439,7 @@ export class AudioEngine {
   private coaching = false;
 
   /** `ctx` injectable for tests. If omitted, one is created when available. */
-  constructor(ctx?: AudioContext) {
+  constructor(ctx?: AudioContext, private readonly preview?: { volume: number; muted: boolean }) {
     try {
       const Ctor = ctx ? null : resolveAudioCtor();
       if (Ctor) ctx = new Ctor();
@@ -448,7 +448,7 @@ export class AudioEngine {
     }
     if (!ctx) return;
 
-    const gain = masterGainFor(getState().settings);
+    const gain = masterGainFor(this.preview ?? getState().settings);
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
