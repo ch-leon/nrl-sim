@@ -91,7 +91,7 @@ describe('interchanges in the live sim', () => {
     }
     return { events, lateLegs: sum / n };
   }
-  // Revision 34 gives Heavy +2.57 percentage points over these 30 pairs,
+  // The original running-line trial gave Heavy +2.57 percentage points over these 30 pairs,
   // +3.25 over both 60 and 90 pairs. Keep the earlier five-point check below.
   const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
   const mean = (gs: Game[]): number => gs.reduce((a, g) => a + g.lateLegs, 0) / gs.length;

@@ -358,7 +358,7 @@ describe('kicks in real matches', () => {
     // Seeds 34 and 35 added when held up at the line (#652) and the last-tackle call (#650) together left 31–34 with only two grounded landings.
     // Seeds 36–45 added for the 60m default field (10 Dec 2026): more kicks go dead or into touch there, and 31–35 left one grounded landing (31–40, two).
     // Seeds 46–60 added with ball-watching on (engine revision 32): 31–45 left two grounded landings (31–50, two).
-    // With revision 34, 31–60 has one grounded landing. Keep those seeds and three more grounded kicks.
+    // With revision 36, 31–60 has one grounded landing. Keep those seeds and three more grounded kicks.
     for (const seed of [...Array.from({ length: 30 }, (_, i) => i + 31), 72, 94, 101]) {
       const sim = new LiveSim(sideSheet('H', { rating: 60, tactics: { attack: 'kick-chase' } }), sideSheet('A', { rating: 60, tactics: { attack: 'kick-chase' } }), seed, { length: { halves: 2, halfMinutes: 7 } });
       const w = new KickWatch();

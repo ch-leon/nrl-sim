@@ -1,4 +1,4 @@
-// Reproduce trajectories recorded before revision 34. Only use for tests
+// Reproduce trajectories recorded before revision 36. Only use for tests
 // whose seed, event tick or scripted sequence depends on the old movement.
 import { onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';

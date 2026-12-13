@@ -58,7 +58,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 1, revision 34 on 60m: planted kickoff at tick 120; contested jumper at 672.
+        // Seed 1, revision 36 on 60m: planted kickoff at tick 120; contested jumper at 672.
         // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
@@ -245,7 +245,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(9); // Revision 34 on 60m: the grubber is gathered on the last bounce at tick 2680.
+      ctrl.reseed(9); // Revision 36 on 60m: the grubber is gathered on the last bounce at tick 2680.
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];

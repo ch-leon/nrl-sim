@@ -89,7 +89,7 @@ describe('weather in the live sim', () => {
   it('rain: more errors than the same sides in the clear, over many seeds', () => {
     let clear = 0;
     let rain = 0;
-    // Keep the original 12 pairs and extend the sample. On revision 34 the first 12 give +14%, all 36 give +46%.
+    // Keep the original 12 pairs and extend the sample. In the running-line trial the first 12 gave +14%, all 36 gave +46%.
     for (let seed = 1; seed <= 36; seed++) {
       clear += events(seed, 'clear').filter((e) => e.kind === 'error' || e.kind === 'drop').length;
       rain += events(seed, 'rain').filter((e) => e.kind === 'error' || e.kind === 'drop').length;

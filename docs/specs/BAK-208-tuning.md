@@ -41,7 +41,7 @@ result. Keep it in step with the code: when a constant changes, change the row.
 | `MIN_SPEED` / `MAX_SPEED` | `src/match/core/body.ts` | 6 / 9 m/s | Bounds on top speed from the Speed stat. |
 | `pace.extraPerStat` | `body.ts` | 0.03 m/s | Added per Speed point away from 60, then clamped to 6–9 m/s. The old slope was 0.03; the middle slope is now 0.06, with Speed 60 unchanged at 7.8 m/s. |
 | `ACCEL` | `body.ts` | 9 m/s² | Acceleration and braking cap. Drives the run-on lead (§5 below). |
-| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius (nobody stands inside anyone). |
+| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius for on-field bodies. |
 | `live.separatePasses` / `live.decideEveryTicks` | `live/knobs.ts` | 2 / 1 | How many times a tick bodies are pushed apart, and how often players re-pick targets: speed knobs, §23. |
 | `live.carrySpeed` | `src/match/league/live/knobs.ts` | 0.95 | Carrier's top speed multiplier. 0.92 halved the tries; keep ≥ 0.94. |
 | `runningLines.on` | `src/match/league/tactics.ts` | 1 | Ordinary carriers can run straight or into a nearby seam based on projected defender movement. |
@@ -50,6 +50,8 @@ result. Keep it in step with the code: when a constant changes, change the row.
 | `live.immuneTicks` | `live/knobs.ts` | 8 | Can't be tackled this long after beating a man. |
 | `live.beatenCooldown` | `live/knobs.ts` | 30 | A beaten tackler sits out before committing again. |
 | `ROLES` (lane / atk / def / pull / defPull) | `src/match/league/roles.ts` | table | Where each of the nine stands in attack and defence; `pull` is how far the lane slides toward the ball. Hooker `defPull` 0.4 keeps him in the line. |
+
+Live separation uses on-field players in their existing order, with locked players held in place. Empty lineup slots and players walking to or serving time in the sin bin stay outside separation. A returning player takes part on his first movement tick back. The ground margins apply to every body. [#1460](https://github.com/ch-leon/nrl-sim/issues/1460)
 
 ## 3. The ruck and the set
 
@@ -1058,7 +1060,9 @@ below his rating: every stat on his roster entry is scaled by his fit for the sl
 sim sees the lesser player he is there, and the screen shows that rating. Related positions
 (the small cost): fullback, winger and centre with each other; the two halves; five-eighth
 and fullback; halfback and hooker; prop, second-row and lock with each other; hooker and
-lock. Auto pick tries every fit man in every slot and takes the pairings best rating first,
+lock. Auto pick counts the next injury recovery step, including worn-in Strapping Tape.
+Bans still apply at kickoff and away players stay unavailable.
+Auto pick tries every fit man in every slot and takes the pairings best rating first,
 so a natural keeps his slot ahead of a better man moved there unless the gap is wide
 (a 65 lock, with no slot of his own in Nines, beats a 50 natural winger at 52). Rival
 coaches auto-pick the same way, so both sides pay for a man out of position. These are

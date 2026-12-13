@@ -1137,8 +1137,11 @@ describe('a League week with the card week on', () => {
     // Revision 28 passes immediately on ordinary scrum exits.
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
     // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
-    // Revision 34 changes the matches in both careers through projected runs and fullback positioning.
-    [577, '21886ee0f7209f54509670594ef7176cf440794b629ca0e246514dc99b9ccf1b'],
+    // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
+    // Revision 35 (#1460): a binned player no longer pushes his teammate in match 16
+    // of seed 577 (match seed 1895445406, 8–12 to 8–15). Seed 911 is unchanged.
+    // Revision 36 changes the matches in both careers through projected runs and fullback positioning.
+    [577, '35bb5460195bbee89c15e8ea4193a20b5683c57c8b50f2e7f5c53d7f3a2ff08c'],
     [911, '4784f725b6d43fe7e8df928e88ec9912a4321e42ab26863282d9249d739b10ee'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
@@ -1617,7 +1620,7 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, miniMissions: _track, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
     expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);
