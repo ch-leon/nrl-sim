@@ -372,7 +372,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Rivals',
-        text: 'Every rival keeps its squad from year to year. Players develop and age, and the club’s rating is based on its best nine. At the start of a new season, rivals renew or release players and can sign free agents to fill their squads if they have the cash and salary-cap room. On Hard, opponents play a little above their rating, and on Easy a little below it.',
+        text: 'Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps. Rivals play a little above their rating on Hard and below it on Easy.',
       },
     ],
   },
