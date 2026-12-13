@@ -14,7 +14,7 @@ import { hand, matchCast, type ClubCast, type Size, type Uniform } from './frame
 import { approachKick, watchKick } from './aerial';
 import { hold } from './hold';
 import { aim } from './passing';
-import { movement } from './plant';
+import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { substep, type PitchPicture } from './pose';
 import type { Sight } from './sight';
@@ -278,10 +278,10 @@ class Drawing {
     }
     if (!this.candidate || !r.who || !r.person || p.who !== r.picture?.who) return r.actor.ballAnchor(p);
     const source = this.snapshot.ball.flight?.source;
-    const step = p.action === 'carry' && source?.player.who === p.who
-      ? { odometer: source.odometer, slot: source.player.slot } : r.person;
+    const launch = p.action === 'carry' && source?.player.who === p.who ? source : undefined;
+    const step = launch ? { odometer: launch.odometer, slot: launch.player.slot } : r.person;
     const sample = aim(p, r.who, this.previous, this.snapshot, this.screenDir);
-    return hand(r.who, sample, substep(step, p));
+    return hand(r.who, travelView(sample, launch ?? r.person), substep(step, p));
   }
 
   protect(): boolean {

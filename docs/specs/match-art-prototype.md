@@ -36,6 +36,15 @@ and big-moment animation work follow that release and phone play-test.
   clears just the silhouette of the active player at the ruck. Original pixels,
   sort depth, ring and shadow stay in place. A pause or seek reconstructs the
   same play from its snapshots and the observed roll release.
+- In the League trial (#1408), a carrying sidestep loads, plants, drives
+  and recovers across the recorded step interval. The signed cut sets the
+  shoulder lean. Jogging shortens the free arm's swing and the last braking
+  step keeps its support as speed drops below the idle threshold. Without
+  recorded distance the old stride remains available. A runner turning
+  side-on keeps the ball on the same side of the hip. Streaks, dust,
+  sidestep marks and chasing players' stamina bars pass behind the shirts.
+  The runner's own bar stays in front. Both the lab and live playback
+  clear the shared ground marks on every frame, including fallback.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):
