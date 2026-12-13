@@ -372,7 +372,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Rivals',
-        text: 'Every rival keeps a real squad: it signs from the free-agent pool when a position is thin or the squad is short (the news reports signings from the top of the pool), its players develop and age, juniors arrive, and its strength is the mean of its best nine. On Hard every rival you play is a little better on the day than that rating says, on Easy a little worse.',
+        text: 'Every rival keeps its squad from year to year. Players develop and age, and the club’s rating is based on its best nine. At the start of a new season, rivals renew or release players and can sign free agents to fill their squads if they have the cash and salary-cap room. On Hard, opponents play a little above their rating, and on Easy a little below it.',
       },
     ],
   },
