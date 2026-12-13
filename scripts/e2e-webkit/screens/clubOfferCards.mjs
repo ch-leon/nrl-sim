@@ -15,17 +15,47 @@ async function touchCenter(page, target, label) {
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
-async function trackTrustedDismissal(notice, key) {
-  await notice.evaluate((element, key) => {
-    element.addEventListener('click', (event) => {
-      window.__nrlToastTapReceipts[key] = event.isTrusted && !element.isConnected;
-    }, { once: true });
-  }, key);
-}
-
-async function assertTrustedDismissal(page, key, tag) {
-  const dismissed = await page.evaluate((key) => window.__nrlToastTapReceipts?.[key], key);
-  if (dismissed !== true) throw new Error(`${tag}: ${key} notice did not close on a trusted tap`);
+/** Try the real action under a queued lineup notice. Let both notices take taps afterwards. */
+async function checkBusyFooter(page, screen, action, dialog, cancel, tag) {
+  const notice = '.nrl-toast-lane > .nrl-toast:first-child';
+  const button = `${screen} ${action}`;
+  await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane > .nrl-toast'));
+  const receipts = await page.evaluateHandle(() => {
+    const lineup = 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.';
+    window.__nrlNotify({ text: lineup, kind: 'info' });
+    window.__nrlNotify({ text: 'New kit note', kind: 'info' });
+    const items = [...document.querySelectorAll('.nrl-toast-lane > .nrl-toast')];
+    if (items.length !== 2 || items[0].querySelector('.nrl-toast-text')?.textContent !== lineup ||
+        items[1].querySelector('.nrl-toast-text')?.textContent !== 'New kit note') throw new Error('Expected lineup and kit notices');
+    // The game's click handler runs first. Natural expiry must never count as a dismissal.
+    const tapped = [false, false];
+    items.forEach((item, i) => item.addEventListener('click', (event) => {
+      tapped[i] = event.isTrusted && !item.isConnected;
+    }, { once: true }));
+    return tapped;
+  });
+  const checkQueue = async (box, targets) => {
+    const issues = await reachProblems(page, box, targets);
+    if (issues.length) throw new Error(`${tag}: ${issues.join(', ')}`);
+    if ((await page.locator(notice).evaluate((el) => el.querySelector('.nrl-toast-more')?.textContent)) !== '+1')
+      throw new Error(`${tag}: the notice queue changed`);
+  };
+  await checkQueue(screen, [button, notice]);
+  await touchCenter(page, page.locator(button), button);
+  const preview = page.locator(dialog);
+  await preview.waitFor({ state: 'visible', timeout: 5000 });
+  await checkQueue(dialog, [notice]);
+  await preview.locator(cancel).tap();
+  await preview.waitFor({ state: 'detached' });
+  for (const [i, label] of ['lineup', 'kit'].entries()) {
+    await touchCenter(page, page.locator(notice), label);
+    if (!await receipts.evaluate((taps, index) => taps[index], i))
+      throw new Error(`${tag}: ${label} notice did not close on a trusted tap`);
+  }
+  await receipts.dispose();
+  if (await page.evaluate(() => !!document.querySelector('.nrl-toast-lane > .nrl-toast, .nrl-toast-reserve') ||
+      document.documentElement.style.getPropertyValue('--nrl-toast-lift')))
+    throw new Error(`${tag}: notice or reserved space remains after dismissal`);
 }
 
 export async function runClubOfferCards(browser) {
@@ -105,51 +135,7 @@ export async function runClubOfferCards(browser) {
           if ((size === 'normal' && width === 844) || (size === 'larger' && width === 667))
             await page.screenshot({ path: join(out, `${tag}.png`) });
 
-          // A busy run can leave ordinary notices queued over the bottom action bar.
-          // Keep them visible while trying the real control, then clear them by tapping.
-          await page.waitForFunction(() => !document.querySelector('.nrl-toast-lane')?.children.length, null, { timeout: 8000 });
-          await page.evaluate(() => { window.__nrlToastTapReceipts = {}; });
-          await page.evaluate(() => {
-            window.__nrlNotify({ text: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.', kind: 'info' });
-            window.__nrlNotify({ text: 'New kit note', kind: 'info' });
-          });
-          const toast = page.locator('.nrl-toast-lane > .nrl-toast').filter({ hasText: 'Lineup: Rafe Haumate fills in at fullback for the injured Ollie Whakarua.' });
-          const more = toast.locator('.nrl-toast-more');
-          const queuedToast = page.locator('.nrl-toast-lane > .nrl-toast').filter({ hasText: 'New kit note' });
-          await toast.waitFor({ state: 'visible', timeout: 5000 });
-          await more.waitFor({ state: 'visible', timeout: 5000 });
-          if ((await more.textContent()).trim() !== '+1' || await queuedToast.count() !== 1)
-            throw new Error(`${tag}: expected the lineup notice with one queued kit notice`);
-          await trackTrustedDismissal(toast, 'lineup');
-          await trackTrustedDismissal(queuedToast, 'kit');
-          const actionBox = await sheet.locator(action).boundingBox();
-          if (!actionBox) throw new Error(`${tag}: no box for ${action} with queued notices`);
-          const hit = await page.evaluate(({ x, y }) => {
-            const hit = document.elementFromPoint(x, y);
-            const action = document.elementFromPoint(x, y)?.closest('[data-supporters-book], [data-mission-send]');
-            return { cls: hit?.className?.baseVal ?? hit?.className, action: !!action, toast: !!hit?.closest('.nrl-toast') };
-          }, { x: actionBox.x + actionBox.width / 2, y: actionBox.y + actionBox.height / 2 });
-          if (!hit.action || hit.toast) throw new Error(`${tag}: action hit ${JSON.stringify(hit)}`);
-          await page.touchscreen.tap(actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2);
-          const preview = page.locator(dialog);
-          await preview.waitFor({ state: 'visible', timeout: 5000 });
-          await toast.waitFor({ state: 'visible', timeout: 5000 });
-          await more.waitFor({ state: 'visible', timeout: 5000 });
-          if ((await more.textContent()).trim() !== '+1' || await queuedToast.count() !== 1)
-            throw new Error(`${tag}: queued notices did not remain through the preview`);
-          await preview.locator(cancel).tap();
-          await preview.waitFor({ state: 'detached' });
-          await touchCenter(page, toast, 'lineup notice');
-          await assertTrustedDismissal(page, 'lineup', tag);
-          await queuedToast.waitFor({ state: 'visible', timeout: 3000 });
-          await touchCenter(page, queuedToast, 'kit notice');
-          await assertTrustedDismissal(page, 'kit', tag);
-          if (await page.locator('.nrl-toast-lane > .nrl-toast').count()) throw new Error(`${tag}: queued notice lane is not empty after two taps`);
-          const toastSpace = await page.evaluate(() => ({
-            lift: document.documentElement.style.getPropertyValue('--nrl-toast-lift'),
-            reserve: document.querySelectorAll('.nrl-toast-reserve').length,
-          }));
-          if (toastSpace.lift || toastSpace.reserve) throw new Error(`${tag}: toast space remains (${toastSpace.lift || toastSpace.reserve})`);
+          await checkBusyFooter(page, screen, action, dialog, cancel, tag);
         }
         await sheet.locator(action).tap();
         await page.locator(dialog).waitFor();
