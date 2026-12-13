@@ -310,10 +310,14 @@ export function weeksUntilFit(injuredWeeks: number, facilities: readonly PlacedF
   return injuredWeeks <= 0 ? 0 : Math.ceil(injuredWeeks / injuryRecoveryPerWeek(facilities));
 }
 
+export function recoveryTape(state: GameState, playerId: string) {
+  const worn = wornGear(state, playerId);
+  return worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : null;
+}
+
 /** The same deterministic recovery runs before kickoff and in the selection forecast. */
 export function injuryTick(state: GameState, p: Player, recovery: number) {
-  const worn = wornGear(state, p.id);
-  const tape = worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : undefined;
+  const tape = recoveryTape(state, p.id) ?? undefined;
   return { injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)), tape };
 }
 
