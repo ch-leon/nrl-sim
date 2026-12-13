@@ -100,10 +100,12 @@ async function play(browser, scheduled, size) {
     }
     await photo('full-time');
     const { art, ...game } = await page.evaluate(() => {
-      const { home, away, seed, playback: pb } = window.__nrlGame.scene.getScene('Match');
-      return { teams: [home.name, away.name], seed, tick: pb.tick, inputs: pb.simOpts,
+      const { home, away, playback: pb } = window.__nrlGame.scene.getScene('Match');
+      const teams = [home, away].map(({ name, clubId, colors, roster, bench }) => ({ name, clubId, colors, roster, bench }));
+      return { teams, seed: pb.opts.seed, tick: pb.tick, inputs: pb.simOpts,
         events: pb.recordedEvents, score: pb.score, art: pb.view.drawing?.report() };
     });
+    assert.ok(Number.isSafeInteger(game.seed));
     assert.equal(game.events.at(-1).kind, 'full-time');
     assert.equal(intervals, game.events.at(-1).detail === 'golden-point' ? 2 : 1);
     if (size) {
@@ -124,7 +126,7 @@ async function play(browser, scheduled, size) {
     assert.equal(result.status, 'completed');
     assert.deepEqual([result.result.homeScore, result.result.awayScore], [game.score.home, game.score.away]);
     assert.deepEqual(errors, []);
-    console.log(label, game.teams.join(' v '), game.score, game.events.length, 'events', art?.trials ?? 0, 'trial draws');
+    console.log(label, game.teams.map(t => t.name).join(' v '), game.seed, game.score, game.events.length, 'events', art?.trials ?? 0, 'trial draws');
     await writeFile(join(out, label + '.json'), JSON.stringify({ ...game, result, art }, null, 2));
     return { ...game, result };
   } catch (error) {

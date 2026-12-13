@@ -61,7 +61,7 @@ Each active player and the shared contact layer have one reusable texture. The C
 
 ### Repeat the League check
 
-Run `node scripts/e2e-league-art.mjs` with the repo's Chromium setup. Use `CHROMIUM_PATH` for another local Chromium or `E2E_URL` for a running test build. The script creates a new club in an isolated browser, skips preseason fixtures and saves a copy of the week before the first League round. It plays the scheduled fixture at 8× in three fresh browser contexts using the same inputs. It checks the recorded events, team names, result, intervals, full-time return and texture cleanup. Match screenshots and reports go in `e2e-output/league-art`.
+Run `node scripts/e2e-league-art.mjs` with the repo's Chromium setup. Use `CHROMIUM_PATH` for another local Chromium or `E2E_URL` for a running test build. The script creates a new club in an isolated browser, skips preseason fixtures and saves a copy of the week before the first League round. It plays the scheduled fixture at 8× in three fresh browser contexts using the same inputs. It checks team sheets, kits, seed, recorded events, result, intervals, full-time return and texture cleanup. Match screenshots and reports go in `e2e-output/league-art`.
 
 For the shorter camera comparison, `npm run e2e:webkit -- --lab-replay-only` seeks to the same pass, wrap and ruck at both sizes and exercises a texture failure.
 
