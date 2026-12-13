@@ -361,7 +361,7 @@ describe('measuring and reporting', () => {
   ])('pins an even $attack / Slide match (seed 1)', async ({ attack, expected, beforeLines, beforeScrums, beforeAdvantage, clockOff, impactOff, standsOff, beforeReturns }) => {
     const replay = () => liveFingerprint(new LiveSim(sideSheet('H', { rating: 60, tactics: { attack } }), sideSheet('A', { rating: 60 }), 1));
     expect((await replay()).pin).toBe(expected);
-    // Revision 36 changes the default route. The same seed still reproduces revision 33.
+    // Revision 37 changes the default route. The same seed still reproduces revision 33.
     replayBeforeRunningLines();
     expect((await replay()).pin).toBe(beforeLines);
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
@@ -462,7 +462,7 @@ describe('measuring and reporting', () => {
     expect(parts.some((p) => p.includes(':set-play:home:'))).toBe(true);
     expect(parts.some((p) => p.includes(':coach-call:home:set-play:'))).toBe(aiCoach);
     expect(pin).toBe(expected);
-    // Revision 36 changes the default route. The same seed still reproduces revision 33.
+    // Revision 37 changes the default route. The same seed still reproduces revision 33.
     replayBeforeRunningLines();
     expect((await replay()).pin).toBe(beforeLines);
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
