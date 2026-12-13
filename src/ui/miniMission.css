@@ -41,6 +41,8 @@
 }
 .nrl-mini-link strong { color: var(--nrl-text); font-weight: 700; }
 .nrl-btn.nrl-mini-link[data-mini-comparison] { width: 100%; margin-bottom: 3px; font-size: .75rem; }
+/* On short pitches the halfway stripe can cross the line-up warning. */
+.nrl-lineup-field > [data-mini-comparison] { z-index: 1; }
 [data-mini-marker] { position: relative; }
 [data-mini-marker]::before {
   content: '⚑'; position: absolute; top: 1px; left: 1px; border-radius: 5px; padding: 1px 3px;
